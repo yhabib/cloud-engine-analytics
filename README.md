@@ -1,0 +1,37 @@
+# cloud-engine-analytics
+
+Privacy-first web analytics for apps on an ICP cloud engine. The data stays on the engine of the app owner.
+
+## What the user gets
+
+- Page views, sessions, unique visitors, top pages, sources, devices and countries.
+- Custom events.
+- No cookies and no consent banner.
+
+## How it works
+
+1. The app adds one script tag.
+2. The script sends a plain HTTP POST for each page view.
+3. The gateway turns the POST into an update call on a Motoko analytics canister.
+4. The canister stores daily aggregates only.
+
+The gateway forwards all request headers and adds `X-Real-IP`. The canister hashes the IP with a daily salt, for unique visitors and rate limits. It never stores the IP.
+
+The country is approximate for now. The gateway computes it but does not forward it. Until the gateway adds a header, the country comes from the browser time zone, and the dashboard labels it "approximate".
+
+## Layout
+
+- `canister/`: the Motoko analytics canister.
+- `tracker/`: the tracking script (under 1.5 kB, gzipped).
+- `landing/`: the landing page and the dashboard.
+- `scripts/ci.sh`: the checks that CI runs on each pull request.
+
+A merge to `main` deploys the parts that changed. A tag releases the canister WASM.
+
+## Demo
+
+The landing page tracks itself and links to its own public dashboard.
+
+## Where it goes
+
+The cloud engine console installs the released WASM as a platform canister and shows an Analytics tab on the canister page.
