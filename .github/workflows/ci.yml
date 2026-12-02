@@ -1,0 +1,45 @@
+# The required status check. The ruleset on `main` requires the check `ci`,
+# so keep the job name `ci`. Agent PRs merge on their own when it passes.
+#
+# Agents cannot change files in `.github/workflows/`. The checks live in
+# `scripts/ci.sh`, so agents can add a check when they add a part.
+name: ci
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    name: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ICP_CLI_VERSION: 1.8.0
+      IC_WASM_VERSION: 0.11.1
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - name: Install icp-cli, ic-wasm and mops
+        run: npm install --global --no-audit --no-fund "@icp-sdk/icp-cli@$ICP_CLI_VERSION" "@icp-sdk/ic-wasm@$IC_WASM_VERSION" ic-mops
+
+      - name: Run the checks
+        run: |
+          if [ ! -f scripts/ci.sh ]; then
+            echo "No scripts/ci.sh yet. Nothing to check."
+            exit 0
+          fi
+          bash scripts/ci.sh
