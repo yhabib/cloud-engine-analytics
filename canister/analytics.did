@@ -83,6 +83,7 @@ service : {
   http_request_update: (req: HttpUpdateRequest) -> (HttpResponse);
   list_public_sites: () -> (vec text) query;
   list_sites: () -> (vec SiteInfo) query;
+  live: (site: text) -> (nat) query;
   remove_owner: (p: principal) -> ();
   remove_site: (id: text) -> ();
   set_owners: (list: vec principal) -> ();

@@ -62,6 +62,12 @@ An owner can always call it. Anyone can call it for a public site.
 
 `delete_site_data(site)` deletes every stored day of a site. Only an owner can call it. It keeps the site and its public flag.
 
+## Live visitors
+
+`live(site)` returns how many different visitors sent a page view in the last 5 minutes, counted by the daily visitor hash. Custom events do not count. The count starts again from 0 at 00:00 UTC. It has the same access rule and the same "not authorized" trap as `stats`.
+
+For this count only, the canister keeps the visitor hashes of the last minutes, at most 20000 per site, and drops them at the end of the UTC day.
+
 ## Sites
 
 An owner adds a site with an ID and its allowed origins using `add_site`. Calling it again with an existing ID replaces the origins of that site. `list_sites` lists the sites and `remove_site` removes one, together with its public flag and all its stored data. `add_owner(p)` and `remove_owner(p)` change the owner list. An owner or a controller can call them; anyone else gets "not an owner". `add_owner` rejects the anonymous principal ("invalid owner") and does nothing if the principal is already an owner. `remove_owner` does nothing if the principal is not an owner, and the last owner cannot be removed ("cannot remove the last owner"). An owner may remove themself. Only a controller can replace the whole list with `set_owners`.
