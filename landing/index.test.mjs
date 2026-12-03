@@ -5,14 +5,56 @@ import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build, trackerFile } from "./build.mjs";
+import { readStyle, tokenNames, usedVars, hasRawColor } from "./css-helpers.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
-test("index.html has exactly one script tag loading /tracker.js", () => {
-  const html = readFileSync(join(here, "index.html"), "utf8");
+const html = readFileSync(join(here, "index.html"), "utf8");
+
+test("index.html scripts: one deferred classic tracker, two ui modules", () => {
   const tags = html.match(/<script\b[^>]*>/gi) ?? [];
-  assert.equal(tags.length, 1);
-  assert.equal(tags[0].match(/\ssrc="([^"]*)"/)?.[1], "/tracker.js");
+  const attr = (tag, n) => tag.match(new RegExp(`\\s${n}(?:="([^"]*)")?(?=[\\s>])`))?.[1] ?? (new RegExp(`\\s${n}(?=[\\s>])`).test(tag) ? "" : undefined);
+  const classic = tags.filter((t) => attr(t, "type") === undefined || attr(t, "type") === "text/javascript");
+  assert.equal(classic.length, 1);
+  assert.equal(attr(classic[0], "src"), "/tracker.js");
+  assert.notEqual(attr(classic[0], "defer"), undefined);
+  const others = tags.filter((t) => !classic.includes(t));
+  assert.deepEqual(others.map((t) => [attr(t, "type"), attr(t, "src")]), [
+    ["module", "/ui/tabs.js"],
+    ["module", "/ui/dialog.js"],
+  ]);
+});
+
+test("page.css uses only tokens and no raw colour", () => {
+  const css = readStyle("page");
+  const tokens = tokenNames();
+  for (const v of usedVars(css)) assert.ok(tokens.has(v), v);
+  assert.equal(hasRawColor(css), false);
+});
+
+test("index.html uses every control class", () => {
+  for (const c of ["button", "input", "select", "card", "table", "tabs", "dialog"]) {
+    assert.match(html, new RegExp(`class="[^"]*\\b${c}\\b`), c);
+  }
+  assert.doesNotMatch(html, /<style\b/i);
+});
+
+test("every aria-controls and data-dialog-open target exists", () => {
+  const ids = new Set([...html.matchAll(/\sid="([^"]*)"/g)].map((m) => m[1]));
+  const refs = [...html.matchAll(/\s(?:aria-controls|data-dialog-open)="([^"]*)"/g)].map((m) => m[1]);
+  assert.ok(refs.length >= 3);
+  for (const r of refs) assert.ok(ids.has(r), r);
+});
+
+test("build output contains ui/tabs.js and ui/dialog.js", () => {
+  const out = mkdtempSync(join(tmpdir(), "landing-"));
+  try {
+    build(out);
+    assert.ok(existsSync(join(out, "ui/tabs.js")));
+    assert.ok(existsSync(join(out, "ui/dialog.js")));
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
 });
 
 test("build writes index.html and a byte-identical tracker.js", () => {
