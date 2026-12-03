@@ -1,3 +1,8 @@
+type Site = 
+ record {
+   id: text;
+   origins: vec text;
+ };
 type HttpUpdateRequest = 
  record {
    body: blob;
@@ -32,10 +37,13 @@ type Header =
  };
 type Entry = vec Header;
 service : {
+  add_site: (id: text, origins: vec text) -> ();
   get_owners: () -> (vec principal) query;
   health: () -> (text) query;
   http_request: (req: HttpRequest) -> (HttpResponse) query;
   http_request_update: (req: HttpUpdateRequest) -> (HttpResponse);
+  list_sites: () -> (vec Site) query;
   recent_headers: () -> (vec Entry) query;
+  remove_site: (id: text) -> ();
   set_owners: (list: vec principal) -> ();
 }
