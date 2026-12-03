@@ -38,6 +38,8 @@ For each UTC day it counts page views, sessions and unique visitors, in total an
 - language
 - time zone
 
+Each day also counts bounces. A bounce is a session with exactly one page view, with the same session rule as sessions (below). Bounces are counted only in the total of a day, not per path, referrer or other dimension. The only extra state is, for the current day, which sessions have had one page view so far. It uses the same visitor hash as the session state and is dropped at the end of the day like it.
+
 Custom events are counted by name.
 
 One site counts at most 100000 distinct visitors per UTC day. After that, page views of new visitors are still counted, but not as new visitors or sessions.
@@ -55,6 +57,10 @@ Besides the days, the canister keeps one rollup of each UTC calendar month per s
 ## Stats
 
 `stats(site, from, to)` returns the aggregates of a site for the days `from` to `to`, both included. Days are UTC day numbers: the Unix time in days. A caller who is not an owner gets "not authorized" for a private site, and every caller gets the same "not authorized" for a site that does not exist, so the answer does not reveal which site IDs exist. This check runs before the range check. It then traps with "invalid range" if `from` is greater than `to`. Days older than the retention are not returned.
+
+`total` and each row of `days` have `bounces`. The bounce rate is bounces divided by sessions. The rows of the lists (paths, referrers and so on) have no bounces.
+
+The bounce count is correct from the first full UTC day after the canister was upgraded to the version that counts bounces. Days before that give 0 bounces. The day of that upgrade gives too few, because sessions that began before the upgrade are not counted as bounces.
 
 The stats of a range read the rollup of each month whose closed days are all in the range, and the stored days for the rest.
 

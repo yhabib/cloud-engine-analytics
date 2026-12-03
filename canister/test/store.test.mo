@@ -209,21 +209,35 @@ k := Store.recordCapped(k, "a", "v3", dayNs + minNs, hit("/z"), 2);
 assert eq(day(k, "a", 1).total, 1, 1, 1);
 assert PureMap.get(k.last, Text.compare, "a\nv3") != null;
 
-// bounces are not counted yet: record leaves total.bounces at 0
+// two sessions with one view each: two bounces
 var bz = Store.record(Store.empty(), "a", "v", 0, hit("/"));
 bz := Store.record(bz, "a", "w", 1, hit("/x"));
-assert day(bz, "a", 0).total.bounces == 0;
+assert day(bz, "a", 0).total.bounces == 2;
 
 // bouncing: emptied on a new day, and by deleteSite for that site only
 var bn = Store.record(Store.empty(), "a", "v", 5 * dayNs, hit("/"));
 bn := { bn with bouncing = PureSet.add(PureSet.add(PureSet.add(bn.bouncing, Text.compare, "a\nv"), Text.compare, "ab\nv"), Text.compare, "b\nv") };
 assert PureSet.size(bn.bouncing) == 3;
-let bsame = Store.record(bn, "a", "v", 5 * dayNs + 5, hit("/"));
-assert PureSet.size(bsame.bouncing) == 3; // same day: kept
+let bsame = Store.record(bn, "z", "q", 5 * dayNs + 5, hit("/"));
+assert PureSet.size(bsame.bouncing) == 4; // same day: kept
 let bnext = Store.record(bn, "a", "v", 6 * dayNs, hit("/"));
-assert PureSet.isEmpty(bnext.bouncing);
+assert PureSet.size(bnext.bouncing) == 1; // only the new day's own session
+assert not PureSet.contains(bnext.bouncing, Text.compare, "ab\nv");
 let bdel = Store.deleteSite(bn, "a");
 assert not PureSet.contains(bdel.bouncing, Text.compare, "a\nv");
 assert PureSet.contains(bdel.bouncing, Text.compare, "ab\nv");
 assert PureSet.contains(bdel.bouncing, Text.compare, "b\nv");
 assert PureSet.size(bdel.bouncing) == 2;
+
+// deleteSite drops the bounce state: a later second view does not subtract
+var bd = Store.record(Store.empty(), "a", "v", 0, hit("/"));
+bd := Store.record(bd, "a", "w", 1, hit("/"));
+assert day(bd, "a", 0).total.bounces == 2;
+bd := Store.deleteSite(bd, "a");
+assert PureSet.isEmpty(bd.bouncing);
+bd := Store.record(bd, "a", "v", 2 * minNs, hit("/")); // new session (last is gone): a bounce
+assert day(bd, "a", 0).total.bounces == 1;
+bd := Store.record(bd, "a", "v", 3 * minNs, hit("/")); // second view
+assert day(bd, "a", 0).total.bounces == 0;
+bd := Store.record(bd, "a", "v", 4 * minNs, hit("/")); // third view: no change
+assert day(bd, "a", 0).total.bounces == 0;

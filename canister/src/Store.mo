@@ -49,14 +49,14 @@ module {
 
   func emptyDay() : Types.Day = {
     total = zeroTotal;
-    path = PureMap.empty<Text, Types.Count>();
-    referrer = PureMap.empty<Text, Types.Count>();
-    utmSource = PureMap.empty<Text, Types.Count>();
-    device = PureMap.empty<Text, Types.Count>();
-    browser = PureMap.empty<Text, Types.Count>();
-    os = PureMap.empty<Text, Types.Count>();
-    language = PureMap.empty<Text, Types.Count>();
-    timeZone = PureMap.empty<Text, Types.Count>();
+    path = PureMap.empty<Text, Types.KeyCount>();
+    referrer = PureMap.empty<Text, Types.KeyCount>();
+    utmSource = PureMap.empty<Text, Types.KeyCount>();
+    device = PureMap.empty<Text, Types.KeyCount>();
+    browser = PureMap.empty<Text, Types.KeyCount>();
+    os = PureMap.empty<Text, Types.KeyCount>();
+    language = PureMap.empty<Text, Types.KeyCount>();
+    timeZone = PureMap.empty<Text, Types.KeyCount>();
     events = PureMap.empty<Text, Nat>();
   };
 
@@ -191,7 +191,15 @@ module {
       was;
     };
     let totalSeen = mark("total", "");
-    let total = addCount(day.total, 1, if newSession 1 else 0, if totalSeen 0 else 1);
+    var total = addCount(day.total, 1, if newSession 1 else 0, if totalSeen 0 else 1);
+    var bouncing = s.bouncing;
+    if newSession {
+      total := { total with bounces = total.bounces + 1 };
+      bouncing := PureSet.add(bouncing, Text.compare, vkey);
+    } else if (PureSet.contains(bouncing, Text.compare, vkey)) {
+      if (total.bounces > 0) total := { total with bounces = total.bounces - 1 };
+      bouncing := PureSet.remove(bouncing, Text.compare, vkey);
+    };
     func dim(name : Text, m : PureMap.Map<Text, Types.KeyCount>, key : Text) : PureMap.Map<Text, Types.KeyCount> {
       bump(m, key, newSession, func(k) = mark(name, k)).0;
     };
@@ -208,7 +216,7 @@ module {
       timeZone = dim("timeZone", day.timeZone, hit.timeZone);
     };
     let last = PureMap.add(s.last, Text.compare, vkey, nowNs);
-    put({ s with last; seen }, site, ds, today, nd);
+    put({ s with last; seen; bouncing }, site, ds, today, nd);
   };
 
   func put(s : State, site : Text, ds : Days, today : Nat, d : Types.Day) : State {
