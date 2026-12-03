@@ -6,7 +6,8 @@ import { renderGround } from "./ground.js";
 import { renderNotice, renderNotOwner, renderCreateSite, renderWaiting, hasData, RETENTION_DAYS, POLL_MS } from "./onboarding.js";
 import { validateCreate } from "../settings/sites.js";
 
-const NO_CANISTER = "Add ?canister=<canister-id> to the address to open a dashboard.";
+const NO_CANISTER =
+  "This app does not know its analytics canister. Build it with ANALYTICS_CANISTER_ID, deploy it with icp deploy next to the analytics canister, or add ?canister=<canister-id> to the address for development.";
 const NOT_PUBLIC = "This site is not public. Sign in as an owner to see it.";
 const NO_SITE = "There is no site with this ID.";
 const SIGN_IN = { label: "Sign in", action: "sign-in" };
@@ -24,6 +25,7 @@ export function createController({
   createClient,
   createAuth,
   search,
+  canisterId = null,
   setSearch,
   todayDay,
   render,
@@ -115,7 +117,7 @@ export function createController({
         if (id !== seq) return;
         if (!hasData(wide)) {
           emit({
-            html: renderWaiting({ site, canisterId: params.canister, trackerUrl }),
+            html: renderWaiting({ site, canisterId, trackerUrl }),
             busy: false,
           });
           schedule();
@@ -136,7 +138,7 @@ export function createController({
     retryLoad = false;
     creating = false;
     state = { ...state, range: params.range, metric: params.metric, message: "", site: null, sites: [] };
-    if (!params.canister) {
+    if (!canisterId) {
       emit({ html: renderNotice({ text: NO_CANISTER, action: { label: "Read the docs", href: "/docs/index.html" } }), busy: false, signedIn: false, principal: null });
       return;
     }
@@ -147,7 +149,7 @@ export function createController({
       const signedIn = auth.isAuthenticated();
       const principal = signedIn ? auth.principal() : null;
       client = createClient({
-        canisterId: params.canister,
+        canisterId,
         ...(signedIn ? { identity: auth.identity() } : {}),
       });
       state = { ...state, signedIn, principal };
@@ -159,7 +161,7 @@ export function createController({
       } catch (error) {
         if (id !== seq) return;
         if (signedIn && /not an owner/i.test(String(error && error.message))) {
-          emit({ html: renderNotOwner({ principal, canisterId: params.canister }), busy: false });
+          emit({ html: renderNotOwner({ principal, canisterId }), busy: false });
           return;
         }
         if (!params.site) {
@@ -197,7 +199,7 @@ export function createController({
       return retryLoad ? load() : start();
     },
     selectSite(site) {
-      if (!params.canister || !site || site === state.site) return Promise.resolve();
+      if (!canisterId || !site || site === state.site) return Promise.resolve();
       state = { ...state, site, sites: sitesWith(state.sites, site), message: "" };
       writeUrl();
       return load();
@@ -205,11 +207,11 @@ export function createController({
     selectMetric(id) {
       if (!METRICS.some((m) => m.id === id) || id === state.metric) return;
       state = { ...state, metric: id };
-      if (params.canister) writeUrl();
+      if (canisterId) writeUrl();
       emit();
     },
     selectRange(range) {
-      if (!params.canister || range === state.range || !state.site) return Promise.resolve();
+      if (!canisterId || range === state.range || !state.site) return Promise.resolve();
       state = { ...state, range, message: "" };
       writeUrl();
       return load();

@@ -2,15 +2,15 @@
 // `sections` is a list of { root, mount }; the controller only empties a root with
 // replaceChildren() and toggles root.hidden.
 
-const NO_CANISTER = "Add ?canister=<canister-id> to the address to open the settings.";
+const NO_CANISTER =
+  "This app does not know its analytics canister. Build it with ANALYTICS_CANISTER_ID, deploy it with icp deploy next to the analytics canister, or add ?canister=<canister-id> to the address for development.";
 const SIGN_IN = "Sign in with Internet Identity as an owner to manage your sites.";
 
 function errorText(error) {
   return String((error && error.message) || error || "Something went wrong.");
 }
 
-export function createController({ createClient, createAuth, search, sections, render }) {
-  const readSearch = typeof search === "function" ? search : () => search;
+export function createController({ createClient, createAuth, canisterId = null, sections, render }) {
   let auth = null;
   let seq = 0;
   let listeners = new Set();
@@ -33,8 +33,7 @@ export function createController({ createClient, createAuth, search, sections, r
     const id = ++seq;
     clearSections();
     state = { ...state, message: "" };
-    const canister = new URLSearchParams(readSearch()).get("canister")?.trim() || "";
-    if (!canister) {
+    if (!canisterId) {
       emit({ gate: NO_CANISTER, retry: false, signIn: false, signedIn: false, principal: null, busy: false, notOwner: null });
       return;
     }
@@ -48,7 +47,7 @@ export function createController({ createClient, createAuth, search, sections, r
       }
       const principal = auth.principal();
       emit({ signedIn: true, principal });
-      const client = createClient({ canisterId: canister, identity: auth.identity() });
+      const client = createClient({ canisterId, identity: auth.identity() });
       let sites = await client.listSites();
       if (id !== seq) return;
       const ctx = {
@@ -86,7 +85,7 @@ export function createController({ createClient, createAuth, search, sections, r
           retry: false,
           signIn: false,
           busy: false,
-          notOwner: { principal: state.principal, canisterId: canister },
+          notOwner: { principal: state.principal, canisterId },
         });
         return;
       }

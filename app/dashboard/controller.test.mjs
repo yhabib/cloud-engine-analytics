@@ -8,7 +8,7 @@ const CANISTER = "aaaaa-aa";
 const TODAY = 20000;
 const base = `?canister=${CANISTER}`;
 
-function setup({ signedIn = false, search = base, sites = ["a", "b"], publicSites = ["p"], stats, listSites, addSite } = {}) {
+function setup({ signedIn = false, search = base, canisterId = CANISTER, sites = ["a", "b"], publicSites = ["p"], stats, listSites, addSite } = {}) {
   const calls = [];
   const renders = [];
   const urls = [];
@@ -31,6 +31,7 @@ function setup({ signedIn = false, search = base, sites = ["a", "b"], publicSite
     createClient: (o) => { calls.push(["createClient", o.identity ?? null]); return client; },
     createAuth: async () => auth,
     search,
+    canisterId,
     setSearch: (s) => urls.push(s),
     todayDay: () => TODAY,
     render: (s) => renders.push(s),
@@ -146,11 +147,11 @@ test("unknown site is a notice linking to all sites", async () => {
 });
 
 test("missing canister is a notice linking to the docs", async () => {
-  const t = setup({ search: "" });
+  const t = setup({ search: "", canisterId: null });
   await t.c.start();
   assertNotice(t.last().html, "link");
   assert.match(t.last().html, /href="\/docs\/index\.html"/);
-  assert.match(t.last().html, /Add \?canister=&lt;canister-id&gt;/);
+  assert.match(t.last().html, /does not know its analytics canister/);
 });
 
 test("not an owner shows the principal and the add_owner command", async () => {
@@ -225,6 +226,7 @@ test("a slow first response does not overwrite a later one", async () => {
   const pending = [];
   const t = setup({
     search: `${base}&site=a`,
+    canisterId: CANISTER,
     stats: (site) => new Promise((res) => pending.push(() => res({ site, total: { views: 1, sessions: 1, visitors: 1 }, days: [], paths: [{ key: `/${site}`, views: 1, sessions: 1, visitors: 1 }] }))),
   });
   const first = t.c.start();
@@ -239,10 +241,10 @@ test("a slow first response does not overwrite a later one", async () => {
 });
 
 test("no canister parameter makes no calls", async () => {
-  const t = setup({ search: "?site=a" });
+  const t = setup({ search: "?site=a", canisterId: null });
   await t.c.start();
   assert.deepEqual(t.calls, []);
-  assert.match(t.last().html, /Add \?canister=&lt;canister-id&gt; to the address/);
+  assert.match(t.last().html, /does not know its analytics canister[\s\S]*ANALYTICS_CANISTER_ID[\s\S]*icp deploy[\s\S]*\?canister=&lt;canister-id&gt;/);
 });
 
 test("sign-in restarts with the identity; sign-out restarts anonymously", async () => {
@@ -297,6 +299,7 @@ function withTimers(opts) {
     createClient: () => client,
     createAuth: async () => auth,
     search: `?canister=${CANISTER}&site=a`,
+    canisterId: CANISTER,
     setSearch: () => {},
     todayDay: () => TODAY,
     render: (s) => renders.push(s),
@@ -455,7 +458,7 @@ test("stats is set with the report and null for every other page", async () => {
   await err.c.start();
   assert.equal(err.last().stats, null);
 
-  const notice = setup({ search: "" });
+  const notice = setup({ search: "", canisterId: null });
   await notice.c.start();
   assert.equal(notice.last().stats, null);
 
@@ -482,4 +485,17 @@ test("a load makes one stats call for the range and the state has no prior key",
   assert.deepEqual(calls, [["stats", "a", TODAY - 6, TODAY]]);
   assert.ok(t.last().stats);
   assert.ok(!("prior" in t.last()));
+});
+
+test("a controller given canisterId works with an empty query and writes no canister", async () => {
+  const t = setup({ signedIn: true, search: "" });
+  await t.c.start();
+  assert.deepEqual(t.calls[0], ["createClient", { id: 1 }]);
+  assert.equal(t.last().site, "a");
+  await t.c.selectSite("b");
+  await t.c.selectRange("7d");
+  t.c.selectMetric("views");
+  assert.ok(t.urls.length >= 3);
+  for (const u of t.urls) assert.equal(new URLSearchParams(u).get("canister"), null);
+  assert.equal(new URLSearchParams(t.urls.at(-1)).get("site"), "b");
 });
