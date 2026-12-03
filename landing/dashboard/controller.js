@@ -259,6 +259,10 @@ export function createController({
       await load();
       return { id: v.id };
     },
+    live(site) {
+      if (!client) return Promise.reject(new Error("No client yet."));
+      return client.live(site);
+    },
     async signIn() {
       stopTimer();
       seq++;
