@@ -15,22 +15,22 @@
 <body class="dash land">
 <div class="dash-sky"><div class="dash-wrap">
 <header class="dash-top">
-<a class="dash-brand" href="/index.html?canister=%ANALYTICS_ID%"><img src="/icon.svg" width="28" height="28" alt="">Analytics</a>
+<a class="dash-brand" href="/index.html"><img src="/icon.svg" width="28" height="28" alt="">Analytics</a>
 <nav class="dash-nav" aria-label="Main">
 <a href="#install">Install</a>
-<a href="/docs/index.html?canister=%ANALYTICS_ID%">Docs</a>
+<a href="/docs/index.html">Docs</a>
 <a href="https://github.com/dfinity/cloud-engine-analytics">GitHub</a>
 </nav>
 <span class="dash-spacer"></span>
 <button type="button" class="keys-btn" data-theme-toggle></button>
-<a class="dash-pill" href="/dashboard.html?canister=%ANALYTICS_ID%&site=landing">Open the dashboard</a>
+<a class="dash-pill" href="%APP_URL%/sites/landing">Open the dashboard</a>
 </header>
 <div class="land-hero">
 <h1 class="land-h1">Know your visitors. Keep their data.</h1>
 <p class="land-lede">Web analytics for apps on a cloud engine. One script tag, no cookies, and the numbers stay in a canister that you own.</p>
 <div class="land-cta">
 <a class="dash-pill land-pill-big" href="#install">Add it to your app</a>
-<a class="land-link" href="/docs/index.html?canister=%ANALYTICS_ID%">Read the docs</a>
+<a class="land-link" href="/docs/index.html">Read the docs</a>
 </div>
 </div>
 <div class="preview" id="preview" data-canister="%ANALYTICS_ID%" data-site="landing" hidden></div>
@@ -59,7 +59,7 @@
 <ol class="land-steps">
 <li>
 <h3>Add your site</h3>
-<p>Open the <a class="land-link" href="/settings.html?canister=%ANALYTICS_ID%">settings</a> of your analytics canister, add a site, and list the origins that can send data.</p>
+<p>Open <code>/settings</code> on your own app, add a site, and list the origins that can send data.</p>
 </li>
 <li>
 <h3>Add the script tag</h3>
@@ -104,8 +104,8 @@
 <footer class="land-footer">
 <span>Cloud Engine Analytics</span>
 <span class="dash-spacer"></span>
-<a href="/docs/index.html?canister=%ANALYTICS_ID%">Docs</a>
-<a href="/dashboard.html?canister=%ANALYTICS_ID%">Dashboard</a>
+<a href="/docs/index.html">Docs</a>
+<a href="%APP_URL%/sites/landing">Dashboard</a>
 <a href="https://github.com/dfinity/cloud-engine-analytics">GitHub</a>
 </footer>
 </div>

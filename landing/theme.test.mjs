@@ -138,7 +138,7 @@ test("built pages load the theme script first and have one toggle", async () => 
   const dir = mkdtempSync(join(tmpdir(), "theme-build-"));
   try {
     await build(dir, { ANALYTICS_CANISTER_ID: "aaaaa-bbbbb-ccccc-ddddd-cai" });
-    for (const f of ["index.html", "docs/index.html"]) {
+    for (const f of ["index.html", "docs/index.html", "dashboard.html", "settings.html"]) {
       const out = readFileSync(join(dir, f), "utf8");
       const head = out.slice(out.indexOf("<head>"), out.indexOf("</head>"));
       const inline = head.indexOf(renderTheme().split("</script>")[0]);

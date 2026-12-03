@@ -1,6 +1,7 @@
 import { createClient, createAuth } from "./api.js";
 import { todayDay, buckets, RANGES } from "./range.js";
 import { createController } from "./controller.js";
+import { resolveCanisterId, readCanisterEnv } from "./canister-id.js";
 import { escape } from "./chart.js";
 import { METRICS, metricValue, formatMetric } from "./metrics.js";
 import { sayHtml } from "./say.js";
@@ -23,6 +24,9 @@ let current = null; // the last state given to render
 let series = [];
 
 carryCanister(document, window.location.search);
+
+const built = document.querySelector('meta[name="analytics-canister-id"]')?.content ?? "";
+const canisterId = resolveCanisterId({ search: window.location.search, built, env: readCanisterEnv() });
 
 const canister = new URLSearchParams(window.location.search).get("canister")?.trim();
 if (canister) $("settings-link").href = `/settings?canister=${encodeURIComponent(canister)}`;
@@ -100,8 +104,10 @@ const controller = createController({
   createClient,
   createAuth,
   search: () => window.location.search,
-  setSearch: (search) =>
-    history.replaceState(null, "", window.location.pathname + search + window.location.hash),
+  pathname: () => window.location.pathname,
+  canisterId,
+  setUrl: (url) => history.replaceState(null, "", url + window.location.hash),
+  navigate: (url) => window.location.assign(url),
   todayDay,
   render,
   trackerUrl: window.location.origin + "/tracker.js",

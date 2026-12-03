@@ -7,7 +7,6 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build, trackerFile, formatKb } from "./build.mjs";
 import { GITHUB_URL } from "../app/shell.mjs";
-import { parseParams } from "../app/dashboard/range.js";
 import { readStyle, tokenNames, usedVars, hasRawColor } from "./css-helpers.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -68,7 +67,7 @@ test("install section: heading, two steps, snippet and Copy button", () => {
   assert.ok(s.includes("The canister runs on your engine. Each page view is one small request to it."));
   assert.equal([...s.matchAll(/<ol[\s\S]*?<\/ol>/g)].length, 1);
   assert.deepEqual([...s.matchAll(/<h3>([^<]*)<\/h3>/g)].map((m) => m[1]), ["Add your site", "Add the script tag"]);
-  assert.ok(s.includes('href="/settings.html?canister=%ANALYTICS_ID%"'));
+  assert.ok(s.includes("<code>/settings</code> on your own app") && !s.includes("settings.html"));
   const code = s.match(/<code id="install-snippet">([\s\S]*?)<\/code>/)[1];
   assert.ok(code.startsWith("&lt;script defer\n"));
   assert.ok(code.includes('src="%LANDING_URL%/tracker.js"'));
@@ -113,7 +112,7 @@ test("build fills the canister URLs", async () => {
     assert.ok(built.includes('data-canister-url="https://aaaaa-aa.icp.net"'));
     assert.ok(built.includes("https://bbbbb-bb.icp.net/tracker.js"));
     assert.ok(!built.includes("%"));
-    assert.ok(built.includes('href="/dashboard.html?canister=aaaaa-aa&site=landing"'));
+    assert.ok(built.includes('href="/index.html"') && !built.includes("/dashboard.html"));
   } finally {
     rmSync(out, { recursive: true, force: true });
   }
@@ -230,7 +229,7 @@ test("hero has the headline, the paragraph and both actions", () => {
   assert.equal(count(html, "<h1"), 1);
   assert.match(html, /<h1[^>]*>Know your visitors\. Keep their data\.<\/h1>/);
   assert.ok(html.includes("<p class=\"land-lede\">Web analytics for apps on a cloud engine. One script tag, no cookies, and the numbers stay in a canister that you own.</p>"));
-  assert.match(html, /<a class="dash-pill land-pill-big" href="#install">Add it to your app<\/a>\s*<a class="land-link" href="\/docs\/index\.html\?canister=%ANALYTICS_ID%">Read the docs<\/a>/);
+  assert.match(html, /<a class="dash-pill land-pill-big" href="#install">Add it to your app<\/a>\s*<a class="land-link" href="\/docs\/index\.html">Read the docs<\/a>/);
 });
 
 test("the traffic mount is the last element of the sky and #install exists", () => {
@@ -246,20 +245,20 @@ test("end line has the heading, the source link and the big pill", () => {
   assert.ok(end.includes('href="#install">Add it to your app</a>'));
 });
 
-test("built links carry the canister and the site", async () => {
-  const built = await builtIndex();
-  const hrefs = (re) => [...built.matchAll(re)].map((m) => m[1].replaceAll("&amp;", "&"));
-  const dash = hrefs(/href="(\/dashboard\.html\?[^"]*)"/g);
-  assert.equal(dash.length, 2);
-  const withSite = dash.filter((h) => parseParams(h.split("?")[1]).site === "landing");
-  assert.equal(withSite.length, 1);
-  for (const h of dash) assert.equal(parseParams(h.slice(h.indexOf("?"))).canister, "aaaaa-aa");
-  const docs = hrefs(/href="(\/docs\/index\.html\?[^"]*)"/g);
-  assert.ok(docs.length >= 3);
-  for (const h of docs) assert.equal(parseParams(h.slice(h.indexOf("?"))).canister, "aaaaa-aa");
-  assert.ok(built.includes('href="/index.html?canister=aaaaa-aa"'));
-  assert.equal(count(built, `href="${GITHUB_URL}"`), 3);
-  assert.equal(count(built, 'href="#install"'), 3);
+test("built links go to the app and carry no canister", async () => {
+  const out = mkdtempSync(join(tmpdir(), "landing-"));
+  try {
+    await build(out, { ANALYTICS_CANISTER_ID: "aaaaa-aa", APP_CANISTER_ID: "ccccc-cc" });
+    const built = readFileSync(join(out, "index.html"), "utf8");
+    assert.equal(count(built, 'href="https://ccccc-cc.icp.net/sites/landing"'), 2);
+    assert.ok(!built.includes("?canister="));
+    assert.ok(built.includes('href="/index.html"'));
+    assert.equal(count(built, 'href="/docs/index.html"'), 3);
+    assert.equal(count(built, `href="${GITHUB_URL}"`), 3);
+    assert.equal(count(built, 'href="#install"'), 3);
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
 });
 
 test("landing.css uses only declared tokens and no raw colour", () => {

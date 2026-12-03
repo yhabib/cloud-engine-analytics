@@ -104,3 +104,10 @@ test("dashboard.css themes selection and focus ring", () => {
   assert.match(css, /\.dash ::selection\s*\{[^}]*var\(--dash-accent\)[^}]*var\(--dash-on-accent\)/);
   assert.match(css, /\.dash :focus-visible\s*\{[^}]*2px solid var\(--dash-accent\)[^}]*outline-offset: 3px/);
 });
+
+test("has every element main.js looks up by id", () => {
+  const main = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "dashboard", "main.js"), "utf8");
+  const ids = new Set([...main.matchAll(/\$\("([a-z-]+)"\)/g)].map((m) => m[1]));
+  assert.ok(ids.size >= 8);
+  for (const id of ids) assert.match(html, new RegExp(`id="${id}"`), id);
+});

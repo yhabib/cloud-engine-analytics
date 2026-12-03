@@ -8,10 +8,11 @@ const CANISTER = "aaaaa-aa";
 const TODAY = 20000;
 const base = `?canister=${CANISTER}`;
 
-function setup({ signedIn = false, search = base, sites = ["a", "b"], publicSites = ["p"], stats, listSites, addSite } = {}) {
+function setup({ signedIn = false, search = base, path = "/sites/a", canisterId = CANISTER, sites = ["a", "b"], publicSites = ["p"], stats, listSites, addSite } = {}) {
   const calls = [];
   const renders = [];
   const urls = [];
+  const gone = [];
   const auth = {
     signedIn,
     isAuthenticated: () => auth.signedIn,
@@ -31,16 +32,19 @@ function setup({ signedIn = false, search = base, sites = ["a", "b"], publicSite
     createClient: (o) => { calls.push(["createClient", o.identity ?? null]); return client; },
     createAuth: async () => auth,
     search,
-    setSearch: (s) => urls.push(s),
+    pathname: path,
+    canisterId,
+    setUrl: (u) => urls.push(u),
+    navigate: (u) => gone.push(u),
     todayDay: () => TODAY,
     render: (s) => renders.push(s),
   });
-  return { c, calls, renders, urls, auth, opts, last: () => renders.at(-1) };
+  return { c, calls, renders, urls, gone, auth, opts, last: () => renders.at(-1) };
 }
 const names = (calls) => calls.map((x) => x[0]);
 
 test("anonymous start uses listPublicSites and never listSites", async () => {
-  const t = setup();
+  const t = setup({ path: "/sites/p" });
   await t.c.start();
   assert.ok(names(t.calls).includes("listPublicSites"));
   assert.ok(!names(t.calls).includes("listSites"));
@@ -57,22 +61,55 @@ test("signed-in start uses listSites with the identity", async () => {
   assert.equal(t.last().site, "a");
 });
 
-test("site and range come from the URL and are written back after a change", async () => {
-  const t = setup({ signedIn: true, search: `${base}&site=b&range=7d` });
+test("home redirects to /sites and shows the list", async () => {
+  const t = setup({ path: "/", search: "" });
+  await t.c.start();
+  assert.deepEqual(t.urls, ["/sites"]);
+  assert.match(t.last().html, /data-site-list/);
+  const withCanister = setup({ path: "/index.html", search: "" });
+  await withCanister.c.start();
+  assert.deepEqual(withCanister.urls, ["/sites"]);
+  const dev = setup({ path: "/", search: `?canister=${CANISTER}` });
+  await dev.c.start();
+  assert.deepEqual(dev.urls, [`/sites?canister=${CANISTER}`]);
+});
+
+test("/sites renders a link per site; range and metric only when in the address", async () => {
+  const t = setup({ signedIn: true, path: "/sites", search: `${base}&range=7d` });
+  await t.c.start();
+  assert.equal(t.last().site, null);
+  assert.ok(!names(t.calls).includes("stats"));
+  const html = t.last().html;
+  assert.ok(html.includes(`href="/sites/a?canister=${CANISTER}&amp;range=7d"`));
+  assert.ok(html.includes(`href="/sites/b?canister=${CANISTER}&amp;range=7d"`));
+  const anon = setup({ path: "/sites/", search: "" });
+  await anon.c.start();
+  assert.ok(anon.last().html.includes('href="/sites/p"'));
+  assert.ok(!anon.last().html.includes('href="/sites/a"'));
+  assert.deepEqual(anon.urls, []);
+});
+
+test("an unknown path shows a notice linking to /sites", async () => {
+  const t = setup({ path: "/nope" });
+  await t.c.start();
+  assert.match(t.last().html, /This page does not exist\./);
+  assert.ok(t.last().html.includes(`href="/sites?canister=${CANISTER}"`));
+  assert.deepEqual(t.calls, []);
+});
+
+test("site comes from the path, range from the query, and both are written back after a change", async () => {
+  const t = setup({ signedIn: true, path: "/sites/b", search: `${base}&range=7d` });
   await t.c.start();
   assert.equal(t.last().site, "b");
   assert.equal(t.last().range, "7d");
   await t.c.selectRange("12m");
-  assert.deepEqual(t.urls.at(-1) && new URLSearchParams(t.urls.at(-1)).get("range"), "12m");
-  assert.equal(new URLSearchParams(t.urls.at(-1)).get("site"), "b");
+  assert.equal(t.urls.at(-1), `/sites/b?canister=${CANISTER}&range=12m&metric=visitors`);
   await t.c.selectSite("a");
-  const q = new URLSearchParams(t.urls.at(-1));
-  assert.equal(q.get("site"), "a");
-  assert.equal(q.get("canister"), CANISTER);
+  assert.equal(t.gone.at(-1), `/sites/a?canister=${CANISTER}&range=12m&metric=visitors`);
 });
 
 test("a URL site that is not listed is still tried", async () => {
-  const t = setup({ search: `${base}&site=hidden` });
+  const t = setup({ path: "/sites/hidden" });
   await t.c.start();
   assert.deepEqual(t.calls.find((x) => x[0] === "stats").slice(0, 2), ["stats", "hidden"]);
   assert.ok(t.last().sites.includes("hidden"));
@@ -82,7 +119,7 @@ test("from/to for each range", async () => {
   for (const [range, span] of [["7d", 6], ["30d", 29], ["12m", 364]]) {
     const t = setup({ search: `${base}&range=${range}` });
     await t.c.start();
-    assert.deepEqual(t.calls.find((x) => x[0] === "stats"), ["stats", "p", TODAY - span, TODAY]);
+    assert.deepEqual(t.calls.find((x) => x[0] === "stats"), ["stats", "a", TODAY - span, TODAY]);
   }
 });
 
@@ -96,7 +133,7 @@ test("loading is rendered before the report", async () => {
 });
 
 test("no site: empty with a sign-in hint when anonymous", async () => {
-  const t = setup({ publicSites: [] });
+  const t = setup({ publicSites: [], path: "/sites" });
   await t.c.start();
   assert.match(t.last().html, /Sign in/);
   assert.ok(!names(t.calls).includes("stats"));
@@ -146,11 +183,11 @@ test("unknown site is a notice linking to all sites", async () => {
 });
 
 test("missing canister is a notice linking to the docs", async () => {
-  const t = setup({ search: "" });
+  const t = setup({ search: "", canisterId: null });
   await t.c.start();
   assertNotice(t.last().html, "link");
   assert.match(t.last().html, /href="\/docs\/index\.html"/);
-  assert.match(t.last().html, /Add \?canister=&lt;canister-id&gt;/);
+  assert.match(t.last().html, /does not know its analytics canister/);
 });
 
 test("not an owner shows the principal and the add_owner command", async () => {
@@ -167,11 +204,11 @@ test("not an owner shows the principal and the add_owner command", async () => {
 });
 
 test("signed in with no sites shows the create form and loads no stats", async () => {
-  const t = setup({ signedIn: true, sites: [] });
+  const t = setup({ signedIn: true, sites: [], path: "/sites" });
   await t.c.start();
   assert.match(t.last().html, /data-form="create-site"/);
   assert.ok(!names(t.calls).includes("stats"));
-  const anon = setup({ publicSites: [] });
+  const anon = setup({ publicSites: [], path: "/sites" });
   await anon.c.start();
   assert.match(anon.last().html, /Sign in to see your sites/);
   assertNotice(anon.last().html, "button");
@@ -179,7 +216,7 @@ test("signed in with no sites shows the create form and loads no stats", async (
 });
 
 test("createSite rejects bad input without calling addSite", async () => {
-  const t = setup({ signedIn: true, sites: [] });
+  const t = setup({ signedIn: true, sites: [], path: "/sites" });
   await t.c.start();
   const bad = await t.c.createSite("Bad ID!", "https://example.com");
   assert.ok(bad.error);
@@ -191,20 +228,17 @@ test("createSite rejects bad input without calling addSite", async () => {
   assert.ok(!names(t.calls).includes("addSite"));
 });
 
-test("createSite success adds the site and loads its stats", async () => {
-  const t = setup({ signedIn: true, sites: [] });
+test("createSite success adds the site and goes to its page", async () => {
+  const t = setup({ signedIn: true, sites: [], path: "/sites" });
   await t.c.start();
   const r = await t.c.createSite(" shop ", "https://example.com\nhttps://www.example.com");
   assert.deepEqual(r, { id: "shop" });
   assert.deepEqual(t.calls.find((x) => x[0] === "addSite"), ["addSite", "shop", ["https://example.com", "https://www.example.com"]]);
-  assert.deepEqual(t.last().sites, ["shop"]);
-  assert.equal(t.last().site, "shop");
-  assert.match(t.urls.at(-1), /site=shop/);
-  assert.ok(t.calls.some((x) => x[0] === "stats" && x[1] === "shop"));
+  assert.deepEqual(t.gone, [`/sites/shop?canister=${CANISTER}`]);
 });
 
 test("a failing addSite shows its message and resolves to an error", async () => {
-  const t = setup({ signedIn: true, sites: [], addSite: async () => { throw new Error("boom happened"); } });
+  const t = setup({ signedIn: true, sites: [], path: "/sites", addSite: async () => { throw new Error("boom happened"); } });
   await t.c.start();
   const r = await t.c.createSite("shop", "https://example.com");
   assert.deepEqual(r, { error: "boom happened" });
@@ -224,25 +258,24 @@ test("createSite outside the create-site state does nothing", async () => {
 test("a slow first response does not overwrite a later one", async () => {
   const pending = [];
   const t = setup({
-    search: `${base}&site=a`,
     stats: (site) => new Promise((res) => pending.push(() => res({ site, total: { views: 1, sessions: 1, visitors: 1 }, days: [], paths: [{ key: `/${site}`, views: 1, sessions: 1, visitors: 1 }] }))),
   });
   const first = t.c.start();
   while (pending.length < 1) await new Promise((r) => setTimeout(r, 0));
-  const second = t.c.selectSite("b");
+  const second = t.c.selectRange("7d");
   pending[1]();
   await second;
   pending[0]();
   await first;
-  assert.match(t.last().html, /\/b/);
-  assert.doesNotMatch(t.last().html, /\/a</);
+  assert.equal(t.last().range, "7d");
+  assert.equal(t.renders.filter((r) => r.stats).length, 1);
 });
 
 test("no canister parameter makes no calls", async () => {
-  const t = setup({ search: "?site=a" });
+  const t = setup({ search: "?site=a", canisterId: null });
   await t.c.start();
   assert.deepEqual(t.calls, []);
-  assert.match(t.last().html, /Add \?canister=&lt;canister-id&gt; to the address/);
+  assert.match(t.last().html, /does not know its analytics canister[\s\S]*ANALYTICS_CANISTER_ID[\s\S]*icp deploy[\s\S]*\?canister=&lt;canister-id&gt;/);
 });
 
 test("sign-in restarts with the identity; sign-out restarts anonymously", async () => {
@@ -296,8 +329,11 @@ function withTimers(opts) {
   const c = createController({
     createClient: () => client,
     createAuth: async () => auth,
-    search: `?canister=${CANISTER}&site=a`,
-    setSearch: () => {},
+    search: `?canister=${CANISTER}`,
+    pathname: "/sites/a",
+    canisterId: CANISTER,
+    setUrl: () => {},
+    navigate: () => {},
     todayDay: () => TODAY,
     render: (s) => renders.push(s),
     trackerUrl: "https://x.test/tracker.js",
@@ -399,7 +435,7 @@ test("metric comes from the address and defaults to visitors", async () => {
 });
 
 test("selectMetric writes the address, renders once and does not reload", async () => {
-  const t = setup({ search: `${base}&site=a&range=7d` });
+  const t = setup({ search: `${base}&range=7d` });
   await t.c.start();
   const statsCalls = t.calls.filter((x) => x[0] === "stats").length;
   const renders = t.renders.length;
@@ -408,10 +444,7 @@ test("selectMetric writes the address, renders once and does not reload", async 
   assert.equal(t.last().metric, "sessions");
   assert.ok(t.last().stats);
   assert.equal(t.calls.filter((x) => x[0] === "stats").length, statsCalls);
-  const q = new URLSearchParams(t.urls.at(-1));
-  assert.equal(q.get("metric"), "sessions");
-  assert.equal(q.get("site"), "a");
-  assert.equal(q.get("range"), "7d");
+  assert.equal(t.urls.at(-1), `/sites/a?canister=${CANISTER}&range=7d&metric=sessions`);
 });
 
 test("the bounce rate is a metric of the address and of selectMetric", async () => {
@@ -442,20 +475,20 @@ test("a range change keeps the metric in the address", async () => {
   assert.equal(q.get("metric"), "views-per-session");
   assert.equal(q.get("range"), "12m");
   await t.c.selectSite("b");
-  assert.equal(new URLSearchParams(t.urls.at(-1)).get("metric"), "views-per-session");
+  assert.equal(new URLSearchParams(t.gone.at(-1).split("?")[1]).get("metric"), "views-per-session");
 });
 
 test("stats is set with the report and null for every other page", async () => {
   const t = setup();
   await t.c.start();
-  assert.equal(t.last().stats.site, "p");
+  assert.equal(t.last().stats.site, "a");
   assert.equal(t.renders.find((r) => r.html.includes("aria-busy")).stats, null);
 
   const err = setup({ stats: async () => { throw new Error("boom"); } });
   await err.c.start();
   assert.equal(err.last().stats, null);
 
-  const notice = setup({ search: "" });
+  const notice = setup({ search: "", canisterId: null });
   await notice.c.start();
   assert.equal(notice.last().stats, null);
 
@@ -463,7 +496,7 @@ test("stats is set with the report and null for every other page", async () => {
   await owner.c.start();
   assert.equal(owner.last().stats, null);
 
-  const create = setup({ signedIn: true, sites: [] });
+  const create = setup({ signedIn: true, sites: [], path: "/sites" });
   await create.c.start();
   assert.equal(create.last().stats, null);
 
@@ -476,10 +509,23 @@ test("stats is set with the report and null for every other page", async () => {
 const withDays = (site, from, to) => ({ site, from, to, total: { views: 1, sessions: 1, visitors: 1 }, days: [] });
 
 test("a load makes one stats call for the range and the state has no prior key", async () => {
-  const t = setup({ search: `${base}&site=a&range=7d`, stats: async (site, from, to) => { t.calls.push(["stats", site, from, to]); return withDays(site, from, to); } });
+  const t = setup({ search: `${base}&range=7d`, stats: async (site, from, to) => { t.calls.push(["stats", site, from, to]); return withDays(site, from, to); } });
   await t.c.start();
   const calls = t.calls.filter((x) => x[0] === "stats");
   assert.deepEqual(calls, [["stats", "a", TODAY - 6, TODAY]]);
   assert.ok(t.last().stats);
   assert.ok(!("prior" in t.last()));
+});
+
+test("a controller given canisterId works with an empty query and writes no canister", async () => {
+  const t = setup({ signedIn: true, search: "" });
+  await t.c.start();
+  assert.deepEqual(t.calls[0], ["createClient", { id: 1 }]);
+  assert.equal(t.last().site, "a");
+  await t.c.selectSite("b");
+  await t.c.selectRange("7d");
+  t.c.selectMetric("views");
+  assert.equal(t.urls.length, 2);
+  assert.equal(t.urls.at(-1), "/sites/a?range=7d&metric=views");
+  assert.equal(t.gone.at(-1), "/sites/b?range=30d&metric=visitors");
 });

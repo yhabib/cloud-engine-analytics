@@ -1,13 +1,17 @@
 // Dashboard logic without any DOM: dependencies come in, `render(state)` goes out.
-import { parseParams, toSearch, rangeDays } from "./range.js";
+import { parseParams, rangeDays } from "./range.js";
+import { parseRoute, sitePath } from "./routes.js";
+import { renderSiteList } from "./site-list.js";
 import { METRICS } from "./metrics.js";
 import { renderLoading, renderError } from "./panels.js";
 import { renderGround } from "./ground.js";
 import { renderNotice, renderNotOwner, renderCreateSite, renderWaiting, hasData, RETENTION_DAYS, POLL_MS } from "./onboarding.js";
 import { validateCreate } from "../settings/sites.js";
 
-const NO_CANISTER = "Add ?canister=<canister-id> to the address to open a dashboard.";
+const NO_CANISTER =
+  "This app does not know its analytics canister. Build it with ANALYTICS_CANISTER_ID, deploy it with icp deploy next to the analytics canister, or add ?canister=<canister-id> to the address for development.";
 const NOT_PUBLIC = "This site is not public. Sign in as an owner to see it.";
+const NO_PAGE = "This page does not exist.";
 const NO_SITE = "There is no site with this ID.";
 const SIGN_IN = { label: "Sign in", action: "sign-in" };
 
@@ -18,13 +22,17 @@ export function errorMessage(error) {
   return text;
 }
 
-// `search` is the current query string, or a function that returns it
-// (Retry re-reads the address).
+// `search` and `pathname` are the current address parts, or functions that
+// return them (Retry re-reads the address). `setUrl` rewrites the address
+// without a new page, `navigate` goes to another page.
 export function createController({
   createClient,
   createAuth,
   search,
-  setSearch,
+  pathname = "/sites",
+  canisterId = null,
+  setUrl,
+  navigate,
   todayDay,
   render,
   trackerUrl = "/tracker.js",
@@ -32,7 +40,9 @@ export function createController({
   clearTimer = globalThis.clearTimeout,
 }) {
   const readSearch = typeof search === "function" ? search : () => search;
+  const readPath = typeof pathname === "function" ? pathname : () => pathname;
   let params = parseParams(readSearch());
+  let route = parseRoute(readPath());
   let auth = null;
   let client = null;
   let seq = 0;
@@ -90,7 +100,7 @@ export function createController({
   const failureHtml = (error) => {
     const text = String((error && error.message) || error || "");
     if (/unknown site/i.test(text)) {
-      const href = "/sites" + toSearch({ canister: params.canister, range: state.range, metric: state.metric });
+      const href = sitePath(null, { canister: params.canister ?? undefined });
       return renderNotice({ text: NO_SITE, action: { label: "Show all sites", href } });
     }
     if (!state.signedIn && /not authorized/i.test(text)) {
@@ -115,7 +125,7 @@ export function createController({
         if (id !== seq) return;
         if (!hasData(wide)) {
           emit({
-            html: renderWaiting({ site, canisterId: params.canister, trackerUrl }),
+            html: renderWaiting({ site, canisterId, trackerUrl }),
             busy: false,
           });
           schedule();
@@ -132,11 +142,29 @@ export function createController({
   async function start() {
     stopTimer();
     const id = ++seq;
-    params = parseParams(readSearch());
+    const search = readSearch();
+    params = parseParams(search);
+    route = parseRoute(readPath());
+    const canister = params.canister ?? undefined;
+    if (route.name === "home") {
+      setUrl(sitePath(null, { canister }));
+      route = { name: "sites" };
+    }
+    // Carried into the site links only when they are in the address.
+    const query = new URLSearchParams(search);
+    const carried = {
+      canister,
+      range: query.get("range") === params.range ? params.range : undefined,
+      metric: query.get("metric") === params.metric ? params.metric : undefined,
+    };
     retryLoad = false;
     creating = false;
     state = { ...state, range: params.range, metric: params.metric, message: "", site: null, sites: [] };
-    if (!params.canister) {
+    if (route.name === "unknown") {
+      emit({ html: renderNotice({ text: NO_PAGE, action: { label: "Show all sites", href: sitePath(null, { canister }) } }), busy: false, signedIn: false, principal: null });
+      return;
+    }
+    if (!canisterId) {
       emit({ html: renderNotice({ text: NO_CANISTER, action: { label: "Read the docs", href: "/docs/index.html" } }), busy: false, signedIn: false, principal: null });
       return;
     }
@@ -147,7 +175,7 @@ export function createController({
       const signedIn = auth.isAuthenticated();
       const principal = signedIn ? auth.principal() : null;
       client = createClient({
-        canisterId: params.canister,
+        canisterId,
         ...(signedIn ? { identity: auth.identity() } : {}),
       });
       state = { ...state, signedIn, principal };
@@ -159,25 +187,29 @@ export function createController({
       } catch (error) {
         if (id !== seq) return;
         if (signedIn && /not an owner/i.test(String(error && error.message))) {
-          emit({ html: renderNotOwner({ principal, canisterId: params.canister }), busy: false });
+          emit({ html: renderNotOwner({ principal, canisterId }), busy: false });
           return;
         }
-        if (!params.site) {
+        if (route.name !== "site") {
           emit({ html: renderError(errorMessage(error)), busy: false });
           return;
         }
       }
       if (id !== seq) return;
-      const site = params.site ?? ids[0] ?? null;
-      if (!site) {
-        if (signedIn) {
-          creating = true;
-          emit({ html: renderCreateSite(), busy: false });
+      if (route.name === "sites") {
+        if (ids.length === 0) {
+          if (signedIn) {
+            creating = true;
+            emit({ html: renderCreateSite(), busy: false });
+          } else {
+            emit({ html: renderNotice({ text: "No public sites yet. Sign in to see your sites.", action: SIGN_IN }), busy: false });
+          }
         } else {
-          emit({ html: renderNotice({ text: "No public sites yet. Sign in to see your sites.", action: SIGN_IN }), busy: false });
+          emit({ html: renderSiteList({ sites: ids, ...carried }), busy: false });
         }
         return;
       }
+      const site = route.site;
       state = { ...state, sites: sitesWith(ids, site), site };
       retryLoad = true;
       await load();
@@ -188,7 +220,7 @@ export function createController({
   }
 
   function writeUrl() {
-    setSearch(toSearch({ canister: params.canister, site: state.site, range: state.range, metric: state.metric }));
+    setUrl(sitePath(state.site, { canister: params.canister ?? undefined, range: state.range, metric: state.metric }));
   }
 
   return {
@@ -197,19 +229,20 @@ export function createController({
       return retryLoad ? load() : start();
     },
     selectSite(site) {
-      if (!params.canister || !site || site === state.site) return Promise.resolve();
-      state = { ...state, site, sites: sitesWith(state.sites, site), message: "" };
-      writeUrl();
-      return load();
+      if (!canisterId || !site || site === state.site) return Promise.resolve();
+      stopTimer();
+      seq++;
+      navigate(sitePath(site, { canister: params.canister ?? undefined, range: state.range, metric: state.metric }));
+      return Promise.resolve();
     },
     selectMetric(id) {
       if (!METRICS.some((m) => m.id === id) || id === state.metric) return;
       state = { ...state, metric: id };
-      if (params.canister) writeUrl();
+      if (canisterId) writeUrl();
       emit();
     },
     selectRange(range) {
-      if (!params.canister || range === state.range || !state.site) return Promise.resolve();
+      if (!canisterId || range === state.range || !state.site) return Promise.resolve();
       state = { ...state, range, message: "" };
       writeUrl();
       return load();
@@ -239,10 +272,7 @@ export function createController({
       submitting = false;
       if (id !== seq) return { id: v.id };
       creating = false;
-      state = { ...state, sites: [v.id], site: v.id, message: "" };
-      writeUrl();
-      retryLoad = true;
-      await load();
+      navigate(sitePath(v.id, { canister: params.canister ?? undefined }));
       return { id: v.id };
     },
     async signIn() {
