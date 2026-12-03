@@ -53,6 +53,77 @@
   background: var(--dash-accent);
 }
 
+.dash .plot-marks {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 4px;
+  padding-left: 44px;
+  pointer-events: none;
+}
+
+.dash .plot-mark-slot {
+  position: relative;
+  height: 100%;
+}
+
+.dash .plot-mark {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  margin-bottom: -1px;
+  background: var(--dash-sky-1);
+  transition:
+    bottom 450ms var(--ease-out),
+    opacity 150ms var(--ease-out);
+}
+
+.dash .plot-mark--over {
+  left: 15%;
+  right: 15%;
+  background: var(--dash-ink);
+  border-radius: 2px;
+}
+
+.dash .plot-chart--scrub .plot-mark {
+  opacity: 0.22;
+}
+
+.dash .plot-chart--scrub .plot-mark--on {
+  opacity: 1;
+}
+
+.dash .plot-legend {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-top: 46px;
+  color: var(--dash-ink-2);
+  font-family: var(--font-dash);
+  font-size: 13px;
+}
+
+.dash .plot-legend[hidden] {
+  display: none;
+}
+
+.dash .plot-legend-item,
+.dash .plot-legend-mark {
+  display: inline-block;
+}
+
+.dash .plot-legend-mark {
+  width: 12px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--dash-ink);
+  margin-right: 7px;
+  vertical-align: middle;
+}
+
 .dash .plot-axis {
   display: grid;
   grid-auto-flow: column;
@@ -86,6 +157,11 @@
     padding-left: 0;
   }
 
+  .dash .plot-marks {
+    gap: 2px;
+    padding-left: 0;
+  }
+
   .dash .plot-axis {
     gap: 2px;
     padding-left: 0;
@@ -98,7 +174,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dash .plot-bar {
+  .dash .plot-bar,
+  .dash .plot-mark {
     transition: none;
   }
 }

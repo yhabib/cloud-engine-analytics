@@ -25,6 +25,15 @@ export function barHeights(values, top) {
   return values.map((v) => (top > 0 ? Math.min(100, Math.max(0, (v / top) * 100)) : 0));
 }
 
+/** Where the period before sits on each bar: null, or {at: percent of top, over: higher than the bar}. */
+export function markerSpots(values, priorValues, top) {
+  return priorValues.map((p, i) => {
+    if (p == null) return null;
+    const at = top > 0 ? Math.min(100, Math.max(0, (p / top) * 100)) : 0;
+    return { at, over: p > values[i] };
+  });
+}
+
 /** The two grid lines: the top of the scale and the half. */
 export function gridLines(top, metric) {
   return [
@@ -91,13 +100,17 @@ export function mountChart(plotEl, axisEl, { onScrub } = {}) {
   });
   const barsEl = make("div", "plot-bars");
   plotEl.appendChild(barsEl);
+  const marksEl = make("div", "plot-marks");
+  plotEl.appendChild(marksEl);
 
   let bars = [];
+  let marks = [];
   let at = null;
 
   function paint() {
     plotEl.classList.toggle("plot-chart--scrub", at != null);
     bars.forEach((b, j) => b.classList.toggle("plot-bar--on", j === at));
+    marks.forEach((m, j) => m.classList.toggle("plot-mark--on", j === at));
   }
   function scrub(i) {
     const next = Number.isInteger(i) && i >= 0 && i < bars.length ? i : null;
@@ -107,16 +120,35 @@ export function mountChart(plotEl, axisEl, { onScrub } = {}) {
     if (onScrub) onScrub(at);
   }
 
-  function update(series, { metric, rangeId } = {}) {
+  function update(series, { metric, rangeId, prior } = {}) {
     const list = Array.isArray(series) ? series : [];
     const values = seriesValues(list, metric);
-    const top = niceMax(Math.max(0, ...values));
+    const priorValues = Array.isArray(prior)
+      ? list.map((_, i) => (prior[i] == null ? null : metricValue(prior[i], metric)))
+      : null;
+    const top = niceMax(Math.max(0, ...values, ...(priorValues ?? []).filter((v) => v != null)));
     if (bars.length !== list.length) {
       bars = list.map(() => make("div", "plot-bar"));
       barsEl.replaceChildren(...bars);
     }
     barHeights(values, top).forEach((h, i) => {
       bars[i].style.height = `${h}%`;
+    });
+    if (marks.length !== list.length) {
+      const slots = list.map(() => {
+        const slot = make("div", "plot-mark-slot");
+        slot.appendChild(make("i", "plot-mark"));
+        return slot;
+      });
+      marks = slots.map((slot) => slot.children[0]);
+      marksEl.replaceChildren(...slots);
+    }
+    const spots = priorValues ? markerSpots(values, priorValues, top) : [];
+    marks.forEach((m, i) => {
+      const spot = spots[i] ?? null;
+      m.hidden = spot == null;
+      if (spot) m.style.bottom = `${spot.at}%`;
+      m.classList.toggle("plot-mark--over", !!spot && spot.over);
     });
     gridLines(top, metric).forEach((g, i) => {
       grids[i].textContent = g.label;
