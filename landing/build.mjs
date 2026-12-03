@@ -89,6 +89,13 @@ export async function build(outDir = defaultOutDir, env = process.env) {
   const css = ["tokens.css", "base.css", ...rest].map((f) => readFileSync(join(stylesDir, f), "utf8"));
   writeFileSync(join(outDir, "styles.css"), css.join("\n"));
 
+  const fontsDir = join(here, "fonts");
+  mkdirSync(join(outDir, "fonts"), { recursive: true });
+  for (const f of readdirSync(fontsDir).filter((f) => f.endsWith(".woff2"))) {
+    cpSync(join(fontsDir, f), join(outDir, "fonts", f));
+  }
+  cpSync(join(here, "icon.svg"), join(outDir, "icon.svg"));
+
   const uiDir = join(here, "ui");
   if (existsSync(uiDir)) {
     mkdirSync(join(outDir, "ui"), { recursive: true });
