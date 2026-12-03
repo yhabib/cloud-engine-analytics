@@ -2,6 +2,7 @@ import { createClient, createAuth } from "./api.js";
 import { todayDay } from "./range.js";
 import { createController } from "./controller.js";
 import { escape } from "./chart.js";
+import { carryCanister } from "../ui/shell.js";
 
 const $ = (id) => document.getElementById(id);
 const report = $("report");
@@ -10,6 +11,8 @@ const group = $("range-group");
 const authButton = $("auth-button");
 const message = $("message");
 let signedIn = false;
+
+carryCanister(document, window.location.search);
 
 const canister = new URLSearchParams(window.location.search).get("canister")?.trim();
 if (canister) $("settings-link").href = `/settings.html?canister=${encodeURIComponent(canister)}`;
