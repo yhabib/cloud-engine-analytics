@@ -153,6 +153,18 @@
   display: none;
 }
 
+.dash .ledger-map {
+  margin-top: 12px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.dash .ledger-map .map-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
 .dash .ledger-icon {
   flex: none;
   width: 16px;

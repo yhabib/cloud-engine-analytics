@@ -1,6 +1,7 @@
 // The lower part of the dashboard: lists without cards. Pure functions that return strings.
 import { escape } from "./chart.js";
 import { countries, flagOf } from "./countries.js";
+import { renderMap } from "./map.js";
 import { browserIcon, systemIcon, screenIcon, sourceIcon } from "./icons.js";
 
 const EMPTY_TEXT = "No data for this period.";
@@ -101,6 +102,21 @@ function devices(stats) {
   return section("devices", heading("Devices", head), panels);
 }
 
+function countryTabs() {
+  const tab = (id, title, on) =>
+    `<button type="button" class="ledger-tab" role="tab" id="ledger-tab-${id}" aria-selected="${on}"${on ? "" : ' tabindex="-1"'} aria-controls="ledger-panel-${id}">${title}</button>`;
+  return `<div class="ledger-tabs" data-tabs role="tablist" aria-label="Countries">${tab("map", "Map", true)}${tab("countries", "Countries", false)}</div>`;
+}
+
+function countryPanels(rows, places) {
+  const mapBody = renderMap(rows) + (places.length ? "" : empty());
+  return (
+    `<div role="tabpanel" id="ledger-panel-map" class="ledger-map" aria-labelledby="ledger-tab-map">${mapBody}</div>` +
+    `<div role="tabpanel" id="ledger-panel-countries" aria-labelledby="ledger-tab-countries" hidden>${places.length ? list(places, SECOND_ROWS) : empty()}</div>` +
+    (places.length ? `<p class="ledger-note">${COUNTRIES_NOTE}</p>` : "")
+  );
+}
+
 function sources(stats) {
   const refs = sorted(stats.referrers).map((r) => ({ label: referrerLabel(r.key), value: visitorsOf(r) }));
   const camps = sorted(stats.utmSources).map((r) => ({ label: `<span>${r.key === "(none)" ? "No campaign" : escape(r.key)}</span>`, value: visitorsOf(r) }));
@@ -128,7 +144,8 @@ function events(rows) {
 
 export function renderGround(stats) {
   const s = stats || {};
-  const places = countries(s.timeZones)
+  const rows = countries(s.timeZones);
+  const places = rows
     .map((c) => ({ label: countryLabel(c), value: Number(c.visitors) || 0 }))
     .sort((a, b) => b.value - a.value);
 
@@ -137,11 +154,7 @@ export function renderGround(stats) {
     heading("Pages", `<span class="ledger-of">by visitors</span>`),
     plain(s.paths, FIRST_ROWS, (r) => `<span>${escape(r.key)}</span>`, "ledger-path"),
   );
-  const countriesSection = section(
-    "countries",
-    heading("Countries"),
-    (places.length ? list(places, SECOND_ROWS) : empty()) + (places.length ? `<p class="ledger-note">${COUNTRIES_NOTE}</p>` : ""),
-  );
+  const countriesSection = section("countries", heading("Countries", countryTabs()), countryPanels(rows, places));
   return (
     `<div class="ledger">` +
     `<div class="ledger-cols">${pages}${sources(s)}</div>` +
