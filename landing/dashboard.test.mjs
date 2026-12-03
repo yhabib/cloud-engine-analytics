@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { readStyle } from "./css-helpers.mjs";
 import { build } from "./build.mjs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -58,4 +59,12 @@ test("built page has one auth button in the shared header, the footer and the se
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("the site field is hidden until rendered and keeps the labelled select", () => {
+  assert.match(html, /<div class="dashboard-header__field" id="site-field" hidden>\s*<label for="site-select">[^<]+<\/label>\s*<select class="select" id="site-select"/);
+});
+
+test("the hidden site field is not overridden by display: grid", () => {
+  assert.match(readStyle("dashboard"), /\.dashboard-header__field\[hidden\]\s*\{\s*display:\s*none;\s*\}/);
 });
