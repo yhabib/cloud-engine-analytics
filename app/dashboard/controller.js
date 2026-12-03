@@ -1,10 +1,10 @@
 // Dashboard logic without any DOM: dependencies come in, `render(state)` goes out.
-import { parseParams, toSearch, rangeDays } from "./range.js";
-import { METRICS } from "./metrics.js";
+import { parseParams, toSearch, rangeDays } from "../../landing/dashboard/range.js";
+import { METRICS } from "../../landing/dashboard/metrics.js";
 import { renderLoading, renderError } from "./panels.js";
 import { renderGround } from "./ground.js";
-import { renderNotice, renderNotOwner, renderCreateSite, renderWaiting, hasData, RETENTION_DAYS, POLL_MS } from "./onboarding.js";
-import { validateCreate } from "../settings/sites.js";
+import { renderNotice, renderNotOwner, renderCreateSite, renderWaiting, hasData, RETENTION_DAYS, POLL_MS } from "../../landing/dashboard/onboarding.js";
+import { validateCreate } from "../../landing/settings/sites.js";
 
 const NO_CANISTER = "Add ?canister=<canister-id> to the address to open a dashboard.";
 const NOT_PUBLIC = "This site is not public. Sign in as an owner to see it.";

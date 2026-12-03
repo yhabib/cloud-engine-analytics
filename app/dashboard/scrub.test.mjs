@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mountChart } from "./plot.js";
+import { mountChart } from "../../landing/dashboard/plot.js";
 import { mountMetricRow } from "./metric-row.js";
 
 // ---- fake DOM ----
