@@ -72,6 +72,11 @@ module {
     };
   };
 
+  /// One entry per ID, in the given order, with the same rows `rows` returns for it.
+  public func overview(s : State, ids : [Text], fromHour : Nat, toHour : Nat, nowHour : Nat) : [Types.SiteHours] {
+    Array.map<Text, Types.SiteHours>(ids, func(id) = { site = id; hours = rows(s, id, fromHour, toHour, nowHour) });
+  };
+
   /// Removes all hours of `site`.
   public func deleteSite(s : State, site : Text) : State = PureMap.remove(s, Text.compare, site);
 }

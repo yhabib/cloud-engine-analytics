@@ -111,4 +111,10 @@ module {
   public func canRead(sites : [Site], publicList : [Text], id : Text, isOwner : Bool) : Bool {
     find(sites, id) != null and (isOwner or isPublic(publicList, id));
   };
+
+  /// IDs of the sites the caller may read, in list order: all for an owner, otherwise the public ones.
+  public func readableIds(sites : [Site], publicSites : [Text], isOwner : Bool) : [Text] {
+    let ids = Array.map<Site, Text>(sites, func(s) { s.id });
+    if (isOwner) ids else Array.filter<Text>(ids, func(id) { contains(publicSites, id) });
+  };
 };
