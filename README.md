@@ -15,9 +15,13 @@ Privacy-first web analytics for apps on an ICP cloud engine. The data stays on t
 3. The gateway turns the POST into an update call on a Motoko analytics canister.
 4. The canister stores daily aggregates only.
 
-The gateway forwards all request headers and adds `X-Real-IP`. The canister hashes the IP with a daily salt, for unique visitors and rate limits. It never stores the IP.
+The gateway forwards all request headers and adds `X-Real-IP`. The canister hashes the IP with a daily salt, for unique visitors and rate limits. The analytics data never stores the IP; the header probe (below) keeps it only in the last 20 raw calls.
 
 The country is approximate for now. The gateway computes it but does not forward it. Until the gateway adds a header, the country comes from the browser time zone, and the dashboard labels it "approximate".
+
+## Header probe
+
+`POST /e` is upgraded to an update call. The canister keeps the names and values of the headers of the last 20 such calls. This includes the `X-Real-IP` header the gateway adds, so the stored values include IP addresses for those calls. Owners read them with `recent_headers`, and only a controller can change the owner list with `set_owners`.
 
 ## Layout
 

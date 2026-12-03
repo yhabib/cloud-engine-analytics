@@ -1,3 +1,41 @@
+type HttpUpdateRequest = 
+ record {
+   body: blob;
+   headers: vec HeaderField;
+   method: text;
+   url: text;
+ };
+type HttpResponse = 
+ record {
+   body: blob;
+   headers: vec HeaderField;
+   status_code: nat16;
+   upgrade: opt bool;
+ };
+type HttpRequest = 
+ record {
+   body: blob;
+   certificate_version: opt nat16;
+   headers: vec HeaderField;
+   method: text;
+   url: text;
+ };
+type HeaderField = 
+ record {
+   text;
+   text;
+ };
+type Header = 
+ record {
+   text;
+   text;
+ };
+type Entry = vec Header;
 service : {
+  get_owners: () -> (vec principal) query;
   health: () -> (text) query;
+  http_request: (req: HttpRequest) -> (HttpResponse) query;
+  http_request_update: (req: HttpUpdateRequest) -> (HttpResponse);
+  recent_headers: () -> (vec Entry) query;
+  set_owners: (list: vec principal) -> ();
 }
