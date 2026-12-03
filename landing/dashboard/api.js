@@ -31,6 +31,7 @@ export const idlFactory = ({ IDL }) => {
   const SiteInfo = IDL.Record({ id: IDL.Text, isPublic: IDL.Bool, origins: IDL.Vec(IDL.Text) });
   return IDL.Service({
     stats: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat], [Stats], ["query"]),
+    live: IDL.Func([IDL.Text], [IDL.Nat], ["query"]),
     list_sites: IDL.Func([], [IDL.Vec(SiteInfo)], ["query"]),
     list_public_sites: IDL.Func([], [IDL.Vec(IDL.Text)], ["query"]),
     add_site: IDL.Func([IDL.Text, IDL.Vec(IDL.Text)], [], []),
@@ -110,6 +111,7 @@ export function createClient({ canisterId, identity, host, actor } = {}) {
   return {
     stats: (site, from, to) =>
       call(async () => toStats(await (await getActor()).stats(site, BigInt(from), BigInt(to)))),
+    live: (site) => call(async () => num(await (await getActor()).live(site))),
     listSites: () => call(async () => (await (await getActor()).list_sites()).map(toSite)),
     listPublicSites: () => call(async () => [...(await (await getActor()).list_public_sites())]),
     addSite: (id, origins) =>
