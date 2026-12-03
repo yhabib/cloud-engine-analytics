@@ -23,6 +23,13 @@ The country is approximate for now. The gateway computes it but does not forward
 
 `POST /e` is upgraded to an update call. The canister keeps the names and values of the headers of the last 20 such calls. This includes the `X-Real-IP` header the gateway adds, so the stored values include IP addresses for those calls. Owners read them with `recent_headers`, and only a controller can change the owner list with `set_owners`.
 
+## Sites
+
+An owner adds a site with an ID and its allowed origins using `add_site`. Calling it again with an existing ID replaces the origins of that site. `list_sites` lists the sites and `remove_site` removes one.
+
+- A site ID is 1–64 characters of `a-z`, `0-9` and `-`.
+- Origins are stored lowercase without a trailing slash, as `scheme://host[:port]`.
+
 ## Layout
 
 - `canister/`: the Motoko analytics canister.

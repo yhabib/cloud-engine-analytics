@@ -4,10 +4,12 @@ import HeaderLog "HeaderLog";
 import Owners "Owners";
 import Principal "mo:core/Principal";
 import Runtime "mo:core/Runtime";
+import Sites "Sites";
 
 persistent actor Analytics {
   var headerLog : [HeaderLog.Entry] = [];
   var owners : [Principal] = [];
+  var sites : [Sites.Site] = [];
 
   public query func health() : async Text {
     Health.status();
@@ -41,5 +43,23 @@ persistent actor Analytics {
   public shared ({ caller }) func set_owners(list : [Principal]) : async () {
     if (not Principal.isController(caller)) Runtime.trap("only a controller can set owners");
     owners := Owners.normalize(list);
+  };
+
+  public shared ({ caller }) func add_site(id : Text, origins : [Text]) : async () {
+    if (not Owners.isOwner(owners, caller)) Runtime.trap("not an owner");
+    switch (Sites.make(id, origins)) {
+      case (#err msg) Runtime.trap(msg);
+      case (#ok site) { sites := Sites.put(sites, site) };
+    };
+  };
+
+  public shared query ({ caller }) func list_sites() : async [Sites.Site] {
+    if (not Owners.isOwner(owners, caller)) Runtime.trap("not an owner");
+    sites;
+  };
+
+  public shared ({ caller }) func remove_site(id : Text) : async () {
+    if (not Owners.isOwner(owners, caller)) Runtime.trap("not an owner");
+    sites := Sites.remove(sites, id);
   };
 };
