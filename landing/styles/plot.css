@@ -115,6 +115,46 @@
   display: inline-block;
 }
 
+.dash .plot-legend-item[hidden],
+.dash .plot-live[hidden] {
+  display: none;
+}
+
+.dash .plot-live {
+  margin-left: auto;
+  color: var(--dash-ink);
+  font-weight: 500;
+}
+
+.dash .plot-live-count {
+  font-variant-numeric: tabular-nums;
+}
+
+.dash .plot-live-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--dash-live);
+  margin-right: 7px;
+  vertical-align: middle;
+}
+
+@keyframes plot-live-pulse {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--dash-live) 50%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 9px color-mix(in srgb, var(--dash-live) 0%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dash .plot-live[data-pulse] .plot-live-dot {
+    animation: plot-live-pulse 2.4s ease-out infinite;
+  }
+}
+
 .dash .plot-legend-mark {
   width: 12px;
   height: 2px;
