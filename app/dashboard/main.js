@@ -65,7 +65,9 @@ function seriesOf(state) {
   return buckets(stats.days, state.range, stats.from, stats.to);
 }
 
+let scrubAt = null; // the bar under the pointer or keyboard, or null
 function onScrub(i) {
+  scrubAt = i;
   if (!current || !current.stats || isMenuOpen()) return;
   const bucket = i == null ? null : series[i];
   if (i != null && !bucket) return;
@@ -89,18 +91,23 @@ const chart = mountChart(plot, axis, { onScrub });
 const help = mountHelp($("help-button"), $("help-panel"));
 
 const live = mountLive($("live"), { onOpen: () => controller.selectRange("realtime") });
-const STABLE = ["site", "sites", "range", "metric", "stats", "html", "signedIn", "busy", "message"];
+// "sites" is left out: the controller hands out a new array on every render.
+const STABLE = ["site", "range", "metric", "stats", "html", "signedIn", "busy", "message"];
+const sameSites = (a, b) =>
+  a === b || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((s, i) => s === b[i] || JSON.stringify(s) === JSON.stringify(b[i])));
 
 function render(state) {
   const prev = current;
-  const liveOnly = !!prev && state.stats && STABLE.every((k) => prev[k] === state[k]);
+  const liveOnly = !!prev && state.stats && STABLE.every((k) => prev[k] === state[k]) && sameSites(prev.sites, state.sites);
   current = state;
   const { stats } = state;
   live.update(state.site ? state.live : null);
   if (liveOnly) {
     // A 30 s refresh: only the chart and the live element change.
     series = seriesOf(state);
+    const keep = scrubAt;
     chart.update(series, { metric: chartMetric(state), rangeId: state.range });
+    if (keep != null) chart.scrub(keep); // update() clears a scrub; put it back
     return;
   }
   closeMenu();
