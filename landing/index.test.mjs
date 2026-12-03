@@ -11,7 +11,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 
 const html = readFileSync(join(here, "index.html"), "utf8");
 
-test("index.html scripts: one deferred classic tracker, one ui module", () => {
+test("index.html scripts: one deferred classic tracker, three modules", () => {
   const tags = html.match(/<script\b[^>]*>/gi) ?? [];
   const attr = (tag, n) => tag.match(new RegExp(`\\s${n}(?:="([^"]*)")?(?=[\\s>])`))?.[1] ?? (new RegExp(`\\s${n}(?=[\\s>])`).test(tag) ? "" : undefined);
   const classic = tags.filter((t) => attr(t, "type") === undefined || attr(t, "type") === "text/javascript");
@@ -21,7 +21,7 @@ test("index.html scripts: one deferred classic tracker, one ui module", () => {
   assert.equal(attr(classic[0], "data-site-id"), "landing");
   assert.equal(attr(classic[0], "data-canister-url"), "%ANALYTICS_URL%");
   const others = tags.filter((t) => !classic.includes(t));
-  assert.deepEqual(others.map((t) => [attr(t, "type"), attr(t, "src")]), [["module", "/ui/tabs.js"]]);
+  assert.deepEqual(others.map((t) => [attr(t, "type"), attr(t, "src")]), [["module", "/ui/tabs.js"], ["module", "/ui/copy.js"], ["module", "/preview.js"]]);
 });
 
 test("page.css uses only tokens and no raw colour", () => {
@@ -31,17 +31,40 @@ test("page.css uses only tokens and no raw colour", () => {
   assert.equal(hasRawColor(css), false);
 });
 
+test("page.css wraps the long snippet", () => {
+  assert.match(readStyle("page"), /\.snippet--wrap\s*\{[^}]*white-space:\s*pre-wrap/);
+});
+
 test("index.html has no placeholder wording", () => {
   assert.doesNotMatch(html, /placeholder|sample/i);
 });
 
-test("three cards titled Private, Sovereign and Lightweight", () => {
-  const titles = [...html.matchAll(/class="card__title">([^<]*)</g)].map((m) => m[1]);
-  assert.deepEqual(titles, ["Private", "Sovereign", "Lightweight"]);
+test("hero has headline, lead, two buttons and the preview mount", () => {
+  const hero = html.match(/<section class="hero"[\s\S]*?<\/section>/)[0];
+  assert.equal((hero.match(/<h1\b/g) ?? []).length, 1);
+  assert.equal((hero.match(/<p class="hero__lead">/g) ?? []).length, 1);
+  assert.ok(!html.includes("hero__note"));
+  assert.ok(hero.includes('<a class="button button--primary" href="/dashboard.html?canister=%ANALYTICS_ID%&site=landing">See this page\'s stats</a>'));
+  assert.ok(hero.includes('<a class="button button--secondary" href="/docs/index.html?canister=%ANALYTICS_ID%">Read the docs</a>'));
+  const mount = '<div class="preview" id="preview" data-canister="%ANALYTICS_ID%" data-site="landing" aria-live="polite"></div>';
+  assert.ok(hero.includes(mount));
+  assert.ok(hero.indexOf(mount) > hero.indexOf("hero__actions"));
+});
+
+test("three features titled Private, Sovereign and Lightweight", () => {
+  const section = html.match(/<ul class="features">[\s\S]*?<\/ul>/)[0];
+  const items = section.split('<li class="features__item">').slice(1);
+  assert.equal(items.length, 3);
+  assert.deepEqual([...section.matchAll(/class="features__title">([^<]*)</g)].map((m) => m[1]), ["Private", "Sovereign", "Lightweight"]);
+  for (const i of items) assert.match(i, /<svg class="features__icon"[^>]*aria-hidden="true"/);
+  assert.ok(!html.match(/<section aria-labelledby="points-title">[\s\S]*?<\/section>/)[0].includes('class="card"'));
+  assert.doesNotMatch(section, /#[0-9a-f]{3,8}\b|rgb|hsl/i);
 });
 
 test("install snippets", () => {
-  const codes = [...html.matchAll(/<pre[^>]*><code>([\s\S]*?)<\/code><\/pre>/g)].map((m) => m[1]);
+  const codes = [...html.matchAll(/<pre[^>]*><code[^>]*>([\s\S]*?)<\/code><\/pre>/g)].map((m) => m[1]);
+  assert.ok(html.includes('<pre class="snippet snippet--wrap"><code id="install-snippet">'));
+  assert.match(html, /<button type="button"[^>]*data-copy="install-snippet"[^>]*>Copy<\/button>/);
   assert.equal(codes.length, 2);
   assert.ok(codes[0].includes('&lt;script defer src="%LANDING_URL%/tracker.js"'));
   assert.ok(codes[0].includes("data-site-id"));
@@ -81,6 +104,20 @@ test("build fills the canister URLs", async () => {
     assert.ok(built.includes('href="/dashboard.html?canister=aaaaa-aa&site=landing"'));
   } finally {
     rmSync(out, { recursive: true, force: true });
+  }
+});
+
+test("build fills the preview canister", async () => {
+  for (const [env, want] of [[{ ANALYTICS_CANISTER_ID: "aaaaa-aa" }, "aaaaa-aa"], [{}, ""]]) {
+    const out = mkdtempSync(join(tmpdir(), "landing-"));
+    try {
+      await build(out, env);
+      const built = readFileSync(join(out, "index.html"), "utf8");
+      assert.ok(built.includes(`id="preview" data-canister="${want}" data-site="landing"`));
+      assert.ok(!built.includes("%"));
+    } finally {
+      rmSync(out, { recursive: true, force: true });
+    }
   }
 });
 
