@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createController } from "./controller.js";
-import { ownerCommand } from "../../landing/dashboard/onboarding.js";
+import { ownerCommand } from "./onboarding.js";
 import { escape } from "../../landing/dashboard/chart.js";
 
 const CANISTER = "aaaaa-aa";

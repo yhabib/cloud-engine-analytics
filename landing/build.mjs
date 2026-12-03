@@ -71,7 +71,7 @@ export async function build(outDir = defaultOutDir, env = process.env) {
   writeFileSync(join(outDir, "dashboard.html"), renderHtml(readFileSync(join(here, "dashboard.html"), "utf8"), env, { trackerKb: kb }));
 
   await bundle({
-    entryPoints: [join(here, "settings", "main.js")],
+    entryPoints: [join(here, "..", "app", "settings", "main.js")],
     outfile: join(outDir, "settings.js"),
     bundle: true,
     format: "esm",

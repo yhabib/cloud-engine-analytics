@@ -1,6 +1,6 @@
 // Settings section: list sites and do everything with them: create, edit origins, switch public, delete data, remove.
-import { escape } from "../dashboard/chart.js";
-import { menuHtml } from "../../app/ui/menu.js";
+import { escape } from "../../landing/dashboard/chart.js";
+import { menuHtml } from "../ui/menu.js";
 import { isValidSiteId, parseOrigins } from "./validate.js";
 
 /** state: { busy: Set of site ids with a running request }. */

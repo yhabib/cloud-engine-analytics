@@ -1,4 +1,4 @@
-import { escape } from "./chart.js";
+import { escape } from "../../landing/dashboard/chart.js";
 
 export const RETENTION_DAYS = 396;
 export const POLL_MS = 5000;
