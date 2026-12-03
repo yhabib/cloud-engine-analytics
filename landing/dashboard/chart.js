@@ -108,11 +108,3 @@ export function lineChart(
 
   return `<svg class="chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="${escape(summary)}">${parts.join("")}</svg>`;
 }
-
-export function bar(value, max) {
-  const v = Number(value);
-  const m = Number(max);
-  let w = m > 0 && Number.isFinite(v) ? (100 * v) / m : 0;
-  w = Math.min(100, Math.max(0, w));
-  return `<svg class="chart__bar" viewBox="0 0 100 8" aria-hidden="true"><rect class="chart__bar-fill" x="0" y="0" width="${coord(w)}" height="8"/></svg>`;
-}

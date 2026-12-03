@@ -4,30 +4,36 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Dashboard</title>
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/styles.css" />
   </head>
-  <body>
-    <!-- shell:header dashboard -->
-    <main class="page">
-      <header class="dashboard-header">
-        <h1 class="dashboard-header__title">Dashboard</h1>
-        <div class="dashboard-header__controls">
-          <div class="dashboard-header__field" id="site-field" hidden>
-            <label for="site-select">Site</label>
-            <select class="select" id="site-select" disabled></select>
-          </div>
-          <div class="dashboard-header__field">
-            <span id="range-label">Date range</span>
-            <div class="dashboard-header__group" id="range-group" role="group" aria-labelledby="range-label">
-              <button type="button" class="button button--secondary" data-range="7d" aria-pressed="false" disabled>7 days</button>
-              <button type="button" class="button button--secondary" data-range="30d" aria-pressed="true" disabled>30 days</button>
-              <button type="button" class="button button--secondary" data-range="12m" aria-pressed="false" disabled>12 months</button>
-            </div>
-          </div>
-          <a class="button button--secondary" id="settings-link" href="/settings.html?canister=%ANALYTICS_ID%">Settings</a>
+  <body class="dash">
+    <div class="dash-sky">
+      <div class="dash-wrap">
+        <header class="dash-top">
+          <a class="dash-brand" href="/index.html?canister=%ANALYTICS_ID%"><img src="/icon.svg" width="28" height="28" alt="" />Analytics</a>
+          <nav class="dash-nav" aria-label="Main">
+            <a href="/dashboard.html?canister=%ANALYTICS_ID%" data-canister-link aria-current="page">Dashboard</a>
+            <a id="settings-link" href="/settings.html?canister=%ANALYTICS_ID%">Settings</a>
+            <a href="/docs/index.html?canister=%ANALYTICS_ID%" data-canister-link>Docs</a>
+          </nav>
+          <span class="dash-spacer"></span>
+          <button type="button" id="help-button" aria-label="Keyboard shortcuts">?</button>
+          <button type="button" class="dash-pill" id="auth-button" disabled>Sign in</button>
+          <div id="help-panel" hidden></div>
+        </header>
+        <p class="dash-message" id="message" role="status"></p>
+        <div class="dash-say">
+          <h1 class="say-h1" id="say">Dashboard</h1>
+          <div class="say-sub" id="sub"></div>
         </div>
-        <p class="dashboard-header__message" id="message" role="status"></p>
-      </header>
+        <div id="plot" class="dash-plot" hidden></div>
+      </div>
+    </div>
+    <div class="dash-wrap">
+      <div id="axis" class="dash-axis" hidden></div>
+    </div>
+    <main class="dash-wrap dash-main">
       <div id="report" aria-live="polite"></div>
     </main>
     <!-- shell:footer -->
