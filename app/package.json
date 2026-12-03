@@ -1,0 +1,15 @@
+{
+  "name": "app",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@icp-sdk/auth": "11.2.1",
+    "@icp-sdk/core": "6.1.3"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

@@ -93,11 +93,13 @@ export async function build(outDir = defaultOutDir, env = process.env) {
     logLevel: "silent",
   });
 
-  const stylesDir = join(here, "styles");
-  const rest = readdirSync(stylesDir)
-    .filter((f) => f.endsWith(".css") && f !== "tokens.css" && f !== "base.css")
-    .sort();
-  const css = ["tokens.css", "base.css", ...rest].map((f) => readFileSync(join(stylesDir, f), "utf8"));
+  const styleDirs = [join(here, "../app/styles"), join(here, "styles")];
+  const sheets = new Map();
+  for (const dir of styleDirs) {
+    for (const f of readdirSync(dir).filter((f) => f.endsWith(".css"))) sheets.set(f, join(dir, f));
+  }
+  const rest = [...sheets.keys()].filter((f) => f !== "tokens.css" && f !== "base.css").sort();
+  const css = ["tokens.css", "base.css", ...rest].map((f) => readFileSync(sheets.get(f), "utf8"));
   writeFileSync(join(outDir, "styles.css"), css.join("\n"));
 
   const fontsDir = join(here, "fonts");
