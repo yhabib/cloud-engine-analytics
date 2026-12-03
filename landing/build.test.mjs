@@ -16,9 +16,19 @@ test("replaces every occurrence of both placeholders", () => {
   assert.equal(out, `https://${A}.icp.net https://${L}.icp.net https://${A}.icp.net https://${L}.icp.net`);
 });
 
+test("%ANALYTICS_ID% becomes the bare trimmed ID", () => {
+  assert.equal(renderHtml("%ANALYTICS_ID%|%ANALYTICS_ID%", { ANALYTICS_CANISTER_ID: `  ${A}\n` }), `${A}|${A}`);
+  assert.equal(
+    renderHtml("?canister=%ANALYTICS_ID% %ANALYTICS_URL%", { ANALYTICS_CANISTER_ID: A }),
+    `?canister=${A} https://${A}.icp.net`,
+  );
+});
+
 test("missing, empty or invalid values become the empty string", () => {
   const bad = ["", "   ", "ABCDE-FGHIJ", "https://evil.example", '"><script>', "aaaaa", "aaaaa-bbbbbb", "aaaaa-1bbbb"];
   assert.equal(renderHtml("[%ANALYTICS_URL%][%LANDING_URL%]", {}), "[][]");
+  assert.equal(renderHtml("[%ANALYTICS_ID%]", {}), "[]");
+  for (const v of bad) assert.equal(renderHtml("[%ANALYTICS_ID%]", { ANALYTICS_CANISTER_ID: v }), "[]", v);
   for (const v of bad) {
     assert.equal(renderHtml("[%ANALYTICS_URL%][%LANDING_URL%]", { ANALYTICS_CANISTER_ID: v, LANDING_CANISTER_ID: v }), "[][]", v);
   }
