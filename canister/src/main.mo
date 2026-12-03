@@ -143,8 +143,7 @@ persistent actor Analytics {
 
   public shared query ({ caller }) func stats(_site : Text, _from : Nat, _to : Nat) : async Types.Stats {
     let (site, from, to) = (_site, _from, _to);
-    if (Sites.find(sites, site) == null) Runtime.trap("unknown site");
-    if (not (Owners.isOwner(owners, caller) or Sites.isPublic(publicSites, site))) Runtime.trap("not authorized");
+    if (not Sites.canRead(sites, publicSites, site, Owners.isOwner(owners, caller))) Runtime.trap("not authorized");
     if (from > to) Runtime.trap("invalid range");
     let oldest = Store.oldestDay(Visitor.dayOf(Time.now()));
     Stats.compute(site, from, to, Store.days(store, site, Nat.max(from, oldest), to));
