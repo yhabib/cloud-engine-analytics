@@ -150,7 +150,7 @@
 /* The upper part: the header, the sentence and the chart. Its bottom edge is the horizon. */
 .dash .dash-sky {
   background: linear-gradient(180deg, var(--dash-sky-0) 0%, var(--dash-sky-1) 100%);
-  border-bottom: 1px solid var(--dash-ink);
+  border-bottom: 1px solid var(--dash-horizon);
 }
 
 .dash .dash-top {
@@ -236,10 +236,6 @@
 
 .dash .dash-say {
   padding: 54px 0 0;
-}
-
-.dash .dash-plot {
-  margin-top: 46px;
 }
 
 .dash .dash-plot[hidden],

@@ -2,7 +2,7 @@
 .dash .plot-chart {
   position: relative;
   height: 260px;
-  margin-top: 14px;
+  margin-top: 44px;
   outline-offset: 6px;
 }
 
@@ -59,74 +59,6 @@
 .dash .plot-chart--scrub .plot-bar--on {
   opacity: 1;
   background: var(--dash-accent);
-}
-
-.dash .plot-legend {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  margin-top: 46px;
-  color: var(--dash-ink-2);
-  font-family: var(--font-dash);
-  font-size: 13px;
-}
-
-.dash .plot-legend[hidden] {
-  display: none;
-}
-
-.dash .plot-legend-item,
-.dash .plot-legend-mark {
-  display: inline-block;
-}
-
-.dash .plot-legend-item[hidden],
-.dash .plot-live[hidden] {
-  display: none;
-}
-
-.dash .plot-live {
-  margin-left: auto;
-  color: var(--dash-ink);
-  font-weight: 500;
-}
-
-.dash .plot-live-count {
-  font-variant-numeric: tabular-nums;
-}
-
-.dash .plot-live-dot {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--dash-live);
-  margin-right: 7px;
-  vertical-align: middle;
-}
-
-@keyframes plot-live-pulse {
-  from {
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--dash-live) 50%, transparent);
-  }
-  to {
-    box-shadow: 0 0 0 9px color-mix(in srgb, var(--dash-live) 0%, transparent);
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .dash .plot-live[data-pulse] .plot-live-dot {
-    animation: plot-live-pulse 2.4s ease-out infinite;
-  }
-}
-
-.dash .plot-legend-mark {
-  width: 12px;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--dash-ink);
-  margin-right: 7px;
-  vertical-align: middle;
 }
 
 .dash .plot-axis {

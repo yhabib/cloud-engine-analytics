@@ -200,25 +200,6 @@ test("plot.css uses declared tokens only and respects reduced motion", () => {
   }
 });
 
-test("plot.css pulses only with data-pulse and no reduced motion", () => {
-  const css = readStyle("plot");
-  assert.match(css, /\.dash \.plot-live\[hidden\]/);
-  assert.match(css, /\.dash \.plot-legend-item\[hidden\]/);
-  assert.match(css, /var\(--dash-live\)/);
-  const start = css.indexOf("@media (prefers-reduced-motion: no-preference)");
-  assert.ok(start >= 0);
-  let depth = 0, end = start;
-  for (let i = css.indexOf("{", start); i < css.length; i++) {
-    if (css[i] === "{") depth++;
-    if (css[i] === "}" && --depth === 0) { end = i; break; }
-  }
-  const outside = css.slice(0, start) + css.slice(end);
-  assert.doesNotMatch(outside.replace(/@keyframes[\s\S]*?\n}\n/g, ""), /animation\s*:/);
-  const inside = css.slice(start, end);
-  for (const m of inside.matchAll(/([^{}]+)\{[^{}]*animation\s*:/g)) assert.match(m[1], /\[data-pulse\]/);
-  assert.match(inside, /animation\s*:/);
-});
-
 const bk = (sessions, bounces, i = 0) => ({ label: "", start: day(10 - i), views: sessions, sessions, visitors: sessions, bounces });
 
 test("barHeights gives null for null values", () => {

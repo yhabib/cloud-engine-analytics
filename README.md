@@ -78,7 +78,7 @@ An owner can always call it. Anyone can call it for a public site.
 
 For this count only, the canister keeps the visitor hashes of the last minutes, at most 20000 per site, and drops them at the end of the UTC day.
 
-The dashboard shows this count in the legend row of the chart and reads it every 30 seconds.
+The dashboard does not show this count.
 
 ## Sites
 
@@ -129,7 +129,7 @@ It behaves like the script tag: one beacon on `init` and one on each route chang
 
 ## Dashboard
 
-Open `/dashboard.html?canister=<canister-id>&site=<site-id>&range=<7d|30d|12m>&metric=<visitors|views|sessions|views-per-session|bounce-rate>`. `canister` is required; `site` defaults to the first site in the list, `range` to `30d` and `metric` to `visitors`. Changing the site, range or metric updates the address too. The bounce rate is bounces divided by sessions, shown as a percent, and a day without sessions shows no value and no bar.
+Open `/dashboard.html?canister=<canister-id>&site=<site-id>&range=<7d|30d|12m>&metric=<visitors|views|sessions|views-per-session|bounce-rate>`. `canister` is required; `site` defaults to the first site in the list, `range` to `30d` and `metric` to `visitors`. Changing the site, range or metric updates the address too. Below the sentence, a row of four metrics (visitors, page views, sessions, views per session) shows the totals of the range, or the values of one day while the chart is scrubbed; a click selects that metric. The bounce rate is bounces divided by sessions, shown as a percent, and a day without sessions shows no value and no bar.
 
 Owners sign in with Internet Identity. The identity must be in the canister's owner list (`set_owners`); if it is not, the dashboard says so and shows the principal to add. Public sites open without signing in, and the site list then shows the public sites.
 

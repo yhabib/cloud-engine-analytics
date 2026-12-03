@@ -55,16 +55,17 @@ test("has the upper part, h1, plot, axis and report", () => {
   assert.ok(html.indexOf("</div>\n    <div class=\"dash-wrap\">\n      <div id=\"axis\"") > 0);
 });
 
-test("has the hidden legend between the sentence and the plot", () => {
-  assert.match(html, /<div class="plot-legend" id="legend" hidden>/);
-  assert.match(html, /<i class="plot-legend-mark" aria-hidden="true"><\/i>/);
-  assert.match(html, /<span class="plot-legend-item" id="legend-prior"><i class="plot-legend-mark" aria-hidden="true"><\/i><span id="legend-before">/);
-  assert.match(html, /<span class="plot-live" id="live" hidden><i class="plot-live-dot" aria-hidden="true"><\/i><span class="plot-live-count" id="live-count">0<\/span> here now<\/span>/);
-  assert.ok(html.indexOf('id="legend-prior"') < html.indexOf('id="live"'));
-  assert.ok(html.indexOf('id="legend"') < html.indexOf('id="live"'));
-  assert.ok(html.indexOf('id="say"') < html.indexOf('id="legend"'));
-  assert.ok(html.indexOf('id="legend"') < html.indexOf('id="plot"'));
+test("has the hidden metric row between the sentence and the plot, and no legend or sub line", () => {
+  assert.match(html, /<div id="metrics" hidden><\/div>/);
+  assert.ok(html.indexOf('id="say"') < html.indexOf('id="metrics"'));
+  assert.ok(html.indexOf('id="metrics"') < html.indexOf('id="plot"'));
+  assertDropped(html);
 });
+
+function assertDropped(page) {
+  for (const id of ["sub", "legend", "live"]) assert.doesNotMatch(page, new RegExp(`id="${id}"`));
+  assert.doesNotMatch(page, /here now/);
+}
 
 test("has the footer marker at the end", () => {
   assert.match(html, /<\/main>\s*\n\s*<!-- shell:footer -->/);
@@ -80,9 +81,8 @@ test("built page has one auth button, no shell header, the footer and the settin
     assert.match(built, /<footer class="shell-footer">/);
     assert.match(built, /id="settings-link" href="\/settings\.html\?canister=aaaaa-bbbbb-ccccc-ddddd-cai"/);
     assert.match(built, /<body class="dash">/);
-    assert.match(built, /id="legend" hidden>/);
-    assert.match(built, /id="legend-before"/);
-    assert.match(built, /id="live"/);
+    assert.match(built, /<div id="metrics" hidden><\/div>/);
+    assertDropped(built);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
