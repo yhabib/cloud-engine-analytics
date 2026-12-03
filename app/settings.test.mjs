@@ -9,6 +9,10 @@ import { readStyle, tokenNames, usedVars, hasRawColor } from "./css-helpers.mjs"
 
 const html = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "settings.html"), "utf8");
 
+test("has the canister meta", () => {
+  assert.match(html, /<meta name="analytics-canister-id" content="%ANALYTICS_ID%">/);
+});
+
 test("links the stylesheet and loads the bundle as a module", () => {
   assert.match(html, /<link rel="stylesheet" href="\/styles\.css"/);
   assert.match(html, /<script type="module" src="\/settings\.js"><\/script>/);
@@ -43,11 +47,15 @@ test("built page has the shared header with sign-in, dashboard link and footer",
   const dir = mkdtempSync(join(tmpdir(), "settings-build-"));
   try {
     await build(dir, { ANALYTICS_CANISTER_ID: "aaaaa-bbbbb-ccccc-ddddd-cai" });
-    const out = readFileSync(join(dir, "settings.html"), "utf8");
+    const out = readFileSync(join(dir, "settings", "index.html"), "utf8");
+
+test("has the canister meta", () => {
+  assert.match(html, /<meta name="analytics-canister-id" content="%ANALYTICS_ID%">/);
+});
     assert.equal([...out.matchAll(/id="auth-button"/g)].length, 1);
     const header = out.match(/<header class="shell-header">[\s\S]*?<\/header>/)[0];
     assert.match(header, /id="auth-button"/);
-    assert.match(out, /href="\/dashboard\.html\?canister=aaaaa-bbbbb-ccccc-ddddd-cai"/);
+    assert.match(out, /href="\/sites" data-canister-link>Dashboard</);
     assert.match(out, /<footer class="shell-footer">/);
   } finally {
     rmSync(dir, { recursive: true, force: true });

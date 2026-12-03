@@ -90,7 +90,7 @@ export function createController({
   const failureHtml = (error) => {
     const text = String((error && error.message) || error || "");
     if (/unknown site/i.test(text)) {
-      const href = "/dashboard.html" + toSearch({ canister: params.canister, range: state.range, metric: state.metric });
+      const href = "/sites" + toSearch({ canister: params.canister, range: state.range, metric: state.metric });
       return renderNotice({ text: NO_SITE, action: { label: "Show all sites", href } });
     }
     if (!state.signedIn && /not authorized/i.test(text)) {

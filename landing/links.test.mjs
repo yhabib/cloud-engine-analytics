@@ -72,13 +72,11 @@ test("dashboardLinkProblem accepts other links", () => {
 
 test("built pages never link to /dashboard/ or to a dashboard without a canister", () => {
   const dir = mkdtempSync(join(tmpdir(), "landing-links-"));
-  return build(dir, { ANALYTICS_CANISTER_ID: A, LANDING_CANISTER_ID: L }).then(
+  return build(dir, { ANALYTICS_CANISTER_ID: A, LANDING_CANISTER_ID: L, APP_CANISTER_ID: A }).then(
     () => {
       try {
         const files = htmlFiles(dir);
-        for (const f of ["index.html", "docs/index.html", "dashboard.html", "settings.html"]) {
-          assert.ok(files.includes(f), `expected built page ${f}, found ${files.join(", ")}`);
-        }
+        assert.deepEqual(files, ["docs/index.html", "index.html"]);
         for (const file of files) {
           const html = readFileSync(join(dir, file), "utf8");
           assert.ok(!html.includes("%ANALYTICS_ID%"), `${file} still contains %ANALYTICS_ID%`);
@@ -97,11 +95,10 @@ test("built pages never link to /dashboard/ or to a dashboard without a canister
         );
         assert.ok(stats, "index.html has no stats link to /dashboard.html with canister and site=landing");
 
-        const dashboard = readFileSync(join(dir, "dashboard.html"), "utf8");
-        const settings = internalLinks(dashboard).find(
-          ({ url }) => url.pathname === "/settings.html" && url.searchParams.get("canister") === A,
-        );
-        assert.ok(settings, "dashboard.html has no link to /settings.html with the canister");
+        const docs = readFileSync(join(dir, "docs", "index.html"), "utf8");
+        assert.ok(hrefs(docs).includes("/index.html"), "docs header brand goes to /index.html");
+        assert.ok(hrefs(docs).includes("/docs/index.html"), "docs header links to /docs/index.html");
+        assert.ok(hrefs(docs).includes(`https://${A}.icp.net/sites/landing`), "docs header dashboard link goes to the app");
       } finally {
         rmSync(dir, { recursive: true, force: true });
       }

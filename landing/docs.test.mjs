@@ -26,11 +26,12 @@ test("links the stylesheet and has the shell markers once, around main", () => {
 test("the built docs page has the shared header and footer", async () => {
   const dir = mkdtempSync(join(tmpdir(), "landing-docs-"));
   try {
-    await build(dir, { ANALYTICS_CANISTER_ID: "aaaaa-bbbbb-ccccc-ddddd-cai" });
+    await build(dir, { ANALYTICS_CANISTER_ID: "aaaaa-bbbbb-ccccc-ddddd-cai", APP_CANISTER_ID: "rrkah-fqaaa-aaaaa-aaaaq-cai" });
     const out = readFileSync(join(dir, "docs", "index.html"), "utf8");
     assert.equal(out.match(/class="shell-header"/g)?.length, 1);
     assert.equal(out.match(/class="shell-footer"/g)?.length, 1);
-    assert.ok(out.includes('href="/index.html?canister=aaaaa-bbbbb-ccccc-ddddd-cai"'));
+    assert.ok(out.includes('href="/index.html"'));
+    assert.ok(out.includes('href="https://rrkah-fqaaa-aaaaa-aaaaq-cai.icp.net/sites/landing"'));
     assert.match(out, /<a [^>]*href="\/docs\/index\.html[^"]*"[^>]*aria-current="page"[^>]*>Docs<\/a>|<a [^>]*aria-current="page"[^>]*href="\/docs\/index\.html[^"]*"[^>]*>Docs<\/a>/);
     assert.ok(!out.includes('id="auth-button"'));
     assert.ok(!out.includes("shell:"));

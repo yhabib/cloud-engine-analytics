@@ -3,6 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="analytics-canister-id" content="%ANALYTICS_ID%">
     <title>Dashboard</title>
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <!-- shell:theme -->
@@ -12,11 +13,11 @@
     <div class="dash-sky">
       <div class="dash-wrap">
         <header class="dash-top">
-          <a class="dash-brand" href="/index.html?canister=%ANALYTICS_ID%"><img src="/icon.svg" width="28" height="28" alt="" />Analytics</a>
+          <a class="dash-brand" href="/sites" data-canister-link><img src="/icon.svg" width="28" height="28" alt="" />Analytics</a>
           <nav class="dash-nav" aria-label="Main">
-            <a href="/dashboard.html?canister=%ANALYTICS_ID%" data-canister-link aria-current="page">Dashboard</a>
-            <a id="settings-link" href="/settings.html?canister=%ANALYTICS_ID%">Settings</a>
-            <a href="/docs/index.html?canister=%ANALYTICS_ID%" data-canister-link>Docs</a>
+            <a href="/sites" data-canister-link aria-current="page">Dashboard</a>
+            <a id="settings-link" href="/settings" data-canister-link>Settings</a>
+            <a href="%DOCS_URL%">Docs</a>
           </nav>
           <span class="dash-spacer"></span>
           <button type="button" class="keys-btn" data-theme-toggle></button>

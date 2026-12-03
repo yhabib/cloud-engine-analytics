@@ -140,7 +140,7 @@ test("unknown site is a notice linking to all sites", async () => {
   assert.match(t.last().html, /There is no site with this ID\./);
   assertNotice(t.last().html, "link");
   const href = t.last().html.match(/href="([^"]*)"/)[1];
-  assert.match(href, /^\/dashboard\.html\?/);
+  assert.match(href, /^\/sites\?/);
   assert.ok(href.includes(CANISTER));
   assert.doesNotMatch(href, /site=/);
 });

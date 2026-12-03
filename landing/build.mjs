@@ -33,7 +33,9 @@ export function renderHtml(html, env = process.env, { trackerKb = "" } = {}) {
   const analytics = canisterUrl(env.ANALYTICS_CANISTER_ID);
   const analyticsId = canisterId(env.ANALYTICS_CANISTER_ID);
   const landing = canisterUrl(env.LANDING_CANISTER_ID);
-  return applyShell(html)
+  const links = { home: "/index.html", docs: "/docs/index.html", dashboard: "%APP_URL%/sites/landing" };
+  return applyShell(html, links)
+    .replaceAll("%APP_URL%", () => canisterUrl(env.APP_CANISTER_ID))
     .replaceAll("%ANALYTICS_ID%", () => analyticsId)
     .replaceAll("%ANALYTICS_URL%", () => analytics)
     .replaceAll("%LANDING_URL%", () => landing)
@@ -57,32 +59,6 @@ export async function build(outDir = defaultOutDir, env = process.env) {
     writeFileSync(join(outDir, "docs", "index.html"), renderHtml(readFileSync(docsFile, "utf8"), env, { trackerKb: kb }));
   }
   cpSync(trackerFile, join(outDir, "tracker.js"));
-
-  await bundle({
-    entryPoints: [join(here, "../app/dashboard/main.js")],
-    outfile: join(outDir, "dashboard.js"),
-    bundle: true,
-    format: "esm",
-    minify: true,
-    target: "es2020",
-    platform: "browser",
-    logLevel: "silent",
-    nodePaths: [join(here, "node_modules")],
-  });
-  writeFileSync(join(outDir, "dashboard.html"), renderHtml(readFileSync(join(here, "dashboard.html"), "utf8"), env, { trackerKb: kb }));
-
-  await bundle({
-    entryPoints: [join(here, "..", "app", "settings", "main.js")],
-    outfile: join(outDir, "settings.js"),
-    bundle: true,
-    format: "esm",
-    minify: true,
-    target: "es2020",
-    platform: "browser",
-    logLevel: "silent",
-    nodePaths: [join(here, "node_modules")],
-  });
-  writeFileSync(join(outDir, "settings.html"), renderHtml(readFileSync(join(here, "settings.html"), "utf8"), env, { trackerKb: kb }));
 
   await bundle({
     entryPoints: [join(here, "preview", "main.js")],
