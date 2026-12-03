@@ -239,3 +239,51 @@ test("scrub marks plot-mark--on", () => {
   assert.equal(marks()[1].classList.has("plot-mark--on"), true);
   assert.equal(marks()[0].classList.has("plot-mark--on"), false);
 });
+
+const bk = (sessions, bounces, i = 0) => ({ label: "", start: day(10 - i), views: sessions, sessions, visitors: sessions, bounces });
+
+test("barHeights gives null for null values", () => {
+  assert.deepEqual(barHeights([null, 0.5, 0], 1), [null, 50, 0]);
+});
+
+test("gridLines for bounce-rate reads as percents", () => {
+  assert.deepEqual(gridLines(0.5, "bounce-rate").map((g) => g.label), ["50%", "25%"]);
+  assert.deepEqual(gridLines(1, "bounce-rate").map((g) => g.label), ["100%", "50%"]);
+});
+
+test("bounce rate chart: no bar for a day without sessions, class cleared on update", () => {
+  const { plot, chart, bars } = setup();
+  chart.update([bk(10, 5, 0), bk(0, 0, 1), bk(4, 1, 2)], { metric: "bounce-rate", rangeId: "7d" });
+  assert.equal(plot.attrs["aria-label"], "Bounce rate for each day. Use the arrow keys to read a day.");
+  assert.deepEqual(bars().map((b) => b.classList.has("plot-bar--none")), [false, true, false]);
+  assert.ok(!bars()[1].style.height);
+  assert.equal(bars()[0].style.height, "100%");
+  chart.update([bk(10, 5, 0), bk(2, 1, 1), bk(4, 1, 2)], { metric: "bounce-rate", rangeId: "7d" });
+  assert.ok(bars().every((b) => !b.classList.has("plot-bar--none")));
+});
+
+test("bounce rate scale is capped at 100% and is 1 with no values", () => {
+  const { plot, chart, bars } = setup();
+  chart.update([bk(10, 9, 0), bk(10, 10, 1)], { metric: "bounce-rate", rangeId: "7d" });
+  assert.equal(plot.children[0].children[0].textContent, "100%");
+  assert.equal(plot.children[1].children[0].textContent, "50%");
+  assert.equal(bars()[1].style.height, "100%");
+  chart.update([bk(0, 0, 0), bk(5, 0, 1)], { metric: "bounce-rate", rangeId: "7d" });
+  assert.equal(plot.children[0].children[0].textContent, "100%");
+});
+
+test("a prior bucket without sessions gives a hidden marker; over ignores a missing bar", () => {
+  const { chart, marks } = setup();
+  chart.update([bk(10, 5, 0), bk(0, 0, 1)], { metric: "bounce-rate", rangeId: "7d", prior: [bk(0, 0), bk(4, 2)] });
+  assert.equal(marks()[0].hidden, true);
+  assert.equal(marks()[1].hidden, false);
+  assert.equal(marks()[1].classList.has("plot-mark--over"), false);
+  assert.deepEqual(markerSpots([null], [0.5], 1), [{ at: 50, over: false }]);
+});
+
+test("scrub works over a bar without value", () => {
+  const { chart, calls } = setup();
+  chart.update([bk(10, 5, 0), bk(0, 0, 1)], { metric: "bounce-rate", rangeId: "7d" });
+  chart.scrub(1);
+  assert.deepEqual(calls, [1]);
+});
