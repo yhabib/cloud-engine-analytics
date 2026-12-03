@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { renderHtml } from "./build.mjs";
 import { hasRawColor, readStyle, tokenNames, usedVars } from "./css-helpers.mjs";
-import { GITHUB_URL, applyShell, renderFooter, renderHeader } from "./shell.mjs";
+import { GITHUB_URL, applyShell, renderFooter, renderHeader, renderTheme } from "./shell.mjs";
 import { carryCanister } from "./ui/shell.js";
 
 const links = (h) => h.match(/<a [^>]*>/g);
@@ -96,4 +96,19 @@ test("content width token", () => {
   assert.match(readStyle("tokens"), /--content-max:\s*1100px/);
   assert.ok(usedVars(readStyle("page")).has("--content-max"));
   assert.ok(usedVars(readStyle("shell")).has("--content-max"));
+});
+
+test("applyShell replaces the theme marker with renderTheme()", () => {
+  const out = applyShell("<head><!-- shell:theme --></head>");
+  assert.equal(out, `<head>${renderTheme()}</head>`);
+  assert.ok(!out.includes("<!--"));
+});
+
+test("renderHeader has one theme toggle per page, before the auth button", () => {
+  for (const p of ["landing", "docs", "dashboard", "settings"]) {
+    const h = renderHeader(p);
+    assert.equal(h.match(/data-theme-toggle/g).length, 1);
+    assert.match(h, /<button type="button" class="shell-header__theme" data-theme-toggle><\/button>/);
+    if (p === "dashboard" || p === "settings") assert.ok(h.indexOf("data-theme-toggle") < h.indexOf('id="auth-button"'));
+  }
 });

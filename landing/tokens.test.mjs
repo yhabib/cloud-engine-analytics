@@ -13,7 +13,7 @@ const AGREED = [
 ];
 
 const tokens = readStyle("tokens");
-const darkStart = tokens.indexOf("@media (prefers-color-scheme: dark)");
+const darkStart = tokens.indexOf(':root[data-theme="dark"]');
 const lightCss = tokens.slice(0, darkStart);
 const darkCss = tokens.slice(darkStart);
 
@@ -38,10 +38,12 @@ function ratio(a, b) {
 test("every agreed token is declared", () => {
   const names = tokenNames();
   for (const n of AGREED) assert.ok(names.has(n), `missing ${n}`);
-  assert.match(lightCss, /color-scheme:\s*light dark/);
+  assert.match(lightCss, /color-scheme:\s*light;/);
+  assert.doesNotMatch(tokens, /prefers-color-scheme/);
+  assert.match(darkCss, /color-scheme:\s*dark;/);
 });
 
-test("dark media block redefines every colour and shadow token", () => {
+test("dark block redefines every colour and shadow token", () => {
   assert.ok(darkStart > 0);
   const d = values(darkCss);
   for (const n of [...COLORS, "--shadow-md", "--shadow-lg"]) assert.ok(n in d, `dark lacks ${n}`);

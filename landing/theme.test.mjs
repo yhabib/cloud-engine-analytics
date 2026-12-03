@@ -1,0 +1,155 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import vm from "node:vm";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { build } from "./build.mjs";
+import { hasRawColor, readStyle, tokenNames, usedVars } from "./css-helpers.mjs";
+import { renderTheme } from "./shell.mjs";
+import { mountTheme, nextTheme, readTheme, resolveTheme } from "./ui/theme.js";
+
+test("readTheme defaults to light", () => {
+  for (const v of [undefined, null, "", "Dark", "auto", 3]) assert.equal(readTheme(v), "light");
+  for (const v of ["light", "dark", "system"]) assert.equal(readTheme(v), v);
+});
+
+test("nextTheme cycles light, dark, system", () => {
+  assert.equal(nextTheme("light"), "dark");
+  assert.equal(nextTheme("dark"), "system");
+  assert.equal(nextTheme("system"), "light");
+  assert.equal(nextTheme("bogus"), "dark");
+});
+
+test("resolveTheme", () => {
+  assert.equal(resolveTheme("light", true), "light");
+  assert.equal(resolveTheme("dark", false), "dark");
+  assert.equal(resolveTheme("system", true), "dark");
+  assert.equal(resolveTheme("system", false), "light");
+  assert.equal(resolveTheme(null, true), "light");
+});
+
+function fakes(stored, { throwing = false } = {}) {
+  const listeners = {};
+  const attrs = {};
+  const button = {
+    innerHTML: "",
+    setAttribute: (k, v) => { attrs[k] = v; },
+    addEventListener: (t, f) => { listeners[t] = f; },
+  };
+  const store = { saved: {} };
+  const storage = {
+    getItem: (k) => { if (throwing) throw new Error("denied"); return stored ?? null; },
+    setItem: (k, v) => { if (throwing) throw new Error("denied"); store.saved[k] = v; },
+  };
+  const mq = { matches: false, handlers: [], addEventListener(_, f) { this.handlers.push(f); } };
+  const root = { dataset: {} };
+  return { button, attrs, listeners, storage, store, mq, root, matchMedia: () => mq };
+}
+
+test("mountTheme applies the stored state and renders the button", () => {
+  const f = fakes("dark");
+  mountTheme(f.button, f);
+  assert.equal(f.root.dataset.theme, "dark");
+  assert.equal(f.attrs["aria-label"], "Theme: Dark");
+  assert.equal(f.attrs.title, "Theme: Dark");
+  assert.match(f.button.innerHTML, /aria-hidden="true"/);
+});
+
+test("click cycles, saves, applies and updates label and title", () => {
+  const f = fakes(null);
+  mountTheme(f.button, f);
+  assert.equal(f.root.dataset.theme, "light");
+  assert.equal(f.attrs["aria-label"], "Theme: Light");
+  const icons = [f.button.innerHTML];
+  f.listeners.click();
+  assert.equal(f.store.saved.theme, "dark");
+  assert.equal(f.root.dataset.theme, "dark");
+  assert.equal(f.attrs["aria-label"], "Theme: Dark");
+  icons.push(f.button.innerHTML);
+  f.mq.matches = true;
+  f.listeners.click();
+  assert.equal(f.store.saved.theme, "system");
+  assert.equal(f.root.dataset.theme, "dark");
+  assert.equal(f.attrs.title, "Theme: System");
+  icons.push(f.button.innerHTML);
+  assert.equal(new Set(icons).size, 3);
+  f.listeners.click();
+  assert.equal(f.store.saved.theme, "light");
+  assert.equal(f.root.dataset.theme, "light");
+});
+
+test("a media change applies only in system", () => {
+  const f = fakes("light");
+  mountTheme(f.button, f);
+  f.mq.matches = true;
+  f.mq.handlers.forEach((h) => h());
+  assert.equal(f.root.dataset.theme, "light");
+  f.listeners.click(); // dark
+  f.listeners.click(); // system, matches
+  assert.equal(f.root.dataset.theme, "dark");
+  f.mq.matches = false;
+  f.mq.handlers.forEach((h) => h());
+  assert.equal(f.root.dataset.theme, "light");
+});
+
+test("storage errors are ignored", () => {
+  const f = fakes(null, { throwing: true });
+  mountTheme(f.button, f);
+  assert.equal(f.root.dataset.theme, "light");
+  f.listeners.click();
+  assert.equal(f.root.dataset.theme, "dark");
+});
+
+function runInline(stored, { throwing = false, dark = false } = {}) {
+  const src = renderTheme().match(/^<script>([\s\S]*?)<\/script>/)[1];
+  const document = { documentElement: { dataset: {} } };
+  const ctx = {
+    document,
+    matchMedia: (q) => { assert.equal(q, "(prefers-color-scheme: dark)"); return { matches: dark }; },
+  };
+  if (throwing) Object.defineProperty(ctx, "localStorage", { get() { throw new Error("denied"); } });
+  else ctx.localStorage = stored === undefined ? {} : { theme: stored };
+  vm.runInNewContext(src, ctx);
+  return document.documentElement.dataset.theme;
+}
+
+test("inline script resolves each stored value", () => {
+  assert.equal(runInline(undefined), "light");
+  assert.equal(runInline("light", { dark: true }), "light");
+  assert.equal(runInline("dark"), "dark");
+  assert.equal(runInline("system", { dark: true }), "dark");
+  assert.equal(runInline("system", { dark: false }), "light");
+  assert.equal(runInline("junk", { dark: true }), "light");
+  assert.equal(runInline(undefined, { throwing: true }), "light");
+});
+
+test("renderTheme is the inline script then the module", () => {
+  assert.match(renderTheme(), /^<script>[^<]*<\/script><script type="module" src="\/ui\/theme\.js"><\/script>$/);
+});
+
+test("theme.css uses only declared tokens and no raw colour", () => {
+  const css = readStyle("theme");
+  for (const v of usedVars(css)) assert.ok(tokenNames().has(v), `undeclared ${v}`);
+  assert.equal(hasRawColor(css), false);
+});
+
+test("built pages load the theme script first and have one toggle", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "theme-build-"));
+  try {
+    await build(dir, { ANALYTICS_CANISTER_ID: "aaaaa-bbbbb-ccccc-ddddd-cai" });
+    for (const f of ["index.html", "docs/index.html", "dashboard.html", "settings.html"]) {
+      const out = readFileSync(join(dir, f), "utf8");
+      const head = out.slice(out.indexOf("<head>"), out.indexOf("</head>"));
+      const inline = head.indexOf(renderTheme().split("</script>")[0]);
+      assert.ok(inline > 0, f);
+      assert.ok(inline < head.indexOf('<link rel="stylesheet"'), f);
+      assert.equal(out.match(/src="\/ui\/theme\.js"/g).length, 1, f);
+      assert.equal(out.match(/data-theme-toggle/g).length, 1, f);
+      assert.ok(!out.includes("<!-- shell:"), f);
+    }
+    assert.match(readFileSync(join(dir, "ui", "theme.js"), "utf8"), /mountTheme/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
