@@ -1,7 +1,7 @@
 /* Dashboard bar chart. Its bottom edge is the horizon; the axis sits below it. */
 .dash .plot-chart {
   position: relative;
-  height: 280px;
+  height: 260px;
   margin-top: 14px;
   outline-offset: 6px;
 }
@@ -37,11 +37,15 @@
 .dash .plot-bar {
   min-height: 2px;
   border-radius: 4px 4px 0 0;
-  background: var(--dash-ink);
+  background: var(--dash-bar);
   transition:
     height 450ms var(--ease-out),
     opacity 150ms var(--ease-out),
     background-color 100ms var(--ease-out);
+}
+
+.dash .plot-bar--zero {
+  min-height: 0;
 }
 
 .dash .plot-bar--none {
@@ -55,49 +59,6 @@
 .dash .plot-chart--scrub .plot-bar--on {
   opacity: 1;
   background: var(--dash-accent);
-}
-
-.dash .plot-marks {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  gap: 4px;
-  padding-left: 44px;
-  pointer-events: none;
-}
-
-.dash .plot-mark-slot {
-  position: relative;
-  height: 100%;
-}
-
-.dash .plot-mark {
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 2px;
-  margin-bottom: -1px;
-  background: var(--dash-sky-1);
-  transition:
-    bottom 450ms var(--ease-out),
-    opacity 150ms var(--ease-out);
-}
-
-.dash .plot-mark--over {
-  left: 15%;
-  right: 15%;
-  background: var(--dash-ink);
-  border-radius: 2px;
-}
-
-.dash .plot-chart--scrub .plot-mark {
-  opacity: 0.22;
-}
-
-.dash .plot-chart--scrub .plot-mark--on {
-  opacity: 1;
 }
 
 .dash .plot-legend {
@@ -201,11 +162,6 @@
     padding-left: 0;
   }
 
-  .dash .plot-marks {
-    gap: 2px;
-    padding-left: 0;
-  }
-
   .dash .plot-axis {
     gap: 2px;
     padding-left: 0;
@@ -218,8 +174,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dash .plot-bar,
-  .dash .plot-mark {
+  .dash .plot-bar {
     transition: none;
   }
 }
