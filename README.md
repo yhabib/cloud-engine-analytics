@@ -129,34 +129,52 @@ It behaves like the script tag: one beacon on `init` and one on each route chang
 
 ## Dashboard
 
-Open `/dashboard.html?canister=<canister-id>&site=<site-id>&range=<7d|30d|12m>&metric=<visitors|views|sessions|views-per-session|bounce-rate>`. `canister` is required; `site` defaults to the first site in the list, `range` to `30d` and `metric` to `visitors`. Changing the site, range or metric updates the address too. Below the sentence, a row of four metrics (visitors, page views, sessions, views per session) shows the totals of the range, or the values of one day while the chart is scrubbed; a click selects that metric. The bounce rate is bounces divided by sessions, shown as a percent, and a day without sessions shows no value and no bar.
+The dashboard is part of the app (`app/`), a static site served by the `app` canister. It needs no canister parameter: it finds the analytics canister ID from the `ANALYTICS_CANISTER_ID` set at build time, or else from the `PUBLIC_CANISTER_ID:analytics` variable of the asset canister. `?canister=<canister-id>` is an optional override for development, accepted on every page and carried along in the links.
 
-Owners sign in with Internet Identity. The identity must be in the canister's owner list (`set_owners`); if it is not, the dashboard says so and shows the principal to add. Public sites open without signing in, and the site list then shows the public sites.
+Routes:
 
-A signed-in user who is not an owner sees their principal and the `add_owner` command to run, and an owner with no site sees a form to create the first one. A site that has never received data shows the script tag with its site ID; the dashboard opens by itself when the first page view arrives (it checks every 5 seconds).
+- `/` goes to `/sites`.
+- `/sites` lists the sites. With no site, a signed-in owner sees a form to create the first one, and a signed-out visitor sees the public sites, or a note that there are none.
+- `/sites/<site-id>?range=<7d|30d|12m>&metric=<visitors|views|sessions|views-per-session|bounce-rate>` shows one site. `range` defaults to `30d` and `metric` to `visitors`; a value that is not valid falls back to the default. Changing the site, range or metric updates the address too.
+- Any other path says the page does not exist and links to `/sites`.
+
+Below the sentence, a row of four metrics (visitors, page views, sessions, views per session) shows the totals of the range, or the values of one day while the chart is scrubbed; a click selects that metric. The bounce rate is bounces divided by sessions, shown as a percent, and a day without sessions shows no value and no bar.
+
+Owners sign in with Internet Identity. The identity must be in the canister's owner list; if it is not, the dashboard says so and shows the principal to add. Public sites open without signing in.
+
+A signed-in user who is not an owner sees their principal and the `add_owner` command to run. A site that has never received data shows the script tag with its site ID; the dashboard opens by itself when the first page view arrives (it checks every 5 seconds).
 
 Countries are approximate: they come from the visitor's time zone, not from an IP address.
 
 ## Settings
 
-Open `/settings.html?canister=<canister-id>` (the dashboard header links to it). Only owners can use it: sign in with Internet Identity, and if the identity is not an owner the page shows the principal to add.
+Open `/settings` on the app (the dashboard header links to it). Only owners can use it: sign in with Internet Identity, and if the identity is not an owner the page shows the principal to add.
 
 It manages the canister's sites and their allowed origins, whether a site is public or private, deleting the stored data of a site, and the list of owners.
 
+### Signing in on the app's origin
+
+Internet Identity gives a different principal on each origin. The principal on the app's origin is not the one you had on the old landing origin, so an existing owner is not an owner there yet. The app shows the new principal and the `add_owner` command. An owner, or a controller of the analytics canister, runs it once:
+
+```
+icp canister call analytics add_owner '(principal "<principal shown by the app>")' -n ic
+```
+
 ## Layout
 
-- `canister/`: the Motoko analytics canister.
+- `canister/`: the Motoko analytics canister (the backend).
+- `app/`: the static site with the dashboard (`/sites`), the settings (`/settings`) and the tracker (`/tracker.js`).
+- `landing/`: the product site, only `/` and `/docs`. Its old `/dashboard.html` and `/settings.html` redirect to the app.
 - `tracker/`: the tracking script (under 1.5 kB, gzipped).
-- `landing/`: the landing page and the dashboard.
-- `scripts/ci.sh`: the checks that CI runs on each pull request.
+- `scripts/`: `ci.sh` runs every `scripts/ci/*.sh`, the checks for all parts, on each pull request. `deploy.sh` is our production deploy of all three canisters.
 
-A merge to `main` deploys the parts that changed. A tag releases the canister WASM.
+A tag releases the canister WASM.
 
 ## Demo
 
-The landing page tracks itself with the site ID `landing` and links to its public dashboard at `/dashboard.html?canister=<analytics canister ID>&site=landing`.
+The landing page tracks itself with the site ID `landing` and links to its public dashboard at `<app URL>/sites/landing`.
 
-The build fills the canister URLs from `ANALYTICS_CANISTER_ID` and `LANDING_CANISTER_ID`. When they are missing, the tracker stays off, so CI builds send no beacons. The build also fills `%ANALYTICS_ID%` with the bare analytics canister ID (no scheme, no `.icp.net`).
+The landing build fills the URLs from `ANALYTICS_CANISTER_ID`, `APP_CANISTER_ID` and `LANDING_CANISTER_ID`. `%APP_URL%` becomes `https://<APP_CANISTER_ID>.icp.net`. When they are missing, the values stay empty and the tracker stays off, so CI builds send no beacons. The build also fills `%ANALYTICS_ID%` with the bare analytics canister ID (no scheme, no `.icp.net`).
 
 One-time owner steps on the analytics canister:
 
@@ -167,4 +185,20 @@ set_site_public("landing", true)
 
 ## Where it goes
 
-The cloud engine console installs the released WASM as a platform canister and shows an Analytics tab on the canister page.
+`icp deploy` in the repo root installs the app as two canisters, `analytics` (from `canister/`) and `app` (from `app/`). The engine console groups them as one project, "Cloud Engine Analytics", with the canisters "Backend" (analytics) and "Dashboard" (app). The app is the main canister and its icon is `/icon.svg`. There is no `__META_BASE_URL`, so the console opens the app's gateway URL.
+
+The landing page is its own project, "Cloud Engine Analytics website", and deploys from `landing/` (`cd landing && icp deploy`).
+
+`scripts/deploy.sh` is the production deploy: it upgrades the analytics, app and landing canisters by their existing IDs (`ANALYTICS_CANISTER_ID`, `APP_CANISTER_ID`, `LANDING_CANISTER_ID`).
+
+The analytics canister holds the data, so it is only ever upgraded, never reinstalled.
+
+### Newer engines
+
+On newer engines the engine operator registers the app. Call it with the canister IDs of your deploy:
+
+```sh
+icp canister call <engine-operator-id> setApp '(record { key = "cloud-engine-analytics"; name = "Cloud Engine Analytics"; canisters = vec { record { canister_id = opt principal "<analytics-id>"; name = opt "Backend" }; record { canister_id = opt principal "<app-id>"; name = opt "Dashboard" } }; main_canister = principal "<app-id>"; base_url = "https://<app-id>.icp.net"; icon_path = "/icon.svg" })' -n ic
+```
+
+`setApp` replaces the whole record, so always pass every field and every canister. The field types here follow the console's app metadata; check them against the Candid of your engine operator, which is not in this repo.
