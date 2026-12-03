@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { renderTable, validateCreate, createSite, removeSite } from "./sites.js";
+import { renderSection, renderTable, validateCreate, createSite, removeSite, setPublic, saveOrigins, deleteData, canConfirm } from "./sites.js";
 
 function mockCtx(sites = [], failOn = null) {
   const calls = [];
@@ -13,21 +13,82 @@ function mockCtx(sites = [], failOn = null) {
     sites: () => sites,
     refreshSites: rec("refreshSites"),
     notify: (t) => calls.push(["notify", t]),
-    client: { addSite: rec("addSite"), removeSite: rec("removeSite"), deleteSiteData: rec("deleteSiteData") },
+    client: { addSite: rec("addSite"), removeSite: rec("removeSite"), deleteSiteData: rec("deleteSiteData"), setSitePublic: rec("setSitePublic") },
   };
 }
 
-test("table lists sites and escapes values", () => {
+test("section starts with the Sites heading", () => {
+  assert.ok(renderSection().startsWith('<h2 class="settings__heading">Sites</h2>'));
+  assert.match(renderSection(), /<h3 class="card__title">Add a site<\/h3>/);
+  assert.match(renderSection(), /data-list-error/);
+});
+
+test("table has one row per site with switch, edit button and menu", () => {
   const html = renderTable([
     { id: "a<b", origins: ["https://x.com", "http://y.com"], isPublic: true },
     { id: "c", origins: ["https://z.com"], isPublic: false },
-  ]);
-  assert.match(html, /a&lt;b/);
+  ], { busy: new Set(["c"]) });
+  assert.equal(html.match(/<tr data-site=/g).length, 2);
+  assert.match(html, /<code>a&lt;b<\/code>/);
   assert.doesNotMatch(html, /a<b/);
-  assert.match(html, /https:\/\/x\.com, http:\/\/y\.com/);
-  assert.match(html, /Public/);
-  assert.match(html, /Private/);
-  assert.match(html, /button--danger button--sm/);
+  assert.match(html, /https:\/\/x\.com<br>http:\/\/y\.com/);
+  assert.equal(html.match(/role="switch"/g).length, 2);
+  assert.equal(html.match(/ checked/g).length, 1);
+  assert.match(html, /data-public="a&lt;b"[^>]* checked/);
+  assert.match(html, /data-public="c"[^>]*disabled/);
+  assert.doesNotMatch(html, /data-public="a&lt;b"[^>]*disabled/);
+  assert.equal(html.match(/button--ghost button--sm" data-edit=/g).length, 2);
+  assert.equal(html.match(/data-menu-action="delete-data"/g).length, 2);
+  assert.equal(html.match(/data-menu-action="remove"/g).length, 2);
+  assert.equal(html.match(/menu__item--danger/g).length, 4);
+  assert.equal(html.match(/data-menu-action=/g).length, 4);
+  assert.match(html, /aria-label="Actions for c"/);
+});
+
+test("setPublic success refreshes and notifies", async () => {
+  const ctx = mockCtx();
+  assert.deepEqual(await setPublic(ctx, "s", true), { id: "s" });
+  assert.deepEqual(ctx.calls, [["setSitePublic", "s", true], ["refreshSites"], ["notify", "s is now public."]]);
+  const ctx2 = mockCtx();
+  await setPublic(ctx2, "s", false);
+  assert.deepEqual(ctx2.calls[2], ["notify", "s is now private."]);
+});
+
+test("setPublic failure returns the error", async () => {
+  const ctx = mockCtx([], "setSitePublic");
+  assert.deepEqual(await setPublic(ctx, "s", true), { error: "setSitePublic failed" });
+  assert.deepEqual(ctx.calls.map((c) => c[0]), ["setSitePublic"]);
+});
+
+test("saveOrigins validates without calling the client", async () => {
+  const ctx = mockCtx();
+  assert.match((await saveOrigins(ctx, "s", "https://a.com nope")).error, /^Invalid origins: nope/);
+  assert.equal((await saveOrigins(ctx, "s", " \n")).error, "A site needs at least one origin.");
+  assert.deepEqual(ctx.calls, []);
+});
+
+test("saveOrigins success and failure", async () => {
+  const ctx = mockCtx();
+  assert.deepEqual(await saveOrigins(ctx, "s", "https://a.com\nhttps://b.com"), { id: "s" });
+  assert.deepEqual(ctx.calls, [["addSite", "s", ["https://a.com", "https://b.com"]], ["refreshSites"], ["notify", "Origins of s saved."]]);
+  const bad = mockCtx([], "addSite");
+  assert.deepEqual(await saveOrigins(bad, "s", "https://a.com"), { error: "addSite failed" });
+});
+
+test("deleteData success and failure", async () => {
+  const ctx = mockCtx();
+  assert.deepEqual(await deleteData(ctx, "s"), { id: "s" });
+  assert.deepEqual(ctx.calls, [["deleteSiteData", "s"], ["notify", "All data of s deleted."]]);
+  const bad = mockCtx([], "deleteSiteData");
+  assert.deepEqual(await deleteData(bad, "s"), { error: "deleteSiteData failed" });
+  assert.deepEqual(bad.calls, [["deleteSiteData", "s"]]);
+});
+
+test("canConfirm needs an exact untrimmed match", () => {
+  assert.equal(canConfirm("abc", "abc"), true);
+  assert.equal(canConfirm("abc ", "abc"), false);
+  assert.equal(canConfirm("ABC", "abc"), false);
+  assert.equal(canConfirm("", ""), false);
 });
 
 test("table empty state", () => {
