@@ -25,11 +25,18 @@ function chip(pick, inner) {
   return `<button type="button" class="say-tok" data-pick="${pick}" aria-haspopup="menu" aria-expanded="false">${inner}${CHEVRON}</button>`;
 }
 
+// "a 42%", "an 8%": the article follows the spoken number.
+function articleFor(value, metric) {
+  if (metric !== "bounce-rate" || value === null || value === undefined) return "";
+  return /^(8\d?|11|18)%$/.test(formatMetric(value, metric)) ? "an " : "a ";
+}
+
 export function sayHtml({ site, metric, value, rangeId, bucket } = {}) {
   const siteChip = chip("site", escape(site));
+  const noRate = metric === "bounce-rate" && (value === null || value === undefined);
   const metricChip = chip(
     "metric",
-    `<span class="say-num">${escape(formatMetric(value, metric))}</span> ${escape(unitOf(value, metric))}`,
+    `<span class="say-num">${noRate ? "no" : escape(formatMetric(value, metric))}</span> ${escape(unitOf(value, metric))}`,
   );
   if (bucket) {
     const date = new Date(bucket.start * DAY_MS);
@@ -37,10 +44,10 @@ export function sayHtml({ site, metric, value, rangeId, bucket } = {}) {
       rangeId === "12m"
         ? `in ${monthFormat.format(date)}`
         : `on <span class="say-day">${dayFormat.format(date)}</span>`;
-    return `${siteChip} had ${metricChip}${BREAK}${when}.`;
+    return `${siteChip} had ${articleFor(value, metric)}${metricChip}${BREAK}${when}.`;
   }
   const range = RANGES.find((r) => r.id === rangeId) ?? RANGES.find((r) => r.id === DEFAULT_RANGE);
-  return `${siteChip} had ${metricChip}${BREAK}in the ${chip("range", escape(range.phrase))}.`;
+  return `${siteChip} had ${articleFor(value, metric)}${metricChip}${BREAK}in the ${chip("range", escape(range.phrase))}.`;
 }
 
 const ARROW =
@@ -51,7 +58,9 @@ function deltaHtml(total, metric, prior, rangeId) {
   if (!prior) return "";
   const before = metricValue(prior, metric);
   if (!before) return "";
-  const change = (metricValue(total, metric) - before) / before;
+  const now = metricValue(total, metric);
+  if (now === null || now === undefined) return "";
+  const change = (now - before) / before;
   const n = Math.round(Math.abs(change) * 100);
   const up = change >= 0 || n === 0;
   const range = RANGES.find((r) => r.id === rangeId) ?? RANGES.find((r) => r.id === DEFAULT_RANGE);

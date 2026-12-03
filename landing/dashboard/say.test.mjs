@@ -134,3 +134,47 @@ test("say.css hides the break below 900px", () => {
   assert.ok(m);
   assert.ok(Number(m[1]) < 900);
 });
+
+test("bounce rate sentence with a and an", () => {
+  const say = (value, bucket = null, rangeId = "30d") => text(sayHtml({ site: "landing", metric: "bounce-rate", value, rangeId, bucket }));
+  assert.equal(say(0.42), "landing had a 42% bounce rate in the last 30 days.");
+  for (const [v, w] of [[0.08, "an 8%"], [0.11, "an 11%"], [0.18, "an 18%"], [0.8, "an 80%"], [0.85, "an 85%"], [0.89, "an 89%"], [0.01, "a 1%"], [0.1, "a 10%"], [0.9, "a 90%"], [0.12, "a 12%"], [1, "a 100%"], [0, "a 0%"]]) {
+    assert.equal(say(v), `landing had ${w} bounce rate in the last 30 days.`);
+  }
+  assert.equal(say(0.4, { start: DAY(2020, 12, 1) }), "landing had a 40% bounce rate on Tuesday, Dec 1.");
+  assert.equal(say(0.85, { start: DAY(2020, 11, 1) }, "12m"), "landing had an 85% bounce rate in November.");
+});
+
+test("bounce rate sentence without a value", () => {
+  const html = sayHtml({ site: "landing", metric: "bounce-rate", value: null, rangeId: "30d", bucket: null });
+  assert.equal(text(html), "landing had no bounce rate in the last 30 days.");
+  assert.match(html, /class="say-num">no</);
+  assert.equal(text(sayHtml({ site: "landing", metric: "bounce-rate", value: null, rangeId: "12m", bucket: { start: DAY(2020, 11, 1) } })), "landing had no bounce rate in November.");
+});
+
+test("article stays outside the chip and the site is still escaped", () => {
+  const html = sayHtml({ site: "<b>", metric: "bounce-rate", value: 0.42, rangeId: "7d", bucket: null });
+  assert.match(html, /had a <button type="button" class="say-tok" data-pick="metric"/);
+  assert.match(html, /&lt;b&gt;/);
+  assert.doesNotMatch(html, /<b>/);
+  assert.doesNotMatch(sayHtml({ site: "a", metric: "views", value: 8, rangeId: "7d", bucket: null }), /had an? </);
+});
+
+test("subHtml bounce rate change", () => {
+  const now = { views: 1, sessions: 10, visitors: 1, bounces: 5 };
+  const up = subHtml(now, "bounce-rate", { prior: { views: 1, sessions: 10, visitors: 1, bounces: 4 }, rangeId: "30d" });
+  assert.match(up, /say-delta--up/);
+  assert.match(up, /25% more than the 30 days before/);
+  const down = subHtml(now, "bounce-rate", { prior: { views: 1, sessions: 10, visitors: 1, bounces: 10 }, rangeId: "30d" });
+  assert.match(down, /say-delta--down/);
+  assert.match(down, /50% less than the 30 days before/);
+});
+
+test("subHtml shows no change when a bounce rate is null or zero", () => {
+  const ok = { views: 1, sessions: 10, visitors: 1, bounces: 5 };
+  const none = { views: 0, sessions: 0, visitors: 0, bounces: 0 };
+  const opts = (prior) => ({ prior, rangeId: "30d" });
+  assert.doesNotMatch(subHtml(none, "bounce-rate", opts(ok)), /say-delta/);
+  assert.doesNotMatch(subHtml(ok, "bounce-rate", opts(none)), /say-delta/);
+  assert.doesNotMatch(subHtml(ok, "bounce-rate", opts({ ...ok, bounces: 0 })), /say-delta/);
+});
