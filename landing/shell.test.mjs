@@ -35,6 +35,13 @@ test("renderHeader throws on unknown page", () => {
   assert.throws(() => renderHeader("nope"));
 });
 
+test("footer has the privacy sentence before the GitHub link", () => {
+  const f = renderFooter();
+  const note = '<span class="shell-footer__note">No cookies. The IP is never stored. The data lives on your engine.</span>';
+  assert.ok(f.includes(note));
+  assert.ok(f.indexOf(note) < f.indexOf('class="shell-footer__link"'));
+});
+
 test("footer links to GitHub", () => {
   assert.match(renderFooter(), new RegExp(`href="${GITHUB_URL}" rel="noopener">GitHub</a>`));
 });
