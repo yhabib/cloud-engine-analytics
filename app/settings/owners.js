@@ -1,4 +1,4 @@
-import { escape } from "../dashboard/chart.js";
+import { escape } from "../../landing/dashboard/chart.js";
 
 export function createState() {
   return { owners: null, loading: true, error: "", busy: false, confirming: null, formError: "", input: "" };

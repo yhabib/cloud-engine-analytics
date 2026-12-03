@@ -1,5 +1,5 @@
 import { renderNotOwner } from "../dashboard/onboarding.js";
-import { escape } from "../dashboard/chart.js";
+import { escape } from "../../landing/dashboard/chart.js";
 
 // Inner HTML of #gate for the given controller state.
 export function gateHtml(state) {

@@ -3,8 +3,8 @@ import { parseParams, toSearch, rangeDays } from "../../landing/dashboard/range.
 import { METRICS } from "../../landing/dashboard/metrics.js";
 import { renderLoading, renderError } from "./panels.js";
 import { renderGround } from "./ground.js";
-import { renderNotice, renderNotOwner, renderCreateSite, renderWaiting, hasData, RETENTION_DAYS, POLL_MS } from "../../landing/dashboard/onboarding.js";
-import { validateCreate } from "../../landing/settings/sites.js";
+import { renderNotice, renderNotOwner, renderCreateSite, renderWaiting, hasData, RETENTION_DAYS, POLL_MS } from "./onboarding.js";
+import { validateCreate } from "../settings/sites.js";
 
 const NO_CANISTER = "Add ?canister=<canister-id> to the address to open a dashboard.";
 const NOT_PUBLIC = "This site is not public. Sign in as an owner to see it.";
