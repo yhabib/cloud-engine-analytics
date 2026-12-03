@@ -65,6 +65,28 @@
   background: var(--dash-ink-3);
 }
 
+.dash .say-delta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--dash-ink);
+  font-weight: 500;
+}
+
+.dash .say-delta svg {
+  width: 14px;
+  height: 14px;
+}
+
+.dash .say-delta--up svg {
+  color: var(--dash-up);
+}
+
+.dash .say-delta--down svg {
+  color: var(--dash-down);
+  transform: scaleY(-1);
+}
+
 .dash .say-sub-btn {
   padding: 0;
   border: 0;
