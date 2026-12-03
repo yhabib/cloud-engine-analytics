@@ -25,6 +25,7 @@ module {
   public type Row = { key : Text; views : Nat; sessions : Nat; visitors : Nat };
   public type DayRow = { day : Nat; views : Nat; sessions : Nat; visitors : Nat; bounces : Nat };
   public type HourRow = { hour : Nat; views : Nat; sessions : Nat; visitors : Nat; bounces : Nat };
+  public type SiteHours = { site : Text; hours : [HourRow] };
   public type MinuteRow = { minute : Nat; views : Nat; visitors : Nat };
   public type Realtime = { live : Nat; minutes : [MinuteRow] };
   public type EventRow = { name : Text; count : Nat };
