@@ -1,3 +1,3 @@
-import { collectPageView } from "./pageview";
+import { start } from "./tracker";
 
-collectPageView(window.location, document);
+export const { track } = start(window, document.currentScript);
