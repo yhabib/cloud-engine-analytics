@@ -18,3 +18,14 @@ assert Owners.isOwner([a, b], a);
 assert Owners.isOwner([a, b], b);
 assert not Owners.isOwner([a, b], c);
 assert not Owners.isOwner([], a);
+
+// add
+assert Owners.add([a], b) == #ok([a, b]);
+assert Owners.add([a, b], a) == #ok([a, b]);
+assert Owners.add([a], anon) == #err "invalid owner";
+
+// remove
+assert Owners.remove([a, b, c], b) == #ok([a, c]);
+assert Owners.remove([a, b], c) == #ok([a, b]);
+assert Owners.remove([a], a) == #err "cannot remove the last owner";
+assert Owners.remove([a, b], a) == #ok([b]);
