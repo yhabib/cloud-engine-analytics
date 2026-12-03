@@ -8,7 +8,26 @@
   </head>
   <body>
     <main class="page">
-      <h1>Dashboard</h1>
+      <header class="dashboard-header">
+        <h1 class="dashboard-header__title">Dashboard</h1>
+        <div class="dashboard-header__controls">
+          <div class="dashboard-header__field">
+            <label for="site-select">Site</label>
+            <select class="select" id="site-select" disabled></select>
+          </div>
+          <div class="dashboard-header__field">
+            <span id="range-label">Date range</span>
+            <div class="dashboard-header__group" id="range-group" role="group" aria-labelledby="range-label">
+              <button type="button" class="button button--secondary" data-range="7d" aria-pressed="false" disabled>7 days</button>
+              <button type="button" class="button button--secondary" data-range="30d" aria-pressed="true" disabled>30 days</button>
+              <button type="button" class="button button--secondary" data-range="12m" aria-pressed="false" disabled>12 months</button>
+            </div>
+          </div>
+          <button type="button" class="button" id="auth-button" disabled>Sign in</button>
+        </div>
+        <p class="dashboard-header__message" id="message" role="status"></p>
+      </header>
+      <div id="report" aria-live="polite"></div>
     </main>
     <script type="module" src="/dashboard.js"></script>
   </body>

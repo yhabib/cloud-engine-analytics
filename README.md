@@ -103,6 +103,14 @@ track("signup", { plan: "pro" });
 
 It behaves like the script tag: one beacon on `init` and one on each route change to a new path. `init` does nothing on localhost, and calling it twice is safe: the second call returns the first tracker and starts nothing new. Outside a browser (server-side rendering) it returns a `track` that does nothing.
 
+## Dashboard
+
+Open `/dashboard.html?canister=<canister-id>&site=<site-id>&range=<7d|30d|12m>`. `canister` is required; `site` defaults to the first site in the list and `range` to `30d`. Changing the site or range updates the address.
+
+Owners sign in with Internet Identity. The identity must be in the canister's owner list (`set_owners`); if it is not, the dashboard says so and shows the principal to add. Public sites open without signing in, and the site list then shows the public sites.
+
+Countries are approximate: they come from the visitor's time zone, not from an IP address.
+
 ## Layout
 
 - `canister/`: the Motoko analytics canister.
