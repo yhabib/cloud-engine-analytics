@@ -70,3 +70,14 @@ assert not Sites.allows(site, "https://other.com");
 assert not Sites.allows(site, "http://example.com");
 assert not Sites.allows(site, "");
 assert not Sites.allows(site, "https://example.com/path");
+
+// setPublic and isPublic
+assert Sites.setPublic([], "a", true) == ["a"];
+assert Sites.setPublic(["a"], "a", true) == ["a"];
+assert Sites.setPublic(["a"], "b", true) == ["a", "b"];
+assert Sites.setPublic(["a", "b"], "a", false) == ["b"];
+assert Sites.setPublic(["a"], "x", false) == ["a"];
+assert Sites.setPublic([], "a", false) == [];
+assert Sites.isPublic(["a", "b"], "b");
+assert not Sites.isPublic(["a"], "b");
+assert not Sites.isPublic([], "a");

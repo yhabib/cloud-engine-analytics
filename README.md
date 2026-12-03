@@ -15,13 +15,9 @@ Privacy-first web analytics for apps on an ICP cloud engine. The data stays on t
 3. The gateway turns the POST into an update call on a Motoko analytics canister.
 4. The canister stores daily aggregates only.
 
-The gateway forwards all request headers and adds `X-Real-IP`. The canister hashes the IP with a daily salt, for unique visitors and rate limits. The analytics data never stores the IP; the header probe (below) keeps it only in the last 20 raw calls.
+The gateway forwards all request headers and adds `X-Real-IP`. The canister hashes the IP with a daily salt, for unique visitors and rate limits. The analytics data never stores the IP.
 
 The country is approximate for now. The gateway computes it but does not forward it. Until the gateway adds a header, the country comes from the browser time zone, and the dashboard labels it "approximate".
-
-## Header probe
-
-`POST /e` is upgraded to an update call. The canister keeps the names and values of the headers of the last 20 such calls. This includes the `X-Real-IP` header the gateway adds, so the stored values include IP addresses for those calls. Owners read them with `recent_headers`, and only a controller can change the owner list with `set_owners`.
 
 ## Beacons
 
@@ -29,7 +25,9 @@ The beacon is `POST /e?site=<id>`. The `Origin` header must be one of the origin
 
 ## Sites
 
-An owner adds a site with an ID and its allowed origins using `add_site`. Calling it again with an existing ID replaces the origins of that site. `list_sites` lists the sites and `remove_site` removes one.
+An owner adds a site with an ID and its allowed origins using `add_site`. Calling it again with an existing ID replaces the origins of that site. `list_sites` lists the sites and `remove_site` removes one. Only a controller can change the owner list with `set_owners`.
+
+An owner can mark a site public with `set_site_public`. `list_sites` shows the flag, and the stats of a public site are open to every caller.
 
 - A site ID is 1–64 characters of `a-z`, `0-9` and `-`.
 - Origins are stored lowercase without a trailing slash, as `scheme://host[:port]`.
