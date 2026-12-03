@@ -117,3 +117,10 @@ test("mount attaches listeners to a wrapper that replaceChildren drops", async (
   await new Promise((r) => setTimeout(r, 0));
   assert.deepEqual(calls, [["B", "ccc"]]);
 });
+
+test("ownersHtml starts with the section heading and has no card title", () => {
+  const html = ownersHtml(createState(), "me");
+  assert.ok(html.startsWith('<h2 class="settings__heading">Owners</h2>'));
+  assert.doesNotMatch(html, /card__title/);
+  assert.doesNotMatch(html, /card__header/);
+});

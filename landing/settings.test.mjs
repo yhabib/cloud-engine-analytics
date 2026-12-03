@@ -20,10 +20,10 @@ test("has no tracker script and no inline style", () => {
   assert.doesNotMatch(html, /\sstyle=/);
 });
 
-test("has the four hidden sections in order", () => {
+test("has the two hidden sections in order", () => {
   const ids = [...html.matchAll(/<section id="([^"]+)" class="settings__section" hidden><\/section>/g)].map((m) => m[1]);
-  assert.deepEqual(ids, ["sites-section", "site-settings-section", "delete-data-section", "owners-section"]);
-  assert.equal([...html.matchAll(/<section\b/g)].length, 4);
+  assert.deepEqual(ids, ["sites-section", "owners-section"]);
+  assert.equal([...html.matchAll(/<section\b/g)].length, 2);
 });
 
 test("has the page content and the shell markers", () => {

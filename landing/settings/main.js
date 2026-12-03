@@ -1,10 +1,8 @@
 import { carryCanister } from "../ui/shell.js";
 import { createClient, createAuth } from "../dashboard/api.js";
-import { renderNotOwner } from "../dashboard/onboarding.js";
+import { gateHtml } from "./gate.js";
 import { createController } from "./controller.js";
 import { mount as mountSites } from "./sites.js";
-import { mount as mountSiteSettings } from "./site-settings.js";
-import { mount as mountDeleteData } from "./delete-data.js";
 import { mount as mountOwners } from "./owners.js";
 
 const $ = (id) => document.getElementById(id);
@@ -17,22 +15,7 @@ let signedIn = false;
 carryCanister(document, window.location.search);
 
 function render(state) {
-  gate.replaceChildren();
-  if (state.notOwner) {
-    gate.innerHTML = renderNotOwner(state.notOwner);
-  } else if (state.gate) {
-    const p = document.createElement("p");
-    p.textContent = state.gate;
-    gate.append(p);
-    if (state.retry) {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = "button button--secondary";
-      b.dataset.action = "retry";
-      b.textContent = "Retry";
-      gate.append(b);
-    }
-  }
+  gate.innerHTML = gateHtml(state);
   signedIn = state.signedIn;
   principal.textContent = state.principal ?? "";
   authButton.textContent = signedIn ? "Sign out" : "Sign in";
@@ -46,8 +29,6 @@ const controller = createController({
   search: () => window.location.search,
   sections: [
     { root: $("sites-section"), mount: mountSites },
-    { root: $("site-settings-section"), mount: mountSiteSettings },
-    { root: $("delete-data-section"), mount: mountDeleteData },
     { root: $("owners-section"), mount: mountOwners },
   ],
   render,
@@ -56,6 +37,7 @@ const controller = createController({
 authButton.addEventListener("click", () => (signedIn ? controller.signOut() : controller.signIn()));
 gate.addEventListener("click", (e) => {
   if (e.target.closest('[data-action="retry"]')) controller.retry();
+  else if (e.target.closest('[data-action="sign-in"]')) controller.signIn();
 });
 
 controller.start();

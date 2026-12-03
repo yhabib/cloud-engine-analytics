@@ -31,7 +31,7 @@ export function ownersHtml(state, principal) {
     body = ownersListHtml(state.owners, principal, state);
   }
   const dis = state.busy ? " disabled" : "";
-  return `<div class="card"><div class="card__header"><h2 class="card__title">Owners</h2></div><div class="card__body">${body}<form class="settings__form" data-form="add"><div class="field"><label class="field__label" for="owner-input">Principal</label><input class="input" id="owner-input" type="text" autocomplete="off" value="${escape(state.input)}"></div>${state.formError ? `<p class="settings__error">${escape(state.formError)}</p>` : ""}<div class="settings__actions"><button type="submit" class="button button--primary"${dis}>Add</button></div></form></div></div>`;
+  return `<h2 class="settings__heading">Owners</h2><div class="card"><div class="card__body">${body}<form class="settings__form" data-form="add"><div class="field"><label class="field__label" for="owner-input">Principal</label><input class="input" id="owner-input" type="text" autocomplete="off" value="${escape(state.input)}"></div>${state.formError ? `<p class="settings__error">${escape(state.formError)}</p>` : ""}<div class="settings__actions"><button type="submit" class="button button--primary"${dis}>Add</button></div></form></div></div>`;
 }
 
 export async function loadOwners(ctx, state, render = () => {}) {

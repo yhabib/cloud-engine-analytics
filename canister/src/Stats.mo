@@ -19,20 +19,53 @@ module {
 
   func first<T>(xs : [T], n : Nat) : [T] = if (xs.size() <= n) xs else Array.sliceToArray(xs, 0, n);
 
-  // Sums the counts of one dimension over all days, sorted and cut to maxRows.
-  func rows(maps : [CountMap]) : [Types.Row] {
-    var acc = PureMap.empty<Text, Types.Count>();
-    for (m in maps.vals()) {
-      for ((k, c) in PureMap.entries(m)) {
-        let sum = switch (PureMap.get(acc, Text.compare, k)) {
-          case (?old) add(old, c);
-          case null c;
-        };
-        acc := PureMap.add(acc, Text.compare, k, sum);
+  // Merges two arrays sorted by key in one linear pass, combining equal keys.
+  func merge<V>(a : [(Text, V)], b : [(Text, V)], plus : (V, V) -> V) : [(Text, V)] {
+    if (a.size() == 0) return b;
+    if (b.size() == 0) return a;
+    let na = a.size();
+    let nb = b.size();
+    let buf = Array.tabulate<?(Text, V)>(na + nb, func _ = null) |> Array.toVarArray<?(Text, V)>(_);
+    var i = 0;
+    var j = 0;
+    var n = 0;
+    while (i < na and j < nb) {
+      let (ka, va) = a[i];
+      let (kb, vb) = b[j];
+      switch (Text.compare(ka, kb)) {
+        case (#less) { buf[n] := ?(ka, va); i += 1 };
+        case (#greater) { buf[n] := ?(kb, vb); j += 1 };
+        case (#equal) { buf[n] := ?(ka, plus(va, vb)); i += 1; j += 1 };
       };
+      n += 1;
     };
+    while (i < na) { buf[n] := ?a[i]; i += 1; n += 1 };
+    while (j < nb) { buf[n] := ?b[j]; j += 1; n += 1 };
+    Array.tabulate<(Text, V)>(n, func k = switch (buf[k]) { case (?x) x; case null ("", a[0].1) });
+  };
+
+  // Sums sorted arrays pairwise as a balanced tree.
+  func mergeAll<V>(arrs : [[(Text, V)]], plus : (V, V) -> V) : [(Text, V)] {
+    var level = arrs;
+    if (level.size() == 0) return [];
+    while (level.size() > 1) {
+      let m = level.size();
+      level := Array.tabulate<[(Text, V)]>(
+        (m + 1) / 2,
+        func i = if (2 * i + 1 < m) merge(level[2 * i], level[2 * i + 1], plus) else level[2 * i],
+      );
+    };
+    level[0];
+  };
+
+  // Sums the counts of one dimension over all parts, sorted and cut to maxRows.
+  func rows(maps : [CountMap]) : [Types.Row] {
+    let merged = mergeAll<Types.Count>(
+      Array.map<CountMap, [(Text, Types.Count)]>(maps, func m = Array.fromIter<(Text, Types.Count)>(PureMap.entries(m))),
+      add,
+    );
     let all = Array.map<(Text, Types.Count), Types.Row>(
-      Array.fromIter<(Text, Types.Count)>(PureMap.entries(acc)),
+      merged,
       func((k, c)) = { key = k; views = c.views; sessions = c.sessions; visitors = c.visitors },
     );
     let sorted = Array.sort<Types.Row>(
@@ -46,18 +79,12 @@ module {
   };
 
   func eventRows(maps : [PureMap.Map<Text, Nat>]) : [Types.EventRow] {
-    var acc = PureMap.empty<Text, Nat>();
-    for (m in maps.vals()) {
-      for ((k, n) in PureMap.entries(m)) {
-        let old = switch (PureMap.get(acc, Text.compare, k)) {
-          case (?o) o;
-          case null 0;
-        };
-        acc := PureMap.add(acc, Text.compare, k, old + n);
-      };
-    };
+    let merged = mergeAll<Nat>(
+      Array.map<PureMap.Map<Text, Nat>, [(Text, Nat)]>(maps, func m = Array.fromIter<(Text, Nat)>(PureMap.entries(m))),
+      Nat.add,
+    );
     let all = Array.map<(Text, Nat), Types.EventRow>(
-      Array.fromIter<(Text, Nat)>(PureMap.entries(acc)),
+      merged,
       func((k, n)) = { name = k; count = n },
     );
     let sorted = Array.sort<Types.EventRow>(
@@ -72,9 +99,14 @@ module {
 
   /// The stats of `site` for the given stored days (ascending, already picked for `from`..`to`).
   public func compute(site : Text, from : Nat, to : Nat, days : [(Nat, Types.Day)]) : Types.Stats {
-    let ds = Array.map<(Nat, Types.Day), Types.Day>(days, func((_, d)) = d);
+    computeParts(site, from, to, days, Array.map<(Nat, Types.Day), Types.Day>(days, func((_, d)) = d));
+  };
+
+  /// Like `compute`, but the dimension lists and events are summed from `parts`.
+  public func computeParts(site : Text, from : Nat, to : Nat, days : [(Nat, Types.Day)], parts : [Types.Day]) : Types.Stats {
     var total : Types.Count = { views = 0; sessions = 0; visitors = 0 };
-    for (d in ds.vals()) { total := add(total, d.total) };
+    for ((_, d) in days.vals()) { total := add(total, d.total) };
+    let ds = parts;
     {
       site = site;
       from = from;
