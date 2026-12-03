@@ -6,9 +6,60 @@
 <title>cloud-engine-analytics</title>
 <link rel="stylesheet" href="/styles.css">
 <script defer src="/tracker.js"></script>
+<script type="module" src="/ui/tabs.js"></script>
+<script type="module" src="/ui/dialog.js"></script>
 </head>
 <body>
+<main class="page">
 <h1>cloud-engine-analytics</h1>
 <p>Privacy-first web analytics for apps on an ICP cloud engine. This page is a placeholder.</p>
+<div class="page__actions">
+<button type="button" class="button button--primary" data-dialog-open="about-dialog">About this page</button>
+</div>
+
+<dialog class="dialog" id="about-dialog" aria-labelledby="about-dialog-title">
+<div class="dialog__header"><h2 class="dialog__title" id="about-dialog-title">About this page</h2></div>
+<div class="dialog__body"><p>The dashboard is coming. The data shown on this page is sample data.</p></div>
+<div class="dialog__footer"><button type="button" class="button" data-dialog-close>Close</button></div>
+</dialog>
+
+<section class="card">
+<div class="card__body">
+<div class="tabs" data-tabs>
+<div class="tabs__list" role="tablist" aria-label="Sample dashboard">
+<button type="button" class="tabs__tab" role="tab" id="tab-overview" aria-controls="panel-overview" aria-selected="true">Overview</button>
+<button type="button" class="tabs__tab" role="tab" id="tab-settings" aria-controls="panel-settings" aria-selected="false" tabindex="-1">Settings</button>
+</div>
+<div class="tabs__panel" role="tabpanel" id="panel-overview" aria-labelledby="tab-overview">
+<div class="table-wrap">
+<table class="table">
+<caption>Top pages (sample data)</caption>
+<thead><tr><th scope="col">Page</th><th scope="col" class="num">Views</th><th scope="col" class="num">Visitors</th></tr></thead>
+<tbody>
+<tr><td>/</td><td class="num">1,240</td><td class="num">830</td></tr>
+<tr><td>/pricing</td><td class="num">560</td><td class="num">410</td></tr>
+<tr><td>/docs</td><td class="num">320</td><td class="num">215</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+<div class="tabs__panel" role="tabpanel" id="panel-settings" aria-labelledby="tab-settings" hidden>
+<div class="page__form">
+<label class="field"><span class="field__label">Site name</span><input class="input" type="text" name="site-name"></label>
+<label class="field"><span class="field__label">Time range</span><select class="select" name="time-range">
+<option>Today</option>
+<option>Last 7 days</option>
+<option>Last 30 days</option>
+</select></label>
+<div class="page__buttons">
+<button type="button" class="button button--primary">Save</button>
+<button type="button" class="button button--ghost">Cancel</button>
+</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+</main>
 </body>
 </html>
