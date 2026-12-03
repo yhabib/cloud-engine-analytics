@@ -62,6 +62,15 @@ module {
     };
   };
 
+  public func badRequest() : HttpResponse {
+    {
+      status_code = 400;
+      headers = [("content-type", "text/plain")];
+      body = Text.encodeUtf8("bad request");
+      upgrade = null;
+    };
+  };
+
   public func tooManyRequests() : HttpResponse {
     {
       status_code = 429;

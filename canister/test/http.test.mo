@@ -56,3 +56,9 @@ assert Http.queryParam("/e?site", "site") == ?"";
 assert Http.queryParam("/e?sites=abc", "site") == null;
 assert Http.queryParam("/e", "site") == null;
 assert Http.queryParam("/e?site=a=b", "site") == ?"a=b";
+
+let br = Http.badRequest();
+assert br.status_code == 400;
+assert br.headers == [("content-type", "text/plain")];
+assert br.body == Text.encodeUtf8("bad request");
+assert br.upgrade == null;
