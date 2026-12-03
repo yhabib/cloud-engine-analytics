@@ -44,9 +44,9 @@ test("buckets zero-fill gaps and keep order", () => {
   const { from, to } = rangeDays("7d", today);
   const b = buckets(
     [
-      { day: today, views: 5, sessions: 3, visitors: 2 },
-      { day: today - 4, views: 1, sessions: 1, visitors: 1 },
-      { day: from - 1, views: 99, sessions: 99, visitors: 99 },
+      { day: today, views: 5, sessions: 3, visitors: 2, bounces: 2 },
+      { day: today - 4, views: 1, sessions: 1, visitors: 1, bounces: 1 },
+      { day: from - 1, views: 99, sessions: 99, visitors: 99, bounces: 99 },
     ],
     "7d",
     from,
@@ -58,9 +58,10 @@ test("buckets zero-fill gaps and keep order", () => {
     [0, 1, 2, 3, 4, 5, 6].map((i) => from + i),
   );
   assert.equal(b[0].label, "Mar 4");
-  assert.deepEqual(b[6], { label: "Mar 10", start: today, views: 5, sessions: 3, visitors: 2 });
+  assert.deepEqual(b[6], { label: "Mar 10", start: today, views: 5, sessions: 3, visitors: 2, bounces: 2 });
   assert.equal(b[2].views, 1);
   assert.equal(b[1].views, 0);
+  assert.deepEqual(b.map((x) => x.bounces), [0, 0, 1, 0, 0, 0, 2]);
   assert.equal(buckets([], "30d", 0, 29).length, 30);
 });
 
@@ -68,10 +69,10 @@ test("buckets sums a month for 12m, partial edges", () => {
   const to = day("2026-03-15");
   const { from } = rangeDays("12m", to);
   const rows = [
-    { day: day("2026-03-01"), views: 1, sessions: 1, visitors: 1 },
-    { day: day("2026-03-15"), views: 2, sessions: 2, visitors: 1 },
-    { day: day("2026-03-16"), views: 50, sessions: 50, visitors: 50 },
-    { day: day("2026-01-10"), views: 4, sessions: 3, visitors: 2 },
+    { day: day("2026-03-01"), views: 1, sessions: 1, visitors: 1, bounces: 1 },
+    { day: day("2026-03-15"), views: 2, sessions: 2, visitors: 1, bounces: 2 },
+    { day: day("2026-03-16"), views: 50, sessions: 50, visitors: 50, bounces: 50 },
+    { day: day("2026-01-10"), views: 4, sessions: 3, visitors: 2, bounces: 1 },
     { day: day("2026-01-20"), views: 6, sessions: 4, visitors: 3 },
   ];
   const b = buckets(rows, "12m", from, to);
@@ -79,8 +80,9 @@ test("buckets sums a month for 12m, partial edges", () => {
   assert.equal(b.at(-1).label, "Mar 2026");
   assert.equal(b.at(-1).start, day("2026-03-01"));
   assert.equal(b.at(-1).views, 3);
+  assert.equal(b.at(-1).bounces, 3);
   const jan = b.find((x) => x.label === "Jan 2026");
-  assert.deepEqual([jan.views, jan.sessions, jan.visitors], [10, 7, 5]);
+  assert.deepEqual([jan.views, jan.sessions, jan.visitors, jan.bounces], [10, 7, 5, 1]);
   assert.equal(b.find((x) => x.label === "Feb 2026").views, 0);
 });
 

@@ -1,11 +1,16 @@
 {
   "version": 3,
-  "mopsTomlDepsHash": "92d041b3aefc3cac091539e11b5240b77f3c00cbd83cdee0df5560270bbd81a7",
+  "mopsTomlDepsHash": "9493a35fa2ec114df1d542951c56a50e6a5d2d82f7aa867e7e5df3e6e0766d88",
   "deps": {
+    "bench": "2.0.1",
     "core": "2.6.0",
     "sha2": "0.4.0"
   },
   "graph": {
+    "bench@2.0.1": {
+      "core": "2.0.0"
+    },
+    "core@2.0.0": {},
     "core@2.6.0": {},
     "core@2.7.1": {},
     "sha2@0.4.0": {
@@ -13,6 +18,12 @@
     }
   },
   "hashes": {
+    "bench@2.0.1": {
+      "bench@2.0.1/LICENSE": "2ad35734674f9151a4e12bc75435daf19031ab8c3880ced03f23243bc47a2204",
+      "bench@2.0.1/README.md": "f988592ee6b8b4f55bb6a4ff358153c9036fbdd910ffe764b40a9b3dd29db807",
+      "bench@2.0.1/mops.toml": "d15a6e1e7a65c8e857c2026f1d08871cae837ae32d19ebd1575678c91cf7b32f",
+      "bench@2.0.1/src/lib.mo": "48d9982ab86a7d8382ea4b093e67c061783fdc044903a65a685380e5a18ad967"
+    },
     "core@2.6.0": {
       "core@2.6.0/LICENSE": "840e3d57a38a8061f55d04470fbd58b9345326fa04ea10ee42add5c6e3b2aa08",
       "core@2.6.0/NOTICE": "d62ca4ef9e2c9df064115c339013593cf0769e2b9dc78fa4b3211222541c7f83",

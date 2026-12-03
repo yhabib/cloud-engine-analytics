@@ -56,13 +56,14 @@ function nextMonthStart(day) {
 }
 
 function empty(label, start) {
-  return { label, start, views: 0, sessions: 0, visitors: 0 };
+  return { label, start, views: 0, sessions: 0, visitors: 0, bounces: 0 };
 }
 
 function add(bucket, row) {
   bucket.views += Number(row.views) || 0;
   bucket.sessions += Number(row.sessions) || 0;
   bucket.visitors += Number(row.visitors) || 0;
+  bucket.bounces += Number(row.bounces) || 0;
 }
 
 // For 12m, `start` is the first day of the calendar month (even when the
