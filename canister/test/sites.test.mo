@@ -81,3 +81,15 @@ assert Sites.setPublic([], "a", false) == [];
 assert Sites.isPublic(["a", "b"], "b");
 assert not Sites.isPublic(["a"], "b");
 assert not Sites.isPublic([], "a");
+
+// publicIds
+let sa = { id = "a"; origins = o };
+let sb = { id = "b"; origins = o };
+let sc = { id = "c"; origins = o };
+assert Sites.publicIds([], []) == [];
+assert Sites.publicIds([sa, sb], []) == [];
+assert Sites.publicIds([sa, sb], ["b"]) == ["b"];
+assert Sites.publicIds([sc, sa, sb], ["c", "a", "b"]) == ["a", "b", "c"];
+assert Sites.publicIds([sa], ["a", "ghost"]) == ["a"];
+assert Sites.publicIds([sa, sa], ["a"]) == ["a"];
+assert Sites.publicIds([sa, sb], Sites.setPublic(["a", "b"], "a", false)) == ["b"];
