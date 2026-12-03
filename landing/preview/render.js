@@ -1,32 +1,56 @@
-// Live preview HTML for the landing page. Pure functions that return strings; no DOM access.
-import { escape, lineChart } from "../dashboard/chart.js";
+// Traffic sentence and bar chart for the landing page. Pure functions that return strings; no DOM access.
+import { escape } from "../dashboard/chart.js";
 import { buckets, formatNumber } from "../dashboard/range.js";
 
-const n = (v) => escape(formatNumber(Number(v) || 0));
+const DAY_MS = 86400000;
+const dayFormat = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" });
 
-const tile = (label, value) =>
-  `<div class="dashboard__tile"><p class="dashboard__tile-label">${escape(label)}</p><p class="dashboard__tile-value">${n(value)}</p></div>`;
+const count = (v) => {
+  const n = Number(v);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+};
+const visitors = (v) => `${escape(formatNumber(count(v)))} ${count(v) === 1 ? "visitor" : "visitors"}`;
 
-const legendItem = (metric, label) =>
-  `<li class="dashboard__legend-item"><svg class="dashboard__legend-swatch" viewBox="0 0 24 8" aria-hidden="true"><path class="chart__line chart__line--${metric}" d="M0 4H24"/></svg>${label}</li>`;
-
-export function renderPreview(stats, { canisterId = "", site = "" } = {}) {
+/** The 30 daily visitor values from..to, missing days as 0. */
+export function dailyVisitors(stats) {
   const s = stats ?? {};
-  const total = s.total ?? {};
-  const series = buckets(s.days ?? [], "30d", s.from, s.to);
-  const href = `/dashboard.html?canister=${encodeURIComponent(canisterId)}&site=${encodeURIComponent(site)}`;
+  return buckets(s.days ?? [], "30d", s.from, s.to).map((b) => count(b.visitors));
+}
+
+/** The 30-day sentence. */
+export function renderSentence(total) {
+  return `This page had <b>${visitors(total)}</b> in the last 30 days.`;
+}
+
+const formatDay = (day) => {
+  const d = new Date(Number(day) * DAY_MS);
+  return Number.isNaN(d.getTime()) ? "" : dayFormat.format(d);
+};
+
+/** The sentence for one day. */
+export function renderDaySentence(value, day) {
+  return `This page had <b>${visitors(value)}</b> on ${escape(formatDay(day))}.`;
+}
+
+/** Bar heights in percent of the highest value. */
+export function barPercents(values) {
+  const max = Math.max(0, ...values);
+  return values.map((v) => (max > 0 ? (v / max) * 100 : 0));
+}
+
+export function renderChart(values) {
+  const bars = barPercents(values)
+    .map((p) => `<div class="land-traffic-bar" style="height:${Number(p.toFixed(2))}%"></div>`)
+    .join("");
   return (
-    `<div class="preview__head"><p class="preview__caption">This page, last 30 days</p><a class="preview__link" href="${escape(href)}">Open the dashboard</a></div>` +
-    `<div class="dashboard__tiles">${tile("Page views", total.views)}${tile("Sessions", total.sessions)}${tile("Visitors", total.visitors)}</div>` +
-    `${lineChart(series, { title: "Last 30 days" })}` +
-    `<ul class="dashboard__legend">${legendItem("views", "Page views")}${legendItem("sessions", "Sessions")}${legendItem("visitors", "Visitors")}</ul>`
+    `<div class="land-traffic-chart" tabindex="0" role="img" aria-label="Visitors of this page for each day. Use the arrow keys to read a day.">` +
+    `<div class="land-traffic-bars">${bars}</div></div>`
   );
 }
 
-export function renderPreviewLoading() {
-  return `<p class="preview__message" role="status">Loading the live stats…</p>`;
-}
-
-export function renderPreviewUnavailable() {
-  return `<p class="preview__message">The live stats are not available right now.</p>`;
+export function renderPreview(stats) {
+  const total = stats?.total?.visitors;
+  return (
+    `<p class="land-traffic-sentence" aria-live="polite">${renderSentence(total)}</p>` + renderChart(dailyVisitors(stats))
+  );
 }

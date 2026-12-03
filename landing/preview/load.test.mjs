@@ -3,37 +3,49 @@ import assert from "node:assert/strict";
 import { loadPreview } from "./load.js";
 
 const ID = "aaaaa-bbbbb-ccccc-ddddd-cai";
-const stats = { from: 71, to: 100, total: { views: 5, sessions: 2, visitors: 1 }, days: [] };
+const stats = (visitors) => ({ from: 71, to: 100, total: { views: 5, sessions: 2, visitors }, days: [{ day: 100, visitors }] });
 
 function setup(canister, site, impl) {
-  const writes = [];
-  const el = { dataset: { canister, site }, set innerHTML(v) { writes.push(v); }, get innerHTML() { return writes.at(-1); } };
+  const el = {
+    dataset: { canister, site },
+    hidden: true,
+    innerHTML: "",
+    removeAttribute(a) { if (a === "hidden") this.hidden = false; },
+  };
   const calls = { create: [], stats: [] };
   const createClient = (o) => (calls.create.push(o), { stats: async (...a) => (calls.stats.push(a), impl()) });
-  return { el, writes, calls, deps: { createClient, todayDay: () => 100 } };
+  return { el, calls, deps: { createClient, todayDay: () => 100 } };
 }
 
-test("loads stats for the last 30 days, loading first", async () => {
-  const t = setup(ID, "landing", async () => stats);
+test("loads the last 30 days and unhides on success", async () => {
+  const t = setup(ID, "landing", async () => stats(1225));
   await loadPreview(t.el, t.deps);
   assert.deepEqual(t.calls.create, [{ canisterId: ID }]);
   assert.deepEqual(t.calls.stats, [["landing", 71, 100]]);
-  assert.match(t.writes[0], /Loading the live stats/);
-  assert.match(t.writes[1], /<svg class="chart"/);
-  assert.equal(t.writes.length, 2);
+  assert.equal(t.el.hidden, false);
+  assert.match(t.el.innerHTML, /<b>1,225 visitors<\/b>/);
 });
 
-test("shows unavailable when stats rejects", async () => {
+test("stays hidden and empty when stats rejects", async () => {
   const t = setup(ID, "landing", async () => { throw new Error("x"); });
   await loadPreview(t.el, t.deps);
-  assert.match(t.el.innerHTML, /not available right now/);
+  assert.equal(t.el.hidden, true);
+  assert.equal(t.el.innerHTML, "");
+});
+
+test("stays hidden and empty with zero visitors", async () => {
+  const t = setup(ID, "landing", async () => stats(0));
+  await loadPreview(t.el, t.deps);
+  assert.equal(t.el.hidden, true);
+  assert.equal(t.el.innerHTML, "");
 });
 
 for (const [canister, site] of [["", "landing"], ["nope", "landing"], [ID, ""]]) {
   test(`no call for canister "${canister}" site "${site}"`, async () => {
-    const t = setup(canister, site, async () => stats);
+    const t = setup(canister, site, async () => stats(5));
     await loadPreview(t.el, t.deps);
     assert.equal(t.calls.create.length + t.calls.stats.length, 0);
-    assert.match(t.el.innerHTML, /not available right now/);
+    assert.equal(t.el.hidden, true);
+    assert.equal(t.el.innerHTML, "");
   });
 }

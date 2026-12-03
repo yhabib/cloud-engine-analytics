@@ -3,36 +3,48 @@ import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { renderPreview, renderPreviewLoading, renderPreviewUnavailable } from "./render.js";
+import { renderPreview, renderSentence, renderDaySentence, barPercents, dailyVisitors } from "./render.js";
 import { readStyle, tokenNames, usedVars, hasRawColor } from "../css-helpers.mjs";
 import { build, trackerFile } from "../build.mjs";
 
-const stats = { from: 100, to: 129, total: { views: 1234, sessions: 56, visitors: 7 }, days: [{ day: 129, views: 3, sessions: 2, visitors: 1 }] };
+const stats = { from: 100, to: 129, total: { visitors: 1225 }, days: [{ day: 129, visitors: 8 }, { day: 100, visitors: 4 }] };
 
-test("renderPreview shows labels, formatted totals, chart, legend and link", () => {
-  const html = renderPreview(stats, { canisterId: "aaaaa-bbbbb-ccccc-ddddd-cai", site: "landing" });
-  for (const l of ["Page views", "Sessions", "Visitors"]) assert.ok(html.includes(l));
-  assert.ok(html.includes(">1,234<"));
-  assert.equal(html.split('<svg class="chart"').length - 1, 1);
-  assert.ok(html.includes("dashboard__legend-item"));
-  assert.ok(html.includes("This page, last 30 days"));
-  assert.ok(html.includes('href="/dashboard.html?canister=aaaaa-bbbbb-ccccc-ddddd-cai&amp;site=landing"'));
+test("sentence plural, singular and grouping", () => {
+  assert.equal(renderSentence(1225), "This page had <b>1,225 visitors</b> in the last 30 days.");
+  assert.equal(renderSentence(1), "This page had <b>1 visitor</b> in the last 30 days.");
 });
 
-test("renderPreview escapes the link values", () => {
-  const html = renderPreview(stats, { canisterId: '"><x>', site: "a b" });
-  assert.ok(!html.includes("<x>"));
-  assert.ok(html.includes("site=a%20b"));
+test("day sentence", () => {
+  // day 20790 is Thursday, 2026-12-03
+  assert.equal(renderDaySentence(52, 20790), "This page had <b>52 visitors</b> on Thursday, Dec 3.");
+  assert.match(renderDaySentence(1, 20790), /<b>1 visitor<\/b>/);
 });
 
-test("renderPreview with empty days still renders a chart", () => {
-  const html = renderPreview({ from: 100, to: 129, total: {}, days: [] }, { canisterId: "x", site: "y" });
-  assert.equal(html.split('<svg class="chart"').length - 1, 1);
+test("bars: 30, missing days 0, heights relative to the max", () => {
+  const v = dailyVisitors(stats);
+  assert.equal(v.length, 30);
+  assert.equal(v[0], 4);
+  assert.equal(v[29], 8);
+  assert.equal(v[5], 0);
+  const p = barPercents(v);
+  assert.equal(p[29], 100);
+  assert.equal(p[0], 50);
+  assert.equal(p[5], 0);
+  const html = renderPreview(stats);
+  assert.equal(html.split('class="land-traffic-bar"').length - 1, 30);
+  assert.ok(html.includes('style="height:100%"'));
+  assert.ok(html.includes('style="height:50%"'));
 });
 
-test("loading and unavailable states", () => {
-  assert.match(renderPreviewLoading(), /role="status"[^>]*>Loading the live stats…/);
-  assert.match(renderPreviewUnavailable(), /The live stats are not available right now\./);
+test("markup attributes", () => {
+  const html = renderPreview(stats);
+  assert.ok(html.includes('aria-live="polite"'));
+  assert.ok(html.includes('tabindex="0" role="img" aria-label="Visitors of this page for each day. Use the arrow keys to read a day."'));
+});
+
+test("outside values are escaped", () => {
+  assert.ok(!renderSentence("<x>").includes("<x>"));
+  assert.ok(!renderDaySentence(1, "<x>").includes("<x>"));
 });
 
 test("preview.css uses only tokens and no raw colour", () => {
