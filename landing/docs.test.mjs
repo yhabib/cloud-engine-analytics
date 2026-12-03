@@ -12,7 +12,7 @@ const html = existsSync(file) ? readFileSync(file, "utf8") : "";
 
 test("links the stylesheet and back to the landing page", () => {
   assert.match(html, /<link rel="stylesheet" href="\/styles\.css">/);
-  assert.match(html, /<a href="\/">/);
+  assert.match(html, /<a href="\/index\.html\?canister=%ANALYTICS_ID%">/);
 });
 
 test("has the tracker tag for the landing site", () => {
