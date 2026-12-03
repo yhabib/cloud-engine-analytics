@@ -73,3 +73,45 @@ test("base.css uses only declared tokens and no raw colour", () => {
   for (const v of usedVars(base)) assert.ok(names.has(v), `undeclared ${v}`);
   assert.equal(hasRawColor(base), false);
 });
+
+const DASH_COLORS = ["paper", "ink", "ink-2", "ink-3", "rule", "sky-0", "sky-1", "chip", "chip-hover", "accent",
+  "on-accent", "menu", "pill", "pill-ink",
+  ...[1, 2, 3, 4].flatMap((n) => [`tile-${n}-bg`, `tile-${n}-ink`])].map((n) => `--dash-${n}`);
+const DASH_HEX = DASH_COLORS.filter((n) => !/rule|chip/.test(n));
+
+test("every dashboard token is declared", () => {
+  const names = tokenNames();
+  for (const n of [...DASH_COLORS, "--dash-menu-shadow", "--font-dash", "--ease-out"])
+    assert.ok(names.has(n), `missing ${n}`);
+});
+
+test("dark block redefines every --dash colour and the menu shadow", () => {
+  const d = values(darkCss);
+  for (const n of [...DASH_COLORS, "--dash-menu-shadow"]) assert.ok(n in d, `dark lacks ${n}`);
+});
+
+test("accent values", () => {
+  assert.equal(light["--dash-accent"], "#d23f27");
+  assert.equal(dark["--dash-accent"], "#f26a52");
+});
+
+test("dashboard hex tokens are 6-digit hex", () => {
+  for (const theme of [light, dark]) for (const n of DASH_HEX) assert.match(theme[n], /^#[0-9a-f]{6}$/i, n);
+});
+
+for (const [name, theme] of [["light", light], ["dark", dark]]) {
+  test(`dashboard contrast reaches 4.5:1 in ${name} theme`, () => {
+    const pairs = [];
+    for (const fg of ["--dash-ink", "--dash-ink-2", "--dash-ink-3"])
+      for (const bg of ["--dash-paper", "--dash-sky-1"]) pairs.push([fg, bg]);
+    for (const n of [1, 2, 3, 4]) pairs.push([`--dash-tile-${n}-ink`, `--dash-tile-${n}-bg`]);
+    for (const [fg, bg] of pairs) {
+      const r = ratio(theme[fg], theme[bg]);
+      assert.ok(r >= 4.5, `${fg} on ${bg}: ${r.toFixed(2)}`);
+    }
+  });
+}
+
+test("fonts.css has no raw colour", () => {
+  assert.equal(hasRawColor(readStyle("fonts")), false);
+});
