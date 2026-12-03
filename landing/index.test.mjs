@@ -153,3 +153,29 @@ test("links to the docs page from the hero and the install section", () => {
   assert.ok(hero.includes('<a class="button button--secondary" href="/docs/index.html?canister=%ANALYTICS_ID%">Read the docs</a>'));
   assert.ok(html.split('href="/docs/index.html?canister=%ANALYTICS_ID%"').length - 1 >= 2);
 });
+
+test("index.html has the shell markers once, header before main and footer after", () => {
+  const count = (s) => html.split(s).length - 1;
+  assert.equal(count("<!-- shell:header landing -->"), 1);
+  assert.equal(count("<!-- shell:footer -->"), 1);
+  assert.ok(html.includes("<body>\n<!-- shell:header landing -->\n<main"));
+  assert.ok(html.indexOf("<!-- shell:header landing -->") < html.indexOf("<main"));
+  assert.ok(html.indexOf("<!-- shell:footer -->") > html.indexOf("</main>"));
+});
+
+test("built index.html has the shared header and footer", async () => {
+  const out = mkdtempSync(join(tmpdir(), "landing-"));
+  try {
+    await build(out, { ANALYTICS_CANISTER_ID: "aaaaa-aa", LANDING_CANISTER_ID: "bbbbb-bb" });
+    const built = readFileSync(join(out, "index.html"), "utf8");
+    assert.equal(built.split('<header class="shell-header">').length - 1, 1);
+    assert.equal(built.split('<footer class="shell-footer">').length - 1, 1);
+    assert.ok(built.includes('href="/docs/index.html?canister=aaaaa-aa"'));
+    assert.ok(built.includes('href="/dashboard.html?canister=aaaaa-aa"'));
+    assert.ok(!built.includes('id="auth-button"'));
+    assert.ok(!built.includes("aria-current"));
+    assert.ok(!built.includes("shell:"));
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+});
