@@ -1,0 +1,61 @@
+import { escape } from "./chart.js";
+
+export const RETENTION_DAYS = 396;
+export const POLL_MS = 5000;
+
+export function ownerCommand(canisterId, principal) {
+  return `icp canister call -e ic ${canisterId} add_owner '(principal "${principal}")'`;
+}
+
+export function renderNotOwner({ principal, canisterId }) {
+  return `<div class="dashboard__state onboarding">
+<p>This Internet Identity is not an owner yet.</p>
+<p>Your principal: <code data-principal>${escape(principal)}</code></p>
+<p>An owner or a controller of the canister can add it with this command:</p>
+<pre class="snippet"><code data-command>${escape(ownerCommand(canisterId, principal))}</code></pre>
+<button type="button" class="button" data-action="retry">Check again</button>
+</div>`;
+}
+
+export function renderCreateSite({ error = "", busy = false, id = "", origins = "" } = {}) {
+  return `<div class="card onboarding">
+<div class="card__header"><h2 class="card__title">Create your first site</h2></div>
+<div class="card__body">
+<form class="settings__form" data-form="create-site" novalidate>
+<div class="field">
+<label class="field__label" for="create-site-id">Site ID</label>
+<input class="input" id="create-site-id" name="id" type="text" autocomplete="off" spellcheck="false" value="${escape(id)}">
+</div>
+<div class="field">
+<label class="field__label" for="create-site-origins">Origins</label>
+<textarea class="input" id="create-site-origins" name="origins" rows="3">${escape(origins)}</textarea>
+<span class="field__hint">One origin per line, like https://example.com</span>
+</div>
+<p class="settings__error" data-form-error role="alert">${escape(error)}</p>
+<button type="submit" class="button button--primary"${busy ? " disabled" : ""}>Create site</button>
+</form>
+</div>
+</div>`;
+}
+
+export function installSnippet({ site, canisterId, trackerUrl }) {
+  return `<script defer src="${trackerUrl}" data-site-id="${site}" data-canister-url="https://${canisterId}.icp.net"></script>`;
+}
+
+export function renderWaiting({ site, canisterId, trackerUrl }) {
+  return `<div class="dashboard__state onboarding" data-waiting>
+<p>Site <strong>${escape(site)}</strong> has no data yet.</p>
+<pre class="snippet"><code data-snippet>${escape(installSnippet({ site, canisterId, trackerUrl }))}</code></pre>
+<p>Add this snippet to every page of the app.</p>
+<p role="status">Waiting for the first visit…</p>
+</div>`;
+}
+
+export function hasData(stats) {
+  if (!stats) return false;
+  return (
+    (stats.total?.views ?? 0) > 0 ||
+    (stats.days?.length ?? 0) > 0 ||
+    (stats.events?.length ?? 0) > 0
+  );
+}

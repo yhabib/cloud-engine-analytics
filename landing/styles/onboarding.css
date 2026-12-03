@@ -1,0 +1,12 @@
+.onboarding {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: 40rem;
+  text-align: left;
+}
+
+.onboarding .snippet {
+  overflow-x: auto;
+  white-space: pre;
+}
