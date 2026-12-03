@@ -1,4 +1,5 @@
 // The dashboard bar chart with scrub. Pure helpers first, then mountChart.
+import { seriesKind } from "./range.js";
 import { metricValue, formatMetric } from "./metrics.js";
 
 const DAY_MS = 86400000;
@@ -25,7 +26,7 @@ export function niceMax(max, whole) {
 
 /** The value of each bucket for a metric. */
 export function seriesValues(series, metric) {
-  return (Array.isArray(series) ? series : []).map((b) => metricValue(b, metric));
+  return (Array.isArray(series) ? series : []).map((b) => (b.future ? null : metricValue(b, metric)));
 }
 
 /** Bar heights in percent of the scale top. null for a null value. */
@@ -46,6 +47,16 @@ export function axisLabels(series, rangeId) {
   const list = Array.isArray(series) ? series : [];
   const n = list.length;
   const monthly = rangeId === "12m";
+  if (rangeId === "today" || rangeId === "yesterday") {
+    return list.map((_, i) => ({ text: i % 6 === 0 ? `${String(i).padStart(2, "0")}:00` : "", end: false }));
+  }
+  if (rangeId === "realtime") {
+    return list.map((_, i) =>
+      i === n - 1
+        ? { text: "Now", end: true }
+        : { text: i <= 20 && i % 10 === 0 ? `-${30 - i} min` : "", end: false },
+    );
+  }
   return list.map((b, i) => {
     const date = new Date(Number(b.start) * DAY_MS);
     if (i === n - 1) return { text: monthly ? "This month" : "Today", end: true };
@@ -56,8 +67,9 @@ export function axisLabels(series, rangeId) {
 }
 
 export function chartLabel(metricUnit, rangeId) {
-  const unit = rangeId === "12m" ? "month" : "day";
-  return `${metricUnit} for each ${unit}. Use the arrow keys to read a ${unit}.`;
+  const kind = seriesKind(rangeId);
+  const unit = kind === "month" ? "month" : kind === "hour" ? "hour" : kind === "minute" ? "minute" : "day";
+  return `${metricUnit} for each ${unit}. Use the arrow keys to read ${unit === "hour" ? "an" : "a"} ${unit}.`;
 }
 
 /** Bar index under a pointer x, or null outside the bar area. */

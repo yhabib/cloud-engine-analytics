@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readStyle, tokenNames, usedVars, hasRawColor } from "../css-helpers.mjs";
-import { niceMax, barHeights, gridLines, axisLabels, indexFromX, stepIndex, chartLabel, mountChart } from "./plot.js";
+import { hourBuckets, minuteBuckets } from "./range.js";
+import { niceMax, seriesValues, barHeights, gridLines, axisLabels, indexFromX, stepIndex, chartLabel, mountChart } from "./plot.js";
 
 const D = 86400000;
 const day = (n) => Math.floor(Date.UTC(2026, 11, 3) / D) - n;
@@ -237,4 +238,32 @@ test("scrub works over a bar without value", () => {
   chart.update([bk(10, 5, 0), bk(0, 0, 1)], { metric: "bounce-rate", rangeId: "7d" });
   chart.scrub(1);
   assert.deepEqual(calls, [1]);
+});
+
+test("Today at 10:30 UTC has 11 bars and 13 without", () => {
+  const d = Math.floor(Date.UTC(2026, 11, 3) / D);
+  const hb = hourBuckets([{ hour: d * 24 + 2, views: 4, sessions: 1, visitors: 1, bounces: 0 }], d, Date.UTC(2026, 11, 3, 10, 30));
+  const h = barHeights(seriesValues(hb, "views"), 10);
+  assert.equal(h.filter((x) => x != null).length, 11);
+  assert.equal(h.filter((x) => x == null).length, 13);
+  assert.equal(h[10] != null && h[11] == null, true);
+});
+
+test("axis and chart labels for hour and minute ranges", () => {
+  const d = Math.floor(Date.UTC(2026, 11, 3) / D);
+  const hb = hourBuckets([], d, Date.UTC(2026, 11, 3, 10));
+  const t = axisLabels(hb, "today").map((l) => l.text);
+  assert.deepEqual(t.filter(Boolean), ["00:00", "06:00", "12:00", "18:00"]);
+  assert.equal(t[6], "06:00");
+  assert.equal(axisLabels(hb, "yesterday").every((l) => !l.end), true);
+  const mb = minuteBuckets(Array.from({ length: 30 }, (_, i) => ({ minute: 1000 + i, views: 0, visitors: 0 })));
+  const r = axisLabels(mb, "realtime");
+  assert.deepEqual(r.map((l, i) => [i, l.text, l.end]).filter((x) => x[1]), [[0, "-30 min", false], [10, "-20 min", false], [20, "-10 min", false], [29, "Now", true]]);
+  const days = mk([1, 2, 3, 4]);
+  const m = axisLabels(days, "mtd");
+  assert.equal(m[3].text, "Today");
+  assert.equal(m[3].end, true);
+  assert.equal(chartLabel("Visitors", "today"), "Visitors for each hour. Use the arrow keys to read an hour.");
+  assert.match(chartLabel("Visitors", "realtime"), /each minute\./);
+  assert.match(chartLabel("Visitors", "mtd"), /each day\./);
 });

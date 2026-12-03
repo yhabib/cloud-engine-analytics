@@ -6,6 +6,9 @@ import {
   DEFAULT_RANGE,
   todayDay,
   rangeDays,
+  seriesKind,
+  hourBuckets,
+  minuteBuckets,
   buckets,
   parseParams,
   toSearch,
@@ -16,11 +19,67 @@ const day = (iso) => Date.parse(iso) / 86400000;
 const CANISTER = "rrkah-fqaaa-aaaaa-aaaaq-cai";
 
 test("constants", () => {
-  assert.deepEqual(RANGES.map((r) => r.id), ["7d", "30d", "12m"]);
-  assert.deepEqual(RANGES.map((r) => r.label), ["7 days", "30 days", "12 months"]);
-  assert.deepEqual(RANGES.map((r) => r.phrase), ["last 7 days", "last 30 days", "last 12 months"]);
-  assert.deepEqual(RANGES.map((r) => r.key), ["1", "2", "3"]);
+  assert.deepEqual(RANGES.map((r) => r.id), ["realtime", "today", "yesterday", "7d", "30d", "mtd", "12m"]);
+  assert.deepEqual(RANGES.map((r) => r.key), ["R", "D", "E", "W", "T", "M", "L"]);
+  assert.deepEqual(RANGES.map((r) => r.group), [1, 1, 1, 2, 2, 3, 3]);
+  assert.deepEqual(RANGES.map((r) => r.label), ["Realtime", "Today", "Yesterday", "Last 7 days", "Last 30 days", "Month to date", "Last 12 months"]);
+  assert.deepEqual(RANGES.map((r) => r.phrase), ["so far today", "today", "yesterday", "last 7 days", "last 30 days", "this month", "last 12 months"]);
   assert.equal(DEFAULT_RANGE, "30d");
+});
+
+test("parseParams reads every range id", () => {
+  for (const r of RANGES) assert.equal(parseParams(`?range=${r.id}`).range, r.id);
+  assert.equal(parseParams("?range=nope").range, "30d");
+});
+
+test("rangeDays of the new ranges", () => {
+  assert.deepEqual(rangeDays("realtime", 100), { from: 100, to: 100 });
+  assert.deepEqual(rangeDays("today", 100), { from: 100, to: 100 });
+  assert.deepEqual(rangeDays("yesterday", 100), { from: 99, to: 99 });
+  const first = day("2026-03-01");
+  assert.deepEqual(rangeDays("mtd", first), { from: first, to: first });
+  assert.deepEqual(rangeDays("mtd", day("2026-03-17")), { from: first, to: day("2026-03-17") });
+  assert.deepEqual(rangeDays("mtd", day("2027-01-05")), { from: day("2027-01-01"), to: day("2027-01-05") });
+});
+
+test("seriesKind", () => {
+  assert.deepEqual(
+    ["realtime", "today", "yesterday", "7d", "30d", "mtd", "12m"].map(seriesKind),
+    ["minute", "hour", "hour", "day", "day", "day", "month"],
+  );
+});
+
+test("buckets treats mtd as daily", () => {
+  const from = day("2026-03-01");
+  const out = buckets([{ day: from + 1, views: 4 }], "mtd", from, from + 2);
+  assert.deepEqual(out.map((b) => b.views), [0, 4, 0]);
+});
+
+test("hourBuckets for Today", () => {
+  const d = day("2026-03-04");
+  const now = Date.UTC(2026, 2, 4, 10, 30);
+  const out = hourBuckets([{ hour: d * 24 + 3, views: 5, sessions: 2, visitors: 2, bounces: 1 }, { hour: d * 24 + 15, views: 9, sessions: 9, visitors: 9, bounces: 9 }], d, now);
+  assert.equal(out.length, 24);
+  assert.equal(out[0].label, "00:00");
+  assert.equal(out[23].label, "23:00");
+  assert.equal(out[3].views, 5);
+  assert.equal(out[3].bounces, 1);
+  assert.equal(out[4].views, 0);
+  assert.equal(out[10].future, false);
+  assert.equal(out[11].future, true);
+  assert.equal(out[15].views, 0);
+  assert.equal(out[10].hour, d * 24 + 10);
+  assert.equal(out[0].start, d);
+  assert.equal(hourBuckets([], d - 1, now).every((b) => !b.future), true);
+});
+
+test("minuteBuckets", () => {
+  const m = Date.UTC(2026, 2, 4, 14, 5) / 60000;
+  const out = minuteBuckets([{ minute: m - 1, views: 1, visitors: 1 }, { minute: m, views: 3, visitors: 2 }]);
+  assert.deepEqual(out, [
+    { label: "14:04", minute: m - 1, views: 1, visitors: 1, sessions: 0, bounces: 0, future: false },
+    { label: "14:05", minute: m, views: 3, visitors: 2, sessions: 0, bounces: 0, future: false },
+  ]);
 });
 
 test("todayDay at a UTC midnight boundary", () => {
@@ -141,6 +200,3 @@ test("params contract fixture", () => {
   }
 });
 
-test("RANGES carry the before phrase", () => {
-  assert.deepEqual(RANGES.map((r) => r.before), ["the 7 days before", "the 30 days before", "the 12 months before"]);
-});

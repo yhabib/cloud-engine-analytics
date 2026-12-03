@@ -142,7 +142,7 @@ function events(rows) {
   return `<section class="ledger-events">${heading("Events")}${list_}</section>`;
 }
 
-export function renderGround(stats) {
+export function renderGround(stats, { note } = {}) {
   const s = stats || {};
   const rows = countries(s.timeZones);
   const places = rows
@@ -160,6 +160,7 @@ export function renderGround(stats) {
     `<div class="ledger-cols">${pages}${sources(s)}</div>` +
     `<div class="ledger-strip">${countriesSection}${devices(s)}</div>` +
     events(s.events) +
+    (note ? `<p class="ledger-note ledger-range-note">${escape(note)}</p>` : "") +
     `</div>`
   );
 }
