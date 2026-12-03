@@ -1,23 +1,23 @@
 import Array "mo:core/Array";
 import Beacon "Beacon";
+import Event "Event";
 import Health "Health";
 import Http "Http";
 import Owners "Owners";
+import Nat "mo:core/Nat";
 import Option "mo:core/Option";
 import Principal "mo:core/Principal";
 import Random "mo:core/Random";
 import RateLimit "RateLimit";
 import Runtime "mo:core/Runtime";
 import Sites "Sites";
+import Stats "Stats";
+import Store "Store";
 import Time "mo:core/Time";
 import Types "Types";
+import UserAgent "UserAgent";
 import Visitor "Visitor";
 
-// The header probe is gone. This migration discards its stable variable
-// `headerLog` on upgrade; every other stable variable is kept.
-(
-  with migration = func(_old : { headerLog : [[(Text, Text)]] }) : {} { {} }
-)
 persistent actor Analytics {
   var publicSites : [Text] = [];
   var owners : [Principal] = [];
@@ -26,6 +26,7 @@ persistent actor Analytics {
   var salt : ?Visitor.Salt = null;
   var visitorWindow : RateLimit.Window = RateLimit.empty();
   var siteWindow : RateLimit.Window = RateLimit.empty();
+  var store : Store.State = Store.empty();
 
   let visitorLimitPerMinute : Nat = Beacon.visitorLimitPerMinute;
   let siteLimitPerMinute : Nat = Beacon.siteLimitPerMinute;
@@ -64,6 +65,11 @@ persistent actor Analytics {
       let d = Beacon.limit(visitorWindow, siteWindow, RateLimit.minuteOf(Time.now()), key, site.id, visitorLimitPerMinute, siteLimitPerMinute);
       visitorWindow := d.visitorWindow;
       siteWindow := d.siteWindow;
+      if (d.response.status_code != 204) return d.response;
+      let ?payload = Event.parse(req.body, site) else return Http.badRequest();
+      let c = UserAgent.classify(ua);
+      let hit : Types.Hit = { payload with device = c.device; browser = c.browser; os = c.os };
+      store := Store.record(store, site.id, key, Time.now(), hit);
       d.response;
     } else {
       Http.notFound();
@@ -110,13 +116,18 @@ persistent actor Analytics {
     publicSites := Sites.setPublic(publicSites, id, isPublic);
   };
 
-  // Stub with its final signature; a later task fills it in.
-  public shared query ({ caller = _ }) func stats(_site : Text, _from : Nat, _to : Nat) : async Types.Stats {
-    Runtime.trap("not implemented");
+  public shared query ({ caller }) func stats(_site : Text, _from : Nat, _to : Nat) : async Types.Stats {
+    let (site, from, to) = (_site, _from, _to);
+    if (Sites.find(sites, site) == null) Runtime.trap("unknown site");
+    if (not (Owners.isOwner(owners, caller) or Sites.isPublic(publicSites, site))) Runtime.trap("not authorized");
+    if (from > to) Runtime.trap("invalid range");
+    let oldest = Store.oldestDay(Visitor.dayOf(Time.now()));
+    Stats.compute(site, from, to, Store.days(store, site, Nat.max(from, oldest), to));
   };
 
-  // Stub with its final signature; a later task fills it in.
-  public shared ({ caller = _ }) func delete_site_data(_site : Text) : async () {
-    Runtime.trap("not implemented");
+  public shared ({ caller }) func delete_site_data(_site : Text) : async () {
+    let site = _site;
+    if (not Owners.isOwner(owners, caller)) Runtime.trap("not an owner");
+    store := Store.deleteSite(store, site);
   };
 };

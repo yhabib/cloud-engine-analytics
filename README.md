@@ -23,6 +23,39 @@ The country is approximate for now. The gateway computes it but does not forward
 
 The beacon is `POST /e?site=<id>`. The `Origin` header must be one of the origins of that site, otherwise the canister answers 403. The visitor hash is the SHA-256 of `X-Real-IP`, `User-Agent`, the site ID and a random salt that changes each UTC day. Only the current day's salt is kept, and the IP is never stored in analytics state. A visitor hash may send 30 beacons per minute and a site 3000 per minute, otherwise the canister answers 429.
 
+## What the canister stores
+
+The canister stores daily aggregates per site. It never stores single hits, IPs or visitor hashes of past days.
+
+For each UTC day it counts page views, sessions and unique visitors, in total and by:
+
+- path
+- referrer host
+- UTM source
+- device class
+- browser
+- OS
+- language
+- time zone
+
+Custom events are counted by name.
+
+The body of a beacon is UTF-8 text in `application/x-www-form-urlencoded` form, at most 2048 bytes. The keys are `n` (event name, empty or `pageview` for a page view), `p` (path), `r` (full referrer URL), `u` (`utm_source`), `l` (browser language) and `z` (IANA time zone). Unknown keys are ignored. A body that does not parse gets a 400.
+
+Device class, browser and OS come from the `User-Agent` header.
+
+A session ends after 30 minutes without a page view. Daily visitors are summed over a range, so a visitor seen on three days counts three times.
+
+The canister keeps 13 months (396 days). Older days are dropped.
+
+## Stats
+
+`stats(site, from, to)` returns the aggregates of a site for the days `from` to `to`, both included. Days are UTC day numbers: the Unix time in days. It traps with "invalid range" if `from` is greater than `to`. Days older than the retention are not returned.
+
+An owner can always call it. Anyone can call it for a public site.
+
+`delete_site_data(site)` deletes every stored day of a site. Only an owner can call it. It keeps the site and its public flag.
+
 ## Sites
 
 An owner adds a site with an ID and its allowed origins using `add_site`. Calling it again with an existing ID replaces the origins of that site. `list_sites` lists the sites and `remove_site` removes one. Only a controller can change the owner list with `set_owners`.
