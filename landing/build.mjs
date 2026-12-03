@@ -31,6 +31,11 @@ export function build(outDir = defaultOutDir, env = process.env) {
   mkdirSync(outDir, { recursive: true });
   const html = readFileSync(join(here, "index.html"), "utf8");
   writeFileSync(join(outDir, "index.html"), renderHtml(html, env));
+  const docsFile = join(here, "docs", "index.html");
+  if (existsSync(docsFile)) {
+    mkdirSync(join(outDir, "docs"), { recursive: true });
+    writeFileSync(join(outDir, "docs", "index.html"), renderHtml(readFileSync(docsFile, "utf8"), env));
+  }
   cpSync(trackerFile, join(outDir, "tracker.js"));
 
   const stylesDir = join(here, "styles");

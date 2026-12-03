@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Docs: cloud-engine-analytics</title>
+<meta name="description" content="How to install the tracker, set a Content Security Policy, list allowed origins and custom domains, and what the analytics canister stores.">
+<link rel="stylesheet" href="/styles.css">
+<script defer src="/tracker.js" data-site-id="landing" data-canister-url="%ANALYTICS_URL%"></script>
+</head>
+<body>
+<main class="page">
+<a href="/">Back to the landing page</a>
+<h1>Docs</h1>
+
+<section aria-labelledby="script-title">
+<h2 class="page__heading" id="script-title">Install with the script tag</h2>
+<div class="card">
+<div class="card__body">
+<p>Add this tag to every page:</p>
+<pre class="snippet"><code>&lt;script defer src="%LANDING_URL%/tracker.js" data-site-id="your-site-id" data-canister-url="https://your-canister-id.icp.net"&gt;&lt;/script&gt;</code></pre>
+<p><code>data-site-id</code> is the site ID you added with <code>add_site</code>. <code>data-canister-url</code> is the URL of your analytics canister. The script posts to that URL plus <code>/e</code>.</p>
+<p>It sends a page view on load and on each route change to a new path (<code>pushState</code>, <code>replaceState</code>, back and forward). A hash change sends nothing. It does nothing on localhost.</p>
+<p>To send a custom event:</p>
+<pre class="snippet"><code>icpboard.track("signup", { plan: "pro" });</code></pre>
+<p>Props are optional and hold strings, numbers or booleans.</p>
+</div>
+</div>
+</section>
+
+<section aria-labelledby="package-title">
+<h2 class="page__heading" id="package-title">Install with the package</h2>
+<div class="card">
+<div class="card__body">
+<pre class="snippet"><code>npm install icpboard-tracker</code></pre>
+<pre class="snippet"><code>import { init } from "icpboard-tracker";
+
+const { track } = init({
+  siteId: "your-site-id",
+  canisterUrl: "https://your-canister-id.icp.net",
+});
+
+track("signup", { plan: "pro" });</code></pre>
+<p>It behaves like the script tag. Call <code>init</code> once when the app starts; a second call returns the same tracker. It does nothing on localhost or outside a browser.</p>
+</div>
+</div>
+</section>
+
+<section aria-labelledby="csp-title">
+<h2 class="page__heading" id="csp-title">Content Security Policy</h2>
+<div class="card">
+<div class="card__body">
+<p>If your app sends a Content Security Policy, it needs two entries.</p>
+<p><code>script-src</code> needs the origin that serves <code>tracker.js</code>, which is <code>%LANDING_URL%</code>. This is only for the script tag. With the package, the tracker is part of your own bundle, so no <code>script-src</code> entry is needed.</p>
+<p><code>connect-src</code> needs your analytics canister URL, <code>https://your-canister-id.icp.net</code>. This is for both ways, because beacons are POSTs to <code>&lt;canister-url&gt;/e</code>.</p>
+<p>For an asset canister, set the header in <code>.ic-assets.json5</code>:</p>
+<pre class="snippet"><code>[
+  {
+    "match": "**/*",
+    "headers": {
+      // Keep your app's other directives and merge these two in.
+      "Content-Security-Policy": "default-src 'self'; script-src 'self' %LANDING_URL%; connect-src 'self' https://your-canister-id.icp.net"
+    }
+  }
+]</code></pre>
+</div>
+</div>
+</section>
+
+<section aria-labelledby="origins-title">
+<h2 class="page__heading" id="origins-title">Allowed origins and custom domains</h2>
+<div class="card">
+<div class="card__body">
+<p>The canister accepts a beacon only when the browser's <code>Origin</code> header is one of the origins of that site. Otherwise it answers 403.</p>
+<p>An owner sets the origins with <code>add_site(id, origins)</code>. Calling it again with the same ID replaces the whole list, so pass every origin each time.</p>
+<p>An origin is <code>scheme://host[:port]</code>. It is stored in lowercase without a trailing slash. It has no path, query or fragment.</p>
+<p>Each domain your app is served from is its own origin. List the canister URL of the app (<code>https://&lt;app-canister-id&gt;.icp.net</code>), each custom domain (<code>https://example.com</code>), and <code>www</code> or other subdomains (<code>https://www.example.com</code>).</p>
+<pre class="snippet"><code>add_site("my-app", vec { "https://&lt;app-canister-id&gt;.icp.net"; "https://example.com"; "https://www.example.com" })</code></pre>
+<p><code>data-canister-url</code> and <code>canisterUrl</code> stay the analytics canister URL on every domain.</p>
+<p>A site ID is 1 to 64 characters of <code>a-z</code>, <code>0-9</code> and <code>-</code>.</p>
+</div>
+</div>
+</section>
+
+<section aria-labelledby="stores-title">
+<h2 class="page__heading" id="stores-title">What the canister stores</h2>
+<div class="card">
+<div class="card__body">
+<p>The canister stores daily aggregates per site, per UTC day: page views, sessions and unique visitors. It keeps them in total and by path, referrer host, UTM source, device class, browser, OS, language and time zone. Custom events are counted by name.</p>
+<p>It keeps 13 months (396 days) and drops older days. <code>delete_site_data(site)</code> deletes every stored day of a site. Only an owner can call it.</p>
+<p>It never stores:</p>
+<ul>
+<li>IP addresses.</li>
+<li>Single hits or a log of requests.</li>
+<li>Visitor hashes of past days. The visitor hash is SHA-256 of the IP, User-Agent, site ID and a salt that changes each UTC day, and only the current day's salt is kept.</li>
+<li>Cookies or localStorage data. The tracker uses none. It keeps a random session ID in sessionStorage in the browser.</li>
+</ul>
+<p>The country is approximate for now and comes from the browser time zone.</p>
+</div>
+</div>
+</section>
+</main>
+</body>
+</html>

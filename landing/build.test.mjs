@@ -40,3 +40,27 @@ test("build writes index.html with no placeholders left", () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("build writes docs/index.html with both URLs filled", () => {
+  const dir = mkdtempSync(join(tmpdir(), "landing-build-"));
+  try {
+    build(dir, { ANALYTICS_CANISTER_ID: A, LANDING_CANISTER_ID: L });
+    const out = readFileSync(join(dir, "docs", "index.html"), "utf8");
+    assert.ok(out.includes(`data-canister-url="https://${A}.icp.net"`));
+    assert.ok(out.includes(`https://${L}.icp.net/tracker.js`));
+    assert.ok(!out.includes("%"));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("with an empty env the docs tracker tag has an empty canister url", () => {
+  const dir = mkdtempSync(join(tmpdir(), "landing-build-"));
+  try {
+    build(dir, {});
+    const out = readFileSync(join(dir, "docs", "index.html"), "utf8");
+    assert.ok(out.includes('data-canister-url=""'));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
