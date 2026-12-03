@@ -1,5 +1,5 @@
 // Dashboard logic without any DOM: dependencies come in, `render(state)` goes out.
-import { parseParams, toSearch, rangeDays, priorDays } from "./range.js";
+import { parseParams, toSearch, rangeDays } from "./range.js";
 import { METRICS } from "./metrics.js";
 import { renderLoading, renderError } from "./panels.js";
 import { renderGround } from "./ground.js";
@@ -46,7 +46,6 @@ export function createController({
     range: params.range,
     metric: params.metric,
     stats: null,
-    prior: null,
     signedIn: false,
     principal: null,
     busy: true,
@@ -82,8 +81,8 @@ export function createController({
   }
 
   const emit = (patch = {}) => {
-    // `stats` and `prior` are set only together with the report; any new html clears them.
-    state = { ...state, ...("html" in patch ? { stats: null, prior: null } : {}), ...patch };
+    // `stats` is set only together with the report; any new html clears it.
+    state = { ...state, ...("html" in patch ? { stats: null } : {}), ...patch };
     render({ ...state, sites: [...state.sites] });
   };
 
@@ -109,18 +108,7 @@ export function createController({
     emit({ html: renderLoading() });
     try {
       const { from, to } = rangeDays(range, todayDay());
-      const statsCall = client.stats(site, from, to);
-      const p = priorDays(range, todayDay());
-      // The period before never fails the load: any problem means no comparison.
-      const priorCall = (async () => {
-        try {
-          const before = await client.stats(site, p.from, p.to);
-          return hasData(before) ? before : null;
-        } catch {
-          return null;
-        }
-      })();
-      const stats = await statsCall;
+      const stats = await client.stats(site, from, to);
       if (id !== seq) return;
       if (!hasData(stats) && state.signedIn) {
         const wide = await retentionStats(site);
@@ -134,9 +122,7 @@ export function createController({
           return;
         }
       }
-      const prior = await priorCall;
-      if (id !== seq) return;
-      emit({ html: renderGround(stats), stats, prior, busy: false });
+      emit({ html: renderGround(stats), stats, busy: false });
     } catch (error) {
       if (id !== seq) return;
       emit({ html: failureHtml(error), busy: false });
@@ -258,10 +244,6 @@ export function createController({
       retryLoad = true;
       await load();
       return { id: v.id };
-    },
-    live(site) {
-      if (!client) return Promise.reject(new Error("No client yet."));
-      return client.live(site);
     },
     async signIn() {
       stopTimer();
