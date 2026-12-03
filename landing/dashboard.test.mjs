@@ -51,7 +51,10 @@ test("has the upper part, h1, plot, axis and report", () => {
 test("has the hidden legend between the sentence and the plot", () => {
   assert.match(html, /<div class="plot-legend" id="legend" hidden>/);
   assert.match(html, /<i class="plot-legend-mark" aria-hidden="true"><\/i>/);
-  assert.match(html, /<span id="legend-before">/);
+  assert.match(html, /<span class="plot-legend-item" id="legend-prior"><i class="plot-legend-mark" aria-hidden="true"><\/i><span id="legend-before">/);
+  assert.match(html, /<span class="plot-live" id="live" hidden><i class="plot-live-dot" aria-hidden="true"><\/i><span class="plot-live-count" id="live-count">0<\/span> here now<\/span>/);
+  assert.ok(html.indexOf('id="legend-prior"') < html.indexOf('id="live"'));
+  assert.ok(html.indexOf('id="legend"') < html.indexOf('id="live"'));
   assert.ok(html.indexOf('id="say"') < html.indexOf('id="legend"'));
   assert.ok(html.indexOf('id="legend"') < html.indexOf('id="plot"'));
 });
@@ -72,6 +75,7 @@ test("built page has one auth button, no shell header, the footer and the settin
     assert.match(built, /<body class="dash">/);
     assert.match(built, /id="legend" hidden>/);
     assert.match(built, /id="legend-before"/);
+    assert.match(built, /id="live"/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
