@@ -132,6 +132,7 @@ persistent actor Analytics {
     if (not Owners.isOwner(owners, caller)) Runtime.trap("not an owner");
     sites := Sites.remove(sites, id);
     publicSites := Sites.setPublic(publicSites, id, false);
+    store := Store.deleteSite(store, id);
   };
 
   public shared ({ caller }) func set_site_public(id : Text, isPublic : Bool) : async () {
