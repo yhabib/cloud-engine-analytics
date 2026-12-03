@@ -139,6 +139,10 @@ An owner can always call it. Anyone can call it for a public site.
 
 `hourly(site, fromHour, toHour)` returns one row (`hour`, `views`, `sessions`, `visitors`, `bounces`) for each stored hour from `fromHour` to `toHour`, both included, ascending by hour. Hour numbers are the Unix time in hours (`floor(unix ms / 3600000)`). It has the same access rule and the same "not authorized" trap as `stats`, checked first. It then traps with "invalid range" if `fromHour` is greater than `toHour`. Hours without a page view are absent, not returned as zero rows, and so are hours older than the last 192.
 
+## Overview
+
+`overview(fromHour, toHour)` returns the hourly totals of every site the caller may read in one call: an entry `{ site, hours }` per site, in the order of the stored site list. An owner gets all sites; anyone else, including the anonymous caller, gets only the public sites (the same sites as `list_public_sites`). It never fails with "not authorized". `hours` holds the same rows `hourly` returns for that site, ascending, without hours that had no page view and without hours older than the last 192. A readable site without data in the range is still returned, with `hours = []`. It traps with "invalid range" if `fromHour` is greater than `toHour`. The dashboard uses it to show all sites with one call.
+
 ## Live visitors
 
 `live(site)` returns how many different visitors sent a page view in the last 5 minutes, counted by the daily visitor hash. Custom events do not count. The count starts again from 0 at 00:00 UTC. It has the same access rule and the same "not authorized" trap as `stats`.
