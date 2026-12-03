@@ -198,6 +198,10 @@
   margin-right: -18px;
 }
 
+.dash .dash-top .keys-btn[data-theme-toggle] {
+  margin-right: -10px;
+}
+
 .dash .dash-pill {
   height: 36px;
   padding: 0 17px;

@@ -14,7 +14,9 @@ test("links the stylesheet and loads the bundle as a module", () => {
   assert.match(html, /<script type="module" src="\/settings\.js"><\/script>/);
 });
 
-test("has no tracker script and no inline style", () => {
+test("has no tracker script and no inline style; the only inline script is the theme one", () => {
+  assert.equal(html.match(/<!-- shell:theme -->/g).length, 1);
+  assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)[^>]*>/);
   assert.doesNotMatch(html, /tracker/);
   assert.doesNotMatch(html, /<style\b/);
   assert.doesNotMatch(html, /\sstyle=/);

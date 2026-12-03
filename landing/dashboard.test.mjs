@@ -22,6 +22,13 @@ test("has the favicon link", () => {
   assert.match(html, /<link rel="icon" href="\/icon\.svg" type="image\/svg\+xml"/);
 });
 
+test("theme marker once in head before the stylesheet; theme button sits before the help button", () => {
+  assert.equal(html.match(/<!-- shell:theme -->/g).length, 1);
+  assert.ok(html.indexOf("<!-- shell:theme -->") < html.indexOf('rel="stylesheet"'));
+  assert.equal(html.match(/data-theme-toggle/g).length, 1);
+  assert.match(html, /<button type="button" class="keys-btn" data-theme-toggle><\/button>\s*<button type="button" id="help-button"/);
+});
+
 test("has no tracker script, no inline style and no shell header marker", () => {
   assert.doesNotMatch(html, /tracker/);
   assert.doesNotMatch(html, /<style\b/);

@@ -11,9 +11,10 @@ const here = dirname(fileURLToPath(import.meta.url));
 
 const html = readFileSync(join(here, "index.html"), "utf8");
 
-test("index.html scripts: one deferred classic tracker, three modules", () => {
+test("index.html scripts: one inline theme script, one deferred classic tracker, four modules", () => {
   const tags = html.match(/<script\b[^>]*>/gi) ?? [];
   const attr = (tag, n) => tag.match(new RegExp(`\\s${n}(?:="([^"]*)")?(?=[\\s>])`))?.[1] ?? (new RegExp(`\\s${n}(?=[\\s>])`).test(tag) ? "" : undefined);
+  assert.equal(html.match(/<!-- shell:theme -->/g).length, 1);
   const classic = tags.filter((t) => attr(t, "type") === undefined || attr(t, "type") === "text/javascript");
   assert.equal(classic.length, 1);
   assert.equal(attr(classic[0], "src"), "/tracker.js");

@@ -17,6 +17,8 @@ test("links the stylesheet and has the shell markers once, around main", () => {
   const count = (re) => html.match(re)?.length ?? 0;
   assert.equal(count(/<!-- shell:header docs -->/g), 1);
   assert.equal(count(/<!-- shell:footer -->/g), 1);
+  assert.equal(count(/<!-- shell:theme -->/g), 1);
+  assert.ok(html.indexOf("<!-- shell:theme -->") < html.indexOf('rel="stylesheet"'));
   assert.ok(html.indexOf("<!-- shell:header docs -->") < html.indexOf("<main"));
   assert.ok(html.indexOf("<!-- shell:footer -->") > html.indexOf("</main>"));
 });
