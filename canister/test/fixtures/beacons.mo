@@ -1,0 +1,100 @@
+// Shared contract fixture: what the tracker sends and what the canister must parse.
+// The tracker test tracker/test/contract.test.mjs checks that the tracker sends each example,
+// and canister/test/contract.test.mo checks that the canister accepts and parses each one;
+// change both sides together.
+module {
+  public type Example = { title : Text; origin : Text; pathname : Text; search : Text; referrerUrl : Text; browserLanguage : Text; browserTimeZone : Text; event : Text; url : Text; body : Text; name : Text; path : Text; referrer : Text; utmSource : Text; language : Text; timeZone : Text };
+
+  public let examples : [Example] = [
+    {
+      title = "page view with referrer and utm";
+      origin = "https://example.com";
+      pathname = "/docs";
+      search = "?utm_source=Newsletter&utm_medium=email";
+      referrerUrl = "https://news.ycombinator.com/item?id=1";
+      browserLanguage = "en-US";
+      browserTimeZone = "Europe/Zurich";
+      event = "";
+      url = "/e?site=shop";
+      body = "n=&p=%2Fdocs&r=https%3A%2F%2Fnews.ycombinator.com%2Fitem%3Fid%3D1&u=Newsletter&l=en-US&z=Europe%2FZurich";
+      name = "pageview";
+      path = "/docs";
+      referrer = "news.ycombinator.com";
+      utmSource = "newsletter";
+      language = "en-US";
+      timeZone = "Europe/Zurich";
+    },
+    {
+      title = "bare page view";
+      origin = "https://example.com";
+      pathname = "/";
+      search = "";
+      referrerUrl = "";
+      browserLanguage = "de-CH";
+      browserTimeZone = "America/New_York";
+      event = "";
+      url = "/e?site=shop";
+      body = "n=&p=%2F&r=&u=&l=de-CH&z=America%2FNew_York";
+      name = "pageview";
+      path = "/";
+      referrer = "(none)";
+      utmSource = "(none)";
+      language = "de-CH";
+      timeZone = "America/New_York";
+    },
+    {
+      title = "event with an internal referrer";
+      origin = "https://example.com";
+      pathname = "/pricing";
+      search = "";
+      referrerUrl = "https://www.example.com/";
+      browserLanguage = "fr";
+      browserTimeZone = "Asia/Tokyo";
+      event = "signup";
+      url = "/e?site=shop";
+      body = "n=signup&p=%2Fpricing&r=https%3A%2F%2Fwww.example.com%2F&u=&l=fr&z=Asia%2FTokyo";
+      name = "signup";
+      path = "/pricing";
+      referrer = "(none)";
+      utmSource = "(none)";
+      language = "fr";
+      timeZone = "Asia/Tokyo";
+    },
+    {
+      title = "event with spaces and an encoded path";
+      origin = "https://example.com";
+      pathname = "/caf%C3%A9/menu";
+      search = "?utm_source=spring%20sale";
+      referrerUrl = "https://user@Blog.Example.org:8080/a?b=c#d";
+      browserLanguage = "pt-BR";
+      browserTimeZone = "America/Sao_Paulo";
+      event = "add to cart";
+      url = "/e?site=shop";
+      body = "n=add+to+cart&p=%2Fcaf%25C3%25A9%2Fmenu&r=https%3A%2F%2Fuser%40Blog.Example.org%3A8080%2Fa%3Fb%3Dc%23d&u=spring+sale&l=pt-BR&z=America%2FSao_Paulo";
+      name = "add to cart";
+      path = "/caf%C3%A9/menu";
+      referrer = "blog.example.org";
+      utmSource = "spring sale";
+      language = "pt-BR";
+      timeZone = "America/Sao_Paulo";
+    },
+    {
+      title = "event name with reserved characters";
+      origin = "https://example.com";
+      pathname = "/x";
+      search = "";
+      referrerUrl = "";
+      browserLanguage = "";
+      browserTimeZone = "UTC";
+      event = "a=b&c";
+      url = "/e?site=shop";
+      body = "n=a%3Db%26c&p=%2Fx&r=&u=&l=&z=UTC";
+      name = "a=b&c";
+      path = "/x";
+      referrer = "(none)";
+      utmSource = "(none)";
+      language = "(none)";
+      timeZone = "UTC";
+    },
+  ];
+}
