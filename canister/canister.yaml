@@ -1,3 +1,8 @@
 name: analytics
 recipe:
   type: "@dfinity/motoko@v5.1.0"
+settings:
+  environment_variables:
+    # The engine console groups the app and names it from these.
+    __META_PROJECT: "Cloud Engine Analytics"
+    __META_NAME: "Backend"
