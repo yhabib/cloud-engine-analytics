@@ -13,19 +13,31 @@
 <script type="module" src="/ui/copy.js"></script>
 <script type="module" src="/preview.js"></script>
 </head>
-<body>
-<!-- shell:header landing -->
-<main class="page">
-<section class="hero" aria-labelledby="hero-title">
-<h1 class="hero__title" id="hero-title">Privacy-first analytics for your cloud engine</h1>
-<p class="hero__lead">No cookies, no consent banner, and the data stays in your own analytics canister.</p>
-<div class="hero__actions">
-<a class="button button--primary" href="/dashboard.html?canister=%ANALYTICS_ID%&site=landing">See this page's stats</a>
-<a class="button button--secondary" href="/docs/index.html?canister=%ANALYTICS_ID%">Read the docs</a>
+<body class="dash land">
+<div class="dash-sky"><div class="dash-wrap">
+<header class="dash-top">
+<a class="dash-brand" href="/index.html?canister=%ANALYTICS_ID%"><img src="/icon.svg" width="28" height="28" alt="">Analytics</a>
+<nav class="dash-nav" aria-label="Main">
+<a href="#install">Install</a>
+<a href="/docs/index.html?canister=%ANALYTICS_ID%">Docs</a>
+<a href="https://github.com/dfinity/cloud-engine-analytics">GitHub</a>
+</nav>
+<span class="dash-spacer"></span>
+<button type="button" class="keys-btn" data-theme-toggle></button>
+<a class="dash-pill" href="/dashboard.html?canister=%ANALYTICS_ID%&site=landing">Open the dashboard</a>
+</header>
+<div class="land-hero">
+<h1 class="land-h1">Know your visitors. Keep their data.</h1>
+<p class="land-lede">Web analytics for apps on a cloud engine. One script tag, no cookies, and the numbers stay in a canister that you own.</p>
+<div class="land-cta">
+<a class="dash-pill land-pill-big" href="#install">Add it to your app</a>
+<a class="land-link" href="/docs/index.html?canister=%ANALYTICS_ID%">Read the docs</a>
 </div>
-<div class="preview" id="preview" data-canister="%ANALYTICS_ID%" data-site="landing" aria-live="polite"></div>
-</section>
-
+</div>
+<div class="preview" id="preview" data-canister="%ANALYTICS_ID%" data-site="landing" hidden></div>
+</div></div>
+<div class="dash-wrap">
+<main class="page">
 <section aria-labelledby="points-title">
 <h2 class="page__heading" id="points-title">Why this one</h2>
 <ul class="features">
@@ -47,7 +59,7 @@
 </ul>
 </section>
 
-<section aria-labelledby="install-title">
+<section id="install" aria-labelledby="install-title">
 <h2 class="page__heading" id="install-title">Install</h2>
 <div class="card">
 <div class="card__body">
@@ -69,6 +81,19 @@
 </div>
 </section>
 </main>
-<!-- shell:footer -->
+<div class="land-end">
+<h2 class="land-end-title">Open source. Runs on your engine.</h2>
+<span class="dash-spacer"></span>
+<a class="land-link" href="https://github.com/dfinity/cloud-engine-analytics">View the source</a>
+<a class="dash-pill land-pill-big" href="#install">Add it to your app</a>
+</div>
+<footer class="land-footer">
+<span>Cloud Engine Analytics</span>
+<span class="dash-spacer"></span>
+<a href="/docs/index.html?canister=%ANALYTICS_ID%">Docs</a>
+<a href="/dashboard.html?canister=%ANALYTICS_ID%">Dashboard</a>
+<a href="https://github.com/dfinity/cloud-engine-analytics">GitHub</a>
+</footer>
+</div>
 </body>
 </html>
