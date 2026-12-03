@@ -1,0 +1,31 @@
+.dash .map-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.dash .map-country {
+  fill: var(--dash-rule);
+  stroke: var(--dash-paper);
+  stroke-width: 0.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.dash .map-country--on {
+  fill: color-mix(in srgb, var(--dash-bar) var(--map-share), var(--dash-paper));
+}
+
+.dash .map-country:hover,
+.dash .map-country:focus-visible {
+  stroke: var(--dash-accent);
+  outline: none;
+}
+
+.dash .map-readout {
+  min-height: 1.5em;
+  margin: 8px 0 0;
+  font-family: var(--font-dash);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--dash-ink-2);
+}
