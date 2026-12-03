@@ -1,0 +1,47 @@
+import Http "Http";
+import RateLimit "RateLimit";
+import Sites "Sites";
+
+module {
+  public let visitorLimitPerMinute : Nat = 30;
+  public let siteLimitPerMinute : Nat = 3000;
+
+  /// The site named by the `site` query parameter, if it exists and the
+  /// Origin header is one of its allowed origins.
+  public func siteFor(sites : [Sites.Site], url : Text, headers : [Http.HeaderField]) : ?Sites.Site {
+    let ?siteId = Http.queryParam(url, "site") else return null;
+    let ?site = Sites.find(sites, siteId) else return null;
+    let ?origin = Http.header(headers, "origin") else return null;
+    if (Sites.allows(site, origin)) ?site else null;
+  };
+
+  public type Decision = {
+    response : Http.HttpResponse;
+    visitorWindow : RateLimit.Window;
+    siteWindow : RateLimit.Window;
+  };
+
+  /// Rolls both windows to `minute` and applies the limits. A rejected beacon
+  /// is not counted.
+  public func limit(
+    visitorWindow : RateLimit.Window,
+    siteWindow : RateLimit.Window,
+    minute : Nat,
+    key : Text,
+    siteId : Text,
+    visitorLimit : Nat,
+    siteLimit : Nat,
+  ) : Decision {
+    let v = RateLimit.roll(visitorWindow, minute);
+    let s = RateLimit.roll(siteWindow, minute);
+    if (RateLimit.count(v, key) >= visitorLimit or RateLimit.count(s, siteId) >= siteLimit) {
+      { response = Http.tooManyRequests(); visitorWindow = v; siteWindow = s };
+    } else {
+      {
+        response = Http.noContent();
+        visitorWindow = RateLimit.increment(v, key);
+        siteWindow = RateLimit.increment(s, siteId);
+      };
+    };
+  };
+}
