@@ -177,8 +177,8 @@ test("build writes styles.css starting with tokens.css and containing base.css",
   try {
     await build(out);
     const css = readFileSync(join(out, "styles.css"), "utf8");
-    assert.ok(css.startsWith(readFileSync(join(here, "styles/tokens.css"), "utf8")));
-    assert.ok(css.includes(readFileSync(join(here, "styles/base.css"), "utf8")));
+    assert.ok(css.startsWith(readFileSync(join(here, "../app/styles/tokens.css"), "utf8")));
+    assert.ok(css.includes(readFileSync(join(here, "../app/styles/base.css"), "utf8")));
     assert.ok(css.indexOf("box-sizing") > css.indexOf("--control-height"));
   } finally {
     rmSync(out, { recursive: true, force: true });
