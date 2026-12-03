@@ -1,0 +1,42 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { build, renderHtml } from "./build.mjs";
+
+const A = "aaaaa-bbbbb-ccccc-ddddd-cai";
+const L = "rrkah-fqaaa-aaaaa-aaaaq-cai";
+
+test("replaces every occurrence of both placeholders", () => {
+  const out = renderHtml("%ANALYTICS_URL% %LANDING_URL% %ANALYTICS_URL% %LANDING_URL%", {
+    ANALYTICS_CANISTER_ID: A,
+    LANDING_CANISTER_ID: ` ${L}\n`,
+  });
+  assert.equal(out, `https://${A}.icp.net https://${L}.icp.net https://${A}.icp.net https://${L}.icp.net`);
+});
+
+test("missing, empty or invalid values become the empty string", () => {
+  const bad = ["", "   ", "ABCDE-FGHIJ", "https://evil.example", '"><script>', "aaaaa", "aaaaa-bbbbbb", "aaaaa-1bbbb"];
+  assert.equal(renderHtml("[%ANALYTICS_URL%][%LANDING_URL%]", {}), "[][]");
+  for (const v of bad) {
+    assert.equal(renderHtml("[%ANALYTICS_URL%][%LANDING_URL%]", { ANALYTICS_CANISTER_ID: v, LANDING_CANISTER_ID: v }), "[][]", v);
+  }
+});
+
+test("text without placeholders is unchanged", () => {
+  const t = "<html>%OTHER% $& $1</html>";
+  assert.equal(renderHtml(t, { ANALYTICS_CANISTER_ID: A, LANDING_CANISTER_ID: L }), t);
+});
+
+test("build writes index.html with no placeholders left", () => {
+  const dir = mkdtempSync(join(tmpdir(), "landing-build-"));
+  try {
+    build(dir, { ANALYTICS_CANISTER_ID: A, LANDING_CANISTER_ID: L });
+    const out = readFileSync(join(dir, "index.html"), "utf8");
+    assert.ok(!out.includes("%ANALYTICS_URL%"));
+    assert.ok(!out.includes("%LANDING_URL%"));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
