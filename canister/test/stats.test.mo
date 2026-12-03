@@ -86,3 +86,52 @@ assert b.paths[0].key == "k140" and b.paths[9].key == "k149" and b.paths[9].view
 assert b.paths[10].key == "k000" and b.paths[99].key == "k089";
 assert b.events.size() == 100;
 assert b.events[0].name == "k140" and b.events[10].name == "k000" and b.events[99].name == "k089";
+
+// computeParts: totals and day rows from days, lists from parts
+let sum12 = day(c(9, 3, 3), cm([("/a", c(3, 1, 1)), ("/b", c(6, 2, 2))]), [("signup", 3), ("buy", 1)]);
+let cp = Stats.computeParts("s", 1, 2, [(1, d1), (2, d2)], [sum12]);
+assert cp.total == c(9, 3, 3);
+assert cp.days.size() == 2 and cp.days[1] == { day = 2; views = 4; sessions = 1; visitors = 1 };
+assert cp.paths == [{ key = "/b"; views = 6; sessions = 2; visitors = 2 }, { key = "/a"; views = 3; sessions = 1; visitors = 1 }];
+assert cp.events == [{ name = "signup"; count = 3 }, { name = "buy"; count = 1 }];
+let cp2 = Stats.computeParts("s", 1, 2, [(1, d1)], [d2, d3]);
+assert cp2.total == c(5, 2, 2);
+assert cp2.paths.size() == 3 and cp2.paths[0].key == "/b" and cp2.paths[0].views == 4;
+let cp3 = Stats.computeParts("s", 1, 2, [], []);
+assert cp3.total == c(0, 0, 0) and cp3.paths.size() == 0;
+
+// many keys, ties, partial presence, several merge levels
+func many(i : Nat) : Types.Day {
+  var items : [(Text, Types.Count)] = [];
+  var j = 0;
+  while (j < 150) {
+    if ((j + i) % 3 != 0) { items := Array.concat(items, [("k" # Nat.toText(j), c(1 + (j + i) % 4, 1, 1))]) };
+    j += 1;
+  };
+  var ev : [(Text, Nat)] = [];
+  j := 0;
+  while (j < 120) {
+    if ((j * i) % 2 == 0) { ev := Array.concat(ev, [("e" # Nat.toText(j), 1 + j % 3)]) };
+    j += 1;
+  };
+  { day(c(10 + i, 1, 1), cm(items), ev) with browser = cm(items) };
+};
+let manyDays = Array.tabulate<(Nat, Types.Day)>(7, func i = (i + 100, many(i)));
+let ma = Stats.compute("s", 100, 106, manyDays);
+let mb = Stats.computeParts("s", 100, 106, manyDays, Array.map<(Nat, Types.Day), Types.Day>(manyDays, func((_, d)) = d));
+assert ma == mb;
+assert ma.paths.size() == 100 and ma.browsers.size() == 100 and ma.events.size() == 100;
+// reference check against a plain sum for one key
+var refViews = 0;
+for ((_, d) in manyDays.vals()) {
+  switch (PureMap.get(d.path, Text.compare, "k7")) { case (?x) refViews += x.views; case null {} };
+};
+var found = false;
+for (r in ma.paths.vals()) { if (r.key == "k7") { assert r.views == refViews; found := true } };
+for (i in Array.keys(ma.paths)) {
+  if (i > 0) {
+    let p = ma.paths[i - 1];
+    let q = ma.paths[i];
+    assert p.views > q.views or (p.views == q.views and p.key < q.key);
+  };
+};
