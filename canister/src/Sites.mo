@@ -106,4 +106,9 @@ module {
     };
     Array.sort<Text>(out, Text.compare);
   };
+
+  /// True only if the site exists and the caller is an owner or the site is public.
+  public func canRead(sites : [Site], publicList : [Text], id : Text, isOwner : Bool) : Bool {
+    find(sites, id) != null and (isOwner or isPublic(publicList, id));
+  };
 };

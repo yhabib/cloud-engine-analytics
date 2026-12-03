@@ -17,6 +17,16 @@ export function renderNotOwner({ principal, canisterId }) {
 </div>`;
 }
 
+export function renderNotice({ text, action }) {
+  const button = action.href !== undefined
+    ? `<a class="button button--primary" href="${escape(action.href)}">${escape(action.label)}</a>`
+    : `<button type="button" class="button button--primary" data-action="${escape(action.action)}">${escape(action.label)}</button>`;
+  return `<div class="dashboard__state" data-notice>
+<p>${escape(text)}</p>
+${button}
+</div>`;
+}
+
 export function renderCreateSite({ error = "", busy = false, id = "", origins = "" } = {}) {
   return `<div class="card onboarding">
 <div class="card__header"><h2 class="card__title">Create your first site</h2></div>
