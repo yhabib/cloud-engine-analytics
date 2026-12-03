@@ -27,13 +27,30 @@ function row({ label, value, max, share, keyClass = "" }) {
   );
 }
 
-function list(items, limit, { shared = true } = {}) {
+// Largest remainder method: whole-percent shares that sum to exactly 100
+// (all 0 when the list sums to 0). Ties go to the earlier item.
+function shares(items) {
   const total = items.reduce((a, i) => a + i.value, 0);
+  if (!(total > 0)) return items.map(() => 0);
+  const out = items.map((i) => Math.floor((100 * i.value) / total));
+  const order = items
+    .map((i, n) => ({ n, rem: (100 * i.value) % total }))
+    .sort((a, b) => b.rem - a.rem || a.n - b.n);
+  let left = 100 - out.reduce((a, v) => a + v, 0);
+  for (const { n } of order) {
+    if (left <= 0) break;
+    out[n] += 1;
+    left -= 1;
+  }
+  return out;
+}
+
+function list(items, limit, { shared = true } = {}) {
+  const pct = shares(items);
   const shown = items.slice(0, limit);
   const max = Math.max(0, ...shown.map((i) => i.value));
-  const share = (v) => (shared ? (total > 0 ? Math.round((100 * v) / total) : 0) : null);
   const cls = shared ? "ledger-rows" : "ledger-rows ledger-rows--plain";
-  return `<ul class="${cls}">${shown.map((i) => row({ ...i, max, share: share(i.value) })).join("")}</ul>`;
+  return `<ul class="${cls}">${shown.map((i, n) => row({ ...i, max, share: shared ? pct[n] : null })).join("")}</ul>`;
 }
 
 const empty = () => `<p class="ledger-empty">${EMPTY_TEXT}</p>`;
