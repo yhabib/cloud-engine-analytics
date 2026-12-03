@@ -67,6 +67,7 @@
   --dash-on-accent: #ffffff;
   --dash-up: #0f7f4a;
   --dash-down: #bf3b22;
+  --dash-live: #12995a;
   --dash-menu: #ffffff;
   --dash-menu-shadow: 0 18px 40px -12px rgba(19, 19, 21, 0.28);
   --dash-pill: #0b0b0c;
@@ -117,6 +118,7 @@
     --dash-on-accent: #ffffff;
     --dash-up: #4cc38a;
     --dash-down: #f0806c;
+    --dash-live: #4cc38a;
     --dash-menu: #211f1b;
     --dash-menu-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.7);
     --dash-pill: #f2efe8;
