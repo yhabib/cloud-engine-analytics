@@ -77,3 +77,13 @@ assert Live.read(s, sites, publicList, "priv", true, t0) == ?1;
 assert Live.read(s, sites, publicList, "priv", false, t0) == null;
 assert Live.read(s, sites, publicList, "nope", true, t0) == null;
 assert Live.read(s, sites, publicList, "nope", false, t0) == null;
+
+// lastSeen: time of the last page view, per site and visitor
+s := Live.record(Live.empty(), "a", "v1", t0);
+assert Live.lastSeen(s, "a", "v1") == ?t0;
+assert Live.lastSeen(s, "a", "v2") == null;
+assert Live.lastSeen(s, "b", "v1") == null;
+s := Live.record(s, "a", "v1", t0 + 30 * secNs);
+assert Live.lastSeen(s, "a", "v1") == ?(t0 + 30 * secNs);
+s := Live.record(s, "a", "v2", t0 + dayNs);
+assert Live.lastSeen(s, "a", "v1") == null;
