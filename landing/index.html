@@ -8,36 +8,41 @@
 <link rel="stylesheet" href="/styles.css">
 <script defer src="/tracker.js" data-site-id="landing" data-canister-url="%ANALYTICS_URL%"></script>
 <script type="module" src="/ui/tabs.js"></script>
+<script type="module" src="/ui/copy.js"></script>
+<script type="module" src="/preview.js"></script>
 </head>
 <body>
 <!-- shell:header landing -->
 <main class="page">
 <section class="hero" aria-labelledby="hero-title">
-<h1 class="hero__title" id="hero-title">cloud-engine-analytics</h1>
-<p class="hero__lead">Privacy-first web analytics for apps on an ICP cloud engine.</p>
-<p class="hero__note">This page tracks itself with the same script. See its stats in the public dashboard.</p>
+<h1 class="hero__title" id="hero-title">Privacy-first analytics for your cloud engine</h1>
+<p class="hero__lead">No cookies, no consent banner, and the data stays in your own analytics canister.</p>
 <div class="hero__actions">
 <a class="button button--primary" href="/dashboard.html?canister=%ANALYTICS_ID%&site=landing">See this page's stats</a>
 <a class="button button--secondary" href="/docs/index.html?canister=%ANALYTICS_ID%">Read the docs</a>
 </div>
+<div class="preview" id="preview" data-canister="%ANALYTICS_ID%" data-site="landing" aria-live="polite"></div>
 </section>
 
 <section aria-labelledby="points-title">
 <h2 class="page__heading" id="points-title">Why this one</h2>
-<div class="page__grid">
-<article class="card">
-<div class="card__header"><h3 class="card__title">Private</h3></div>
-<div class="card__body"><p>No cookies, no localStorage and no consent banner. The canister hashes the IP with a salt that changes each day, never stores the IP, and keeps daily aggregates only.</p></div>
-</article>
-<article class="card">
-<div class="card__header"><h3 class="card__title">Sovereign</h3></div>
-<div class="card__body"><p>The data stays in an analytics canister on your own cloud engine, not with a third party.</p></div>
-</article>
-<article class="card">
-<div class="card__header"><h3 class="card__title">Lightweight</h3></div>
-<div class="card__body"><p>One script tag, under 1.5 kB gzipped, sending one small POST per page view.</p></div>
-</article>
-</div>
+<ul class="features">
+<li class="features__item">
+<svg class="features__icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+<h3 class="features__title">Private</h3>
+<p class="features__text">No cookies and no consent banner. IPs are hashed with a daily salt and never stored.</p>
+</li>
+<li class="features__item">
+<svg class="features__icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.2 7.8-8 9-4.8-1.2-8-4.5-8-9V6z"/></svg>
+<h3 class="features__title">Sovereign</h3>
+<p class="features__text">The data stays in an analytics canister on your own cloud engine.</p>
+</li>
+<li class="features__item">
+<svg class="features__icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></svg>
+<h3 class="features__title">Lightweight</h3>
+<p class="features__text">One script tag under 1.5 kB gzipped, one small POST per page view.</p>
+</li>
+</ul>
 </section>
 
 <section aria-labelledby="install-title">
@@ -50,7 +55,7 @@
 <button type="button" class="tabs__tab" role="tab" id="tab-events" aria-controls="panel-events" aria-selected="false" tabindex="-1">Custom events</button>
 </div>
 <div class="tabs__panel" role="tabpanel" id="panel-script" aria-labelledby="tab-script">
-<pre class="snippet"><code>&lt;script defer src="%LANDING_URL%/tracker.js" data-site-id="your-site-id" data-canister-url="https://your-canister-id.icp.net"&gt;&lt;/script&gt;</code></pre>
+<div class="copy"><pre class="snippet snippet--wrap"><code id="install-snippet">&lt;script defer src="%LANDING_URL%/tracker.js" data-site-id="your-site-id" data-canister-url="https://your-canister-id.icp.net"&gt;&lt;/script&gt;</code></pre><button type="button" class="button button--secondary copy__button" data-copy="install-snippet" aria-live="polite">Copy</button></div>
 <p>Set <code>data-site-id</code> to the site ID you added with <code>add_site</code>, and <code>data-canister-url</code> to the URL of your analytics canister.</p>
 </div>
 <div class="tabs__panel" role="tabpanel" id="panel-events" aria-labelledby="tab-events" hidden>
