@@ -174,6 +174,18 @@ persistent actor Analytics {
     Stats.computeParts(site, from, to, ds, Rollup.parts(months, site, f, to, ds));
   };
 
+  // Stub: filled by a later task.
+  public shared query ({ caller }) func hourly(site : Text, fromHour : Nat, toHour : Nat) : async [Types.HourRow] {
+    ignore (caller, site, fromHour, toHour);
+    Runtime.trap("not implemented");
+  };
+
+  // Stub: filled by a later task.
+  public shared query ({ caller }) func realtime(site : Text) : async Types.Realtime {
+    ignore (caller, site);
+    Runtime.trap("not implemented");
+  };
+
   public shared query ({ caller }) func live(site : Text) : async Nat {
     switch (Live.read(liveState, sites, publicSites, site, Owners.isOwner(owners, caller), Time.now())) {
       case (?n) n;
