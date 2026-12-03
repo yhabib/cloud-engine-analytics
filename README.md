@@ -38,6 +38,8 @@ For each UTC day it counts page views, sessions and unique visitors, in total an
 - language
 - time zone
 
+A path that ends with `/index.html` is counted as the path of its folder (`/docs/index.html` counts as `/docs/`), for beacons received after this change; days stored before keep their paths.
+
 Each day also counts bounces. A bounce is a session with exactly one page view, with the same session rule as sessions (below). Bounces are counted only in the total of a day, not per path, referrer or other dimension. The only extra state is, for the current day, which sessions have had one page view so far. It uses the same visitor hash as the session state and is dropped at the end of the day like it.
 
 Custom events are counted by name.

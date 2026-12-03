@@ -36,6 +36,20 @@ assert get("p=a/b").path == "/a/b";
 assert get("p=%3Fq").path == "/";
 assert get("p=").path == "/";
 assert get("p=/" # rep("é", 300)).path == "/" # rep("é", 199);
+assert get("p=/index.html").path == "/";
+assert get("p=/docs/index.html").path == "/docs/";
+assert get("p=docs/index.html").path == "/docs/";
+assert get("p=index.html").path == "/";
+assert get("p=/a/index.html?x=1%23y").path == "/a/";
+assert get("p=/a/index.html%3Fx=1").path == "/a/";
+assert get("p=/a/index.html%23y").path == "/a/";
+assert get("p=/index.htm").path == "/index.htm";
+assert get("p=/myindex.html").path == "/myindex.html";
+assert get("p=/index.html/x").path == "/index.html/x";
+assert get("p=/docs/index.html.bak").path == "/docs/index.html.bak";
+assert get("p=/index.HTML").path == "/index.HTML";
+assert get("p=/" # rep("a", 300) # "/index.html").path == "/" # rep("a", 199);
+assert get("p=/" # rep("a", 100) # "/index.html").path == "/" # rep("a", 100) # "/";
 
 // Decoding
 assert get("n=a+b%21&p=%2Fx%20y").name == "a b!";
