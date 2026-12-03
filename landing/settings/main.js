@@ -3,8 +3,6 @@ import { createClient, createAuth } from "../dashboard/api.js";
 import { gateHtml } from "./gate.js";
 import { createController } from "./controller.js";
 import { mount as mountSites } from "./sites.js";
-import { mount as mountSiteSettings } from "./site-settings.js";
-import { mount as mountDeleteData } from "./delete-data.js";
 import { mount as mountOwners } from "./owners.js";
 
 const $ = (id) => document.getElementById(id);
@@ -31,8 +29,6 @@ const controller = createController({
   search: () => window.location.search,
   sections: [
     { root: $("sites-section"), mount: mountSites },
-    { root: $("site-settings-section"), mount: mountSiteSettings },
-    { root: $("delete-data-section"), mount: mountDeleteData },
     { root: $("owners-section"), mount: mountOwners },
   ],
   render,
