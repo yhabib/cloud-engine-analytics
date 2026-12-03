@@ -6,7 +6,22 @@ const here = dirname(fileURLToPath(import.meta.url));
 export const trackerFile = resolve(here, "../tracker/dist/tracker.js");
 export const defaultOutDir = join(here, "dist");
 
-export function build(outDir = defaultOutDir) {
+const canisterIdPattern = /^[a-z2-7]{5}(-[a-z2-7]{1,5}){1,10}$/;
+
+function canisterUrl(value) {
+  const id = typeof value === "string" ? value.trim() : "";
+  return canisterIdPattern.test(id) ? `https://${id}.icp.net` : "";
+}
+
+export function renderHtml(html, env = process.env) {
+  const analytics = canisterUrl(env.ANALYTICS_CANISTER_ID);
+  const landing = canisterUrl(env.LANDING_CANISTER_ID);
+  return html
+    .replaceAll("%ANALYTICS_URL%", () => analytics)
+    .replaceAll("%LANDING_URL%", () => landing);
+}
+
+export function build(outDir = defaultOutDir, env = process.env) {
   if (!existsSync(trackerFile)) {
     throw new Error(
       "tracker/dist/tracker.js not found: run `npm ci && npm run build` in tracker/ first.",
@@ -14,7 +29,8 @@ export function build(outDir = defaultOutDir) {
   }
   rmSync(outDir, { recursive: true, force: true });
   mkdirSync(outDir, { recursive: true });
-  cpSync(join(here, "index.html"), join(outDir, "index.html"));
+  const html = readFileSync(join(here, "index.html"), "utf8");
+  writeFileSync(join(outDir, "index.html"), renderHtml(html, env));
   cpSync(trackerFile, join(outDir, "tracker.js"));
 
   const stylesDir = join(here, "styles");
