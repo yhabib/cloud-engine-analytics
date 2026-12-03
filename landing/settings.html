@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Settings</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <main class="page">
+      <header class="dashboard-header">
+        <h1 class="dashboard-header__title">Settings</h1>
+        <div class="dashboard-header__controls">
+          <a class="button button--secondary" id="dashboard-link" href="/dashboard.html">Dashboard</a>
+          <span id="principal"></span>
+          <button type="button" class="button" id="auth-button" disabled>Sign in</button>
+        </div>
+        <p class="dashboard-header__message" id="message" role="status"></p>
+      </header>
+      <div id="gate" aria-live="polite"></div>
+      <section id="sites-section" class="settings__section" hidden></section>
+      <section id="site-settings-section" class="settings__section" hidden></section>
+      <section id="delete-data-section" class="settings__section" hidden></section>
+      <section id="owners-section" class="settings__section" hidden></section>
+    </main>
+    <script type="module" src="/settings.js"></script>
+  </body>
+</html>

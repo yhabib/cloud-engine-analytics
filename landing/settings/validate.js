@@ -1,0 +1,31 @@
+// Shared input helpers for the settings sections.
+
+export function isValidSiteId(id) {
+  return typeof id === "string" && /^[a-z0-9-]{1,64}$/.test(id);
+}
+
+// Same rules as the canister: lowercase, drop one trailing '/', http(s) scheme,
+// a non-empty host without '/', '?' or '#'.
+export function normalizeOrigin(text) {
+  if (typeof text !== "string") return null;
+  let s = text.trim().toLowerCase();
+  if (s.endsWith("/")) s = s.slice(0, -1);
+  let host;
+  if (s.startsWith("https://")) host = s.slice(8);
+  else if (s.startsWith("http://")) host = s.slice(7);
+  else return null;
+  if (host === "" || /[/?#\s]/.test(host)) return null;
+  return s;
+}
+
+export function parseOrigins(text) {
+  const origins = [];
+  const invalid = [];
+  for (const part of String(text ?? "").split(/[\s,]+/)) {
+    if (part === "") continue;
+    const origin = normalizeOrigin(part);
+    if (origin === null) invalid.push(part);
+    else if (!origins.includes(origin)) origins.push(origin);
+  }
+  return { origins, invalid };
+}

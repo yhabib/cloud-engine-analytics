@@ -51,6 +51,18 @@ export async function build(outDir = defaultOutDir, env = process.env) {
   });
   writeFileSync(join(outDir, "dashboard.html"), renderHtml(readFileSync(join(here, "dashboard.html"), "utf8"), env));
 
+  await bundle({
+    entryPoints: [join(here, "settings", "main.js")],
+    outfile: join(outDir, "settings.js"),
+    bundle: true,
+    format: "esm",
+    minify: true,
+    target: "es2020",
+    platform: "browser",
+    logLevel: "silent",
+  });
+  writeFileSync(join(outDir, "settings.html"), renderHtml(readFileSync(join(here, "settings.html"), "utf8"), env));
+
   const stylesDir = join(here, "styles");
   const rest = readdirSync(stylesDir)
     .filter((f) => f.endsWith(".css") && f !== "tokens.css" && f !== "base.css")

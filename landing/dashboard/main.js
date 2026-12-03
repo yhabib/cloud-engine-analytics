@@ -11,6 +11,9 @@ const authButton = $("auth-button");
 const message = $("message");
 let signedIn = false;
 
+const canister = new URLSearchParams(window.location.search).get("canister")?.trim();
+if (canister) $("settings-link").href = `/settings.html?canister=${encodeURIComponent(canister)}`;
+
 function render(state) {
   report.innerHTML = state.html;
   select.innerHTML = state.sites

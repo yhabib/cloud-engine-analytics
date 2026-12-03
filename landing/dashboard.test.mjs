@@ -31,3 +31,7 @@ test("has the three range options", () => {
   assert.deepEqual(ids, ["7d", "30d", "12m"]);
   assert.equal([...html.matchAll(/aria-pressed=/g)].length, 3);
 });
+
+test("has the settings link in the header", () => {
+  assert.match(html, /<a class="button button--secondary" id="settings-link" href="\/settings\.html">Settings<\/a>/);
+});

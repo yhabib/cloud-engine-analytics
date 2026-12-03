@@ -76,3 +76,15 @@ test("build writes the dashboard bundle and page", async () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("build writes the settings bundle and page", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "landing-build-"));
+  try {
+    await build(dir, { ANALYTICS_CANISTER_ID: A, LANDING_CANISTER_ID: L });
+    assert.ok(existsSync(join(dir, "settings.js")));
+    assert.ok(existsSync(join(dir, "settings.html")));
+    assert.ok(readFileSync(join(dir, "settings.html"), "utf8").includes('src="/settings.js"'));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

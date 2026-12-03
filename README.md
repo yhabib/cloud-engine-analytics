@@ -111,6 +111,12 @@ Owners sign in with Internet Identity. The identity must be in the canister's ow
 
 Countries are approximate: they come from the visitor's time zone, not from an IP address.
 
+## Settings
+
+Open `/settings.html?canister=<canister-id>` (the dashboard header links to it). Only owners can use it: sign in with Internet Identity, and if the identity is not an owner the page shows the principal to add.
+
+It manages the canister's sites and their allowed origins, whether a site is public or private, deleting the stored data of a site, and the list of owners.
+
 ## Layout
 
 - `canister/`: the Motoko analytics canister.
