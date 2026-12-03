@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createClient } from "./api.js";
+import { IDL } from "@icp-sdk/core/candid";
+import { createClient, idlFactory } from "./api.js";
 
 const row = (key) => ({ key, views: 3n, sessions: 2n, visitors: 1n });
 const fullStats = {
@@ -133,4 +134,32 @@ test("trap messages are kept by the settings methods", async () => {
   await assert.rejects(c.removeOwner(P1), (e) => e.message === "cannot remove the last owner");
   await assert.rejects(c.addSite("s", []), /cannot remove the last owner/);
   await assert.rejects(c.getOwners(), /cannot remove the last owner/);
+});
+
+test("live passes the site through and returns a Number", async () => {
+  let args;
+  const actor = { live: async (...a) => ((args = a), 3n) };
+  const out = await createClient({ actor }).live("s1");
+  assert.deepEqual(args, ["s1"]);
+  assert.equal(typeof out, "number");
+  assert.equal(out, 3);
+});
+
+test("live rejects with the trap text", async () => {
+  const actor = {
+    live: async () => {
+      throw new Error("Reject text: Canister trapped: not authorized");
+    },
+  };
+  await assert.rejects(createClient({ actor }).live("s1"), (e) => {
+    assert.ok(e instanceof Error);
+    assert.equal(e.message, "not authorized");
+    return true;
+  });
+});
+
+test("idlFactory has a live query method", () => {
+  const live = idlFactory({ IDL })._fields.find(([name]) => name === "live")?.[1];
+  assert.ok(live);
+  assert.deepEqual(live.annotations, ["query"]);
 });
