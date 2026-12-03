@@ -1,8 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { build } from "./build.mjs";
 
 const file = join(dirname(fileURLToPath(import.meta.url)), "docs", "index.html");
 
@@ -10,9 +12,29 @@ test("docs page exists", () => assert.ok(existsSync(file)));
 
 const html = existsSync(file) ? readFileSync(file, "utf8") : "";
 
-test("links the stylesheet and back to the landing page", () => {
+test("links the stylesheet and has the shell markers once, around main", () => {
   assert.match(html, /<link rel="stylesheet" href="\/styles\.css">/);
-  assert.match(html, /<a href="\/index\.html\?canister=%ANALYTICS_ID%">/);
+  const count = (re) => html.match(re)?.length ?? 0;
+  assert.equal(count(/<!-- shell:header docs -->/g), 1);
+  assert.equal(count(/<!-- shell:footer -->/g), 1);
+  assert.ok(html.indexOf("<!-- shell:header docs -->") < html.indexOf("<main"));
+  assert.ok(html.indexOf("<!-- shell:footer -->") > html.indexOf("</main>"));
+});
+
+test("the built docs page has the shared header and footer", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "landing-docs-"));
+  try {
+    await build(dir, { ANALYTICS_CANISTER_ID: "aaaaa-bbbbb-ccccc-ddddd-cai" });
+    const out = readFileSync(join(dir, "docs", "index.html"), "utf8");
+    assert.equal(out.match(/class="shell-header"/g)?.length, 1);
+    assert.equal(out.match(/class="shell-footer"/g)?.length, 1);
+    assert.ok(out.includes('href="/index.html?canister=aaaaa-bbbbb-ccccc-ddddd-cai"'));
+    assert.match(out, /<a [^>]*href="\/docs\/index\.html[^"]*"[^>]*aria-current="page"[^>]*>Docs<\/a>|<a [^>]*aria-current="page"[^>]*href="\/docs\/index\.html[^"]*"[^>]*>Docs<\/a>/);
+    assert.ok(!out.includes('id="auth-button"'));
+    assert.ok(!out.includes("shell:"));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("has the tracker tag for the landing site", () => {
