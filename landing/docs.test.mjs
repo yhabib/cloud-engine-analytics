@@ -34,9 +34,13 @@ test("has the five sections", () => {
 });
 
 test("snippets and key terms are present", () => {
-  for (const t of ["%LANDING_URL%/tracker.js", "npm install icpboard-tracker", "init(", "script-src", "connect-src", ".ic-assets.json5", "add_site", "403"]) {
+  for (const t of ["%LANDING_URL%/tracker.js", "npm install cloud-engine-analytics", "init(", "script-src", "connect-src", ".ic-assets.json5", "add_site", "403"]) {
     assert.ok(html.includes(t), t);
   }
+});
+
+test("the page does not contain the old name", () => {
+  assert.ok(!html.includes("icp" + "board"));
 });
 
 test("every aria-controls target exists", () => {

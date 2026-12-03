@@ -74,16 +74,16 @@ Add the script to every page of the app:
 ```
 
 - `data-site-id` is the site ID added with `add_site`.
-- `data-canister-url` is the canister URL. The script posts to that URL plus `/e`.
+- `data-canister-url` is the canister URL. The script posts to that URL plus `/e?site=<site-id>`.
 
 The script sends one beacon on page load and one more on each route change to a new path (`pushState`, `replaceState` and back/forward). A hash change or a change that keeps the path sends nothing. It does nothing on localhost.
 
-One beacon contains the type (`pageview` or `event`), the site, a random session ID kept in `sessionStorage`, the path, the referrer, the UTM parameters, the time zone and the screen width. It uses no cookie and no `localStorage`.
+The body of a beacon is URL-encoded text sent as `text/plain`, with the keys `n` (event name, empty for a page view), `p` (path), `r` (referrer), `u` (UTM source), `l` (language) and `z` (time zone). It uses no cookie, no `localStorage` and no `sessionStorage`.
 
-To record a custom event, call `icpboard.track(name, props)`. `props` is optional and holds strings, numbers or booleans:
+To record a custom event, call `cea.track(name)`:
 
 ```js
-icpboard.track("signup", { plan: "pro" });
+cea.track("signup");
 ```
 
 ### With the package
@@ -91,14 +91,14 @@ icpboard.track("signup", { plan: "pro" });
 Instead of the script tag, install the package:
 
 ```sh
-npm install icpboard-tracker
+npm install cloud-engine-analytics
 ```
 
 ```js
-import { init } from "icpboard-tracker";
+import { init } from "cloud-engine-analytics";
 
 const { track } = init({ siteId: "SITE", canisterUrl: "https://<canister-id>.icp0.io" });
-track("signup", { plan: "pro" });
+track("signup");
 ```
 
 It behaves like the script tag: one beacon on `init` and one on each route change to a new path. `init` does nothing on localhost, and calling it twice is safe: the second call returns the first tracker and starts nothing new. Outside a browser (server-side rendering) it returns a `track` that does nothing.
