@@ -1,7 +1,7 @@
+import Array "mo:core/Array";
 import Beacon "Beacon";
 import Health "Health";
 import Http "Http";
-import HeaderLog "HeaderLog";
 import Owners "Owners";
 import Option "mo:core/Option";
 import Principal "mo:core/Principal";
@@ -10,10 +10,16 @@ import RateLimit "RateLimit";
 import Runtime "mo:core/Runtime";
 import Sites "Sites";
 import Time "mo:core/Time";
+import Types "Types";
 import Visitor "Visitor";
 
+// The header probe is gone. This migration discards its stable variable
+// `headerLog` on upgrade; every other stable variable is kept.
+(
+  with migration = func(_old : { headerLog : [[(Text, Text)]] }) : {} { {} }
+)
 persistent actor Analytics {
-  var headerLog : [HeaderLog.Entry] = [];
+  var publicSites : [Text] = [];
   var owners : [Principal] = [];
   var sites : [Sites.Site] = [];
   // Only the current day's salt is kept; replacing it discards the old one.
@@ -46,7 +52,6 @@ persistent actor Analytics {
 
   public func http_request_update(req : Http.HttpUpdateRequest) : async Http.HttpResponse {
     if (Http.isEventPost(req.method, req.url)) {
-      headerLog := HeaderLog.add(headerLog, req.headers);
       let ?site = Beacon.siteFor(sites, req.url, req.headers) else return Http.forbidden();
       let today = Visitor.dayOf(Time.now());
       let saltBytes = switch (salt) {
@@ -63,11 +68,6 @@ persistent actor Analytics {
     } else {
       Http.notFound();
     };
-  };
-
-  public shared query ({ caller }) func recent_headers() : async [HeaderLog.Entry] {
-    if (not Owners.isOwner(owners, caller)) Runtime.trap("not an owner");
-    headerLog;
   };
 
   public shared query ({ caller }) func get_owners() : async [Principal] {
@@ -90,13 +90,33 @@ persistent actor Analytics {
     };
   };
 
-  public shared query ({ caller }) func list_sites() : async [Sites.Site] {
+  public shared query ({ caller }) func list_sites() : async [Types.SiteInfo] {
     if (not Owners.isOwner(owners, caller)) Runtime.trap("not an owner");
-    sites;
+    Array.map<Sites.Site, Types.SiteInfo>(
+      sites,
+      func(s) { { id = s.id; origins = s.origins; isPublic = Sites.isPublic(publicSites, s.id) } },
+    );
   };
 
   public shared ({ caller }) func remove_site(id : Text) : async () {
     if (not Owners.isOwner(owners, caller)) Runtime.trap("not an owner");
     sites := Sites.remove(sites, id);
+    publicSites := Sites.setPublic(publicSites, id, false);
+  };
+
+  public shared ({ caller }) func set_site_public(id : Text, isPublic : Bool) : async () {
+    if (not Owners.isOwner(owners, caller)) Runtime.trap("not an owner");
+    if (Sites.find(sites, id) == null) Runtime.trap("unknown site");
+    publicSites := Sites.setPublic(publicSites, id, isPublic);
+  };
+
+  // Stub with its final signature; a later task fills it in.
+  public shared query ({ caller = _ }) func stats(_site : Text, _from : Nat, _to : Nat) : async Types.Stats {
+    Runtime.trap("not implemented");
+  };
+
+  // Stub with its final signature; a later task fills it in.
+  public shared ({ caller = _ }) func delete_site_data(_site : Text) : async () {
+    Runtime.trap("not implemented");
   };
 };

@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdirSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -16,6 +16,21 @@ export function build(outDir = defaultOutDir) {
   mkdirSync(outDir, { recursive: true });
   cpSync(join(here, "index.html"), join(outDir, "index.html"));
   cpSync(trackerFile, join(outDir, "tracker.js"));
+
+  const stylesDir = join(here, "styles");
+  const rest = readdirSync(stylesDir)
+    .filter((f) => f.endsWith(".css") && f !== "tokens.css" && f !== "base.css")
+    .sort();
+  const css = ["tokens.css", "base.css", ...rest].map((f) => readFileSync(join(stylesDir, f), "utf8"));
+  writeFileSync(join(outDir, "styles.css"), css.join("\n"));
+
+  const uiDir = join(here, "ui");
+  if (existsSync(uiDir)) {
+    mkdirSync(join(outDir, "ui"), { recursive: true });
+    for (const f of readdirSync(uiDir).filter((f) => f.endsWith(".js"))) {
+      cpSync(join(uiDir, f), join(outDir, "ui", f));
+    }
+  }
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
