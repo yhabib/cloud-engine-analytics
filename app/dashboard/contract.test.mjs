@@ -47,7 +47,7 @@ test("every method of idlFactory exists in the .did with the same mode and arity
 test("record field names in the .did equal those in idlFactory", () => {
   const records = didRecords(did);
   const src = idlFactory.toString();
-  const names = ["Count", "Row", "DayRow", "EventRow", "Stats", "SiteInfo", "HourRow", "MinuteRow", "Realtime"];
+  const names = ["Count", "Row", "DayRow", "EventRow", "Stats", "SiteInfo", "HourRow", "SiteHours", "MinuteRow", "Realtime"];
   for (const name of names) {
     const m = src.match(new RegExp(`const ${name} = IDL\\.Record\\(\\{([\\s\\S]*?)\\}\\);`));
     assert.ok(m, `${name} missing in idlFactory`);

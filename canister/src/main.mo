@@ -200,6 +200,11 @@ persistent actor Analytics {
     Hourly.rows(hourlyState, site, fromHour, toHour, Hourly.hourOf(Time.now()));
   };
 
+  public shared query ({ caller }) func overview(fromHour : Nat, toHour : Nat) : async [Types.SiteHours] {
+    ignore (caller, fromHour, toHour);
+    Runtime.trap("not implemented");
+  };
+
   public shared query ({ caller }) func realtime(site : Text) : async Types.Realtime {
     let now = Time.now();
     switch (Live.read(liveState, sites, publicSites, site, Owners.isOwner(owners, caller), now)) {
