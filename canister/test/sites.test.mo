@@ -93,3 +93,12 @@ assert Sites.publicIds([sc, sa, sb], ["c", "a", "b"]) == ["a", "b", "c"];
 assert Sites.publicIds([sa], ["a", "ghost"]) == ["a"];
 assert Sites.publicIds([sa, sa], ["a"]) == ["a"];
 assert Sites.publicIds([sa, sb], Sites.setPublic(["a", "b"], "a", false)) == ["b"];
+
+// canRead
+let rs : [Sites.Site] = [{ id = "priv"; origins = o }, { id = "pub"; origins = o }];
+assert Sites.canRead(rs, ["pub"], "priv", true);
+assert not Sites.canRead(rs, ["pub"], "priv", false);
+assert Sites.canRead(rs, ["pub"], "pub", false);
+assert not Sites.canRead(rs, ["pub"], "nope", false);
+assert not Sites.canRead(rs, ["pub"], "nope", true);
+assert not Sites.canRead(rs, ["pub", "nope"], "nope", false);
