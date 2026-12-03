@@ -31,7 +31,7 @@ test("copies the target text, shows Copied, then Copy", async () => {
   await copyFrom(button, deps);
   assert.deepEqual(written, ["npm i x"]);
   assert.equal(button.textContent, "Copied");
-  assert.equal(timers[0].ms, 2000);
+  assert.equal(timers[0].ms, 1600);
   timers[0].fn();
   assert.equal(button.textContent, "Copy");
 });
@@ -49,12 +49,12 @@ test("shows Copy failed when the target is missing", async () => {
   await copyFrom(button, deps);
   assert.equal(button.textContent, "Copy failed");
   assert.deepEqual(written, []);
-  assert.equal(timers[0].ms, 2000);
+  assert.equal(timers[0].ms, 1600);
   timers[0].fn();
   assert.equal(button.textContent, "Copy");
 });
 
-test("a second copy within 2000 ms clears the first timer", async () => {
+test("a second copy within 1600 ms clears the first timer", async () => {
   const { button, deps, timers, cleared } = setup();
   await copyFrom(button, deps);
   await copyFrom(button, deps);

@@ -133,3 +133,25 @@ for (const [name, theme] of [["light", light], ["dark", dark]]) {
 test("fonts.css has no raw colour", () => {
   assert.equal(hasRawColor(readStyle("fonts")), false);
 });
+
+const CODE = ["--dash-code", "--dash-code-ink", "--dash-code-dim", "--dash-code-em",
+  "--dash-code-button", "--dash-code-button-hover"];
+
+test("code block tokens are declared, redefined in dark, and readable", () => {
+  const names = tokenNames();
+  const d = values(darkCss);
+  for (const n of CODE) {
+    assert.ok(names.has(n), `missing ${n}`);
+    assert.ok(n in values(lightCss), `light lacks ${n}`);
+    assert.ok(n in d, `dark lacks ${n}`);
+  }
+  for (const n of CODE.slice(0, 4)) {
+    assert.match(light[n], /^#[0-9a-f]{6}$/i, n);
+    assert.match(dark[n], /^#[0-9a-f]{6}$/i, n);
+  }
+  for (const [name, theme] of [["light", light], ["dark", dark]])
+    for (const n of ["--dash-code-ink", "--dash-code-dim", "--dash-code-em"]) {
+      const r = ratio(theme[n], theme["--dash-code"]);
+      assert.ok(r >= 4.5, `${name} ${n}: ${r.toFixed(2)}`);
+    }
+});
