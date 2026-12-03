@@ -53,22 +53,35 @@
 
 <section class="land-two" id="install" aria-labelledby="install-title">
 <div>
-<h2 class="land-h2" id="install-title">Two steps, then real numbers.</h2>
-<p class="land-note">The canister runs on your engine. Each page view is one small request to it.</p>
+<h2 class="land-h2" id="install-title">Three steps, then real numbers.</h2>
+<p class="land-note">The app runs on your engine. Each page view is one small request to it.</p>
 </div>
 <ol class="land-steps">
 <li>
+<h3>Install the app on your engine</h3>
+<p>This creates two canisters, the backend and the dashboard. The engine console shows them as one app, "Cloud Engine Analytics". You need git, Node.js and the icp CLI. Only an engine admin can create canisters. The subnet ID is on the Settings page of the engine.</p>
+<div class="land-code">
+<pre class="land-pre"><code id="install-commands">git clone https://github.com/dfinity/cloud-engine-analytics
+cd cloud-engine-analytics
+icp identity link web <em>&lt;name&gt;</em> --app <em>&lt;engine-console-host&gt;</em>
+icp identity default <em>&lt;name&gt;</em>
+icp deploy -e ic --subnet <em>&lt;subnet-id&gt;</em></code></pre>
+<button type="button" class="land-copy" data-copy="install-commands" aria-live="polite">Copy</button>
+</div>
+</li>
+<li>
 <h3>Add your site</h3>
-<p>Open <code>/settings</code> on your own app, add a site, and list the origins that can send data.</p>
+<p>Open your dashboard with the "Open" button of the app in the engine console. Sign in, then add a site and list the origins that can send data.</p>
+<p>The first time, the dashboard says you are not an owner and shows the command that makes you one. Run it once from the repo folder.</p>
 </li>
 <li>
 <h3>Add the script tag</h3>
 <p>Put it in the head of each page. It tracks the first load and each route change.</p>
 <div class="land-code">
 <pre class="land-pre"><code id="install-snippet">&lt;script defer
-  src="%LANDING_URL%/tracker.js"
-  data-site-id="<em>your-site</em>"
-  data-canister-url="https://<em>your-canister-id</em>.icp.net"&gt;
+  src="https://<em>&lt;your-dashboard-id&gt;</em>.icp.net/tracker.js"
+  data-site-id="<em>&lt;your-site-id&gt;</em>"
+  data-canister-url="https://<em>&lt;your-backend-id&gt;</em>.icp.net"&gt;
 &lt;/script&gt;</code></pre>
 <button type="button" class="land-copy" data-copy="install-snippet" aria-live="polite">Copy</button>
 </div>
