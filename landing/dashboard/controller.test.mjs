@@ -8,7 +8,7 @@ const CANISTER = "aaaaa-aa";
 const TODAY = 20000;
 const base = `?canister=${CANISTER}`;
 
-function setup({ signedIn = false, search = base, sites = ["a", "b"], publicSites = ["p"], stats, listSites, addSite } = {}) {
+function setup({ signedIn = false, search = base, sites = ["a", "b"], publicSites = ["p"], stats, listSites, addSite, live } = {}) {
   const calls = [];
   const renders = [];
   const urls = [];
@@ -25,6 +25,7 @@ function setup({ signedIn = false, search = base, sites = ["a", "b"], publicSite
     listSites: listSites ?? (async () => { calls.push(["listSites"]); return sites.map((id) => ({ id, origins: [], isPublic: false })); }),
     addSite: addSite ?? (async (id, origins) => { calls.push(["addSite", id, origins]); }),
     listPublicSites: async () => { calls.push(["listPublicSites"]); return publicSites; },
+    live: live ?? (async (site) => { calls.push(["live", site]); return 7; }),
   };
   const opts = { identity: undefined };
   const c = createController({
@@ -513,4 +514,53 @@ test("new html clears prior; selectMetric keeps it", async () => {
   assert.equal(t.last().prior, null);
   await p;
   assert.ok(t.last().prior);
+});
+
+test("live calls the client and resolves to its value", async () => {
+  const t = setup();
+  await t.c.start();
+  assert.equal(await t.c.live("s1"), 7);
+  assert.deepEqual(t.calls.filter((x) => x[0] === "live"), [["live", "s1"]]);
+});
+
+test("a failing live rejects and does not render", async () => {
+  const t = setup({ live: async () => { throw new Error("boom"); } });
+  await t.c.start();
+  const before = t.renders.length;
+  await assert.rejects(() => t.c.live("s1"), /boom/);
+  assert.equal(t.renders.length, before);
+});
+
+test("live before start rejects with an Error", async () => {
+  const t = setup();
+  await assert.rejects(() => t.c.live("s1"), (e) => e instanceof Error);
+});
+
+test("after sign-in live uses the new client", async () => {
+  const auth = {
+    signedIn: false,
+    isAuthenticated: () => auth.signedIn,
+    identity: () => ({ id: 1 }),
+    principal: () => "prin-1",
+    login: async () => { auth.signedIn = true; },
+    logout: async () => { auth.signedIn = false; },
+  };
+  const mk = (name) => ({
+    stats: async (site, from, to) => ({ site, from, to, total: { views: 1, sessions: 1, visitors: 1 }, days: [] }),
+    listSites: async () => [{ id: "a", origins: [], isPublic: false }],
+    listPublicSites: async () => ["p"],
+    live: async () => name,
+  });
+  const c = createController({
+    createClient: (o) => mk(o.identity ? "signed" : "anon"),
+    createAuth: async () => auth,
+    search: base,
+    setSearch: () => {},
+    todayDay: () => TODAY,
+    render: () => {},
+  });
+  await c.start();
+  assert.equal(await c.live("a"), "anon");
+  await c.signIn();
+  assert.equal(await c.live("a"), "signed");
 });
