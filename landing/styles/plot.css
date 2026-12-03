@@ -1,0 +1,104 @@
+/* Dashboard bar chart. Its bottom edge is the horizon; the axis sits below it. */
+.dash .plot-chart {
+  position: relative;
+  height: 280px;
+  margin-top: 14px;
+  outline-offset: 6px;
+}
+
+.dash .plot-grid {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px solid var(--dash-rule);
+}
+
+.dash .plot-grid-label {
+  position: absolute;
+  left: 0;
+  top: 5px;
+  font-family: var(--font-dash);
+  font-size: 12px;
+  color: var(--dash-ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.dash .plot-bars {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: end;
+  gap: 4px;
+  padding-left: 44px;
+}
+
+.dash .plot-bar {
+  min-height: 2px;
+  border-radius: 4px 4px 0 0;
+  background: var(--dash-ink);
+  transition:
+    height 450ms var(--ease-out),
+    opacity 150ms var(--ease-out),
+    background-color 100ms var(--ease-out);
+}
+
+.dash .plot-chart--scrub .plot-bar {
+  opacity: 0.22;
+}
+
+.dash .plot-chart--scrub .plot-bar--on {
+  opacity: 1;
+  background: var(--dash-accent);
+}
+
+.dash .plot-axis {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 4px;
+  padding: 10px 0 30px 44px;
+  font-family: var(--font-dash);
+  font-size: 12px;
+  color: var(--dash-ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.dash .plot-axis-label {
+  white-space: nowrap;
+}
+
+.dash .plot-axis-label--end {
+  text-align: right;
+  direction: rtl;
+  color: var(--dash-ink);
+  font-weight: 500;
+}
+
+@media (max-width: 900px) {
+  .dash .plot-chart {
+    height: 200px;
+  }
+
+  .dash .plot-bars {
+    gap: 2px;
+    padding-left: 0;
+  }
+
+  .dash .plot-axis {
+    gap: 2px;
+    padding-left: 0;
+  }
+
+  .dash .plot-grid-label {
+    padding-right: 4px;
+    background: var(--dash-sky-1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dash .plot-bar {
+    transition: none;
+  }
+}

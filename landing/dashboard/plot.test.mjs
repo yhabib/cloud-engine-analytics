@@ -1,0 +1,179 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readStyle, tokenNames, usedVars, hasRawColor } from "../css-helpers.mjs";
+import { niceMax, barHeights, gridLines, axisLabels, indexFromX, stepIndex, chartLabel, mountChart } from "./plot.js";
+
+const D = 86400000;
+const day = (n) => Math.floor(Date.UTC(2026, 11, 3) / D) - n;
+const mk = (vals, startFn = (i) => day(vals.length - 1 - i)) =>
+  vals.map((v, i) => ({ label: "", start: startFn(i), views: v * 2, sessions: v, visitors: v }));
+
+test("niceMax rounds up to 1, 2, 2.5, 5 times a power of ten, times 2", () => {
+  assert.equal(niceMax(0), 1);
+  assert.equal(niceMax(76), 100);
+  assert.equal(niceMax(1225), 2000);
+  assert.equal(niceMax(3), 4);
+  assert.equal(niceMax(45), 50);
+  assert.equal(niceMax(4500), 5000);
+  assert.equal(niceMax(100), 200);
+  assert.equal(niceMax(201), 400);
+});
+
+test("barHeights and gridLines", () => {
+  assert.deepEqual(barHeights([0, 50, 100], 200), [0, 25, 50]);
+  assert.deepEqual(barHeights([5], 0), [0]);
+  assert.deepEqual(gridLines(2000, "visitors").map((g) => g.label), ["2,000", "1,000"]);
+  assert.deepEqual(gridLines(1, "views-per-session").map((g) => g.label), ["1.0", "0.5"]);
+});
+
+test("axisLabels for 7d, 30d and 12m", () => {
+  const w = axisLabels(mk([1, 2, 3, 4, 5, 6, 7]), "7d").map((l) => l.text);
+  assert.deepEqual(w, ["Fri", "Sat", "Sun", "Mon", "Tue", "Wed", "Today"]);
+  const m = axisLabels(mk(Array(30).fill(1)), "30d");
+  assert.equal(m[0].text, "Nov 4");
+  assert.equal(m[7].text, "Nov 11");
+  assert.equal(m[21].text, "Nov 25");
+  assert.equal(m[26].text, "");
+  assert.equal(m[28].text, "");
+  assert.equal(m[29].text, "Today");
+  assert.equal(m[29].end, true);
+  const y = axisLabels(mk([1, 2], (i) => Math.floor(Date.UTC(2026, 10 + i, 1) / D)), "12m").map((l) => l.text);
+  assert.deepEqual(y, ["Nov", "This month"]);
+});
+
+test("indexFromX, stepIndex, chartLabel", () => {
+  assert.equal(indexFromX(144, 100, 444, 44, 4), 0);
+  assert.equal(indexFromX(543, 100, 444, 44, 4), 3);
+  assert.equal(indexFromX(120, 100, 444, 44, 4), null);
+  assert.equal(indexFromX(545, 100, 444, 44, 4), null);
+  assert.equal(indexFromX(5, 0, 0, 0, 4), null);
+  assert.equal(stepIndex(null, -1, 5), 4);
+  assert.equal(stepIndex(null, 1, 5), 0);
+  assert.equal(stepIndex(4, 1, 5), 4);
+  assert.equal(stepIndex(0, -1, 5), 0);
+  assert.equal(stepIndex(null, 1, 0), null);
+  assert.equal(chartLabel("Visitors", "30d"), "Visitors for each day. Use the arrow keys to read a day.");
+  assert.match(chartLabel("Visitors", "12m"), /each month\. .* a month\.$/);
+});
+
+// ---- fake DOM ----
+function fakeEl() {
+  const listeners = {};
+  const classes = new Set();
+  const el = {
+    children: [],
+    style: {},
+    attrs: {},
+    textContent: "",
+    className: "",
+    ownerDocument: null,
+    classList: {
+      toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)),
+      has: (c) => classes.has(c),
+    },
+    setAttribute: (k, v) => (el.attrs[k] = v),
+    appendChild: (c) => el.children.push(c),
+    replaceChildren: (...c) => (el.children = c),
+    addEventListener: (t, f) => (listeners[t] = f),
+    fire: (t, e = {}) => listeners[t]({ preventDefault() { e.prevented = true; }, ...e }),
+    getBoundingClientRect: () => ({ left: 100, width: 400 }),
+  };
+  return el;
+}
+function setup() {
+  const doc = { createElement: fakeEl, defaultView: null };
+  const plot = fakeEl();
+  const axis = fakeEl();
+  plot.ownerDocument = doc;
+  axis.ownerDocument = doc;
+  const calls = [];
+  const chart = mountChart(plot, axis, { onScrub: (i) => calls.push(i) });
+  return { plot, axis, chart, calls, bars: () => plot.children[2].children };
+}
+
+test("mountChart draws bars, grid, axis and aria", () => {
+  const { plot, axis, chart, bars } = setup();
+  chart.update(mk([10, 20, 40, 0, 0, 0, 5]), { metric: "visitors", rangeId: "7d" });
+  assert.equal(plot.attrs.tabindex, "0");
+  assert.equal(plot.attrs.role, "img");
+  assert.equal(plot.attrs["aria-label"], "Visitors for each day. Use the arrow keys to read a day.");
+  assert.equal(bars().length, 7);
+  assert.equal(bars()[1].style.height, "50%");
+  assert.equal(plot.children[0].children[0].textContent, "40");
+  assert.equal(plot.children[1].children[0].textContent, "20");
+  assert.equal(axis.children.length, 7);
+  assert.equal(axis.children[6].textContent, "Today");
+});
+
+test("update reuses bars when the count is unchanged", () => {
+  const { chart, bars } = setup();
+  chart.update(mk([10, 20, 30]), { metric: "visitors", rangeId: "7d" });
+  const before = [...bars()];
+  chart.update(mk([30, 20, 10]), { metric: "views", rangeId: "7d" });
+  assert.deepEqual([...bars()], before);
+  assert.notEqual(bars()[0].style.height, bars()[2].style.height);
+  chart.update(mk([1, 2]), { metric: "views", rangeId: "7d" });
+  assert.equal(bars().length, 2);
+});
+
+test("scrub, step and keys call onScrub on change only", () => {
+  const { plot, chart, calls, bars } = setup();
+  chart.update(mk([1, 2, 3, 4]), { metric: "visitors", rangeId: "7d" });
+  chart.scrub(2);
+  chart.scrub(2);
+  assert.deepEqual(calls, [2]);
+  assert.equal(plot.classList.has("plot-chart--scrub"), true);
+  assert.equal(bars()[2].classList.has("plot-bar--on"), true);
+  chart.scrub(null);
+  chart.step(-1);
+  assert.equal(chart.index(), 3);
+  chart.scrub(null);
+  chart.step(1);
+  assert.equal(chart.index(), 0);
+  const e = {};
+  plot.fire("keydown", { key: "ArrowRight", ...e });
+  assert.equal(chart.index(), 1);
+  const esc = { key: "Escape" };
+  plot.fire("keydown", esc);
+  assert.equal(chart.index(), null);
+  assert.equal(esc.prevented, true);
+  const other = { key: "a" };
+  plot.fire("keydown", other);
+  assert.equal(other.prevented, undefined);
+  chart.scrub(1);
+  plot.fire("blur");
+  assert.equal(chart.index(), null);
+  chart.scrub(1);
+  plot.fire("pointerleave");
+  assert.equal(chart.index(), null);
+});
+
+test("pointer picks the bar from x", () => {
+  const { plot, chart } = setup();
+  chart.update(mk([1, 2, 3, 4]), { metric: "visitors", rangeId: "7d" });
+  plot.fire("pointermove", { clientX: 320 });
+  assert.equal(chart.index(), 2);
+  plot.fire("pointermove", { clientX: 700 });
+  assert.equal(chart.index(), null);
+});
+
+test("update resets the scrub", () => {
+  const { chart, calls, plot } = setup();
+  chart.update(mk([1, 2, 3]), { metric: "visitors", rangeId: "7d" });
+  chart.scrub(1);
+  chart.update(mk([1, 2, 3]), { metric: "visitors", rangeId: "7d" });
+  assert.equal(chart.index(), null);
+  assert.deepEqual(calls, [1, null]);
+  assert.equal(plot.classList.has("plot-chart--scrub"), false);
+});
+
+test("plot.css uses declared tokens only and respects reduced motion", () => {
+  const css = readStyle("plot");
+  const names = tokenNames();
+  for (const v of usedVars(css)) assert.ok(names.has(v), `undeclared token ${v}`);
+  assert.equal(hasRawColor(css), false);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
+  for (const sel of css.match(/^[^\s@}/][^{]*(?=\{)/gm) ?? []) {
+    for (const s of sel.split(",")) assert.match(s.trim(), /^\.dash /);
+  }
+});
