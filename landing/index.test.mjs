@@ -61,20 +61,47 @@ test("what the script takes: heading, paragraph and five rows", () => {
   assert.doesNotMatch(html, /\d\.\d\s*<small>kB/);
 });
 
-test("install section: heading, two steps, snippet and Copy button", () => {
+const plain = (s) => s.replace(/<\/?em>/g, "").replaceAll("&lt;", "<").replaceAll("&gt;", ">");
+
+test("install section: heading, three steps, commands, snippet and Copy buttons", () => {
   const s = section(/<section class="land-two" id="install"[\s\S]*?<\/section>/);
-  assert.match(s, /<h2[^>]*>Two steps, then real numbers\.<\/h2>/);
-  assert.ok(s.includes("The canister runs on your engine. Each page view is one small request to it."));
+  assert.match(s, /<h2[^>]*>Three steps, then real numbers\.<\/h2>/);
+  assert.ok(s.includes("The app runs on your engine. Each page view is one small request to it."));
   assert.equal([...s.matchAll(/<ol[\s\S]*?<\/ol>/g)].length, 1);
-  assert.deepEqual([...s.matchAll(/<h3>([^<]*)<\/h3>/g)].map((m) => m[1]), ["Add your site", "Add the script tag"]);
-  assert.ok(s.includes("<code>/settings</code> on your own app") && !s.includes("settings.html"));
-  const code = s.match(/<code id="install-snippet">([\s\S]*?)<\/code>/)[1];
-  assert.ok(code.startsWith("&lt;script defer\n"));
-  assert.ok(code.includes('src="%LANDING_URL%/tracker.js"'));
-  assert.ok(code.includes('data-site-id="<em>your-site</em>"'));
-  assert.ok(code.includes('data-canister-url="https://<em>your-canister-id</em>.icp.net"'));
-  assert.ok(code.endsWith("&lt;/script&gt;"));
+  assert.deepEqual([...s.matchAll(/<h3>([^<]*)<\/h3>/g)].map((m) => m[1]), [
+    "Install the app on your engine",
+    "Add your site",
+    "Add the script tag",
+  ]);
+  const cmds = plain(s.match(/<code id="install-commands">([\s\S]*?)<\/code>/)[1]);
+  for (const line of [
+    "git clone https://github.com/dfinity/cloud-engine-analytics",
+    "cd cloud-engine-analytics",
+    "icp identity link web <name> --app <engine-console-host>",
+    "icp identity default <name>",
+    "icp deploy -e ic --subnet <subnet-id>",
+  ]) assert.ok(cmds.split("\n").includes(line), line);
+  assert.match(s, /<button type="button" class="land-copy" data-copy="install-commands"[^>]*>Copy<\/button>/);
+  const step2 = s.split("<h3>Add your site</h3>")[1].split("<h3>")[0];
+  assert.ok(step2.includes('"Open" button') && step2.includes("engine console"));
+  const code = plain(s.match(/<code id="install-snippet">([\s\S]*?)<\/code>/)[1]);
+  assert.ok(code.includes('src="https://<your-dashboard-id>.icp.net/tracker.js"'));
+  assert.ok(code.includes('data-canister-url="https://<your-backend-id>.icp.net"'));
+  assert.ok(code.includes('data-site-id="<your-site-id>"'));
   assert.match(s, /<button type="button" class="land-copy" data-copy="install-snippet"[^>]*>Copy<\/button>/);
+});
+
+test("the snippet never names the landing canister or %LANDING_URL%", async () => {
+  const out = mkdtempSync(join(tmpdir(), "landing-"));
+  try {
+    await build(out, { ANALYTICS_CANISTER_ID: "aaaaa-aa", LANDING_CANISTER_ID: "bbbbb-bb", APP_CANISTER_ID: "ccccc-cc" });
+    const built = readFileSync(join(out, "index.html"), "utf8");
+    const code = built.match(/<code id="install-snippet">([\s\S]*?)<\/code>/)[1];
+    assert.ok(!code.includes("https://bbbbb-bb.icp.net") && !code.includes("%LANDING_URL%"));
+    assert.ok(!html.includes("%LANDING_URL%"));
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
 });
 
 test("what you can read: four groups, twelve plus items", () => {
@@ -110,7 +137,6 @@ test("build fills the canister URLs", async () => {
     await build(out, { ANALYTICS_CANISTER_ID: "aaaaa-aa", LANDING_CANISTER_ID: "bbbbb-bb" });
     const built = readFileSync(join(out, "index.html"), "utf8");
     assert.ok(built.includes('data-canister-url="https://aaaaa-aa.icp.net"'));
-    assert.ok(built.includes("https://bbbbb-bb.icp.net/tracker.js"));
     assert.ok(!built.includes("%"));
     assert.ok(built.includes('href="/index.html"') && !built.includes("/dashboard.html"));
   } finally {
@@ -270,10 +296,11 @@ test("landing.css uses only declared tokens and no raw colour", () => {
   assert.match(css, /prefers-reduced-motion/);
 });
 
-test("build fills the gzipped tracker size and the tracker URL in the snippet", async () => {
+test("build fills the gzipped tracker size and keeps the dashboard tracker URL in the snippet", async () => {
   const built = await builtIndex();
   const kb = formatKb(gzipSync(readFileSync(trackerFile)).length);
   assert.ok(built.includes(`${kb}<small>kB</small>`));
-  assert.ok(built.includes('src="https://bbbbb-bb.icp.net/tracker.js"'));
+  assert.ok(plain(built).includes('src="https://<your-dashboard-id>.icp.net/tracker.js"'));
+  assert.ok(!built.includes("https://bbbbb-bb.icp.net/tracker.js"));
   assert.ok(!built.includes("%TRACKER_KB%"));
 });
