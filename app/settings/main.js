@@ -2,6 +2,7 @@ import { carryCanister } from "../ui/shell.js";
 import { createClient, createAuth } from "../dashboard/api.js";
 import { gateHtml } from "./gate.js";
 import { createController } from "./controller.js";
+import { resolveCanisterId, readCanisterEnv } from "../dashboard/canister-id.js";
 import { mount as mountSites } from "./sites.js";
 import { mount as mountOwners } from "./owners.js";
 
@@ -13,6 +14,9 @@ const message = $("message");
 let signedIn = false;
 
 carryCanister(document, window.location.search);
+
+const built = document.querySelector('meta[name="analytics-canister-id"]')?.content ?? "";
+const canisterId = resolveCanisterId({ search: window.location.search, built, env: readCanisterEnv() });
 
 function render(state) {
   gate.innerHTML = gateHtml(state);
@@ -26,7 +30,7 @@ function render(state) {
 const controller = createController({
   createClient,
   createAuth,
-  search: () => window.location.search,
+  canisterId,
   sections: [
     { root: $("sites-section"), mount: mountSites },
     { root: $("owners-section"), mount: mountOwners },
