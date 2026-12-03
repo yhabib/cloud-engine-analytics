@@ -3,7 +3,7 @@ import Blob "mo:core/Blob";
 import Int "mo:core/Int";
 import Nat8 "mo:core/Nat8";
 import Text "mo:core/Text";
-import Sha256 "Sha256";
+import Sha256 "mo:sha2/Sha256";
 
 module {
   /// A daily salt: the UTC day number it belongs to and its random bytes.
@@ -19,13 +19,13 @@ module {
   /// The 32-byte visitor hash. Keeps nothing and logs nothing.
   public func hash(salt : Blob, ip : Text, userAgent : Text, siteId : Text) : Blob {
     let tail = Text.encodeUtf8(ip # "\n" # userAgent # "\n" # siteId);
-    Sha256.digest(Blob.fromArray(Array.concat(Blob.toArray(salt), Blob.toArray(tail))));
+    Sha256.fromBlob(#sha256, Blob.fromArray(Array.concat(Blob.toArray(salt), Blob.toArray(tail))));
   };
 
   /// The 32-byte rate-limit hash: SHA-256 of the salt bytes followed by the
   /// IP bytes. No user agent and no site ID. Keeps nothing and logs nothing.
   public func limitHash(salt : Blob, ip : Text) : Blob {
-    Sha256.digest(Blob.fromArray(Array.concat(Blob.toArray(salt), Blob.toArray(Text.encodeUtf8(ip)))));
+    Sha256.fromBlob(#sha256, Blob.fromArray(Array.concat(Blob.toArray(salt), Blob.toArray(Text.encodeUtf8(ip)))));
   };
 
   /// Lowercase hex, two characters per byte.
