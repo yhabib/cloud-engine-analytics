@@ -80,6 +80,7 @@ service : {
   health: () -> (text) query;
   http_request: (req: HttpRequest) -> (HttpResponse) query;
   http_request_update: (req: HttpUpdateRequest) -> (HttpResponse);
+  list_public_sites: () -> (vec text) query;
   list_sites: () -> (vec SiteInfo) query;
   remove_site: (id: text) -> ();
   set_owners: (list: vec principal) -> ();
