@@ -185,6 +185,8 @@ It behaves like the script tag: one beacon on `init` and one on each route chang
 
 The dashboard is part of the app (`app/`), a static site served by the `app` canister. It needs no canister parameter: it finds the analytics canister ID from the `ANALYTICS_CANISTER_ID` set at build time, or else from the `PUBLIC_CANISTER_ID:analytics` variable of the asset canister. `?canister=<canister-id>` is an optional override for development, accepted on every page and carried along in the links.
 
+The Countries panel shows a world map (default tab) and the list, and the Devices panel groups browsers, systems and screens in tabs.
+
 Routes:
 
 - `/` goes to `/sites`.

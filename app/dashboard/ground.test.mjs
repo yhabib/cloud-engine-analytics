@@ -92,13 +92,42 @@ test("rows carry icons", () => {
   assert.doesNotMatch(html, /ledger-tile/);
 });
 
-test("countries", () => {
+test("countries tabs and panels", () => {
   const html = section(renderGround(stats()), "countries");
-  assert.match(html, /<i class="ledger-flag" aria-hidden="true">\u{1F1E9}\u{1F1EA}<\/i><span>Germany<\/span>/u);
-  assert.match(html, /<span>Unknown<\/span>/);
+  assert.match(html, /data-tabs role="tablist" aria-label="Countries"/);
+  assert.equal((html.match(/role="tab"/g) || []).length, 2);
+  assert.equal((html.match(/role="tabpanel"/g) || []).length, 2);
+  assert.match(html, /id="ledger-tab-map" aria-selected="true" aria-controls="ledger-panel-map"/);
+  assert.match(html, /id="ledger-tab-countries" aria-selected="false" tabindex="-1" aria-controls="ledger-panel-countries"/);
+  assert.doesNotMatch(html, /id="ledger-panel-map"[^>]* hidden/);
+  assert.match(html, /id="ledger-panel-countries"[^>]* hidden>/);
+});
+
+test("countries map panel", () => {
+  const html = section(renderGround(stats()), "countries");
+  const map = html.slice(html.indexOf('id="ledger-panel-map"'), html.indexOf('id="ledger-panel-countries"'));
+  assert.match(map, /class="map-svg"/);
+  assert.match(map, /<path class="map-country map-country--on"[^>]*data-code="DE"/);
+  assert.doesNotMatch(map, /No data for this period/);
+});
+
+test("countries list panel and note", () => {
+  const html = section(renderGround(stats()), "countries");
+  const list = html.slice(html.indexOf('id="ledger-panel-countries"'));
+  assert.match(list, /<i class="ledger-flag" aria-hidden="true">\u{1F1E9}\u{1F1EA}<\/i><span>Germany<\/span>/u);
+  assert.match(list, /<span>Unknown<\/span>/);
   assert.equal((html.match(/ledger-flag/g) || []).length, 1);
   assert.doesNotMatch(html, /ledger-code/);
-  assert.match(html, /Approximate, from the time zone\./);
+  assert.equal((html.match(/Approximate, from the time zone\./g) || []).length, 1);
+  assert.ok(html.indexOf("Approximate") > html.lastIndexOf('role="tabpanel"'));
+});
+
+test("countries map with no data", () => {
+  const html = section(renderGround(stats({ timeZones: [] })), "countries");
+  assert.match(html, /class="map-svg"/);
+  assert.doesNotMatch(html, /map-country--on/);
+  assert.match(html, /No data for this period\./);
+  assert.doesNotMatch(html, /Approximate/);
 });
 
 test("path rows use the mono class, others do not", () => {
