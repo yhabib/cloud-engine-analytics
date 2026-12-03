@@ -9,6 +9,7 @@ import Option "mo:core/Option";
 import Principal "mo:core/Principal";
 import Random "mo:core/Random";
 import RateLimit "RateLimit";
+import Rollup "Rollup";
 import Runtime "mo:core/Runtime";
 import Sites "Sites";
 import Stats "Stats";
@@ -27,6 +28,8 @@ persistent actor Analytics {
   var visitorWindow : RateLimit.Window = RateLimit.empty();
   var siteWindow : RateLimit.Window = RateLimit.empty();
   var store : Store.State = Store.empty();
+  // Month rollups of closed days. Added after the first deploy; `store` is unchanged.
+  var rollups : Rollup.State = Rollup.empty();
 
   let visitorLimitPerMinute : Nat = Beacon.visitorLimitPerMinute;
   let siteLimitPerMinute : Nat = Beacon.siteLimitPerMinute;
@@ -73,6 +76,7 @@ persistent actor Analytics {
       let ?payload = Event.parse(req.body, site) else return Http.badRequest();
       let c = UserAgent.classify(ua);
       let hit : Types.Hit = { payload with device = c.device; browser = c.browser; os = c.os };
+      rollups := Rollup.close(rollups, store, today);
       store := Store.record(store, site.id, keys.visitorKey, Time.now(), hit);
       d.response;
     } else {
@@ -133,6 +137,7 @@ persistent actor Analytics {
     sites := Sites.remove(sites, id);
     publicSites := Sites.setPublic(publicSites, id, false);
     store := Store.deleteSite(store, id);
+    rollups := Rollup.deleteSite(rollups, id);
   };
 
   public shared ({ caller }) func set_site_public(id : Text, isPublic : Bool) : async () {
@@ -146,12 +151,15 @@ persistent actor Analytics {
     if (not Sites.canRead(sites, publicSites, site, Owners.isOwner(owners, caller))) Runtime.trap("not authorized");
     if (from > to) Runtime.trap("invalid range");
     let oldest = Store.oldestDay(Visitor.dayOf(Time.now()));
-    Stats.compute(site, from, to, Store.days(store, site, Nat.max(from, oldest), to));
+    let f = Nat.max(from, oldest);
+    let ds = Store.days(store, site, f, to);
+    Stats.computeParts(site, from, to, ds, Rollup.parts(rollups, site, f, to, ds));
   };
 
   public shared ({ caller }) func delete_site_data(_site : Text) : async () {
     let site = _site;
     if (not Owners.isOwner(owners, caller)) Runtime.trap("not an owner");
     store := Store.deleteSite(store, site);
+    rollups := Rollup.deleteSite(rollups, site);
   };
 };
