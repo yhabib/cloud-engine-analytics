@@ -1,5 +1,5 @@
 // Dashboard logic without any DOM: dependencies come in, `render(state)` goes out.
-import { parseParams, toSearch, rangeDays } from "./range.js";
+import { parseParams, toSearch, rangeDays, priorDays } from "./range.js";
 import { METRICS } from "./metrics.js";
 import { renderLoading, renderError } from "./panels.js";
 import { renderGround } from "./ground.js";
@@ -46,6 +46,7 @@ export function createController({
     range: params.range,
     metric: params.metric,
     stats: null,
+    prior: null,
     signedIn: false,
     principal: null,
     busy: true,
@@ -81,8 +82,8 @@ export function createController({
   }
 
   const emit = (patch = {}) => {
-    // `stats` is set only together with the report; any new html clears it.
-    state = { ...state, ...("html" in patch ? { stats: null } : {}), ...patch };
+    // `stats` and `prior` are set only together with the report; any new html clears them.
+    state = { ...state, ...("html" in patch ? { stats: null, prior: null } : {}), ...patch };
     render({ ...state, sites: [...state.sites] });
   };
 
@@ -108,7 +109,18 @@ export function createController({
     emit({ html: renderLoading() });
     try {
       const { from, to } = rangeDays(range, todayDay());
-      const stats = await client.stats(site, from, to);
+      const statsCall = client.stats(site, from, to);
+      const p = priorDays(range, todayDay());
+      // The period before never fails the load: any problem means no comparison.
+      const priorCall = (async () => {
+        try {
+          const before = await client.stats(site, p.from, p.to);
+          return hasData(before) ? before : null;
+        } catch {
+          return null;
+        }
+      })();
+      const stats = await statsCall;
       if (id !== seq) return;
       if (!hasData(stats) && state.signedIn) {
         const wide = await retentionStats(site);
@@ -122,7 +134,9 @@ export function createController({
           return;
         }
       }
-      emit({ html: renderGround(stats), stats, busy: false });
+      const prior = await priorCall;
+      if (id !== seq) return;
+      emit({ html: renderGround(stats), stats, prior, busy: false });
     } catch (error) {
       if (id !== seq) return;
       emit({ html: failureHtml(error), busy: false });

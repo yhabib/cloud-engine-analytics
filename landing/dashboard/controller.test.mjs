@@ -228,11 +228,14 @@ test("a slow first response does not overwrite a later one", async () => {
     stats: (site) => new Promise((res) => pending.push(() => res({ site, total: { views: 1, sessions: 1, visitors: 1 }, days: [], paths: [{ key: `/${site}`, views: 1, sessions: 1, visitors: 1 }] }))),
   });
   const first = t.c.start();
-  while (!pending.length) await new Promise((r) => setTimeout(r, 0));
+  while (pending.length < 2) await new Promise((r) => setTimeout(r, 0));
   const second = t.c.selectSite("b");
-  pending[1]();
+  // each load starts two calls: the range and the period before
+  pending[2]();
+  pending[3]();
   await second;
   pending[0]();
+  pending[1]();
   await first;
   assert.match(t.last().html, /\/b/);
   assert.doesNotMatch(t.last().html, /\/a</);
@@ -318,7 +321,8 @@ test("empty site while signed in shows the install snippet and polls", async () 
   assert.equal(t.last().busy, false);
   assert.equal(t.timers.length, 1);
   assert.equal(t.timers[0].ms, 5000);
-  assert.deepEqual(t.statCalls[1], ["a", TODAY - 395, TODAY]);
+  // calls: the range, the period before, then the retention window
+  assert.deepEqual(t.statCalls[2], ["a", TODAY - 395, TODAY]);
 });
 
 test("a check without data keeps waiting; with data it renders the report", async () => {
@@ -344,7 +348,7 @@ test("anonymous visitor of an empty public site gets the report and no polling",
   const t = withTimers({ signedIn: false, results: () => EMPTY });
   await t.c.start();
   assert.match(t.last().html, /ledger-cols/);
-  assert.equal(t.statCalls.length, 1);
+  assert.equal(t.statCalls.length, 2); // the range and the period before
   assert.equal(t.timers.length, 0);
 });
 
@@ -460,4 +464,53 @@ test("stats is set with the report and null for every other page", async () => {
   await wait.c.start();
   assert.match(wait.last().html, /data-waiting/);
   assert.equal(wait.last().stats, null);
+});
+
+const priorTest = (range = "7d") => ({ from: TODAY - 2 * (range === "7d" ? 7 : 30) + 1, to: TODAY - (range === "7d" ? 7 : 30) });
+const withDays = (site, from, to) => ({ site, from, to, total: { views: 1, sessions: 1, visitors: 1 }, days: [] });
+
+test("start reads the period before in parallel and keeps it as prior", async () => {
+  const t = setup({ search: `${base}&site=a&range=7d` });
+  await t.c.start();
+  const calls = t.calls.filter((x) => x[0] === "stats");
+  assert.equal(calls.length, 2);
+  assert.deepEqual(calls[1], ["stats", "a", priorTest().from, priorTest().to]);
+  assert.deepEqual([t.last().prior.from, t.last().prior.to], [priorTest().from, priorTest().to]);
+  assert.ok(t.last().stats);
+});
+
+test("prior is null when its call throws, and the report still shows", async () => {
+  const t = setup({
+    search: `${base}&site=a&range=7d`,
+    stats: async (site, from, to) => {
+      if (to !== TODAY) throw new Error("boom");
+      return withDays(site, from, to);
+    },
+  });
+  await t.c.start();
+  assert.equal(t.last().prior, null);
+  assert.ok(t.last().stats);
+  assert.ok(!t.last().html.includes("boom"));
+});
+
+test("prior is null when the period before has no data", async () => {
+  const t = setup({
+    search: `${base}&site=a&range=7d`,
+    stats: async (site, from, to) => ({ ...withDays(site, from, to), total: to === TODAY ? { views: 1, sessions: 1, visitors: 1 } : { views: 0, sessions: 0, visitors: 0 } }),
+  });
+  await t.c.start();
+  assert.equal(t.last().prior, null);
+  assert.ok(t.last().stats);
+});
+
+test("new html clears prior; selectMetric keeps it", async () => {
+  const t = setup({ search: `${base}&site=a&range=7d` });
+  await t.c.start();
+  assert.ok(t.last().prior);
+  t.c.selectMetric("sessions");
+  assert.ok(t.last().prior);
+  const p = t.c.selectRange("30d");
+  assert.equal(t.last().prior, null);
+  await p;
+  assert.ok(t.last().prior);
 });

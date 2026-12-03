@@ -7,6 +7,8 @@ import {
   todayDay,
   rangeDays,
   buckets,
+  priorDays,
+  priorSeries,
   parseParams,
   toSearch,
   formatNumber,
@@ -137,4 +139,44 @@ test("params contract fixture", () => {
     assert.deepEqual(parseParams(e.search), e.params, e.search);
     if (!e.parseOnly) assert.equal(toSearch(e.params), e.search);
   }
+});
+
+test("RANGES carry the before phrase", () => {
+  assert.deepEqual(RANGES.map((r) => r.before), ["the 7 days before", "the 30 days before", "the 12 months before"]);
+});
+
+test("priorDays is the period just before the range", () => {
+  assert.deepEqual(priorDays("7d", 20000), { from: 19987, to: 19993 });
+  assert.deepEqual(priorDays("30d", 20000), { from: 19941, to: 19970 });
+  assert.deepEqual(priorDays("12m", 20000), { from: 19271, to: 19635 });
+  assert.deepEqual(priorDays("nope", 20000), priorDays("30d", 20000));
+});
+
+test("priorSeries is null without a prior", () => {
+  assert.equal(priorSeries([{}], null, "7d"), null);
+  assert.equal(priorSeries([{}], undefined, "7d"), null);
+});
+
+test("priorSeries pairs days one to one", () => {
+  for (const id of ["7d", "30d"]) {
+    const cur = rangeDays(id, 20000);
+    const p = priorDays(id, 20000);
+    const series = buckets([], id, cur.from, cur.to);
+    const prior = { from: p.from, to: p.to, days: [{ day: p.from, views: 3, sessions: 2, visitors: 1 }, { day: p.to, views: 5, sessions: 4, visitors: 2 }] };
+    const out = priorSeries(series, prior, id);
+    assert.equal(out.length, series.length);
+    assert.equal(out[0].views, 3);
+    assert.equal(out.at(-1).views, 5);
+  }
+});
+
+test("priorSeries aligns 12m months at the end and fills null", () => {
+  const series = [{}, {}, {}, {}];
+  const prior = { from: day("2024-02-10"), to: day("2024-03-20"), days: [{ day: day("2024-03-05"), views: 7, sessions: 1, visitors: 1 }] };
+  const out = priorSeries(series, prior, "12m");
+  assert.equal(out.length, 4);
+  assert.equal(out[0], null);
+  assert.equal(out[1], null);
+  assert.equal(out[2].views, 0);
+  assert.equal(out[3].views, 7);
 });
