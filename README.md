@@ -50,9 +50,13 @@ A session ends after 30 minutes without a page view. Daily visitors are summed o
 
 The canister keeps 13 months (396 days). Older days are dropped.
 
+Besides the days, the canister keeps one rollup of each UTC calendar month per site. A rollup is built from closed days. A day closes when the first beacon of a later day arrives. A rollup keeps at most 1000 keys in each dimension and in the events. Further keys count as "(other)". Rollups end with the retention, like the days.
+
 ## Stats
 
 `stats(site, from, to)` returns the aggregates of a site for the days `from` to `to`, both included. Days are UTC day numbers: the Unix time in days. A caller who is not an owner gets "not authorized" for a private site, and every caller gets the same "not authorized" for a site that does not exist, so the answer does not reveal which site IDs exist. This check runs before the range check. It then traps with "invalid range" if `from` is greater than `to`. Days older than the retention are not returned.
+
+The stats of a range read the rollup of each month whose closed days are all in the range, and the stored days for the rest.
 
 An owner can always call it. Anyone can call it for a public site.
 
