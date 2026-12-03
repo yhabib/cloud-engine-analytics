@@ -55,8 +55,9 @@ persistent actor Analytics {
     if (Http.isEventPost(req.method, req.url)) {
       let ?site = Beacon.siteFor(sites, req.url, req.headers) else return Http.forbidden();
       switch (Http.header(req.headers, "x-real-ip")) {
-        case (?ip) if (ip != "") {};
-        case _ return Http.badRequest();
+        case (?ip) if (ip == "") return Http.badRequest();
+        case null return Http.badRequest();
+        case _ {};
       };
       let today = Visitor.dayOf(Time.now());
       let saltBytes = switch (salt) {
