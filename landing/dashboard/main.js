@@ -1,25 +1,19 @@
 import { createClient, createAuth } from "./api.js";
-import { todayDay, buckets, priorSeries, RANGES, DEFAULT_RANGE } from "./range.js";
+import { todayDay, buckets, RANGES } from "./range.js";
 import { createController } from "./controller.js";
 import { escape } from "./chart.js";
 import { METRICS, metricValue, formatMetric } from "./metrics.js";
-import { sayHtml, subHtml } from "./say.js";
+import { sayHtml } from "./say.js";
 import { openMenu, closeMenu, isMenuOpen } from "./picker.js";
 import { shortcutOf, mountHelp } from "./keys.js";
-import { createLive, liveView } from "./live.js";
+import { mountMetricRow } from "./metric-row.js";
 import { mountChart } from "./plot.js";
 import { init as initTabs } from "../ui/tabs.js";
 import { carryCanister } from "../ui/shell.js";
 
 const $ = (id) => document.getElementById(id);
 const say = $("say");
-const sub = $("sub");
 const plot = $("plot");
-const legend = $("legend");
-const legendPrior = $("legend-prior");
-const live = $("live");
-const liveCount = $("live-count");
-const legendBefore = $("legend-before");
 const axis = $("axis");
 const report = $("report");
 const authButton = $("auth-button");
@@ -27,24 +21,6 @@ const message = $("message");
 let signedIn = false;
 let current = null; // the last state given to render
 let series = [];
-let hasReport = false;
-let hasPrior = false;
-
-function updateLegend() {
-  legendPrior.hidden = !hasPrior;
-  legend.hidden = !hasReport || (!hasPrior && live.hidden);
-}
-
-const poller = createLive({
-  read: (site) => controller.live(site),
-  onChange(count) {
-    const view = liveView(count);
-    live.hidden = view.hidden;
-    liveCount.textContent = view.text;
-    live.toggleAttribute("data-pulse", view.pulse);
-    updateLegend();
-  },
-});
 
 carryCanister(document, window.location.search);
 
@@ -74,6 +50,7 @@ function onScrub(i) {
   if (!current || !current.stats || isMenuOpen()) return;
   const bucket = i == null ? null : series[i];
   if (i != null && !bucket) return;
+  row.scrub(i);
   say.innerHTML = bucket
     ? sayHtml({
         site: current.site,
@@ -85,6 +62,8 @@ function onScrub(i) {
     : totalHtml(current);
 }
 
+const metrics = $("metrics");
+const row = mountMetricRow(metrics, { onPick: (id) => controller.selectMetric(id) });
 const chart = mountChart(plot, axis, { onScrub });
 const help = mountHelp($("help-button"), $("help-panel"));
 
@@ -93,34 +72,22 @@ function render(state) {
   const focused = document.activeElement?.dataset?.pick;
   current = state;
   const { stats } = state;
-  hasReport = !!stats;
   if (stats) {
     say.innerHTML = totalHtml(state);
     series = buckets(stats.days, state.range, stats.from, stats.to);
-    const aligned = priorSeries(series, state.prior, state.range);
-    sub.innerHTML = subHtml(stats.total, state.metric, {
-      prior: state.prior ? state.prior.total : null,
-      rangeId: state.range,
-    });
+    row.update({ total: stats.total, series, metric: state.metric });
+    metrics.hidden = false;
     plot.hidden = false;
     axis.hidden = false;
-    chart.update(series, { metric: state.metric, rangeId: state.range, prior: aligned });
-    if (aligned) {
-      const r = RANGES.find((x) => x.id === state.range) || RANGES.find((x) => x.id === DEFAULT_RANGE);
-      legendBefore.textContent = r.before[0].toUpperCase() + r.before.slice(1);
-    }
-    hasPrior = !!aligned;
+    chart.update(series, { metric: state.metric, rangeId: state.range });
   } else {
     say.innerHTML = siteOnlyHtml(state.site);
-    sub.innerHTML = "";
     series = [];
-    hasPrior = false;
+    metrics.hidden = true;
     plot.hidden = true;
     axis.hidden = true;
   }
   if (focused) say.querySelector(`[data-pick="${focused}"]`)?.focus();
-  updateLegend();
-  poller.watch(stats ? state.site : null);
   report.innerHTML = state.html;
   if (stats) initTabs(report);
   signedIn = state.signedIn;
@@ -182,10 +149,6 @@ function open(kind) {
 say.addEventListener("click", (e) => {
   const b = e.target.closest("[data-pick]");
   if (b) open(b.dataset.pick);
-});
-sub.addEventListener("click", (e) => {
-  const b = e.target.closest("button[data-metric]");
-  if (b) controller.selectMetric(b.dataset.metric);
 });
 
 document.addEventListener("keydown", (e) => {
