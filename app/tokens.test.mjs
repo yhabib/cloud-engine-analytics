@@ -153,8 +153,8 @@ for (const [name, theme] of [["light", light], ["dark", dark]]) {
   });
 }
 
-test("the change and live tokens are no longer declared", () => {
-  for (const n of ["up", "down", "live"]) assert.ok(!tokens.includes(`--dash-${n}:`), `--dash-${n}`);
+test("the live token is no longer declared", () => {
+  for (const n of ["live"]) assert.ok(!tokens.includes(`--dash-${n}:`), `--dash-${n}`);
 });
 
 test("fonts.css has no raw colour", () => {

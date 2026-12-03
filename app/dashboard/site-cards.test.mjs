@@ -1,0 +1,99 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { parseRoute } from "./routes.js";
+import { addSiteHref, renderSitesHeader, renderSiteGrid, renderSitesLoading } from "./site-cards.js";
+
+const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
+const metric = (v, p = 0) => ({ value: v, previous: p, change: 0 });
+const ALL = {
+  series: new Array(24).fill(1),
+  visitors: { value: 1234, previous: 1, change: 25 },
+  sessions: { value: 2500, previous: 1, change: -10 },
+  views: { value: 7, previous: 7, change: 0 },
+  viewsPerVisit: metric(1.8),
+};
+const site = (id, visitors = 5, change = 0) => ({ site: id, series: new Array(24).fill(0), visitors, previousVisitors: 0, change });
+
+test("card hrefs parse as site routes and carry given parameters only", () => {
+  const html = renderSiteGrid({ sites: [site("a"), site("my-site")], all: null, query: "" });
+  const hrefs = [...html.matchAll(/class="site-card" data-site-card="([^"]+)" href="([^"]+)"/g)];
+  assert.equal(hrefs.length, 2);
+  for (const [, id, href] of hrefs) {
+    assert.deepEqual(parseRoute(new URL(href.replaceAll("&amp;", "&"), "http://x").pathname), { name: "site", site: id });
+    assert.equal(href, `/sites/${id}`);
+  }
+  const full = renderSiteGrid({ sites: [site("a")], all: null, query: "", link: { canister: "aaaaa-aa", range: "7d", metric: "views" } });
+  assert.ok(full.includes('href="/sites/a?canister=aaaaa-aa&amp;range=7d&amp;metric=views"'));
+});
+
+test("addSiteHref matches the contract fixture", () => {
+  const rows = JSON.parse(read("../settings/fixtures/add-site-links.json"));
+  for (const { canister, href } of rows) assert.equal(addSiteHref(canister ?? undefined), href);
+});
+
+test("owners get Add site, others Sign in", () => {
+  const owner = renderSitesHeader({ query: "", sort: "visitors", owner: true, canister: "aaaaa-aa" });
+  assert.ok(owner.includes('data-add-site href="/settings?canister=aaaaa-aa#add-site"'));
+  assert.ok(!owner.includes('data-action="sign-in"'));
+  const guest = renderSitesHeader({ query: "x", sort: "name", owner: false });
+  assert.ok(guest.includes('data-action="sign-in"'));
+  assert.ok(!guest.includes("data-add-site"));
+  assert.match(guest, /data-site-sort[^>]*>.*Name/);
+  assert.match(guest, /placeholder="Press \/ to search"/);
+});
+
+test("All sites card is first when given, absent for null", () => {
+  const html = renderSiteGrid({ sites: [site("a")], all: ALL, query: "" });
+  assert.ok(html.indexOf("data-all-sites") < html.indexOf("data-site-card"));
+  for (const t of ["All sites", "Unique visitors", "Total visits", "Total page views", "Views per visit", "1.2k", "2.5k", ">7<", "1.8"])
+    assert.ok(html.includes(t), t);
+  assert.ok(!renderSiteGrid({ sites: [site("a")], all: null, query: "" }).includes("data-all-sites"));
+});
+
+test("visitor counts and labels", () => {
+  const one = renderSiteGrid({ sites: [site("a", 1)], all: null, query: "" });
+  assert.match(one, />1</);
+  assert.ok(one.includes("visitor in last 24h"));
+  assert.ok(renderSiteGrid({ sites: [site("a", 1400)], all: null, query: "" }).includes(">1.4k<"));
+});
+
+test("change direction and accessible text", () => {
+  const html = renderSiteGrid({ sites: [site("a", 1, 25), site("b", 1, -10), site("c", 1, 0)], all: null, query: "" });
+  assert.ok(html.includes('data-change="up"') && html.includes('data-change="down"') && html.includes('data-change="flat"'));
+  assert.ok(html.includes("up 25% from the 24 hours before"));
+  assert.ok(html.includes("down 10% from the 24 hours before"));
+});
+
+test("no-match line only for empty list with a query; escaping", () => {
+  assert.ok(renderSiteGrid({ sites: [], all: null, query: "zz" }).includes("data-site-none"));
+  assert.ok(!renderSiteGrid({ sites: [], all: null, query: "" }).includes("data-site-none"));
+  assert.ok(!renderSiteGrid({ sites: [site("a")], all: null, query: "zz" }).includes("data-site-none"));
+  const evil = '<img src=x>"';
+  assert.ok(!renderSiteGrid({ sites: [site(evil)], all: null, query: "" }).includes("<img"));
+  assert.ok(!renderSitesHeader({ query: evil, sort: "visitors", owner: false }).includes("<img"));
+  assert.ok(!renderSitesLoading({ ids: [evil] }).includes("<img"));
+});
+
+test("loading placeholders", () => {
+  const count = (h) => (h.match(/data-site-placeholder=/g) || []).length;
+  const two = renderSitesLoading({ ids: ["a", "b"] });
+  assert.equal(count(two), 2);
+  assert.ok(two.includes("data-all-sites-placeholder"));
+  assert.ok(two.includes('data-site-grid'));
+  const one = renderSitesLoading({ ids: ["a"] });
+  assert.equal(count(one), 1);
+  assert.ok(!one.includes("data-all-sites-placeholder"));
+  assert.ok(one.includes('aria-busy="true"'));
+});
+
+test("sites.css breakpoints and no raw colours; tokens declared in both blocks", () => {
+  const css = read("../styles/sites.css");
+  assert.match(css, /@media \(max-width: 899px\)\s*{\s*\.site-grid\s*{[^}]*repeat\(2,/);
+  assert.match(css, /@media \(max-width: 599px\)\s*{\s*\.site-grid\s*{[^}]*repeat\(1,/);
+  assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b|rgba?\(/i);
+  const tokens = read("../styles/tokens.css");
+  const dark = tokens.indexOf(':root[data-theme="dark"]');
+  for (const part of [tokens.slice(0, dark), tokens.slice(dark)])
+    for (const n of ["--dash-up", "--dash-down"]) assert.ok(part.includes(`${n}:`), n);
+});
