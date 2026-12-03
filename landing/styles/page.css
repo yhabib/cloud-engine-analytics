@@ -4,7 +4,7 @@
   gap: var(--space-8);
   box-sizing: border-box;
   width: 100%;
-  max-width: 60rem;
+  max-width: var(--content-max);
   margin: 0 auto;
   padding: var(--space-8) var(--space-4);
 }

@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { build } from "./build.mjs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -34,4 +36,26 @@ test("has the three range options", () => {
 
 test("has the settings link in the header", () => {
   assert.match(html, /<a class="button button--secondary" id="settings-link" href="\/settings\.html\?canister=%ANALYTICS_ID%">Settings<\/a>/);
+});
+
+test("has the shell markers and no auth button of its own", () => {
+  assert.match(html, /^\s*<!-- shell:header dashboard -->\s*\n\s*<main/m);
+  assert.match(html, /<\/main>\s*\n\s*<!-- shell:footer -->/);
+  assert.doesNotMatch(html, /id="auth-button"/);
+});
+
+test("built page has one auth button in the shared header, the footer and the settings link", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "dashboard-build-"));
+  try {
+    await build(dir, { ANALYTICS_CANISTER_ID: "aaaaa-bbbbb-ccccc-ddddd-cai" });
+    const built = readFileSync(join(dir, "dashboard.html"), "utf8");
+    assert.equal([...built.matchAll(/id="auth-button"/g)].length, 1);
+    const header = built.match(/<header class="shell-header">[\s\S]*?<\/header>/);
+    assert.ok(header);
+    assert.match(header[0], /id="auth-button"/);
+    assert.match(built, /<footer class="shell-footer">/);
+    assert.match(built, /id="settings-link" href="\/settings\.html\?canister=aaaaa-bbbbb-ccccc-ddddd-cai"/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

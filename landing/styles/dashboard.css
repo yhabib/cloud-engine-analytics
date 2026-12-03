@@ -36,6 +36,7 @@
   font-size: var(--text-2xl);
   font-weight: var(--weight-bold);
   line-height: var(--leading-tight);
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 
@@ -162,6 +163,11 @@
   fill: var(--color-text-muted);
   font-family: var(--font-sans);
   font-size: var(--text-xs);
+}
+
+.chart__label--y {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 .chart__line {
