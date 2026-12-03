@@ -19,3 +19,12 @@ diff -u analytics.did "$tmp/analytics.did" || {
   echo "canister/analytics.did is out of date" >&2
   exit 1
 }
+
+# An upgrade of the deployed canister must keep its stable data: the current source must be
+# compatible with the signature of the first deployed version.
+# shellcheck disable=SC2046
+"$moc" src/main.mo $(mops sources) --stable-types -o "$tmp/new.wasm"
+"$moc" --stable-compatible stable/before.most "$tmp/new.most" || {
+  echo "the canister upgrade is not stable-compatible with canister/stable/before.most" >&2
+  exit 1
+}
