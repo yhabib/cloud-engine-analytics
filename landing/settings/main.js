@@ -1,3 +1,4 @@
+import { carryCanister } from "../ui/shell.js";
 import { createClient, createAuth } from "../dashboard/api.js";
 import { renderNotOwner } from "../dashboard/onboarding.js";
 import { createController } from "./controller.js";
@@ -13,8 +14,7 @@ const principal = $("principal");
 const message = $("message");
 let signedIn = false;
 
-const canister = new URLSearchParams(window.location.search).get("canister")?.trim();
-if (canister) $("dashboard-link").href = `/dashboard.html?canister=${encodeURIComponent(canister)}`;
+carryCanister(document, window.location.search);
 
 function render(state) {
   gate.replaceChildren();
