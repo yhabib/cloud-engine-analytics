@@ -1,3 +1,4 @@
+import { build as bundle } from "esbuild";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,7 +22,7 @@ export function renderHtml(html, env = process.env) {
     .replaceAll("%LANDING_URL%", () => landing);
 }
 
-export function build(outDir = defaultOutDir, env = process.env) {
+export async function build(outDir = defaultOutDir, env = process.env) {
   if (!existsSync(trackerFile)) {
     throw new Error(
       "tracker/dist/tracker.js not found: run `npm ci && npm run build` in tracker/ first.",
@@ -37,6 +38,18 @@ export function build(outDir = defaultOutDir, env = process.env) {
     writeFileSync(join(outDir, "docs", "index.html"), renderHtml(readFileSync(docsFile, "utf8"), env));
   }
   cpSync(trackerFile, join(outDir, "tracker.js"));
+
+  await bundle({
+    entryPoints: [join(here, "dashboard", "main.js")],
+    outfile: join(outDir, "dashboard.js"),
+    bundle: true,
+    format: "esm",
+    minify: true,
+    target: "es2020",
+    platform: "browser",
+    logLevel: "silent",
+  });
+  writeFileSync(join(outDir, "dashboard.html"), renderHtml(readFileSync(join(here, "dashboard.html"), "utf8"), env));
 
   const stylesDir = join(here, "styles");
   const rest = readdirSync(stylesDir)
@@ -55,10 +68,8 @@ export function build(outDir = defaultOutDir, env = process.env) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  try {
-    build();
-  } catch (e) {
+  build().catch((e) => {
     console.error(e.message);
     process.exit(1);
-  }
+  });
 }

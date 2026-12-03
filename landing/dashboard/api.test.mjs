@@ -1,0 +1,70 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createClient } from "./api.js";
+
+const row = (key) => ({ key, views: 3n, sessions: 2n, visitors: 1n });
+const fullStats = {
+  site: "s1",
+  from: 10n,
+  to: 20n,
+  total: { views: 9n, sessions: 5n, visitors: 4n },
+  days: [{ day: 10n, views: 9n, sessions: 5n, visitors: 4n }],
+  paths: [row("/")],
+  referrers: [row("r")],
+  utmSources: [row("u")],
+  devices: [row("d")],
+  browsers: [row("b")],
+  oses: [row("o")],
+  languages: [row("en")],
+  timeZones: [row("Europe/Paris")],
+  events: [{ name: "signup", count: 7n }],
+};
+
+function hasBigInt(v) {
+  if (typeof v === "bigint") return true;
+  if (v && typeof v === "object") return Object.values(v).some(hasBigInt);
+  return false;
+}
+
+test("stats converts every BigInt to Number and gets BigInt arguments", async () => {
+  let args;
+  const actor = { stats: async (...a) => ((args = a), fullStats) };
+  const out = await createClient({ actor }).stats("s1", 10, 20);
+  assert.deepEqual(args, ["s1", 10n, 20n]);
+  assert.ok(!hasBigInt(out));
+  assert.deepEqual(out.total, { views: 9, sessions: 5, visitors: 4 });
+  assert.deepEqual(out.days, [{ day: 10, views: 9, sessions: 5, visitors: 4 }]);
+  assert.deepEqual(out.timeZones, [{ key: "Europe/Paris", views: 3, sessions: 2, visitors: 1 }]);
+  assert.deepEqual(out.events, [{ name: "signup", count: 7 }]);
+  assert.equal(out.from, 10);
+  assert.equal(out.to, 20);
+  assert.equal(out.site, "s1");
+});
+
+test("listSites returns SiteInfo", async () => {
+  const actor = { list_sites: async () => [{ id: "a", origins: ["https://a.example"], isPublic: true }] };
+  assert.deepEqual(await createClient({ actor }).listSites(), [
+    { id: "a", origins: ["https://a.example"], isPublic: true },
+  ]);
+});
+
+test("listPublicSites passes IDs through", async () => {
+  const actor = { list_public_sites: async () => ["a", "b"] };
+  assert.deepEqual(await createClient({ actor }).listPublicSites(), ["a", "b"]);
+});
+
+test("a trap message is kept in the thrown Error", async () => {
+  const actor = {
+    stats: async () => {
+      throw new Error(
+        "The replica returned a rejection error:\n  Reject code: 5\n  Reject text: Canister aaaaa-aa trapped: not an owner\n  Error code: IC0503",
+      );
+    },
+    list_sites: async () => {
+      throw new Error("unknown site");
+    },
+  };
+  const c = createClient({ actor });
+  await assert.rejects(c.stats("s", 1, 2), (e) => e instanceof Error && e.message.includes("not an owner"));
+  await assert.rejects(c.listSites(), /unknown site/);
+});

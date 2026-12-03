@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { build, renderHtml } from "./build.mjs";
@@ -29,10 +29,10 @@ test("text without placeholders is unchanged", () => {
   assert.equal(renderHtml(t, { ANALYTICS_CANISTER_ID: A, LANDING_CANISTER_ID: L }), t);
 });
 
-test("build writes index.html with no placeholders left", () => {
+test("build writes index.html with no placeholders left", async () => {
   const dir = mkdtempSync(join(tmpdir(), "landing-build-"));
   try {
-    build(dir, { ANALYTICS_CANISTER_ID: A, LANDING_CANISTER_ID: L });
+    await build(dir, { ANALYTICS_CANISTER_ID: A, LANDING_CANISTER_ID: L });
     const out = readFileSync(join(dir, "index.html"), "utf8");
     assert.ok(!out.includes("%ANALYTICS_URL%"));
     assert.ok(!out.includes("%LANDING_URL%"));
@@ -41,10 +41,10 @@ test("build writes index.html with no placeholders left", () => {
   }
 });
 
-test("build writes docs/index.html with both URLs filled", () => {
+test("build writes docs/index.html with both URLs filled", async () => {
   const dir = mkdtempSync(join(tmpdir(), "landing-build-"));
   try {
-    build(dir, { ANALYTICS_CANISTER_ID: A, LANDING_CANISTER_ID: L });
+    await build(dir, { ANALYTICS_CANISTER_ID: A, LANDING_CANISTER_ID: L });
     const out = readFileSync(join(dir, "docs", "index.html"), "utf8");
     assert.ok(out.includes(`data-canister-url="https://${A}.icp.net"`));
     assert.ok(out.includes(`https://${L}.icp.net/tracker.js`));
@@ -54,12 +54,24 @@ test("build writes docs/index.html with both URLs filled", () => {
   }
 });
 
-test("with an empty env the docs tracker tag has an empty canister url", () => {
+test("with an empty env the docs tracker tag has an empty canister url", async () => {
   const dir = mkdtempSync(join(tmpdir(), "landing-build-"));
   try {
-    build(dir, {});
+    await build(dir, {});
     const out = readFileSync(join(dir, "docs", "index.html"), "utf8");
     assert.ok(out.includes('data-canister-url=""'));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("build writes the dashboard bundle and page", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "landing-build-"));
+  try {
+    await build(dir, { ANALYTICS_CANISTER_ID: A, LANDING_CANISTER_ID: L });
+    assert.ok(existsSync(join(dir, "dashboard.js")));
+    assert.ok(existsSync(join(dir, "dashboard.html")));
+    assert.ok(readFileSync(join(dir, "dashboard.html"), "utf8").includes('src="/dashboard.js"'));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
