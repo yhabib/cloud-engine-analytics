@@ -24,7 +24,7 @@ test("every built page has exactly one favicon link, and the icon is the design 
   try {
     await build(dir, { ANALYTICS_CANISTER_ID: A, LANDING_CANISTER_ID: L });
     const pages = htmlFiles(dir);
-    for (const p of ["index.html", "docs/index.html"]) {
+    for (const p of ["index.html", "docs/index.html", "dashboard.html", "settings.html"]) {
       assert.ok(pages.includes(p), `missing built page ${p}`);
     }
     for (const p of pages) {

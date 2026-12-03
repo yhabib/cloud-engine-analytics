@@ -58,7 +58,22 @@ export async function build(outDir = defaultOutDir, env = process.env) {
     mkdirSync(join(outDir, "docs"), { recursive: true });
     writeFileSync(join(outDir, "docs", "index.html"), renderHtml(readFileSync(docsFile, "utf8"), env, { trackerKb: kb }));
   }
+  for (const page of ["dashboard.html", "settings.html"]) {
+    writeFileSync(join(outDir, page), renderHtml(readFileSync(join(here, page), "utf8"), env, { trackerKb: kb }));
+  }
   cpSync(trackerFile, join(outDir, "tracker.js"));
+
+  await bundle({
+    entryPoints: [join(here, "redirect.js")],
+    outfile: join(outDir, "redirect.js"),
+    bundle: true,
+    format: "esm",
+    minify: true,
+    target: "es2020",
+    platform: "browser",
+    logLevel: "silent",
+    nodePaths: [join(here, "node_modules")],
+  });
 
   await bundle({
     entryPoints: [join(here, "preview", "main.js")],
