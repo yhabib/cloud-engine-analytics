@@ -22,8 +22,8 @@ persistent actor {
   // Views of key i on day d. Key 999 is the largest on every day.
   func views(d : Nat, i : Nat) : Nat = i + 1 + d % 5;
 
-  func countMap(d : Nat) : PureMap.Map<Text, Types.Count> {
-    var m = PureMap.empty<Text, Types.Count>();
+  func countMap(d : Nat) : PureMap.Map<Text, Types.KeyCount> {
+    var m = PureMap.empty<Text, Types.KeyCount>();
     for (i in Nat.range(0, keys)) {
       let v = views(d, i);
       m := PureMap.add(m, Text.compare, "/k" # Nat.toText(i), { views = v; sessions = v / 2; visitors = v / 3; bounces = v / 4 });
