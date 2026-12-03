@@ -64,6 +64,8 @@ The bounce count is correct from the first full UTC day after the canister was u
 
 The stats of a range read the rollup of each month whose closed days are all in the range, and the stored days for the rest.
 
+`canister/bench/stats-year.bench.mo` measures the stats of a full year for one site with 1000 keys in each list every day. CI runs it with `mops bench` and fails above 2 billion instructions. It measures about 1.84 billion instructions with the month rollups and about 17.7 billion without them, which is over the 5 billion limit of a query.
+
 An owner can always call it. Anyone can call it for a public site.
 
 `delete_site_data(site)` deletes every stored day of a site. Only an owner can call it. It keeps the site and its public flag.

@@ -1,0 +1,69 @@
+import Bench "mo:bench";
+import InternetComputer "mo:core/InternetComputer";
+import Nat "mo:core/Nat";
+import Nat64 "mo:core/Nat64";
+import Runtime "mo:core/Runtime";
+import Text "mo:core/Text";
+import PureMap "mo:core/pure/Map";
+import Rollup "../src/Rollup";
+import Stats "../src/Stats";
+import Store "../src/Store";
+import Types "../src/Types";
+
+module {
+  /// Most instructions the stats of a full year may use.
+  let limit : Nat64 = 2_000_000_000;
+
+  public func init() : Bench.Bench {
+    let bench = Bench.Bench();
+    bench.name("Stats for a year");
+    bench.description("One site, 396 days, 1000 keys in each dimension and 1000 events each day");
+    bench.rows(["fill", "close 1", "close 2", "close 3", "close 4", "close 5", "close 6", "close 7", "close 8", "close 9", "close 10", "close 11", "close 12", "stats", "compute"]);
+    bench.cols(["year"]);
+
+    let today = 20_000;
+    let site = "s";
+    var store = Store.empty();
+    var months = Rollup.empty();
+
+    func dim(prefix : Text) : PureMap.Map<Text, Types.KeyCount> {
+      var m = PureMap.empty<Text, Types.KeyCount>();
+      for (i in Nat.range(0, 1000)) m := PureMap.add(m, Text.compare, prefix # Nat.toText(i), { views = i + 1; sessions = 1; visitors = 1 });
+      m;
+    };
+
+    bench.runner(func(row, _col) {
+      switch (row) {
+        case "fill" {
+          var ev = PureMap.empty<Text, Nat>();
+          for (i in Nat.range(0, 1000)) ev := PureMap.add(ev, Text.compare, "e" # Nat.toText(i), i + 1);
+          let day : Types.Day = {
+            total = { views = 1000; sessions = 1000; visitors = 1000; bounces = 0 };
+            path = dim("/p"); referrer = dim("r"); utmSource = dim("u"); device = dim("d");
+            browser = dim("b"); os = dim("o"); language = dim("l"); timeZone = dim("t"); events = ev;
+          };
+          var ds = PureMap.empty<Nat, Types.Day>();
+          for (d in Nat.range(Store.oldestDay(today), today + 1)) ds := PureMap.add(ds, Nat.compare, d, day);
+          store := { store with sites = PureMap.add(store.sites, Text.compare, site, ds) };
+        };
+        case "stats" {
+          let n = InternetComputer.countInstructions(func() {
+            let f = Store.oldestDay(today);
+            let ds = Store.days(store, site, f, today);
+            ignore Stats.computeParts(site, f, today, ds, Rollup.parts(months, site, f, today, ds));
+          });
+          if (n > limit) Runtime.trap("stats for a year used " # Nat64.toText(n) # " instructions, more than " # Nat64.toText(limit));
+        };
+        case "compute" {
+          let f = Store.oldestDay(today);
+          ignore Stats.compute(site, f, today, Store.days(store, site, f, today));
+        };
+        case _ {
+          var n = 0;
+          while (months.upTo < today and n < 11) { months := Rollup.close(months, store, today); n += 1 };
+        };
+      };
+    });
+    bench;
+  };
+};
