@@ -1,9 +1,6 @@
 import { start } from "./tracker";
-import type { Props } from "./beacon";
 
-export type { Props };
-
-export type Tracker = { track(name: string, props?: Props): void };
+export type Tracker = { track(name: string): void };
 
 let instance: Tracker | undefined;
 

@@ -4,21 +4,16 @@ function setup(hostname = "example.com") {
   const sent: any[] = [];
   const location = { hostname, pathname: "/a", search: "" };
   const history = { pushState: vi.fn(), replaceState: vi.fn() };
-  const store: Record<string, string> = {};
   const win = {
     location,
     history,
     document: { referrer: "" },
-    screen: { width: 800 },
-    sessionStorage: {
-      getItem: (k: string) => store[k] ?? null,
-      setItem: (k: string, v: string) => void (store[k] = v),
-    },
     addEventListener: vi.fn(),
   };
   vi.stubGlobal("window", win);
   vi.stubGlobal("navigator", {
-    sendBeacon: (u: string, d: string) => (sent.push([u, JSON.parse(d)]), true),
+    language: "en",
+    sendBeacon: (u: string, d: string) => (sent.push([u, new URLSearchParams(d)]), true),
   });
   return { sent, win, history };
 }
@@ -34,8 +29,9 @@ describe("init", () => {
     const { sent } = setup();
     (await load())(opts);
     expect(sent).toHaveLength(1);
-    expect(sent[0][0]).toBe("https://c.icp0.io/e");
-    expect(sent[0][1]).toMatchObject({ type: "pageview", site: "s1", path: "/a" });
+    expect(sent[0][0]).toBe("https://c.icp0.io/e?site=s1");
+    expect(sent[0][1].get("n")).toBe("");
+    expect(sent[0][1].get("p")).toBe("/a");
   });
 
   it("returns the same track on a second call and starts nothing", async () => {
@@ -73,14 +69,11 @@ describe("init", () => {
   it("sends an event beacon from track", async () => {
     const { sent } = setup();
     const { track } = (await load())(opts);
-    track("signup", { plan: "pro" });
+    track("signup");
     expect(sent).toHaveLength(2);
-    expect(sent[1][1]).toMatchObject({
-      type: "event",
-      site: "s1",
-      name: "signup",
-      props: { plan: "pro" },
-    });
+    expect(sent[1][0]).toBe("https://c.icp0.io/e?site=s1");
+    expect(sent[1][1].get("n")).toBe("signup");
+    expect(sent[1][1].get("p")).toBe("/a");
   });
 
   it("is a no-op without a window", async () => {

@@ -1,9 +1,9 @@
 {
-  "name": "icpboard-tracker",
+  "name": "cloud-engine-analytics",
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "build": "esbuild src/index.ts --bundle --format=iife --minify --global-name=icpboard --target=es2020 --outfile=dist/tracker.js",
+    "build": "esbuild src/index.ts --bundle --format=iife --minify --global-name=cea --target=es2020 --outfile=dist/tracker.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "size": "node scripts/check-size.mjs",
