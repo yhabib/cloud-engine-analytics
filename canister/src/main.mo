@@ -3,6 +3,7 @@ import Beacon "Beacon";
 import Event "Event";
 import Health "Health";
 import Http "Http";
+import Live "Live";
 import Owners "Owners";
 import Nat "mo:core/Nat";
 import Option "mo:core/Option";
@@ -30,6 +31,8 @@ persistent actor Analytics {
   var store : Store.State = Store.empty();
   // Month rollups of closed days. Added after the first deploy; `store` is unchanged.
   var rollups : Rollup.State = Rollup.empty();
+  // Visitors of the last 5 minutes, for `live`. Added after the first deploy; `store` is unchanged.
+  var liveState : Live.State = Live.empty();
 
   let visitorLimitPerMinute : Nat = Beacon.visitorLimitPerMinute;
   let siteLimitPerMinute : Nat = Beacon.siteLimitPerMinute;
@@ -77,7 +80,11 @@ persistent actor Analytics {
       let c = UserAgent.classify(ua);
       let hit : Types.Hit = { payload with device = c.device; browser = c.browser; os = c.os };
       rollups := Rollup.close(rollups, store, today);
-      store := Store.record(store, site.id, keys.visitorKey, Time.now(), hit);
+      let now = Time.now();
+      store := Store.record(store, site.id, keys.visitorKey, now, hit);
+      if (hit.name == Types.pageview) {
+        liveState := Live.record(liveState, site.id, keys.visitorKey, now);
+      };
       d.response;
     } else {
       Http.notFound();
@@ -138,6 +145,7 @@ persistent actor Analytics {
     publicSites := Sites.setPublic(publicSites, id, false);
     store := Store.deleteSite(store, id);
     rollups := Rollup.deleteSite(rollups, id);
+    liveState := Live.deleteSite(liveState, id);
   };
 
   public shared ({ caller }) func set_site_public(id : Text, isPublic : Bool) : async () {
@@ -156,10 +164,18 @@ persistent actor Analytics {
     Stats.computeParts(site, from, to, ds, Rollup.parts(rollups, site, f, to, ds));
   };
 
+  public shared query ({ caller }) func live(site : Text) : async Nat {
+    switch (Live.read(liveState, sites, publicSites, site, Owners.isOwner(owners, caller), Time.now())) {
+      case (?n) n;
+      case null Runtime.trap("not authorized");
+    };
+  };
+
   public shared ({ caller }) func delete_site_data(_site : Text) : async () {
     let site = _site;
     if (not Owners.isOwner(owners, caller)) Runtime.trap("not an owner");
     store := Store.deleteSite(store, site);
     rollups := Rollup.deleteSite(rollups, site);
+    liveState := Live.deleteSite(liveState, site);
   };
 };
