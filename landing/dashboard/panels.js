@@ -5,7 +5,7 @@ import { countries } from "./countries.js";
 
 const MAX_ROWS = 10;
 const EMPTY_TEXT = "No data for this period.";
-const VISITORS_NOTE = "Visitors are counted per day, so one visitor on three days counts three times.";
+const VISITORS_NOTE = "Sum of the daily visitors, so one visitor on three days counts three times.";
 const COUNTRIES_NOTE = "Based on the visitor's time zone, so countries are approximate.";
 
 const n = (v) => escape(formatNumber(Number(v) || 0));
@@ -59,7 +59,7 @@ export function renderReport(stats, rangeId) {
   const tiles = `<div class="dashboard__tiles">${tile("Page views", total.views)}${tile("Sessions", total.sessions)}${tile("Visitors", total.visitors, VISITORS_NOTE)}</div>`;
   const over = card(
     "Over time",
-    `${lineChart(series, { title: "Over time" })}<ul class="dashboard__legend">${legendItem("views", "Page views")}${legendItem("sessions", "Sessions")}${legendItem("visitors", "Visitors")}</ul>`,
+    `${tiles}${lineChart(series, { title: "Over time" })}<ul class="dashboard__legend">${legendItem("views", "Page views")}${legendItem("sessions", "Sessions")}${legendItem("visitors", "Visitors")}</ul>`,
   );
   const cards = [
     card("Top pages", table("Paths", s.paths, "Path", plain)),
@@ -80,7 +80,7 @@ export function renderReport(stats, rangeId) {
         `<p class="dashboard__note">${COUNTRIES_NOTE}</p>`,
     ),
   ];
-  return `<div class="dashboard">${tiles}${over}<div class="dashboard__grid">${cards.join("")}</div></div>`;
+  return `<div class="dashboard">${over}<div class="dashboard__grid">${cards.join("")}</div></div>`;
 }
 
 export function renderLoading() {
