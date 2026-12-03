@@ -9,6 +9,7 @@ import { openMenu, closeMenu, isMenuOpen } from "./picker.js";
 import { shortcutOf, mountHelp } from "./keys.js";
 import { mountMetricRow } from "./metric-row.js";
 import { mountChart } from "./plot.js";
+import { initMap } from "./map.js";
 import { init as initTabs } from "../ui/tabs.js";
 import { carryCanister } from "../ui/shell.js";
 
@@ -93,7 +94,10 @@ function render(state) {
   }
   if (focused) say.querySelector(`[data-pick="${focused}"]`)?.focus();
   report.innerHTML = state.html;
-  if (stats) initTabs(report);
+  if (stats) {
+    initTabs(report);
+    initMap(report);
+  }
   signedIn = state.signedIn;
   authButton.textContent = signedIn ? "Sign out" : "Sign in";
   authButton.disabled = state.busy;
