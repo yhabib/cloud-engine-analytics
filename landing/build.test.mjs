@@ -59,6 +59,7 @@ test("build writes docs/index.html with both URLs filled", async () => {
     assert.ok(out.includes(`data-canister-url="https://${A}.icp.net"`));
     assert.ok(out.includes(`https://${L}.icp.net/tracker.js`));
     assert.ok(!out.includes("%"));
+    assert.ok(out.includes(`href="/index.html?canister=${A}"`));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
