@@ -1,5 +1,6 @@
 [toolchain]
 moc = "1.14.0"
+pocket-ic = "16.1.0"
 
 [dependencies]
 core = "2.6.0"
@@ -8,3 +9,6 @@ sha2 = "0.4.0"
 [canisters.analytics]
 main = "src/main.mo"
 candid = "analytics.did"
+
+[dev-dependencies]
+bench = "2.0.1"
