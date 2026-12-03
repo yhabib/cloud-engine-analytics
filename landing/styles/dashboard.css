@@ -249,6 +249,10 @@
   color: var(--color-text-muted);
 }
 
+.dashboard-header__field[hidden] {
+  display: none;
+}
+
 .dashboard-header__group {
   display: flex;
   flex-wrap: wrap;
