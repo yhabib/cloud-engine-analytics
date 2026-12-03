@@ -6,9 +6,11 @@ import { escape } from "./chart.js";
 
 const CANISTER = "aaaaa-aa";
 const TODAY = 20000;
+const NOW = 480000 * 3600000 + 1234;
+const TO_HOUR = 480000;
 const base = `?canister=${CANISTER}`;
 
-function setup({ signedIn = false, search = base, path = "/sites/a", canisterId = CANISTER, sites = ["a", "b"], publicSites = ["p"], stats, listSites, addSite, live, realtime, hourly, isVisible } = {}) {
+function setup({ signedIn = false, search = base, path = "/sites/a", canisterId = CANISTER, sites = ["a", "b"], publicSites = ["p"], stats, listSites, addSite, live, realtime, hourly, isVisible, overview, now = () => NOW } = {}) {
   const timers = [];
   const cleared = [];
   let visible = true;
@@ -31,6 +33,11 @@ function setup({ signedIn = false, search = base, path = "/sites/a", canisterId 
     listPublicSites: async () => { calls.push(["listPublicSites"]); return publicSites; },
     hourly: hourly ?? (async (site, a, b) => { calls.push(["hourly", site, a, b]); return [{ hour: a, views: 2, sessions: 1, visitors: 1, bounces: 0 }]; }),
     realtime: realtime ?? (async (site) => { calls.push(["realtime", site]); return { live: 3, minutes: [{ minute: 1, views: 1, visitors: 1 }] }; }),
+    overview: overview ?? (async (from, to) => {
+      calls.push(["overview", from, to]);
+      const ids = auth.signedIn ? sites : publicSites;
+      return ids.map((site, i) => ({ site, hours: [{ hour: to, views: 2, sessions: 1, visitors: i + 1, bounces: 0 }] }));
+    }),
     live: live ?? (async (site) => { calls.push(["live", site]); return 4; }),
   };
   const opts = { identity: undefined };
@@ -43,6 +50,7 @@ function setup({ signedIn = false, search = base, path = "/sites/a", canisterId 
     setUrl: (u) => urls.push(u),
     navigate: (u) => gone.push(u),
     todayDay: () => TODAY,
+    now,
     render: (s) => renders.push(s),
     setTimer: (cb, ms) => { timers.push({ cb, ms, on: true }); return timers.length; },
     clearTimer: (h) => { cleared.push(h); timers[h - 1].on = false; },
@@ -79,7 +87,7 @@ test("home redirects to /sites and shows the list", async () => {
   const t = setup({ path: "/", search: "" });
   await t.c.start();
   assert.deepEqual(t.urls, ["/sites"]);
-  assert.match(t.last().html, /data-site-list/);
+  assert.match(t.last().html, /data-site-grid/);
   const withCanister = setup({ path: "/index.html", search: "" });
   await withCanister.c.start();
   assert.deepEqual(withCanister.urls, ["/sites"]);
@@ -88,19 +96,66 @@ test("home redirects to /sites and shows the list", async () => {
   assert.deepEqual(dev.urls, [`/sites?canister=${CANISTER}`]);
 });
 
-test("/sites renders a link per site; range and metric only when in the address", async () => {
+test("/sites: header, loading cards, one overview call, then a card per site", async () => {
   const t = setup({ signedIn: true, path: "/sites", search: `${base}&range=7d` });
   await t.c.start();
+  const loading = t.renders.find((r) => r.html.includes("data-sites") && !r.html.includes("data-site-card"));
+  assert.ok(loading.html.includes("data-add-site"));
+  assert.deepEqual(t.calls.filter((x) => x[0] === "overview"), [["overview", TO_HOUR - 47, TO_HOUR]]);
+  for (const n of ["stats", "hourly", "live"]) assert.ok(!names(t.calls).includes(n), n);
   assert.equal(t.last().site, null);
-  assert.ok(!names(t.calls).includes("stats"));
   const html = t.last().html;
   assert.ok(html.includes(`href="/sites/a?canister=${CANISTER}&amp;range=7d"`));
   assert.ok(html.includes(`href="/sites/b?canister=${CANISTER}&amp;range=7d"`));
-  const anon = setup({ path: "/sites/", search: "" });
-  await anon.c.start();
-  assert.ok(anon.last().html.includes('href="/sites/p"'));
-  assert.ok(!anon.last().html.includes('href="/sites/a"'));
-  assert.deepEqual(anon.urls, []);
+  assert.ok(html.includes("data-all-sites"));
+  const plain = setup({ signedIn: true, path: "/sites", search: "" , canisterId: CANISTER});
+  await plain.c.start();
+  assert.ok(plain.last().html.includes('href="/sites/a"'));
+});
+
+test("anonymous visitor: public sites, Sign in, no Add site, no All sites for one", async () => {
+  const t = setup({ path: "/sites/", search: "" });
+  await t.c.start();
+  const html = t.last().html;
+  assert.ok(html.includes('href="/sites/p"'));
+  assert.ok(!html.includes('href="/sites/a"'));
+  assert.ok(html.includes('data-action="sign-in"'));
+  assert.ok(!html.includes("data-add-site"));
+  assert.ok(!html.includes("data-all-sites"));
+  assert.ok(!names(t.calls).includes("listSites"));
+  assert.deepEqual(t.urls, []);
+});
+
+test("setQuery and setSort change only the grid", async () => {
+  const t = setup({ signedIn: true, path: "/sites", sites: ["alpha", "beta", "gamma"] });
+  await t.c.start();
+  const html = t.last().html;
+  t.c.setQuery("BET");
+  let s = t.last();
+  assert.equal(s.html, html);
+  assert.ok(s.grid.includes('href="/sites/beta') && !s.grid.includes('href="/sites/alpha'));
+  assert.ok(s.grid.includes("data-all-sites"));
+  t.c.setQuery("");
+  s = t.last();
+  assert.ok(s.grid.indexOf("/sites/gamma") < s.grid.indexOf("/sites/alpha"));
+  t.c.setSort("name");
+  s = t.last();
+  assert.ok(s.grid.indexOf("/sites/alpha") < s.grid.indexOf("/sites/gamma"));
+  const n = t.renders.length;
+  t.c.setSort("bogus");
+  assert.equal(t.renders.length, n);
+  assert.equal(s.html, html);
+});
+
+test("an overview error shows Retry and Retry starts again", async () => {
+  let fail = true;
+  const t = setup({ signedIn: true, path: "/sites", overview: async () => { if (fail) throw new Error("invalid range"); return []; } });
+  await t.c.start();
+  assert.match(t.last().html, /invalid range/);
+  assert.ok(t.last().html.includes('data-action="retry"'));
+  fail = false;
+  await t.c.retry();
+  assert.ok(t.last().html.includes("data-site-grid"));
 });
 
 test("an unknown path shows a notice linking to /sites", async () => {

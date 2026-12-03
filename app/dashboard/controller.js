@@ -1,7 +1,8 @@
 // Dashboard logic without any DOM: dependencies come in, `render(state)` goes out.
 import { parseParams, rangeDays } from "./range.js";
 import { parseRoute, sitePath } from "./routes.js";
-import { renderSiteList } from "./site-list.js";
+import { SORTS, DEFAULT_SORT, overviewRange, summarize, filterSites, sortSites } from "./overview.js";
+import { renderSitesHeader, renderSiteGrid, renderSitesLoading } from "./site-cards.js";
 import { METRICS } from "./metrics.js";
 import { renderLoading, renderError } from "./panels.js";
 import { renderGround } from "./ground.js";
@@ -43,6 +44,7 @@ export function createController({
   setTimer = globalThis.setTimeout,
   clearTimer = globalThis.clearTimeout,
   isVisible = () => true,
+  now = () => Date.now(),
 }) {
   const readSearch = typeof search === "function" ? search : () => search;
   const readPath = typeof pathname === "function" ? pathname : () => pathname;
@@ -54,6 +56,9 @@ export function createController({
   let retryLoad = false;
   let creating = false; // the create-first-site form is open
   let submitting = false;
+  let query = "";
+  let sort = DEFAULT_SORT;
+  let sitesView = null; // { summary, link } once the overview has arrived
   let state = {
     html: "",
     sites: [],
@@ -68,6 +73,7 @@ export function createController({
     principal: null,
     busy: true,
     message: "",
+    grid: null,
   };
 
   let timer = null;
@@ -167,7 +173,7 @@ export function createController({
 
   const emit = (patch = {}) => {
     // `stats` is set only together with the report; any new html clears it.
-    state = { ...state, ...("html" in patch ? { stats: null, hours: null, realtime: null } : {}), ...patch };
+    state = { ...state, ...("html" in patch ? { stats: null, hours: null, realtime: null, grid: null } : {}), ...patch };
     render({ ...state, sites: [...state.sites] });
   };
 
@@ -183,6 +189,32 @@ export function createController({
     }
     return renderError(errorMessage(error));
   };
+
+  const gridHtml = () =>
+    renderSiteGrid({
+      sites: sortSites(filterSites(sitesView.summary.sites, query), sort),
+      all: sitesView.summary.sites.length >= 2 ? sitesView.summary.all : null,
+      query,
+      link: sitesView.link,
+    });
+  const wrap = (inner) => `<div class="sites" data-sites>${inner}</div>`;
+
+  async function showSites(id, ids, link, canister) {
+    sitesView = null;
+    const owner = state.signedIn;
+    const head = renderSitesHeader({ query, sort, owner, canister });
+    emit({ html: wrap(head + renderSitesLoading({ ids })), busy: false });
+    try {
+      const { fromHour, toHour } = overviewRange(now());
+      const entries = await client.overview(fromHour, toHour);
+      if (id !== seq) return;
+      sitesView = { summary: summarize(entries, toHour), link };
+      emit({ html: wrap(renderSitesHeader({ query, sort, owner, canister }) + gridHtml()), busy: false });
+    } catch (error) {
+      if (id !== seq) return;
+      emit({ html: renderError(errorMessage(error)), busy: false });
+    }
+  }
 
   const sitesWith = (sites, site) => (site && !sites.includes(site) ? [...sites, site] : sites);
 
@@ -250,6 +282,7 @@ export function createController({
       metric: query.get("metric") === params.metric ? params.metric : undefined,
     };
     retryLoad = false;
+    sitesView = null;
     creating = false;
     state = { ...state, range: params.range, metric: params.metric, message: "", site: null, sites: [], live: null };
     if (route.name === "unknown") {
@@ -297,7 +330,7 @@ export function createController({
             emit({ html: renderNotice({ text: "No public sites yet. Sign in to see your sites.", action: SIGN_IN }), busy: false });
           }
         } else {
-          emit({ html: renderSiteList({ sites: ids, ...carried }), busy: false });
+          await showSites(id, ids, { canister, range: carried.range, metric: carried.metric }, canister);
         }
         return;
       }
@@ -328,6 +361,15 @@ export function createController({
       seq++;
       navigate(sitePath(site, { canister: params.canister ?? undefined, range: state.range, metric: state.metric }));
       return Promise.resolve();
+    },
+    setQuery(text) {
+      query = String(text ?? "");
+      if (sitesView) emit({ grid: gridHtml() });
+    },
+    setSort(id) {
+      if (!SORTS.some((x) => x.id === id)) return;
+      sort = id;
+      if (sitesView) emit({ grid: gridHtml() });
     },
     selectMetric(id) {
       if (!METRICS.some((m) => m.id === id) || id === state.metric) return;

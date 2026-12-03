@@ -303,25 +303,6 @@
   margin-bottom: 0;
 }
 
-.dash .site-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.dash .site-list li {
-  margin: 0 0 12px;
-}
-
-.dash .site-list__link {
-  color: var(--dash-ink);
-  font-size: 20px;
-}
-
-.dash .site-list__link:hover {
-  color: var(--dash-accent);
-}
-
 @media (max-width: 900px) {
   .dash .dash-wrap {
     padding: 0 20px;

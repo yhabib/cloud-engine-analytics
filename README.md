@@ -209,7 +209,7 @@ The Countries panel shows a world map (default tab) and the list, and the Device
 Routes:
 
 - `/` goes to `/sites`.
-- `/sites` lists the sites. With no site, a signed-in owner sees a form to create the first one, and a signed-out visitor sees the public sites, or a note that there are none.
+- `/sites` is a grid of site cards. A search field (press `/` to focus it) filters by site ID, and a menu sorts by Most visitors or Name. Owners get an Add site button that opens the add-site form of `/settings`. With two sites or more, an All sites card comes first. Each card shows the visitors of the last 24 hours, a sparkline and the change against the 24 hours before; the whole page loads with one `overview` call. A signed-out visitor sees the public sites and a Sign in button. With no site, an owner still sees the form to create the first one, and a signed-out visitor a note that there are none.
 - `/sites/<site-id>?range=<realtime|today|yesterday|7d|30d|mtd|12m>&metric=<visitors|views|sessions|views-per-session|bounce-rate>` shows one site. `range` defaults to `30d` and `metric` to `visitors`; a value that is not valid falls back to the default. Changing the site, range or metric updates the address too.
 - Any other path says the page does not exist and links to `/sites`.
 

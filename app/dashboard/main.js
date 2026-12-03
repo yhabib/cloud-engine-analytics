@@ -5,6 +5,7 @@ import { resolveCanisterId, readCanisterEnv } from "./canister-id.js";
 import { escape } from "./chart.js";
 import { METRICS, metricValue, formatMetric } from "./metrics.js";
 import { sayHtml } from "./say.js";
+import { SORTS, DEFAULT_SORT } from "./overview.js";
 import { openMenu, closeMenu, isMenuOpen } from "./picker.js";
 import { shortcutOf, mountHelp } from "./keys.js";
 import { mountMetricRow } from "./metric-row.js";
@@ -24,6 +25,7 @@ const message = $("message");
 let signedIn = false;
 let current = null; // the last state given to render
 let series = [];
+let sortId = DEFAULT_SORT; // the sort chosen on the sites page
 
 carryCanister(document, window.location.search);
 
@@ -134,6 +136,9 @@ function render(state) {
       initTabs(report);
       initMap(report);
     }
+  } else if (state.grid && prev.grid !== state.grid) {
+    const grid = report.querySelector("[data-site-grid]");
+    if (grid) grid.outerHTML = state.grid;
   }
   signedIn = state.signedIn;
   authButton.textContent = signedIn ? "Sign out" : "Sign in";
@@ -217,6 +222,12 @@ document.addEventListener("keydown", (e) => {
     chart.scrub(null);
   } else if (action === "help") {
     help.toggle();
+  } else if (action === "search") {
+    const input = report.querySelector("[data-site-search]");
+    if (input) {
+      e.preventDefault();
+      input.focus();
+    }
   }
 });
 
@@ -224,6 +235,26 @@ authButton.addEventListener("click", () => (signedIn ? controller.signOut() : co
 report.addEventListener("click", (e) => {
   if (e.target.closest('[data-action="retry"]')) controller.retry();
   if (e.target.closest('[data-action="sign-in"]')) controller.signIn();
+});
+
+report.addEventListener("input", (e) => {
+  const input = e.target.closest("[data-site-search]");
+  if (input) controller.setQuery(input.value);
+});
+report.addEventListener("click", (e) => {
+  const button = e.target.closest("[data-site-sort]");
+  if (!button || !current) return;
+  openMenu(
+    button,
+    SORTS.map((s) => ({ value: s.id, label: s.label, checked: s.id === sortId })),
+    (id) => {
+      controller.setSort(id);
+      sortId = id;
+      const label = SORTS.find((s) => s.id === id)?.label;
+      const span = button.querySelector("span");
+      if (label && span) span.textContent = label;
+    },
+  );
 });
 
 report.addEventListener("submit", (e) => {
