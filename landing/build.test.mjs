@@ -58,7 +58,7 @@ test("build writes docs/index.html with both URLs filled", async () => {
     await build(dir, { ANALYTICS_CANISTER_ID: A, LANDING_CANISTER_ID: L });
     const out = readFileSync(join(dir, "docs", "index.html"), "utf8");
     assert.ok(out.includes(`data-canister-url="https://${A}.icp.net"`));
-    assert.ok(out.includes(`https://${L}.icp.net/tracker.js`));
+    assert.ok(!out.includes(`https://${L}.icp.net`));
     assert.ok(!out.includes("%"));
     assert.ok(out.includes('href="/index.html"'));
     assert.ok(out.includes('href="/docs/index.html"'));
