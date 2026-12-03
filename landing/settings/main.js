@@ -1,4 +1,5 @@
 import { createClient, createAuth } from "../dashboard/api.js";
+import { renderNotOwner } from "../dashboard/onboarding.js";
 import { createController } from "./controller.js";
 import { mount as mountSites } from "./sites.js";
 import { mount as mountSiteSettings } from "./site-settings.js";
@@ -17,7 +18,9 @@ if (canister) $("dashboard-link").href = `/dashboard.html?canister=${encodeURICo
 
 function render(state) {
   gate.replaceChildren();
-  if (state.gate) {
+  if (state.notOwner) {
+    gate.innerHTML = renderNotOwner(state.notOwner);
+  } else if (state.gate) {
     const p = document.createElement("p");
     p.textContent = state.gate;
     gate.append(p);
