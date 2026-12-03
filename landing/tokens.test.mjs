@@ -80,6 +80,41 @@ const DASH_COLORS = ["paper", "ink", "ink-2", "ink-3", "rule", "sky-0", "sky-1",
   "on-accent", "up", "down", "live", "menu", "pill", "pill-ink",
   ...[1, 2, 3, 4].flatMap((n) => [`tile-${n}-bg`, `tile-${n}-ink`])].map((n) => `--dash-${n}`);
 const DASH_HEX = DASH_COLORS.filter((n) => !/rule|chip/.test(n));
+const NEW_DASH = ["bar", "horizon", "head", "chip-edge"].map((n) => `--dash-${n}`);
+const RGBA = /^rgba\(\s*(\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\s*\)$/;
+const HEX6 = /^#[0-9a-f]{6}$/i;
+
+function blend(fg, bg) {
+  const m = RGBA.exec(fg);
+  if (!m) return fg;
+  const a = Number(m[4]);
+  const b = [1, 3, 5].map((i) => parseInt(bg.slice(i, i + 2), 16));
+  const out = [1, 2, 3].map((i, k) => Math.round(Number(m[i]) * a + b[k] * (1 - a)));
+  return "#" + out.map((v) => v.toString(16).padStart(2, "0")).join("");
+}
+
+test("new dashboard tokens are declared in both blocks with the agreed values", () => {
+  const l = values(lightCss), d = values(darkCss);
+  for (const n of NEW_DASH) {
+    assert.ok(n in l, `light lacks ${n}`);
+    assert.ok(n in d, `dark lacks ${n}`);
+  }
+  for (const n of ["--dash-bar", "--dash-horizon", "--dash-head"]) assert.equal(l[n], l["--dash-ink"], n);
+  assert.equal(l["--dash-chip-edge"], "transparent");
+  assert.equal(d["--dash-bar"], "#bdb8ac");
+  assert.equal(d["--dash-horizon"], "rgba(242, 239, 232, 0.42)");
+  assert.equal(d["--dash-head"], "rgba(242, 239, 232, 0.34)");
+  assert.equal(d["--dash-chip-edge"], "rgba(242, 239, 232, 0.13)");
+});
+
+test("dark sky ends in the paper colour", () => {
+  assert.equal(dark["--dash-sky-1"], dark["--dash-paper"]);
+});
+
+test("dark bar reaches 3:1 on the paper", () => {
+  const r = ratio(dark["--dash-bar"], dark["--dash-paper"]);
+  assert.ok(r >= 3, `--dash-bar: ${r.toFixed(2)}`);
+});
 
 test("every dashboard token is declared", () => {
   const names = tokenNames();
@@ -97,8 +132,12 @@ test("accent values", () => {
   assert.equal(dark["--dash-accent"], "#f26a52");
 });
 
-test("dashboard hex tokens are 6-digit hex", () => {
-  for (const theme of [light, dark]) for (const n of DASH_HEX) assert.match(theme[n], /^#[0-9a-f]{6}$/i, n);
+test("dashboard hex tokens are 6-digit hex (tile backgrounds may be rgba)", () => {
+  for (const theme of [light, dark])
+    for (const n of DASH_HEX) {
+      if (/^--dash-tile-\d-bg$/.test(n)) assert.ok(HEX6.test(theme[n]) || RGBA.test(theme[n]), n);
+      else assert.match(theme[n], HEX6, n);
+    }
 });
 
 for (const [name, theme] of [["light", light], ["dark", dark]]) {
@@ -108,7 +147,7 @@ for (const [name, theme] of [["light", light], ["dark", dark]]) {
       for (const bg of ["--dash-paper", "--dash-sky-1"]) pairs.push([fg, bg]);
     for (const n of [1, 2, 3, 4]) pairs.push([`--dash-tile-${n}-ink`, `--dash-tile-${n}-bg`]);
     for (const [fg, bg] of pairs) {
-      const r = ratio(theme[fg], theme[bg]);
+      const r = ratio(theme[fg], blend(theme[bg], theme["--dash-paper"]));
       assert.ok(r >= 4.5, `${fg} on ${bg}: ${r.toFixed(2)}`);
     }
   });
