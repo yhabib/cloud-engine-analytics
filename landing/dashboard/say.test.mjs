@@ -50,19 +50,27 @@ test("escapes the site", () => {
   assert.match(html, /&lt;img src=x onerror=&quot;1&quot;&gt;&amp;/);
 });
 
-test("subHtml lists the other three metrics", () => {
-  const total = { views: 7000, sessions: 3000, visitors: 1225 };
+test("subHtml lists the other four metrics", () => {
+  const total = { views: 7000, sessions: 3000, visitors: 1225, bounces: 1260 };
   const html = subHtml(total, "visitors");
-  assert.deepEqual([...html.matchAll(/data-metric="([^"]+)"/g)].map((m) => m[1]), ["views", "sessions", "views-per-session"]);
+  assert.deepEqual([...html.matchAll(/data-metric="([^"]+)"/g)].map((m) => m[1]), ["views", "sessions", "views-per-session", "bounce-rate"]);
   assert.doesNotMatch(html, /data-metric="visitors"/);
-  assert.equal(text(html), "7,000 page views3,000 sessions2.3 views per session");
-  assert.equal(html.match(/say-dot/g).length, 2);
-  assert.doesNotMatch(html, /%/);
+  assert.equal(text(html), "7,000 page views3,000 sessions2.3 views per session42% bounce rate");
+  assert.equal(html.match(/say-dot/g).length, 3);
   assert.match(subHtml(total, "views"), /data-metric="visitors"/);
 });
 
+test("subHtml for visitors has a bounce rate button, and reads a dash without sessions", () => {
+  const total = { views: 7000, sessions: 3000, visitors: 1225, bounces: 1260 };
+  assert.match(subHtml(total, "visitors"), /data-metric="bounce-rate"/);
+  const none = { views: 0, sessions: 0, visitors: 0, bounces: 0 };
+  const html = subHtml(none, "visitors");
+  assert.match(html, /data-metric="bounce-rate"/);
+  assert.match(text(html), /\u2013 bounce rate$/);
+});
+
 test("subHtml change against the period before", () => {
-  const total = { views: 7000, sessions: 3000, visitors: 1225 };
+  const total = { views: 7000, sessions: 3000, visitors: 1225, bounces: 1260 };
   const base = subHtml(total, "visitors");
   assert.equal(subHtml(total, "visitors", { rangeId: "7d" }), base);
   assert.equal(subHtml(total, "visitors", { prior: null, rangeId: "7d" }), base);
@@ -70,10 +78,10 @@ test("subHtml change against the period before", () => {
   const up = subHtml(total, "visitors", { prior: { views: 1, sessions: 1, visitors: 1075 }, rangeId: "30d" });
   assert.match(up, /^<span class="say-delta say-delta--up"><svg[^>]*aria-hidden="true" focusable="false">/);
   assert.match(up, /<span class="say-num">14% more than the 30 days before<\/span>/);
-  assert.equal(text(up), "14% more than the 30 days before7,000 page views3,000 sessions2.3 views per session");
-  assert.equal(up.match(/data-metric="/g).length, 3);
+  assert.equal(text(up), "14% more than the 30 days before7,000 page views3,000 sessions2.3 views per session42% bounce rate");
+  assert.equal(up.match(/data-metric="/g).length, 4);
   assert.match(up, /<\/span><span class="say-dot" aria-hidden="true"><\/span><button/);
-  assert.equal(up.match(/say-dot/g).length, 3);
+  assert.equal(up.match(/say-dot/g).length, 4);
   const down = subHtml(total, "visitors", { prior: { views: 1, sessions: 1, visitors: 2450 }, rangeId: "30d" });
   assert.match(down, /say-delta--down/);
   assert.match(text(down), /^50% less than the 30 days before/);

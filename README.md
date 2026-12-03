@@ -129,7 +129,7 @@ It behaves like the script tag: one beacon on `init` and one on each route chang
 
 ## Dashboard
 
-Open `/dashboard.html?canister=<canister-id>&site=<site-id>&range=<7d|30d|12m>&metric=<visitors|views|sessions|views-per-session>`. `canister` is required; `site` defaults to the first site in the list, `range` to `30d` and `metric` to `visitors`. Changing the site, range or metric updates the address too.
+Open `/dashboard.html?canister=<canister-id>&site=<site-id>&range=<7d|30d|12m>&metric=<visitors|views|sessions|views-per-session|bounce-rate>`. `canister` is required; `site` defaults to the first site in the list, `range` to `30d` and `metric` to `visitors`. Changing the site, range or metric updates the address too. The bounce rate is bounces divided by sessions, shown as a percent, and a day without sessions shows no value and no bar.
 
 Owners sign in with Internet Identity. The identity must be in the canister's owner list (`set_owners`); if it is not, the dashboard says so and shows the principal to add. Public sites open without signing in, and the site list then shows the public sites.
 
