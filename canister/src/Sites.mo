@@ -83,4 +83,14 @@ module {
       case null { false };
     };
   };
+
+  /// Adds the ID once (isPublic) or removes it.
+  public func setPublic(list : [Text], id : Text, isPublic : Bool) : [Text] {
+    let rest = Array.filter<Text>(list, func(x) { x != id });
+    if (isPublic) { Array.concat(rest, [id]) } else { rest };
+  };
+
+  public func isPublic(list : [Text], id : Text) : Bool {
+    contains(list, id);
+  };
 };

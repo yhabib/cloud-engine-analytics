@@ -1,7 +1,32 @@
-type Site = 
+type Stats = 
+ record {
+   browsers: vec Row;
+   days: vec DayRow;
+   devices: vec Row;
+   events: vec EventRow;
+   from: nat;
+   languages: vec Row;
+   oses: vec Row;
+   paths: vec Row;
+   referrers: vec Row;
+   site: text;
+   timeZones: vec Row;
+   to: nat;
+   total: Count;
+   utmSources: vec Row;
+ };
+type SiteInfo = 
  record {
    id: text;
+   isPublic: bool;
    origins: vec text;
+ };
+type Row = 
+ record {
+   key: text;
+   sessions: nat;
+   views: nat;
+   visitors: nat;
  };
 type HttpUpdateRequest = 
  record {
@@ -30,20 +55,34 @@ type HeaderField =
    text;
    text;
  };
-type Header = 
+type EventRow = 
  record {
-   text;
-   text;
+   count: nat;
+   name: text;
  };
-type Entry = vec Header;
+type DayRow = 
+ record {
+   day: nat;
+   sessions: nat;
+   views: nat;
+   visitors: nat;
+ };
+type Count = 
+ record {
+   sessions: nat;
+   views: nat;
+   visitors: nat;
+ };
 service : {
   add_site: (id: text, origins: vec text) -> ();
+  delete_site_data: (_site: text) -> ();
   get_owners: () -> (vec principal) query;
   health: () -> (text) query;
   http_request: (req: HttpRequest) -> (HttpResponse) query;
   http_request_update: (req: HttpUpdateRequest) -> (HttpResponse);
-  list_sites: () -> (vec Site) query;
-  recent_headers: () -> (vec Entry) query;
+  list_sites: () -> (vec SiteInfo) query;
   remove_site: (id: text) -> ();
   set_owners: (list: vec principal) -> ();
+  set_site_public: (id: text, isPublic: bool) -> ();
+  stats: (_site: text, _from: nat, _to: nat) -> (Stats) query;
 }
