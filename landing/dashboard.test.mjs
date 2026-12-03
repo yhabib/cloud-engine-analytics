@@ -48,6 +48,14 @@ test("has the upper part, h1, plot, axis and report", () => {
   assert.ok(html.indexOf("</div>\n    <div class=\"dash-wrap\">\n      <div id=\"axis\"") > 0);
 });
 
+test("has the hidden legend between the sentence and the plot", () => {
+  assert.match(html, /<div class="plot-legend" id="legend" hidden>/);
+  assert.match(html, /<i class="plot-legend-mark" aria-hidden="true"><\/i>/);
+  assert.match(html, /<span id="legend-before">/);
+  assert.ok(html.indexOf('id="say"') < html.indexOf('id="legend"'));
+  assert.ok(html.indexOf('id="legend"') < html.indexOf('id="plot"'));
+});
+
 test("has the footer marker at the end", () => {
   assert.match(html, /<\/main>\s*\n\s*<!-- shell:footer -->/);
 });
@@ -62,6 +70,8 @@ test("built page has one auth button, no shell header, the footer and the settin
     assert.match(built, /<footer class="shell-footer">/);
     assert.match(built, /id="settings-link" href="\/settings\.html\?canister=aaaaa-bbbbb-ccccc-ddddd-cai"/);
     assert.match(built, /<body class="dash">/);
+    assert.match(built, /id="legend" hidden>/);
+    assert.match(built, /id="legend-before"/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
