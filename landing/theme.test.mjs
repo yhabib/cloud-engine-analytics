@@ -6,8 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { build } from "./build.mjs";
 import { hasRawColor, readStyle, tokenNames, usedVars } from "./css-helpers.mjs";
-import { renderTheme } from "./shell.mjs";
-import { mountTheme, nextTheme, readTheme, resolveTheme } from "./ui/theme.js";
+import { renderTheme } from "../app/shell.mjs";
+import { mountTheme, nextTheme, readTheme, resolveTheme } from "../app/ui/theme.js";
 
 test("readTheme defaults to light", () => {
   for (const v of [undefined, null, "", "Dark", "auto", 3]) assert.equal(readTheme(v), "light");

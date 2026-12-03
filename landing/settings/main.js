@@ -1,4 +1,4 @@
-import { carryCanister } from "../ui/shell.js";
+import { carryCanister } from "../../app/ui/shell.js";
 import { createClient, createAuth } from "../dashboard/api.js";
 import { gateHtml } from "./gate.js";
 import { createController } from "./controller.js";

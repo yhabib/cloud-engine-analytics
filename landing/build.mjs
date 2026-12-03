@@ -3,7 +3,7 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, write
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
-import { applyShell } from "./shell.mjs";
+import { applyShell } from "../app/shell.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const trackerFile = resolve(here, "../tracker/dist/tracker.js");
@@ -102,14 +102,14 @@ export async function build(outDir = defaultOutDir, env = process.env) {
   const css = ["tokens.css", "base.css", ...rest].map((f) => readFileSync(sheets.get(f), "utf8"));
   writeFileSync(join(outDir, "styles.css"), css.join("\n"));
 
-  const fontsDir = join(here, "fonts");
+  const fontsDir = join(here, "../app/fonts");
   mkdirSync(join(outDir, "fonts"), { recursive: true });
   for (const f of readdirSync(fontsDir).filter((f) => f.endsWith(".woff2"))) {
     cpSync(join(fontsDir, f), join(outDir, "fonts", f));
   }
   cpSync(join(here, "icon.svg"), join(outDir, "icon.svg"));
 
-  const uiDir = join(here, "ui");
+  const uiDir = join(here, "../app/ui");
   if (existsSync(uiDir)) {
     mkdirSync(join(outDir, "ui"), { recursive: true });
     for (const f of readdirSync(uiDir).filter((f) => f.endsWith(".js"))) {
