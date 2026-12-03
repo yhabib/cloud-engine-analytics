@@ -83,6 +83,12 @@ export function renderDialogContent(id) {
 </div>`;
 }
 
+export const ADD_SITE_HASH = "#add-site";
+
+export function opensAddSite(hash) {
+  return hash === ADD_SITE_HASH;
+}
+
 export function renderSection() {
   return `<h2 class="settings__heading">Sites</h2>
 <div class="card">
@@ -91,7 +97,7 @@ export function renderSection() {
 <div data-table></div>
 </div>
 </div>
-<div class="card">
+<div class="card" id="add-site">
 <div class="card__header"><h3 class="card__title">Add a site</h3></div>
 <div class="card__body">
 <form class="settings__form" data-form novalidate>
@@ -206,6 +212,11 @@ export function mount(root, ctx) {
     tableEl.innerHTML = renderTable(sites, { busy });
   };
   renderList();
+  if (opensAddSite(globalThis.location?.hash ?? "")) {
+    const card = root.querySelector("#add-site");
+    if (card && typeof card.scrollIntoView === "function") card.scrollIntoView({ block: "start" });
+    root.querySelector("#site-id-input")?.focus?.();
+  }
   ctx.onSites((sites) => renderList(sites));
 
   form.addEventListener("submit", async (event) => {
