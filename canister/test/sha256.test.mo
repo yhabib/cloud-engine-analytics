@@ -1,4 +1,4 @@
-import Sha256 "../src/Sha256";
+import Sha256 "mo:sha2/Sha256";
 import Blob "mo:core/Blob";
 import Text "mo:core/Text";
 import Nat8 "mo:core/Nat8";
@@ -14,7 +14,7 @@ func hex(b : Blob) : Text {
   s;
 };
 
-func h(t : Text) : Text { hex(Sha256.digest(Text.encodeUtf8(t))) };
+func h(t : Text) : Text { hex(Sha256.fromBlob(#sha256, Text.encodeUtf8(t))) };
 
 assert h("") == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
 assert h("abc") == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
@@ -25,9 +25,9 @@ func bytes(n : Nat, v : Nat8) : Blob { Blob.fromArray(Array.tabulate<Nat8>(n, fu
 
 var prev : ?Blob = null;
 for (n in [55, 56, 63, 64, 65].values()) {
-  let d = Sha256.digest(bytes(n, 0x61));
+  let d = Sha256.fromBlob(#sha256, bytes(n, 0x61));
   assert d.size() == 32;
-  assert d != Sha256.digest(bytes(n, 0x62));
+  assert d != Sha256.fromBlob(#sha256, bytes(n, 0x62));
   switch (prev) { case (?p) { assert p != d }; case null {} };
   prev := ?d;
 };

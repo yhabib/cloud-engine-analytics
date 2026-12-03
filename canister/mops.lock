@@ -1,11 +1,16 @@
 {
   "version": 3,
-  "mopsTomlDepsHash": "48e01b9c225f7a9470a7d4474dbd6a20cd48270a130f9caf7446cc01cefb0e5a",
+  "mopsTomlDepsHash": "92d041b3aefc3cac091539e11b5240b77f3c00cbd83cdee0df5560270bbd81a7",
   "deps": {
-    "core": "2.6.0"
+    "core": "2.6.0",
+    "sha2": "0.4.0"
   },
   "graph": {
-    "core@2.6.0": {}
+    "core@2.6.0": {},
+    "core@2.7.1": {},
+    "sha2@0.4.0": {
+      "core": "2.7.1"
+    }
   },
   "hashes": {
     "core@2.6.0": {
@@ -66,6 +71,72 @@
       "core@2.6.0/src/pure/Queue.mo": "2beb6586927cda381166adb7568a8b61cbe461e6dd9b2007d7e2c27448362bcc",
       "core@2.6.0/src/pure/RealTimeQueue.mo": "60e1f118e1fd728c64ac769396b2441a3e9be5208051139b3dd652125a81a0cb",
       "core@2.6.0/src/pure/Set.mo": "c8f6f193a4b42b2df65ce8c05d610ccbcdc8befddc72acd44445e7290224373e"
+    },
+    "sha2@0.4.0": {
+      "sha2@0.4.0/LICENSE": "ab81130a0a5f64eb71f0c0f84ff643fdd13b0d3d24c5e741b73768760d9f62dc",
+      "sha2@0.4.0/NOTICE": "263c783b30440460b9a046b117b686dcc24e6fe912d8f78013ab00836de79b69",
+      "sha2@0.4.0/README.md": "42db81adac28f44a8ffe432f7a0f61ad8b041effaf7b050c4a98e921b993a8c8",
+      "sha2@0.4.0/examples/BitcoinChunkProof.mo": "f1aa904d96b010f47c807b0820a5e948a3ef3fd449f72b0b53afeb86c8e4087a",
+      "sha2@0.4.0/examples/BitcoinChunks.mo": "e7c083116cd2c44dcfbe34ec46851ccb78c9a6081c8bc31efb0eed96df53a016",
+      "sha2@0.4.0/examples/BitcoinChunksForward.mo": "254e55bb767df9248c3ed8eb97ad1ae9a4a143193d12f3c226ed57a4824fe665",
+      "sha2@0.4.0/examples/BitcoinMerkle.mo": "c4c08a67cf57a92dbdadc3de2147b8a220952df9316742f1ffa4964c40622702",
+      "sha2@0.4.0/examples/BitcoinMerkleRight.mo": "e3b49d9426781f04ecfb3ffc61fa112a28c377f91155ce1eaa7403e1f571118a",
+      "sha2@0.4.0/examples/BitcoinMutation.mo": "73494f4b39086ab94576f2e35b52ed5c31889ad5200f774026faacd5ed5f82cf",
+      "sha2@0.4.0/examples/BitcoinTxMerkle.mo": "21c999befa1e2d6c2e80d601e05f9c34602781efb3c056f93dd4b9cc12de638f",
+      "sha2@0.4.0/examples/BitcoinWitness.mo": "c9e6ab70cb68cb9a50511f6e6f98fcb02c80d8b5c34074407057823fa22a40f6",
+      "sha2@0.4.0/examples/CounterBase.mo": "6eb9b26897735aa24f2df4d0ef88d466e75ada4d4cf77acb5d5d77b794c63c4f",
+      "sha2@0.4.0/examples/CounterStateBase.mo": "6cdea121f15ba28b66d24156ede21ebd56eaee070a5c04eb471223c711f8aa1d",
+      "sha2@0.4.0/examples/MerkleCounter.mo": "596784a9a4818afd518f46f194e324f48f0e7a7e0f6972ef10a5756f00b7ed48",
+      "sha2@0.4.0/examples/MerkleCounterState.mo": "e232f26179ce8c7f5da61f1bcc25979ce5cf17b5cdd2afe9fbb54db296375ce4",
+      "sha2@0.4.0/examples/MerkleStack.mo": "321821dbd1b9d21a782097eb8996286b61c7310b551d65f48aa554b75991914c",
+      "sha2@0.4.0/examples/MerkleStackState.mo": "55dcdbd67b2feb6a91ab042dde5f79e8c75f1aad73f4b52ca395bb9d13f311aa",
+      "sha2@0.4.0/examples/NFold.mo": "8dbe9ddd360286e20a5e03f0a399287e86b7b3d7ffc57cb31f303a3ba64ff64d",
+      "sha2@0.4.0/examples/README.md": "98cf3057ab243a032c031aca8779d9e8c4a437ed7c355dd30d4e7df37d52ddf8",
+      "sha2@0.4.0/examples/mops.toml": "2873c6bcf487b705b284f8337609c948a574a9f8a268ae75f8eb1e1f9d652b60",
+      "sha2@0.4.0/examples/test/allocation.mo": "b79fddd0864a6e125f6c600e1e0a7cee42609582e4da7236996f84e891019db7",
+      "sha2@0.4.0/examples/test/verify.mo": "93f97571e91d17508fe2c5860b85e6a9fc0041c7c3ff579d81184d4b5e493129",
+      "sha2@0.4.0/mops.toml": "ec11dad4b277e70f3692f69a1de3e1c048ef955ae81512274db74b74ec541910",
+      "sha2@0.4.0/src/Hasher/Sha256.mo": "af47bd805eac639495d0ce5e5aeddaf64a43710cac23498c7b31871ea8ea23f8",
+      "sha2@0.4.0/src/Sha256.mo": "43ca85a31393f897850890505e7579569a6ca5a862492287b2359e21605c1f7f",
+      "sha2@0.4.0/src/Sha512.mo": "6cddfd391d93e81bf1fe38aaa002f8d5556ff85a503c75b19c9f09a6311af520",
+      "sha2@0.4.0/src/sha256/buffer/lib.mo": "b349544a7027d211964bb44472bd113dca58f749d47732cca26cab1220feaef1",
+      "sha2@0.4.0/src/sha256/digest/lib.mo": "6cbd8a8dd42787c0199da68e67455bcbe54fd39057b11a2ba063520a3be3dd4f",
+      "sha2@0.4.0/src/sha256/state/lib.mo": "516191b59cc318c3c51cf24e60012cabca86c2f8e2bd6fbfc0958dcf8bd8e32c",
+      "sha2@0.4.0/src/sha256/state/process/blocks/accessor.mo": "2cb4d791751f25f26db16b45a77bf770f465bac5d695f63ec1029900de018cce",
+      "sha2@0.4.0/src/sha256/state/process/blocks/array.mo": "e217c90bd6094f272905dc06ccb0e2794d4a747c9bbda89c3c3dcd1c589efb4f",
+      "sha2@0.4.0/src/sha256/state/process/blocks/blob.mo": "1e3ebdc403dd5e96be135fd79928bf6eef470b695c779bd12fb6e98044754103",
+      "sha2@0.4.0/src/sha256/state/process/blocks/blobState.mo": "2b67fc89590275435fdc3f9ebaa70a5fc363ecf20210badd73b79245f28826d0",
+      "sha2@0.4.0/src/sha256/state/process/blocks/iter.mo": "cba938982b0c510fa3bdab389ffd50fd647437f28b493d7143b708235713f92a",
+      "sha2@0.4.0/src/sha256/state/process/blocks/leaf.mo": "3f610ec2b74d1080947bf0900852c6f1e10134699e7d470d5e65b5073ac603f4",
+      "sha2@0.4.0/src/sha256/state/process/blocks/merge.mo": "a06e298fc1337149537876f793d72598a94048411141bc2b6bdd092d4ee695e5",
+      "sha2@0.4.0/src/sha256/state/process/blocks/reader.mo": "ea6910b7812b9041fece9f3d3c30fcfc941d7aa3a2507e3ff40c29ab08b5d1a8",
+      "sha2@0.4.0/src/sha256/state/process/blocks/stateBlob.mo": "768bb0e5d65c41ef9dd048d50671f161c07ca527a675cefa8a45732cf0fc7b65",
+      "sha2@0.4.0/src/sha256/state/process/blocks/varArray.mo": "5ef223c2c1588c74ef5c544d6a2cc66455bb2d2f0d7ce450994d3cbdc0e63649",
+      "sha2@0.4.0/src/sha256/state/process/constants.mo": "dbef77d2c7e92709341b72ed275021c0b4e5b00183e23507ab9973f4141c2d6c",
+      "sha2@0.4.0/src/sha256/state/process/fold.mo": "2e2229aa5baa2bae071b1885bc7e67bc9f1e87e340835b3150c8a4aeac992d54",
+      "sha2@0.4.0/src/sha256/state/process/msg_buffer.mo": "84010a5051e3d126b9a28003db11a52e8fd07b99ee1477bf3bef99c83119f22a",
+      "sha2@0.4.0/src/sha256/state/process/padding.mo": "7fe01c7bbc016d9d26ec18eac0169f20154969206e51f2687a6261d6d99377c0",
+      "sha2@0.4.0/src/sha256/state/process/padding512.mo": "3a2c8cf0af3b9d1caffcc560d776c1e8c5c88731a0243d9c3cbc73575f120b51",
+      "sha2@0.4.0/src/sha256/types.mo": "d828ec1789a692f4313b4274e91ae9ae2033a01dfdbf7ac7ff197d5c42fd7e0b",
+      "sha2@0.4.0/src/sha512/constants.mo": "4e18cf2b0b74cfe961dedc756f6e2461e05c5b6eb69ac9aec92cea00cad73b97",
+      "sha2@0.4.0/src/sha512/digest/lib.mo": "dbcd08138170c34008c3085d77afc045ae46ae99b4612cfe4c684dca3671c005",
+      "sha2@0.4.0/src/sha512/padding.mo": "276c6dcea827e42831ad6b8958abe97fb8b4be472b4bd3cba68085a19187a37e",
+      "sha2@0.4.0/src/sha512/process_block.mo": "e9b0a5ca9c21f1b7514d5090a761f42192d7ad21d856e1345360c3356ce7bfa3",
+      "sha2@0.4.0/src/sha512/types.mo": "ce68809bf6e10e28d75cd7f11420e256d72030982ccc384b258fa382f883e5dd",
+      "sha2@0.4.0/src/sha512/whole_blocks/accessor.mo": "74137d148de359869efd9d1ac466fed956f36f384fdb8c684e14db58395546df",
+      "sha2@0.4.0/src/sha512/whole_blocks/array.mo": "322466f820400db36426fe3b82357972331e02b20a750cae5d00def2295711fd",
+      "sha2@0.4.0/src/sha512/whole_blocks/blob.mo": "2e441e9613a8170903fde867f21c50899c6db6837be8267c93d619a4ccb1a2e7",
+      "sha2@0.4.0/src/sha512/whole_blocks/iter.mo": "a622b9c33a0f6f8936258b1f61b6fa39384a802fb0c83af7aef64890d9eee846",
+      "sha2@0.4.0/src/sha512/whole_blocks/reader.mo": "60b3e164c7943cb17e1d5fc9d407f763a3a4868be89e36a01df5749baf28f3e1",
+      "sha2@0.4.0/src/sha512/whole_blocks/varArray.mo": "151ee5b7ad6ae02a30931846570241e16b5ec1dfcbe919549b47ca71e61d9f06",
+      "sha2@0.4.0/src/sha512/write/accessor.mo": "d4f5339f71afce46e6b57805eed473d6f49e40f242a9ad90a40ae1017e890836",
+      "sha2@0.4.0/src/sha512/write/array.mo": "7298257119addadce2ed8eae95f2ed6b27114ada7f4ab8ab8833486b17698ac2",
+      "sha2@0.4.0/src/sha512/write/blob.mo": "af67336b0d9977b5c6ad8a74693f7f7d561848e883ee70e1bfe3f11f3a406ff9",
+      "sha2@0.4.0/src/sha512/write/byte.mo": "3c682b373dd0cb8017d4459d4d17e658451933cbfd5e4ec417ac87200c876649",
+      "sha2@0.4.0/src/sha512/write/iter.mo": "519337ad0f719a1056beb5645b36bdaa1e149ea557c28b7b85778919862734b0",
+      "sha2@0.4.0/src/sha512/write/lib.mo": "29625c91812145d6108edbfc1c273a7b817ffe9c31dc64244bba2b730e3c7987",
+      "sha2@0.4.0/src/sha512/write/reader.mo": "d92fce00b6e4fc3461fdbc28bb4ce2d72f490b62dd3a585ceb2ac255d482db10",
+      "sha2@0.4.0/src/sha512/write/varArray.mo": "c75f5d53cea6175e558bb461acbb1b5aa7c0c714f3fc17af731d9b2c65573560"
     }
   }
 }
