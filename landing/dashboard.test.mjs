@@ -33,5 +33,5 @@ test("has the three range options", () => {
 });
 
 test("has the settings link in the header", () => {
-  assert.match(html, /<a class="button button--secondary" id="settings-link" href="\/settings\.html">Settings<\/a>/);
+  assert.match(html, /<a class="button button--secondary" id="settings-link" href="\/settings\.html\?canister=%ANALYTICS_ID%">Settings<\/a>/);
 });
