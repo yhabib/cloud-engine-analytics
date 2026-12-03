@@ -32,6 +32,27 @@ An owner can mark a site public with `set_site_public`. `list_sites` shows the f
 - A site ID is 1–64 characters of `a-z`, `0-9` and `-`.
 - Origins are stored lowercase without a trailing slash, as `scheme://host[:port]`.
 
+## Tracker
+
+Add the script to every page of the app:
+
+```html
+<script defer src=".../tracker.js" data-site-id="SITE" data-canister-url="https://<canister-id>.icp0.io"></script>
+```
+
+- `data-site-id` is the site ID added with `add_site`.
+- `data-canister-url` is the canister URL. The script posts to that URL plus `/e`.
+
+The script sends one beacon on page load and one more on each route change to a new path (`pushState`, `replaceState` and back/forward). A hash change or a change that keeps the path sends nothing. It does nothing on localhost.
+
+One beacon contains the type (`pageview` or `event`), the site, a random session ID kept in `sessionStorage`, the path, the referrer, the UTM parameters, the time zone and the screen width. It uses no cookie and no `localStorage`.
+
+To record a custom event, call `icpboard.track(name, props)`. `props` is optional and holds strings, numbers or booleans:
+
+```js
+icpboard.track("signup", { plan: "pro" });
+```
+
 ## Layout
 
 - `canister/`: the Motoko analytics canister.
