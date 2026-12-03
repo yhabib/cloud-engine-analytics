@@ -1,0 +1,236 @@
+/* Dashboard sentence, its menus and the shortcut list. */
+.dash .say-h1 {
+  margin: 0;
+  font-family: var(--font-dash);
+  font-size: 56px;
+  line-height: 1.12;
+  font-weight: 500;
+  letter-spacing: -0.035em;
+  color: var(--dash-ink);
+}
+
+.dash .say-tok {
+  position: relative;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.22em;
+  margin: 0 -0.06em;
+  padding: 0 0.2em 0.02em;
+  border: 0;
+  border-radius: 0.24em;
+  background: var(--dash-chip);
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  letter-spacing: inherit;
+  cursor: pointer;
+  transition: background 0.15s var(--ease-out);
+}
+
+.dash .say-tok:hover,
+.dash .say-tok[aria-expanded="true"] {
+  background: var(--dash-chip-hover);
+}
+
+.dash .say-chev {
+  width: 0.34em;
+  height: 0.34em;
+  align-self: center;
+  opacity: 0.55;
+}
+
+.dash .say-num {
+  font-variant-numeric: tabular-nums;
+}
+
+.dash .say-day {
+  white-space: nowrap;
+}
+
+.dash .say-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
+  margin-top: 20px;
+  font-family: var(--font-dash);
+  font-size: 15px;
+  color: var(--dash-ink-2);
+}
+
+.dash .say-dot {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--dash-ink-3);
+}
+
+.dash .say-sub-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--dash-ink-2);
+  text-decoration: underline;
+  text-decoration-color: var(--dash-rule);
+  text-underline-offset: 4px;
+  cursor: pointer;
+  transition: color 0.15s var(--ease-out), text-decoration-color 0.15s var(--ease-out);
+}
+
+.dash .say-sub-btn:hover {
+  color: var(--dash-ink);
+  text-decoration-color: var(--dash-ink);
+}
+
+.dash .say-sub-btn b {
+  font-weight: 500;
+  color: var(--dash-ink);
+}
+
+/* Menu below a button of the sentence */
+.dash .pick-menu {
+  position: absolute;
+  z-index: 10;
+  min-width: 250px;
+  padding: 6px;
+  border-radius: 14px;
+  background: var(--dash-menu);
+  box-shadow: var(--dash-menu-shadow);
+  font-family: var(--font-dash);
+  font-size: 15px;
+  line-height: 1.3;
+  letter-spacing: 0;
+  color: var(--dash-ink);
+}
+
+.dash .pick-item {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 16px;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dash .pick-item:hover,
+.dash .pick-item:focus-visible {
+  background: var(--dash-rule);
+}
+
+.dash .pick-item[aria-checked="true"] {
+  font-weight: 600;
+}
+
+.dash .pick-note {
+  margin-left: auto;
+  color: var(--dash-ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.dash .pick-key {
+  margin-left: auto;
+}
+
+.dash .pick-note + .pick-key {
+  margin-left: 0;
+}
+
+.dash .pick-key,
+.dash .keys-key {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--dash-rule);
+  color: var(--dash-ink-2);
+  font: 500 12px var(--font-mono);
+}
+
+/* Shortcut button and panel */
+.dash .keys-btn {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--dash-chip);
+  color: var(--dash-ink-2);
+  font-family: var(--font-dash);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s var(--ease-out);
+}
+
+.dash .keys-btn:hover,
+.dash .keys-btn[aria-expanded="true"] {
+  background: var(--dash-chip-hover);
+  color: var(--dash-ink);
+}
+
+.dash .keys-panel {
+  position: absolute;
+  z-index: 10;
+  right: 0;
+  top: 60px;
+  min-width: 290px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: var(--dash-menu);
+  box-shadow: var(--dash-menu-shadow);
+  font-family: var(--font-dash);
+  font-size: 15px;
+  color: var(--dash-ink);
+}
+
+.dash .keys-panel[hidden] {
+  display: none;
+}
+
+.dash .keys-title {
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--dash-ink-3);
+}
+
+.dash .keys-list {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 9px 20px;
+  align-items: center;
+  margin: 0;
+}
+
+.dash .keys-list dt,
+.dash .keys-list dd {
+  margin: 0;
+}
+
+.dash .keys-list dd {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+@media (max-width: 899px) {
+  .dash .say-h1 {
+    font-size: 32px;
+    line-height: 1.22;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dash .say-tok,
+  .dash .say-sub-btn,
+  .dash .keys-btn {
+    transition: none;
+  }
+}
