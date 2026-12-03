@@ -199,3 +199,32 @@ test("hourly and realtime reject with the trap text", async () => {
   await assert.rejects(client.hourly("s1", 1, 2), { message: "not authorized" });
   await assert.rejects(client.realtime("s1"), { message: "not authorized" });
 });
+
+test("overview passes BigInt arguments and returns only Numbers", async () => {
+  let args;
+  const actor = {
+    overview: async (...a) => (
+      (args = a),
+      [
+        { site: "s1", hours: [{ hour: 5n, views: 4n, sessions: 3n, visitors: 2n, bounces: 1n }] },
+        { site: "s2", hours: [] },
+      ]
+    ),
+  };
+  const out = await createClient({ actor }).overview(10, 20);
+  assert.deepEqual(args, [10n, 20n]);
+  assert.ok(!hasBigInt(out));
+  assert.deepEqual(out, [
+    { site: "s1", hours: [{ hour: 5, views: 4, sessions: 3, visitors: 2, bounces: 1 }] },
+    { site: "s2", hours: [] },
+  ]);
+});
+
+test("overview rejects with the trap text", async () => {
+  const actor = {
+    overview: async () => {
+      throw new Error("Call failed:\n  Reject text: Canister trapped: invalid range\n");
+    },
+  };
+  await assert.rejects(createClient({ actor }).overview(2, 1), { message: "invalid range" });
+});

@@ -47,11 +47,13 @@ export const idlFactory = ({ IDL }) => {
     views: IDL.Nat,
     visitors: IDL.Nat,
   });
+  const SiteHours = IDL.Record({ site: IDL.Text, hours: IDL.Vec(HourRow) });
   const MinuteRow = IDL.Record({ minute: IDL.Nat, views: IDL.Nat, visitors: IDL.Nat });
   const Realtime = IDL.Record({ live: IDL.Nat, minutes: IDL.Vec(MinuteRow) });
   return IDL.Service({
     stats: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat], [Stats], ["query"]),
     hourly: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat], [IDL.Vec(HourRow)], ["query"]),
+    overview: IDL.Func([IDL.Nat, IDL.Nat], [IDL.Vec(SiteHours)], ["query"]),
     realtime: IDL.Func([IDL.Text], [Realtime], ["query"]),
     live: IDL.Func([IDL.Text], [IDL.Nat], ["query"]),
     list_sites: IDL.Func([], [IDL.Vec(SiteInfo)], ["query"]),
@@ -158,6 +160,13 @@ export function createClient({ canisterId, identity, host, actor } = {}) {
     hourly: (site, fromHour, toHour) =>
       call(async () =>
         (await (await getActor()).hourly(site, BigInt(fromHour), BigInt(toHour))).map(hourRow),
+      ),
+    overview: (fromHour, toHour) =>
+      call(async () =>
+        (await (await getActor()).overview(BigInt(fromHour), BigInt(toHour))).map((e) => ({
+          site: e.site,
+          hours: e.hours.map(hourRow),
+        })),
       ),
     realtime: (site) => call(async () => toRealtime(await (await getActor()).realtime(site))),
     live: (site) => call(async () => num(await (await getActor()).live(site))),
