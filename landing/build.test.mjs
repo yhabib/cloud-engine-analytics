@@ -99,3 +99,28 @@ test("build writes the settings bundle and page", async () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("build copies fonts and icon and emits Switzer @font-face rules", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "landing-build-"));
+  try {
+    await build(dir, {});
+    for (const w of [400, 500, 600]) {
+      const bytes = readFileSync(join(dir, "fonts", `switzer-${w}.woff2`));
+      assert.ok(bytes.length > 0);
+      assert.equal(bytes.subarray(0, 4).toString("latin1"), "wOF2");
+    }
+    assert.deepEqual(
+      readFileSync(join(dir, "icon.svg")),
+      readFileSync(new URL("../design/icon.svg", import.meta.url)),
+    );
+    const css = readFileSync(join(dir, "styles.css"), "utf8");
+    const rules = css.match(/@font-face\s*{[^}]*}/g).filter((r) => /font-family:\s*"Switzer"/.test(r));
+    assert.equal(rules.length, 3);
+    for (const r of rules) {
+      assert.match(r, /font-display:\s*swap/);
+      assert.match(r, /url\("\/fonts\/switzer-(400|500|600)\.woff2"\)/);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
