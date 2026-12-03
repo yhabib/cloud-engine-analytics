@@ -46,7 +46,7 @@ test("install snippets", () => {
   assert.ok(codes[0].includes('&lt;script defer src="%LANDING_URL%/tracker.js"'));
   assert.ok(codes[0].includes("data-site-id"));
   assert.ok(codes[0].includes("data-canister-url"));
-  assert.ok(codes[1].includes("icpboard.track("));
+  assert.ok(codes[1].includes("cea.track("));
 });
 
 test("links to the public dashboard", () => {
