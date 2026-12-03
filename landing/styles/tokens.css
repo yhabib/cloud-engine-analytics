@@ -14,6 +14,9 @@
   --color-danger-hover: #a01c23;
   --color-on-danger: #ffffff;
   --color-focus: #2b57c9;
+  --color-series-1: #2b57c9;
+  --color-series-2: #b45309;
+  --color-series-3: #0f766e;
   --color-overlay: rgba(16, 20, 28, 0.5);
   --shadow-md: 0 2px 8px rgba(16, 20, 28, 0.12);
   --shadow-lg: 0 12px 32px rgba(16, 20, 28, 0.2);
@@ -63,6 +66,9 @@
     --color-danger-hover: #ff9a9f;
     --color-on-danger: #1c0507;
     --color-focus: #9bb9ff;
+    --color-series-1: #7ba2ff;
+    --color-series-2: #f0a255;
+    --color-series-3: #4fd1b5;
     --color-overlay: rgba(0, 0, 0, 0.65);
     --shadow-md: 0 2px 8px rgba(0, 0, 0, 0.5);
     --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.6);
