@@ -2,6 +2,7 @@ import { build as bundle } from "esbuild";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { gzipSync } from "node:zlib";
 import { applyShell } from "./shell.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -20,14 +21,23 @@ function canisterUrl(value) {
   return id ? `https://${id}.icp.net` : "";
 }
 
-export function renderHtml(html, env = process.env) {
+export function formatKb(bytes) {
+  return (Math.ceil(bytes / 100) / 10).toFixed(1);
+}
+
+export function trackerKb(file = trackerFile) {
+  return formatKb(gzipSync(readFileSync(file)).length);
+}
+
+export function renderHtml(html, env = process.env, { trackerKb = "" } = {}) {
   const analytics = canisterUrl(env.ANALYTICS_CANISTER_ID);
   const analyticsId = canisterId(env.ANALYTICS_CANISTER_ID);
   const landing = canisterUrl(env.LANDING_CANISTER_ID);
   return applyShell(html)
     .replaceAll("%ANALYTICS_ID%", () => analyticsId)
     .replaceAll("%ANALYTICS_URL%", () => analytics)
-    .replaceAll("%LANDING_URL%", () => landing);
+    .replaceAll("%LANDING_URL%", () => landing)
+    .replaceAll("%TRACKER_KB%", () => trackerKb);
 }
 
 export async function build(outDir = defaultOutDir, env = process.env) {
@@ -36,14 +46,15 @@ export async function build(outDir = defaultOutDir, env = process.env) {
       "tracker/dist/tracker.js not found: run `npm ci && npm run build` in tracker/ first.",
     );
   }
+  const kb = trackerKb();
   rmSync(outDir, { recursive: true, force: true });
   mkdirSync(outDir, { recursive: true });
   const html = readFileSync(join(here, "index.html"), "utf8");
-  writeFileSync(join(outDir, "index.html"), renderHtml(html, env));
+  writeFileSync(join(outDir, "index.html"), renderHtml(html, env, { trackerKb: kb }));
   const docsFile = join(here, "docs", "index.html");
   if (existsSync(docsFile)) {
     mkdirSync(join(outDir, "docs"), { recursive: true });
-    writeFileSync(join(outDir, "docs", "index.html"), renderHtml(readFileSync(docsFile, "utf8"), env));
+    writeFileSync(join(outDir, "docs", "index.html"), renderHtml(readFileSync(docsFile, "utf8"), env, { trackerKb: kb }));
   }
   cpSync(trackerFile, join(outDir, "tracker.js"));
 
@@ -57,7 +68,7 @@ export async function build(outDir = defaultOutDir, env = process.env) {
     platform: "browser",
     logLevel: "silent",
   });
-  writeFileSync(join(outDir, "dashboard.html"), renderHtml(readFileSync(join(here, "dashboard.html"), "utf8"), env));
+  writeFileSync(join(outDir, "dashboard.html"), renderHtml(readFileSync(join(here, "dashboard.html"), "utf8"), env, { trackerKb: kb }));
 
   await bundle({
     entryPoints: [join(here, "settings", "main.js")],
@@ -69,7 +80,7 @@ export async function build(outDir = defaultOutDir, env = process.env) {
     platform: "browser",
     logLevel: "silent",
   });
-  writeFileSync(join(outDir, "settings.html"), renderHtml(readFileSync(join(here, "settings.html"), "utf8"), env));
+  writeFileSync(join(outDir, "settings.html"), renderHtml(readFileSync(join(here, "settings.html"), "utf8"), env, { trackerKb: kb }));
 
   await bundle({
     entryPoints: [join(here, "preview", "main.js")],
