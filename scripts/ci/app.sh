@@ -3,6 +3,7 @@ set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
+bash -n scripts/deploy.sh
 (cd tracker && npm ci && npm run build)
 cd app
 npm ci
