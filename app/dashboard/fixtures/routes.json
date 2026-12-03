@@ -1,0 +1,37 @@
+[
+  {
+    "legacy": "/dashboard.html?canister=rrkah-fqaaa-aaaaa-aaaaq-cai&site=landing&range=7d&metric=views",
+    "path": "/sites/landing?range=7d&metric=views",
+    "route": { "name": "site", "site": "landing" }
+  },
+  {
+    "legacy": "/dashboard.html?site=my-site&range=12m&metric=bounce-rate",
+    "path": "/sites/my-site?range=12m&metric=bounce-rate",
+    "route": { "name": "site", "site": "my-site" }
+  },
+  {
+    "legacy": "/dashboard.html?site=landing&range=30d",
+    "path": "/sites/landing?range=30d",
+    "route": { "name": "site", "site": "landing" }
+  },
+  {
+    "legacy": "/dashboard.html?site=landing&metric=bogus",
+    "path": "/sites/landing",
+    "route": { "name": "site", "site": "landing" }
+  },
+  {
+    "legacy": "/dashboard.html?range=7d",
+    "path": "/sites",
+    "route": { "name": "sites" }
+  },
+  {
+    "legacy": "/dashboard.html?site=Bad_Site",
+    "path": "/sites",
+    "route": { "name": "sites" }
+  },
+  {
+    "legacy": "/settings.html?canister=rrkah-fqaaa-aaaaa-aaaaq-cai",
+    "path": "/settings",
+    "route": null
+  }
+]
