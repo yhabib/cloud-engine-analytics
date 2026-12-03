@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard mock: Cloud Engine Analytics</title>
+<!-- The mock loads Switzer from Fontshare. The product must self-host the font files. -->
+<link href="https://api.fontshare.com/v2/css?f[]=switzer@400,500,600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #fbfaf6;
+    --ink: #151412;
+    --ink-2: #57554f;
+    --ink-3: #706d65;
+    --rule: rgba(21, 20, 18, 0.12);
+    --sky-0: #e4e0d3;
+    --sky-1: #f3f1e8;
+    --chip: rgba(255, 255, 255, 0.6);
+    --chip-hover: rgba(255, 255, 255, 0.95);
+    --accent: #d23f27;
+    --live: #12995a;
+    --up: #0f7f4a;
+    --down: #bf3b22;
+    --menu: #ffffff;
+    --menu-shadow: 0 18px 40px -12px rgba(19, 19, 21, 0.28);
+    --pill: #0b0b0c;
+    --pill-ink: #ffffff;
+    --sans: "Switzer", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #100f0e;
+      --ink: #f2efe8;
+      --ink-2: #b3afa5;
+      --ink-3: #8f8b82;
+      --rule: rgba(242, 239, 232, 0.14);
+      --sky-0: #181714;
+      --sky-1: #282620;
+      --chip: rgba(255, 255, 255, 0.09);
+      --chip-hover: rgba(255, 255, 255, 0.17);
+      --accent: #f26a52;
+      --live: #4cc38a;
+      --up: #4cc38a;
+      --down: #f0806c;
+      --menu: #211f1b;
+      --menu-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.7);
+      --pill: #f2efe8;
+      --pill-ink: #100f0e;
+    }
+  }
+  :root { --icon-0: #d9d4c4; --icon-1: #f3f1e8; }
+  * { box-sizing: border-box; }
+  kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 6px; background: var(--rule); color: var(--ink-2); font: 500 12px var(--mono); }
+  .keysbtn { width: 36px; height: 36px; border-radius: 999px; background: var(--chip); font-weight: 500; color: var(--ink-2); transition: background .15s; }
+  .keysbtn:hover, .keysbtn[aria-expanded="true"] { background: var(--chip-hover); color: var(--ink); }
+  #help { right: 0; top: 60px; min-width: 290px; padding: 16px 18px; }
+  #help h3 { margin: 0 0 10px; font-size: 13px; font-weight: 500; color: var(--ink-3); }
+  #help dl { display: grid; grid-template-columns: 1fr auto; gap: 9px 20px; margin: 0; align-items: center; }
+  #help dd { margin: 0; display: flex; gap: 4px; justify-content: flex-end; }
+  html { background: var(--paper); }
+  body { margin: 0; font: 15px/1.45 var(--sans); color: var(--ink); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+  ::selection { background: var(--accent); color: #fff; }
+  .brand svg circle { fill: #d23f27; }
+  a { color: inherit; text-decoration: none; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; letter-spacing: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+  .num { font-variant-numeric: tabular-nums; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 32px; }
+
+  /* Sky: the header, the sentence and the chart. Its bottom edge is the horizon. */
+  .sky { background: linear-gradient(180deg, var(--sky-0) 0%, var(--sky-1) 100%); border-bottom: 1px solid var(--ink); }
+  .top { position: relative; display: flex; align-items: center; gap: 30px; height: 68px; }
+  .top .keysbtn { margin-right: -18px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 600; letter-spacing: -0.02em; }
+  .brand svg { display: block; }
+  .nav { display: flex; gap: 22px; font-weight: 500; color: var(--ink-2); }
+  .nav a { padding: 4px 0; }
+  .nav a:hover, .nav a[aria-current] { color: var(--ink); }
+  .spacer { flex: 1; }
+  .pill { height: 36px; padding: 0 17px; border-radius: 999px; background: var(--pill); color: var(--pill-ink); font-weight: 500; transition: transform .15s var(--ease); }
+  .pill:active { transform: scale(0.97); }
+
+  /* The sentence */
+  .say { padding: 54px 0 0; }
+  .say h1 { margin: 0; font-size: 56px; line-height: 1.12; font-weight: 500; letter-spacing: -0.035em; }
+  .tok { position: relative; display: inline-flex; align-items: baseline; gap: 0.22em; padding: 0 0.2em 0.02em; margin: 0 -0.06em; border-radius: 0.24em; background: var(--chip); font-weight: 500; transition: background .15s; }
+  .tok:hover, .tok[aria-expanded="true"] { background: var(--chip-hover); }
+  .tok svg { width: 0.34em; height: 0.34em; align-self: center; opacity: 0.55; }
+  .say .day { white-space: nowrap; }
+  .sub { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin-top: 20px; color: var(--ink-2); font-size: 15px; }
+  .sub .delta { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); font-weight: 500; }
+  .sub .delta svg { width: 14px; height: 14px; }
+  .sub .delta.up svg { color: var(--up); }
+  .sub .delta.down svg { color: var(--down); transform: scaleY(-1); }
+  .sub .dot { width: 3px; height: 3px; border-radius: 50%; background: var(--ink-3); }
+  .sub button { color: var(--ink-2); text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 4px; }
+  .sub button:hover { color: var(--ink); text-decoration-color: var(--ink); }
+  .sub button b { font-weight: 500; color: var(--ink); }
+
+  .menu { position: absolute; z-index: 10; min-width: 250px; padding: 6px; border-radius: 14px; background: var(--menu); box-shadow: var(--menu-shadow); font-size: 15px; letter-spacing: 0; line-height: 1.3; }
+  .menu[hidden] { display: none; }
+  .menu button { display: flex; width: 100%; align-items: center; gap: 16px; padding: 9px 12px; border-radius: 9px; text-align: left; }
+  .menu button:hover { background: var(--rule); }
+  .menu button span, .menu button kbd { margin-left: auto; }
+  .menu button span { color: var(--ink-3); }
+  .menu button span + kbd { margin-left: 0; }
+  .menu button[aria-checked="true"] { font-weight: 600; }
+
+  /* Chart */
+  .legend { display: flex; align-items: center; gap: 18px; margin-top: 46px; color: var(--ink-2); font-size: 13px; }
+  .legend i { display: inline-block; vertical-align: middle; margin-right: 7px; }
+  .legend .now i { width: 10px; height: 10px; border-radius: 2px; background: var(--ink); }
+  .legend .before i { width: 12px; height: 2px; border-radius: 2px; background: var(--ink); }
+  .legend .live { margin-left: auto; color: var(--ink); font-weight: 500; }
+  .legend .live i { width: 8px; height: 8px; border-radius: 50%; background: var(--live); animation: pulse 2.4s ease-out infinite; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(18,153,90,.5); } 100% { box-shadow: 0 0 0 9px rgba(18,153,90,0); } }
+  .chart { position: relative; height: 280px; margin-top: 14px; outline-offset: 6px; }
+  .chart .grid { position: absolute; left: 0; right: 0; border-top: 1px solid var(--rule); }
+  .chart .grid span { position: absolute; left: 0; top: 5px; font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+  .bars { position: absolute; inset: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: end; gap: 4px; padding-left: 44px; }
+  .bars div { min-height: 2px; border-radius: 4px 4px 0 0; background: var(--ink); transition: height .45s var(--ease), opacity .15s, background .1s; }
+  .chart.scrub .bars div { opacity: 0.22; }
+  .chart.scrub .bars div.on { opacity: 1; background: var(--accent); }
+  .bars div { position: relative; }
+  .bars div i { position: absolute; left: 0; right: 0; height: 2px; margin-bottom: -1px; background: var(--sky-1); transition: bottom .45s var(--ease); }
+  .bars div i.over { left: 15%; right: 15%; background: var(--ink); border-radius: 2px; }
+  .axis { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; padding: 10px 0 30px 44px; font-size: 12px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .axis span { white-space: nowrap; }
+  .axis span.end { text-align: right; direction: rtl; color: var(--ink); font-weight: 500; }
+  @media (prefers-reduced-motion: reduce) { .legend .live i { animation: none; } .bars div, .bars div i { transition: none; } }
+
+  /* Ground: the ledger. No boxes. The rule under a row is its bar. */
+  .ground { padding-top: 54px; }
+  .cols { display: grid; grid-template-columns: 7fr 5fr; gap: 64px; }
+  .strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 40px; margin-top: 72px; }
+  h2 { margin: 0; font-size: 24px; line-height: 1.2; font-weight: 500; letter-spacing: -0.025em; }
+  .strip h2 { font-size: 18px; letter-spacing: -0.02em; }
+  .lhead { display: flex; align-items: baseline; gap: 16px; padding-bottom: 14px; border-bottom: 1px solid var(--ink); }
+  .lhead .of { color: var(--ink-3); font-size: 13px; }
+  .tabs { display: flex; gap: 14px; margin-left: auto; font-size: 14px; }
+  .tabs button { color: var(--ink-3); padding-bottom: 2px; border-bottom: 1.5px solid transparent; }
+  .tabs button:hover { color: var(--ink); }
+  .tabs button[aria-selected="true"] { color: var(--ink); border-color: var(--ink); }
+  .rows { list-style: none; margin: 0; padding: 0; }
+  .rows[hidden] { display: none; }
+  .row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto 46px; align-items: baseline; column-gap: 14px; padding: 13px 0 12px; border-bottom: 1px solid var(--rule); }
+  .row::after { content: ""; position: absolute; left: 0; bottom: -1px; height: 2px; width: var(--w); background: var(--ink); border-radius: 0 2px 2px 0; transition: background .12s; }
+  .row:hover::after { background: var(--accent); }
+  .row .k { display: flex; align-items: center; gap: 10px; min-width: 0; font-weight: 500; }
+  .row .k span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row .k.path { font: 400 14px var(--mono); }
+  .row .v { text-align: right; font-weight: 500; }
+  .row .p { text-align: right; color: var(--ink-3); font-size: 13px; }
+  .strip .row { grid-template-columns: minmax(0, 1fr) auto; padding: 10px 0 9px; font-size: 14px; }
+  .strip .row .p { display: none; }
+  .fav { font-style: normal; flex: none; width: 20px; height: 20px; border-radius: 6px; display: grid; place-items: center; font-size: 11px; font-weight: 600; }
+  .fav svg { width: 12px; height: 12px; }
+  .fav.n { background: var(--rule); color: var(--ink-2); }
+  .fav.a { background: #d9ecff; color: #0f55c4; }
+  .fav.b { background: #e9e2ff; color: #5a32cf; }
+  .fav.c { background: #ffe0d6; color: #c13c22; }
+  .fav.d { background: #ddf5e3; color: #137a40; }
+  .cc { font-style: normal; flex: none; width: 24px; font: 500 12px var(--mono); color: var(--ink-3); }
+  .more { display: inline-block; margin-top: 16px; font-size: 14px; font-weight: 500; text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 4px; }
+  .more:hover { text-decoration-color: var(--ink); }
+  .cap { margin: 12px 0 0; color: var(--ink-3); font-size: 12.5px; }
+
+  .events { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 20px; margin-top: 72px; padding-top: 22px; border-top: 1px solid var(--ink); }
+  .events p { margin: 0; color: var(--ink-2); }
+  .events code { font: 14px var(--mono); color: var(--ink); padding: 2px 7px; border-radius: 6px; background: var(--rule); }
+  footer { display: flex; gap: 16px; margin-top: 64px; padding: 22px 0 48px; border-top: 1px solid var(--rule); color: var(--ink-2); font-size: 13px; }
+  .sample { position: fixed; right: 14px; bottom: 14px; font-size: 12px; color: var(--ink-2); background: var(--paper); border: 1px dashed var(--rule); border-radius: 8px; padding: 5px 9px; }
+
+  @media (max-width: 900px) {
+    .wrap { padding: 0 20px; }
+    .nav { display: none; }
+    .say { padding-top: 34px; }
+    .say h1 { font-size: 32px; line-height: 1.22; }
+    .say h1 br { display: none; }
+    .chart { height: 200px; }
+    .bars { gap: 2px; padding-left: 0; }
+    .axis { padding-left: 0; gap: 2px; }
+    .chart .grid span { background: var(--sky-1); padding-right: 4px; }
+    .cols { grid-template-columns: 1fr; gap: 56px; }
+    .strip { grid-template-columns: 1fr 1fr; gap: 44px 28px; margin-top: 56px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="sky">
+  <div class="wrap">
+    <div class="top">
+      <a class="brand" href="#">
+        <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true">
+          <defs><linearGradient id="bsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--icon-0)"/><stop offset="1" style="stop-color:var(--icon-1)"/></linearGradient></defs>
+          <rect width="32" height="32" rx="9" fill="url(#bsky)"/>
+          <path d="M6 26v-7.500a1.500 1.500 0 0 1 1.500-1.500h2A1.500 1.500 0 0 1 11 18.500V26Zm7.500 0V13.500A1.500 1.500 0 0 1 15 12h2a1.500 1.500 0 0 1 1.500 1.500V26Zm7.500 0v-9.500a1.500 1.500 0 0 1 1.500-1.500h2a1.500 1.500 0 0 1 1.500 1.500V26Z" fill="#151412"/>
+          <circle cx="23.500" cy="8" r="2.600" style="fill:var(--accent)"/>
+        </svg>
+        Analytics
+      </a>
+      <nav class="nav"><a href="#" aria-current="page">Dashboard</a><a href="#">Settings</a><a href="#">Docs</a></nav>
+      <span class="spacer"></span>
+      <button class="keysbtn" id="keysbtn" aria-label="Keyboard shortcuts" aria-expanded="false">?</button>
+      <button class="pill">Sign in</button>
+      <div class="menu" id="help" hidden>
+        <h3>Keyboard</h3>
+        <dl>
+          <dt>Change the site</dt><dd><kbd>S</kbd></dd>
+          <dt>Change the metric</dt><dd><kbd>M</kbd></dd>
+          <dt>7 days, 30 days, 12 months</dt><dd><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd></dd>
+          <dt>Read one day</dt><dd><kbd>←</kbd><kbd>→</kbd></dd>
+          <dt>Back to the total</dt><dd><kbd>Esc</kbd></dd>
+          <dt>Show this list</dt><dd><kbd>?</kbd></dd>
+        </dl>
+      </div>
+    </div>
+
+    <div class="say">
+      <h1>
+        <button class="tok" id="site" aria-haspopup="menu" aria-expanded="false">landing<svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3.500 5 6.500l3-3"/></svg></button>
+        had
+        <button class="tok" id="metric" aria-haspopup="menu" aria-expanded="false"><span class="num" id="num">1,225</span><span id="unit">visitors</span><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3.500 5 6.500l3-3"/></svg></button><br>
+        <span id="when-range">in the <button class="tok" id="range" aria-haspopup="menu" aria-expanded="false"><span id="rangelabel">last 30 days</span><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3.500 5 6.500l3-3"/></svg></button>.</span>
+        <span id="when-day" hidden>on <span class="day" id="daylabel"></span>.</span>
+      </h1>
+      <div class="menu" id="menu" role="menu" hidden></div>
+      <div class="sub" id="sub"></div>
+    </div>
+
+    <div class="legend">
+      <span class="now"><i></i><span id="legendnow">Last 30 days</span></span>
+      <span class="before"><i></i><span id="legendbefore">The 30 days before</span></span>
+      <span class="live"><i></i><span class="num">3</span> here now</span>
+    </div>
+    <div class="chart" id="chart" tabindex="0" role="img" aria-label="Visitors for each day. Use the arrow keys to read a day.">
+      <div class="grid" id="g1" style="top:0"><span></span></div>
+      <div class="grid" id="g2" style="top:50%"><span></span></div>
+      <div class="bars" id="bars"></div>
+    </div>
+  </div>
+</div>
+
+<div class="wrap">
+  <div class="axis" id="axis"></div>
+</div>
+
+<main class="wrap ground">
+  <div class="cols">
+    <section>
+      <div class="lhead"><h2>Pages</h2><span class="of">by visitors</span></div>
+      <ul class="rows" data-kind="path" data-rows='[["/",702],["/docs/",318],["/dashboard.html",141],["/docs/install",76],["/docs/privacy",58],["/settings.html",47],["/docs/csp",31]]'></ul>
+      <a class="more" href="#">All 23 pages</a>
+    </section>
+
+    <section data-tabbed>
+      <div class="lhead"><h2>Sources</h2>
+        <div class="tabs" role="tablist"><button role="tab" aria-selected="true">Referrers</button><button role="tab" aria-selected="false">Campaigns</button></div>
+      </div>
+      <ul class="rows" data-kind="source" data-rows='[["Direct",486,"n"],["x.com",397,"a"],["forum.dfinity.org",188,"b"],["github.com",131,"c"],["google.com",82,"d"]]'></ul>
+      <ul class="rows" hidden data-kind="plain" data-rows='[["twitter",312],["newsletter",97],["launch-thread",64]]'></ul>
+      <a class="more" href="#">All 14 sources</a>
+    </section>
+  </div>
+
+  <div class="strip">
+    <section>
+      <div class="lhead"><h2>Countries</h2></div>
+      <ul class="rows" data-kind="country" data-rows='[["Switzerland",334,"CH"],["United States",289,"US"],["Germany",201,"DE"],["United Kingdom",148,"GB"],["China",93,"CN"]]'></ul>
+      <p class="cap">Approximate, from the time zone.</p>
+    </section>
+    <section>
+      <div class="lhead"><h2>Browsers</h2></div>
+      <ul class="rows" data-kind="plain" data-rows='[["Chrome",688],["Safari",341],["Firefox",142],["Edge",79],["Other",34]]'></ul>
+    </section>
+    <section>
+      <div class="lhead"><h2>Systems</h2></div>
+      <ul class="rows" data-kind="plain" data-rows='[["macOS",512],["Windows",338],["iOS",247],["Android",131],["Linux",56]]'></ul>
+    </section>
+    <section>
+      <div class="lhead"><h2>Screens</h2></div>
+      <ul class="rows" data-kind="plain" data-rows='[["Desktop",871],["Mobile",378],["Tablet",35]]'></ul>
+    </section>
+  </div>
+
+  <section class="events">
+    <h2>Events</h2>
+    <p>No custom events in this period. Send the first one with <code>cea.track("signup")</code></p>
+  </section>
+
+  <footer><span>No cookies. The IP is never stored. The data lives on your engine.</span><span class="spacer"></span><a href="#">GitHub</a></footer>
+</main>
+
+<div class="sample">Design mock with sample data</div>
+
+<script>
+  // ---- Sample data -------------------------------------------------------
+  const D30 = [22,25,31,28,19,17,29,34,36,41,38,24,21,37,44,48,52,47,30,27,49,58,61,66,57,39,35,63,71,76];
+  const P30 = [20,22,26,27,18,15,24,30,31,35,36,22,18,31,38,43,45,44,27,23,41,50,55,57,52,35,30,54,62,60];
+  const D12 = [310,342,401,388,455,520,498,610,702,811,960,1225];
+  const P12 = [190,220,240,262,300,333,371,420,466,530,640,790];
+  const today = new Date(Date.UTC(2026, 11, 3));
+  const day = (back) => new Date(today.getTime() - back * 864e5);
+  const RANGES = {
+    "7d": { label: "last 7 days", legend: "Last 7 days", before: "The 7 days before", cur: D30.slice(-7), prev: D30.slice(-14, -7), dates: Array.from({ length: 7 }, (_, i) => day(6 - i)), unit: "day" },
+    "30d": { label: "last 30 days", legend: "Last 30 days", before: "The 30 days before", cur: D30, prev: P30, dates: Array.from({ length: 30 }, (_, i) => day(29 - i)), unit: "day" },
+    "12m": { label: "last 12 months", legend: "Last 12 months", before: "The 12 months before", cur: D12, prev: P12, dates: Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(2026, i, 1))), unit: "month" },
+  };
+  const k = (i, a, b) => a + ((i * 7) % 5) * b;
+  const METRICS = {
+    visitors: { unit: "visitors", one: "visitor", of: (v) => v, fmt: (v) => Math.round(v).toLocaleString("en"), sum: true },
+    views: { unit: "page views", one: "page view", of: (v, i) => Math.round(v * k(i, 2.8, 0.1)), fmt: (v) => Math.round(v).toLocaleString("en"), sum: true },
+    sessions: { unit: "sessions", one: "session", of: (v, i) => Math.round(v * k(i, 1.2, 0.03)), fmt: (v) => Math.round(v).toLocaleString("en"), sum: true },
+    depth: { unit: "views per session", one: "views per session", of: (v, i) => k(i, 2.8, 0.1) / k(i, 1.2, 0.03), fmt: (v) => v.toFixed(1), sum: false },
+  };
+  const state = { range: "30d", metric: "visitors" };
+  const $ = (id) => document.getElementById(id);
+  const series = (m, arr) => arr.map((v, i) => METRICS[m].of(v, i));
+  const total = (m, arr) => {
+    if (METRICS[m].sum) return series(m, arr).reduce((a, b) => a + b, 0);
+    return total("views", arr) / total("sessions", arr);
+  };
+  const niceMax = (max) => { const p = Math.pow(10, Math.floor(Math.log10(max || 1))); for (const s of [1, 2, 2.5, 5, 10]) if (s * p * 2 >= max) return s * p * 2; return 20 * p; };
+  const fmtLong = (d, unit) => unit === "month" ? d.toLocaleDateString("en", { month: "long", timeZone: "UTC" }) : d.toLocaleDateString("en", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" });
+
+  // ---- Chart and sentence ------------------------------------------------
+  function render() {
+    const R = RANGES[state.range], M = METRICS[state.metric];
+    const cur = series(state.metric, R.cur), prev = series(state.metric, R.prev), n = cur.length;
+    const max = niceMax(Math.max(...cur, ...prev));
+    const bars = $("bars");
+    if (bars.children.length !== n) bars.innerHTML = cur.map(() => "<div><i></i></div>").join("");
+    [...bars.children].forEach((b, i) => {
+      b.style.height = (cur[i] / max) * 100 + "%";
+      // The marker shows the same day in the period before.
+      const m = b.firstElementChild;
+      m.style.bottom = (prev[i] / cur[i]) * 100 + "%";
+      m.classList.toggle("over", prev[i] > cur[i]);
+    });
+    $("g1").firstElementChild.textContent = M.fmt(max);
+    $("g2").firstElementChild.textContent = M.fmt(max / 2);
+    $("axis").innerHTML = cur.map((_, i) => {
+      const dt = R.dates[i];
+      if (i === n - 1) return `<span class="end">${R.unit === "month" ? "This month" : "Today"}</span>`;
+      if (R.unit === "month") return `<span>${dt.toLocaleDateString("en", { month: "short", timeZone: "UTC" })}</span>`;
+      if (n <= 7) return `<span>${dt.toLocaleDateString("en", { weekday: "short", timeZone: "UTC" })}</span>`;
+      return i % 7 === 0 && i < n - 3 ? `<span>${dt.toLocaleDateString("en", { month: "short", day: "numeric", timeZone: "UTC" })}</span>` : "<span></span>";
+    }).join("");
+    $("legendnow").textContent = R.legend; $("legendbefore").textContent = R.before;
+    $("rangelabel").textContent = R.label;
+    $("chart").setAttribute("aria-label", `${M.unit} for each ${R.unit}. Use the arrow keys to read a ${R.unit}.`);
+    say();
+    const t = total(state.metric, R.cur), p = total(state.metric, R.prev), ch = (t - p) / p, up = ch >= 0;
+    const others = Object.keys(METRICS).filter((m) => m !== state.metric).map((m) => `<button data-metric="${m}"><b class="num">${METRICS[m].fmt(total(m, R.cur))}</b> ${METRICS[m].unit}</button>`).join('<i class="dot"></i>');
+    $("sub").innerHTML = `<span class="delta ${up ? "up" : "down"}"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.500 7 5l4 4.500"/></svg><span class="num">${Math.abs(Math.round(ch * 100))}% ${up ? "more" : "less"} than ${R.before.toLowerCase()}</span></span><i class="dot"></i>${others}`;
+    $("sub").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { state.metric = b.dataset.metric; render(); }));
+  }
+  function say(i) {
+    const R = RANGES[state.range], M = METRICS[state.metric];
+    const scrub = i != null, v = scrub ? series(state.metric, R.cur)[i] : total(state.metric, R.cur);
+    $("num").textContent = M.fmt(v);
+    $("unit").textContent = M.sum && Math.round(v) === 1 ? M.one : M.unit;
+    $("when-range").hidden = scrub; $("when-day").hidden = !scrub;
+    if (scrub) $("daylabel").textContent = R.unit === "month" ? "in " + fmtLong(R.dates[i], "month") : fmtLong(R.dates[i], "day");
+    if (scrub) $("when-day").firstChild.textContent = R.unit === "month" ? "" : "on ";
+  }
+  const chart = $("chart");
+  let at = null;
+  function scrub(i) {
+    at = i;
+    chart.classList.toggle("scrub", i != null);
+    [...$("bars").children].forEach((b, j) => b.classList.toggle("on", j === i));
+    say(i);
+  }
+  chart.addEventListener("pointermove", (e) => {
+    const r = $("bars").getBoundingClientRect(), pad = parseFloat(getComputedStyle($("bars")).paddingLeft), n = $("bars").children.length;
+    const i = Math.floor(((e.clientX - r.left - pad) / (r.width - pad)) * n);
+    scrub(i >= 0 && i < n ? i : null);
+  });
+  chart.addEventListener("pointerleave", () => scrub(null));
+  chart.addEventListener("blur", () => scrub(null));
+  chart.addEventListener("keydown", (e) => {
+    const n = $("bars").children.length;
+    if (e.key === "ArrowLeft") scrub(Math.max(0, (at ?? n) - 1));
+    else if (e.key === "ArrowRight") scrub(Math.min(n - 1, (at ?? -1) + 1));
+    else if (e.key === "Escape") scrub(null);
+    else return;
+    e.preventDefault();
+  });
+
+  // ---- Menus on the words of the sentence --------------------------------
+  const menu = $("menu");
+  let openFor = null;
+  function closeMenu() { if (openFor) openFor.setAttribute("aria-expanded", "false"); openFor = null; menu.hidden = true; }
+  function openMenu(btn, items, pick) {
+    if (openFor === btn) return closeMenu();
+    closeMenu(); openFor = btn; btn.setAttribute("aria-expanded", "true");
+    menu.innerHTML = items.map((it) => `<button role="menuitemradio" aria-checked="${it.on}" data-v="${it.v}">${it.label}${it.note ? `<span class="num">${it.note}</span>` : ""}${it.key ? `<kbd>${it.key}</kbd>` : ""}</button>`).join("");
+    menu.hidden = false;
+    const b = btn.getBoundingClientRect(), host = menu.offsetParent.getBoundingClientRect();
+    menu.style.left = b.left - host.left + "px"; menu.style.top = b.bottom - host.top + 8 + "px";
+    menu.querySelectorAll("button").forEach((x) => x.addEventListener("click", () => { pick(x.dataset.v); closeMenu(); btn.focus(); render(); }));
+    (menu.querySelector('[aria-checked="true"]') || menu.querySelector("button")).focus();
+  }
+  document.querySelector(".say").style.position = "relative";
+  $("metric").addEventListener("click", (e) => { e.stopPropagation(); openMenu($("metric"), Object.keys(METRICS).map((m) => ({ v: m, label: METRICS[m].unit[0].toUpperCase() + METRICS[m].unit.slice(1), note: METRICS[m].fmt(total(m, RANGES[state.range].cur)), on: m === state.metric })), (v) => (state.metric = v)); });
+  $("range").addEventListener("click", (e) => { e.stopPropagation(); openMenu($("range"), Object.keys(RANGES).map((r, i) => ({ v: r, label: RANGES[r].legend, key: i + 1, on: r === state.range })), (v) => (state.range = v)); });
+  $("site").addEventListener("click", (e) => { e.stopPropagation(); openMenu($("site"), [{ v: "landing", label: "landing", note: "aupzl…cai.icp.net", on: true }, { v: "docs", label: "docs", note: "private", on: false }], () => {}); });
+  addEventListener("click", closeMenu);
+  menu.addEventListener("keydown", (e) => {
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    const items = [...menu.querySelectorAll("button")], i = items.indexOf(document.activeElement);
+    items[(i + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length].focus();
+    e.preventDefault(); e.stopPropagation();
+  });
+
+  // ---- Shortcuts ---------------------------------------------------------
+  const help = $("help"), keysbtn = $("keysbtn");
+  function toggleHelp(show) { help.hidden = show === undefined ? !help.hidden : !show; keysbtn.setAttribute("aria-expanded", String(!help.hidden)); }
+  keysbtn.addEventListener("click", (e) => { e.stopPropagation(); toggleHelp(); });
+  addEventListener("click", () => toggleHelp(false));
+  addEventListener("keydown", (e) => {
+    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+    const key = e.key.toLowerCase();
+    if (key === "escape") { closeMenu(); toggleHelp(false); scrub(null); return; }
+    if (openFor) return;
+    const n = $("bars").children.length;
+    if (key === "s") $("site").click();
+    else if (key === "m") $("metric").click();
+    else if (key === "1" || key === "2" || key === "3") { state.range = ["7d", "30d", "12m"][+key - 1]; scrub(null); render(); }
+    else if (key === "arrowleft") scrub(Math.max(0, (at ?? n) - 1));
+    else if (key === "arrowright") scrub(Math.min(n - 1, (at ?? -1) + 1));
+    else if (key === "?") toggleHelp();
+    else return;
+    e.preventDefault();
+  });
+
+  // ---- Ledger: the rule under a row is its bar ---------------------------
+  const ARROW = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"><path d="M2.500 6h7M6.500 3l3 3-3 3"/></svg>';
+  document.querySelectorAll(".rows").forEach((ul) => {
+    const rows = JSON.parse(ul.dataset.rows), max = Math.max(...rows.map((r) => r[1])), kind = ul.dataset.kind, all = 1225;
+    ul.innerHTML = rows.map(([name, v, x]) => {
+      let lead = "";
+      if (kind === "source") lead = `<i class="fav ${x}">${x === "n" ? ARROW : name[0].toUpperCase()}</i>`;
+      if (kind === "country") lead = `<i class="cc">${x}</i>`;
+      return `<li class="row" style="--w:${Math.max(1, (v / max) * 100)}%"><span class="k${kind === "path" ? " path" : ""}">${lead}<span>${name}</span></span><span class="v num">${v.toLocaleString("en")}</span><span class="p num">${Math.round((v / all) * 100)}%</span></li>`;
+    }).join("");
+  });
+  document.querySelectorAll("[data-tabbed]").forEach((sec) => {
+    const tabs = [...sec.querySelectorAll(".tabs button")], lists = [...sec.querySelectorAll(".rows")];
+    tabs.forEach((t, i) => t.addEventListener("click", () => { tabs.forEach((x) => x.setAttribute("aria-selected", x === t)); lists.forEach((l, j) => (l.hidden = j !== i)); }));
+  });
+
+  render();
+  // Mock only: #scrub=27 shows the hover state of bar 27.
+  if (/keys/.test(location.hash)) toggleHelp(true);
+  const pre = /scrub=(\d+)/.exec(location.hash);
+  if (pre) scrub(+pre[1]);
+</script>
+</body>
+</html>
