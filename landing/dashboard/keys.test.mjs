@@ -1,0 +1,94 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { shortcutOf, mountHelp } from "./keys.js";
+
+const ev = (key, extra = {}) => ({ key, target: { tagName: "BODY" }, ...extra });
+
+test("every shortcut", () => {
+  const want = { s: "site", m: "metric", 1: "7d", 2: "30d", 3: "12m", ArrowLeft: "prev", ArrowRight: "next", Escape: "escape", "?": "help" };
+  for (const [key, name] of Object.entries(want)) assert.equal(shortcutOf(ev(key)), name, key);
+});
+
+test("upper and lower case S and M", () => {
+  assert.equal(shortcutOf(ev("S")), "site");
+  assert.equal(shortcutOf(ev("s")), "site");
+  assert.equal(shortcutOf(ev("M")), "metric");
+  assert.equal(shortcutOf(ev("m")), "metric");
+});
+
+test("? works with shift", () => {
+  assert.equal(shortcutOf(ev("?", { shiftKey: true })), "help");
+});
+
+test("other keys give null", () => {
+  for (const k of ["a", "4", "0", "Enter", "ArrowUp", " "]) assert.equal(shortcutOf(ev(k)), null);
+});
+
+test("null with each modifier", () => {
+  for (const mod of ["metaKey", "ctrlKey", "altKey"]) assert.equal(shortcutOf(ev("s", { [mod]: true })), null, mod);
+});
+
+test("null in text fields and contenteditable", () => {
+  for (const tagName of ["INPUT", "TEXTAREA", "SELECT", "input"]) assert.equal(shortcutOf(ev("s", { target: { tagName } })), null, tagName);
+  assert.equal(shortcutOf(ev("s", { target: { tagName: "DIV", isContentEditable: true } })), null);
+  assert.equal(shortcutOf(ev("s", { target: { tagName: "DIV", getAttribute: () => "true" } })), null);
+  assert.equal(shortcutOf(ev("s", { target: { tagName: "DIV", getAttribute: () => null } })), "site");
+});
+
+test("null when defaultPrevented", () => {
+  assert.equal(shortcutOf(ev("s", { defaultPrevented: true })), null);
+});
+
+function fakes() {
+  const mk = () => ({ attrs: {}, listeners: {}, classes: new Set(),
+    setAttribute(k, v) { this.attrs[k] = String(v); },
+    addEventListener(t, f) { this.listeners[t] = f; },
+    contains(n) { return n === this; },
+    classList: null });
+  const button = mk(), panel = mk(), doc = mk();
+  for (const o of [button, panel]) o.classList = { add: (c) => o.classes.add(c) };
+  button.ownerDocument = doc;
+  return { button, panel, doc };
+}
+
+test("mountHelp lists the shortcuts with kbd", () => {
+  const { button, panel } = fakes();
+  mountHelp(button, panel);
+  const text = panel.innerHTML.replace(/<[^>]+>/g, "|");
+  for (const label of ["Change the site", "Change the metric", "7 days, 30 days, 12 months", "Read one day", "Back to the total", "Show this list"]) {
+    assert.ok(panel.innerHTML.includes(`<dt>${label}</dt>`), label);
+  }
+  const keys = [...panel.innerHTML.matchAll(/<kbd[^>]*>(.*?)<\/kbd>/g)].map((m) => m[1]);
+  assert.deepEqual(keys, ["S", "M", "1", "2", "3", "←", "→", "Esc", "?"]);
+  assert.ok(text.length > 0);
+});
+
+test("help button toggles the panel and aria-expanded", () => {
+  const { button, panel } = fakes();
+  const help = mountHelp(button, panel);
+  assert.equal(help.isOpen(), false);
+  assert.equal(button.attrs["aria-expanded"], "false");
+  button.listeners.click();
+  assert.equal(help.isOpen(), true);
+  assert.equal(panel.hidden, false);
+  assert.equal(button.attrs["aria-expanded"], "true");
+  help.toggle();
+  assert.equal(help.isOpen(), false);
+  help.toggle(true);
+  help.toggle(true);
+  assert.equal(help.isOpen(), true);
+  help.toggle(false);
+  assert.equal(button.attrs["aria-expanded"], "false");
+});
+
+test("a click outside closes, a click inside does not", () => {
+  const { button, panel, doc } = fakes();
+  const help = mountHelp(button, panel);
+  help.toggle(true);
+  doc.listeners.click({ target: panel });
+  assert.equal(help.isOpen(), true);
+  doc.listeners.click({ target: button });
+  assert.equal(help.isOpen(), true);
+  doc.listeners.click({ target: {} });
+  assert.equal(help.isOpen(), false);
+});
