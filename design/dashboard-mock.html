@@ -25,21 +25,29 @@
     --menu-shadow: 0 18px 40px -12px rgba(19, 19, 21, 0.28);
     --pill: #0b0b0c;
     --pill-ink: #ffffff;
+    --bar: #151412;
+    --horizon: #151412;
+    --head: #151412;
+    --chip-edge: transparent;
     --sans: "Switzer", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
     --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     --ease: cubic-bezier(0.16, 1, 0.3, 1);
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --paper: #100f0e;
+      --paper: #151412;
       --ink: #f2efe8;
       --ink-2: #b3afa5;
       --ink-3: #8f8b82;
       --rule: rgba(242, 239, 232, 0.14);
-      --sky-0: #181714;
-      --sky-1: #282620;
-      --chip: rgba(255, 255, 255, 0.09);
-      --chip-hover: rgba(255, 255, 255, 0.17);
+      --sky-0: #1f1d19;
+      --sky-1: #151412;
+      --chip: rgba(255, 255, 255, 0.045);
+      --chip-hover: rgba(255, 255, 255, 0.11);
+      --chip-edge: rgba(242, 239, 232, 0.13);
+      --bar: #bdb8ac;
+      --horizon: rgba(242, 239, 232, 0.42);
+      --head: rgba(242, 239, 232, 0.34);
       --accent: #f26a52;
       --live: #4cc38a;
       --up: #4cc38a;
@@ -47,7 +55,7 @@
       --menu: #211f1b;
       --menu-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.7);
       --pill: #f2efe8;
-      --pill-ink: #100f0e;
+      --pill-ink: #151412;
     }
   }
   :root { --icon-0: #d9d4c4; --icon-1: #f3f1e8; }
@@ -70,7 +78,7 @@
   .wrap { max-width: 1120px; margin: 0 auto; padding: 0 32px; }
 
   /* Sky: the header, the sentence and the chart. Its bottom edge is the horizon. */
-  .sky { background: linear-gradient(180deg, var(--sky-0) 0%, var(--sky-1) 100%); border-bottom: 1px solid var(--ink); }
+  .sky { background: linear-gradient(180deg, var(--sky-0) 0%, var(--sky-1) 100%); border-bottom: 1px solid var(--horizon); }
   .top { position: relative; display: flex; align-items: center; gap: 30px; height: 68px; }
   .top .keysbtn { margin-right: -18px; }
   .brand { display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 600; letter-spacing: -0.02em; }
@@ -85,19 +93,18 @@
   /* The sentence */
   .say { padding: 54px 0 0; }
   .say h1 { margin: 0; font-size: 56px; line-height: 1.12; font-weight: 500; letter-spacing: -0.035em; }
-  .tok { position: relative; display: inline-flex; align-items: baseline; gap: 0.22em; padding: 0 0.2em 0.02em; margin: 0 -0.06em; border-radius: 0.24em; background: var(--chip); font-weight: 500; transition: background .15s; }
+  .tok { position: relative; display: inline-flex; align-items: baseline; gap: 0.22em; padding: 0 0.2em 0.02em; margin: 0 -0.06em; border-radius: 0.24em; background: var(--chip); box-shadow: inset 0 0 0 1px var(--chip-edge); font-weight: 500; transition: background .15s; }
   .tok:hover, .tok[aria-expanded="true"] { background: var(--chip-hover); }
   .tok svg { width: 0.34em; height: 0.34em; align-self: center; opacity: 0.55; }
   .say .day { white-space: nowrap; }
-  .sub { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin-top: 20px; color: var(--ink-2); font-size: 15px; }
-  .sub .delta { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); font-weight: 500; }
-  .sub .delta svg { width: 14px; height: 14px; }
-  .sub .delta.up svg { color: var(--up); }
-  .sub .delta.down svg { color: var(--down); transform: scaleY(-1); }
-  .sub .dot { width: 3px; height: 3px; border-radius: 50%; background: var(--ink-3); }
-  .sub button { color: var(--ink-2); text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 4px; }
-  .sub button:hover { color: var(--ink); text-decoration-color: var(--ink); }
-  .sub button b { font-weight: 500; color: var(--ink); }
+  /* The four metrics. The columns match the four lists below. */
+  .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 40px; margin-top: 40px; }
+  .metrics button { position: relative; display: block; padding: 14px 0 0; text-align: left; border-top: 1px solid var(--rule); color: var(--ink-2); }
+  .metrics button::before { content: ""; position: absolute; left: 0; top: -1px; width: 100%; height: 2px; background: var(--bar); transform: scaleX(0); transform-origin: left; transition: transform .3s var(--ease); }
+  .metrics button[aria-pressed="true"]::before { transform: scaleX(1); }
+  .metrics .l { display: block; font-size: 13px; font-weight: 500; }
+  .metrics b { display: block; margin-top: 3px; font-size: 30px; line-height: 1.15; font-weight: 500; letter-spacing: -0.03em; color: var(--ink-2); transition: color .15s; }
+  .metrics button:hover, .metrics button[aria-pressed="true"], .metrics button:hover b, .metrics button[aria-pressed="true"] b { color: var(--ink); }
 
   .menu { position: absolute; z-index: 10; min-width: 250px; padding: 6px; border-radius: 14px; background: var(--menu); box-shadow: var(--menu-shadow); font-size: 15px; letter-spacing: 0; line-height: 1.3; }
   .menu[hidden] { display: none; }
@@ -109,27 +116,18 @@
   .menu button[aria-checked="true"] { font-weight: 600; }
 
   /* Chart */
-  .legend { display: flex; align-items: center; gap: 18px; margin-top: 46px; color: var(--ink-2); font-size: 13px; }
-  .legend i { display: inline-block; vertical-align: middle; margin-right: 7px; }
-  .legend .now i { width: 10px; height: 10px; border-radius: 2px; background: var(--ink); }
-  .legend .before i { width: 12px; height: 2px; border-radius: 2px; background: var(--ink); }
-  .legend .live { margin-left: auto; color: var(--ink); font-weight: 500; }
-  .legend .live i { width: 8px; height: 8px; border-radius: 50%; background: var(--live); animation: pulse 2.4s ease-out infinite; }
-  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(18,153,90,.5); } 100% { box-shadow: 0 0 0 9px rgba(18,153,90,0); } }
-  .chart { position: relative; height: 280px; margin-top: 14px; outline-offset: 6px; }
+  .chart { position: relative; height: 260px; margin-top: 44px; outline-offset: 6px; }
   .chart .grid { position: absolute; left: 0; right: 0; border-top: 1px solid var(--rule); }
   .chart .grid span { position: absolute; left: 0; top: 5px; font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
   .bars { position: absolute; inset: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: end; gap: 4px; padding-left: 44px; }
-  .bars div { min-height: 2px; border-radius: 4px 4px 0 0; background: var(--ink); transition: height .45s var(--ease), opacity .15s, background .1s; }
+  .bars div { min-height: 2px; border-radius: 4px 4px 0 0; background: var(--bar); transition: height .45s var(--ease), opacity .15s, background .1s; }
   .chart.scrub .bars div { opacity: 0.22; }
   .chart.scrub .bars div.on { opacity: 1; background: var(--accent); }
-  .bars div { position: relative; }
-  .bars div i { position: absolute; left: 0; right: 0; height: 2px; margin-bottom: -1px; background: var(--sky-1); transition: bottom .45s var(--ease); }
-  .bars div i.over { left: 15%; right: 15%; background: var(--ink); border-radius: 2px; }
+  .bars div.zero { min-height: 0; }
   .axis { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; padding: 10px 0 30px 44px; font-size: 12px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
   .axis span { white-space: nowrap; }
   .axis span.end { text-align: right; direction: rtl; color: var(--ink); font-weight: 500; }
-  @media (prefers-reduced-motion: reduce) { .legend .live i { animation: none; } .bars div, .bars div i { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .bars div, .metrics button::before { transition: none; } }
 
   /* Ground: the ledger. No boxes. The rule under a row is its bar. */
   .ground { padding-top: 54px; }
@@ -137,7 +135,7 @@
   .strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 40px; margin-top: 72px; }
   h2 { margin: 0; font-size: 24px; line-height: 1.2; font-weight: 500; letter-spacing: -0.025em; }
   .strip h2 { font-size: 18px; letter-spacing: -0.02em; }
-  .lhead { display: flex; align-items: baseline; gap: 16px; padding-bottom: 14px; border-bottom: 1px solid var(--ink); }
+  .lhead { display: flex; align-items: baseline; gap: 16px; padding-bottom: 14px; border-bottom: 1px solid var(--head); }
   .lhead .of { color: var(--ink-3); font-size: 13px; }
   .tabs { display: flex; gap: 14px; margin-left: auto; font-size: 14px; }
   .tabs button { color: var(--ink-3); padding-bottom: 2px; border-bottom: 1.5px solid transparent; }
@@ -146,7 +144,7 @@
   .rows { list-style: none; margin: 0; padding: 0; }
   .rows[hidden] { display: none; }
   .row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto 46px; align-items: baseline; column-gap: 14px; padding: 13px 0 12px; border-bottom: 1px solid var(--rule); }
-  .row::after { content: ""; position: absolute; left: 0; bottom: -1px; height: 2px; width: var(--w); background: var(--ink); border-radius: 0 2px 2px 0; transition: background .12s; }
+  .row::after { content: ""; position: absolute; left: 0; bottom: -1px; height: 2px; width: var(--w); background: var(--bar); border-radius: 0 2px 2px 0; transition: background .12s; }
   .row:hover::after { background: var(--accent); }
   .row .k { display: flex; align-items: center; gap: 10px; min-width: 0; font-weight: 500; }
   .row .k span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -162,12 +160,18 @@
   .fav.b { background: #e9e2ff; color: #5a32cf; }
   .fav.c { background: #ffe0d6; color: #c13c22; }
   .fav.d { background: #ddf5e3; color: #137a40; }
+  @media (prefers-color-scheme: dark) {
+    .fav.a { background: rgba(110, 168, 255, 0.16); color: #9cc2ff; }
+    .fav.b { background: rgba(160, 132, 255, 0.18); color: #bcaaff; }
+    .fav.c { background: rgba(242, 106, 82, 0.18); color: #f59a88; }
+    .fav.d { background: rgba(76, 195, 138, 0.16); color: #7fd6aa; }
+  }
   .cc { font-style: normal; flex: none; width: 24px; font: 500 12px var(--mono); color: var(--ink-3); }
   .more { display: inline-block; margin-top: 16px; font-size: 14px; font-weight: 500; text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 4px; }
   .more:hover { text-decoration-color: var(--ink); }
   .cap { margin: 12px 0 0; color: var(--ink-3); font-size: 12.5px; }
 
-  .events { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 20px; margin-top: 72px; padding-top: 22px; border-top: 1px solid var(--ink); }
+  .events { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 20px; margin-top: 72px; padding-top: 22px; border-top: 1px solid var(--head); }
   .events p { margin: 0; color: var(--ink-2); }
   .events code { font: 14px var(--mono); color: var(--ink); padding: 2px 7px; border-radius: 6px; background: var(--rule); }
   footer { display: flex; gap: 16px; margin-top: 64px; padding: 22px 0 48px; border-top: 1px solid var(--rule); color: var(--ink-2); font-size: 13px; }
@@ -180,6 +184,8 @@
     .say h1 { font-size: 32px; line-height: 1.22; }
     .say h1 br { display: none; }
     .chart { height: 200px; }
+    .metrics { grid-template-columns: 1fr 1fr; gap: 22px 28px; margin-top: 28px; }
+    .metrics b { font-size: 24px; }
     .bars { gap: 2px; padding-left: 0; }
     .axis { padding-left: 0; gap: 2px; }
     .chart .grid span { background: var(--sky-1); padding-right: 4px; }
@@ -228,14 +234,9 @@
         <span id="when-day" hidden>on <span class="day" id="daylabel"></span>.</span>
       </h1>
       <div class="menu" id="menu" role="menu" hidden></div>
-      <div class="sub" id="sub"></div>
+      <div class="metrics" id="metrics" role="group" aria-label="Metrics"></div>
     </div>
 
-    <div class="legend">
-      <span class="now"><i></i><span id="legendnow">Last 30 days</span></span>
-      <span class="before"><i></i><span id="legendbefore">The 30 days before</span></span>
-      <span class="live"><i></i><span class="num">3</span> here now</span>
-    </div>
     <div class="chart" id="chart" tabindex="0" role="img" aria-label="Visitors for each day. Use the arrow keys to read a day.">
       <div class="grid" id="g1" style="top:0"><span></span></div>
       <div class="grid" id="g2" style="top:50%"><span></span></div>
@@ -298,7 +299,8 @@
 
 <script>
   // ---- Sample data -------------------------------------------------------
-  const D30 = [22,25,31,28,19,17,29,34,36,41,38,24,21,37,44,48,52,47,30,27,49,58,61,66,57,39,35,63,71,76];
+  const SPARSE = /sparse/.test(location.hash);
+  const D30 = SPARSE ? Array(29).fill(0).concat([9]) : [22,25,31,28,19,17,29,34,36,41,38,24,21,37,44,48,52,47,30,27,49,58,61,66,57,39,35,63,71,76];
   const P30 = [20,22,26,27,18,15,24,30,31,35,36,22,18,31,38,43,45,44,27,23,41,50,55,57,52,35,30,54,62,60];
   const D12 = [310,342,401,388,455,520,498,610,702,811,960,1225];
   const P12 = [190,220,240,262,300,333,371,420,466,530,640,790];
@@ -314,32 +316,31 @@
     visitors: { unit: "visitors", one: "visitor", of: (v) => v, fmt: (v) => Math.round(v).toLocaleString("en"), sum: true },
     views: { unit: "page views", one: "page view", of: (v, i) => Math.round(v * k(i, 2.8, 0.1)), fmt: (v) => Math.round(v).toLocaleString("en"), sum: true },
     sessions: { unit: "sessions", one: "session", of: (v, i) => Math.round(v * k(i, 1.2, 0.03)), fmt: (v) => Math.round(v).toLocaleString("en"), sum: true },
-    depth: { unit: "views per session", one: "views per session", of: (v, i) => k(i, 2.8, 0.1) / k(i, 1.2, 0.03), fmt: (v) => v.toFixed(1), sum: false },
+    depth: { unit: "views per session", one: "views per session", of: (v, i) => v ? k(i, 2.8, 0.1) / k(i, 1.2, 0.03) : 0, fmt: (v) => v.toFixed(1), sum: false },
   };
   const state = { range: "30d", metric: "visitors" };
   const $ = (id) => document.getElementById(id);
   const series = (m, arr) => arr.map((v, i) => METRICS[m].of(v, i));
   const total = (m, arr) => {
     if (METRICS[m].sum) return series(m, arr).reduce((a, b) => a + b, 0);
-    return total("views", arr) / total("sessions", arr);
+    return total("views", arr) / (total("sessions", arr) || 1);
   };
-  const niceMax = (max) => { const p = Math.pow(10, Math.floor(Math.log10(max || 1))); for (const s of [1, 2, 2.5, 5, 10]) if (s * p * 2 >= max) return s * p * 2; return 20 * p; };
+  // The top grid line is the first step at or above the maximum. For a count, the half must be a whole number.
+  const niceMax = (max, whole) => {
+    const p = Math.pow(10, Math.floor(Math.log10(max || 1)));
+    for (const q of [p, p * 10]) for (const st of [1, 1.2, 1.6, 2, 2.4, 3, 4, 5, 6, 8]) { const v = +(st * q).toPrecision(3); if (v >= max && (!whole || Number.isInteger(v / 2))) return v; }
+    return max;
+  };
   const fmtLong = (d, unit) => unit === "month" ? d.toLocaleDateString("en", { month: "long", timeZone: "UTC" }) : d.toLocaleDateString("en", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" });
 
   // ---- Chart and sentence ------------------------------------------------
   function render() {
     const R = RANGES[state.range], M = METRICS[state.metric];
-    const cur = series(state.metric, R.cur), prev = series(state.metric, R.prev), n = cur.length;
-    const max = niceMax(Math.max(...cur, ...prev));
+    const cur = series(state.metric, R.cur), n = cur.length;
+    const max = niceMax(Math.max(...cur, 1), M.sum);
     const bars = $("bars");
-    if (bars.children.length !== n) bars.innerHTML = cur.map(() => "<div><i></i></div>").join("");
-    [...bars.children].forEach((b, i) => {
-      b.style.height = (cur[i] / max) * 100 + "%";
-      // The marker shows the same day in the period before.
-      const m = b.firstElementChild;
-      m.style.bottom = (prev[i] / cur[i]) * 100 + "%";
-      m.classList.toggle("over", prev[i] > cur[i]);
-    });
+    if (bars.children.length !== n) bars.innerHTML = cur.map(() => "<div></div>").join("");
+    [...bars.children].forEach((b, i) => { b.style.height = (cur[i] / max) * 100 + "%"; b.classList.toggle("zero", !cur[i]); });
     $("g1").firstElementChild.textContent = M.fmt(max);
     $("g2").firstElementChild.textContent = M.fmt(max / 2);
     $("axis").innerHTML = cur.map((_, i) => {
@@ -349,14 +350,11 @@
       if (n <= 7) return `<span>${dt.toLocaleDateString("en", { weekday: "short", timeZone: "UTC" })}</span>`;
       return i % 7 === 0 && i < n - 3 ? `<span>${dt.toLocaleDateString("en", { month: "short", day: "numeric", timeZone: "UTC" })}</span>` : "<span></span>";
     }).join("");
-    $("legendnow").textContent = R.legend; $("legendbefore").textContent = R.before;
     $("rangelabel").textContent = R.label;
     $("chart").setAttribute("aria-label", `${M.unit} for each ${R.unit}. Use the arrow keys to read a ${R.unit}.`);
+    $("metrics").innerHTML = Object.keys(METRICS).map((m) => `<button data-metric="${m}" aria-pressed="${m === state.metric}"><span class="l">${METRICS[m].unit[0].toUpperCase() + METRICS[m].unit.slice(1)}</span><b class="num"></b></button>`).join("");
+    $("metrics").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { state.metric = b.dataset.metric; render(); }));
     say();
-    const t = total(state.metric, R.cur), p = total(state.metric, R.prev), ch = (t - p) / p, up = ch >= 0;
-    const others = Object.keys(METRICS).filter((m) => m !== state.metric).map((m) => `<button data-metric="${m}"><b class="num">${METRICS[m].fmt(total(m, R.cur))}</b> ${METRICS[m].unit}</button>`).join('<i class="dot"></i>');
-    $("sub").innerHTML = `<span class="delta ${up ? "up" : "down"}"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.500 7 5l4 4.500"/></svg><span class="num">${Math.abs(Math.round(ch * 100))}% ${up ? "more" : "less"} than ${R.before.toLowerCase()}</span></span><i class="dot"></i>${others}`;
-    $("sub").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { state.metric = b.dataset.metric; render(); }));
   }
   function say(i) {
     const R = RANGES[state.range], M = METRICS[state.metric];
@@ -366,6 +364,8 @@
     $("when-range").hidden = scrub; $("when-day").hidden = !scrub;
     if (scrub) $("daylabel").textContent = R.unit === "month" ? "in " + fmtLong(R.dates[i], "month") : fmtLong(R.dates[i], "day");
     if (scrub) $("when-day").firstChild.textContent = R.unit === "month" ? "" : "on ";
+    // The metric row reads the same day as the sentence.
+    $("metrics").querySelectorAll("button").forEach((b) => { const m = b.dataset.metric; b.querySelector("b").textContent = METRICS[m].fmt(scrub ? series(m, R.cur)[i] : total(m, R.cur)); });
   }
   const chart = $("chart");
   let at = null;
@@ -441,7 +441,7 @@
   // ---- Ledger: the rule under a row is its bar ---------------------------
   const ARROW = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"><path d="M2.500 6h7M6.500 3l3 3-3 3"/></svg>';
   document.querySelectorAll(".rows").forEach((ul) => {
-    const rows = JSON.parse(ul.dataset.rows), max = Math.max(...rows.map((r) => r[1])), kind = ul.dataset.kind, all = 1225;
+    const rows = JSON.parse(ul.dataset.rows), max = Math.max(...rows.map((r) => r[1])), kind = ul.dataset.kind, all = rows.reduce((a, r) => a + r[1], 0);
     ul.innerHTML = rows.map(([name, v, x]) => {
       let lead = "";
       if (kind === "source") lead = `<i class="fav ${x}">${x === "n" ? ARROW : name[0].toUpperCase()}</i>`;
