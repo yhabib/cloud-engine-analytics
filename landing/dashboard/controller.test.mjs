@@ -418,6 +418,16 @@ test("selectMetric writes the address, renders once and does not reload", async 
   assert.equal(q.get("range"), "7d");
 });
 
+test("the bounce rate is a metric of the address and of selectMetric", async () => {
+  const t = setup({ search: `${base}&metric=bounce-rate` });
+  await t.c.start();
+  assert.equal(t.last().metric, "bounce-rate");
+  t.c.selectMetric("visitors");
+  t.c.selectMetric("bounce-rate");
+  assert.equal(t.last().metric, "bounce-rate");
+  assert.equal(new URLSearchParams(t.urls.at(-1)).get("metric"), "bounce-rate");
+});
+
 test("selectMetric ignores an unknown id", async () => {
   const t = setup();
   await t.c.start();
