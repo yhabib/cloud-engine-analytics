@@ -50,7 +50,9 @@ test("install snippets", () => {
 });
 
 test("links to the public dashboard", () => {
-  assert.ok(html.includes('<a class="button button--primary" href="/dashboard/?site=landing">'));
+  assert.ok(html.includes('<a class="button button--primary" href="/dashboard.html?canister=%ANALYTICS_ID%&site=landing">'));
+  assert.ok(!html.includes('href="/dashboard/'));
+  assert.ok(!html.includes('href="/docs/"'));
 });
 
 test("index.html uses button, card and tabs and no style element", () => {
@@ -76,6 +78,7 @@ test("build fills the canister URLs", async () => {
     assert.ok(built.includes('data-canister-url="https://aaaaa-aa.icp.net"'));
     assert.ok(built.includes("https://bbbbb-bb.icp.net/tracker.js"));
     assert.ok(!built.includes("%"));
+    assert.ok(built.includes('href="/dashboard.html?canister=aaaaa-aa&site=landing"'));
   } finally {
     rmSync(out, { recursive: true, force: true });
   }
@@ -145,8 +148,8 @@ test("build works while landing/ui does not exist", async () => {
 });
 
 test("links to the docs page from the hero and the install section", () => {
-  assert.ok(html.includes('<a class="button button--secondary" href="/docs/">Read the docs</a>'));
+  assert.ok(html.includes('<a class="button button--secondary" href="/docs/index.html?canister=%ANALYTICS_ID%">Read the docs</a>'));
   const hero = html.match(/<div class="hero__actions">([\s\S]*?)<\/div>/)[1];
-  assert.ok(hero.includes('<a class="button button--secondary" href="/docs/">Read the docs</a>'));
-  assert.ok(html.split('href="/docs/"').length - 1 >= 2);
+  assert.ok(hero.includes('<a class="button button--secondary" href="/docs/index.html?canister=%ANALYTICS_ID%">Read the docs</a>'));
+  assert.ok(html.split('href="/docs/index.html?canister=%ANALYTICS_ID%"').length - 1 >= 2);
 });

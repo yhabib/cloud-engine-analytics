@@ -21,7 +21,7 @@ The country is approximate for now. The gateway computes it but does not forward
 
 ## Beacons
 
-The beacon is `POST /e?site=<id>`. The `Origin` header must be one of the origins of that site, otherwise the canister answers 403. The visitor hash is the SHA-256 of `X-Real-IP`, `User-Agent`, the site ID and a random salt that changes each UTC day. Only the current day's salt is kept, and the IP is never stored in analytics state. A visitor hash may send 30 beacons per minute and a site 3000 per minute, otherwise the canister answers 429.
+The beacon is `POST /e?site=<id>`. The `Origin` header must be one of the origins of that site, otherwise the canister answers 403. The visitor hash is the SHA-256 of `X-Real-IP`, `User-Agent`, the site ID and a random salt that changes each UTC day. Only the current day's salt is kept, and the IP is never stored in analytics state. The rate limit of a visitor uses a second hash, the SHA-256 of the daily salt and `X-Real-IP` only, so changing the `User-Agent` does not reset it, and it is shared across all sites of the canister. The visitor hash with the user agent is still used for the counts. A visitor may send 30 beacons per minute and a site 3000 per minute, otherwise the canister answers 429. A beacon without `X-Real-IP`, or with an empty one, gets 400.
 
 ## What the canister stores
 
@@ -130,7 +130,7 @@ A merge to `main` deploys the parts that changed. A tag releases the canister WA
 
 ## Demo
 
-The landing page tracks itself with the site ID `landing` and links to its public dashboard at `/dashboard/?site=landing`.
+The landing page tracks itself with the site ID `landing` and links to its public dashboard at `/dashboard.html?canister=<analytics canister ID>&site=landing`.
 
 The build fills the canister URLs from `ANALYTICS_CANISTER_ID` and `LANDING_CANISTER_ID`. When they are missing, the tracker stays off, so CI builds send no beacons. The build also fills `%ANALYTICS_ID%` with the bare analytics canister ID (no scheme, no `.icp.net`).
 
