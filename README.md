@@ -19,6 +19,60 @@ The gateway forwards all request headers and adds `X-Real-IP`. The canister hash
 
 The country is approximate for now. The gateway computes it but does not forward it. Until the gateway adds a header, the country comes from the browser time zone, and the dashboard labels it "approximate".
 
+## Install on your engine
+
+The app is two canisters: the backend (`analytics`) and the dashboard (`app`). The engine console shows them as one app, "Cloud Engine Analytics". You need git, Node.js and the icp CLI.
+
+### Install the app on your engine
+
+`icp deploy` in the repo root installs the app as two canisters: the backend (`analytics`, from `canister/`) and the dashboard (`app`, from `app/`). Only an engine admin can create canisters. The subnet ID is on the Settings page of the engine.
+
+```sh
+git clone https://github.com/dfinity/cloud-engine-analytics
+cd cloud-engine-analytics
+icp identity link web <name> --app <engine-console-host>
+icp identity default <name>
+icp deploy -e ic --subnet <subnet-id>
+```
+
+### Add your site
+
+Open the dashboard with the "Open" button of the app in the engine console. Sign in with Internet Identity.
+
+A new install has no owners. The dashboard says you are not an owner and shows your principal. Run this command once from the repo folder, with the identity that deployed (a controller):
+
+```sh
+icp canister call -e ic analytics add_owner '(principal "<your-principal>")'
+```
+
+Then add a site and its allowed origins.
+
+### Add the script tag
+
+The tracker comes from your own dashboard canister. It posts to your own backend canister.
+
+```html
+<script defer
+  src="https://<your-dashboard-id>.icp.net/tracker.js"
+  data-site-id="<your-site-id>"
+  data-canister-url="https://<your-backend-id>.icp.net">
+</script>
+```
+
+### Upgrade
+
+Pull the repo and run the upgrade command again. It keeps the data.
+
+```sh
+icp deploy -e ic
+```
+
+Never use reinstall. It deletes all data.
+
+### Engines with the operator app record
+
+On newer engines the engine operator holds the app record, so after the deploy you register the app with `setApp`, as shown in [Newer engines](#newer-engines) below.
+
 ## Beacons
 
 The beacon is `POST /e?site=<id>`. The `Origin` header must be one of the origins of that site, otherwise the canister answers 403. The visitor hash is the SHA-256 of `X-Real-IP`, `User-Agent`, the site ID and a random salt that changes each UTC day. Only the current day's salt is kept, and the IP is never stored in analytics state. The rate limit of a visitor uses a second hash, the SHA-256 of the daily salt and `X-Real-IP` only, so changing the `User-Agent` does not reset it, and it is shared across all sites of the canister. The visitor hash with the user agent is still used for the counts. A visitor may send 30 beacons per minute and a site 3000 per minute, otherwise the canister answers 429. A beacon without `X-Real-IP`, or with an empty one, gets 400.
@@ -94,7 +148,7 @@ An owner can mark a site public with `set_site_public`. `list_sites` shows the f
 Add the script to every page of the app:
 
 ```html
-<script defer src=".../tracker.js" data-site-id="SITE" data-canister-url="https://<canister-id>.icp0.io"></script>
+<script defer src="https://<your-dashboard-id>.icp.net/tracker.js" data-site-id="SITE" data-canister-url="https://<your-backend-id>.icp.net"></script>
 ```
 
 - `data-site-id` is the site ID added with `add_site`.
@@ -121,7 +175,7 @@ npm install cloud-engine-analytics
 ```js
 import { init } from "cloud-engine-analytics";
 
-const { track } = init({ siteId: "SITE", canisterUrl: "https://<canister-id>.icp0.io" });
+const { track } = init({ siteId: "SITE", canisterUrl: "https://<your-backend-id>.icp.net" });
 track("signup");
 ```
 
