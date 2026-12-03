@@ -4,10 +4,12 @@
 const DAY_MS = 86400000;
 
 export const RANGES = [
-  { id: "7d", label: "7 days" },
-  { id: "30d", label: "30 days" },
-  { id: "12m", label: "12 months" },
+  { id: "7d", label: "7 days", phrase: "last 7 days", key: "1" },
+  { id: "30d", label: "30 days", phrase: "last 30 days", key: "2" },
+  { id: "12m", label: "12 months", phrase: "last 12 months", key: "3" },
 ];
+
+import { METRICS, DEFAULT_METRIC } from "./metrics.js";
 
 export const DEFAULT_RANGE = "30d";
 
@@ -89,18 +91,21 @@ export function parseParams(search) {
   const canister = params.get("canister");
   const site = params.get("site");
   const range = params.get("range");
+  const metric = params.get("metric");
   return {
     canister: canister !== null && CANISTER_RE.test(canister) ? canister : null,
     site: site !== null && SITE_RE.test(site) ? site : null,
     range: RANGES.some((r) => r.id === range) ? range : DEFAULT_RANGE,
+    metric: METRICS.some((m) => m.id === metric) ? metric : DEFAULT_METRIC,
   };
 }
 
-export function toSearch({ canister, site, range } = {}) {
+export function toSearch({ canister, site, range, metric } = {}) {
   const params = new URLSearchParams();
   if (canister != null) params.set("canister", canister);
   if (site != null) params.set("site", site);
   if (range != null) params.set("range", range);
+  if (metric != null) params.set("metric", metric);
   const s = params.toString();
   return s ? `?${s}` : "?";
 }

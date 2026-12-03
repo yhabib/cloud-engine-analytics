@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import {
   RANGES,
@@ -16,6 +17,9 @@ const CANISTER = "rrkah-fqaaa-aaaaa-aaaaq-cai";
 
 test("constants", () => {
   assert.deepEqual(RANGES.map((r) => r.id), ["7d", "30d", "12m"]);
+  assert.deepEqual(RANGES.map((r) => r.label), ["7 days", "30 days", "12 months"]);
+  assert.deepEqual(RANGES.map((r) => r.phrase), ["last 7 days", "last 30 days", "last 12 months"]);
+  assert.deepEqual(RANGES.map((r) => r.key), ["1", "2", "3"]);
   assert.equal(DEFAULT_RANGE, "30d");
 });
 
@@ -96,30 +100,41 @@ test("parseParams", () => {
     canister: CANISTER,
     site: "my-site",
     range: "7d",
+    metric: "visitors",
   });
   assert.deepEqual(parseParams(`canister=${CANISTER}&site=a&range=12m`), {
     canister: CANISTER,
     site: "a",
     range: "12m",
+    metric: "visitors",
   });
   assert.equal(parseParams("?canister=NOT_VALID").canister, null);
-  assert.deepEqual(parseParams(""), { canister: null, site: null, range: "30d" });
+  assert.deepEqual(parseParams(""), { canister: null, site: null, range: "30d", metric: "visitors" });
   assert.equal(parseParams("?site=Bad_Site!").site, null);
   assert.equal(parseParams(`?site=${"a".repeat(65)}`).site, null);
   assert.equal(parseParams("?range=1y").range, DEFAULT_RANGE);
 });
 
 test("toSearch round-trips", () => {
-  const v = { canister: CANISTER, site: "my-site", range: "12m" };
+  const v = { canister: CANISTER, site: "my-site", range: "12m", metric: "views" };
   const s = toSearch(v);
   assert.ok(s.startsWith("?"));
   assert.deepEqual(parseParams(s), v);
   const partial = toSearch({ canister: null, site: "x", range: "7d" });
   assert.ok(!partial.includes("canister"));
-  assert.deepEqual(parseParams(partial), { canister: null, site: "x", range: "7d" });
+  assert.deepEqual(parseParams(partial), { canister: null, site: "x", range: "7d", metric: "visitors" });
 });
 
 test("formatNumber", () => {
   assert.equal(formatNumber(12345), "12,345");
   assert.equal(formatNumber(0), "0");
+});
+
+test("params contract fixture", () => {
+  const entries = JSON.parse(readFileSync(new URL("./fixtures/params.json", import.meta.url), "utf8"));
+  assert.ok(entries.length >= 6);
+  for (const e of entries) {
+    assert.deepEqual(parseParams(e.search), e.params, e.search);
+    if (!e.parseOnly) assert.equal(toSearch(e.params), e.search);
+  }
 });

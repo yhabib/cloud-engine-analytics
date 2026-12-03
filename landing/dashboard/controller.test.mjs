@@ -387,3 +387,77 @@ test("a failing check keeps the waiting panel and sets the next timer", async ()
   assert.match(t.last().html, /data-waiting/);
   assert.equal(t.timers.length, 2);
 });
+
+test("metric comes from the address and defaults to visitors", async () => {
+  const a = setup({ search: `${base}&metric=views` });
+  await a.c.start();
+  assert.equal(a.last().metric, "views");
+  const b = setup({ search: `${base}&metric=nope` });
+  await b.c.start();
+  assert.equal(b.last().metric, "visitors");
+});
+
+test("selectMetric writes the address, renders once and does not reload", async () => {
+  const t = setup({ search: `${base}&site=a&range=7d` });
+  await t.c.start();
+  const statsCalls = t.calls.filter((x) => x[0] === "stats").length;
+  const renders = t.renders.length;
+  t.c.selectMetric("sessions");
+  assert.equal(t.renders.length, renders + 1);
+  assert.equal(t.last().metric, "sessions");
+  assert.ok(t.last().stats);
+  assert.equal(t.calls.filter((x) => x[0] === "stats").length, statsCalls);
+  const q = new URLSearchParams(t.urls.at(-1));
+  assert.equal(q.get("metric"), "sessions");
+  assert.equal(q.get("site"), "a");
+  assert.equal(q.get("range"), "7d");
+});
+
+test("selectMetric ignores an unknown id", async () => {
+  const t = setup();
+  await t.c.start();
+  const renders = t.renders.length;
+  t.c.selectMetric("bogus");
+  assert.equal(t.renders.length, renders);
+  assert.equal(t.urls.length, 0);
+  assert.equal(t.last().metric, "visitors");
+});
+
+test("a range change keeps the metric in the address", async () => {
+  const t = setup({ search: `${base}&metric=views-per-session` });
+  await t.c.start();
+  await t.c.selectRange("12m");
+  const q = new URLSearchParams(t.urls.at(-1));
+  assert.equal(q.get("metric"), "views-per-session");
+  assert.equal(q.get("range"), "12m");
+  await t.c.selectSite("b");
+  assert.equal(new URLSearchParams(t.urls.at(-1)).get("metric"), "views-per-session");
+});
+
+test("stats is set with the report and null for every other page", async () => {
+  const t = setup();
+  await t.c.start();
+  assert.equal(t.last().stats.site, "p");
+  assert.equal(t.renders.find((r) => r.html.includes("aria-busy")).stats, null);
+
+  const err = setup({ stats: async () => { throw new Error("boom"); } });
+  await err.c.start();
+  assert.equal(err.last().stats, null);
+
+  const notice = setup({ search: "" });
+  await notice.c.start();
+  assert.equal(notice.last().stats, null);
+
+  const owner = setup({ signedIn: true, listSites: async () => { throw new Error("not an owner"); } });
+  await owner.c.start();
+  assert.equal(owner.last().stats, null);
+
+  const create = setup({ signedIn: true, sites: [] });
+  await create.c.start();
+  assert.equal(create.last().stats, null);
+
+  const wait = withTimers({ results: () => EMPTY });
+  await wait.c.start();
+  assert.match(wait.last().html, /data-waiting/);
+  assert.equal(wait.last().stats, null);
+});

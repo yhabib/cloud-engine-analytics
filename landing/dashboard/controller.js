@@ -1,5 +1,6 @@
 // Dashboard logic without any DOM: dependencies come in, `render(state)` goes out.
 import { parseParams, toSearch, rangeDays } from "./range.js";
+import { METRICS } from "./metrics.js";
 import { renderReport, renderLoading, renderError } from "./panels.js";
 import { renderNotice, renderNotOwner, renderCreateSite, renderWaiting, hasData, RETENTION_DAYS, POLL_MS } from "./onboarding.js";
 import { validateCreate } from "../settings/sites.js";
@@ -42,6 +43,8 @@ export function createController({
     sites: [],
     site: null,
     range: params.range,
+    metric: params.metric,
+    stats: null,
     signedIn: false,
     principal: null,
     busy: true,
@@ -77,7 +80,8 @@ export function createController({
   }
 
   const emit = (patch = {}) => {
-    state = { ...state, ...patch };
+    // `stats` is set only together with the report; any new html clears it.
+    state = { ...state, ...("html" in patch ? { stats: null } : {}), ...patch };
     render({ ...state, sites: [...state.sites] });
   };
 
@@ -85,7 +89,7 @@ export function createController({
   const failureHtml = (error) => {
     const text = String((error && error.message) || error || "");
     if (/unknown site/i.test(text)) {
-      const href = "/dashboard.html" + toSearch({ canister: params.canister, range: state.range });
+      const href = "/dashboard.html" + toSearch({ canister: params.canister, range: state.range, metric: state.metric });
       return renderNotice({ text: NO_SITE, action: { label: "Show all sites", href } });
     }
     if (!state.signedIn && /not authorized/i.test(text)) {
@@ -117,7 +121,7 @@ export function createController({
           return;
         }
       }
-      emit({ html: renderReport(stats, range), busy: false });
+      emit({ html: renderReport(stats, range), stats, busy: false });
     } catch (error) {
       if (id !== seq) return;
       emit({ html: failureHtml(error), busy: false });
@@ -130,7 +134,7 @@ export function createController({
     params = parseParams(readSearch());
     retryLoad = false;
     creating = false;
-    state = { ...state, range: params.range, message: "", site: null, sites: [] };
+    state = { ...state, range: params.range, metric: params.metric, message: "", site: null, sites: [] };
     if (!params.canister) {
       emit({ html: renderNotice({ text: NO_CANISTER, action: { label: "Read the docs", href: "/docs/index.html" } }), busy: false, signedIn: false, principal: null });
       return;
@@ -183,7 +187,7 @@ export function createController({
   }
 
   function writeUrl() {
-    setSearch(toSearch({ canister: params.canister, site: state.site, range: state.range }));
+    setSearch(toSearch({ canister: params.canister, site: state.site, range: state.range, metric: state.metric }));
   }
 
   return {
@@ -196,6 +200,12 @@ export function createController({
       state = { ...state, site, sites: sitesWith(state.sites, site), message: "" };
       writeUrl();
       return load();
+    },
+    selectMetric(id) {
+      if (!METRICS.some((m) => m.id === id) || id === state.metric) return;
+      state = { ...state, metric: id };
+      if (params.canister) writeUrl();
+      emit();
     },
     selectRange(range) {
       if (!params.canister || range === state.range || !state.site) return Promise.resolve();
