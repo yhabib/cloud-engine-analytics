@@ -15,6 +15,11 @@ module {
   /// Most keys in one dimension map of one day; further keys become "(other)".
   public let maxKeys : Nat = 1000;
 
+  /// Most distinct visitors of one site counted in one UTC day. After that, page views of
+  /// new visitors are still counted as views, but not as visitors or sessions, and no
+  /// session state is kept for them.
+  public let maxVisitorsPerDay : Nat = 100_000;
+
   let other : Text = "(other)";
 
   type Days = PureMap.Map<Nat, Types.Day>;
@@ -113,7 +118,24 @@ module {
     (PureMap.add(m, Text.compare, k, nc), k);
   };
 
+  // Counts one page view on a dimension map as a view only.
+  func bumpViews(m : PureMap.Map<Text, Types.Count>, key : Text) : PureMap.Map<Text, Types.Count> {
+    let k = capped(m, key);
+    let c = switch (PureMap.get(m, Text.compare, k)) { case (?c) c; case null zero };
+    PureMap.add(m, Text.compare, k, addCount(c, 1, 0, 0));
+  };
+
+  /// Records a page view or custom event of `visitor` on `site` at `nowNs`, with the cap
+  /// `maxVisitorsPerDay`.
   public func record(s0 : State, site : Text, visitor : Text, nowNs : Int, hit : Types.Hit) : State {
+    recordCapped(s0, site, visitor, nowNs, hit, maxVisitorsPerDay);
+  };
+
+  /// Like `record` with a given cap. A page view of a visitor not yet in `last` today, when
+  /// the site already has `maxVisitors` visitors today, only adds views (total and every
+  /// dimension); no session, visitor, `last` or `seen` entry is added. Visitors already in
+  /// `last` and custom events are counted as usual.
+  public func recordCapped(s0 : State, site : Text, visitor : Text, nowNs : Int, hit : Types.Hit, maxVisitors : Nat) : State {
     let today = Visitor.dayOf(nowNs);
     let s = if (today > s0.day) {
       prune({ s0 with day = today; last = PureMap.empty<Text, Int>(); seen = PureSet.empty<Text>() }, today);
@@ -129,6 +151,21 @@ module {
     };
 
     let vkey = site # "\n" # visitor;
+    if (not PureMap.containsKey(s.last, Text.compare, vkey) and day.total.visitors >= maxVisitors) {
+      let nd : Types.Day = {
+        day with
+        total = addCount(day.total, 1, 0, 0);
+        path = bumpViews(day.path, hit.path);
+        referrer = bumpViews(day.referrer, hit.referrer);
+        utmSource = bumpViews(day.utmSource, hit.utmSource);
+        device = bumpViews(day.device, hit.device);
+        browser = bumpViews(day.browser, hit.browser);
+        os = bumpViews(day.os, hit.os);
+        language = bumpViews(day.language, hit.language);
+        timeZone = bumpViews(day.timeZone, hit.timeZone);
+      };
+      return put(s, site, ds, today, nd);
+    };
     let newSession = switch (PureMap.get(s.last, Text.compare, vkey)) {
       case null true;
       case (?t) nowNs - t >= sessionTimeoutNs;

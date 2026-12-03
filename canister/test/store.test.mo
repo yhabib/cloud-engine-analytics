@@ -167,3 +167,44 @@ assert Store.oldestDay(394) == 0;
 assert Store.oldestDay(395) == 0;
 assert Store.oldestDay(396) == 1;
 assert Store.oldestDay(1000) == 605;
+
+// visitor cap per site and day
+assert Store.maxVisitorsPerDay == 100_000;
+var k = Store.recordCapped(Store.empty(), "a", "v1", 0, hit("/x"), 2);
+k := Store.recordCapped(k, "a", "v2", 1 * minNs, hit("/x"), 2);
+assert eq(day(k, "a", 0).total, 2, 2, 2);
+let lastSize = PureMap.size(k.last);
+let seenSize = PureSet.size(k.seen);
+func hasSeenPrefix(st : Store.State, p : Text) : Bool {
+  for (e in PureSet.values(st.seen)) { if (Text.startsWith(e, #text p)) return true };
+  false;
+};
+for (i in Nat.range(0, 2)) {
+  k := Store.recordCapped(k, "a", "v3", (2 + i) * minNs, hit("/z"), 2);
+  assert eq(day(k, "a", 0).total, 3 + i, 2, 2);
+  assert eq(cnt(day(k, "a", 0).path, "/z"), 1 + i, 0, 0);
+  assert eq(cnt(day(k, "a", 0).path, "/x"), 2, 2, 2);
+  assert eq(cnt(day(k, "a", 0).device, "desktop"), 3 + i, 2, 2);
+  assert eq(cnt(day(k, "a", 0).timeZone, "UTC"), 3 + i, 2, 2);
+  assert eq(cnt(day(k, "a", 0).referrer, "(none)"), 3 + i, 2, 2);
+  assert PureMap.get(k.last, Text.compare, "a\nv3") == null;
+  assert not hasSeenPrefix(k, "a\nv3\n");
+  assert PureMap.size(k.last) == lastSize;
+  assert PureSet.size(k.seen) == seenSize;
+};
+// v1 keeps getting sessions and path visitors after the cap
+k := Store.recordCapped(k, "a", "v1", 40 * minNs, hit("/x"), 2);
+assert eq(day(k, "a", 0).total, 5, 3, 2);
+k := Store.recordCapped(k, "a", "v1", 41 * minNs, hit("/y"), 2);
+assert eq(day(k, "a", 0).total, 6, 3, 2);
+assert eq(cnt(day(k, "a", 0).path, "/y"), 1, 0, 1);
+// the cap is per site
+k := Store.recordCapped(k, "b", "v3", 42 * minNs, hit("/x"), 2);
+assert eq(day(k, "b", 0).total, 1, 1, 1);
+// custom events from a capped visitor
+k := Store.recordCapped(k, "a", "v3", 43 * minNs, event("signup"), 2);
+assert PureMap.get(day(k, "a", 0).events, Text.compare, "signup") == ?1;
+// next day: v3 is new again
+k := Store.recordCapped(k, "a", "v3", dayNs + minNs, hit("/z"), 2);
+assert eq(day(k, "a", 1).total, 1, 1, 1);
+assert PureMap.get(k.last, Text.compare, "a\nv3") != null;

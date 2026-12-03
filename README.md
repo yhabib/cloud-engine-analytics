@@ -40,6 +40,8 @@ For each UTC day it counts page views, sessions and unique visitors, in total an
 
 Custom events are counted by name.
 
+One site counts at most 100000 distinct visitors per UTC day. After that, page views of new visitors are still counted, but not as new visitors or sessions.
+
 The body of a beacon is UTF-8 text in `application/x-www-form-urlencoded` form, at most 2048 bytes. The keys are `n` (event name, empty or `pageview` for a page view), `p` (path), `r` (full referrer URL), `u` (`utm_source`), `l` (browser language) and `z` (IANA time zone). Unknown keys are ignored. A body that does not parse gets a 400.
 
 Device class, browser and OS come from the `User-Agent` header.
