@@ -2,6 +2,7 @@ import Array "mo:core/Array";
 import Nat "mo:core/Nat";
 import Order "mo:core/Order";
 import Text "mo:core/Text";
+import VarArray "mo:core/VarArray";
 import PureMap "mo:core/pure/Map";
 import Types "Types";
 
@@ -25,7 +26,7 @@ module {
     if (b.size() == 0) return a;
     let na = a.size();
     let nb = b.size();
-    let buf = Array.tabulate<?(Text, V)>(na + nb, func _ = null) |> Array.toVarArray<?(Text, V)>(_);
+    let buf = VarArray.repeat<(Text, V)>(a[0], na + nb);
     var i = 0;
     var j = 0;
     var n = 0;
@@ -33,15 +34,15 @@ module {
       let (ka, va) = a[i];
       let (kb, vb) = b[j];
       switch (Text.compare(ka, kb)) {
-        case (#less) { buf[n] := ?(ka, va); i += 1 };
-        case (#greater) { buf[n] := ?(kb, vb); j += 1 };
-        case (#equal) { buf[n] := ?(ka, plus(va, vb)); i += 1; j += 1 };
+        case (#less) { buf[n] := (ka, va); i += 1 };
+        case (#greater) { buf[n] := (kb, vb); j += 1 };
+        case (#equal) { buf[n] := (ka, plus(va, vb)); i += 1; j += 1 };
       };
       n += 1;
     };
-    while (i < na) { buf[n] := ?a[i]; i += 1; n += 1 };
-    while (j < nb) { buf[n] := ?b[j]; j += 1; n += 1 };
-    Array.tabulate<(Text, V)>(n, func k = switch (buf[k]) { case (?x) x; case null ("", a[0].1) });
+    while (i < na) { buf[n] := a[i]; i += 1; n += 1 };
+    while (j < nb) { buf[n] := b[j]; j += 1; n += 1 };
+    if (n == na + nb) Array.fromVarArray<(Text, V)>(buf) else Array.tabulate<(Text, V)>(n, func k = buf[k]);
   };
 
   // Sums sorted arrays pairwise as a balanced tree.
