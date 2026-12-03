@@ -23,6 +23,10 @@ The country is approximate for now. The gateway computes it but does not forward
 
 `POST /e` is upgraded to an update call. The canister keeps the names and values of the headers of the last 20 such calls. This includes the `X-Real-IP` header the gateway adds, so the stored values include IP addresses for those calls. Owners read them with `recent_headers`, and only a controller can change the owner list with `set_owners`.
 
+## Beacons
+
+The beacon is `POST /e?site=<id>`. The `Origin` header must be one of the origins of that site, otherwise the canister answers 403. The visitor hash is the SHA-256 of `X-Real-IP`, `User-Agent`, the site ID and a random salt that changes each UTC day. Only the current day's salt is kept, and the IP is never stored in analytics state. A visitor hash may send 30 beacons per minute and a site 3000 per minute, otherwise the canister answers 429.
+
 ## Sites
 
 An owner adds a site with an ID and its allowed origins using `add_site`. Calling it again with an existing ID replaces the origins of that site. `list_sites` lists the sites and `remove_site` removes one.
