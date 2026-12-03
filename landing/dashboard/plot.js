@@ -20,9 +20,9 @@ export function seriesValues(series, metric) {
   return (Array.isArray(series) ? series : []).map((b) => metricValue(b, metric));
 }
 
-/** Bar heights in percent of the scale top. */
+/** Bar heights in percent of the scale top. null for a null value. */
 export function barHeights(values, top) {
-  return values.map((v) => (top > 0 ? Math.min(100, Math.max(0, (v / top) * 100)) : 0));
+  return values.map((v) => (v == null ? null : top > 0 ? Math.min(100, Math.max(0, (v / top) * 100)) : 0));
 }
 
 /** Where the period before sits on each bar: null, or {at: percent of top, over: higher than the bar}. */
@@ -30,7 +30,7 @@ export function markerSpots(values, priorValues, top) {
   return priorValues.map((p, i) => {
     if (p == null) return null;
     const at = top > 0 ? Math.min(100, Math.max(0, (p / top) * 100)) : 0;
-    return { at, over: p > values[i] };
+    return { at, over: typeof values[i] === "number" && p > values[i] };
   });
 }
 
@@ -76,7 +76,7 @@ export function stepIndex(current, delta, n) {
   return Math.min(n - 1, Math.max(0, current + delta));
 }
 
-const UNITS = { visitors: "Visitors", views: "Page views", sessions: "Sessions", "views-per-session": "Views per session" };
+const UNITS = { visitors: "Visitors", views: "Page views", sessions: "Sessions", "views-per-session": "Views per session", "bounce-rate": "Bounce rate" };
 
 export function mountChart(plotEl, axisEl, { onScrub } = {}) {
   const doc = plotEl.ownerDocument ?? globalThis.document;
@@ -126,13 +126,16 @@ export function mountChart(plotEl, axisEl, { onScrub } = {}) {
     const priorValues = Array.isArray(prior)
       ? list.map((_, i) => (prior[i] == null ? null : metricValue(prior[i], metric)))
       : null;
-    const top = niceMax(Math.max(0, ...values, ...(priorValues ?? []).filter((v) => v != null)));
+    const nums = [...values, ...(priorValues ?? [])].filter((v) => v != null);
+    const niceTop = niceMax(Math.max(0, ...nums));
+    const top = metric === "bounce-rate" ? Math.min(1, niceTop) : niceTop;
     if (bars.length !== list.length) {
       bars = list.map(() => make("div", "plot-bar"));
       barsEl.replaceChildren(...bars);
     }
     barHeights(values, top).forEach((h, i) => {
-      bars[i].style.height = `${h}%`;
+      bars[i].classList.toggle("plot-bar--none", h == null);
+      bars[i].style.height = h == null ? "" : `${h}%`;
     });
     if (marks.length !== list.length) {
       const slots = list.map(() => {

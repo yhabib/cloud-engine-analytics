@@ -47,6 +47,10 @@
   white-space: nowrap;
 }
 
+.dash .say-br {
+  display: inline;
+}
+
 .dash .say-sub {
   display: flex;
   flex-wrap: wrap;
@@ -240,6 +244,12 @@
   display: flex;
   justify-content: flex-end;
   gap: 4px;
+}
+
+@media (max-width: 899.98px) {
+  .dash .say-br {
+    display: none;
+  }
 }
 
 @media (max-width: 899px) {

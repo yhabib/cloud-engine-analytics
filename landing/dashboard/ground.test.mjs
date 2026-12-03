@@ -9,7 +9,7 @@ function stats(over = {}) {
   return {
     total: { views: 200, sessions: 100, visitors: 100 },
     paths: [r("/a", 50), r("/b", 25)],
-    referrers: [r("", 40), r("x.com", 20)],
+    referrers: [r("", 40), r("(none)", 10), r("x.com", 20)],
     utmSources: [r("news", 10)],
     devices: [r("1280x720", 5)],
     browsers: [r("Firefox", 5)],
@@ -40,16 +40,43 @@ test("sort, share and bar width", () => {
   const html = section(renderGround(stats({ paths: [r("/s", 1), r("/big", 1234), r("/m", 617)], total: { views: 1, sessions: 1, visitors: 3000 } })), "pages");
   assert.ok(html.indexOf(">/big<") < html.indexOf(">/m<") && html.indexOf(">/m<") < html.indexOf(">/s<"));
   assert.match(html, /1,234/);
-  assert.match(html, /41%/);
+  assert.match(html, /67%/);
   assert.match(html, /width:100%/);
   assert.match(html, /width:50%/);
   assert.match(html, /width:1%/);
   assert.match(html, /tabular|ledger-value/);
 });
 
-test("share is 0% with zero total", () => {
-  const html = renderGround(stats({ total: { visitors: 0 } }));
+test("share is 0% when the list sums to 0", () => {
+  const html = renderGround(stats({ paths: [r("/a", 0), r("/b", 0)] }));
   assert.match(section(html, "pages"), />0%</);
+  assert.doesNotMatch(section(html, "pages"), /NaN/);
+});
+
+test("share is value over the sum of the list", () => {
+  const html = section(renderGround(stats({ paths: [r("/a", 50), r("/b", 25), r("/c", 25)], total: { visitors: 1000 } })), "pages");
+  assert.deepEqual([...html.matchAll(/ledger-share">(\d+)%/g)].map((m) => m[1]), ["50", "25", "25"]);
+});
+
+test("share uses all rows, including those cut by the limit", () => {
+  const rows = [r("/a", 10), ...Array.from({ length: 11 }, (_, i) => r(`/p${i}`, 10))];
+  const html = section(renderGround(stats({ paths: rows })), "pages");
+  assert.equal(rowCount(html), 10);
+  assert.match(html, /ledger-share">8%/);
+});
+
+test("(none) is Direct and No campaign; devices are named", () => {
+  const html = renderGround(stats({ referrers: [r("(none)", 5)], utmSources: [r("(none)", 3)], devices: [r("desktop", 1), r("mobile", 1), r("tablet", 1), r("unknown", 1), r("<b>", 1)] }));
+  const src = section(html, "sources");
+  const refs = src.split(`id="ledger-panel-campaigns"`)[0];
+  const camps = src.split(`id="ledger-panel-campaigns"`)[1];
+  assert.match(refs, /ledger-tile--direct" aria-hidden="true"><svg[^>]*><path d="M2\.5 6h7M6\.5 3l3 3-3 3"\/><\/svg><\/i><span>Direct<\/span>/);
+  assert.doesNotMatch(src, /\(none\)/);
+  assert.match(camps, /<span>No campaign<\/span>/);
+  assert.doesNotMatch(camps, /ledger-tile/);
+  const scr = section(html, "screens");
+  for (const n of ["Desktop", "Mobile", "Tablet", "Unknown"]) assert.match(scr, new RegExp(`<span>${n}</span>`));
+  assert.match(scr, /<span>&lt;b&gt;<\/span>/);
 });
 
 test("Direct and tiles", () => {

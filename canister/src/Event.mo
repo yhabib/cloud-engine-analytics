@@ -127,7 +127,12 @@ module {
       case (?p) p;
       case null "";
     };
-    let path = if (rawPath == "") "/" else cut(if (Text.startsWith(rawPath, #char '/')) rawPath else "/" # rawPath, 200);
+    let slashed = if (rawPath == "") "/" else if (Text.startsWith(rawPath, #char '/')) rawPath else "/" # rawPath;
+    let folder = switch (Text.stripEnd(slashed, #text "/index.html")) {
+      case (?dir) dir # "/";
+      case null slashed;
+    };
+    let path = cut(folder, 200);
 
     let referrer = switch (hostOf(get("r"))) {
       case null none;
