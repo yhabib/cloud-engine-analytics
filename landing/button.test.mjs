@@ -28,14 +28,26 @@ test("button.css has disabled rules and a focus ring", () => {
 });
 
 test("button hover rules set text colour so base a:hover cannot override it", () => {
-  const colorIn = (sel) => {
-    const m = css.match(new RegExp(`(?:^|\\n)${sel.replace(/[.:]/g, "\\$&")}\\s*\\{([^}]*)\\}`));
+  const NOT_DISABLED = ':not([disabled]):not([aria-disabled="true"])';
+  const colorIn = (name) => {
+    const sel = `${name}${NOT_DISABLED}:hover`;
+    const m = css.match(new RegExp("(?:^|\\n)" + sel.replace(/[.:()\[\]]/g, "\\$&") + "\\s*\\{([^}]*)\\}"));
     assert.ok(m, `missing rule ${sel}`);
     return m[1].match(/(?:^|[;\s])color:\s*var\((--[\w-]+)\)/)?.[1];
   };
-  assert.equal(colorIn(".button:hover"), "--color-text");
-  assert.equal(colorIn(".button--secondary:hover"), "--color-text");
-  assert.equal(colorIn(".button--ghost:hover"), "--color-text");
-  assert.equal(colorIn(".button--primary:hover"), "--color-on-accent");
-  assert.equal(colorIn(".button--danger:hover"), "--color-on-danger");
+  assert.equal(colorIn(".button"), "--color-text");
+  assert.equal(colorIn(".button--secondary"), "--color-text");
+  assert.equal(colorIn(".button--ghost"), "--color-text");
+  assert.equal(colorIn(".button--primary"), "--color-on-accent");
+  assert.equal(colorIn(".button--danger"), "--color-on-danger");
+});
+
+test("disabled rule does not set colours or background, so rest and hover match", () => {
+  const m = css.match(/\.button\[disabled\],\s*\.button\[aria-disabled="true"\]\s*\{([^}]*)\}/);
+  assert.ok(m, "missing disabled rule");
+  assert.doesNotMatch(m[1], /(?:^|[;\s])(color|background|border-color):/);
+  // hover rules must not apply to disabled buttons
+  for (const line of css.split("\n").filter((l) => /:hover\s*\{/.test(l))) {
+    assert.ok(line.includes(':not([disabled]):not([aria-disabled="true"])'), line);
+  }
 });

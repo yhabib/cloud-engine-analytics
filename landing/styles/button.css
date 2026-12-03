@@ -18,7 +18,7 @@
   cursor: pointer;
 }
 
-.button:hover {
+.button:not([disabled]):not([aria-disabled="true"]):hover {
   background: var(--color-surface-2);
   color: var(--color-text);
   text-decoration: none;
@@ -30,7 +30,7 @@
   border-color: var(--color-border);
 }
 
-.button--secondary:hover {
+.button--secondary:not([disabled]):not([aria-disabled="true"]):hover {
   background: var(--color-surface-2);
   color: var(--color-text);
 }
@@ -41,7 +41,7 @@
   color: var(--color-on-accent);
 }
 
-.button--primary:hover {
+.button--primary:not([disabled]):not([aria-disabled="true"]):hover {
   background: var(--color-accent-hover);
   border-color: var(--color-accent-hover);
   color: var(--color-on-accent);
@@ -53,7 +53,7 @@
   color: var(--color-on-danger);
 }
 
-.button--danger:hover {
+.button--danger:not([disabled]):not([aria-disabled="true"]):hover {
   background: var(--color-danger-hover);
   border-color: var(--color-danger-hover);
   color: var(--color-on-danger);
@@ -65,7 +65,7 @@
   color: var(--color-text);
 }
 
-.button--ghost:hover {
+.button--ghost:not([disabled]):not([aria-disabled="true"]):hover {
   background: var(--color-surface-2);
   color: var(--color-text);
 }
@@ -81,36 +81,7 @@
 }
 
 .button[disabled],
-.button[aria-disabled="true"],
-.button[disabled]:hover,
-.button[aria-disabled="true"]:hover {
+.button[aria-disabled="true"] {
   opacity: 0.5;
   cursor: not-allowed;
-  color: var(--color-text);
-}
-
-.button--primary[disabled]:hover,
-.button--primary[aria-disabled="true"]:hover {
-  background: var(--color-accent);
-  border-color: var(--color-accent);
-  color: var(--color-on-accent);
-}
-
-.button--danger[disabled]:hover,
-.button--danger[aria-disabled="true"]:hover {
-  background: var(--color-danger);
-  border-color: var(--color-danger);
-  color: var(--color-on-danger);
-}
-
-.button--secondary[disabled]:hover,
-.button--secondary[aria-disabled="true"]:hover,
-.button:not(.button--primary):not(.button--danger):not(.button--ghost)[disabled]:hover,
-.button:not(.button--primary):not(.button--danger):not(.button--ghost)[aria-disabled="true"]:hover {
-  background: var(--color-surface);
-}
-
-.button--ghost[disabled]:hover,
-.button--ghost[aria-disabled="true"]:hover {
-  background: transparent;
 }
