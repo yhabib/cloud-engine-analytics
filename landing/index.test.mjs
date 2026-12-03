@@ -143,3 +143,10 @@ test("build works while landing/ui does not exist", () => {
     rmSync(out, { recursive: true, force: true });
   }
 });
+
+test("links to the docs page from the hero and the install section", () => {
+  assert.ok(html.includes('<a class="button button--secondary" href="/docs/">Read the docs</a>'));
+  const hero = html.match(/<div class="hero__actions">([\s\S]*?)<\/div>/)[1];
+  assert.ok(hero.includes('<a class="button button--secondary" href="/docs/">Read the docs</a>'));
+  assert.ok(html.split('href="/docs/"').length - 1 >= 2);
+});
