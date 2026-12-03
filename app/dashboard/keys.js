@@ -17,6 +17,7 @@ const KEYS = {
   arrowright: "next",
   escape: "escape",
   "?": "help",
+  "/": "search",
 };
 
 function isTextTarget(target) {
@@ -45,6 +46,7 @@ const ROWS = [
   ["Last 7 days, 30 days, 12 months", ["1", "2", "3"]],
   ["Read one bar", ["←", "→"]],
   ["Back to the total", ["Esc"]],
+  ["Search sites", ["/"]],
   ["Show this list", ["?"]],
 ];
 
