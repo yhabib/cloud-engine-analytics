@@ -38,6 +38,7 @@ const controller = createController({
     history.replaceState(null, "", window.location.pathname + search + window.location.hash),
   todayDay,
   render,
+  trackerUrl: window.location.origin + "/tracker.js",
 });
 
 select.addEventListener("change", () => controller.selectSite(select.value));

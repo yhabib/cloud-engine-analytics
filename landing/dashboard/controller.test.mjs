@@ -232,3 +232,126 @@ test("a failed sign-in leaves the page as it was with a message", async () => {
   assert.equal(t.last().html, html);
   assert.ok(t.last().message);
 });
+
+// ---- waiting for the first visit ----
+const EMPTY = { total: { views: 0, sessions: 0, visitors: 0 }, days: [], events: [] };
+const FULL = { total: { views: 3, sessions: 1, visitors: 1 }, days: [], events: [] };
+
+function withTimers(opts) {
+  const timers = [];
+  const cleared = [];
+  const statCalls = [];
+  let fn = opts.results;
+  const calls = [];
+  const renders = [];
+  const auth = {
+    isAuthenticated: () => opts.signedIn ?? true,
+    identity: () => ({ id: 1 }),
+    principal: () => "prin-1",
+    login: async () => {},
+    logout: async () => {},
+  };
+  const client = {
+    stats: async (site, from, to) => {
+      statCalls.push([site, from, to]);
+      const r = await fn(statCalls.length);
+      if (r instanceof Error) throw r;
+      return r;
+    },
+    listSites: async () => [{ id: "a" }, { id: "b" }],
+    listPublicSites: async () => ["a"],
+  };
+  const c = createController({
+    createClient: () => client,
+    createAuth: async () => auth,
+    search: `?canister=${CANISTER}&site=a`,
+    setSearch: () => {},
+    todayDay: () => TODAY,
+    render: (s) => renders.push(s),
+    trackerUrl: "https://x.test/tracker.js",
+    setTimer: (cb, ms) => { timers.push({ cb, ms }); return timers.length; },
+    clearTimer: (h) => cleared.push(h),
+  });
+  return { c, timers, cleared, statCalls, renders, last: () => renders.at(-1), setResults: (f) => { fn = f; } };
+}
+
+test("empty site while signed in shows the install snippet and polls", async () => {
+  const t = withTimers({ results: () => EMPTY });
+  await t.c.start();
+  const html = t.last().html;
+  assert.match(html, /data-waiting/);
+  assert.ok(html.includes(escape('data-site-id="a"')));
+  assert.ok(html.includes("https://aaaaa-aa.icp.net"));
+  assert.ok(html.includes("https://x.test/tracker.js"));
+  assert.equal(t.last().busy, false);
+  assert.equal(t.timers.length, 1);
+  assert.equal(t.timers[0].ms, 5000);
+  assert.deepEqual(t.statCalls[1], ["a", TODAY - 395, TODAY]);
+});
+
+test("a check without data keeps waiting; with data it renders the report", async () => {
+  const t = withTimers({ results: () => EMPTY });
+  await t.c.start();
+  await t.timers[0].cb();
+  assert.equal(t.timers.length, 2);
+  assert.match(t.last().html, /data-waiting/);
+  t.setResults(() => FULL);
+  await t.timers[1].cb();
+  assert.match(t.last().html, /dashboard__tiles/);
+  assert.equal(t.timers.length, 2);
+});
+
+test("empty range but data in the retention window renders the report", async () => {
+  const t = withTimers({ results: (n) => (n === 1 ? EMPTY : FULL) });
+  await t.c.start();
+  assert.match(t.last().html, /dashboard__tiles/);
+  assert.equal(t.timers.length, 0);
+});
+
+test("anonymous visitor of an empty public site gets the report and no polling", async () => {
+  const t = withTimers({ signedIn: false, results: () => EMPTY });
+  await t.c.start();
+  assert.match(t.last().html, /dashboard__tiles/);
+  assert.equal(t.statCalls.length, 1);
+  assert.equal(t.timers.length, 0);
+});
+
+for (const [name, act] of [
+  ["selectSite", (c) => c.selectSite("b")],
+  ["selectRange", (c) => c.selectRange("7d")],
+  ["signOut", (c) => c.signOut()],
+]) {
+  test(`${name} while waiting clears the timer`, async () => {
+    const t = withTimers({ results: () => EMPTY });
+    await t.c.start();
+    await act(t.c);
+    assert.ok(t.cleared.includes(1));
+  });
+
+  test(`a check that resolves after ${name} renders nothing`, async () => {
+    const t = withTimers({ results: () => EMPTY });
+    await t.c.start();
+    // the check hangs until we release it
+    let release;
+    t.setResults(() => new Promise((r) => (release = () => r(FULL))));
+    const late = t.timers[0].cb();
+    await Promise.resolve();
+    t.setResults(() => EMPTY);
+    await act(t.c);
+    const renders = t.renders.length;
+    const timers = t.timers.length;
+    release();
+    await late;
+    assert.equal(t.renders.length, renders);
+    assert.equal(t.timers.length, timers);
+  });
+}
+
+test("a failing check keeps the waiting panel and sets the next timer", async () => {
+  const t = withTimers({ results: () => EMPTY });
+  await t.c.start();
+  t.setResults(() => new Error("boom"));
+  await t.timers[0].cb();
+  assert.match(t.last().html, /data-waiting/);
+  assert.equal(t.timers.length, 2);
+});
