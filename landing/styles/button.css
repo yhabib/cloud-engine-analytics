@@ -20,6 +20,7 @@
 
 .button:hover {
   background: var(--color-surface-2);
+  color: var(--color-text);
   text-decoration: none;
 }
 
@@ -31,6 +32,7 @@
 
 .button--secondary:hover {
   background: var(--color-surface-2);
+  color: var(--color-text);
 }
 
 .button--primary {
@@ -42,6 +44,7 @@
 .button--primary:hover {
   background: var(--color-accent-hover);
   border-color: var(--color-accent-hover);
+  color: var(--color-on-accent);
 }
 
 .button--danger {
@@ -53,6 +56,7 @@
 .button--danger:hover {
   background: var(--color-danger-hover);
   border-color: var(--color-danger-hover);
+  color: var(--color-on-danger);
 }
 
 .button--ghost {
@@ -63,6 +67,7 @@
 
 .button--ghost:hover {
   background: var(--color-surface-2);
+  color: var(--color-text);
 }
 
 .button--sm {
@@ -81,19 +86,21 @@
 .button[aria-disabled="true"]:hover {
   opacity: 0.5;
   cursor: not-allowed;
-  pointer-events: auto;
+  color: var(--color-text);
 }
 
 .button--primary[disabled]:hover,
 .button--primary[aria-disabled="true"]:hover {
   background: var(--color-accent);
   border-color: var(--color-accent);
+  color: var(--color-on-accent);
 }
 
 .button--danger[disabled]:hover,
 .button--danger[aria-disabled="true"]:hover {
   background: var(--color-danger);
   border-color: var(--color-danger);
+  color: var(--color-on-danger);
 }
 
 .button--secondary[disabled]:hover,
