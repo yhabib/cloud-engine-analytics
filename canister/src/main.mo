@@ -201,8 +201,9 @@ persistent actor Analytics {
   };
 
   public shared query ({ caller }) func overview(fromHour : Nat, toHour : Nat) : async [Types.SiteHours] {
-    ignore (caller, fromHour, toHour);
-    Runtime.trap("not implemented");
+    let ids = Sites.readableIds(sites, publicSites, Owners.isOwner(owners, caller));
+    if (fromHour > toHour) Runtime.trap("invalid range");
+    Hourly.overview(hourlyState, ids, fromHour, toHour, Hourly.hourOf(Time.now()));
   };
 
   public shared query ({ caller }) func realtime(site : Text) : async Types.Realtime {
