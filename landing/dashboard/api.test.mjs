@@ -68,3 +68,69 @@ test("a trap message is kept in the thrown Error", async () => {
   await assert.rejects(c.stats("s", 1, 2), (e) => e instanceof Error && e.message.includes("not an owner"));
   await assert.rejects(c.listSites(), /unknown site/);
 });
+
+const P1 = "aaaaa-aa";
+const P2 = "2vxsx-fae";
+
+test("site methods call the right actor method with the right arguments", async () => {
+  const calls = [];
+  const rec = (name) => async (...a) => void calls.push([name, ...a]);
+  const actor = {
+    add_site: rec("add_site"),
+    remove_site: rec("remove_site"),
+    set_site_public: rec("set_site_public"),
+    delete_site_data: rec("delete_site_data"),
+  };
+  const c = createClient({ actor });
+  assert.equal(await c.addSite("s1", ["https://a.com"]), undefined);
+  await c.removeSite("s1");
+  await c.setSitePublic("s1", true);
+  await c.deleteSiteData("s1");
+  assert.deepEqual(calls, [
+    ["add_site", "s1", ["https://a.com"]],
+    ["remove_site", "s1"],
+    ["set_site_public", "s1", true],
+    ["delete_site_data", "s1"],
+  ]);
+});
+
+test("getOwners returns principal text", async () => {
+  const { Principal } = await import("@icp-sdk/core/principal");
+  const actor = { get_owners: async () => [Principal.fromText(P1), Principal.fromText(P2)] };
+  assert.deepEqual(await createClient({ actor }).getOwners(), [P1, P2]);
+});
+
+test("addOwner and removeOwner pass Principal objects", async () => {
+  const calls = [];
+  const actor = {
+    add_owner: async (p) => void calls.push(["add", p]),
+    remove_owner: async (p) => void calls.push(["remove", p]),
+  };
+  const c = createClient({ actor });
+  await c.addOwner(P1);
+  await c.removeOwner(P2);
+  assert.equal(calls[0][0], "add");
+  assert.equal(calls[0][1].toText(), P1);
+  assert.equal(typeof calls[0][1], "object");
+  assert.equal(calls[1][0], "remove");
+  assert.equal(calls[1][1].toText(), P2);
+});
+
+test("an invalid principal rejects and does not call the actor", async () => {
+  let called = 0;
+  const actor = { add_owner: async () => called++, remove_owner: async () => called++ };
+  const c = createClient({ actor });
+  await assert.rejects(c.addOwner("not a principal"), (e) => e instanceof Error && e.message === "invalid principal");
+  await assert.rejects(c.removeOwner(""), (e) => e.message === "invalid principal");
+  assert.equal(called, 0);
+});
+
+test("trap messages are kept by the settings methods", async () => {
+  const trap = async () => {
+    throw new Error("Reject code: 5\n  Reject text: Canister aaaaa-aa trapped: cannot remove the last owner\n  Error code: X");
+  };
+  const c = createClient({ actor: { remove_owner: trap, add_site: trap, get_owners: trap } });
+  await assert.rejects(c.removeOwner(P1), (e) => e.message === "cannot remove the last owner");
+  await assert.rejects(c.addSite("s", []), /cannot remove the last owner/);
+  await assert.rejects(c.getOwners(), /cannot remove the last owner/);
+});

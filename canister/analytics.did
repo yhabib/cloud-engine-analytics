@@ -74,6 +74,7 @@ type Count =
    visitors: nat;
  };
 service : {
+  add_owner: (p: principal) -> ();
   add_site: (id: text, origins: vec text) -> ();
   delete_site_data: (_site: text) -> ();
   get_owners: () -> (vec principal) query;
@@ -82,6 +83,7 @@ service : {
   http_request_update: (req: HttpUpdateRequest) -> (HttpResponse);
   list_public_sites: () -> (vec text) query;
   list_sites: () -> (vec SiteInfo) query;
+  remove_owner: (p: principal) -> ();
   remove_site: (id: text) -> ();
   set_owners: (list: vec principal) -> ();
   set_site_public: (id: text, isPublic: bool) -> ();
