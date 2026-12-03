@@ -1,15 +1,18 @@
 // Dashboard logic without any DOM: dependencies come in, `render(state)` goes out.
 import { parseParams, toSearch, rangeDays } from "./range.js";
-import { renderReport, renderLoading, renderEmpty, renderError } from "./panels.js";
-import { renderNotOwner, renderCreateSite, renderWaiting, hasData, RETENTION_DAYS, POLL_MS } from "./onboarding.js";
+import { renderReport, renderLoading, renderError } from "./panels.js";
+import { renderNotice, renderNotOwner, renderCreateSite, renderWaiting, hasData, RETENTION_DAYS, POLL_MS } from "./onboarding.js";
 import { validateCreate } from "../settings/sites.js";
 
 const NO_CANISTER = "Add ?canister=<canister-id> to the address to open a dashboard.";
+const NOT_PUBLIC = "This site is not public. Sign in as an owner to see it.";
+const NO_SITE = "There is no site with this ID.";
+const SIGN_IN = { label: "Sign in", action: "sign-in" };
 
 export function errorMessage(error) {
   const text = String((error && error.message) || error || "Something went wrong.");
-  if (/not authorized/i.test(text)) return "This site is not public. Sign in as an owner to see it.";
-  if (/unknown site/i.test(text)) return "There is no site with this ID.";
+  if (/not authorized/i.test(text)) return NOT_PUBLIC;
+  if (/unknown site/i.test(text)) return NO_SITE;
   return text;
 }
 
@@ -78,6 +81,19 @@ export function createController({
     render({ ...state, sites: [...state.sites] });
   };
 
+  // Missing site and not-public (when signed out) are notices; the rest is an error.
+  const failureHtml = (error) => {
+    const text = String((error && error.message) || error || "");
+    if (/unknown site/i.test(text)) {
+      const href = "/dashboard.html" + toSearch({ canister: params.canister, range: state.range });
+      return renderNotice({ text: NO_SITE, action: { label: "Show all sites", href } });
+    }
+    if (!state.signedIn && /not authorized/i.test(text)) {
+      return renderNotice({ text: NOT_PUBLIC, action: SIGN_IN });
+    }
+    return renderError(errorMessage(error));
+  };
+
   const sitesWith = (sites, site) => (site && !sites.includes(site) ? [...sites, site] : sites);
 
   async function load() {
@@ -104,7 +120,7 @@ export function createController({
       emit({ html: renderReport(stats, range), busy: false });
     } catch (error) {
       if (id !== seq) return;
-      emit({ html: renderError(errorMessage(error)), busy: false });
+      emit({ html: failureHtml(error), busy: false });
     }
   }
 
@@ -116,7 +132,7 @@ export function createController({
     creating = false;
     state = { ...state, range: params.range, message: "", site: null, sites: [] };
     if (!params.canister) {
-      emit({ html: renderError(NO_CANISTER), busy: false, signedIn: false, principal: null });
+      emit({ html: renderNotice({ text: NO_CANISTER, action: { label: "Read the docs", href: "/docs/index.html" } }), busy: false, signedIn: false, principal: null });
       return;
     }
     emit({ html: renderLoading(), busy: true });
@@ -153,7 +169,7 @@ export function createController({
           creating = true;
           emit({ html: renderCreateSite(), busy: false });
         } else {
-          emit({ html: renderEmpty("No public sites yet. Sign in to see your sites."), busy: false });
+          emit({ html: renderNotice({ text: "No public sites yet. Sign in to see your sites.", action: SIGN_IN }), busy: false });
         }
         return;
       }

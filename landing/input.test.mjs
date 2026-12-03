@@ -33,3 +33,10 @@ test("all used vars are tokens and no raw colours", () => {
     assert.equal(hasRawColor(css), false, `${name}: raw colour`);
   }
 });
+
+test("select has no vertical padding and keeps its height", () => {
+  const rule = select.match(/\.select\s*\{([^}]*)\}/)[1];
+  assert.match(rule, /^\s*padding:\s*0 /m);
+  assert.ok(rule.includes("height: var(--control-height)"));
+  assert.ok(rule.includes("line-height: var(--leading-normal)"));
+});

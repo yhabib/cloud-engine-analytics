@@ -24,8 +24,17 @@ test("totals are formatted and chart present", () => {
   const html = renderReport(stats, "7d");
   assert.match(html, /12,345/);
   assert.match(html, /<svg class="chart"/);
-  assert.match(html, /counts three times/);
+  assert.equal(html.split("Sum of the daily visitors, so one visitor on three days counts three times.").length, 2);
   assert.match(html, /Direct/);
+});
+
+test("totals sit in the Over time card above the chart", () => {
+  const html = renderReport(stats, "7d");
+  const card = html.split("<h2 class=\"card__title\">Over time</h2>")[1].split("</section>")[0];
+  const tiles = card.indexOf("dashboard__tiles");
+  assert.ok(tiles >= 0 && tiles < card.indexOf('<svg class="chart"'));
+  assert.equal(html.match(/class="dashboard__tile-value"/g).length, 3);
+  for (const l of ["Page views", "Sessions", "Visitors"]) assert.ok(card.indexOf(l) < card.indexOf('<svg class="chart"'));
 });
 
 test("section headings appear", () => {

@@ -22,6 +22,7 @@ function render(state) {
   select.innerHTML = state.sites
     .map((s) => `<option value="${escape(s)}"${s === state.site ? " selected" : ""}>${escape(s)}</option>`)
     .join("");
+  $("site-field").hidden = !state.site || state.sites.length === 0;
   select.disabled = state.busy || state.sites.length === 0;
   for (const b of group.querySelectorAll("button")) {
     b.setAttribute("aria-pressed", String(b.dataset.range === state.range));
@@ -52,6 +53,7 @@ group.addEventListener("click", (e) => {
 authButton.addEventListener("click", () => (signedIn ? controller.signOut() : controller.signIn()));
 report.addEventListener("click", (e) => {
   if (e.target.closest('[data-action="retry"]')) controller.retry();
+  if (e.target.closest('[data-action="sign-in"]')) controller.signIn();
 });
 
 report.addEventListener("submit", (e) => {
