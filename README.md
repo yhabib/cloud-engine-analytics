@@ -52,7 +52,7 @@ The canister keeps 13 months (396 days). Older days are dropped.
 
 ## Stats
 
-`stats(site, from, to)` returns the aggregates of a site for the days `from` to `to`, both included. Days are UTC day numbers: the Unix time in days. It traps with "invalid range" if `from` is greater than `to`. Days older than the retention are not returned.
+`stats(site, from, to)` returns the aggregates of a site for the days `from` to `to`, both included. Days are UTC day numbers: the Unix time in days. A caller who is not an owner gets "not authorized" for a private site, and every caller gets the same "not authorized" for a site that does not exist, so the answer does not reveal which site IDs exist. This check runs before the range check. It then traps with "invalid range" if `from` is greater than `to`. Days older than the retention are not returned.
 
 An owner can always call it. Anyone can call it for a public site.
 
