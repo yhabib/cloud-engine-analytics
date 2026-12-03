@@ -1,17 +1,20 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { gzipSync } from "node:zlib";
 import { mkdtempSync, readFileSync, rmSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { build, trackerFile } from "./build.mjs";
+import { build, trackerFile, formatKb } from "./build.mjs";
+import { GITHUB_URL } from "./shell.mjs";
+import { parseParams } from "./dashboard/range.js";
 import { readStyle, tokenNames, usedVars, hasRawColor } from "./css-helpers.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
 const html = readFileSync(join(here, "index.html"), "utf8");
 
-test("index.html scripts: one inline theme script, one deferred classic tracker, four modules", () => {
+test("index.html scripts: one inline theme script, one deferred classic tracker, two modules", () => {
   const tags = html.match(/<script\b[^>]*>/gi) ?? [];
   const attr = (tag, n) => tag.match(new RegExp(`\\s${n}(?:="([^"]*)")?(?=[\\s>])`))?.[1] ?? (new RegExp(`\\s${n}(?=[\\s>])`).test(tag) ? "" : undefined);
   assert.equal(html.match(/<!-- shell:theme -->/g).length, 1);
@@ -22,7 +25,7 @@ test("index.html scripts: one inline theme script, one deferred classic tracker,
   assert.equal(attr(classic[0], "data-site-id"), "landing");
   assert.equal(attr(classic[0], "data-canister-url"), "%ANALYTICS_URL%");
   const others = tags.filter((t) => !classic.includes(t));
-  assert.deepEqual(others.map((t) => [attr(t, "type"), attr(t, "src")]), [["module", "/ui/tabs.js"], ["module", "/ui/copy.js"], ["module", "/preview.js"]]);
+  assert.deepEqual(others.map((t) => [attr(t, "type"), attr(t, "src")]), [["module", "/ui/copy.js"], ["module", "/preview.js"]]);
 });
 
 test("page.css uses only tokens and no raw colour", () => {
@@ -40,58 +43,66 @@ test("index.html has no placeholder wording", () => {
   assert.doesNotMatch(html, /placeholder|sample/i);
 });
 
-test("hero has headline, lead, two buttons and the preview mount", () => {
-  const hero = html.match(/<section class="hero"[\s\S]*?<\/section>/)[0];
-  assert.equal((hero.match(/<h1\b/g) ?? []).length, 1);
-  assert.equal((hero.match(/<p class="hero__lead">/g) ?? []).length, 1);
-  assert.ok(!html.includes("hero__note"));
-  assert.ok(hero.includes('<a class="button button--primary" href="/dashboard.html?canister=%ANALYTICS_ID%&site=landing">See this page\'s stats</a>'));
-  assert.ok(hero.includes('<a class="button button--secondary" href="/docs/index.html?canister=%ANALYTICS_ID%">Read the docs</a>'));
-  const mount = '<div class="preview" id="preview" data-canister="%ANALYTICS_ID%" data-site="landing" aria-live="polite"></div>';
-  assert.ok(hero.includes(mount));
-  assert.ok(hero.indexOf(mount) > hero.indexOf("hero__actions"));
+const section = (re) => html.match(re)[0];
+const takes = () => section(/<section class="land-two" aria-labelledby="take-title">[\s\S]*?<\/section>/);
+
+test("what the script takes: heading, paragraph and five rows", () => {
+  const s = takes();
+  assert.match(s, /<h2[^>]*>What the script takes from a visitor\.<\/h2>/);
+  assert.ok(s.includes("It counts a visit and forgets the person. The canister hashes the IP with a salt that changes each day, and never stores the IP."));
+  const rows = [...s.matchAll(/<li[^>]*>([\s\S]*?)<\/li>/g)].map((m) => m[1]);
+  assert.equal(rows.length, 5);
+  const labels = ["Cookies", "Identifiers kept in the browser", "IP addresses stored", "Companies that receive the data"];
+  labels.forEach((l, i) => {
+    assert.ok(rows[i].includes(`>${l}</span>`), l);
+    assert.match(rows[i], /<span class="land-v">0<\/span>/);
+  });
+  assert.match(rows[4], /Size of the script<small>gzipped, one request<\/small>/);
+  assert.ok(rows[4].includes('<span class="land-v">%TRACKER_KB%<small>kB</small></span>'));
+  assert.doesNotMatch(html, /\d\.\d\s*<small>kB/);
 });
 
-test("three features titled Private, Sovereign and Lightweight", () => {
-  const section = html.match(/<ul class="features">[\s\S]*?<\/ul>/)[0];
-  const items = section.split('<li class="features__item">').slice(1);
-  assert.equal(items.length, 3);
-  assert.deepEqual([...section.matchAll(/class="features__title">([^<]*)</g)].map((m) => m[1]), ["Private", "Sovereign", "Lightweight"]);
-  for (const i of items) assert.match(i, /<svg class="features__icon"[^>]*aria-hidden="true"/);
-  assert.ok(!html.match(/<section aria-labelledby="points-title">[\s\S]*?<\/section>/)[0].includes('class="card"'));
-  assert.doesNotMatch(section, /#[0-9a-f]{3,8}\b|rgb|hsl/i);
+test("install section: heading, two steps, snippet and Copy button", () => {
+  const s = section(/<section class="land-two" id="install"[\s\S]*?<\/section>/);
+  assert.match(s, /<h2[^>]*>Two steps, then real numbers\.<\/h2>/);
+  assert.ok(s.includes("The canister runs on your engine. Each page view is one small request to it."));
+  assert.equal([...s.matchAll(/<ol[\s\S]*?<\/ol>/g)].length, 1);
+  assert.deepEqual([...s.matchAll(/<h3>([^<]*)<\/h3>/g)].map((m) => m[1]), ["Add your site", "Add the script tag"]);
+  assert.ok(s.includes('href="/settings.html?canister=%ANALYTICS_ID%"'));
+  const code = s.match(/<code id="install-snippet">([\s\S]*?)<\/code>/)[1];
+  assert.ok(code.startsWith("&lt;script defer\n"));
+  assert.ok(code.includes('src="%LANDING_URL%/tracker.js"'));
+  assert.ok(code.includes('data-site-id="<em>your-site</em>"'));
+  assert.ok(code.includes('data-canister-url="https://<em>your-canister-id</em>.icp.net"'));
+  assert.ok(code.endsWith("&lt;/script&gt;"));
+  assert.match(s, /<button type="button" class="land-copy" data-copy="install-snippet"[^>]*>Copy<\/button>/);
 });
 
-test("install snippets", () => {
-  const codes = [...html.matchAll(/<pre[^>]*><code[^>]*>([\s\S]*?)<\/code><\/pre>/g)].map((m) => m[1]);
-  assert.ok(html.includes('<pre class="snippet snippet--wrap"><code id="install-snippet">'));
-  assert.match(html, /<button type="button"[^>]*data-copy="install-snippet"[^>]*>Copy<\/button>/);
-  assert.equal(codes.length, 2);
-  assert.ok(codes[0].includes('&lt;script defer src="%LANDING_URL%/tracker.js"'));
-  assert.ok(codes[0].includes("data-site-id"));
-  assert.ok(codes[0].includes("data-canister-url"));
-  assert.ok(codes[1].includes("cea.track("));
+test("what you can read: four groups, twelve plus items", () => {
+  const s = section(/<div class="land-strip">[\s\S]*?<\/div>\n<\/section>/);
+  assert.match(html, /<h2[^>]*>What you can read\.<\/h2>/);
+  assert.deepEqual([...s.matchAll(/<h3>([^<]*)<\/h3>/g)].map((m) => m[1]), ["Traffic", "Content", "Sources", "Audience"]);
+  assert.equal([...s.matchAll(/<li>/g)].length, 14);
+  assert.ok(s.includes("<li>Device types</li>"));
+  assert.ok(!s.includes("Screen sizes"));
 });
 
-test("links to the public dashboard", () => {
-  assert.ok(html.includes('<a class="button button--primary" href="/dashboard.html?canister=%ANALYTICS_ID%&site=landing">'));
-  assert.ok(!html.includes('href="/dashboard/'));
-  assert.ok(!html.includes('href="/docs/"'));
+test("what it cannot do: three limits", () => {
+  const s = section(/<div class="land-limits">[\s\S]*?<\/div>\n<\/section>/);
+  assert.match(html, /<h2[^>]*>What it cannot do\.<\/h2>/);
+  assert.deepEqual([...s.matchAll(/<h3>([^<]*)<\/h3>/g)].map((m) => m[1]), ["Countries are approximate", "Numbers are estimates", "The IP passes through"]);
+  assert.equal([...s.matchAll(/<p>/g)].length, 3);
 });
 
-test("index.html uses button, card and tabs and no style element", () => {
-  for (const c of ["button", "card", "tabs"]) {
-    assert.match(html, new RegExp(`class="[^"]*\\b${c}\\b`), c);
-  }
+test("the sections come in order before the end line", () => {
+  const at = ["take-title", "install-title", "read-title", "limits-title", 'class="land-end"'].map((s) => html.indexOf(s));
+  assert.deepEqual([...at].sort((x, y) => x - y), at);
+  assert.ok(at.every((i) => i > 0));
+});
+
+test("index.html has no style element or style attribute", () => {
   assert.doesNotMatch(html, /<style\b/i);
   assert.doesNotMatch(html, /\sstyle=/i);
-});
-
-test("every aria-controls target exists", () => {
-  const ids = new Set([...html.matchAll(/\sid="([^"]*)"/g)].map((m) => m[1]));
-  const refs = [...html.matchAll(/\saria-controls="([^"]*)"/g)].map((m) => m[1]);
-  assert.ok(refs.length >= 2);
-  for (const r of refs) assert.ok(ids.has(r), r);
 });
 
 test("build fills the canister URLs", async () => {
@@ -185,35 +196,85 @@ test("build works while landing/ui does not exist", async () => {
   }
 });
 
-test("links to the docs page from the hero and the install section", () => {
-  assert.ok(html.includes('<a class="button button--secondary" href="/docs/index.html?canister=%ANALYTICS_ID%">Read the docs</a>'));
-  const hero = html.match(/<div class="hero__actions">([\s\S]*?)<\/div>/)[1];
-  assert.ok(hero.includes('<a class="button button--secondary" href="/docs/index.html?canister=%ANALYTICS_ID%">Read the docs</a>'));
-  assert.ok(html.split('href="/docs/index.html?canister=%ANALYTICS_ID%"').length - 1 >= 2);
-});
 
-test("index.html has the shell markers once, header before main and footer after", () => {
-  const count = (s) => html.split(s).length - 1;
-  assert.equal(count("<!-- shell:header landing -->"), 1);
-  assert.equal(count("<!-- shell:footer -->"), 1);
-  assert.ok(html.includes("<body>\n<!-- shell:header landing -->\n<main"));
-  assert.ok(html.indexOf("<!-- shell:header landing -->") < html.indexOf("<main"));
-  assert.ok(html.indexOf("<!-- shell:footer -->") > html.indexOf("</main>"));
-});
+const SKY_MOUNT = '<div class="preview" id="preview" data-canister="%ANALYTICS_ID%" data-site="landing" hidden></div>';
 
-test("built index.html has the shared header and footer", async () => {
+async function builtIndex() {
   const out = mkdtempSync(join(tmpdir(), "landing-"));
   try {
     await build(out, { ANALYTICS_CANISTER_ID: "aaaaa-aa", LANDING_CANISTER_ID: "bbbbb-bb" });
-    const built = readFileSync(join(out, "index.html"), "utf8");
-    assert.equal(built.split('<header class="shell-header">').length - 1, 1);
-    assert.equal(built.split('<footer class="shell-footer">').length - 1, 1);
-    assert.ok(built.includes('href="/docs/index.html?canister=aaaaa-aa"'));
-    assert.ok(built.includes('href="/dashboard.html?canister=aaaaa-aa"'));
-    assert.ok(!built.includes('id="auth-button"'));
-    assert.ok(!built.includes("aria-current"));
-    assert.ok(!built.includes("shell:"));
+    return readFileSync(join(out, "index.html"), "utf8");
   } finally {
     rmSync(out, { recursive: true, force: true });
   }
+}
+
+const count = (h, s) => h.split(s).length - 1;
+
+test("built index.html has one header, one footer, the nav and the theme button", async () => {
+  const built = await builtIndex();
+  assert.equal(count(built, '<header class="dash-top">'), 1);
+  assert.equal(count(built, '<footer class="land-footer">'), 1);
+  assert.equal(count(built, "data-theme-toggle"), 1);
+  assert.match(built, /<body class="dash land">/);
+  const nav = built.match(/<nav class="dash-nav" aria-label="Main">([\s\S]*?)<\/nav>/)[1];
+  assert.deepEqual([...nav.matchAll(/>([^<]+)<\/a>/g)].map((m) => m[1]), ["Install", "Docs", "GitHub"]);
+  assert.ok(built.includes("Open the dashboard</a>"));
+  assert.ok(!built.includes('id="auth-button"'));
+  assert.ok(!built.includes("aria-current"));
+  assert.ok(!built.includes("shell:"));
+  assert.ok(!built.includes("%"));
+});
+
+test("hero has the headline, the paragraph and both actions", () => {
+  assert.equal(count(html, "<h1"), 1);
+  assert.match(html, /<h1[^>]*>Know your visitors\. Keep their data\.<\/h1>/);
+  assert.ok(html.includes("<p class=\"land-lede\">Web analytics for apps on a cloud engine. One script tag, no cookies, and the numbers stay in a canister that you own.</p>"));
+  assert.match(html, /<a class="dash-pill land-pill-big" href="#install">Add it to your app<\/a>\s*<a class="land-link" href="\/docs\/index\.html\?canister=%ANALYTICS_ID%">Read the docs<\/a>/);
+});
+
+test("the traffic mount is the last element of the sky and #install exists", () => {
+  assert.ok(html.includes(`${SKY_MOUNT}\n</div></div>\n<div class="dash-wrap">`));
+  assert.equal(count(html, 'id="install"'), 1);
+  assert.ok(!html.includes("hero__"));
+});
+
+test("end line has the heading, the source link and the big pill", () => {
+  const end = html.match(/<div class="land-end">([\s\S]*?)<\/div>/)[1];
+  assert.match(end, /<h2[^>]*>Open source\. Runs on your engine\.<\/h2>/);
+  assert.ok(end.includes(`href="${GITHUB_URL}">View the source</a>`));
+  assert.ok(end.includes('href="#install">Add it to your app</a>'));
+});
+
+test("built links carry the canister and the site", async () => {
+  const built = await builtIndex();
+  const hrefs = (re) => [...built.matchAll(re)].map((m) => m[1].replaceAll("&amp;", "&"));
+  const dash = hrefs(/href="(\/dashboard\.html\?[^"]*)"/g);
+  assert.equal(dash.length, 2);
+  const withSite = dash.filter((h) => parseParams(h.split("?")[1]).site === "landing");
+  assert.equal(withSite.length, 1);
+  for (const h of dash) assert.equal(parseParams(h.slice(h.indexOf("?"))).canister, "aaaaa-aa");
+  const docs = hrefs(/href="(\/docs\/index\.html\?[^"]*)"/g);
+  assert.ok(docs.length >= 3);
+  for (const h of docs) assert.equal(parseParams(h.slice(h.indexOf("?"))).canister, "aaaaa-aa");
+  assert.ok(built.includes('href="/index.html?canister=aaaaa-aa"'));
+  assert.equal(count(built, `href="${GITHUB_URL}"`), 3);
+  assert.equal(count(built, 'href="#install"'), 3);
+});
+
+test("landing.css uses only declared tokens and no raw colour", () => {
+  const css = readStyle("landing");
+  const tokens = tokenNames();
+  for (const v of usedVars(css)) assert.ok(tokens.has(v), v);
+  assert.equal(hasRawColor(css), false);
+  assert.match(css, /scroll-behavior:\s*smooth/);
+  assert.match(css, /prefers-reduced-motion/);
+});
+
+test("build fills the gzipped tracker size and the tracker URL in the snippet", async () => {
+  const built = await builtIndex();
+  const kb = formatKb(gzipSync(readFileSync(trackerFile)).length);
+  assert.ok(built.includes(`${kb}<small>kB</small>`));
+  assert.ok(built.includes('src="https://bbbbb-bb.icp.net/tracker.js"'));
+  assert.ok(!built.includes("%TRACKER_KB%"));
 });
