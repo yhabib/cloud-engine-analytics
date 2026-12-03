@@ -79,3 +79,41 @@ test("load error and loading", async () => {
   assert.match(html, /settings__error">boom/);
   assert.match(html, /Retry/);
 });
+
+test("mount attaches listeners to a wrapper that replaceChildren drops", async () => {
+  const { mount } = await import("./owners.js");
+  const makeEl = () => {
+    const el = {
+      children: [],
+      listeners: {},
+      isConnected: true,
+      innerHTML: "",
+      addEventListener(t, f) { (el.listeners[t] ||= []).push(f); },
+      appendChild(c) { el.children.push(c); c.isConnected = true; },
+      replaceChildren() { el.children.forEach((c) => { c.isConnected = false; }); el.children = []; },
+      querySelector() { return null; },
+    };
+    return el;
+  };
+  const doc = { createElement: makeEl, activeElement: null };
+  const root = makeEl();
+  root.ownerDocument = doc;
+  doc.createElement = () => { const e = makeEl(); e.ownerDocument = doc; return e; };
+  const calls = [];
+  const mk = (name) => ({
+    principal: "aaa",
+    notify() {},
+    restart: async () => {},
+    client: { getOwners: async () => ["aaa", "bbb"], addOwner: async (p) => { calls.push([name, p]); } },
+  });
+  mount(root, mk("A"));
+  root.replaceChildren();
+  mount(root, mk("B"));
+  assert.equal(Object.keys(root.listeners).length, 0);
+  await new Promise((r) => setTimeout(r, 0));
+  const wrapB = root.children[0];
+  wrapB.listeners.input[0]({ target: { id: "owner-input", value: "ccc" } });
+  wrapB.listeners.submit[0]({ preventDefault() {} });
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(calls, [["B", "ccc"]]);
+});

@@ -99,17 +99,28 @@ export async function removeOwner(ctx, state, principal, render = () => {}) {
 
 export function mount(root, ctx) {
   const state = createState();
+  // Listeners live on a wrapper inside root, so the shell's replaceChildren()
+  // drops them together with the wrapper.
+  const wrap = root.ownerDocument.createElement("div");
+  root.appendChild(wrap);
   const render = () => {
-    root.innerHTML = ownersHtml(state, ctx.principal);
+    if (wrap.isConnected === false) return;
+    const doc = wrap.ownerDocument;
+    const hadFocus = doc && doc.activeElement && doc.activeElement.id === "owner-input";
+    wrap.innerHTML = ownersHtml(state, ctx.principal);
+    if (hadFocus) {
+      const input = wrap.querySelector("#owner-input");
+      if (input) input.focus();
+    }
   };
-  root.addEventListener("input", (e) => {
+  wrap.addEventListener("input", (e) => {
     if (e.target.id === "owner-input") state.input = e.target.value;
   });
-  root.addEventListener("submit", (e) => {
+  wrap.addEventListener("submit", (e) => {
     e.preventDefault();
     if (!state.busy) addOwner(ctx, state, state.input, render);
   });
-  root.addEventListener("click", (e) => {
+  wrap.addEventListener("click", (e) => {
     const btn = e.target.closest && e.target.closest("button[data-action]");
     if (!btn || btn.disabled || state.busy) return;
     const { action, principal } = btn.dataset;
