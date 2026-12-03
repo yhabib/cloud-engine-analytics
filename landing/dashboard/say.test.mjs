@@ -113,3 +113,24 @@ test("say.css rules start with .dash and use the class prefixes", () => {
   const sels = [...css.matchAll(/(?:^|})\s*([^{}@]+)\{/g)].map((m) => m[1]).flatMap((s) => s.split(","));
   for (const s of sels) assert.match(s.trim(), /^\.dash \.(say|pick|keys)-/);
 });
+
+test("break after the metric chip", () => {
+  const range = sayHtml({ site: "landing", metric: "visitors", value: 9, rangeId: "30d", bucket: null });
+  const day = sayHtml({ site: "landing", metric: "visitors", value: 9, rangeId: "30d", bucket: { start: DAY(2020, 12, 1) } });
+  const month = sayHtml({ site: "landing", metric: "views", value: 9, rangeId: "12m", bucket: { start: DAY(2020, 11, 1) } });
+  for (const [html, word] of [[range, "in"], [day, "on"], [month, "in"]]) {
+    assert.equal(html.match(/<br/g).length, 1);
+    assert.equal(html.match(/<br class="say-br">/g).length, 1);
+    assert.match(html, new RegExp(`</button><br class="say-br"> ${word} `));
+    assert.doesNotMatch(html, /(?:\s|<br[^>]*>)\.$/);
+    assert.match(html, /\.$/);
+  }
+});
+
+test("say.css hides the break below 900px", () => {
+  const css = readStyle("say");
+  assert.match(css, /\.dash \.say-br\s*\{[^}]*display:\s*inline/);
+  const m = css.match(/@media \(max-width: (\d+(?:\.\d+)?)px\)\s*\{\s*\.dash \.say-br\s*\{\s*display:\s*none;/);
+  assert.ok(m);
+  assert.ok(Number(m[1]) < 900);
+});

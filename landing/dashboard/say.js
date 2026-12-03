@@ -18,6 +18,9 @@ const monthFormat = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "
 const CHEVRON =
   '<svg class="say-chev" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
+// Breaks the sentence after the metric chip; say.css hides it below 900px.
+const BREAK = '<br class="say-br"> ';
+
 function chip(pick, inner) {
   return `<button type="button" class="say-tok" data-pick="${pick}" aria-haspopup="menu" aria-expanded="false">${inner}${CHEVRON}</button>`;
 }
@@ -34,10 +37,10 @@ export function sayHtml({ site, metric, value, rangeId, bucket } = {}) {
       rangeId === "12m"
         ? `in ${monthFormat.format(date)}`
         : `on <span class="say-day">${dayFormat.format(date)}</span>`;
-    return `${siteChip} had ${metricChip} ${when}.`;
+    return `${siteChip} had ${metricChip}${BREAK}${when}.`;
   }
   const range = RANGES.find((r) => r.id === rangeId) ?? RANGES.find((r) => r.id === DEFAULT_RANGE);
-  return `${siteChip} had ${metricChip} in the ${chip("range", escape(range.phrase))}.`;
+  return `${siteChip} had ${metricChip}${BREAK}in the ${chip("range", escape(range.phrase))}.`;
 }
 
 const ARROW =
