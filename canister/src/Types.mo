@@ -24,6 +24,9 @@ module {
   public type Hit = { name : Text; path : Text; referrer : Text; utmSource : Text; device : Text; browser : Text; os : Text; language : Text; timeZone : Text };
   public type Row = { key : Text; views : Nat; sessions : Nat; visitors : Nat };
   public type DayRow = { day : Nat; views : Nat; sessions : Nat; visitors : Nat; bounces : Nat };
+  public type HourRow = { hour : Nat; views : Nat; sessions : Nat; visitors : Nat; bounces : Nat };
+  public type MinuteRow = { minute : Nat; views : Nat; visitors : Nat };
+  public type Realtime = { live : Nat; minutes : [MinuteRow] };
   public type EventRow = { name : Text; count : Nat };
   public type Stats = {
     site : Text; from : Nat; to : Nat;

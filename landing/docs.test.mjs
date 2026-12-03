@@ -47,9 +47,10 @@ test("has the tracker tag for the landing site", () => {
   assert.match(tag, /data-canister-url="%ANALYTICS_URL%"/);
 });
 
-test("has the five sections", () => {
+test("has the six sections", () => {
   const h2 = [...html.matchAll(/<h2 class="page__heading"[^>]*>([^<]*)</g)].map((m) => m[1]);
   assert.deepEqual(h2, [
+    "Install the app",
     "Install with the script tag",
     "Install with the package",
     "Content Security Policy",
@@ -59,7 +60,7 @@ test("has the five sections", () => {
 });
 
 test("snippets and key terms are present", () => {
-  for (const t of ["%LANDING_URL%/tracker.js", "npm install cloud-engine-analytics", "init(", "script-src", "connect-src", ".ic-assets.json5", "add_site", "403"]) {
+  for (const t of ["https://&lt;your-dashboard-id&gt;.icp.net/tracker.js", "npm install cloud-engine-analytics", "init(", "script-src", "connect-src", ".ic-assets.json5", "add_site", "403"]) {
     assert.ok(html.includes(t), t);
   }
 });
@@ -75,4 +76,35 @@ test("every aria-controls target exists", () => {
 test("no style element and no style attribute", () => {
   assert.doesNotMatch(html, /<style\b/i);
   assert.doesNotMatch(html, /\sstyle=/i);
+});
+
+test("the install section has the steps, commands and copy buttons", () => {
+  const sec = html.match(/<section aria-labelledby="install-title">[\s\S]*?<\/section>/)?.[0] ?? "";
+  assert.ok(sec.length > 0);
+  assert.ok(html.indexOf('aria-labelledby="install-title"') < html.indexOf('aria-labelledby="script-title"'));
+  const h3 = [...sec.matchAll(/<h3>([^<]*)</g)].map((m) => m[1]);
+  assert.deepEqual(h3, ["Install the app on your engine", "Add your site", "Add the script tag", "Upgrade"]);
+  for (const t of [
+    "git clone https://github.com/dfinity/cloud-engine-analytics",
+    "cd cloud-engine-analytics",
+    "icp identity link web &lt;name&gt; --app &lt;engine-console-host&gt;",
+    "icp identity default &lt;name&gt;",
+    "icp deploy -e ic --subnet &lt;subnet-id&gt;",
+    "add_owner",
+    "icp deploy -e ic",
+    "reinstall",
+  ]) assert.ok(sec.includes(t), t);
+  const ids = [...sec.matchAll(/<code id="([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(ids.length >= 4);
+  for (const id of ids) assert.match(sec, new RegExp(`<button type="button"[^>]*data-copy="${id}"`), id);
+});
+
+test("the page has no %LANDING_URL% and uses the dashboard tracker URL", () => {
+  assert.ok(!html.includes("%LANDING_URL%"));
+  assert.ok(html.includes("https://&lt;your-dashboard-id&gt;.icp.net/tracker.js"));
+});
+
+test("the head loads /ui/copy.js as a module", () => {
+  const head = html.slice(0, html.indexOf("</head>"));
+  assert.match(head, /<script type="module" src="\/ui\/copy\.js"><\/script>/);
 });

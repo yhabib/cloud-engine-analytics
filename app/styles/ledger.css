@@ -8,7 +8,7 @@
 
 .dash .ledger-strip {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 40px;
   margin-top: 72px;
 }
@@ -153,56 +153,30 @@
   display: none;
 }
 
-.dash .ledger-tile {
+.dash .ledger-map {
+  margin-top: 12px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.dash .ledger-map .map-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.dash .ledger-icon {
   flex: none;
-  width: 20px;
-  height: 20px;
-  border-radius: 6px;
-  display: grid;
-  place-items: center;
-  font-style: normal;
-  font-size: 11px;
-  font-weight: 600;
-}
-
-.dash .ledger-tile svg {
-  width: 12px;
-  height: 12px;
-}
-
-.dash .ledger-tile--direct {
-  background: var(--dash-rule);
+  width: 16px;
+  height: 16px;
   color: var(--dash-ink-2);
 }
 
-.dash .ledger-tile--1 {
-  background: var(--dash-tile-1-bg);
-  color: var(--dash-tile-1-ink);
-}
-
-.dash .ledger-tile--2 {
-  background: var(--dash-tile-2-bg);
-  color: var(--dash-tile-2-ink);
-}
-
-.dash .ledger-tile--3 {
-  background: var(--dash-tile-3-bg);
-  color: var(--dash-tile-3-ink);
-}
-
-.dash .ledger-tile--4 {
-  background: var(--dash-tile-4-bg);
-  color: var(--dash-tile-4-ink);
-}
-
-.dash .ledger-code {
+.dash .ledger-flag {
   flex: none;
-  width: 24px;
+  width: 20px;
   font-style: normal;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--dash-ink-3);
+  line-height: 1;
 }
 
 .dash .ledger-note,
@@ -252,7 +226,7 @@
   }
 
   .dash .ledger-strip {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: 1fr;
     gap: 44px 28px;
     margin-top: 56px;
   }

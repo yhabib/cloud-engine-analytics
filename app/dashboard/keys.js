@@ -2,7 +2,14 @@
 
 const KEYS = {
   s: "site",
-  m: "metric",
+  c: "metric",
+  r: "realtime",
+  d: "today",
+  e: "yesterday",
+  w: "7d",
+  t: "30d",
+  m: "mtd",
+  l: "12m",
   1: "7d",
   2: "30d",
   3: "12m",
@@ -31,9 +38,12 @@ export function shortcutOf(event) {
 
 const ROWS = [
   ["Change the site", ["S"]],
-  ["Change the metric", ["M"]],
-  ["7 days, 30 days, 12 months", ["1", "2", "3"]],
-  ["Read one day", ["←", "→"]],
+  ["Change the metric", ["C"]],
+  ["Realtime, today, yesterday", ["R", "D", "E"]],
+  ["Last 7 days, last 30 days", ["W", "T"]],
+  ["Month to date, last 12 months", ["M", "L"]],
+  ["Last 7 days, 30 days, 12 months", ["1", "2", "3"]],
+  ["Read one bar", ["←", "→"]],
   ["Back to the total", ["Esc"]],
   ["Show this list", ["?"]],
 ];

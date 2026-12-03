@@ -1,6 +1,8 @@
 // The lower part of the dashboard: lists without cards. Pure functions that return strings.
 import { escape } from "./chart.js";
-import { countries } from "./countries.js";
+import { countries, flagOf } from "./countries.js";
+import { renderMap } from "./map.js";
+import { browserIcon, systemIcon, screenIcon, sourceIcon } from "./icons.js";
 
 const EMPTY_TEXT = "No data for this period.";
 const COUNTRIES_NOTE = "Approximate, from the time zone.";
@@ -63,31 +65,56 @@ function heading(title, extra = "") {
   return `<div class="ledger-head"><h2 class="ledger-title">${escape(title)}</h2>${extra}</div>`;
 }
 
-export function hostTile(host) {
-  let h = 0;
-  for (const ch of String(host)) h = (h * 31 + ch.codePointAt(0)) >>> 0;
-  return (h % 4) + 1;
-}
-
-const ARROW =
-  '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2.5 6h7M6.5 3l3 3-3 3"/></svg>';
-
 const DEVICES = { desktop: "Desktop", mobile: "Mobile", tablet: "Tablet", unknown: "Unknown" };
 
 function referrerLabel(key) {
-  if (key === "" || key === "(none)") return `<i class="ledger-tile ledger-tile--direct" aria-hidden="true">${ARROW}</i><span>Direct</span>`;
-  const letter = String(key).trim().charAt(0).toUpperCase();
-  return `<i class="ledger-tile ledger-tile--${hostTile(key)}" aria-hidden="true">${escape(letter)}</i><span>${escape(key)}</span>`;
+  const direct = key === "" || key === "(none)";
+  return `${sourceIcon(key)}<span>${direct ? "Direct" : escape(key)}</span>`;
 }
 
 function countryLabel(c) {
-  const code = c.key ? `<i class="ledger-code">${escape(c.key)}</i>` : "";
-  return `${code}<span>${escape(c.name)}</span>`;
+  const flag = c.key ? `<i class="ledger-flag" aria-hidden="true">${flagOf(c.key)}</i>` : "";
+  return `${flag}<span>${escape(c.name)}</span>`;
 }
 
 function plain(rows, limit, labelOf, keyClass) {
   const items = sorted(rows).map((r) => ({ label: labelOf(r), value: visitorsOf(r), keyClass }));
   return items.length ? list(items, limit) : empty();
+}
+
+const deviceName = (key) => (Object.hasOwn(DEVICES, key) ? DEVICES[key] : escape(key));
+
+function devices(stats) {
+  const tabs = [
+    ["browsers", "Browsers", stats.browsers, (r) => `${browserIcon(r.key)}<span>${escape(r.key)}</span>`],
+    ["systems", "Systems", stats.oses, (r) => `${systemIcon(r.key)}<span>${escape(r.key)}</span>`],
+    ["screens", "Screens", stats.devices, (r) => `${screenIcon(r.key)}<span>${deviceName(r.key)}</span>`],
+  ];
+  const head =
+    `<div class="ledger-tabs" data-tabs role="tablist" aria-label="Devices">` +
+    tabs
+      .map(([id, title], n) => `<button type="button" class="ledger-tab" role="tab" id="ledger-tab-${id}" aria-selected="${n === 0}"${n === 0 ? "" : ' tabindex="-1"'} aria-controls="ledger-panel-${id}">${title}</button>`)
+      .join("") +
+    `</div>`;
+  const panels = tabs
+    .map(([id, , rows, labelOf], n) => `<div role="tabpanel" id="ledger-panel-${id}" aria-labelledby="ledger-tab-${id}"${n === 0 ? "" : " hidden"}>${plain(rows, SECOND_ROWS, labelOf)}</div>`)
+    .join("");
+  return section("devices", heading("Devices", head), panels);
+}
+
+function countryTabs() {
+  const tab = (id, title, on) =>
+    `<button type="button" class="ledger-tab" role="tab" id="ledger-tab-${id}" aria-selected="${on}"${on ? "" : ' tabindex="-1"'} aria-controls="ledger-panel-${id}">${title}</button>`;
+  return `<div class="ledger-tabs" data-tabs role="tablist" aria-label="Countries">${tab("map", "Map", true)}${tab("countries", "Countries", false)}</div>`;
+}
+
+function countryPanels(rows, places) {
+  const mapBody = renderMap(rows) + (places.length ? "" : empty());
+  return (
+    `<div role="tabpanel" id="ledger-panel-map" class="ledger-map" aria-labelledby="ledger-tab-map">${mapBody}</div>` +
+    `<div role="tabpanel" id="ledger-panel-countries" aria-labelledby="ledger-tab-countries" hidden>${places.length ? list(places, SECOND_ROWS) : empty()}</div>` +
+    (places.length ? `<p class="ledger-note">${COUNTRIES_NOTE}</p>` : "")
+  );
 }
 
 function sources(stats) {
@@ -115,9 +142,10 @@ function events(rows) {
   return `<section class="ledger-events">${heading("Events")}${list_}</section>`;
 }
 
-export function renderGround(stats) {
+export function renderGround(stats, { note } = {}) {
   const s = stats || {};
-  const places = countries(s.timeZones)
+  const rows = countries(s.timeZones);
+  const places = rows
     .map((c) => ({ label: countryLabel(c), value: Number(c.visitors) || 0 }))
     .sort((a, b) => b.value - a.value);
 
@@ -126,19 +154,13 @@ export function renderGround(stats) {
     heading("Pages", `<span class="ledger-of">by visitors</span>`),
     plain(s.paths, FIRST_ROWS, (r) => `<span>${escape(r.key)}</span>`, "ledger-path"),
   );
-  const countriesSection = section(
-    "countries",
-    heading("Countries"),
-    (places.length ? list(places, SECOND_ROWS) : empty()) + (places.length ? `<p class="ledger-note">${COUNTRIES_NOTE}</p>` : ""),
-  );
-  const simple = (name, title, rows, labelOf = (r) => `<span>${escape(r.key)}</span>`) =>
-    section(name, heading(title), plain(rows, SECOND_ROWS, labelOf));
-
+  const countriesSection = section("countries", heading("Countries", countryTabs()), countryPanels(rows, places));
   return (
     `<div class="ledger">` +
     `<div class="ledger-cols">${pages}${sources(s)}</div>` +
-    `<div class="ledger-strip">${countriesSection}${simple("browsers", "Browsers", s.browsers)}${simple("systems", "Systems", s.oses)}${simple("screens", "Screens", s.devices, (r) => `<span>${Object.hasOwn(DEVICES, r.key) ? DEVICES[r.key] : escape(r.key)}</span>`)}</div>` +
+    `<div class="ledger-strip">${countriesSection}${devices(s)}</div>` +
     events(s.events) +
+    (note ? `<p class="ledger-note ledger-range-note">${escape(note)}</p>` : "") +
     `</div>`
   );
 }
