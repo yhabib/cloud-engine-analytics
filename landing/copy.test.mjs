@@ -60,6 +60,10 @@ test("a second copy within 2000 ms clears the first timer", async () => {
   await copyFrom(button, deps);
   assert.deepEqual(cleared, [1]);
   assert.equal(timers.length, 2);
+  // The first timer is cleared, so the label stays "Copied" until the second fires.
+  assert.equal(button.textContent, "Copied");
+  timers[1].fn();
+  assert.equal(button.textContent, "Copy");
 });
 
 test("init wires each button once even when called twice", () => {
