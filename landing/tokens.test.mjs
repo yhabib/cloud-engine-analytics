@@ -77,7 +77,7 @@ test("base.css uses only declared tokens and no raw colour", () => {
 });
 
 const DASH_COLORS = ["paper", "ink", "ink-2", "ink-3", "rule", "sky-0", "sky-1", "chip", "chip-hover", "accent",
-  "on-accent", "up", "down", "live", "menu", "pill", "pill-ink",
+  "on-accent", "menu", "pill", "pill-ink",
   ...[1, 2, 3, 4].flatMap((n) => [`tile-${n}-bg`, `tile-${n}-ink`])].map((n) => `--dash-${n}`);
 const DASH_HEX = DASH_COLORS.filter((n) => !/rule|chip/.test(n));
 const NEW_DASH = ["bar", "horizon", "head", "chip-edge"].map((n) => `--dash-${n}`);
@@ -153,21 +153,9 @@ for (const [name, theme] of [["light", light], ["dark", dark]]) {
   });
 }
 
-for (const [name, theme] of [["light", light], ["dark", dark]]) {
-  test(`change arrow colours reach 3:1 on the sky in ${name} theme`, () => {
-    for (const fg of ["--dash-up", "--dash-down"]) {
-      const r = ratio(theme[fg], theme["--dash-sky-1"]);
-      assert.ok(r >= 3, `${fg}: ${r.toFixed(2)}`);
-    }
-  });
-}
-
-for (const [name, theme] of [["light", light], ["dark", dark]]) {
-  test(`live dot reaches 3:1 on the sky in ${name} theme`, () => {
-    const r = ratio(theme["--dash-live"], theme["--dash-sky-1"]);
-    assert.ok(r >= 3, `--dash-live: ${r.toFixed(2)}`);
-  });
-}
+test("the change and live tokens are no longer declared", () => {
+  for (const n of ["up", "down", "live"]) assert.ok(!tokens.includes(`--dash-${n}:`), `--dash-${n}`);
+});
 
 test("fonts.css has no raw colour", () => {
   assert.equal(hasRawColor(readStyle("fonts")), false);

@@ -39,12 +39,6 @@ export function rangeDays(rangeId, today) {
   return { from: today - (span - 1), to: today };
 }
 
-export function priorDays(rangeId, today) {
-  const span = SPAN[rangeId] ?? SPAN[DEFAULT_RANGE];
-  const { from } = rangeDays(rangeId, today);
-  return { from: from - span, to: from - 1 };
-}
-
 function monthStart(day) {
   const d = new Date(day * DAY_MS);
   return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) / DAY_MS;
@@ -91,13 +85,6 @@ export function buckets(days, rangeId, from, to) {
   }
   for (const r of inRange) add(index.get(monthly ? monthStart(r.day) : r.day), r);
   return out;
-}
-
-export function priorSeries(series, prior, rangeId) {
-  if (prior == null) return null;
-  const pb = buckets(prior.days, rangeId, prior.from, prior.to);
-  const offset = series.length - pb.length;
-  return series.map((_, i) => pb[i - offset] ?? null);
 }
 
 export function parseParams(search) {
