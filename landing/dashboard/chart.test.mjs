@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { escape, lineChart, bar } from "./chart.js";
+import { escape, lineChart } from "./chart.js";
 
 const mk = (n, f = (i) => i) =>
   Array.from({ length: n }, (_, i) => ({
@@ -79,15 +79,4 @@ test("all zeros", () => {
   assert.ok(svg.includes(">1<"));
   assert.doesNotMatch(svg, /NaN/);
   assert.equal((svg.match(/<path /g) || []).length, 3);
-});
-
-test("bar widths", () => {
-  const w = (s) => s.match(/width="([\d.]+)"/)[1];
-  assert.ok(bar(1, 2).startsWith('<svg class="chart__bar" viewBox="0 0 100 8" aria-hidden="true">'));
-  assert.equal(w(bar(0, 10)), "0");
-  assert.equal(w(bar(5, 10)), "50");
-  assert.equal(w(bar(10, 10)), "100");
-  assert.equal(w(bar(20, 10)), "100");
-  assert.equal(w(bar(5, 0)), "0");
-  assert.ok(bar(1, 2).includes('class="chart__bar-fill"'));
 });

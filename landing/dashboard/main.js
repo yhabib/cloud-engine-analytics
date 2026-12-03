@@ -1,33 +1,91 @@
 import { createClient, createAuth } from "./api.js";
-import { todayDay } from "./range.js";
+import { todayDay, buckets, RANGES } from "./range.js";
 import { createController } from "./controller.js";
 import { escape } from "./chart.js";
+import { METRICS, metricValue, formatMetric } from "./metrics.js";
+import { sayHtml, subHtml } from "./say.js";
+import { openMenu, closeMenu, isMenuOpen } from "./picker.js";
+import { shortcutOf, mountHelp } from "./keys.js";
+import { mountChart } from "./plot.js";
+import { init as initTabs } from "../ui/tabs.js";
 import { carryCanister } from "../ui/shell.js";
 
 const $ = (id) => document.getElementById(id);
+const say = $("say");
+const sub = $("sub");
+const plot = $("plot");
+const axis = $("axis");
 const report = $("report");
-const select = $("site-select");
-const group = $("range-group");
 const authButton = $("auth-button");
 const message = $("message");
 let signedIn = false;
+let current = null; // the last state given to render
+let series = [];
 
 carryCanister(document, window.location.search);
 
 const canister = new URLSearchParams(window.location.search).get("canister")?.trim();
 if (canister) $("settings-link").href = `/settings.html?canister=${encodeURIComponent(canister)}`;
 
+const CHEVRON =
+  '<svg class="say-chev" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+// The sentence while there is no report: only the site, so it can still be changed.
+function siteOnlyHtml(site) {
+  if (!site) return "Dashboard";
+  return `<button type="button" class="say-tok" data-pick="site" aria-haspopup="menu" aria-expanded="false">${escape(site)}${CHEVRON}</button>`;
+}
+
+function totalHtml(state) {
+  return sayHtml({
+    site: state.site,
+    metric: state.metric,
+    value: metricValue(state.stats.total, state.metric),
+    rangeId: state.range,
+    bucket: null,
+  });
+}
+
+function onScrub(i) {
+  if (!current || !current.stats || isMenuOpen()) return;
+  const bucket = i == null ? null : series[i];
+  if (i != null && !bucket) return;
+  say.innerHTML = bucket
+    ? sayHtml({
+        site: current.site,
+        metric: current.metric,
+        value: metricValue(bucket, current.metric),
+        rangeId: current.range,
+        bucket,
+      })
+    : totalHtml(current);
+}
+
+const chart = mountChart(plot, axis, { onScrub });
+const help = mountHelp($("help-button"), $("help-panel"));
+
 function render(state) {
-  report.innerHTML = state.html;
-  select.innerHTML = state.sites
-    .map((s) => `<option value="${escape(s)}"${s === state.site ? " selected" : ""}>${escape(s)}</option>`)
-    .join("");
-  $("site-field").hidden = !state.site || state.sites.length === 0;
-  select.disabled = state.busy || state.sites.length === 0;
-  for (const b of group.querySelectorAll("button")) {
-    b.setAttribute("aria-pressed", String(b.dataset.range === state.range));
-    b.disabled = state.busy;
+  closeMenu();
+  const focused = document.activeElement?.dataset?.pick;
+  current = state;
+  const { stats } = state;
+  if (stats) {
+    say.innerHTML = totalHtml(state);
+    sub.innerHTML = subHtml(stats.total, state.metric);
+    series = buckets(stats.days, state.range, stats.from, stats.to);
+    plot.hidden = false;
+    axis.hidden = false;
+    chart.update(series, { metric: state.metric, rangeId: state.range });
+  } else {
+    say.innerHTML = siteOnlyHtml(state.site);
+    sub.innerHTML = "";
+    series = [];
+    plot.hidden = true;
+    axis.hidden = true;
   }
+  if (focused) say.querySelector(`[data-pick="${focused}"]`)?.focus();
+  report.innerHTML = state.html;
+  if (stats) initTabs(report);
   signedIn = state.signedIn;
   authButton.textContent = signedIn ? "Sign out" : "Sign in";
   authButton.disabled = state.busy;
@@ -45,11 +103,74 @@ const controller = createController({
   trackerUrl: window.location.origin + "/tracker.js",
 });
 
-select.addEventListener("change", () => controller.selectSite(select.value));
-group.addEventListener("click", (e) => {
-  const b = e.target.closest("button[data-range]");
-  if (b) controller.selectRange(b.dataset.range);
+function menuItems(kind) {
+  const state = current;
+  if (kind === "site") {
+    return {
+      items: state.sites.map((s) => ({ value: s, label: s, checked: s === state.site })),
+      pick: (v) => controller.selectSite(v),
+    };
+  }
+  if (kind === "metric") {
+    return {
+      items: METRICS.map((m) => ({
+        value: m.id,
+        label: m.unit[0].toUpperCase() + m.unit.slice(1),
+        note: formatMetric(metricValue(state.stats.total, m.id), m.id),
+        checked: m.id === state.metric,
+      })),
+      pick: (v) => controller.selectMetric(v),
+    };
+  }
+  return {
+    items: RANGES.map((r) => ({
+      value: r.id,
+      label: r.phrase[0].toUpperCase() + r.phrase.slice(1),
+      key: r.key,
+      checked: r.id === state.range,
+    })),
+    pick: (v) => controller.selectRange(v),
+  };
+}
+
+function open(kind) {
+  const button = say.querySelector(`[data-pick="${kind}"]`);
+  if (!button || !current) return false;
+  if (kind !== "site" && !current.stats) return false;
+  const { items, pick } = menuItems(kind);
+  openMenu(button, items, pick);
+  return true;
+}
+
+say.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-pick]");
+  if (b) open(b.dataset.pick);
 });
+sub.addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-metric]");
+  if (b) controller.selectMetric(b.dataset.metric);
+});
+
+document.addEventListener("keydown", (e) => {
+  if (isMenuOpen()) return;
+  const action = shortcutOf(e);
+  if (!action) return;
+  if (action === "site" || action === "metric") {
+    if (open(action)) e.preventDefault();
+  } else if (action === "7d" || action === "30d" || action === "12m") {
+    controller.selectRange(action);
+  } else if (action === "prev") {
+    if (current?.stats) chart.step(-1);
+  } else if (action === "next") {
+    if (current?.stats) chart.step(1);
+  } else if (action === "escape") {
+    help.toggle(false);
+    chart.scrub(null);
+  } else if (action === "help") {
+    help.toggle();
+  }
+});
+
 authButton.addEventListener("click", () => (signedIn ? controller.signOut() : controller.signIn()));
 report.addEventListener("click", (e) => {
   if (e.target.closest('[data-action="retry"]')) controller.retry();
