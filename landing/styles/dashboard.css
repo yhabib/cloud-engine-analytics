@@ -264,7 +264,13 @@
 }
 
 .dash .shell-footer__inner {
+  display: flex;
+  gap: 16px;
   padding: 0;
+}
+
+.dash .shell-footer__note {
+  color: var(--dash-ink-2);
 }
 
 .dash .shell-footer__link {
