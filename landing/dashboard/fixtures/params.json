@@ -16,6 +16,10 @@
     "params": { "canister": "rrkah-fqaaa-aaaaa-aaaaq-cai", "site": "a", "range": "30d", "metric": "views-per-session" }
   },
   {
+    "search": "?canister=rrkah-fqaaa-aaaaa-aaaaq-cai&site=a&range=30d&metric=bounce-rate",
+    "params": { "canister": "rrkah-fqaaa-aaaaa-aaaaq-cai", "site": "a", "range": "30d", "metric": "bounce-rate" }
+  },
+  {
     "search": "?canister=rrkah-fqaaa-aaaaa-aaaaq-cai&site=a&range=7d&metric=bogus",
     "parseOnly": true,
     "params": { "canister": "rrkah-fqaaa-aaaaa-aaaaq-cai", "site": "a", "range": "7d", "metric": "visitors" }
