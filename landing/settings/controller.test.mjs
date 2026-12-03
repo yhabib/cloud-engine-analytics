@@ -170,3 +170,30 @@ test("sections are emptied and shown before each mount", async () => {
   await t.controller.start();
   assert.ok(t.calls.mounts.every((m) => m.hiddenAtMount === false));
 });
+
+test("signIn state flag", async () => {
+  let t = setup({ signedIn: false });
+  await t.controller.start();
+  assert.equal(t.state().signIn, true);
+  await t.controller.signIn();
+  assert.equal(t.state().signIn, false);
+  await t.controller.signOut();
+  assert.equal(t.state().signIn, true);
+
+  t = setup({ search: "" });
+  await t.controller.start();
+  assert.equal(t.state().signIn, false);
+
+  t = setup({ listSites: () => { throw new Error("boom"); } });
+  await t.controller.start();
+  assert.equal(t.state().retry, true);
+  assert.equal(t.state().signIn, false);
+
+  t = setup({ listSites: () => { throw new Error("not an owner"); } });
+  await t.controller.start();
+  assert.equal(t.state().signIn, false);
+
+  t = setup();
+  await t.controller.start();
+  assert.equal(t.state().signIn, false);
+});
