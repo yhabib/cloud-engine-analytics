@@ -1,5 +1,5 @@
 import { createClient, createAuth } from "./api.js";
-import { todayDay, buckets, RANGES } from "./range.js";
+import { todayDay, buckets, hourBuckets, minuteBuckets, seriesKind, RANGES } from "./range.js";
 import { createController } from "./controller.js";
 import { resolveCanisterId, readCanisterEnv } from "./canister-id.js";
 import { escape } from "./chart.js";
@@ -9,6 +9,7 @@ import { openMenu, closeMenu, isMenuOpen } from "./picker.js";
 import { shortcutOf, mountHelp } from "./keys.js";
 import { mountMetricRow } from "./metric-row.js";
 import { mountChart } from "./plot.js";
+import { mountLive } from "./live.js";
 import { initMap } from "./map.js";
 import { init as initTabs } from "../ui/tabs.js";
 import { carryCanister } from "../ui/shell.js";
@@ -51,18 +52,35 @@ function totalHtml(state) {
   });
 }
 
+// Realtime draws page views per minute, whatever metric is chosen.
+function chartMetric(state) {
+  return seriesKind(state.range) === "minute" ? "views" : state.metric;
+}
+
+function seriesOf(state) {
+  const { stats } = state;
+  const kind = seriesKind(state.range);
+  if (kind === "hour") return hourBuckets(state.hours ?? [], stats.from, Date.now());
+  if (kind === "minute") return minuteBuckets(state.realtime?.minutes ?? []);
+  return buckets(stats.days, state.range, stats.from, stats.to);
+}
+
+let scrubAt = null; // the bar under the pointer or keyboard, or null
 function onScrub(i) {
+  scrubAt = i;
   if (!current || !current.stats || isMenuOpen()) return;
   const bucket = i == null ? null : series[i];
   if (i != null && !bucket) return;
-  row.scrub(i);
-  say.innerHTML = bucket
+  const shown = bucket && !bucket.future ? bucket : null;
+  // A minute bar leaves the metric row on the totals.
+  row.scrub(shown && bucket.minute == null ? i : null);
+  say.innerHTML = shown
     ? sayHtml({
         site: current.site,
-        metric: current.metric,
-        value: metricValue(bucket, current.metric),
+        metric: chartMetric(current),
+        value: metricValue(shown, chartMetric(current)),
         rangeId: current.range,
-        bucket,
+        bucket: shown,
       })
     : totalHtml(current);
 }
@@ -72,19 +90,36 @@ const row = mountMetricRow(metrics, { onPick: (id) => controller.selectMetric(id
 const chart = mountChart(plot, axis, { onScrub });
 const help = mountHelp($("help-button"), $("help-panel"));
 
+const live = mountLive($("live"), { onOpen: () => controller.selectRange("realtime") });
+// "sites" is left out: the controller hands out a new array on every render.
+const STABLE = ["site", "range", "metric", "stats", "html", "signedIn", "busy", "message"];
+const sameSites = (a, b) =>
+  a === b || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((s, i) => s === b[i] || JSON.stringify(s) === JSON.stringify(b[i])));
+
 function render(state) {
-  closeMenu();
-  const focused = document.activeElement?.dataset?.pick;
+  const prev = current;
+  const liveOnly = !!prev && state.stats && STABLE.every((k) => prev[k] === state[k]) && sameSites(prev.sites, state.sites);
   current = state;
   const { stats } = state;
+  live.update(state.site ? state.live : null);
+  if (liveOnly) {
+    // A 30 s refresh: only the chart and the live element change.
+    series = seriesOf(state);
+    const keep = scrubAt;
+    chart.update(series, { metric: chartMetric(state), rangeId: state.range });
+    if (keep != null) chart.scrub(keep); // update() clears a scrub; put it back
+    return;
+  }
+  closeMenu();
+  const focused = document.activeElement?.dataset?.pick;
   if (stats) {
     say.innerHTML = totalHtml(state);
-    series = buckets(stats.days, state.range, stats.from, stats.to);
-    row.update({ total: stats.total, series, metric: state.metric });
+    series = seriesOf(state);
+    row.update({ total: stats.total, series: seriesKind(state.range) === "minute" ? [] : series, metric: state.metric });
     metrics.hidden = false;
     plot.hidden = false;
     axis.hidden = false;
-    chart.update(series, { metric: state.metric, rangeId: state.range });
+    chart.update(series, { metric: chartMetric(state), rangeId: state.range });
   } else {
     say.innerHTML = siteOnlyHtml(state.site);
     series = [];
@@ -93,10 +128,12 @@ function render(state) {
     axis.hidden = true;
   }
   if (focused) say.querySelector(`[data-pick="${focused}"]`)?.focus();
-  report.innerHTML = state.html;
-  if (stats) {
-    initTabs(report);
-    initMap(report);
+  if (!prev || prev.html !== state.html || !prev.stats !== !stats) {
+    report.innerHTML = state.html;
+    if (stats) {
+      initTabs(report);
+      initMap(report);
+    }
   }
   signedIn = state.signedIn;
   authButton.textContent = signedIn ? "Sign out" : "Sign in";
@@ -113,6 +150,7 @@ const controller = createController({
   setUrl: (url) => history.replaceState(null, "", url + window.location.hash),
   navigate: (url) => window.location.assign(url),
   todayDay,
+  isVisible: () => document.visibilityState === "visible",
   render,
   trackerUrl: window.location.origin + "/tracker.js",
 });
@@ -139,8 +177,9 @@ function menuItems(kind) {
   return {
     items: RANGES.map((r) => ({
       value: r.id,
-      label: r.phrase[0].toUpperCase() + r.phrase.slice(1),
+      label: r.label,
       key: r.key,
+      group: r.group,
       checked: r.id === state.range,
     })),
     pick: (v) => controller.selectRange(v),
@@ -167,7 +206,7 @@ document.addEventListener("keydown", (e) => {
   if (!action) return;
   if (action === "site" || action === "metric") {
     if (open(action)) e.preventDefault();
-  } else if (action === "7d" || action === "30d" || action === "12m") {
+  } else if (RANGES.some((r) => r.id === action)) {
     controller.selectRange(action);
   } else if (action === "prev") {
     if (current?.stats) chart.step(-1);
@@ -192,6 +231,10 @@ report.addEventListener("submit", (e) => {
   if (!form) return;
   e.preventDefault();
   controller.createSite(form.elements.id.value, form.elements.origins.value);
+});
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") controller.refreshLive();
 });
 
 controller.start();

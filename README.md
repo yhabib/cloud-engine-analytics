@@ -149,8 +149,6 @@ The canister also keeps page views and visitors for each minute of the last 30 m
 
 For this count only, the canister keeps the visitor hashes of the last minutes, at most 20000 per site, and drops them at the end of the UTC day.
 
-The dashboard does not show this count.
-
 ## Sites
 
 An owner adds a site with an ID and its allowed origins using `add_site`. Calling it again with an existing ID replaces the origins of that site. `list_sites` lists the sites and `remove_site` removes one, together with its public flag and all its stored data. `add_owner(p)` and `remove_owner(p)` change the owner list. An owner or a controller can call them; anyone else gets "not an owner". `add_owner` rejects the anonymous principal ("invalid owner") and does nothing if the principal is already an owner. `remove_owner` does nothing if the principal is not an owner, and the last owner cannot be removed ("cannot remove the last owner"). An owner may remove themself. Only a controller can replace the whole list with `set_owners`.
@@ -208,10 +206,16 @@ Routes:
 
 - `/` goes to `/sites`.
 - `/sites` lists the sites. With no site, a signed-in owner sees a form to create the first one, and a signed-out visitor sees the public sites, or a note that there are none.
-- `/sites/<site-id>?range=<7d|30d|12m>&metric=<visitors|views|sessions|views-per-session|bounce-rate>` shows one site. `range` defaults to `30d` and `metric` to `visitors`; a value that is not valid falls back to the default. Changing the site, range or metric updates the address too.
+- `/sites/<site-id>?range=<realtime|today|yesterday|7d|30d|mtd|12m>&metric=<visitors|views|sessions|views-per-session|bounce-rate>` shows one site. `range` defaults to `30d` and `metric` to `visitors`; a value that is not valid falls back to the default. Changing the site, range or metric updates the address too.
 - Any other path says the page does not exist and links to `/sites`.
 
-Below the sentence, a row of four metrics (visitors, page views, sessions, views per session) shows the totals of the range, or the values of one day while the chart is scrubbed; a click selects that metric. The bounce rate is bounces divided by sessions, shown as a percent, and a day without sessions shows no value and no bar.
+The range menu has three groups: Realtime, Today, Yesterday; Last 7 days, Last 30 days; Month to date, Last 12 months. Its keys are R, D, E, W, T, M and L (1, 2 and 3 still pick 7d, 30d and 12m). The metric menu moved from M to C.
+
+Today and Yesterday show 24 hourly bars (UTC). Realtime shows 30 minute bars of page views, refreshed every 30 seconds; its lists show all of today, as the page says below them.
+
+Next to the site name, a live count (a green dot and "N current visitors") is refreshed every 30 seconds while the tab is visible; a click opens Realtime.
+
+Below the sentence, a row of four metrics (visitors, page views, sessions, views per session) shows the totals of the range, or the values of one day, hour or minute bar while the chart is scrubbed; a click selects that metric. The bounce rate is bounces divided by sessions, shown as a percent, and a day without sessions shows no value and no bar.
 
 Owners sign in with Internet Identity. The identity must be in the canister's owner list; if it is not, the dashboard says so and shows the principal to add. Public sites open without signing in.
 

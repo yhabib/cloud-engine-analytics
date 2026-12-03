@@ -122,3 +122,10 @@ test("live.css uses only declared tokens and no raw colour", () => {
   for (const v of usedVars(css)) assert.ok(names.has(v), `undeclared ${v}`);
   assert.equal(hasRawColor(css), false);
 });
+
+test("main.js live-only render compares sites by content, not identity", () => {
+  const main = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "dashboard", "main.js"), "utf8");
+  const stable = main.match(/const STABLE = \[([^\]]*)\]/)[1];
+  assert.doesNotMatch(stable, /"sites"/);
+  assert.match(main, /sameSites\(prev\.sites, state\.sites\)/);
+});
