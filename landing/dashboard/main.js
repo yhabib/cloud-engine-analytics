@@ -6,6 +6,7 @@ import { METRICS, metricValue, formatMetric } from "./metrics.js";
 import { sayHtml, subHtml } from "./say.js";
 import { openMenu, closeMenu, isMenuOpen } from "./picker.js";
 import { shortcutOf, mountHelp } from "./keys.js";
+import { createLive, liveView } from "./live.js";
 import { mountChart } from "./plot.js";
 import { init as initTabs } from "../ui/tabs.js";
 import { carryCanister } from "../ui/shell.js";
@@ -15,6 +16,9 @@ const say = $("say");
 const sub = $("sub");
 const plot = $("plot");
 const legend = $("legend");
+const legendPrior = $("legend-prior");
+const live = $("live");
+const liveCount = $("live-count");
 const legendBefore = $("legend-before");
 const axis = $("axis");
 const report = $("report");
@@ -23,6 +27,24 @@ const message = $("message");
 let signedIn = false;
 let current = null; // the last state given to render
 let series = [];
+let hasReport = false;
+let hasPrior = false;
+
+function updateLegend() {
+  legendPrior.hidden = !hasPrior;
+  legend.hidden = !hasReport || (!hasPrior && live.hidden);
+}
+
+const poller = createLive({
+  read: (site) => controller.live(site),
+  onChange(count) {
+    const view = liveView(count);
+    live.hidden = view.hidden;
+    liveCount.textContent = view.text;
+    live.toggleAttribute("data-pulse", view.pulse);
+    updateLegend();
+  },
+});
 
 carryCanister(document, window.location.search);
 
@@ -71,6 +93,7 @@ function render(state) {
   const focused = document.activeElement?.dataset?.pick;
   current = state;
   const { stats } = state;
+  hasReport = !!stats;
   if (stats) {
     say.innerHTML = totalHtml(state);
     series = buckets(stats.days, state.range, stats.from, stats.to);
@@ -86,16 +109,18 @@ function render(state) {
       const r = RANGES.find((x) => x.id === state.range) || RANGES.find((x) => x.id === DEFAULT_RANGE);
       legendBefore.textContent = r.before[0].toUpperCase() + r.before.slice(1);
     }
-    legend.hidden = !aligned;
+    hasPrior = !!aligned;
   } else {
     say.innerHTML = siteOnlyHtml(state.site);
     sub.innerHTML = "";
     series = [];
-    legend.hidden = true;
+    hasPrior = false;
     plot.hidden = true;
     axis.hidden = true;
   }
   if (focused) say.querySelector(`[data-pick="${focused}"]`)?.focus();
+  updateLegend();
+  poller.watch(stats ? state.site : null);
   report.innerHTML = state.html;
   if (stats) initTabs(report);
   signedIn = state.signedIn;
