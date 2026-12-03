@@ -56,15 +56,27 @@ test("not signed in", async () => {
   assert.equal(t.calls.mounts.length, 0);
 });
 
-test("not an owner shows the principal", async () => {
+test("not an owner exposes the owner command data", async () => {
   const t = setup({ listSites: () => { throw new Error("not an owner"); } });
   await t.controller.start();
-  assert.equal(
-    t.state().gate,
-    "This Internet Identity is not an owner of the canister. Ask an owner to add this principal: p-1",
-  );
+  assert.deepEqual(t.state().notOwner, { principal: "p-1", canisterId: "c1" });
+  assert.equal(t.state().gate, "");
   assert.equal(t.state().retry, false);
+  assert.equal(t.state().signedIn, true);
   assert.equal(t.calls.mounts.length, 0);
+});
+
+test("notOwner is cleared after a successful restart and after sign-out", async () => {
+  const t = setup({ listSites: (n) => { if (n === 1) throw new Error("not an owner"); return SITES; } });
+  await t.controller.start();
+  assert.ok(t.state().notOwner);
+  await t.controller.retry();
+  assert.equal(t.state().notOwner, null);
+  assert.equal(t.calls.mounts.length, 4);
+  const u = setup({ listSites: () => { throw new Error("not an owner"); } });
+  await u.controller.start();
+  await u.controller.signOut();
+  assert.equal(u.state().notOwner, null);
 });
 
 test("other errors show their text with retry", async () => {

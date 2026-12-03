@@ -14,7 +14,7 @@ export function createController({ createClient, createAuth, search, sections, r
   let auth = null;
   let seq = 0;
   let listeners = new Set();
-  let state = { gate: "", retry: false, signedIn: false, principal: null, busy: true, message: "" };
+  let state = { gate: "", retry: false, signedIn: false, principal: null, busy: true, message: "", notOwner: null };
 
   const emit = (patch = {}) => {
     state = { ...state, ...patch };
@@ -35,15 +35,15 @@ export function createController({ createClient, createAuth, search, sections, r
     state = { ...state, message: "" };
     const canister = new URLSearchParams(readSearch()).get("canister")?.trim() || "";
     if (!canister) {
-      emit({ gate: NO_CANISTER, retry: false, signedIn: false, principal: null, busy: false });
+      emit({ gate: NO_CANISTER, retry: false, signedIn: false, principal: null, busy: false, notOwner: null });
       return;
     }
-    emit({ gate: "", retry: false, busy: true });
+    emit({ gate: "", retry: false, busy: true, notOwner: null });
     try {
       if (!auth) auth = await createAuth();
       if (id !== seq) return;
       if (!auth.isAuthenticated()) {
-        emit({ gate: SIGN_IN, signedIn: false, principal: null, busy: false });
+        emit({ gate: SIGN_IN, signedIn: false, principal: null, busy: false, notOwner: null });
         return;
       }
       const principal = auth.principal();
@@ -71,7 +71,7 @@ export function createController({ createClient, createAuth, search, sections, r
         },
         restart,
       };
-      emit({ gate: "", retry: false, busy: false });
+      emit({ gate: "", retry: false, busy: false, notOwner: null });
       for (const s of sections) {
         if (typeof s.root.replaceChildren === "function") s.root.replaceChildren();
         s.root.hidden = false;
@@ -82,13 +82,14 @@ export function createController({ createClient, createAuth, search, sections, r
       const text = errorText(error);
       if (state.signedIn && /not an owner/i.test(text)) {
         emit({
-          gate: `This Internet Identity is not an owner of the canister. Ask an owner to add this principal: ${state.principal}`,
+          gate: "",
           retry: false,
           busy: false,
+          notOwner: { principal: state.principal, canisterId: canister },
         });
         return;
       }
-      emit({ gate: text, retry: true, busy: false });
+      emit({ gate: text, retry: true, busy: false, notOwner: null });
     }
   }
 
