@@ -1,0 +1,15 @@
+name: landing
+recipe:
+  type: "@dfinity/static-site@v1.0.0"
+  configuration:
+    # The page serves the tracker at /tracker.js, so the tracker builds first.
+    build:
+      - cd ../tracker && npm ci --no-audit --no-fund --loglevel=error && npm run build
+      - npm run build
+    dir: dist
+settings:
+  environment_variables:
+    # The engine console groups the app and names it from these.
+    __META_PROJECT: "Cloud Engine Analytics"
+    __META_NAME: "Landing page"
+    __META_MAIN_CANISTER: "true"
