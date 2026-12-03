@@ -286,3 +286,8 @@ export function countries(timeZoneRows) {
   }
   return [...byKey.values()].sort((a, b) => b.views - a.views || a.name.localeCompare(b.name, "en"));
 }
+
+export function flagOf(code) {
+  if (typeof code !== "string" || !/^[A-Za-z]{2}$/.test(code)) return "";
+  return [...code.toUpperCase()].map((c) => String.fromCodePoint(0x1f1e6 + c.charCodeAt(0) - 65)).join("");
+}
