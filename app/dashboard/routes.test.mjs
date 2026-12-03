@@ -1,0 +1,46 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { parseRoute, sitePath } from "./routes.js";
+
+const fixture = JSON.parse(
+  readFileSync(new URL("./fixtures/routes.json", import.meta.url), "utf8"),
+);
+
+for (const { path, route } of fixture) {
+  if (route === null) continue;
+  test(`fixture ${path}`, () => {
+    const url = new URL(path, "https://app.example");
+    assert.deepEqual(parseRoute(url.pathname), route);
+    const q = Object.fromEntries(url.searchParams);
+    assert.equal(sitePath(route.site ?? null, q), path);
+  });
+}
+
+test("home", () => {
+  assert.deepEqual(parseRoute("/"), { name: "home" });
+  assert.deepEqual(parseRoute("/index.html"), { name: "home" });
+});
+
+test("sites", () => {
+  assert.deepEqual(parseRoute("/sites"), { name: "sites" });
+  assert.deepEqual(parseRoute("/sites/"), { name: "sites" });
+});
+
+test("site with trailing slash", () => {
+  assert.deepEqual(parseRoute("/sites/a-b/"), { name: "site", site: "a-b" });
+});
+
+test("unknown", () => {
+  for (const p of ["/sites/Bad_ID", "/sites/a/b", "/foo", "/settings"]) {
+    assert.deepEqual(parseRoute(p), { name: "unknown" }, p);
+  }
+});
+
+test("sitePath", () => {
+  assert.equal(sitePath(null), "/sites");
+  assert.equal(
+    sitePath("a", { canister: "rrkah-fqaaa-aaaaa-aaaaq-cai", range: "7d" }),
+    "/sites/a?canister=rrkah-fqaaa-aaaaa-aaaaq-cai&range=7d",
+  );
+});
