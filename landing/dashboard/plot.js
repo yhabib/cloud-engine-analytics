@@ -6,12 +6,20 @@ const shortWeekday = new Intl.DateTimeFormat("en-US", { weekday: "short", timeZo
 const shortDate = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 const shortMonth = new Intl.DateTimeFormat("en-US", { month: "short", timeZone: "UTC" });
 
-/** Top of the scale: 1, 2, 2.5 or 5 x a power of ten, times 2. 1 when max is 0. */
-export function niceMax(max) {
+/**
+ * Top of the scale: the first of 1, 1.2, 1.6, 2, 2.4, 3, 4, 5, 6, 8 times a power of ten
+ * at or above max. With whole (a count) the half must be a whole number too.
+ */
+export function niceMax(max, whole) {
   const m = Number(max);
-  if (!(m > 0)) return 1;
-  const p = 10 ** Math.floor(Math.log10(m));
-  for (const s of [1, 2, 2.5, 5, 10]) if (s * p * 2 >= m) return s * p * 2;
+  const x = m > 0 ? m : 1;
+  const p = 10 ** Math.floor(Math.log10(x));
+  for (const q of [p, 10 * p]) {
+    for (const s of [1, 1.2, 1.6, 2, 2.4, 3, 4, 5, 6, 8]) {
+      const v = Number((s * q).toPrecision(3));
+      if (v >= x && (!whole || Number.isInteger(v / 2))) return v;
+    }
+  }
   return 20 * p;
 }
 
@@ -23,15 +31,6 @@ export function seriesValues(series, metric) {
 /** Bar heights in percent of the scale top. null for a null value. */
 export function barHeights(values, top) {
   return values.map((v) => (v == null ? null : top > 0 ? Math.min(100, Math.max(0, (v / top) * 100)) : 0));
-}
-
-/** Where the period before sits on each bar: null, or {at: percent of top, over: higher than the bar}. */
-export function markerSpots(values, priorValues, top) {
-  return priorValues.map((p, i) => {
-    if (p == null) return null;
-    const at = top > 0 ? Math.min(100, Math.max(0, (p / top) * 100)) : 0;
-    return { at, over: typeof values[i] === "number" && p > values[i] };
-  });
 }
 
 /** The two grid lines: the top of the scale and the half. */
@@ -100,17 +99,13 @@ export function mountChart(plotEl, axisEl, { onScrub } = {}) {
   });
   const barsEl = make("div", "plot-bars");
   plotEl.appendChild(barsEl);
-  const marksEl = make("div", "plot-marks");
-  plotEl.appendChild(marksEl);
 
   let bars = [];
-  let marks = [];
   let at = null;
 
   function paint() {
     plotEl.classList.toggle("plot-chart--scrub", at != null);
     bars.forEach((b, j) => b.classList.toggle("plot-bar--on", j === at));
-    marks.forEach((m, j) => m.classList.toggle("plot-mark--on", j === at));
   }
   function scrub(i) {
     const next = Number.isInteger(i) && i >= 0 && i < bars.length ? i : null;
@@ -120,38 +115,20 @@ export function mountChart(plotEl, axisEl, { onScrub } = {}) {
     if (onScrub) onScrub(at);
   }
 
-  function update(series, { metric, rangeId, prior } = {}) {
+  function update(series, { metric, rangeId } = {}) {
     const list = Array.isArray(series) ? series : [];
     const values = seriesValues(list, metric);
-    const priorValues = Array.isArray(prior)
-      ? list.map((_, i) => (prior[i] == null ? null : metricValue(prior[i], metric)))
-      : null;
-    const nums = [...values, ...(priorValues ?? [])].filter((v) => v != null);
-    const niceTop = niceMax(Math.max(0, ...nums));
-    const top = metric === "bounce-rate" ? Math.min(1, niceTop) : niceTop;
+    const max = Math.max(0, ...values.filter((v) => v != null));
+    const whole = metric !== "views-per-session" && metric !== "bounce-rate";
+    const top = metric === "bounce-rate" ? Math.min(1, niceMax(max, false)) : niceMax(max, whole);
     if (bars.length !== list.length) {
       bars = list.map(() => make("div", "plot-bar"));
       barsEl.replaceChildren(...bars);
     }
     barHeights(values, top).forEach((h, i) => {
       bars[i].classList.toggle("plot-bar--none", h == null);
+      bars[i].classList.toggle("plot-bar--zero", values[i] === 0);
       bars[i].style.height = h == null ? "" : `${h}%`;
-    });
-    if (marks.length !== list.length) {
-      const slots = list.map(() => {
-        const slot = make("div", "plot-mark-slot");
-        slot.appendChild(make("i", "plot-mark"));
-        return slot;
-      });
-      marks = slots.map((slot) => slot.children[0]);
-      marksEl.replaceChildren(...slots);
-    }
-    const spots = priorValues ? markerSpots(values, priorValues, top) : [];
-    marks.forEach((m, i) => {
-      const spot = spots[i] ?? null;
-      m.hidden = spot == null;
-      if (spot) m.style.bottom = `${spot.at}%`;
-      m.classList.toggle("plot-mark--over", !!spot && spot.over);
     });
     gridLines(top, metric).forEach((g, i) => {
       grids[i].textContent = g.label;
