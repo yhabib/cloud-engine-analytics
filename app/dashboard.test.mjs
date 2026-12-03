@@ -65,7 +65,7 @@ test("has the hidden metric row between the sentence and the plot, and no legend
 });
 
 function assertDropped(page) {
-  for (const id of ["sub", "legend", "live"]) assert.doesNotMatch(page, new RegExp(`id="${id}"`));
+  for (const id of ["sub", "legend"]) assert.doesNotMatch(page, new RegExp(`id="${id}"`));
   assert.doesNotMatch(page, /here now/);
 }
 
@@ -110,4 +110,15 @@ test("has every element main.js looks up by id", () => {
   const ids = new Set([...main.matchAll(/\$\("([a-z-]+)"\)/g)].map((m) => m[1]));
   assert.ok(ids.size >= 8);
   for (const id of ids) assert.match(html, new RegExp(`id="${id}"`), id);
+});
+
+test("index.html has the hidden #live button in .dash-say after the h1", () => {
+  assert.match(html, /<div class="dash-say">\s*<h1 class="say-h1" id="say">Dashboard<\/h1>\s*<button type="button" id="live" class="dash-live" hidden><\/button>/);
+});
+
+test("live.css uses only declared tokens and no raw colour", () => {
+  const css = readStyle("live");
+  const names = tokenNames();
+  for (const v of usedVars(css)) assert.ok(names.has(v), `undeclared ${v}`);
+  assert.equal(hasRawColor(css), false);
 });

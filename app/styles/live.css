@@ -1,0 +1,39 @@
+.dash .dash-say {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 16px;
+}
+
+.dash .dash-say #metrics {
+  flex-basis: 100%;
+}
+
+.dash .dash-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--dash-ink-2);
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.dash .dash-live:hover {
+  color: var(--dash-ink);
+}
+
+.dash .dash-live[hidden] {
+  display: none;
+}
+
+.dash .dash-live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--dash-live-dot);
+  flex: none;
+}
