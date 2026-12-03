@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readStyle, tokenNames, usedVars, hasRawColor } from "../css-helpers.mjs";
-import { niceMax, barHeights, gridLines, axisLabels, indexFromX, stepIndex, chartLabel, mountChart } from "./plot.js";
+import { niceMax, barHeights, gridLines, axisLabels, indexFromX, stepIndex, chartLabel, markerSpots, mountChart } from "./plot.js";
 
 const D = 86400000;
 const day = (n) => Math.floor(Date.UTC(2026, 11, 3) / D) - n;
@@ -88,7 +88,7 @@ function setup() {
   axis.ownerDocument = doc;
   const calls = [];
   const chart = mountChart(plot, axis, { onScrub: (i) => calls.push(i) });
-  return { plot, axis, chart, calls, bars: () => plot.children[2].children };
+  return { plot, axis, chart, calls, bars: () => plot.children[2].children, marks: () => plot.children[3].children.map((s) => s.children[0]) };
 }
 
 test("mountChart draws bars, grid, axis and aria", () => {
@@ -176,4 +176,47 @@ test("plot.css uses declared tokens only and respects reduced motion", () => {
   for (const sel of css.match(/^[^\s@}/][^{]*(?=\{)/gm) ?? []) {
     for (const s of sel.split(",")) assert.match(s.trim(), /^\.dash /);
   }
+});
+
+test("markerSpots: inside, over, equal is inside, null, clamp", () => {
+  assert.deepEqual(markerSpots([50], [25], 100), [{ at: 25, over: false }]);
+  assert.deepEqual(markerSpots([50], [75], 100), [{ at: 75, over: true }]);
+  assert.deepEqual(markerSpots([50], [50], 100), [{ at: 50, over: false }]);
+  assert.deepEqual(markerSpots([50, 1], [null, 1], 100), [null, { at: 1, over: false }]);
+  assert.deepEqual(markerSpots([1, 1], [500, -5], 100), [{ at: 100, over: true }, { at: 0, over: false }]);
+});
+
+test("update without prior hides all markers and keeps the scale", () => {
+  const { chart, bars, marks } = setup();
+  chart.update(mk([10, 20, 40]), { metric: "visitors", rangeId: "7d" });
+  assert.equal(marks().length, 3);
+  assert.ok(marks().every((m) => m.hidden === true));
+  assert.equal(bars()[2].style.height, "100%");
+});
+
+test("update with prior sets bottoms, over, scale top and null hiding", () => {
+  const { plot, chart, bars, marks } = setup();
+  const p = (v) => ({ views: v * 2, sessions: v, visitors: v });
+  chart.update(mk([10, 20, 40]), { metric: "visitors", rangeId: "7d", prior: [p(20), p(10), null] });
+  assert.equal(bars()[2].style.height, "100%");
+  assert.equal(marks()[0].style.bottom, "50%");
+  assert.equal(marks()[0].hidden, false);
+  assert.equal(marks()[0].classList.has("plot-mark--over"), true);
+  assert.equal(marks()[1].classList.has("plot-mark--over"), false);
+  assert.equal(marks()[2].hidden, true);
+  const before = [...marks()];
+  chart.update(mk([10, 20, 40]), { metric: "visitors", rangeId: "7d", prior: [p(300), null, null] });
+  assert.deepEqual([...marks()], before);
+  assert.equal(plot.children[0].children[0].textContent, "400");
+  assert.equal(bars()[2].style.height, "10%");
+  assert.equal(marks()[0].style.bottom, "75%");
+});
+
+test("scrub marks plot-mark--on", () => {
+  const { chart, marks } = setup();
+  const p = { views: 2, sessions: 1, visitors: 1 };
+  chart.update(mk([1, 2, 3]), { metric: "visitors", rangeId: "7d", prior: [p, p, p] });
+  chart.scrub(1);
+  assert.equal(marks()[1].classList.has("plot-mark--on"), true);
+  assert.equal(marks()[0].classList.has("plot-mark--on"), false);
 });

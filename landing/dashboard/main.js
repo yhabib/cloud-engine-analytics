@@ -1,5 +1,5 @@
 import { createClient, createAuth } from "./api.js";
-import { todayDay, buckets, RANGES } from "./range.js";
+import { todayDay, buckets, priorSeries, RANGES, DEFAULT_RANGE } from "./range.js";
 import { createController } from "./controller.js";
 import { escape } from "./chart.js";
 import { METRICS, metricValue, formatMetric } from "./metrics.js";
@@ -14,6 +14,8 @@ const $ = (id) => document.getElementById(id);
 const say = $("say");
 const sub = $("sub");
 const plot = $("plot");
+const legend = $("legend");
+const legendBefore = $("legend-before");
 const axis = $("axis");
 const report = $("report");
 const authButton = $("auth-button");
@@ -71,15 +73,25 @@ function render(state) {
   const { stats } = state;
   if (stats) {
     say.innerHTML = totalHtml(state);
-    sub.innerHTML = subHtml(stats.total, state.metric);
     series = buckets(stats.days, state.range, stats.from, stats.to);
+    const aligned = priorSeries(series, state.prior, state.range);
+    sub.innerHTML = subHtml(stats.total, state.metric, {
+      prior: state.prior ? state.prior.total : null,
+      rangeId: state.range,
+    });
     plot.hidden = false;
     axis.hidden = false;
-    chart.update(series, { metric: state.metric, rangeId: state.range });
+    chart.update(series, { metric: state.metric, rangeId: state.range, prior: aligned });
+    if (aligned) {
+      const r = RANGES.find((x) => x.id === state.range) || RANGES.find((x) => x.id === DEFAULT_RANGE);
+      legendBefore.textContent = r.before[0].toUpperCase() + r.before.slice(1);
+    }
+    legend.hidden = !aligned;
   } else {
     say.innerHTML = siteOnlyHtml(state.site);
     sub.innerHTML = "";
     series = [];
+    legend.hidden = true;
     plot.hidden = true;
     axis.hidden = true;
   }
