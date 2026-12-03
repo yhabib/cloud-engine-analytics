@@ -22,8 +22,8 @@ persistent actor {
   // Views of key i on day d. Key 999 is the largest on every day.
   func views(d : Nat, i : Nat) : Nat = i + 1 + d % 5;
 
-  func countMap(d : Nat) : PureMap.Map<Text, Types.Count> {
-    var m = PureMap.empty<Text, Types.Count>();
+  func countMap(d : Nat) : PureMap.Map<Text, Types.KeyCount> {
+    var m = PureMap.empty<Text, Types.KeyCount>();
     for (i in Nat.range(0, keys)) {
       let v = views(d, i);
       m := PureMap.add(m, Text.compare, "/k" # Nat.toText(i), { views = v; sessions = v / 2; visitors = v / 3 });
@@ -37,7 +37,7 @@ persistent actor {
     m;
   };
 
-  func dayTotal() : Types.Count = { views = 1000; sessions = 100; visitors = 10 };
+  func dayTotal() : Types.Count = { views = 1000; sessions = 100; visitors = 10; bounces = 5 };
 
   // Fills the store: 396 days with the same 1000 keys everywhere. Days equal mod 5 share their maps.
   public func fill() : async () {
@@ -78,7 +78,7 @@ persistent actor {
 
     let ?s = stats else { assert false; return };
     assert s.days.size() == 396;
-    assert s.total == { views = 396 * 1000; sessions = 396 * 100; visitors = 396 * 10 };
+    assert s.total == { views = 396 * 1000; sessions = 396 * 100; visitors = 396 * 10; bounces = 396 * 5 };
     var expectedViews = 0;
     for (d in Nat.range(oldest, today + 1)) { expectedViews += views(d, 999) };
     for (rows in [s.paths, s.referrers, s.utmSources, s.devices, s.browsers, s.oses, s.languages, s.timeZones].vals()) {
