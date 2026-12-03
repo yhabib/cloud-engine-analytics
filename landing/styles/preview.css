@@ -1,23 +1,74 @@
+/* The page reads its own traffic: a sentence and a bar chart that stands on the line. */
 .preview {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-
-.preview__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-4);
-}
-
-.preview__caption {
   margin: 0;
-  color: var(--color-text-muted);
+  font-family: var(--font-dash);
+  color: var(--dash-ink);
 }
 
-.preview__message {
+.land-traffic-sentence {
   margin: 0;
-  color: var(--color-text-muted);
+  font-size: 26px;
+  line-height: 1.25;
+  font-weight: 500;
+  letter-spacing: -0.025em;
+}
+
+.land-traffic-sentence b {
+  font-weight: 500;
+  padding: 0 0.2em 0.02em;
+  margin: 0 -0.04em;
+  border-radius: 0.26em;
+  background: var(--dash-chip);
+}
+
+.land-traffic-chart {
+  position: relative;
+  height: 180px;
+  margin-top: 22px;
+}
+
+.land-traffic-bars {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: end;
+  gap: 4px;
+}
+
+.land-traffic-bar {
+  min-height: 2px;
+  border-radius: 4px 4px 0 0;
+  background: var(--dash-ink);
+  transition: opacity 0.15s, background 0.1s;
+}
+
+.land-traffic-chart--scrub .land-traffic-bar {
+  opacity: 0.22;
+}
+
+.land-traffic-chart--scrub .land-traffic-bar--on {
+  opacity: 1;
+  background: var(--dash-accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .land-traffic-bar {
+    transition: none;
+  }
+}
+
+@media (max-width: 899px) {
+  .land-traffic-sentence {
+    font-size: 21px;
+  }
+
+  .land-traffic-chart {
+    height: 130px;
+  }
+
+  .land-traffic-bars {
+    gap: 2px;
+  }
 }

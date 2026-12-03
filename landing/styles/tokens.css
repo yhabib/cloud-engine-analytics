@@ -80,6 +80,12 @@
   --dash-tile-3-ink: #b9391f;
   --dash-tile-4-bg: #ddf5e3;
   --dash-tile-4-ink: #137a40;
+  --dash-code: #151412;
+  --dash-code-ink: #f2efe8;
+  --dash-code-dim: #a29e94;
+  --dash-code-em: #f39a86;
+  --dash-code-button: rgba(242, 239, 232, 0.12);
+  --dash-code-button-hover: rgba(242, 239, 232, 0.2);
 }
 
 :root[data-theme="dark"] {
@@ -131,4 +137,10 @@
   --dash-tile-3-ink: #f0a090;
   --dash-tile-4-bg: #1b2d22;
   --dash-tile-4-ink: #8fd3a5;
+  --dash-code: #1d1c18;
+  --dash-code-ink: #f2efe8;
+  --dash-code-dim: #a29e94;
+  --dash-code-em: #f39a86;
+  --dash-code-button: rgba(242, 239, 232, 0.12);
+  --dash-code-button-hover: rgba(242, 239, 232, 0.2);
 }

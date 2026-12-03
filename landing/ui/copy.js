@@ -1,4 +1,4 @@
-const RESET_MS = 2000;
+const RESET_MS = 1600;
 const timers = new WeakMap();
 
 export async function copyFrom(button, { doc, clipboard, setTimer, clearTimer }) {
