@@ -1,31 +1,20 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { send, type Beacon } from "./beacon";
 
-const beacon: Beacon = {
-  type: "event",
-  site: "s1",
-  session: "a".repeat(32),
-  path: "/p",
-  referrer: null,
-  utm: { source: "x" },
-  tz: "Europe/Zurich",
-  width: 1024,
-  name: "signup",
-  props: { plan: "pro", n: 2, ok: true },
-};
+const beacon: Beacon = { n: "", p: "/a b", r: "", u: "x", l: "en", z: "Europe/Zurich" };
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe("send", () => {
-  it("calls sendBeacon once with the endpoint and a JSON string", () => {
+  it("calls sendBeacon once with the endpoint and the encoded string", () => {
     const sendBeacon = vi.fn(() => true);
     vi.stubGlobal("navigator", { sendBeacon });
-    send("https://c.icp0.io/e", beacon);
+    send("https://c.icp0.io/e?site=s", beacon);
     expect(sendBeacon).toHaveBeenCalledTimes(1);
-    const [url, data] = sendBeacon.mock.calls[0] as unknown as [string, unknown];
-    expect(url).toBe("https://c.icp0.io/e");
-    expect(typeof data).toBe("string");
-    expect(JSON.parse(data as string)).toEqual(beacon);
+    expect(sendBeacon).toHaveBeenCalledWith(
+      "https://c.icp0.io/e?site=s",
+      "n=&p=%2Fa+b&r=&u=x&l=en&z=Europe%2FZurich",
+    );
   });
 
   it("passes the return value through", () => {

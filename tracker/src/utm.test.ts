@@ -1,33 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { readUtm } from "./utm";
+import { readUtmSource } from "./utm";
 
-describe("readUtm", () => {
-  it("returns {} for an empty string", () => {
-    expect(readUtm("")).toEqual({});
+describe("readUtmSource", () => {
+  it("returns an empty string for an empty search", () => {
+    expect(readUtmSource("")).toBe("");
   });
-
-  it("reads all five parameters", () => {
-    expect(
-      readUtm("?utm_source=s&utm_medium=m&utm_campaign=c&utm_term=t&utm_content=x"),
-    ).toEqual({ source: "s", medium: "m", campaign: "c", term: "t", content: "x" });
+  it("reads utm_source and ignores other parameters", () => {
+    expect(readUtmSource("?a=1&utm_medium=m&utm_source=news&utm_term=t")).toBe("news");
   });
-
-  it("ignores other parameters", () => {
-    expect(readUtm("?a=1&utm_source=s&ref=z&utm_campaign=c")).toEqual({ source: "s", campaign: "c" });
+  it("returns an empty string when utm_source is empty or absent", () => {
+    expect(readUtmSource("?utm_source=")).toBe("");
+    expect(readUtmSource("?utm_medium=m")).toBe("");
   });
-
-  it("leaves out empty values", () => {
-    expect(readUtm("?utm_source=&utm_medium=m&utm_term")).toEqual({ medium: "m" });
-  });
-
-  it("decodes encoded values", () => {
-    expect(readUtm("?utm_campaign=spring%20sale%20%26%20more&utm_term=a+b")).toEqual({
-      campaign: "spring sale & more",
-      term: "a b",
-    });
-  });
-
-  it("works without the leading ?", () => {
-    expect(readUtm("utm_source=s&utm_medium=m")).toEqual({ source: "s", medium: "m" });
+  it("decodes values and works without the leading ?", () => {
+    expect(readUtmSource("utm_source=a+b%26c")).toBe("a b&c");
   });
 });

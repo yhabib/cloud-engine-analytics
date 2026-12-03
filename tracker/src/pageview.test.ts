@@ -8,8 +8,8 @@ describe("collectPageView", () => {
   it("uses / for an empty pathname", () => {
     expect(collectPageView({ pathname: "" }, { referrer: "" }).path).toBe("/");
   });
-  it("gives null for an empty referrer", () => {
-    expect(collectPageView({ pathname: "/" }, { referrer: "" }).referrer).toBeNull();
+  it("gives an empty string for an empty referrer", () => {
+    expect(collectPageView({ pathname: "/" }, { referrer: "" }).referrer).toBe("");
   });
   it("keeps a non-empty referrer", () => {
     expect(
