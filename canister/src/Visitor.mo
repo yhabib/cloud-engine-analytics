@@ -22,6 +22,12 @@ module {
     Sha256.digest(Blob.fromArray(Array.concat(Blob.toArray(salt), Blob.toArray(tail))));
   };
 
+  /// The 32-byte rate-limit hash: SHA-256 of the salt bytes followed by the
+  /// IP bytes. No user agent and no site ID. Keeps nothing and logs nothing.
+  public func limitHash(salt : Blob, ip : Text) : Blob {
+    Sha256.digest(Blob.fromArray(Array.concat(Blob.toArray(salt), Blob.toArray(Text.encodeUtf8(ip)))));
+  };
+
   /// Lowercase hex, two characters per byte.
   public func toHex(b : Blob) : Text {
     let digits = Text.toArray("0123456789abcdef");

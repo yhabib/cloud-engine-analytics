@@ -54,22 +54,26 @@ persistent actor Analytics {
   public func http_request_update(req : Http.HttpUpdateRequest) : async Http.HttpResponse {
     if (Http.isEventPost(req.method, req.url)) {
       let ?site = Beacon.siteFor(sites, req.url, req.headers) else return Http.forbidden();
+      switch (Http.header(req.headers, "x-real-ip")) {
+        case (?ip) if (ip == "") return Http.badRequest();
+        case null return Http.badRequest();
+        case _ {};
+      };
       let today = Visitor.dayOf(Time.now());
       let saltBytes = switch (salt) {
         case (?s) if (s.day == today) { s.bytes } else { await* freshSalt(today) };
         case null { await* freshSalt(today) };
       };
-      let ip = Option.get(Http.header(req.headers, "x-real-ip"), "");
+      let ?keys = Beacon.keys(saltBytes, req.headers, site.id) else return Http.badRequest();
       let ua = Option.get(Http.header(req.headers, "user-agent"), "");
-      let key = Visitor.toHex(Visitor.hash(saltBytes, ip, ua, site.id));
-      let d = Beacon.limit(visitorWindow, siteWindow, RateLimit.minuteOf(Time.now()), key, site.id, visitorLimitPerMinute, siteLimitPerMinute);
+      let d = Beacon.limit(visitorWindow, siteWindow, RateLimit.minuteOf(Time.now()), keys.limitKey, site.id, visitorLimitPerMinute, siteLimitPerMinute);
       visitorWindow := d.visitorWindow;
       siteWindow := d.siteWindow;
       if (d.response.status_code != 204) return d.response;
       let ?payload = Event.parse(req.body, site) else return Http.badRequest();
       let c = UserAgent.classify(ua);
       let hit : Types.Hit = { payload with device = c.device; browser = c.browser; os = c.os };
-      store := Store.record(store, site.id, key, Time.now(), hit);
+      store := Store.record(store, site.id, keys.visitorKey, Time.now(), hit);
       d.response;
     } else {
       Http.notFound();
