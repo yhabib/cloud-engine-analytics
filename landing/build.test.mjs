@@ -78,11 +78,14 @@ test("with an empty env the docs tracker tag has an empty canister url", async (
   }
 });
 
-test("build no longer writes the dashboard and settings pages or bundles", async () => {
+test("build writes the redirect pages and no dashboard or settings bundles", async () => {
   const dir = mkdtempSync(join(tmpdir(), "landing-build-"));
   try {
     await build(dir, { ANALYTICS_CANISTER_ID: A, LANDING_CANISTER_ID: L });
-    for (const f of ["dashboard.html", "settings.html", "dashboard.js", "settings.js"]) {
+    for (const f of ["dashboard.html", "settings.html", "redirect.js"]) {
+      assert.ok(existsSync(join(dir, f)), f);
+    }
+    for (const f of ["dashboard.js", "settings.js"]) {
       assert.ok(!existsSync(join(dir, f)), f);
     }
     assert.ok(existsSync(join(dir, "preview.js")));
