@@ -1,5 +1,5 @@
 // Scrub and key logic of the traffic chart. No DOM globals: elements are passed in.
-import { indexFromX, stepIndex } from "../dashboard/plot.js";
+import { indexFromX, stepIndex } from "../../app/dashboard/plot.js";
 import { renderDaySentence, renderSentence } from "./render.js";
 
 /**

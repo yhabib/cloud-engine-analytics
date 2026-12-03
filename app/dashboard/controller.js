@@ -1,6 +1,6 @@
 // Dashboard logic without any DOM: dependencies come in, `render(state)` goes out.
-import { parseParams, toSearch, rangeDays } from "../../landing/dashboard/range.js";
-import { METRICS } from "../../landing/dashboard/metrics.js";
+import { parseParams, toSearch, rangeDays } from "./range.js";
+import { METRICS } from "./metrics.js";
 import { renderLoading, renderError } from "./panels.js";
 import { renderGround } from "./ground.js";
 import { renderNotice, renderNotOwner, renderCreateSite, renderWaiting, hasData, RETENTION_DAYS, POLL_MS } from "./onboarding.js";

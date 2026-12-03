@@ -67,6 +67,7 @@ export async function build(outDir = defaultOutDir, env = process.env) {
     target: "es2020",
     platform: "browser",
     logLevel: "silent",
+    nodePaths: [join(here, "node_modules")],
   });
   writeFileSync(join(outDir, "dashboard.html"), renderHtml(readFileSync(join(here, "dashboard.html"), "utf8"), env, { trackerKb: kb }));
 
@@ -79,6 +80,7 @@ export async function build(outDir = defaultOutDir, env = process.env) {
     target: "es2020",
     platform: "browser",
     logLevel: "silent",
+    nodePaths: [join(here, "node_modules")],
   });
   writeFileSync(join(outDir, "settings.html"), renderHtml(readFileSync(join(here, "settings.html"), "utf8"), env, { trackerKb: kb }));
 
@@ -91,6 +93,7 @@ export async function build(outDir = defaultOutDir, env = process.env) {
     target: "es2020",
     platform: "browser",
     logLevel: "silent",
+    nodePaths: [join(here, "node_modules")],
   });
 
   const styleDirs = [join(here, "../app/styles"), join(here, "styles")];

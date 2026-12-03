@@ -4,7 +4,7 @@ import {
   ownerCommand, renderNotOwner, renderCreateSite, installSnippet,
   renderWaiting, renderNotice, hasData, RETENTION_DAYS, POLL_MS,
 } from "./onboarding.js";
-import { escape } from "../../landing/dashboard/chart.js";
+import { escape } from "./chart.js";
 import { readStyle, tokenNames, usedVars, hasRawColor } from "../css-helpers.mjs";
 
 const NASTY = `<"&`;

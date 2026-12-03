@@ -7,7 +7,7 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build, trackerFile, formatKb } from "./build.mjs";
 import { GITHUB_URL } from "../app/shell.mjs";
-import { parseParams } from "./dashboard/range.js";
+import { parseParams } from "../app/dashboard/range.js";
 import { readStyle, tokenNames, usedVars, hasRawColor } from "./css-helpers.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));

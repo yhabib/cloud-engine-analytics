@@ -1,5 +1,5 @@
 // Neutral states of the dashboard. Pure functions that return strings; no DOM access.
-import { escape } from "../../landing/dashboard/chart.js";
+import { escape } from "./chart.js";
 
 export function renderLoading() {
   return `<div class="dashboard__state" aria-busy="true" role="status"><p>Loading…</p></div>`;
