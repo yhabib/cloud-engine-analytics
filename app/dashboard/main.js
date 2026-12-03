@@ -25,7 +25,7 @@ let series = [];
 carryCanister(document, window.location.search);
 
 const canister = new URLSearchParams(window.location.search).get("canister")?.trim();
-if (canister) $("settings-link").href = `/settings.html?canister=${encodeURIComponent(canister)}`;
+if (canister) $("settings-link").href = `/settings?canister=${encodeURIComponent(canister)}`;
 
 const CHEVRON =
   '<svg class="say-chev" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';

@@ -7,7 +7,7 @@ import { build } from "./build.mjs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const html = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "dashboard.html"), "utf8");
+const html = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "index.html"), "utf8");
 
 test("links the stylesheet and loads the bundle as a module", () => {
   assert.match(html, /<link rel="stylesheet" href="\/styles\.css"/);
@@ -37,10 +37,12 @@ test("has no tracker script, no inline style and no shell header marker", () => 
 });
 
 test("has the brand image, the nav and the settings link", () => {
-  assert.match(html, /<a class="dash-brand" href="\/index\.html\?canister=%ANALYTICS_ID%"><img src="\/icon\.svg" width="28" height="28" alt="" \/>Analytics<\/a>/);
-  assert.match(html, /id="settings-link" href="\/settings\.html\?canister=%ANALYTICS_ID%">Settings<\/a>/);
+  assert.match(html, /<a class="dash-brand" href="\/sites" data-canister-link><img src="\/icon\.svg" width="28" height="28" alt="" \/>Analytics<\/a>/);
+  assert.match(html, /id="settings-link" href="\/settings" data-canister-link>Settings<\/a>/);
   assert.match(html, /aria-current="page">Dashboard<\/a>/);
-  assert.match(html, /href="\/docs\/index\.html\?canister=%ANALYTICS_ID%" data-canister-link>Docs<\/a>/);
+  assert.match(html, /<a href="\/sites" data-canister-link aria-current="page">/);
+  assert.match(html, /<meta name="analytics-canister-id" content="%ANALYTICS_ID%">/);
+  assert.match(html, /href="%DOCS_URL%">Docs<\/a>/);
   assert.match(html, /<button type="button" id="help-button" aria-label="Keyboard shortcuts">\?<\/button>/);
 });
 
@@ -75,11 +77,11 @@ test("built page has one auth button, no shell header, the footer and the settin
   const dir = mkdtempSync(join(tmpdir(), "dashboard-build-"));
   try {
     await build(dir, { ANALYTICS_CANISTER_ID: "aaaaa-bbbbb-ccccc-ddddd-cai" });
-    const built = readFileSync(join(dir, "dashboard.html"), "utf8");
+    const built = readFileSync(join(dir, "index.html"), "utf8");
     assert.equal([...built.matchAll(/id="auth-button"/g)].length, 1);
     assert.doesNotMatch(built, /shell-header/);
     assert.match(built, /<footer class="shell-footer">/);
-    assert.match(built, /id="settings-link" href="\/settings\.html\?canister=aaaaa-bbbbb-ccccc-ddddd-cai"/);
+    assert.match(built, /id="settings-link" href="\/settings" data-canister-link/);
     assert.match(built, /<body class="dash">/);
     assert.match(built, /<div id="metrics" hidden><\/div>/);
     assertDropped(built);

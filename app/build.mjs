@@ -1,0 +1,79 @@
+import { build as bundle } from "esbuild";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { GITHUB_URL, applyShell } from "./shell.mjs";
+
+const here = dirname(fileURLToPath(import.meta.url));
+export const trackerFile = resolve(here, "../tracker/dist/tracker.js");
+export const iconFile = resolve(here, "../design/icon.svg");
+export const defaultOutDir = join(here, "dist");
+
+const canisterIdPattern = /^[a-z2-7]{5}(-[a-z2-7]{1,5}){1,10}$/;
+
+function canisterId(value) {
+  const id = typeof value === "string" ? value.trim() : "";
+  return canisterIdPattern.test(id) ? id : "";
+}
+
+export function docsUrl(env = process.env) {
+  const id = canisterId(env.LANDING_CANISTER_ID);
+  return id ? `https://${id}.icp.net/docs/index.html` : `${GITHUB_URL}#readme`;
+}
+
+export function renderHtml(html, env = process.env) {
+  const links = { home: "/sites", docs: docsUrl(env), dashboard: "/sites" };
+  return applyShell(html, links)
+    .replaceAll("%ANALYTICS_ID%", () => canisterId(env.ANALYTICS_CANISTER_ID))
+    .replaceAll("%DOCS_URL%", () => links.docs);
+}
+
+const bundleOptions = {
+  bundle: true,
+  format: "esm",
+  minify: true,
+  target: "es2020",
+  platform: "browser",
+  logLevel: "silent",
+  nodePaths: [join(here, "node_modules")],
+};
+
+export async function build(outDir = defaultOutDir, env = process.env) {
+  if (!existsSync(trackerFile)) {
+    throw new Error("tracker/dist/tracker.js not found: run `npm ci && npm run build` in tracker/ first.");
+  }
+  rmSync(outDir, { recursive: true, force: true });
+  mkdirSync(join(outDir, "settings"), { recursive: true });
+
+  const page = (name) => renderHtml(readFileSync(join(here, name), "utf8"), env);
+  writeFileSync(join(outDir, "index.html"), page("index.html"));
+  writeFileSync(join(outDir, "settings", "index.html"), page("settings.html"));
+
+  await bundle({ ...bundleOptions, entryPoints: [join(here, "dashboard/main.js")], outfile: join(outDir, "dashboard.js") });
+  await bundle({ ...bundleOptions, entryPoints: [join(here, "settings/main.js")], outfile: join(outDir, "settings.js") });
+
+  const stylesDir = join(here, "styles");
+  const rest = readdirSync(stylesDir)
+    .filter((f) => f.endsWith(".css") && f !== "tokens.css" && f !== "base.css")
+    .sort();
+  const css = ["tokens.css", "base.css", ...rest].map((f) => readFileSync(join(stylesDir, f), "utf8"));
+  writeFileSync(join(outDir, "styles.css"), css.join("\n"));
+
+  mkdirSync(join(outDir, "fonts"), { recursive: true });
+  for (const f of readdirSync(join(here, "fonts")).filter((f) => f.endsWith(".woff2"))) {
+    cpSync(join(here, "fonts", f), join(outDir, "fonts", f));
+  }
+  mkdirSync(join(outDir, "ui"), { recursive: true });
+  for (const f of readdirSync(join(here, "ui")).filter((f) => f.endsWith(".js"))) {
+    cpSync(join(here, "ui", f), join(outDir, "ui", f));
+  }
+  cpSync(iconFile, join(outDir, "icon.svg"));
+  cpSync(trackerFile, join(outDir, "tracker.js"));
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  build().catch((e) => {
+    console.error(e.message);
+    process.exit(1);
+  });
+}

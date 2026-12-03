@@ -60,7 +60,8 @@ test("build writes docs/index.html with both URLs filled", async () => {
     assert.ok(out.includes(`data-canister-url="https://${A}.icp.net"`));
     assert.ok(out.includes(`https://${L}.icp.net/tracker.js`));
     assert.ok(!out.includes("%"));
-    assert.ok(out.includes(`href="/index.html?canister=${A}"`));
+    assert.ok(out.includes('href="/index.html"'));
+    assert.ok(out.includes('href="/docs/index.html"'));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -77,25 +78,14 @@ test("with an empty env the docs tracker tag has an empty canister url", async (
   }
 });
 
-test("build writes the dashboard bundle and page", async () => {
+test("build no longer writes the dashboard and settings pages or bundles", async () => {
   const dir = mkdtempSync(join(tmpdir(), "landing-build-"));
   try {
     await build(dir, { ANALYTICS_CANISTER_ID: A, LANDING_CANISTER_ID: L });
-    assert.ok(existsSync(join(dir, "dashboard.js")));
-    assert.ok(existsSync(join(dir, "dashboard.html")));
-    assert.ok(readFileSync(join(dir, "dashboard.html"), "utf8").includes('src="/dashboard.js"'));
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
-test("build writes the settings bundle and page", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "landing-build-"));
-  try {
-    await build(dir, { ANALYTICS_CANISTER_ID: A, LANDING_CANISTER_ID: L });
-    assert.ok(existsSync(join(dir, "settings.js")));
-    assert.ok(existsSync(join(dir, "settings.html")));
-    assert.ok(readFileSync(join(dir, "settings.html"), "utf8").includes('src="/settings.js"'));
+    for (const f of ["dashboard.html", "settings.html", "dashboard.js", "settings.js"]) {
+      assert.ok(!existsSync(join(dir, f)), f);
+    }
+    assert.ok(existsSync(join(dir, "preview.js")));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -148,7 +138,7 @@ test("build computes the tracker size from the built file and leaves no placehol
     assert.equal(kb, trackerKb());
     assert.equal(trackerKb(trackerFile), kb);
     assert.equal(renderHtml("%TRACKER_KB%", {}, { trackerKb: trackerKb() }), kb);
-    for (const f of ["index.html", "docs/index.html", "dashboard.html", "settings.html"]) {
+    for (const f of ["index.html", "docs/index.html"]) {
       if (existsSync(join(dir, f))) assert.ok(!readFileSync(join(dir, f), "utf8").includes("%TRACKER_KB%"), f);
     }
   } finally {
@@ -158,7 +148,14 @@ test("build computes the tracker size from the built file and leaves no placehol
 
 test("renderHtml fills placeholders in the header", () => {
   const id = "aaaaa-bbbbb-ccccc-ddddd-cai";
-  const out = renderHtml("<!-- shell:header docs -->", { ANALYTICS_CANISTER_ID: id });
-  assert.ok(out.includes(`canister=${id}`));
+  const out = renderHtml("<!-- shell:header docs -->", { APP_CANISTER_ID: id });
+  assert.ok(out.includes(`href="https://${id}.icp.net/sites/landing"`));
   assert.ok(!out.includes("%"));
+  assert.ok(renderHtml("<!-- shell:header docs -->", {}).includes('href="/sites/landing"'));
+});
+
+test("%APP_URL% comes from APP_CANISTER_ID, empty when unset or invalid", () => {
+  assert.equal(renderHtml("%APP_URL%|%APP_URL%", { APP_CANISTER_ID: ` ${L}\n` }), `https://${L}.icp.net|https://${L}.icp.net`);
+  assert.equal(renderHtml("[%APP_URL%]", {}), "[]");
+  assert.equal(renderHtml("[%APP_URL%]", { APP_CANISTER_ID: "nope" }), "[]");
 });
