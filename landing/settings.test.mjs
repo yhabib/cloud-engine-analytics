@@ -26,7 +26,7 @@ test("has the four hidden sections in order", () => {
 
 test("has the header controls", () => {
   assert.match(html, /<h1[^>]*>Settings<\/h1>/);
-  assert.match(html, /id="dashboard-link" href="\/dashboard\.html"/);
+  assert.match(html, /id="dashboard-link" href="\/dashboard\.html\?canister=%ANALYTICS_ID%"/);
   assert.match(html, /id="principal"/);
   assert.match(html, /<button[^>]*id="auth-button"/);
   assert.match(html, /<p[^>]*id="message" role="status"/);
