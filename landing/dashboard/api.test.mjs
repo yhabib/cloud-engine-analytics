@@ -8,8 +8,8 @@ const fullStats = {
   site: "s1",
   from: 10n,
   to: 20n,
-  total: { views: 9n, sessions: 5n, visitors: 4n },
-  days: [{ day: 10n, views: 9n, sessions: 5n, visitors: 4n }],
+  total: { views: 9n, sessions: 5n, visitors: 4n, bounces: 2n },
+  days: [{ day: 10n, views: 9n, sessions: 5n, visitors: 4n, bounces: 3n }],
   paths: [row("/")],
   referrers: [row("r")],
   utmSources: [row("u")],
@@ -33,9 +33,12 @@ test("stats converts every BigInt to Number and gets BigInt arguments", async ()
   const out = await createClient({ actor }).stats("s1", 10, 20);
   assert.deepEqual(args, ["s1", 10n, 20n]);
   assert.ok(!hasBigInt(out));
-  assert.deepEqual(out.total, { views: 9, sessions: 5, visitors: 4 });
-  assert.deepEqual(out.days, [{ day: 10, views: 9, sessions: 5, visitors: 4 }]);
+  assert.deepEqual(out.total, { views: 9, sessions: 5, visitors: 4, bounces: 2 });
+  assert.deepEqual(out.days, [{ day: 10, views: 9, sessions: 5, visitors: 4, bounces: 3 }]);
   assert.deepEqual(out.timeZones, [{ key: "Europe/Paris", views: 3, sessions: 2, visitors: 1 }]);
+  for (const k of ["paths", "referrers", "utmSources", "devices", "browsers", "oses", "languages", "timeZones"]) {
+    assert.ok(out[k].every((r) => !("bounces" in r)), k);
+  }
   assert.deepEqual(out.events, [{ name: "signup", count: 7 }]);
   assert.equal(out.from, 10);
   assert.equal(out.to, 20);
