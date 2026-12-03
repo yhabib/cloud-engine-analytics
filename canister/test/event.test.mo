@@ -1,0 +1,80 @@
+import Event "../src/Event";
+import Blob "mo:core/Blob";
+import Text "mo:core/Text";
+import Nat "mo:core/Nat";
+
+let site = { id = "s"; origins = ["https://example.com"] };
+func p(t : Text) : ?{ name : Text; path : Text; referrer : Text; utmSource : Text; language : Text; timeZone : Text } {
+  Event.parse(Text.encodeUtf8(t), site);
+};
+func get(t : Text) : { name : Text; path : Text; referrer : Text; utmSource : Text; language : Text; timeZone : Text } {
+  switch (p(t)) { case (?x) x; case null { assert false; loop {} } };
+};
+func rep(c : Text, n : Nat) : Text {
+  var s = "";
+  var i = 0;
+  while (i < n) { s #= c; i += 1 };
+  s;
+};
+
+// Empty body
+let e = get("");
+assert e.name == "pageview" and e.path == "/" and e.referrer == "(none)";
+assert e.utmSource == "(none)" and e.language == "(none)" and e.timeZone == "(none)";
+
+// Name
+assert get("n=pageview").name == "pageview";
+assert get("n=").name == "pageview";
+assert get("n=signup").name == "signup";
+assert get("n=%20signup%20").name == "signup";
+assert get("n=" # rep("é", 70)).name == rep("é", 64);
+
+// Path
+assert get("p=/a/b?x=1").path == "/a/b";
+assert get("p=/a%23b").path == "/a";
+assert get("p=a/b").path == "/a/b";
+assert get("p=%3Fq").path == "/";
+assert get("p=").path == "/";
+assert get("p=/" # rep("é", 300)).path == "/" # rep("é", 199);
+
+// Decoding
+assert get("n=a+b%21&p=%2Fx%20y").name == "a b!";
+assert get("p=%2Fx%20y").path == "/x y";
+assert get("n=%C3%A9").name == "é";
+assert get("n=a=b").name == "a=b";
+
+// Repeated and unknown keys
+assert get("n=one&n=two").name == "one";
+assert get("zz=1&n=x&q").name == "x";
+
+// Referrer
+assert get("r=https://news.ycombinator.com/item?id=1").referrer == "news.ycombinator.com";
+assert get("r=https://example.com/a").referrer == "(none)";
+assert get("r=https://www.example.com").referrer == "(none)";
+assert get("r=https://example.com:8080/a").referrer == "(none)";
+assert get("r=https://user:pw@WWW.Foo.com:81/x%3Fy").referrer == "foo.com";
+assert get("r=http://foo.com#x").referrer == "foo.com";
+assert get("r=ftp://foo.com").referrer == "(none)";
+assert get("r=foo.com").referrer == "(none)";
+assert get("r=https:///x").referrer == "(none)";
+assert get("r=").referrer == "(none)";
+
+// utm, language, time zone
+assert get("u=Newsletter").utmSource == "newsletter";
+assert get("u=" # rep("A", 150)).utmSource == rep("a", 100);
+assert get("u=").utmSource == "(none)";
+assert get("l=en-US&z=Europe%2FParis").language == "en-US";
+assert get("l=en-US&z=Europe%2FParis").timeZone == "Europe/Paris";
+assert get("l=" # rep("x", 70)).language == rep("x", 64);
+assert get("z=+").timeZone == "(none)";
+
+// Bad bodies
+assert p("n=%zz") == null;
+assert p("n=%4") == null;
+assert p("n=%") == null;
+assert p("n=%FF") == null;
+assert p("zz=%G0") == null;
+assert Event.parse(Blob.fromArray([110, 61, 0xFF]), site) == null;
+assert p(rep("a", 2049)) == null;
+assert p("n=" # rep("a", 2045)) != null;
+assert Nat.toText(Text.encodeUtf8("n=" # rep("a", 2045)).size()) == "2047";
