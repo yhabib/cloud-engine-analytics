@@ -112,14 +112,45 @@ test("an error then Retry succeeds", async () => {
   assert.match(t.last().html, /dashboard__tiles/);
 });
 
-test("not authorized and unknown site messages", async () => {
-  let msg = "stats: not authorized";
-  const t = setup({ stats: async () => { throw new Error(msg); } });
+function assertNotice(html, kind) {
+  assert.equal((html.match(/button--primary/g) || []).length, 1);
+  assert.match(html, /data-notice/);
+  assert.doesNotMatch(html, /role="alert"|dashboard__state--error|Retry/);
+  if (kind === "link") assert.match(html, /<a class="button button--primary"/);
+  else assert.match(html, /<button type="button" class="button button--primary" data-action="sign-in">Sign in<\/button>/);
+}
+
+test("anonymous not authorized is a sign-in notice", async () => {
+  const t = setup({ stats: async () => { throw new Error("stats: not authorized"); } });
   await t.c.start();
   assert.match(t.last().html, /This site is not public\. Sign in as an owner to see it\./);
-  msg = "unknown site";
-  await t.c.retry();
+  assertNotice(t.last().html, "button");
+});
+
+test("signed in not authorized stays an error with retry", async () => {
+  const t = setup({ signedIn: true, stats: async () => { throw new Error("stats: not authorized"); } });
+  await t.c.start();
+  assert.match(t.last().html, /dashboard__state--error/);
+  assert.match(t.last().html, /data-action="retry"/);
+});
+
+test("unknown site is a notice linking to all sites", async () => {
+  const t = setup({ stats: async () => { throw new Error("unknown site"); } });
+  await t.c.start();
   assert.match(t.last().html, /There is no site with this ID\./);
+  assertNotice(t.last().html, "link");
+  const href = t.last().html.match(/href="([^"]*)"/)[1];
+  assert.match(href, /^\/dashboard\.html\?/);
+  assert.ok(href.includes(CANISTER));
+  assert.doesNotMatch(href, /site=/);
+});
+
+test("missing canister is a notice linking to the docs", async () => {
+  const t = setup({ search: "" });
+  await t.c.start();
+  assertNotice(t.last().html, "link");
+  assert.match(t.last().html, /href="\/docs\/index\.html"/);
+  assert.match(t.last().html, /Add \?canister=&lt;canister-id&gt;/);
 });
 
 test("not an owner shows the principal and the add_owner command", async () => {
@@ -143,6 +174,7 @@ test("signed in with no sites shows the create form and loads no stats", async (
   const anon = setup({ publicSites: [] });
   await anon.c.start();
   assert.match(anon.last().html, /Sign in to see your sites/);
+  assertNotice(anon.last().html, "button");
   assert.doesNotMatch(anon.last().html, /create-site/);
 });
 
