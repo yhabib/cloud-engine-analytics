@@ -2,6 +2,7 @@ import Array "mo:core/Array";
 import Beacon "Beacon";
 import Event "Event";
 import Health "Health";
+import Hourly "Hourly";
 import Http "Http";
 import Live "Live";
 import Migration "Migration";
@@ -38,6 +39,10 @@ persistent actor Analytics {
 
   // Visitors of the last 5 minutes, for `live`. Added after the first deploy; `store` is unchanged.
   var liveState : Live.State = Live.empty();
+
+  // Totals per UTC hour of the last 192 hours, for `hourly`. Added after the first deploy: it
+  // starts empty on the upgrade that adds it; the other vars are unchanged.
+  var hourlyState : Hourly.State = Hourly.empty();
 
   system func postupgrade() {
     store := Migration.emptyStore();
@@ -91,8 +96,10 @@ persistent actor Analytics {
       let hit : Types.Hit = { payload with device = c.device; browser = c.browser; os = c.os };
       months := Rollup.close(months, days, today);
       let now = Time.now();
-      days := Store.record(days, site.id, keys.visitorKey, now, hit);
+      let (nextDays, counted) = Store.recordCounted(days, site.id, keys.visitorKey, now, hit, Store.maxVisitorsPerDay);
+      days := nextDays;
       if (hit.name == Types.pageview) {
+        hourlyState := Hourly.record(hourlyState, site.id, now, counted);
         liveState := Live.record(liveState, site.id, keys.visitorKey, now);
       };
       d.response;
@@ -156,6 +163,7 @@ persistent actor Analytics {
     days := Store.deleteSite(days, id);
     months := Rollup.deleteSite(months, id);
     liveState := Live.deleteSite(liveState, id);
+    hourlyState := Hourly.deleteSite(hourlyState, id);
   };
 
   public shared ({ caller }) func set_site_public(id : Text, isPublic : Bool) : async () {
@@ -174,10 +182,10 @@ persistent actor Analytics {
     Stats.computeParts(site, from, to, ds, Rollup.parts(months, site, f, to, ds));
   };
 
-  // Stub: filled by a later task.
   public shared query ({ caller }) func hourly(site : Text, fromHour : Nat, toHour : Nat) : async [Types.HourRow] {
-    ignore (caller, site, fromHour, toHour);
-    Runtime.trap("not implemented");
+    if (not Sites.canRead(sites, publicSites, site, Owners.isOwner(owners, caller))) Runtime.trap("not authorized");
+    if (fromHour > toHour) Runtime.trap("invalid range");
+    Hourly.rows(hourlyState, site, fromHour, toHour, Hourly.hourOf(Time.now()));
   };
 
   // Stub: filled by a later task.
@@ -199,5 +207,6 @@ persistent actor Analytics {
     days := Store.deleteSite(days, site);
     months := Rollup.deleteSite(months, site);
     liveState := Live.deleteSite(liveState, site);
+    hourlyState := Hourly.deleteSite(hourlyState, site);
   };
 };

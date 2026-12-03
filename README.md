@@ -110,6 +110,15 @@ The canister keeps 13 months (396 days). Older days are dropped.
 
 Besides the days, the canister keeps one rollup of each UTC calendar month per site. A rollup is built from closed days. A day closes when the first beacon of a later day arrives. A rollup keeps at most 1000 keys in each dimension and in the events. Further keys count as "(other)". Rollups end with the retention, like the days.
 
+For the dashboard, the canister also keeps a total for each UTC hour of the last 192 hours (8 days) per site: only counts, no visitor hashes. The hour number is the Unix time in hours, and hour `h` belongs to UTC day `floor(h / 24)`. In each hour:
+
+- views are the page views of that hour;
+- sessions are the sessions that started in that hour;
+- visitors are the visitors whose first page view of that UTC day was in that hour, so the 24 hours of a day add up to the visitors of that day;
+- bounces are the sessions that started in that hour and have exactly one page view so far. A second page view removes the bounce from the hour where the session started, even if that is an earlier hour (and does nothing if that hour was already dropped).
+
+A page view over the visitor cap counts as a view only. Custom events are not counted. An hour `h` is kept while `h + 192` is greater than the current hour; older hours are dropped by the next page view of the site and are never returned. The hourly totals start empty after the upgrade that adds them: they are not rebuilt from the daily data.
+
 ## Stats
 
 `stats(site, from, to)` returns the aggregates of a site for the days `from` to `to`, both included. Days are UTC day numbers: the Unix time in days. A caller who is not an owner gets "not authorized" for a private site, and every caller gets the same "not authorized" for a site that does not exist, so the answer does not reveal which site IDs exist. This check runs before the range check. It then traps with "invalid range" if `from` is greater than `to`. Days older than the retention are not returned.
@@ -125,6 +134,10 @@ The stats of a range read the rollup of each month whose closed days are all in 
 An owner can always call it. Anyone can call it for a public site.
 
 `delete_site_data(site)` deletes every stored day of a site. Only an owner can call it. It keeps the site and its public flag.
+
+## Hourly
+
+`hourly(site, fromHour, toHour)` returns one row (`hour`, `views`, `sessions`, `visitors`, `bounces`) for each stored hour from `fromHour` to `toHour`, both included, ascending by hour. Hour numbers are the Unix time in hours (`floor(unix ms / 3600000)`). It has the same access rule and the same "not authorized" trap as `stats`, checked first. It then traps with "invalid range" if `fromHour` is greater than `toHour`. Hours without a page view are absent, not returned as zero rows, and so are hours older than the last 192.
 
 ## Live visitors
 

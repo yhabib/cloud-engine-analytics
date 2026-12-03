@@ -148,6 +148,25 @@ module {
   /// dimension); no session, visitor, `last` or `seen` entry is added. Visitors already in
   /// `last` and custom events are counted as usual.
   public func recordCapped(s0 : State, site : Text, visitor : Text, nowNs : Int, hit : Types.Hit, maxVisitors : Nat) : State {
+    recordCounted(s0, site, visitor, nowNs, hit, maxVisitors).0;
+  };
+
+  /// What one recorded hit added to the total of its day.
+  /// `bounceRemovedFrom` is the start time (ns) of the session whose bounce was removed by
+  /// this page view: the time of the visitor's previous page view.
+  public type Counted = {
+    views : Nat;
+    sessions : Nat;
+    visitors : Nat;
+    bounceAdded : Bool;
+    bounceRemovedFrom : ?Int;
+  };
+
+  let nothing : Counted = { views = 0; sessions = 0; visitors = 0; bounceAdded = false; bounceRemovedFrom = null };
+
+  /// Like `recordCapped`, and also returns what it counted for the total of the day.
+  /// A custom event counts nothing; a page view over the cap counts one view only.
+  public func recordCounted(s0 : State, site : Text, visitor : Text, nowNs : Int, hit : Types.Hit, maxVisitors : Nat) : (State, Counted) {
     let today = Visitor.dayOf(nowNs);
     let s = if (today > s0.day) {
       prune({ s0 with day = today; last = PureMap.empty<Text, Int>(); seen = PureSet.empty<Text>(); bouncing = PureSet.empty<Text>() }, today);
@@ -159,7 +178,7 @@ module {
       let k = capped(day.events, hit.name);
       let n = switch (PureMap.get(day.events, Text.compare, k)) { case (?n) n; case null 0 };
       let nd = { day with events = PureMap.add(day.events, Text.compare, k, n + 1) };
-      return put(s, site, ds, today, nd);
+      return (put(s, site, ds, today, nd), nothing);
     };
 
     let vkey = site # "\n" # visitor;
@@ -176,7 +195,7 @@ module {
         language = bumpViews(day.language, hit.language);
         timeZone = bumpViews(day.timeZone, hit.timeZone);
       };
-      return put(s, site, ds, today, nd);
+      return (put(s, site, ds, today, nd), { nothing with views = 1 });
     };
     let newSession = switch (PureMap.get(s.last, Text.compare, vkey)) {
       case null true;
@@ -193,11 +212,15 @@ module {
     let totalSeen = mark("total", "");
     var total = addCount(day.total, 1, if newSession 1 else 0, if totalSeen 0 else 1);
     var bouncing = s.bouncing;
+    var bounceAdded = false;
+    var bounceRemovedFrom : ?Int = null;
     if newSession {
+      bounceAdded := true;
       total := { total with bounces = total.bounces + 1 };
       bouncing := PureSet.add(bouncing, Text.compare, vkey);
     } else if (PureSet.contains(bouncing, Text.compare, vkey)) {
       if (total.bounces > 0) total := { total with bounces = total.bounces - 1 };
+      bounceRemovedFrom := PureMap.get(s.last, Text.compare, vkey);
       bouncing := PureSet.remove(bouncing, Text.compare, vkey);
     };
     func dim(name : Text, m : PureMap.Map<Text, Types.KeyCount>, key : Text) : PureMap.Map<Text, Types.KeyCount> {
@@ -216,7 +239,16 @@ module {
       timeZone = dim("timeZone", day.timeZone, hit.timeZone);
     };
     let last = PureMap.add(s.last, Text.compare, vkey, nowNs);
-    put({ s with last; seen; bouncing }, site, ds, today, nd);
+    (
+      put({ s with last; seen; bouncing }, site, ds, today, nd),
+      {
+        views = 1;
+        sessions = if newSession 1 else 0;
+        visitors = if totalSeen 0 else 1;
+        bounceAdded;
+        bounceRemovedFrom;
+      },
+    );
   };
 
   func put(s : State, site : Text, ds : Days, today : Nat, d : Types.Day) : State {
