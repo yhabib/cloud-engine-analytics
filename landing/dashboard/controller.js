@@ -1,7 +1,8 @@
 // Dashboard logic without any DOM: dependencies come in, `render(state)` goes out.
 import { parseParams, toSearch, rangeDays } from "./range.js";
 import { METRICS } from "./metrics.js";
-import { renderReport, renderLoading, renderError } from "./panels.js";
+import { renderLoading, renderError } from "./panels.js";
+import { renderGround } from "./ground.js";
 import { renderNotice, renderNotOwner, renderCreateSite, renderWaiting, hasData, RETENTION_DAYS, POLL_MS } from "./onboarding.js";
 import { validateCreate } from "../settings/sites.js";
 
@@ -121,7 +122,7 @@ export function createController({
           return;
         }
       }
-      emit({ html: renderReport(stats, range), stats, busy: false });
+      emit({ html: renderGround(stats), stats, busy: false });
     } catch (error) {
       if (id !== seq) return;
       emit({ html: failureHtml(error), busy: false });

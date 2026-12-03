@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { readStyle } from "./css-helpers.mjs";
+import { readStyle, tokenNames, usedVars, hasRawColor } from "./css-helpers.mjs";
 import { build } from "./build.mjs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -14,57 +14,70 @@ test("links the stylesheet and loads the bundle as a module", () => {
   assert.match(html, /<script type="module" src="\/dashboard\.js"><\/script>/);
 });
 
-test("has no tracker script and no inline style", () => {
+test("body class is dash", () => {
+  assert.match(html, /<body class="dash">/);
+});
+
+test("has the favicon link", () => {
+  assert.match(html, /<link rel="icon" href="\/icon\.svg" type="image\/svg\+xml"/);
+});
+
+test("has no tracker script, no inline style and no shell header marker", () => {
   assert.doesNotMatch(html, /tracker/);
   assert.doesNotMatch(html, /<style\b/);
   assert.doesNotMatch(html, /\sstyle=/);
+  assert.doesNotMatch(html, /shell:header/);
 });
 
-test("has the report element", () => {
+test("has the brand image, the nav and the settings link", () => {
+  assert.match(html, /<a class="dash-brand" href="\/index\.html\?canister=%ANALYTICS_ID%"><img src="\/icon\.svg" width="28" height="28" alt="" \/>Analytics<\/a>/);
+  assert.match(html, /id="settings-link" href="\/settings\.html\?canister=%ANALYTICS_ID%">Settings<\/a>/);
+  assert.match(html, /aria-current="page">Dashboard<\/a>/);
+  assert.match(html, /href="\/docs\/index\.html\?canister=%ANALYTICS_ID%" data-canister-link>Docs<\/a>/);
+  assert.match(html, /<button type="button" id="help-button" aria-label="Keyboard shortcuts">\?<\/button>/);
+});
+
+test("has the upper part, h1, plot, axis and report", () => {
+  assert.match(html, /<div class="dash-sky">/);
+  assert.match(html, /<h1 class="say-h1" id="say">/);
+  assert.match(html, /<div id="plot"/);
+  assert.match(html, /<div id="axis"/);
   assert.match(html, /<div id="report" aria-live="polite">/);
+  assert.match(html, /id="message" role="status"/);
+  assert.ok(html.indexOf('id="plot"') < html.indexOf('id="axis"'));
+  assert.ok(html.indexOf("</div>\n    <div class=\"dash-wrap\">\n      <div id=\"axis\"") > 0);
 });
 
-test("has the site select with a label", () => {
-  assert.match(html, /<label for="site-select">[^<]+<\/label>/);
-  assert.match(html, /<select class="select" id="site-select"/);
-});
-
-test("has the three range options", () => {
-  const ids = [...html.matchAll(/data-range="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(ids, ["7d", "30d", "12m"]);
-  assert.equal([...html.matchAll(/aria-pressed=/g)].length, 3);
-});
-
-test("has the settings link in the header", () => {
-  assert.match(html, /<a class="button button--secondary" id="settings-link" href="\/settings\.html\?canister=%ANALYTICS_ID%">Settings<\/a>/);
-});
-
-test("has the shell markers and no auth button of its own", () => {
-  assert.match(html, /^\s*<!-- shell:header dashboard -->\s*\n\s*<main/m);
+test("has the footer marker at the end", () => {
   assert.match(html, /<\/main>\s*\n\s*<!-- shell:footer -->/);
-  assert.doesNotMatch(html, /id="auth-button"/);
 });
 
-test("built page has one auth button in the shared header, the footer and the settings link", async () => {
+test("built page has one auth button, no shell header, the footer and the settings link", async () => {
   const dir = mkdtempSync(join(tmpdir(), "dashboard-build-"));
   try {
     await build(dir, { ANALYTICS_CANISTER_ID: "aaaaa-bbbbb-ccccc-ddddd-cai" });
     const built = readFileSync(join(dir, "dashboard.html"), "utf8");
     assert.equal([...built.matchAll(/id="auth-button"/g)].length, 1);
-    const header = built.match(/<header class="shell-header">[\s\S]*?<\/header>/);
-    assert.ok(header);
-    assert.match(header[0], /id="auth-button"/);
+    assert.doesNotMatch(built, /shell-header/);
     assert.match(built, /<footer class="shell-footer">/);
     assert.match(built, /id="settings-link" href="\/settings\.html\?canister=aaaaa-bbbbb-ccccc-ddddd-cai"/);
+    assert.match(built, /<body class="dash">/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 });
 
-test("the site field is hidden until rendered and keeps the labelled select", () => {
-  assert.match(html, /<div class="dashboard-header__field" id="site-field" hidden>\s*<label for="site-select">[^<]+<\/label>\s*<select class="select" id="site-select"/);
+test("dashboard.css uses only declared tokens and no raw colour", () => {
+  const css = readStyle("dashboard");
+  const names = tokenNames();
+  for (const v of usedVars(css)) assert.ok(names.has(v), `undeclared ${v}`);
+  assert.equal(hasRawColor(css), false);
+  for (const c of ["views", "sessions", "visitors"]) assert.match(css, new RegExp(`chart__line--${c}`));
+  assert.doesNotMatch(css, /chart__bar|dashboard-header/);
 });
 
-test("the hidden site field is not overridden by display: grid", () => {
-  assert.match(readStyle("dashboard"), /\.dashboard-header__field\[hidden\]\s*\{\s*display:\s*none;\s*\}/);
+test("dashboard.css themes selection and focus ring", () => {
+  const css = readStyle("dashboard");
+  assert.match(css, /\.dash ::selection\s*\{[^}]*var\(--dash-accent\)[^}]*var\(--dash-on-accent\)/);
+  assert.match(css, /\.dash :focus-visible\s*\{[^}]*2px solid var\(--dash-accent\)[^}]*outline-offset: 3px/);
 });

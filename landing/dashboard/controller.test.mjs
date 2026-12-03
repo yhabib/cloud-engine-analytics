@@ -91,7 +91,7 @@ test("loading is rendered before the report", async () => {
   await t.c.start();
   const html = t.renders.map((r) => r.html);
   const li = html.findIndex((h) => h.includes("aria-busy"));
-  const ri = html.findIndex((h) => h.includes("dashboard__tiles"));
+  const ri = html.findIndex((h) => h.includes("ledger-cols"));
   assert.ok(li >= 0 && ri > li);
 });
 
@@ -109,7 +109,7 @@ test("an error then Retry succeeds", async () => {
   assert.match(t.last().html, /boom/);
   assert.match(t.last().html, /data-action="retry"/);
   await t.c.retry();
-  assert.match(t.last().html, /dashboard__tiles/);
+  assert.match(t.last().html, /ledger-cols/);
 });
 
 function assertNotice(html, kind) {
@@ -329,21 +329,21 @@ test("a check without data keeps waiting; with data it renders the report", asyn
   assert.match(t.last().html, /data-waiting/);
   t.setResults(() => FULL);
   await t.timers[1].cb();
-  assert.match(t.last().html, /dashboard__tiles/);
+  assert.match(t.last().html, /ledger-cols/);
   assert.equal(t.timers.length, 2);
 });
 
 test("empty range but data in the retention window renders the report", async () => {
   const t = withTimers({ results: (n) => (n === 1 ? EMPTY : FULL) });
   await t.c.start();
-  assert.match(t.last().html, /dashboard__tiles/);
+  assert.match(t.last().html, /ledger-cols/);
   assert.equal(t.timers.length, 0);
 });
 
 test("anonymous visitor of an empty public site gets the report and no polling", async () => {
   const t = withTimers({ signedIn: false, results: () => EMPTY });
   await t.c.start();
-  assert.match(t.last().html, /dashboard__tiles/);
+  assert.match(t.last().html, /ledger-cols/);
   assert.equal(t.statCalls.length, 1);
   assert.equal(t.timers.length, 0);
 });
