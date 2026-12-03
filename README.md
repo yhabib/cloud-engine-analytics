@@ -111,7 +111,7 @@ It behaves like the script tag: one beacon on `init` and one on each route chang
 
 ## Dashboard
 
-Open `/dashboard.html?canister=<canister-id>&site=<site-id>&range=<7d|30d|12m>`. `canister` is required; `site` defaults to the first site in the list and `range` to `30d`. Changing the site or range updates the address.
+Open `/dashboard.html?canister=<canister-id>&site=<site-id>&range=<7d|30d|12m>&metric=<visitors|views|sessions|views-per-session>`. `canister` is required; `site` defaults to the first site in the list, `range` to `30d` and `metric` to `visitors`. Changing the site, range or metric updates the address too.
 
 Owners sign in with Internet Identity. The identity must be in the canister's owner list (`set_owners`); if it is not, the dashboard says so and shows the principal to add. Public sites open without signing in, and the site list then shows the public sites.
 
