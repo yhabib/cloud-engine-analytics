@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { build, renderHtml } from "./build.mjs";
+import { gzipSync } from "node:zlib";
+import { build, formatKb, renderHtml, trackerFile, trackerKb } from "./build.mjs";
 
 const A = "aaaaa-bbbbb-ccccc-ddddd-cai";
 const L = "rrkah-fqaaa-aaaaa-aaaaq-cai";
@@ -119,6 +120,36 @@ test("build copies fonts and icon and emits Switzer @font-face rules", async () 
     for (const r of rules) {
       assert.match(r, /font-display:\s*swap/);
       assert.match(r, /url\("\/fonts\/switzer-(400|500|600)\.woff2"\)/);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("formatKb rounds up to one decimal with 1 kB = 1000 bytes", () => {
+  assert.equal(formatKb(1400), "1.4");
+  assert.equal(formatKb(1401), "1.5");
+  assert.equal(formatKb(999), "1.0");
+  assert.equal(formatKb(1), "0.1");
+  assert.equal(formatKb(1000), "1.0");
+});
+
+test("renderHtml replaces every %TRACKER_KB% and defaults to empty", () => {
+  assert.equal(renderHtml("%TRACKER_KB% kB, %TRACKER_KB%", {}, { trackerKb: "1.4" }), "1.4 kB, 1.4");
+  assert.equal(renderHtml("[%TRACKER_KB%]", {}), "[]");
+  assert.equal(renderHtml("[%TRACKER_KB%]", {}, { trackerKb: "$&" }), "[$&]");
+});
+
+test("build computes the tracker size from the built file and leaves no placeholder", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "landing-kb-"));
+  try {
+    await build(dir, { ANALYTICS_CANISTER_ID: A });
+    const kb = formatKb(gzipSync(readFileSync(join(dir, "tracker.js"))).length);
+    assert.equal(kb, trackerKb());
+    assert.equal(trackerKb(trackerFile), kb);
+    assert.equal(renderHtml("%TRACKER_KB%", {}, { trackerKb: trackerKb() }), kb);
+    for (const f of ["index.html", "docs/index.html", "dashboard.html", "settings.html"]) {
+      if (existsSync(join(dir, f))) assert.ok(!readFileSync(join(dir, f), "utf8").includes("%TRACKER_KB%"), f);
     }
   } finally {
     rmSync(dir, { recursive: true, force: true });
