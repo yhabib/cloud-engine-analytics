@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { countryOf, countries } from "./countries.js";
+import { countryOf, countries, flagOf } from "./countries.js";
 
 test("countryOf resolves canonical zones", () => {
   assert.deepEqual(countryOf("Europe/Berlin"), { code: "DE", name: "Germany" });
@@ -35,4 +35,12 @@ test("countries sums, merges unknown and sorts", () => {
     { key: "", name: "Unknown", views: 3, sessions: 2, visitors: 2 },
   ]);
   assert.deepEqual(countries([]), []);
+});
+
+test("flagOf maps two ASCII letters to regional indicators", () => {
+  assert.equal(flagOf("DE"), "\u{1F1E9}\u{1F1EA}");
+  assert.equal(flagOf("us"), "\u{1F1FA}\u{1F1F8}");
+  assert.equal(flagOf(""), "");
+  assert.equal(flagOf("USA"), "");
+  assert.equal(flagOf("1A"), "");
 });
