@@ -68,10 +68,10 @@ test("every aria-controls target exists", () => {
   for (const r of refs) assert.ok(ids.has(r), r);
 });
 
-test("build fills the canister URLs", () => {
+test("build fills the canister URLs", async () => {
   const out = mkdtempSync(join(tmpdir(), "landing-"));
   try {
-    build(out, { ANALYTICS_CANISTER_ID: "aaaaa-aa", LANDING_CANISTER_ID: "bbbbb-bb" });
+    await build(out, { ANALYTICS_CANISTER_ID: "aaaaa-aa", LANDING_CANISTER_ID: "bbbbb-bb" });
     const built = readFileSync(join(out, "index.html"), "utf8");
     assert.ok(built.includes('data-canister-url="https://aaaaa-aa.icp.net"'));
     assert.ok(built.includes("https://bbbbb-bb.icp.net/tracker.js"));
@@ -81,10 +81,10 @@ test("build fills the canister URLs", () => {
   }
 });
 
-test("build without canister IDs leaves the tracker off", () => {
+test("build without canister IDs leaves the tracker off", async () => {
   const out = mkdtempSync(join(tmpdir(), "landing-"));
   try {
-    build(out, {});
+    await build(out, {});
     const built = readFileSync(join(out, "index.html"), "utf8");
     assert.ok(built.includes('data-site-id="landing" data-canister-url=""'));
     assert.ok(!built.includes("%"));
@@ -93,10 +93,10 @@ test("build without canister IDs leaves the tracker off", () => {
   }
 });
 
-test("build output contains ui/tabs.js and ui/dialog.js", () => {
+test("build output contains ui/tabs.js and ui/dialog.js", async () => {
   const out = mkdtempSync(join(tmpdir(), "landing-"));
   try {
-    build(out);
+    await build(out);
     assert.ok(existsSync(join(out, "ui/tabs.js")));
     assert.ok(existsSync(join(out, "ui/dialog.js")));
   } finally {
@@ -104,10 +104,10 @@ test("build output contains ui/tabs.js and ui/dialog.js", () => {
   }
 });
 
-test("build writes index.html and a byte-identical tracker.js", () => {
+test("build writes index.html and a byte-identical tracker.js", async () => {
   const out = mkdtempSync(join(tmpdir(), "landing-"));
   try {
-    build(out);
+    await build(out);
     assert.ok(existsSync(join(out, "index.html")));
     assert.ok(readFileSync(join(out, "tracker.js")).equals(readFileSync(trackerFile)));
   } finally {
@@ -120,10 +120,10 @@ test("index.html links /styles.css", () => {
   assert.match(html, /<link rel="stylesheet" href="\/styles\.css">/);
 });
 
-test("build writes styles.css starting with tokens.css and containing base.css", () => {
+test("build writes styles.css starting with tokens.css and containing base.css", async () => {
   const out = mkdtempSync(join(tmpdir(), "landing-"));
   try {
-    build(out);
+    await build(out);
     const css = readFileSync(join(out, "styles.css"), "utf8");
     assert.ok(css.startsWith(readFileSync(join(here, "styles/tokens.css"), "utf8")));
     assert.ok(css.includes(readFileSync(join(here, "styles/base.css"), "utf8")));
@@ -133,10 +133,10 @@ test("build writes styles.css starting with tokens.css and containing base.css",
   }
 });
 
-test("build works while landing/ui does not exist", () => {
+test("build works while landing/ui does not exist", async () => {
   const out = mkdtempSync(join(tmpdir(), "landing-"));
   try {
-    build(out);
+    await build(out);
     if (!existsSync(join(here, "ui"))) assert.ok(!existsSync(join(out, "ui")));
     assert.ok(existsSync(join(out, "styles.css")));
   } finally {

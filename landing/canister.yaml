@@ -5,6 +5,7 @@ recipe:
     # The page serves the tracker at /tracker.js, so the tracker builds first.
     build:
       - cd ../tracker && npm ci --no-audit --no-fund --loglevel=error && npm run build
+      - npm ci --no-audit --no-fund --loglevel=error
       - npm run build
     dir: dist
 settings:
