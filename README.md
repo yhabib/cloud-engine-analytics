@@ -21,7 +21,7 @@ The country is approximate for now. The gateway computes it but does not forward
 
 ## Beacons
 
-The beacon is `POST /e?site=<id>`. The `Origin` header must be one of the origins of that site, otherwise the canister answers 403. The visitor hash is the SHA-256 of `X-Real-IP`, `User-Agent`, the site ID and a random salt that changes each UTC day. Only the current day's salt is kept, and the IP is never stored in analytics state. A visitor hash may send 30 beacons per minute and a site 3000 per minute, otherwise the canister answers 429.
+The beacon is `POST /e?site=<id>`. The `Origin` header must be one of the origins of that site, otherwise the canister answers 403. The visitor hash is the SHA-256 of `X-Real-IP`, `User-Agent`, the site ID and a random salt that changes each UTC day. Only the current day's salt is kept, and the IP is never stored in analytics state. The rate limit of a visitor uses a second hash, the SHA-256 of the daily salt and `X-Real-IP` only, so changing the `User-Agent` does not reset it, and it is shared across all sites of the canister. The visitor hash with the user agent is still used for the counts. A visitor may send 30 beacons per minute and a site 3000 per minute, otherwise the canister answers 429. A beacon without `X-Real-IP`, or with an empty one, gets 400.
 
 ## What the canister stores
 

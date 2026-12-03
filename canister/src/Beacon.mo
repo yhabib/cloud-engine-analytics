@@ -1,6 +1,7 @@
 import Http "Http";
 import RateLimit "RateLimit";
 import Sites "Sites";
+import Visitor "Visitor";
 
 module {
   public let visitorLimitPerMinute : Nat = 30;
@@ -13,6 +14,20 @@ module {
     let ?site = Sites.find(sites, siteId) else return null;
     let ?origin = Http.header(headers, "origin") else return null;
     if (Sites.allows(site, origin)) ?site else null;
+  };
+
+  public type Keys = { limitKey : Text; visitorKey : Text };
+
+  /// The rate-limit key (salt + IP) and the visitor key (salt + IP + user
+  /// agent + site). Null when `X-Real-IP` is missing or empty.
+  public func keys(salt : Blob, headers : [Http.HeaderField], siteId : Text) : ?Keys {
+    let ?ip = Http.header(headers, "x-real-ip") else return null;
+    if (ip == "") return null;
+    let ua = switch (Http.header(headers, "user-agent")) { case (?u) u; case null "" };
+    ?{
+      limitKey = Visitor.toHex(Visitor.limitHash(salt, ip));
+      visitorKey = Visitor.toHex(Visitor.hash(salt, ip, ua, siteId));
+    };
   };
 
   public type Decision = {
