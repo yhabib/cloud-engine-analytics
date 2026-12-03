@@ -1,0 +1,103 @@
+# Deploys `main` to the cloud engine on each push: first the analytics
+# canister, then the landing page.
+#
+# The job runs in the `production` environment with the landing page URL, so
+# GitHub sends a `deployment_status` webhook that the board reads.
+#
+# CI cannot create a canister: on an engine only an engine admin can. The
+# owner deployed once by hand and added the CI key as a controller of both
+# canisters. CI only upgrades them, with `--no-create`.
+name: deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deploy at a time. A newer push never cancels a deploy that runs, and
+# it replaces an older waiting run, so the newest commit deploys.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: production
+      url: ${{ steps.ids.outputs.url }}
+    env:
+      ANALYTICS_CANISTER_ID: ${{ vars.ANALYTICS_CANISTER_ID }}
+      LANDING_CANISTER_ID: ${{ vars.LANDING_CANISTER_ID }}
+      ICP_CLI_VERSION: 1.8.0
+      IC_WASM_VERSION: 0.11.1
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Check the canister ids
+        id: ids
+        run: |
+          id='^[a-z2-7]{5}(-[a-z2-7]{1,5}){1,10}$'
+          if ! [[ "$ANALYTICS_CANISTER_ID" =~ $id && "$LANDING_CANISTER_ID" =~ $id ]]; then
+            echo "::error::Set the repository variables ANALYTICS_CANISTER_ID and LANDING_CANISTER_ID."
+            exit 1
+          fi
+          echo "url=https://$LANDING_CANISTER_ID.icp.net" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - name: Install icp-cli, ic-wasm and mops
+        run: npm install --global --no-audit --no-fund "@icp-sdk/icp-cli@$ICP_CLI_VERSION" "@icp-sdk/ic-wasm@$IC_WASM_VERSION" ic-mops
+
+      - name: Run the checks
+        run: bash scripts/ci.sh
+
+      - name: Load the deploy identity
+        env:
+          ICP_DEPLOY_PEM: ${{ secrets.ICP_DEPLOY_PEM }}
+        run: |
+          if [ -z "$ICP_DEPLOY_PEM" ]; then
+            echo "::error::Set the secret ICP_DEPLOY_PEM in the production environment."
+            exit 1
+          fi
+          umask 077
+          pem="$RUNNER_TEMP/deploy.pem"
+          trap 'rm -f "$pem"' EXIT
+          printf '%s\n' "$ICP_DEPLOY_PEM" > "$pem"
+          icp identity import ci-deploy --from-pem "$pem" --storage plaintext
+          icp identity default ci-deploy
+          echo "Deploying as $(icp identity principal)"
+
+      - name: Point icp-cli at the canisters
+        run: |
+          mkdir -p .icp/data/mappings
+          printf '{\n  "analytics": "%s",\n  "landing": "%s"\n}\n' "$ANALYTICS_CANISTER_ID" "$LANDING_CANISTER_ID" > .icp/data/mappings/ic.ids.json
+
+      - name: Deploy the analytics canister
+        run: icp deploy analytics -e ic --no-create --yes
+
+      - name: Deploy the landing page
+        run: icp deploy landing -e ic --no-create --yes
+
+      - name: Check the landing page answers
+        env:
+          url: ${{ steps.ids.outputs.url }}
+        run: |
+          for attempt in 1 2 3 4 5 6; do
+            if curl --fail --silent --show-error --max-time 20 --output /dev/null "$url/"; then
+              echo "Live at $url"
+              exit 0
+            fi
+            sleep $((attempt * 5))
+          done
+          echo "::error::$url did not answer."
+          exit 1
