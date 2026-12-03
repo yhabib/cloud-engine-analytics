@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createController } from "./controller.js";
+import { createController, LIVE_MS, REALTIME_MS } from "./controller.js";
 import { ownerCommand } from "./onboarding.js";
 import { escape } from "./chart.js";
 
@@ -8,7 +8,10 @@ const CANISTER = "aaaaa-aa";
 const TODAY = 20000;
 const base = `?canister=${CANISTER}`;
 
-function setup({ signedIn = false, search = base, path = "/sites/a", canisterId = CANISTER, sites = ["a", "b"], publicSites = ["p"], stats, listSites, addSite } = {}) {
+function setup({ signedIn = false, search = base, path = "/sites/a", canisterId = CANISTER, sites = ["a", "b"], publicSites = ["p"], stats, listSites, addSite, live, realtime, hourly, isVisible } = {}) {
+  const timers = [];
+  const cleared = [];
+  let visible = true;
   const calls = [];
   const renders = [];
   const urls = [];
@@ -26,6 +29,9 @@ function setup({ signedIn = false, search = base, path = "/sites/a", canisterId 
     listSites: listSites ?? (async () => { calls.push(["listSites"]); return sites.map((id) => ({ id, origins: [], isPublic: false })); }),
     addSite: addSite ?? (async (id, origins) => { calls.push(["addSite", id, origins]); }),
     listPublicSites: async () => { calls.push(["listPublicSites"]); return publicSites; },
+    hourly: hourly ?? (async (site, a, b) => { calls.push(["hourly", site, a, b]); return [{ hour: a, views: 2, sessions: 1, visitors: 1, bounces: 0 }]; }),
+    realtime: realtime ?? (async (site) => { calls.push(["realtime", site]); return { live: 3, minutes: [{ minute: 1, views: 1, visitors: 1 }] }; }),
+    live: live ?? (async (site) => { calls.push(["live", site]); return 4; }),
   };
   const opts = { identity: undefined };
   const c = createController({
@@ -38,8 +44,16 @@ function setup({ signedIn = false, search = base, path = "/sites/a", canisterId 
     navigate: (u) => gone.push(u),
     todayDay: () => TODAY,
     render: (s) => renders.push(s),
+    setTimer: (cb, ms) => { timers.push({ cb, ms, on: true }); return timers.length; },
+    clearTimer: (h) => { cleared.push(h); timers[h - 1].on = false; },
+    isVisible: () => visible,
   });
-  return { c, calls, renders, urls, gone, auth, opts, last: () => renders.at(-1) };
+  // Fire the pending timer(s) with the given delay and wait for them.
+  const fire = async (ms) => {
+    for (const t of timers.filter((x) => x.on && x.ms === ms)) { t.on = false; await t.cb(); }
+  };
+  const setVisible = (v) => { visible = v; };
+  return { c, calls, renders, urls, gone, auth, opts, timers, cleared, fire, setVisible, last: () => renders.at(-1) };
 }
 const names = (calls) => calls.map((x) => x[0]);
 
@@ -337,7 +351,7 @@ function withTimers(opts) {
     todayDay: () => TODAY,
     render: (s) => renders.push(s),
     trackerUrl: "https://x.test/tracker.js",
-    setTimer: (cb, ms) => { timers.push({ cb, ms }); return timers.length; },
+    setTimer: (cb, ms) => { if (ms === LIVE_MS || ms === REALTIME_MS) return 1000 + ms; timers.push({ cb, ms }); return timers.length; },
     clearTimer: (h) => cleared.push(h),
   });
   return { c, timers, cleared, statCalls, renders, last: () => renders.at(-1), setResults: (f) => { fn = f; } };
@@ -528,4 +542,143 @@ test("a controller given canisterId works with an empty query and writes no cani
   assert.equal(t.urls.length, 2);
   assert.equal(t.urls.at(-1), "/sites/a?range=7d&metric=views");
   assert.equal(t.gone.at(-1), "/sites/b?range=30d&metric=visitors");
+});
+
+const callsOf = (t, name) => t.calls.filter((x) => x[0] === name);
+
+test("from/to and calls for every range id", async () => {
+  const days = { today: [TODAY, TODAY], yesterday: [TODAY - 1, TODAY - 1], realtime: [TODAY, TODAY], mtd: [TODAY - (TODAY % 1) , TODAY], "7d": [TODAY - 6, TODAY], "30d": [TODAY - 29, TODAY], "12m": [TODAY - 364, TODAY] };
+  for (const range of Object.keys(days)) {
+    const t = setup({ search: `${base}&range=${range}` });
+    await t.c.start();
+    const [, , from, to] = callsOf(t, "stats")[0];
+    if (range !== "mtd") assert.deepEqual([from, to], days[range], range);
+    else { assert.ok(from <= to && to === TODAY); }
+    assert.equal(callsOf(t, "stats").length, 1, range);
+    assert.equal(callsOf(t, "hourly").length, range === "today" || range === "yesterday" ? 1 : 0, range);
+    assert.equal(callsOf(t, "realtime").length, range === "realtime" ? 1 : 0, range);
+  }
+  const y = setup({ search: `${base}&range=yesterday` });
+  await y.c.start();
+  assert.deepEqual(callsOf(y, "hourly")[0], ["hourly", "a", (TODAY - 1) * 24, (TODAY - 1) * 24 + 23]);
+  const d = setup({ search: `${base}&range=today` });
+  await d.c.start();
+  assert.deepEqual(callsOf(d, "hourly")[0], ["hourly", "a", TODAY * 24, TODAY * 24 + 23]);
+  const r = setup({ search: `${base}&range=realtime` });
+  await r.c.start();
+  assert.deepEqual(callsOf(r, "realtime")[0], ["realtime", "a"]);
+});
+
+test("hours and realtime are set with the report and null otherwise", async () => {
+  const d = setup({ search: `${base}&range=today` });
+  await d.c.start();
+  assert.equal(d.last().hours.length, 1);
+  assert.equal(d.last().realtime, null);
+  const r = setup({ search: `${base}&range=realtime` });
+  await r.c.start();
+  assert.equal(r.last().realtime.live, 3);
+  assert.equal(r.last().hours, null);
+  const w = setup({ search: `${base}&range=7d` });
+  await w.c.start();
+  assert.equal(w.last().hours, null);
+  assert.equal(w.last().realtime, null);
+  await w.c.selectRange("today");
+  assert.equal(w.last().hours.length, 1);
+  await w.c.selectRange("30d");
+  assert.equal(w.last().hours, null);
+});
+
+test("the Realtime note is in the html only for Realtime", async () => {
+  const note = "The lists show all of today (UTC), not only the last 30 minutes.";
+  const r = setup({ search: `${base}&range=realtime` });
+  await r.c.start();
+  assert.ok(r.last().html.includes(`<p class="ledger-note ledger-range-note">${note}</p>`));
+  await r.c.selectRange("today");
+  assert.ok(!r.last().html.includes("ledger-range-note"));
+});
+
+test("a failing hourly or realtime call shows the error", async () => {
+  const t = setup({ search: `${base}&range=today`, hourly: async () => { throw new Error("boom"); } });
+  await t.c.start();
+  assert.match(t.last().html, /boom/);
+  assert.equal(t.last().hours, null);
+  const r = setup({ search: `${base}&range=realtime`, realtime: async () => { throw new Error("rt down"); } });
+  await r.c.start();
+  assert.match(r.last().html, /rt down/);
+});
+
+test("the Realtime timer refreshes realtime only, and stops after another range", async () => {
+  let n = 0;
+  const t = setup({ search: `${base}&range=realtime`, realtime: async (site) => ({ live: ++n, minutes: [] }) });
+  await t.c.start();
+  const html = t.last().html;
+  const stats = t.last().stats;
+  assert.equal(t.last().realtime.live, 1);
+  await t.fire(REALTIME_MS);
+  assert.equal(t.last().realtime.live, 2);
+  assert.equal(t.last().html, html);
+  assert.equal(t.last().stats, stats);
+  assert.equal(callsOf(t, "stats").length, 1);
+  await t.fire(REALTIME_MS);
+  assert.equal(t.last().realtime.live, 3);
+  await t.c.selectRange("7d");
+  const before = n;
+  await t.fire(REALTIME_MS);
+  assert.equal(n, before);
+  assert.equal(t.last().realtime, null);
+});
+
+test("a failed Realtime refresh keeps the data and tries again", async () => {
+  let n = 0;
+  const t = setup({ search: `${base}&range=realtime`, realtime: async () => { n++; if (n === 2) throw new Error("x"); return { live: n, minutes: [] }; } });
+  await t.c.start();
+  await t.fire(REALTIME_MS);
+  assert.equal(t.last().realtime.live, 1);
+  await t.fire(REALTIME_MS);
+  assert.equal(t.last().realtime.live, 3);
+});
+
+test("the Realtime timer skips the call while hidden but keeps running", async () => {
+  const t = setup({ search: `${base}&range=realtime` });
+  await t.c.start();
+  t.setVisible(false);
+  await t.fire(REALTIME_MS);
+  assert.equal(callsOf(t, "realtime").length, 1);
+  t.setVisible(true);
+  await t.fire(REALTIME_MS);
+  assert.equal(callsOf(t, "realtime").length, 2);
+});
+
+test("live is fetched on a site page, by the timer and by refreshLive", async () => {
+  let n = 0;
+  const t = setup({ live: async () => ++n });
+  await t.c.start();
+  assert.equal(t.last().live, 1);
+  await t.fire(LIVE_MS);
+  assert.equal(t.last().live, 2);
+  await t.c.refreshLive();
+  assert.equal(t.last().live, 3);
+  t.setVisible(false);
+  await t.fire(LIVE_MS);
+  await t.c.refreshLive();
+  assert.equal(n, 3);
+});
+
+test("live is null after a failing call, without an error text", async () => {
+  let fail = false;
+  const t = setup({ live: async () => { if (fail) throw new Error("no live"); return 5; } });
+  await t.c.start();
+  assert.equal(t.last().live, 5);
+  fail = true;
+  await t.fire(LIVE_MS);
+  assert.equal(t.last().live, null);
+  assert.ok(!t.last().html.includes("no live"));
+});
+
+test("no live call on /sites, and the timers stop there", async () => {
+  const t = setup({ path: "/sites" });
+  await t.c.start();
+  await t.c.refreshLive();
+  assert.equal(callsOf(t, "live").length, 0);
+  assert.ok(t.timers.every((x) => !x.on));
 });

@@ -242,3 +242,11 @@ test("ledger.css uses --dash-bar and --dash-head in the right rules", () => {
   assert.match(body(".dash .ledger-head"), /border-bottom:[^;]*var\(--dash-head\)/);
   assert.match(body(".dash .ledger-events--empty"), /border-top:[^;]*var\(--dash-head\)/);
 });
+
+test("a note is printed after the lists and escaped", () => {
+  const html = renderGround(stats(), { note: "All <of> today" });
+  assert.ok(html.includes('<p class="ledger-note ledger-range-note">All &lt;of&gt; today</p>'));
+  assert.ok(html.indexOf("ledger-range-note") > html.indexOf("ledger-events"));
+  assert.ok(!renderGround(stats()).includes("ledger-range-note"));
+  assert.equal(renderGround(stats(), {}), renderGround(stats()));
+});
