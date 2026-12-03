@@ -166,3 +166,36 @@ test("idlFactory has a live query method", () => {
   assert.ok(live);
   assert.deepEqual(live.annotations, ["query"]);
 });
+
+test("hourly passes BigInt arguments and returns only Numbers", async () => {
+  let args;
+  const actor = {
+    hourly: async (...a) => (
+      (args = a), [{ hour: 5n, views: 4n, sessions: 3n, visitors: 2n, bounces: 1n }]
+    ),
+  };
+  const out = await createClient({ actor }).hourly("s1", 5, 9);
+  assert.deepEqual(args, ["s1", 5n, 9n]);
+  assert.ok(!hasBigInt(out));
+  assert.deepEqual(out, [{ hour: 5, views: 4, sessions: 3, visitors: 2, bounces: 1 }]);
+});
+
+test("realtime passes the site and returns only Numbers", async () => {
+  let args;
+  const actor = {
+    realtime: async (...a) => ((args = a), { live: 2n, minutes: [{ minute: 7n, views: 3n, visitors: 1n }] }),
+  };
+  const out = await createClient({ actor }).realtime("s1");
+  assert.deepEqual(args, ["s1"]);
+  assert.ok(!hasBigInt(out));
+  assert.deepEqual(out, { live: 2, minutes: [{ minute: 7, views: 3, visitors: 1 }] });
+});
+
+test("hourly and realtime reject with the trap text", async () => {
+  const trap = async () => {
+    throw new Error("Call failed:\n  Reject text: Canister trapped: not authorized\n");
+  };
+  const client = createClient({ actor: { hourly: trap, realtime: trap } });
+  await assert.rejects(client.hourly("s1", 1, 2), { message: "not authorized" });
+  await assert.rejects(client.realtime("s1"), { message: "not authorized" });
+});
