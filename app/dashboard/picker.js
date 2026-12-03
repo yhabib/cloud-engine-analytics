@@ -1,5 +1,5 @@
 // One menu at a time, opened below a button of the sentence.
-// items: [{value, label, note?, key?, checked}]
+// items: [{value, label, note?, key?, group?, checked}]
 
 let current = null; // {button, menu, onDocClick}
 
@@ -49,7 +49,14 @@ export function openMenu(button, items, onPick) {
   const menu = doc.createElement("div");
   menu.className = "pick-menu";
   menu.setAttribute("role", "menu");
-  const els = items.map((item) => {
+  const els = items.map((item, i) => {
+    const prev = items[i - 1];
+    if (prev && prev.group != null && item.group != null && prev.group !== item.group) {
+      const sep = doc.createElement("div");
+      sep.className = "pick-sep";
+      sep.setAttribute("role", "separator");
+      menu.appendChild(sep);
+    }
     const el = itemElement(doc, item);
     el.addEventListener("click", () => pick(item));
     menu.appendChild(el);

@@ -81,6 +81,7 @@
   --dash-horizon: #151412;
   --dash-head: #151412;
   --dash-chip-edge: transparent;
+  --dash-live-dot: #1f9d55;
   --dash-code: #151412;
   --dash-code-ink: #f2efe8;
   --dash-code-dim: #a29e94;
@@ -139,6 +140,7 @@
   --dash-horizon: rgba(242, 239, 232, 0.42);
   --dash-head: rgba(242, 239, 232, 0.34);
   --dash-chip-edge: rgba(242, 239, 232, 0.13);
+  --dash-live-dot: #4cc38a;
   --dash-code: #1d1c18;
   --dash-code-ink: #f2efe8;
   --dash-code-dim: #a29e94;

@@ -171,3 +171,31 @@ test("labels are set as text, not markup", () => {
   openMenu(button, [{ value: "x", label: "<b>x</b>", checked: false }], () => {});
   assert.equal(menuOf(doc).children[0].children[0].textContent, "<b>x</b>");
 });
+
+test("separators only where the group changes; arrows skip them; pick returns the value", () => {
+  const { doc, button, fire } = setup();
+  const picked = [];
+  const grouped = [
+    { value: "a", label: "A", group: 1 },
+    { value: "b", label: "B", group: 1 },
+    { value: "c", label: "C", group: 2 },
+    { value: "d", label: "D" },
+    { value: "e", label: "E", group: 3 },
+  ];
+  openMenu(button, grouped, (v) => picked.push(v));
+  const kids = menuOf(doc).children;
+  assert.deepEqual(kids.map((c) => c.className === "pick-sep" ? "-" : c.children[0].textContent), ["A", "B", "-", "C", "D", "E"]);
+  assert.equal(kids[2].attrs.role, "separator");
+  assert.equal(kids[2].tagName, "DIV");
+  const btns = kids.filter((c) => c.className !== "pick-sep");
+  assert.equal(doc.activeElement, btns[0]);
+  fire(btns[0], "keydown", { key: "ArrowDown" });
+  assert.equal(doc.activeElement, btns[1]);
+  fire(btns[1], "keydown", { key: "ArrowDown" });
+  assert.equal(doc.activeElement, btns[2]);
+  fire(btns[2], "keydown", { key: "ArrowUp" });
+  assert.equal(doc.activeElement, btns[1]);
+  fire(btns[1], "keydown", { key: "ArrowDown" });
+  fire(btns[2], "keydown", { key: "Enter" });
+  assert.deepEqual(picked, ["c"]);
+});
