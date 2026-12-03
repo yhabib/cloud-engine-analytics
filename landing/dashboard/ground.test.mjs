@@ -1,0 +1,136 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { renderGround, hostTile } from "./ground.js";
+import { readStyle, tokenNames, usedVars, hasRawColor } from "../css-helpers.mjs";
+
+const r = (key, visitors) => ({ key, views: visitors * 2, sessions: visitors, visitors });
+const many = (n, prefix = "k") => Array.from({ length: n }, (_, i) => r(`${prefix}${i}`, i + 1));
+function stats(over = {}) {
+  return {
+    total: { views: 200, sessions: 100, visitors: 100 },
+    paths: [r("/a", 50), r("/b", 25)],
+    referrers: [r("", 40), r("x.com", 20)],
+    utmSources: [r("news", 10)],
+    devices: [r("1280x720", 5)],
+    browsers: [r("Firefox", 5)],
+    oses: [r("Linux", 5)],
+    timeZones: [r("Europe/Berlin", 30), r("Nowhere/Land", 3)],
+    events: [],
+    ...over,
+  };
+}
+const section = (html, name) => html.match(new RegExp(`<section class="ledger-section ledger-section--${name}">[\\s\\S]*?</section>`))[0];
+const rowCount = (html) => (html.match(/class="ledger-row"/g) || []).length;
+
+test("sections and their order", () => {
+  const html = renderGround(stats());
+  const heads = [...html.matchAll(/<h2 class="ledger-title">([^<]*)<\/h2>/g)].map((m) => m[1]);
+  assert.deepEqual(heads, ["Pages", "Sources", "Countries", "Browsers", "Systems", "Screens", "Events"]);
+  assert.match(section(html, "pages"), /by visitors/);
+});
+
+test("row limits", () => {
+  const html = renderGround(stats({ paths: many(15), browsers: many(9), referrers: many(14, "h") }));
+  assert.equal(rowCount(section(html, "pages")), 10);
+  assert.equal(rowCount(section(html, "browsers")), 5);
+  assert.equal(rowCount(section(html, "sources").split(`id="ledger-panel-campaigns"`)[0]), 10);
+});
+
+test("sort, share and bar width", () => {
+  const html = section(renderGround(stats({ paths: [r("/s", 1), r("/big", 1234), r("/m", 617)], total: { views: 1, sessions: 1, visitors: 3000 } })), "pages");
+  assert.ok(html.indexOf(">/big<") < html.indexOf(">/m<") && html.indexOf(">/m<") < html.indexOf(">/s<"));
+  assert.match(html, /1,234/);
+  assert.match(html, /41%/);
+  assert.match(html, /width:100%/);
+  assert.match(html, /width:50%/);
+  assert.match(html, /width:1%/);
+  assert.match(html, /tabular|ledger-value/);
+});
+
+test("share is 0% with zero total", () => {
+  const html = renderGround(stats({ total: { visitors: 0 } }));
+  assert.match(section(html, "pages"), />0%</);
+});
+
+test("Direct and tiles", () => {
+  const html = section(renderGround(stats()), "sources");
+  assert.match(html, /ledger-tile--direct[^>]*><svg/);
+  assert.match(html, /<span>Direct<\/span>/);
+  assert.match(html, />X<\/i>/);
+  assert.equal(hostTile("github.com"), hostTile("github.com"));
+  const seen = new Set(["x.com", "github.com", "google.com", "forum.dfinity.org", "reddit.com", "news.ycombinator.com", "bing.com", "t.co", "a.io", "b.io"].map(hostTile));
+  assert.deepEqual([...seen].sort(), [1, 2, 3, 4]);
+});
+
+test("countries", () => {
+  const html = section(renderGround(stats()), "countries");
+  assert.match(html, /<i class="ledger-code">DE<\/i><span>Germany<\/span>/);
+  assert.match(html, /<span>Unknown<\/span>/);
+  assert.equal((html.match(/ledger-code/g) || []).length, 1);
+  assert.match(html, /Approximate, from the time zone\./);
+});
+
+test("path rows use the mono class, others do not", () => {
+  const html = renderGround(stats());
+  assert.match(section(html, "pages"), /ledger-key ledger-path/);
+  assert.doesNotMatch(section(html, "browsers"), /ledger-path/);
+});
+
+test("tabs markup", () => {
+  const html = section(renderGround(stats()), "sources");
+  assert.match(html, /data-tabs role="tablist"/);
+  assert.equal((html.match(/role="tab"/g) || []).length, 2);
+  assert.match(html, /aria-selected="true" aria-controls="ledger-panel-referrers"/);
+  assert.match(html, /aria-controls="ledger-panel-campaigns"/);
+  assert.equal((html.match(/role="tabpanel"/g) || []).length, 2);
+  assert.match(html, /id="ledger-panel-campaigns"[^>]* hidden>/);
+  assert.doesNotMatch(html, /id="ledger-panel-referrers"[^>]* hidden/);
+  assert.match(html, /news/);
+});
+
+test("empty lists", () => {
+  const html = renderGround(stats({ paths: [], referrers: [], utmSources: [], devices: [], browsers: [], oses: [], timeZones: [] }));
+  for (const n of ["pages", "countries", "browsers", "systems", "screens"]) {
+    assert.match(section(html, n), /<h2 class="ledger-title">/);
+    assert.match(section(html, n), /No data for this period\./);
+  }
+  assert.equal((section(html, "sources").match(/No data for this period\./g) || []).length, 2);
+  assert.doesNotMatch(section(html, "countries"), /Approximate/);
+});
+
+test("events, empty and filled", () => {
+  const none = renderGround(stats());
+  assert.match(none, /ledger-events--empty/);
+  assert.match(none, /No custom events in this period\. Send the first one with <code>cea\.track\("signup"\)<\/code>/);
+  const some = renderGround(stats({ events: [{ name: "a", count: 2 }, { name: "signup", count: 8 }] }));
+  const ev = some.slice(some.indexOf('<section class="ledger-events">'));
+  assert.ok(ev.indexOf("signup") < ev.indexOf(">a<"));
+  assert.match(ev, /width:100%/);
+  assert.match(ev, /width:25%/);
+  assert.doesNotMatch(ev, /ledger-share/);
+});
+
+test("escapes canister strings", () => {
+  const bad = '<img src=x onerror="1">';
+  const html = renderGround(
+    stats({ paths: [r(bad, 1)], referrers: [r(bad, 1)], utmSources: [r(bad, 1)], browsers: [r(bad, 1)], oses: [r(bad, 1)], devices: [r(bad, 1)], events: [{ name: bad, count: 1 }] }),
+  );
+  assert.doesNotMatch(html, /<img/);
+  assert.match(html, /&lt;img/);
+});
+
+test("no emoji", () => {
+  const html = renderGround(stats({ events: [{ name: "x", count: 1 }] }));
+  assert.doesNotMatch(html, /\p{Extended_Pictographic}/u);
+});
+
+test("ledger.css uses declared tokens, no raw colour, has the 900px query", () => {
+  const css = readStyle("ledger");
+  const names = tokenNames();
+  for (const v of usedVars(css)) assert.ok(names.has(v), `undeclared ${v}`);
+  assert.equal(hasRawColor(css), false);
+  assert.match(css, /@media \(max-width: 900px\)/);
+  for (const sel of css.replace(/\/\*[\s\S]*?\*\//g, "").match(/^[^@\s}][^{]*(?=\{)/gm) ?? []) {
+    for (const s of sel.split(",")) assert.match(s.trim(), /^\.dash /);
+  }
+});
