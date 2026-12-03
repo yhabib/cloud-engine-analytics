@@ -1,7 +1,7 @@
 // Dashboard logic without any DOM: dependencies come in, `render(state)` goes out.
 import { parseParams, toSearch, rangeDays } from "./range.js";
 import { renderReport, renderLoading, renderEmpty, renderError } from "./panels.js";
-import { renderNotOwner, renderCreateSite } from "./onboarding.js";
+import { renderNotOwner, renderCreateSite, renderWaiting, hasData, RETENTION_DAYS, POLL_MS } from "./onboarding.js";
 import { validateCreate } from "../settings/sites.js";
 
 const NO_CANISTER = "Add ?canister=<canister-id> to the address to open a dashboard.";
@@ -15,7 +15,17 @@ export function errorMessage(error) {
 
 // `search` is the current query string, or a function that returns it
 // (Retry re-reads the address).
-export function createController({ createClient, createAuth, search, setSearch, todayDay, render }) {
+export function createController({
+  createClient,
+  createAuth,
+  search,
+  setSearch,
+  todayDay,
+  render,
+  trackerUrl = "/tracker.js",
+  setTimer = globalThis.setTimeout,
+  clearTimer = globalThis.clearTimeout,
+}) {
   const readSearch = typeof search === "function" ? search : () => search;
   let params = parseParams(readSearch());
   let auth = null;
@@ -35,6 +45,34 @@ export function createController({ createClient, createAuth, search, setSearch, 
     message: "",
   };
 
+  let timer = null;
+  const stopTimer = () => {
+    if (timer !== null) {
+      clearTimer(timer);
+      timer = null;
+    }
+  };
+  const retentionStats = (site) =>
+    client.stats(site, todayDay() - (RETENTION_DAYS - 1), todayDay());
+  const schedule = () => {
+    timer = setTimer(check, POLL_MS);
+  };
+
+  async function check() {
+    timer = null;
+    const id = ++seq;
+    const site = state.site;
+    let found = false;
+    try {
+      found = hasData(await retentionStats(site));
+    } catch {
+      found = false;
+    }
+    if (id !== seq) return;
+    if (found) return load();
+    schedule();
+  }
+
   const emit = (patch = {}) => {
     state = { ...state, ...patch };
     render({ ...state, sites: [...state.sites] });
@@ -43,6 +81,7 @@ export function createController({ createClient, createAuth, search, setSearch, 
   const sitesWith = (sites, site) => (site && !sites.includes(site) ? [...sites, site] : sites);
 
   async function load() {
+    stopTimer();
     const id = ++seq;
     const { site, range } = state;
     emit({ html: renderLoading() });
@@ -50,6 +89,18 @@ export function createController({ createClient, createAuth, search, setSearch, 
       const { from, to } = rangeDays(range, todayDay());
       const stats = await client.stats(site, from, to);
       if (id !== seq) return;
+      if (!hasData(stats) && state.signedIn) {
+        const wide = await retentionStats(site);
+        if (id !== seq) return;
+        if (!hasData(wide)) {
+          emit({
+            html: renderWaiting({ site, canisterId: params.canister, trackerUrl }),
+            busy: false,
+          });
+          schedule();
+          return;
+        }
+      }
       emit({ html: renderReport(stats, range), busy: false });
     } catch (error) {
       if (id !== seq) return;
@@ -58,6 +109,7 @@ export function createController({ createClient, createAuth, search, setSearch, 
   }
 
   async function start() {
+    stopTimer();
     const id = ++seq;
     params = parseParams(readSearch());
     retryLoad = false;
@@ -145,6 +197,7 @@ export function createController({ createClient, createAuth, search, setSearch, 
         emit({ html: renderCreateSite({ error: v.error, ...form }) });
         return { error: v.error };
       }
+      stopTimer();
       const id = ++seq;
       submitting = true;
       emit({ html: renderCreateSite({ busy: true, ...form }) });
@@ -166,6 +219,8 @@ export function createController({ createClient, createAuth, search, setSearch, 
       return { id: v.id };
     },
     async signIn() {
+      stopTimer();
+      seq++;
       try {
         if (!auth) auth = await createAuth();
         await auth.login();
@@ -176,6 +231,8 @@ export function createController({ createClient, createAuth, search, setSearch, 
       return start();
     },
     async signOut() {
+      stopTimer();
+      seq++;
       try {
         await auth.logout();
       } catch {

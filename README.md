@@ -109,6 +109,8 @@ Open `/dashboard.html?canister=<canister-id>&site=<site-id>&range=<7d|30d|12m>`.
 
 Owners sign in with Internet Identity. The identity must be in the canister's owner list (`set_owners`); if it is not, the dashboard says so and shows the principal to add. Public sites open without signing in, and the site list then shows the public sites.
 
+A signed-in user who is not an owner sees their principal and the `add_owner` command to run, and an owner with no site sees a form to create the first one. A site that has never received data shows the script tag with its site ID; the dashboard opens by itself when the first page view arrives (it checks every 5 seconds).
+
 Countries are approximate: they come from the visitor's time zone, not from an IP address.
 
 ## Settings
