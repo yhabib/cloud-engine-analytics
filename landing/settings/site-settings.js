@@ -14,6 +14,12 @@ export function pickSelection(sites, current) {
   return sites.some((s) => s.id === current) ? current : sites[0].id;
 }
 
+/** Selection after a site list change; the draft belongs to the old selection. */
+export function reconcile(sites, selectedId, draft) {
+  const next = pickSelection(sites, selectedId);
+  return { selectedId: next, draft: next === selectedId ? draft : null };
+}
+
 /** Textarea content for a site: one origin per line. */
 export function originsText(site) {
   return site ? site.origins.join("\n") : "";
@@ -92,10 +98,14 @@ export function mount(root, ctx) {
   let busy = false;
   let error = "";
 
+  // Listeners live on a child of root, so the shell emptying root drops them.
+  const wrap = root.ownerDocument.createElement("div");
+  root.replaceChildren(wrap);
+
   const draw = () => {
     const sites = ctx.sites();
-    selectedId = pickSelection(sites, selectedId);
-    root.innerHTML = renderHtml(sites, { selectedId, draft: draft ?? undefined, busy, error });
+    ({ selectedId, draft } = reconcile(sites, selectedId, draft));
+    wrap.innerHTML = renderHtml(sites, { selectedId, draft: draft ?? undefined, busy, error });
   };
 
   const run = async (action) => {
@@ -108,10 +118,10 @@ export function mount(root, ctx) {
     draw();
   };
 
-  root.addEventListener("input", (e) => {
+  wrap.addEventListener("input", (e) => {
     if (e.target.dataset?.role === "origins") draft = e.target.value;
   });
-  root.addEventListener("change", (e) => {
+  wrap.addEventListener("change", (e) => {
     const role = e.target.dataset?.role;
     if (role === "site") {
       selectedId = e.target.value;
@@ -123,10 +133,10 @@ export function mount(root, ctx) {
       run(() => changeVisibility(ctx, id, e.target.value === "public"));
     }
   });
-  root.addEventListener("click", (e) => {
+  wrap.addEventListener("click", (e) => {
     if (e.target.closest?.('[data-role="save"]') && !busy) {
       const id = selectedId;
-      const text = root.querySelector('[data-role="origins"]').value;
+      const text = wrap.querySelector('[data-role="origins"]').value;
       run(async () => {
         const result = await saveOrigins(ctx, id, text);
         if (!result.error) draft = null;

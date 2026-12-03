@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  pickSelection, renderHtml, validateOrigins, saveOrigins, changeVisibility, NO_ORIGINS,
+  pickSelection, reconcile, mount, renderHtml, validateOrigins, saveOrigins, changeVisibility, NO_ORIGINS,
 } from "./site-settings.js";
 
 const SITES = [
@@ -107,4 +107,24 @@ test("failed setSitePublic reports the error; re-render shows the old value", as
   const html = renderHtml(SITES, { selectedId: "shop", error: result.error });
   assert.match(html, /value="private" data-role="visibility" checked/);
   assert.match(html, /not an owner/);
+});
+
+test("reconcile drops the draft when the selection changes", () => {
+  assert.deepEqual(reconcile(SITES, "shop", "x"), { selectedId: "shop", draft: "x" });
+  assert.deepEqual(reconcile(SITES, "gone", "x"), { selectedId: "blog", draft: null });
+});
+
+test("mount attaches listeners to a child of root, not root", () => {
+  const added = [];
+  const wrap = { addEventListener: (t) => added.push(["wrap", t]), querySelector: () => null };
+  const root = {
+    ownerDocument: { createElement: () => wrap },
+    replaceChildren() {},
+    addEventListener: (t) => added.push(["root", t]),
+  };
+  const ctx = { sites: () => SITES, onSites: () => () => {}, client: {}, refreshSites: async () => SITES, notify() {} };
+  mount(root, ctx);
+  assert.ok(added.length >= 3);
+  assert.ok(added.every(([who]) => who === "wrap"));
+  assert.match(wrap.innerHTML, /Site settings/);
 });
