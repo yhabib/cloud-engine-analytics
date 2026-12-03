@@ -50,4 +50,11 @@ report.addEventListener("click", (e) => {
   if (e.target.closest('[data-action="retry"]')) controller.retry();
 });
 
+report.addEventListener("submit", (e) => {
+  const form = e.target.closest('form[data-form="create-site"]');
+  if (!form) return;
+  e.preventDefault();
+  controller.createSite(form.elements.id.value, form.elements.origins.value);
+});
+
 controller.start();
