@@ -104,6 +104,10 @@ persistent actor Analytics {
     );
   };
 
+  public query func list_public_sites() : async [Text] {
+    Runtime.trap("not implemented");
+  };
+
   public shared ({ caller }) func remove_site(id : Text) : async () {
     if (not Owners.isOwner(owners, caller)) Runtime.trap("not an owner");
     sites := Sites.remove(sites, id);
