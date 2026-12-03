@@ -161,3 +161,32 @@ test("ledger.css uses declared tokens, no raw colour, has the 900px query", () =
     for (const s of sel.split(",")) assert.match(s.trim(), /^\.dash /);
   }
 });
+
+const shareList = (html) => [...html.matchAll(/ledger-share">(\d+)%/g)].map((m) => Number(m[1]));
+
+test("six equal rows share exactly 100", () => {
+  const rows = Array.from({ length: 6 }, (_, i) => r(`/p${i}`, 10));
+  const sh = shareList(section(renderGround(stats({ paths: rows })), "pages"));
+  assert.equal(sh.length, 6);
+  assert.equal(sh.reduce((a, b) => a + b, 0), 100);
+});
+
+test("three equal rows give 34, 33, 33", () => {
+  const rows = [r("/a", 5), r("/b", 5), r("/c", 5)];
+  assert.deepEqual(shareList(section(renderGround(stats({ paths: rows })), "pages")), [34, 33, 33]);
+});
+
+test("shown shares sum to at most 100 when rows are cut", () => {
+  const rows = Array.from({ length: 23 }, (_, i) => r(`/p${i}`, 7));
+  const sh = shareList(section(renderGround(stats({ paths: rows })), "pages"));
+  assert.equal(sh.length, 10);
+  assert.ok(sh.reduce((a, b) => a + b, 0) <= 100);
+});
+
+test("ledger.css uses --dash-bar and --dash-head in the right rules", () => {
+  const css = readStyle("ledger").replace(/\/\*[\s\S]*?\*\//g, "");
+  const body = (sel) => css.match(new RegExp(`${sel.replace(/\./g, "\\.")}\\s*\\{([^}]*)\\}`))[1];
+  assert.match(body(".dash .ledger-bar"), /background:\s*var\(--dash-bar\)/);
+  assert.match(body(".dash .ledger-head"), /border-bottom:[^;]*var\(--dash-head\)/);
+  assert.match(body(".dash .ledger-events--empty"), /border-top:[^;]*var\(--dash-head\)/);
+});

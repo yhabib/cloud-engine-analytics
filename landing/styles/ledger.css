@@ -33,7 +33,7 @@
   align-items: baseline;
   gap: 16px;
   padding-bottom: 14px;
-  border-bottom: 1px solid var(--dash-ink);
+  border-bottom: 1px solid var(--dash-head);
 }
 
 .dash .ledger-of {
@@ -97,7 +97,7 @@
   left: 0;
   bottom: -1px;
   height: 2px;
-  background: var(--dash-ink);
+  background: var(--dash-bar);
   border-radius: 0 2px 2px 0;
   transition: background 0.12s var(--ease-out);
 }
@@ -227,7 +227,7 @@
   align-items: baseline;
   gap: 10px 20px;
   padding-top: 22px;
-  border-top: 1px solid var(--dash-ink);
+  border-top: 1px solid var(--dash-head);
 }
 
 .dash .ledger-line {
