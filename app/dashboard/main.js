@@ -104,9 +104,10 @@ const controller = createController({
   createClient,
   createAuth,
   search: () => window.location.search,
+  pathname: () => window.location.pathname,
   canisterId,
-  setSearch: (search) =>
-    history.replaceState(null, "", window.location.pathname + search + window.location.hash),
+  setUrl: (url) => history.replaceState(null, "", url + window.location.hash),
+  navigate: (url) => window.location.assign(url),
   todayDay,
   render,
   trackerUrl: window.location.origin + "/tracker.js",
