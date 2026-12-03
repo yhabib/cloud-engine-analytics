@@ -1,9 +1,9 @@
 // The sentence at the top of the dashboard.
 // Pure: returns HTML strings. Every value that comes from outside goes through escape.
 
-import { escape } from "../../landing/dashboard/chart.js";
-import { formatMetric, unitOf } from "../../landing/dashboard/metrics.js";
-import { RANGES, DEFAULT_RANGE } from "../../landing/dashboard/range.js";
+import { escape } from "./chart.js";
+import { formatMetric, unitOf } from "./metrics.js";
+import { RANGES, DEFAULT_RANGE } from "./range.js";
 
 const DAY_MS = 86400000;
 const dayFormat = new Intl.DateTimeFormat("en-US", {

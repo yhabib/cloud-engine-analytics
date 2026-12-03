@@ -1,5 +1,5 @@
-import { createClient } from "../dashboard/api.js";
-import { todayDay } from "../dashboard/range.js";
+import { createClient } from "../../app/dashboard/api.js";
+import { todayDay } from "../../app/dashboard/range.js";
 import { loadPreview } from "./load.js";
 import { dailyVisitors } from "./render.js";
 import { mountScrub } from "./scrub.js";

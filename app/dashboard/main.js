@@ -1,13 +1,13 @@
-import { createClient, createAuth } from "../../landing/dashboard/api.js";
-import { todayDay, buckets, RANGES } from "../../landing/dashboard/range.js";
+import { createClient, createAuth } from "./api.js";
+import { todayDay, buckets, RANGES } from "./range.js";
 import { createController } from "./controller.js";
-import { escape } from "../../landing/dashboard/chart.js";
-import { METRICS, metricValue, formatMetric } from "../../landing/dashboard/metrics.js";
+import { escape } from "./chart.js";
+import { METRICS, metricValue, formatMetric } from "./metrics.js";
 import { sayHtml } from "./say.js";
 import { openMenu, closeMenu, isMenuOpen } from "./picker.js";
 import { shortcutOf, mountHelp } from "./keys.js";
 import { mountMetricRow } from "./metric-row.js";
-import { mountChart } from "../../landing/dashboard/plot.js";
+import { mountChart } from "./plot.js";
 import { init as initTabs } from "../ui/tabs.js";
 import { carryCanister } from "../ui/shell.js";
 

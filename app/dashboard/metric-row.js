@@ -1,6 +1,6 @@
 // The row of four metric buttons above the dashboard lists.
 // Uses few DOM members so a small fake DOM is enough for tests.
-import { METRICS, metricValue, formatMetric } from "../../landing/dashboard/metrics.js";
+import { METRICS, metricValue, formatMetric } from "./metrics.js";
 
 export const ROW_METRICS = ["visitors", "views", "sessions", "views-per-session"];
 

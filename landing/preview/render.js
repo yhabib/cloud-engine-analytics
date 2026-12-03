@@ -1,6 +1,6 @@
 // Traffic sentence and bar chart for the landing page. Pure functions that return strings; no DOM access.
-import { escape } from "../dashboard/chart.js";
-import { buckets, formatNumber } from "../dashboard/range.js";
+import { escape } from "../../app/dashboard/chart.js";
+import { buckets, formatNumber } from "../../app/dashboard/range.js";
 
 const DAY_MS = 86400000;
 const dayFormat = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" });
