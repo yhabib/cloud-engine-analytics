@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { renderSection, renderTable, validateCreate, createSite, removeSite, setPublic, saveOrigins, deleteData, canConfirm } from "./sites.js";
+import { readFileSync } from "node:fs";
+import { opensAddSite, renderSection, renderTable, validateCreate, createSite, removeSite, setPublic, saveOrigins, deleteData, canConfirm } from "./sites.js";
 
 function mockCtx(sites = [], failOn = null) {
   const calls = [];
@@ -145,4 +146,28 @@ test("remove error is returned and stops the sequence", async () => {
   const ctx = mockCtx([], "deleteSiteData");
   assert.deepEqual(await removeSite(ctx, "s", true), { error: "deleteSiteData failed" });
   assert.deepEqual(ctx.calls.map((c) => c[0]), ["deleteSiteData"]);
+});
+
+const addSiteLinks = JSON.parse(readFileSync(new URL("./fixtures/add-site-links.json", import.meta.url), "utf8"));
+
+test("add-site links open the add form", () => {
+  for (const { canister, href } of addSiteLinks) {
+    const url = new URL(href, "https://x.icp.net");
+    assert.equal(url.pathname, "/settings");
+    assert.equal(opensAddSite(url.hash), true);
+    assert.equal(url.searchParams.get("canister"), canister);
+  }
+});
+
+test("opensAddSite only accepts exactly #add-site", () => {
+  for (const h of ["", "#", "#owners", "#add-site-x"]) assert.equal(opensAddSite(h), false);
+});
+
+test("the add form card has id add-site and holds the site id input", () => {
+  const html = renderSection();
+  const start = html.indexOf('<div class="card" id="add-site">');
+  assert.ok(start >= 0);
+  const card = html.slice(start, html.indexOf("<dialog"));
+  assert.ok(card.includes("Add a site"));
+  assert.ok(card.includes('id="site-id-input"'));
 });
