@@ -8,8 +8,8 @@ import { openMenu, closeMenu, isMenuOpen } from "./picker.js";
 import { shortcutOf, mountHelp } from "./keys.js";
 import { mountMetricRow } from "./metric-row.js";
 import { mountChart } from "./plot.js";
-import { init as initTabs } from "../ui/tabs.js";
-import { carryCanister } from "../ui/shell.js";
+import { init as initTabs } from "../../app/ui/tabs.js";
+import { carryCanister } from "../../app/ui/shell.js";
 
 const $ = (id) => document.getElementById(id);
 const say = $("say");

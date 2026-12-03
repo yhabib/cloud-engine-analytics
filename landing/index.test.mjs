@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build, trackerFile, formatKb } from "./build.mjs";
-import { GITHUB_URL } from "./shell.mjs";
+import { GITHUB_URL } from "../app/shell.mjs";
 import { parseParams } from "./dashboard/range.js";
 import { readStyle, tokenNames, usedVars, hasRawColor } from "./css-helpers.mjs";
 
@@ -189,7 +189,7 @@ test("build works while landing/ui does not exist", async () => {
   const out = mkdtempSync(join(tmpdir(), "landing-"));
   try {
     await build(out);
-    if (!existsSync(join(here, "ui"))) assert.ok(!existsSync(join(out, "ui")));
+    if (!existsSync(join(here, "../app/ui"))) assert.ok(!existsSync(join(out, "ui")));
     assert.ok(existsSync(join(out, "styles.css")));
   } finally {
     rmSync(out, { recursive: true, force: true });

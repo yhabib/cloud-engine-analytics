@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { renderHtml } from "./build.mjs";
 import { hasRawColor, readStyle, tokenNames, usedVars } from "./css-helpers.mjs";
 import { GITHUB_URL, applyShell, renderFooter, renderHeader, renderTheme } from "./shell.mjs";
 import { carryCanister } from "./ui/shell.js";
@@ -55,13 +54,6 @@ test("applyShell", () => {
   const plain = "<body>%ANALYTICS_ID% <!-- other --></body>";
   assert.equal(applyShell(plain), plain);
   assert.throws(() => applyShell("<!-- shell:header nope -->"));
-});
-
-test("renderHtml fills placeholders in the header", () => {
-  const id = "aaaaa-bbbbb-ccccc-ddddd-cai";
-  const out = renderHtml("<!-- shell:header docs -->", { ANALYTICS_CANISTER_ID: id });
-  assert.ok(out.includes(`canister=${id}`));
-  assert.ok(!out.includes("%"));
 });
 
 function fakeRoot(hrefs) {

@@ -155,3 +155,10 @@ test("build computes the tracker size from the built file and leaves no placehol
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("renderHtml fills placeholders in the header", () => {
+  const id = "aaaaa-bbbbb-ccccc-ddddd-cai";
+  const out = renderHtml("<!-- shell:header docs -->", { ANALYTICS_CANISTER_ID: id });
+  assert.ok(out.includes(`canister=${id}`));
+  assert.ok(!out.includes("%"));
+});
