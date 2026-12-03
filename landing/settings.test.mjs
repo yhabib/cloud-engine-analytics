@@ -1,8 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { build } from "./build.mjs";
 import { readStyle, tokenNames, usedVars, hasRawColor } from "./css-helpers.mjs";
 
 const html = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "settings.html"), "utf8");
@@ -24,13 +26,30 @@ test("has the four hidden sections in order", () => {
   assert.equal([...html.matchAll(/<section\b/g)].length, 4);
 });
 
-test("has the header controls", () => {
+test("has the page content and the shell markers", () => {
   assert.match(html, /<h1[^>]*>Settings<\/h1>/);
-  assert.match(html, /id="dashboard-link" href="\/dashboard\.html\?canister=%ANALYTICS_ID%"/);
   assert.match(html, /id="principal"/);
-  assert.match(html, /<button[^>]*id="auth-button"/);
   assert.match(html, /<p[^>]*id="message" role="status"/);
   assert.match(html, /id="gate"/);
+  assert.match(html, /^ *<!-- shell:header settings -->\n *<main/m);
+  assert.match(html, /<\/main>\n *<!-- shell:footer -->$/m);
+  assert.doesNotMatch(html, /id="auth-button"/);
+  assert.doesNotMatch(html, /id="dashboard-link"/);
+});
+
+test("built page has the shared header with sign-in, dashboard link and footer", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "settings-build-"));
+  try {
+    await build(dir, { ANALYTICS_CANISTER_ID: "aaaaa-bbbbb-ccccc-ddddd-cai" });
+    const out = readFileSync(join(dir, "settings.html"), "utf8");
+    assert.equal([...out.matchAll(/id="auth-button"/g)].length, 1);
+    const header = out.match(/<header class="shell-header">[\s\S]*?<\/header>/)[0];
+    assert.match(header, /id="auth-button"/);
+    assert.match(out, /href="\/dashboard\.html\?canister=aaaaa-bbbbb-ccccc-ddddd-cai"/);
+    assert.match(out, /<footer class="shell-footer">/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("settings.css uses only declared tokens and no raw colour", () => {
