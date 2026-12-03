@@ -40,11 +40,28 @@ export function sayHtml({ site, metric, value, rangeId, bucket } = {}) {
   return `${siteChip} had ${metricChip} in the ${chip("range", escape(range.phrase))}.`;
 }
 
-export function subHtml(total, metric) {
-  return METRICS.filter((m) => m.id !== metric)
+const ARROW =
+  '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 9.5 7 5l4 4.5"/></svg>';
+const DOT = '<span class="say-dot" aria-hidden="true"></span>';
+
+function deltaHtml(total, metric, prior, rangeId) {
+  if (!prior) return "";
+  const before = metricValue(prior, metric);
+  if (!before) return "";
+  const change = (metricValue(total, metric) - before) / before;
+  const n = Math.round(Math.abs(change) * 100);
+  const up = change >= 0 || n === 0;
+  const range = RANGES.find((r) => r.id === rangeId) ?? RANGES.find((r) => r.id === DEFAULT_RANGE);
+  const num = new Intl.NumberFormat("en-US").format(n);
+  return `<span class="say-delta say-delta--${up ? "up" : "down"}">${ARROW}<span class="say-num">${num}% ${up ? "more" : "less"} than ${escape(range.before)}</span></span>${DOT}`;
+}
+
+export function subHtml(total, metric, { prior = null, rangeId } = {}) {
+  const buttons = METRICS.filter((m) => m.id !== metric)
     .map((m) => {
       const value = metricValue(total, m.id);
       return `<button type="button" class="say-sub-btn" data-metric="${m.id}"><b class="say-num">${escape(formatMetric(value, m.id))}</b> ${escape(unitOf(value, m.id))}</button>`;
     })
-    .join('<span class="say-dot" aria-hidden="true"></span>');
+    .join(DOT);
+  return deltaHtml(total, metric, prior, rangeId) + buttons;
 }

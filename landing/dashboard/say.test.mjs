@@ -61,6 +61,45 @@ test("subHtml lists the other three metrics", () => {
   assert.match(subHtml(total, "views"), /data-metric="visitors"/);
 });
 
+test("subHtml change against the period before", () => {
+  const total = { views: 7000, sessions: 3000, visitors: 1225 };
+  const base = subHtml(total, "visitors");
+  assert.equal(subHtml(total, "visitors", { rangeId: "7d" }), base);
+  assert.equal(subHtml(total, "visitors", { prior: null, rangeId: "7d" }), base);
+  assert.equal(subHtml(total, "visitors", { prior: { views: 5, sessions: 5, visitors: 0 }, rangeId: "7d" }), base);
+  const up = subHtml(total, "visitors", { prior: { views: 1, sessions: 1, visitors: 1075 }, rangeId: "30d" });
+  assert.match(up, /^<span class="say-delta say-delta--up"><svg[^>]*aria-hidden="true" focusable="false">/);
+  assert.match(up, /<span class="say-num">14% more than the 30 days before<\/span>/);
+  assert.equal(text(up), "14% more than the 30 days before7,000 page views3,000 sessions2.3 views per session");
+  assert.equal(up.match(/data-metric="/g).length, 3);
+  assert.match(up, /<\/span><span class="say-dot" aria-hidden="true"><\/span><button/);
+  assert.equal(up.match(/say-dot/g).length, 3);
+  const down = subHtml(total, "visitors", { prior: { views: 1, sessions: 1, visitors: 2450 }, rangeId: "30d" });
+  assert.match(down, /say-delta--down/);
+  assert.match(text(down), /^50% less than the 30 days before/);
+  const p = { views: 1, sessions: 1, visitors: 1100 };
+  assert.match(text(subHtml(total, "visitors", { prior: p, rangeId: "7d" })), /^11% more than the 7 days before/);
+  assert.match(text(subHtml(total, "visitors", { prior: p, rangeId: "12m" })), /^11% more than the 12 months before/);
+  assert.match(text(subHtml(total, "visitors", { prior: p })), /the 30 days before/);
+});
+
+test("subHtml change for views per session uses the ratio of each total", () => {
+  const total = { views: 300, sessions: 100, visitors: 50 };
+  const prior = { views: 100, sessions: 100, visitors: 50 };
+  assert.match(text(subHtml(total, "views-per-session", { prior, rangeId: "30d" })), /^200% more than/);
+  assert.match(text(subHtml(prior, "views-per-session", { prior: total, rangeId: "30d" })), /^67% less than/);
+});
+
+test("a change that rounds to 0% reads as more", () => {
+  const total = { views: 1001, sessions: 1, visitors: 1 };
+  const html = subHtml(total, "views", { prior: { views: 1000, sessions: 1, visitors: 1 }, rangeId: "30d" });
+  assert.match(html, /say-delta--up/);
+  assert.match(text(html), /^0% more than/);
+  const lower = subHtml({ ...total, views: 999 }, "views", { prior: { views: 1000, sessions: 1, visitors: 1 }, rangeId: "30d" });
+  assert.match(lower, /say-delta--up/);
+  assert.match(text(lower), /^0% more than/);
+});
+
 test("say.css uses only declared tokens and no raw colour", () => {
   const css = readStyle("say");
   const names = tokenNames();
