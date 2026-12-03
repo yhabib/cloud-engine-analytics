@@ -1,4 +1,4 @@
-// The dashboard metrics: four today, five once the list includes the bounce rate.
+// The dashboard metrics: five, the bounce rate last.
 // Pure module: no DOM.
 // A count is {views, sessions, visitors, bounces}: Stats.total or a bucket.
 
@@ -7,6 +7,7 @@ export const METRICS = [
   { id: "views", unit: "page views", one: "page view" },
   { id: "sessions", unit: "sessions", one: "session" },
   { id: "views-per-session", unit: "views per session", one: "views per session" },
+  { id: "bounce-rate", unit: "bounce rate", one: "bounce rate" },
 ];
 
 export const DEFAULT_METRIC = "visitors";
