@@ -4,9 +4,9 @@
 const DAY_MS = 86400000;
 
 export const RANGES = [
-  { id: "7d", label: "7 days", phrase: "last 7 days", key: "1" },
-  { id: "30d", label: "30 days", phrase: "last 30 days", key: "2" },
-  { id: "12m", label: "12 months", phrase: "last 12 months", key: "3" },
+  { id: "7d", label: "7 days", phrase: "last 7 days", before: "the 7 days before", key: "1" },
+  { id: "30d", label: "30 days", phrase: "last 30 days", before: "the 30 days before", key: "2" },
+  { id: "12m", label: "12 months", phrase: "last 12 months", before: "the 12 months before", key: "3" },
 ];
 
 import { METRICS, DEFAULT_METRIC } from "./metrics.js";
@@ -37,6 +37,12 @@ export function todayDay(nowMs = Date.now()) {
 export function rangeDays(rangeId, today) {
   const span = SPAN[rangeId] ?? SPAN[DEFAULT_RANGE];
   return { from: today - (span - 1), to: today };
+}
+
+export function priorDays(rangeId, today) {
+  const span = SPAN[rangeId] ?? SPAN[DEFAULT_RANGE];
+  const { from } = rangeDays(rangeId, today);
+  return { from: from - span, to: from - 1 };
 }
 
 function monthStart(day) {
@@ -84,6 +90,13 @@ export function buckets(days, rangeId, from, to) {
   }
   for (const r of inRange) add(index.get(monthly ? monthStart(r.day) : r.day), r);
   return out;
+}
+
+export function priorSeries(series, prior, rangeId) {
+  if (prior == null) return null;
+  const pb = buckets(prior.days, rangeId, prior.from, prior.to);
+  const offset = series.length - pb.length;
+  return series.map((_, i) => pb[i - offset] ?? null);
 }
 
 export function parseParams(search) {
