@@ -93,4 +93,17 @@ module {
   public func isPublic(list : [Text], id : Text) : Bool {
     contains(list, id);
   };
+
+  /// IDs of existing sites that are marked public, sorted ascending, without duplicates.
+  public func publicIds(sites : [Site], publicList : [Text]) : [Text] {
+    let ids = Array.filter<Text>(
+      Array.map<Site, Text>(sites, func(s) { s.id }),
+      func(id) { contains(publicList, id) },
+    );
+    var out : [Text] = [];
+    for (id in ids.vals()) {
+      if (not contains(out, id)) { out := Array.concat(out, [id]) };
+    };
+    Array.sort<Text>(out, Text.compare);
+  };
 };
