@@ -52,4 +52,55 @@ module {
       upgrade = null;
     };
   };
+
+  public func forbidden() : HttpResponse {
+    {
+      status_code = 403;
+      headers = [("content-type", "text/plain")];
+      body = Text.encodeUtf8("forbidden");
+      upgrade = null;
+    };
+  };
+
+  public func tooManyRequests() : HttpResponse {
+    {
+      status_code = 429;
+      headers = [("content-type", "text/plain")];
+      body = Text.encodeUtf8("too many requests");
+      upgrade = null;
+    };
+  };
+
+  /// Value of the first header whose name equals `name`, ignoring ASCII case.
+  public func header(headers : [HeaderField], name : Text) : ?Text {
+    let wanted = Text.toLower(name);
+    for ((k, v) in headers.vals()) {
+      if (Text.toLower(k) == wanted) { return ?v };
+    };
+    null;
+  };
+
+  /// Value of the first `name=value` pair in the query of `url` (no percent-decoding).
+  public func queryParam(url : Text, name : Text) : ?Text {
+    let beforeFragment = switch (Text.split(url, #char '#').next()) {
+      case (?p) p;
+      case null "";
+    };
+    let parts = Text.split(beforeFragment, #char '?');
+    ignore parts.next();
+    // Everything after the first '?' (the query may itself contain '?').
+    let qs = Text.join(parts, "?");
+    if (qs == "" and not Text.contains(beforeFragment, #char '?')) { return null };
+    for (piece in Text.split(qs, #char '&')) {
+      let kv = Text.split(piece, #char '=');
+      let key = switch (kv.next()) {
+        case (?k) k;
+        case null "";
+      };
+      if (key == name) {
+        return ?Text.join(kv, "=");
+      };
+    };
+    null;
+  };
 };
