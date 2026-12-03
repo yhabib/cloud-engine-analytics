@@ -1,4 +1,4 @@
-export type PageView = { path: string; referrer: string | null };
+export type PageView = { path: string; referrer: string };
 
 export function collectPageView(
   loc: { pathname: string },
@@ -6,6 +6,6 @@ export function collectPageView(
 ): PageView {
   return {
     path: loc.pathname || "/",
-    referrer: doc.referrer || null,
+    referrer: doc.referrer || "",
   };
 }

@@ -19,11 +19,10 @@
 <div class="card__body">
 <p>Add this tag to every page:</p>
 <pre class="snippet"><code>&lt;script defer src="%LANDING_URL%/tracker.js" data-site-id="your-site-id" data-canister-url="https://your-canister-id.icp.net"&gt;&lt;/script&gt;</code></pre>
-<p><code>data-site-id</code> is the site ID you added with <code>add_site</code>. <code>data-canister-url</code> is the URL of your analytics canister. The script posts to that URL plus <code>/e</code>.</p>
+<p><code>data-site-id</code> is the site ID you added with <code>add_site</code>. <code>data-canister-url</code> is the URL of your analytics canister. The script posts to that URL plus <code>/e?site=</code> followed by the site ID.</p>
 <p>It sends a page view on load and on each route change to a new path (<code>pushState</code>, <code>replaceState</code>, back and forward). A hash change sends nothing. It does nothing on localhost.</p>
 <p>To send a custom event:</p>
-<pre class="snippet"><code>icpboard.track("signup", { plan: "pro" });</code></pre>
-<p>Props are optional and hold strings, numbers or booleans.</p>
+<pre class="snippet"><code>cea.track("signup");</code></pre>
 </div>
 </div>
 </section>
@@ -32,15 +31,15 @@
 <h2 class="page__heading" id="package-title">Install with the package</h2>
 <div class="card">
 <div class="card__body">
-<pre class="snippet"><code>npm install icpboard-tracker</code></pre>
-<pre class="snippet"><code>import { init } from "icpboard-tracker";
+<pre class="snippet"><code>npm install cloud-engine-analytics</code></pre>
+<pre class="snippet"><code>import { init } from "cloud-engine-analytics";
 
 const { track } = init({
   siteId: "your-site-id",
   canisterUrl: "https://your-canister-id.icp.net",
 });
 
-track("signup", { plan: "pro" });</code></pre>
+track("signup");</code></pre>
 <p>It behaves like the script tag. Call <code>init</code> once when the app starts; a second call returns the same tracker. It does nothing on localhost or outside a browser.</p>
 </div>
 </div>
@@ -52,7 +51,7 @@ track("signup", { plan: "pro" });</code></pre>
 <div class="card__body">
 <p>If your app sends a Content Security Policy, it needs two entries.</p>
 <p><code>script-src</code> needs the origin that serves <code>tracker.js</code>, which is <code>%LANDING_URL%</code>. This is only for the script tag. With the package, the tracker is part of your own bundle, so no <code>script-src</code> entry is needed.</p>
-<p><code>connect-src</code> needs your analytics canister URL, <code>https://your-canister-id.icp.net</code>. This is for both ways, because beacons are POSTs to <code>&lt;canister-url&gt;/e</code>.</p>
+<p><code>connect-src</code> needs your analytics canister URL, <code>https://your-canister-id.icp.net</code>. This is for both ways, because beacons are POSTs to <code>&lt;canister-url&gt;/e?site=&lt;site-id&gt;</code>.</p>
 <p>For an asset canister, set the header in <code>.ic-assets.json5</code>:</p>
 <pre class="snippet"><code>[
   {
@@ -93,7 +92,7 @@ track("signup", { plan: "pro" });</code></pre>
 <li>IP addresses.</li>
 <li>Single hits or a log of requests.</li>
 <li>Visitor hashes of past days. The visitor hash is SHA-256 of the IP, User-Agent, site ID and a salt that changes each UTC day, and only the current day's salt is kept.</li>
-<li>Cookies or localStorage data. The tracker uses none. It keeps a random session ID in sessionStorage in the browser.</li>
+<li>The tracker uses no cookies, localStorage or sessionStorage.</li>
 </ul>
 <p>The country is approximate for now and comes from the browser time zone.</p>
 </div>

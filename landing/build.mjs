@@ -9,15 +9,22 @@ export const defaultOutDir = join(here, "dist");
 
 const canisterIdPattern = /^[a-z2-7]{5}(-[a-z2-7]{1,5}){1,10}$/;
 
-function canisterUrl(value) {
+function canisterId(value) {
   const id = typeof value === "string" ? value.trim() : "";
-  return canisterIdPattern.test(id) ? `https://${id}.icp.net` : "";
+  return canisterIdPattern.test(id) ? id : "";
+}
+
+function canisterUrl(value) {
+  const id = canisterId(value);
+  return id ? `https://${id}.icp.net` : "";
 }
 
 export function renderHtml(html, env = process.env) {
   const analytics = canisterUrl(env.ANALYTICS_CANISTER_ID);
+  const analyticsId = canisterId(env.ANALYTICS_CANISTER_ID);
   const landing = canisterUrl(env.LANDING_CANISTER_ID);
   return html
+    .replaceAll("%ANALYTICS_ID%", () => analyticsId)
     .replaceAll("%ANALYTICS_URL%", () => analytics)
     .replaceAll("%LANDING_URL%", () => landing);
 }

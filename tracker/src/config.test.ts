@@ -23,13 +23,13 @@ describe("readConfig", () => {
   it("builds the endpoint", () => {
     expect(
       readConfig(el({ "data-site-id": "s", "data-canister-url": "https://abc.icp0.io" })),
-    ).toEqual({ site: "s", endpoint: "https://abc.icp0.io/e" });
+    ).toEqual({ site: "s", endpoint: "https://abc.icp0.io/e?site=s" });
   });
 
   it("removes trailing slashes", () => {
     expect(
       readConfig(el({ "data-site-id": "s", "data-canister-url": "https://abc.icp0.io//" }))?.endpoint,
-    ).toBe("https://abc.icp0.io/e");
+    ).toBe("https://abc.icp0.io/e?site=s");
   });
 });
 

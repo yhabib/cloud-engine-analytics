@@ -1,8 +1,7 @@
 import { readConfig, isLocalhost } from "./config";
-import { getSessionId } from "./session";
-import { readUtm } from "./utm";
+import { readUtmSource } from "./utm";
 import { send } from "./beacon";
-import type { Beacon, Props } from "./beacon";
+import type { Beacon } from "./beacon";
 import { collectPageView } from "./pageview";
 
 type Win = {
@@ -12,8 +11,6 @@ type Win = {
     replaceState: (...a: any[]) => void;
   };
   document: { referrer: string };
-  screen: { width: number };
-  sessionStorage: Pick<Storage, "getItem" | "setItem">;
   addEventListener: (type: string, fn: () => void) => void;
 };
 
@@ -22,31 +19,28 @@ export type Script = { getAttribute(name: string): string | null } | null;
 export function start(
   win: Win,
   script: Script,
-): { track: (name: string, props?: Props) => void } {
+): { track: (name: string) => void } {
   const config = readConfig(script);
   if (!config || isLocalhost(win.location.hostname)) {
     return { track() {} };
   }
   const { location, history } = win;
-  const make = (type: Beacon["type"]): Beacon => {
-    let tz = "";
+  const make = (n: string): Beacon => {
+    let z = "";
     try {
-      tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      z = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
     } catch {}
-    return {
-      type,
-      site: config.site,
-      session: getSessionId(() => win.sessionStorage),
-      ...collectPageView(location, win.document),
-      utm: readUtm(location.search),
-      tz,
-      width: win.screen.width,
-    };
+    let l = "";
+    try {
+      l = navigator.language || "";
+    } catch {}
+    const pv = collectPageView(location, win.document);
+    return { n, p: pv.path, r: pv.referrer, u: readUtmSource(location.search), l, z };
   };
   let last = "";
   const view = () => {
     last = location.pathname;
-    send(config.endpoint, make("pageview"));
+    send(config.endpoint, make(""));
   };
   const check = () => {
     if (location.pathname !== last) view();
@@ -61,11 +55,8 @@ export function start(
   win.addEventListener("popstate", check);
   view();
   return {
-    track(name, props) {
-      const b = make("event");
-      b.name = name;
-      if (props) b.props = props;
-      send(config.endpoint, b);
+    track(name) {
+      send(config.endpoint, make(name));
     },
   };
 }
