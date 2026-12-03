@@ -9,9 +9,16 @@ module {
   /// The most rows kept in each list of a result.
   public let maxRows : Nat = 100;
 
-  type CountMap = PureMap.Map<Text, Types.Count>;
+  type CountMap = PureMap.Map<Text, Types.KeyCount>;
 
   func add(a : Types.Count, b : Types.Count) : Types.Count = {
+    views = a.views + b.views;
+    sessions = a.sessions + b.sessions;
+    visitors = a.visitors + b.visitors;
+    bounces = a.bounces + b.bounces;
+  };
+
+  func addKey(a : Types.KeyCount, b : Types.KeyCount) : Types.KeyCount = {
     views = a.views + b.views;
     sessions = a.sessions + b.sessions;
     visitors = a.visitors + b.visitors;
@@ -60,11 +67,11 @@ module {
 
   // Sums the counts of one dimension over all parts, sorted and cut to maxRows.
   func rows(maps : [CountMap]) : [Types.Row] {
-    let merged = mergeAll<Types.Count>(
-      Array.map<CountMap, [(Text, Types.Count)]>(maps, func m = Array.fromIter<(Text, Types.Count)>(PureMap.entries(m))),
-      add,
+    let merged = mergeAll<Types.KeyCount>(
+      Array.map<CountMap, [(Text, Types.KeyCount)]>(maps, func m = Array.fromIter<(Text, Types.KeyCount)>(PureMap.entries(m))),
+      addKey,
     );
-    let all = Array.map<(Text, Types.Count), Types.Row>(
+    let all = Array.map<(Text, Types.KeyCount), Types.Row>(
       merged,
       func((k, c)) = { key = k; views = c.views; sessions = c.sessions; visitors = c.visitors },
     );
@@ -104,7 +111,7 @@ module {
 
   /// Like `compute`, but the dimension lists and events are summed from `parts`.
   public func computeParts(site : Text, from : Nat, to : Nat, days : [(Nat, Types.Day)], parts : [Types.Day]) : Types.Stats {
-    var total : Types.Count = { views = 0; sessions = 0; visitors = 0 };
+    var total : Types.Count = { views = 0; sessions = 0; visitors = 0; bounces = 0 };
     for ((_, d) in days.vals()) { total := add(total, d.total) };
     let ds = parts;
     {
@@ -114,7 +121,7 @@ module {
       total = total;
       days = Array.map<(Nat, Types.Day), Types.DayRow>(
         days,
-        func((n, d)) = { day = n; views = d.total.views; sessions = d.total.sessions; visitors = d.total.visitors },
+        func((n, d)) = { day = n; views = d.total.views; sessions = d.total.sessions; visitors = d.total.visitors; bounces = d.total.bounces },
       );
       paths = rows(Array.map<Types.Day, CountMap>(ds, func d = d.path));
       referrers = rows(Array.map<Types.Day, CountMap>(ds, func d = d.referrer));

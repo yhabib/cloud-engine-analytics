@@ -20,10 +20,10 @@ func day(s : Store.State, site : Text, d : Nat) : Types.Day {
   assert r.size() == 1;
   r[0].1;
 };
-func cnt(m : PureMap.Map<Text, Types.Count>, k : Text) : Types.Count {
+func cnt(m : PureMap.Map<Text, Types.KeyCount>, k : Text) : Types.KeyCount {
   switch (PureMap.get(m, Text.compare, k)) { case (?c) c; case null { assert false; { views = 0; sessions = 0; visitors = 0 } } };
 };
-func eq(c : Types.Count, v : Nat, s : Nat, u : Nat) : Bool = c.views == v and c.sessions == s and c.visitors == u;
+func eq(c : { views : Nat; sessions : Nat; visitors : Nat }, v : Nat, s : Nat, u : Nat) : Bool = c.views == v and c.sessions == s and c.visitors == u;
 
 // first view
 var s = Store.record(Store.empty(), "a", "v1", 0, hit("/x"));
@@ -208,3 +208,22 @@ assert PureMap.get(day(k, "a", 0).events, Text.compare, "signup") == ?1;
 k := Store.recordCapped(k, "a", "v3", dayNs + minNs, hit("/z"), 2);
 assert eq(day(k, "a", 1).total, 1, 1, 1);
 assert PureMap.get(k.last, Text.compare, "a\nv3") != null;
+
+// bounces are not counted yet: record leaves total.bounces at 0
+var bz = Store.record(Store.empty(), "a", "v", 0, hit("/"));
+bz := Store.record(bz, "a", "w", 1, hit("/x"));
+assert day(bz, "a", 0).total.bounces == 0;
+
+// bouncing: emptied on a new day, and by deleteSite for that site only
+var bn = Store.record(Store.empty(), "a", "v", 5 * dayNs, hit("/"));
+bn := { bn with bouncing = PureSet.add(PureSet.add(PureSet.add(bn.bouncing, Text.compare, "a\nv"), Text.compare, "ab\nv"), Text.compare, "b\nv") };
+assert PureSet.size(bn.bouncing) == 3;
+let bsame = Store.record(bn, "a", "v", 5 * dayNs + 5, hit("/"));
+assert PureSet.size(bsame.bouncing) == 3; // same day: kept
+let bnext = Store.record(bn, "a", "v", 6 * dayNs, hit("/"));
+assert PureSet.isEmpty(bnext.bouncing);
+let bdel = Store.deleteSite(bn, "a");
+assert not PureSet.contains(bdel.bouncing, Text.compare, "a\nv");
+assert PureSet.contains(bdel.bouncing, Text.compare, "ab\nv");
+assert PureSet.contains(bdel.bouncing, Text.compare, "b\nv");
+assert PureSet.size(bdel.bouncing) == 2;

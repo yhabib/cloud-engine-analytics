@@ -4,6 +4,7 @@ import Event "Event";
 import Health "Health";
 import Http "Http";
 import Live "Live";
+import Migration "Migration";
 import Owners "Owners";
 import Nat "mo:core/Nat";
 import Option "mo:core/Option";
@@ -28,11 +29,20 @@ persistent actor Analytics {
   var salt : ?Visitor.Salt = null;
   var visitorWindow : RateLimit.Window = RateLimit.empty();
   var siteWindow : RateLimit.Window = RateLimit.empty();
-  var store : Store.State = Store.empty();
-  // Month rollups of closed days. Added after the first deploy; `store` is unchanged.
-  var rollups : Rollup.State = Rollup.empty();
+  // `store` and `rollups` keep their old types and exist only for the upgrade to `days` and `months`
+  // (which add `bounces`). Their initializers run once; `postupgrade` empties them.
+  var store : Migration.StoreV1 = Migration.emptyStore();
+  var rollups : Migration.RollupV1 = Migration.emptyRollups();
+  var days : Store.State = Migration.store(store);
+  var months : Rollup.State = Migration.rollups(rollups);
+
   // Visitors of the last 5 minutes, for `live`. Added after the first deploy; `store` is unchanged.
   var liveState : Live.State = Live.empty();
+
+  system func postupgrade() {
+    store := Migration.emptyStore();
+    rollups := Migration.emptyRollups();
+  };
 
   let visitorLimitPerMinute : Nat = Beacon.visitorLimitPerMinute;
   let siteLimitPerMinute : Nat = Beacon.siteLimitPerMinute;
@@ -79,9 +89,9 @@ persistent actor Analytics {
       let ?payload = Event.parse(req.body, site) else return Http.badRequest();
       let c = UserAgent.classify(ua);
       let hit : Types.Hit = { payload with device = c.device; browser = c.browser; os = c.os };
-      rollups := Rollup.close(rollups, store, today);
+      months := Rollup.close(months, days, today);
       let now = Time.now();
-      store := Store.record(store, site.id, keys.visitorKey, now, hit);
+      days := Store.record(days, site.id, keys.visitorKey, now, hit);
       if (hit.name == Types.pageview) {
         liveState := Live.record(liveState, site.id, keys.visitorKey, now);
       };
@@ -143,8 +153,8 @@ persistent actor Analytics {
     if (not Owners.isOwner(owners, caller)) Runtime.trap("not an owner");
     sites := Sites.remove(sites, id);
     publicSites := Sites.setPublic(publicSites, id, false);
-    store := Store.deleteSite(store, id);
-    rollups := Rollup.deleteSite(rollups, id);
+    days := Store.deleteSite(days, id);
+    months := Rollup.deleteSite(months, id);
     liveState := Live.deleteSite(liveState, id);
   };
 
@@ -160,8 +170,8 @@ persistent actor Analytics {
     if (from > to) Runtime.trap("invalid range");
     let oldest = Store.oldestDay(Visitor.dayOf(Time.now()));
     let f = Nat.max(from, oldest);
-    let ds = Store.days(store, site, f, to);
-    Stats.computeParts(site, from, to, ds, Rollup.parts(rollups, site, f, to, ds));
+    let ds = Store.days(days, site, f, to);
+    Stats.computeParts(site, from, to, ds, Rollup.parts(months, site, f, to, ds));
   };
 
   public shared query ({ caller }) func live(site : Text) : async Nat {
@@ -174,8 +184,8 @@ persistent actor Analytics {
   public shared ({ caller }) func delete_site_data(_site : Text) : async () {
     let site = _site;
     if (not Owners.isOwner(owners, caller)) Runtime.trap("not an owner");
-    store := Store.deleteSite(store, site);
-    rollups := Rollup.deleteSite(rollups, site);
+    days := Store.deleteSite(days, site);
+    months := Rollup.deleteSite(months, site);
     liveState := Live.deleteSite(liveState, site);
   };
 };

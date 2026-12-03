@@ -32,6 +32,8 @@ module {
     last : PureMap.Map<Text, Int>;
     /// "site\nvisitor\ndimension\nkey" seen today
     seen : PureSet.Set<Text>;
+    /// "site\nvisitor" (keys of `last`) whose current session has had exactly one page view
+    bouncing : PureSet.Set<Text>;
   };
 
   public func empty() : State = {
@@ -39,12 +41,14 @@ module {
     day = 0;
     last = PureMap.empty<Text, Int>();
     seen = PureSet.empty<Text>();
+    bouncing = PureSet.empty<Text>();
   };
 
-  let zero : Types.Count = { views = 0; sessions = 0; visitors = 0 };
+  let zero : Types.KeyCount = { views = 0; sessions = 0; visitors = 0 };
+  let zeroTotal : Types.Count = { views = 0; sessions = 0; visitors = 0; bounces = 0 };
 
   func emptyDay() : Types.Day = {
-    total = zero;
+    total = zeroTotal;
     path = PureMap.empty<Text, Types.Count>();
     referrer = PureMap.empty<Text, Types.Count>();
     utmSource = PureMap.empty<Text, Types.Count>();
@@ -91,6 +95,7 @@ module {
       sites = PureMap.remove(s.sites, Text.compare, site);
       last = PureMap.filter<Text, Int>(s.last, Text.compare, func(k, _) = not Text.startsWith(k, #text prefix));
       seen = PureSet.filter<Text>(s.seen, Text.compare, func(k) = not Text.startsWith(k, #text prefix));
+      bouncing = PureSet.filter<Text>(s.bouncing, Text.compare, func(k) = not Text.startsWith(k, #text prefix));
     };
   };
 
@@ -99,30 +104,37 @@ module {
     if (PureMap.size(m) >= maxKeys and not PureMap.containsKey(m, Text.compare, key)) other else key;
   };
 
-  func addCount(c : Types.Count, views : Nat, sessions : Nat, visitors : Nat) : Types.Count = {
+  func addKey(c : Types.KeyCount, views : Nat, sessions : Nat, visitors : Nat) : Types.KeyCount = {
     views = c.views + views;
     sessions = c.sessions + sessions;
     visitors = c.visitors + visitors;
   };
 
+  func addCount(c : Types.Count, views : Nat, sessions : Nat, visitors : Nat) : Types.Count = {
+    views = c.views + views;
+    sessions = c.sessions + sessions;
+    visitors = c.visitors + visitors;
+    bounces = c.bounces;
+  };
+
   // Records one page view on a dimension map. Returns the map and the stored key.
   func bump(
-    m : PureMap.Map<Text, Types.Count>,
+    m : PureMap.Map<Text, Types.KeyCount>,
     key : Text,
     newSession : Bool,
     seenKey : Text -> Bool,
-  ) : (PureMap.Map<Text, Types.Count>, Text) {
+  ) : (PureMap.Map<Text, Types.KeyCount>, Text) {
     let k = capped(m, key);
     let c = switch (PureMap.get(m, Text.compare, k)) { case (?c) c; case null zero };
-    let nc = addCount(c, 1, if newSession 1 else 0, if (seenKey(k)) 0 else 1);
+    let nc = addKey(c, 1, if newSession 1 else 0, if (seenKey(k)) 0 else 1);
     (PureMap.add(m, Text.compare, k, nc), k);
   };
 
   // Counts one page view on a dimension map as a view only.
-  func bumpViews(m : PureMap.Map<Text, Types.Count>, key : Text) : PureMap.Map<Text, Types.Count> {
+  func bumpViews(m : PureMap.Map<Text, Types.KeyCount>, key : Text) : PureMap.Map<Text, Types.KeyCount> {
     let k = capped(m, key);
     let c = switch (PureMap.get(m, Text.compare, k)) { case (?c) c; case null zero };
-    PureMap.add(m, Text.compare, k, addCount(c, 1, 0, 0));
+    PureMap.add(m, Text.compare, k, addKey(c, 1, 0, 0));
   };
 
   /// Records a page view or custom event of `visitor` on `site` at `nowNs`, with the cap
@@ -138,7 +150,7 @@ module {
   public func recordCapped(s0 : State, site : Text, visitor : Text, nowNs : Int, hit : Types.Hit, maxVisitors : Nat) : State {
     let today = Visitor.dayOf(nowNs);
     let s = if (today > s0.day) {
-      prune({ s0 with day = today; last = PureMap.empty<Text, Int>(); seen = PureSet.empty<Text>() }, today);
+      prune({ s0 with day = today; last = PureMap.empty<Text, Int>(); seen = PureSet.empty<Text>(); bouncing = PureSet.empty<Text>() }, today);
     } else s0;
     let ds = switch (PureMap.get(s.sites, Text.compare, site)) { case (?x) x; case null PureMap.empty<Nat, Types.Day>() };
     let day = switch (PureMap.get(ds, Nat.compare, today)) { case (?x) x; case null emptyDay() };
@@ -180,7 +192,7 @@ module {
     };
     let totalSeen = mark("total", "");
     let total = addCount(day.total, 1, if newSession 1 else 0, if totalSeen 0 else 1);
-    func dim(name : Text, m : PureMap.Map<Text, Types.Count>, key : Text) : PureMap.Map<Text, Types.Count> {
+    func dim(name : Text, m : PureMap.Map<Text, Types.KeyCount>, key : Text) : PureMap.Map<Text, Types.KeyCount> {
       bump(m, key, newSession, func(k) = mark(name, k)).0;
     };
     let nd : Types.Day = {
