@@ -86,6 +86,23 @@ To record a custom event, call `icpboard.track(name, props)`. `props` is optiona
 icpboard.track("signup", { plan: "pro" });
 ```
 
+### With the package
+
+Instead of the script tag, install the package:
+
+```sh
+npm install icpboard-tracker
+```
+
+```js
+import { init } from "icpboard-tracker";
+
+const { track } = init({ siteId: "SITE", canisterUrl: "https://<canister-id>.icp0.io" });
+track("signup", { plan: "pro" });
+```
+
+It behaves like the script tag: one beacon on `init` and one on each route change to a new path. `init` does nothing on localhost, and calling it twice is safe: the second call returns the first tracker and starts nothing new. Outside a browser (server-side rendering) it returns a `track` that does nothing.
+
 ## Layout
 
 - `canister/`: the Motoko analytics canister.
