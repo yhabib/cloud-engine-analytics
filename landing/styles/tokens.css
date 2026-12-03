@@ -49,6 +49,7 @@
   --radius-full: 9999px;
 
   --control-height: 2.5rem;
+  --content-max: 1100px;
 }
 
 @media (prefers-color-scheme: dark) {
