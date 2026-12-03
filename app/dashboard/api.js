@@ -40,8 +40,19 @@ export const idlFactory = ({ IDL }) => {
     utmSources: IDL.Vec(Row),
   });
   const SiteInfo = IDL.Record({ id: IDL.Text, isPublic: IDL.Bool, origins: IDL.Vec(IDL.Text) });
+  const HourRow = IDL.Record({
+    bounces: IDL.Nat,
+    hour: IDL.Nat,
+    sessions: IDL.Nat,
+    views: IDL.Nat,
+    visitors: IDL.Nat,
+  });
+  const MinuteRow = IDL.Record({ minute: IDL.Nat, views: IDL.Nat, visitors: IDL.Nat });
+  const Realtime = IDL.Record({ live: IDL.Nat, minutes: IDL.Vec(MinuteRow) });
   return IDL.Service({
     stats: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat], [Stats], ["query"]),
+    hourly: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat], [IDL.Vec(HourRow)], ["query"]),
+    realtime: IDL.Func([IDL.Text], [Realtime], ["query"]),
     live: IDL.Func([IDL.Text], [IDL.Nat], ["query"]),
     list_sites: IDL.Func([], [IDL.Vec(SiteInfo)], ["query"]),
     list_public_sites: IDL.Func([], [IDL.Vec(IDL.Text)], ["query"]),
@@ -88,6 +99,18 @@ function toStats(s) {
   };
 }
 
+const hourRow = (h) => ({
+  hour: num(h.hour),
+  views: num(h.views),
+  sessions: num(h.sessions),
+  visitors: num(h.visitors),
+  bounces: num(h.bounces),
+});
+const toRealtime = (r) => ({
+  live: num(r.live),
+  minutes: r.minutes.map((m) => ({ minute: num(m.minute), views: num(m.views), visitors: num(m.visitors) })),
+});
+
 const toSite = (s) => ({ id: s.id, origins: [...s.origins], isPublic: Boolean(s.isPublic) });
 
 // Keeps the canister's trap text, e.g. from
@@ -132,6 +155,11 @@ export function createClient({ canisterId, identity, host, actor } = {}) {
   return {
     stats: (site, from, to) =>
       call(async () => toStats(await (await getActor()).stats(site, BigInt(from), BigInt(to)))),
+    hourly: (site, fromHour, toHour) =>
+      call(async () =>
+        (await (await getActor()).hourly(site, BigInt(fromHour), BigInt(toHour))).map(hourRow),
+      ),
+    realtime: (site) => call(async () => toRealtime(await (await getActor()).realtime(site))),
     live: (site) => call(async () => num(await (await getActor()).live(site))),
     listSites: () => call(async () => (await (await getActor()).list_sites()).map(toSite)),
     listPublicSites: () => call(async () => [...(await (await getActor()).list_public_sites())]),

@@ -28,5 +28,21 @@
     "search": "?canister=rrkah-fqaaa-aaaaa-aaaaq-cai&site=a&range=7d",
     "parseOnly": true,
     "params": { "canister": "rrkah-fqaaa-aaaaa-aaaaq-cai", "site": "a", "range": "7d", "metric": "visitors" }
+  },
+  {
+    "search": "?canister=rrkah-fqaaa-aaaaa-aaaaq-cai&site=a&range=realtime&metric=visitors",
+    "params": { "canister": "rrkah-fqaaa-aaaaa-aaaaq-cai", "site": "a", "range": "realtime", "metric": "visitors" }
+  },
+  {
+    "search": "?canister=rrkah-fqaaa-aaaaa-aaaaq-cai&site=a&range=today&metric=visitors",
+    "params": { "canister": "rrkah-fqaaa-aaaaa-aaaaq-cai", "site": "a", "range": "today", "metric": "visitors" }
+  },
+  {
+    "search": "?canister=rrkah-fqaaa-aaaaa-aaaaq-cai&site=a&range=yesterday&metric=visitors",
+    "params": { "canister": "rrkah-fqaaa-aaaaa-aaaaq-cai", "site": "a", "range": "yesterday", "metric": "visitors" }
+  },
+  {
+    "search": "?canister=rrkah-fqaaa-aaaaa-aaaaq-cai&site=a&range=mtd&metric=visitors",
+    "params": { "canister": "rrkah-fqaaa-aaaaa-aaaaq-cai", "site": "a", "range": "mtd", "metric": "visitors" }
   }
 ]

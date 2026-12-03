@@ -19,6 +19,60 @@ The gateway forwards all request headers and adds `X-Real-IP`. The canister hash
 
 The country is approximate for now. The gateway computes it but does not forward it. Until the gateway adds a header, the country comes from the browser time zone, and the dashboard labels it "approximate".
 
+## Install on your engine
+
+The app is two canisters: the backend (`analytics`) and the dashboard (`app`). The engine console shows them as one app, "Cloud Engine Analytics". You need git, Node.js and the icp CLI.
+
+### Install the app on your engine
+
+`icp deploy` in the repo root installs the app as two canisters: the backend (`analytics`, from `canister/`) and the dashboard (`app`, from `app/`). Only an engine admin can create canisters. The subnet ID is on the Settings page of the engine.
+
+```sh
+git clone https://github.com/dfinity/cloud-engine-analytics
+cd cloud-engine-analytics
+icp identity link web <name> --app <engine-console-host>
+icp identity default <name>
+icp deploy -e ic --subnet <subnet-id>
+```
+
+### Add your site
+
+Open the dashboard with the "Open" button of the app in the engine console. Sign in with Internet Identity.
+
+A new install has no owners. The dashboard says you are not an owner and shows your principal. Run this command once from the repo folder, with the identity that deployed (a controller):
+
+```sh
+icp canister call -e ic analytics add_owner '(principal "<your-principal>")'
+```
+
+Then add a site and its allowed origins.
+
+### Add the script tag
+
+The tracker comes from your own dashboard canister. It posts to your own backend canister.
+
+```html
+<script defer
+  src="https://<your-dashboard-id>.icp.net/tracker.js"
+  data-site-id="<your-site-id>"
+  data-canister-url="https://<your-backend-id>.icp.net">
+</script>
+```
+
+### Upgrade
+
+Pull the repo and run the upgrade command again. It keeps the data.
+
+```sh
+icp deploy -e ic
+```
+
+Never use reinstall. It deletes all data.
+
+### Engines with the operator app record
+
+On newer engines the engine operator holds the app record, so after the deploy you register the app with `setApp`, as shown in [Newer engines](#newer-engines) below.
+
 ## Beacons
 
 The beacon is `POST /e?site=<id>`. The `Origin` header must be one of the origins of that site, otherwise the canister answers 403. The visitor hash is the SHA-256 of `X-Real-IP`, `User-Agent`, the site ID and a random salt that changes each UTC day. Only the current day's salt is kept, and the IP is never stored in analytics state. The rate limit of a visitor uses a second hash, the SHA-256 of the daily salt and `X-Real-IP` only, so changing the `User-Agent` does not reset it, and it is shared across all sites of the canister. The visitor hash with the user agent is still used for the counts. A visitor may send 30 beacons per minute and a site 3000 per minute, otherwise the canister answers 429. A beacon without `X-Real-IP`, or with an empty one, gets 400.
@@ -56,6 +110,15 @@ The canister keeps 13 months (396 days). Older days are dropped.
 
 Besides the days, the canister keeps one rollup of each UTC calendar month per site. A rollup is built from closed days. A day closes when the first beacon of a later day arrives. A rollup keeps at most 1000 keys in each dimension and in the events. Further keys count as "(other)". Rollups end with the retention, like the days.
 
+For the dashboard, the canister also keeps a total for each UTC hour of the last 192 hours (8 days) per site: only counts, no visitor hashes. The hour number is the Unix time in hours, and hour `h` belongs to UTC day `floor(h / 24)`. In each hour:
+
+- views are the page views of that hour;
+- sessions are the sessions that started in that hour;
+- visitors are the visitors whose first page view of that UTC day was in that hour, so the 24 hours of a day add up to the visitors of that day;
+- bounces are the sessions that started in that hour and have exactly one page view so far. A second page view removes the bounce from the hour where the session started, even if that is an earlier hour (and does nothing if that hour was already dropped).
+
+A page view over the visitor cap counts as a view only. Custom events are not counted. An hour `h` is kept while `h + 192` is greater than the current hour; older hours are dropped by the next page view of the site and are never returned. The hourly totals start empty after the upgrade that adds them: they are not rebuilt from the daily data.
+
 ## Stats
 
 `stats(site, from, to)` returns the aggregates of a site for the days `from` to `to`, both included. Days are UTC day numbers: the Unix time in days. A caller who is not an owner gets "not authorized" for a private site, and every caller gets the same "not authorized" for a site that does not exist, so the answer does not reveal which site IDs exist. This check runs before the range check. It then traps with "invalid range" if `from` is greater than `to`. Days older than the retention are not returned.
@@ -71,6 +134,10 @@ The stats of a range read the rollup of each month whose closed days are all in 
 An owner can always call it. Anyone can call it for a public site.
 
 `delete_site_data(site)` deletes every stored day of a site. Only an owner can call it. It keeps the site and its public flag.
+
+## Hourly
+
+`hourly(site, fromHour, toHour)` returns one row (`hour`, `views`, `sessions`, `visitors`, `bounces`) for each stored hour from `fromHour` to `toHour`, both included, ascending by hour. Hour numbers are the Unix time in hours (`floor(unix ms / 3600000)`). It has the same access rule and the same "not authorized" trap as `stats`, checked first. It then traps with "invalid range" if `fromHour` is greater than `toHour`. Hours without a page view are absent, not returned as zero rows, and so are hours older than the last 192.
 
 ## Live visitors
 
@@ -94,7 +161,7 @@ An owner can mark a site public with `set_site_public`. `list_sites` shows the f
 Add the script to every page of the app:
 
 ```html
-<script defer src=".../tracker.js" data-site-id="SITE" data-canister-url="https://<canister-id>.icp0.io"></script>
+<script defer src="https://<your-dashboard-id>.icp.net/tracker.js" data-site-id="SITE" data-canister-url="https://<your-backend-id>.icp.net"></script>
 ```
 
 - `data-site-id` is the site ID added with `add_site`.
@@ -121,7 +188,7 @@ npm install cloud-engine-analytics
 ```js
 import { init } from "cloud-engine-analytics";
 
-const { track } = init({ siteId: "SITE", canisterUrl: "https://<canister-id>.icp0.io" });
+const { track } = init({ siteId: "SITE", canisterUrl: "https://<your-backend-id>.icp.net" });
 track("signup");
 ```
 
@@ -130,6 +197,8 @@ It behaves like the script tag: one beacon on `init` and one on each route chang
 ## Dashboard
 
 The dashboard is part of the app (`app/`), a static site served by the `app` canister. It needs no canister parameter: it finds the analytics canister ID from the `ANALYTICS_CANISTER_ID` set at build time, or else from the `PUBLIC_CANISTER_ID:analytics` variable of the asset canister. `?canister=<canister-id>` is an optional override for development, accepted on every page and carried along in the links.
+
+The Countries panel shows a world map (default tab) and the list, and the Devices panel groups browsers, systems and screens in tabs.
 
 Routes:
 

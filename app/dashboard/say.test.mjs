@@ -110,3 +110,19 @@ test("article stays outside the chip and the site is still escaped", () => {
   assert.doesNotMatch(sayHtml({ site: "a", metric: "views", value: 8, rangeId: "7d", bucket: null }), /had an? </);
 });
 
+
+test("sentences of the new ranges", () => {
+  const say = (rangeId) => text(sayHtml({ site: "a", metric: "views", value: 5, rangeId, bucket: null }));
+  assert.equal(say("today"), "a had 5 page views today.");
+  assert.equal(say("yesterday"), "a had 5 page views yesterday.");
+  assert.equal(say("mtd"), "a had 5 page views this month.");
+  assert.equal(say("realtime"), "a had 5 page views so far today.");
+  assert.equal(say("7d"), "a had 5 page views in the last 7 days.");
+});
+
+test("hour and minute scrub text", () => {
+  const say = (bucket, rangeId) => text(sayHtml({ site: "a", metric: "views", value: 5, rangeId, bucket }));
+  assert.equal(say({ start: 100, hour: 100 * 24 + 14, label: "14:00" }, "today"), "a had 5 page views from 14:00 to 15:00 UTC.");
+  assert.equal(say({ start: 100, hour: 100 * 24 + 23, label: "23:00" }, "today"), "a had 5 page views from 23:00 to 00:00 UTC.");
+  assert.equal(say({ minute: 1, label: "14:05" }, "realtime"), "a had 5 page views at 14:05 UTC.");
+});

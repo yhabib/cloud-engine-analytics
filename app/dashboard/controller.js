@@ -8,6 +8,10 @@ import { renderGround } from "./ground.js";
 import { renderNotice, renderNotOwner, renderCreateSite, renderWaiting, hasData, RETENTION_DAYS, POLL_MS } from "./onboarding.js";
 import { validateCreate } from "../settings/sites.js";
 
+export const LIVE_MS = 30000;
+export const REALTIME_MS = 30000;
+
+const REALTIME_NOTE = "The lists show all of today (UTC), not only the last 30 minutes.";
 const NO_CANISTER =
   "This app does not know its analytics canister. Build it with ANALYTICS_CANISTER_ID, deploy it with icp deploy next to the analytics canister, or add ?canister=<canister-id> to the address for development.";
 const NOT_PUBLIC = "This site is not public. Sign in as an owner to see it.";
@@ -38,6 +42,7 @@ export function createController({
   trackerUrl = "/tracker.js",
   setTimer = globalThis.setTimeout,
   clearTimer = globalThis.clearTimeout,
+  isVisible = () => true,
 }) {
   const readSearch = typeof search === "function" ? search : () => search;
   const readPath = typeof pathname === "function" ? pathname : () => pathname;
@@ -56,6 +61,9 @@ export function createController({
     range: params.range,
     metric: params.metric,
     stats: null,
+    hours: null,
+    realtime: null,
+    live: null,
     signedIn: false,
     principal: null,
     busy: true,
@@ -69,6 +77,73 @@ export function createController({
       timer = null;
     }
   };
+  // Live count and Realtime refresh: own timers, never touch `seq`.
+  let liveTimer = null;
+  let liveToken = 0;
+  let realtimeTimer = null;
+  let realtimeToken = 0;
+  const stopLive = () => {
+    liveToken++;
+    if (liveTimer !== null) {
+      clearTimer(liveTimer);
+      liveTimer = null;
+    }
+  };
+  const stopRealtime = () => {
+    realtimeToken++;
+    if (realtimeTimer !== null) {
+      clearTimer(realtimeTimer);
+      realtimeTimer = null;
+    }
+  };
+  const stopRefresh = () => {
+    stopLive();
+    stopRealtime();
+  };
+  async function fetchLive() {
+    const token = liveToken;
+    const site = state.site;
+    if (!site || !client) return;
+    let live = null;
+    try {
+      const n = Number(await client.live(site));
+      live = Number.isFinite(n) ? n : null;
+    } catch {
+      live = null;
+    }
+    if (token !== liveToken || site !== state.site) return;
+    emit({ live });
+  }
+  function scheduleLive() {
+    liveTimer = setTimer(async () => {
+      liveTimer = null;
+      const token = liveToken;
+      if (isVisible()) await fetchLive();
+      if (token === liveToken && liveTimer === null) scheduleLive();
+    }, LIVE_MS);
+  }
+  function startLive(now) {
+    stopLive();
+    if (!state.site || !client) return;
+    if (now) fetchLive();
+    scheduleLive();
+  }
+  function scheduleRealtime() {
+    realtimeTimer = setTimer(async () => {
+      realtimeTimer = null;
+      const token = realtimeToken;
+      const site = state.site;
+      if (isVisible()) {
+        try {
+          const realtime = await client.realtime(site);
+          if (token === realtimeToken && state.html && state.range === "realtime") emit({ realtime });
+        } catch {
+          // keep the last data
+        }
+      }
+      if (token === realtimeToken && realtimeTimer === null) scheduleRealtime();
+    }, REALTIME_MS);
+  }
   const retentionStats = (site) =>
     client.stats(site, todayDay() - (RETENTION_DAYS - 1), todayDay());
   const schedule = () => {
@@ -92,7 +167,7 @@ export function createController({
 
   const emit = (patch = {}) => {
     // `stats` is set only together with the report; any new html clears it.
-    state = { ...state, ...("html" in patch ? { stats: null } : {}), ...patch };
+    state = { ...state, ...("html" in patch ? { stats: null, hours: null, realtime: null } : {}), ...patch };
     render({ ...state, sites: [...state.sites] });
   };
 
@@ -113,12 +188,21 @@ export function createController({
 
   async function load() {
     stopTimer();
+    stopRealtime();
     const id = ++seq;
     const { site, range } = state;
     emit({ html: renderLoading() });
     try {
       const { from, to } = rangeDays(range, todayDay());
-      const stats = await client.stats(site, from, to);
+      const today = todayDay();
+      const [stats, extra] = await Promise.all([
+        client.stats(site, from, to),
+        range === "today" || range === "yesterday"
+          ? client.hourly(site, (range === "today" ? today : today - 1) * 24, (range === "today" ? today : today - 1) * 24 + 23)
+          : range === "realtime"
+            ? client.realtime(site)
+            : null,
+      ]);
       if (id !== seq) return;
       if (!hasData(stats) && state.signedIn) {
         const wide = await retentionStats(site);
@@ -132,7 +216,14 @@ export function createController({
           return;
         }
       }
-      emit({ html: renderGround(stats), stats, busy: false });
+      emit({
+        html: renderGround(stats, range === "realtime" ? { note: REALTIME_NOTE } : {}),
+        stats,
+        hours: range === "today" || range === "yesterday" ? extra : null,
+        realtime: range === "realtime" ? extra : null,
+        busy: false,
+      });
+      if (range === "realtime") scheduleRealtime();
     } catch (error) {
       if (id !== seq) return;
       emit({ html: failureHtml(error), busy: false });
@@ -141,6 +232,7 @@ export function createController({
 
   async function start() {
     stopTimer();
+    stopRefresh();
     const id = ++seq;
     const search = readSearch();
     params = parseParams(search);
@@ -159,7 +251,7 @@ export function createController({
     };
     retryLoad = false;
     creating = false;
-    state = { ...state, range: params.range, metric: params.metric, message: "", site: null, sites: [] };
+    state = { ...state, range: params.range, metric: params.metric, message: "", site: null, sites: [], live: null };
     if (route.name === "unknown") {
       emit({ html: renderNotice({ text: NO_PAGE, action: { label: "Show all sites", href: sitePath(null, { canister }) } }), busy: false, signedIn: false, principal: null });
       return;
@@ -212,6 +304,7 @@ export function createController({
       const site = route.site;
       state = { ...state, sites: sitesWith(ids, site), site };
       retryLoad = true;
+      startLive(true);
       await load();
     } catch (error) {
       if (id !== seq) return;
@@ -231,6 +324,7 @@ export function createController({
     selectSite(site) {
       if (!canisterId || !site || site === state.site) return Promise.resolve();
       stopTimer();
+      stopRefresh();
       seq++;
       navigate(sitePath(site, { canister: params.canister ?? undefined, range: state.range, metric: state.metric }));
       return Promise.resolve();
@@ -243,9 +337,15 @@ export function createController({
     },
     selectRange(range) {
       if (!canisterId || range === state.range || !state.site) return Promise.resolve();
+      stopRefresh();
       state = { ...state, range, message: "" };
       writeUrl();
+      startLive(false);
       return load();
+    },
+    refreshLive() {
+      if (!state.site || !client || !isVisible()) return Promise.resolve();
+      return fetchLive();
     },
     async createSite(idText, originsText) {
       if (!creating || submitting || !state.signedIn || !client) {
@@ -258,6 +358,7 @@ export function createController({
         return { error: v.error };
       }
       stopTimer();
+      stopRefresh();
       const id = ++seq;
       submitting = true;
       emit({ html: renderCreateSite({ busy: true, ...form }) });
@@ -277,6 +378,7 @@ export function createController({
     },
     async signIn() {
       stopTimer();
+      stopRefresh();
       seq++;
       try {
         if (!auth) auth = await createAuth();
@@ -289,6 +391,7 @@ export function createController({
     },
     async signOut() {
       stopTimer();
+      stopRefresh();
       seq++;
       try {
         await auth.logout();
