@@ -105,7 +105,7 @@ persistent actor Analytics {
   };
 
   public query func list_public_sites() : async [Text] {
-    Runtime.trap("not implemented");
+    Sites.publicIds(sites, publicSites);
   };
 
   public shared ({ caller }) func remove_site(id : Text) : async () {
