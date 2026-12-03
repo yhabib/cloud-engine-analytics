@@ -4,6 +4,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/../../canister"
 
 mops install
 mops test
+mops bench
 
 # Compile to WASM with the project's recipe (needs no running network).
 (cd .. && icp build analytics)
