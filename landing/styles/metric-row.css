@@ -1,0 +1,74 @@
+.dash .metric-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 40px;
+  margin-top: 40px;
+}
+.dash .metric-row[hidden] { display: none; }
+
+.dash .metric-btn {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 14px 0 0;
+  border: 0;
+  border-top: 1px solid var(--dash-rule);
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  color: var(--dash-ink-2);
+}
+.dash .metric-btn::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: -1px;
+  width: 100%;
+  height: 2px;
+  background: var(--dash-bar);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.3s var(--ease-out);
+}
+.dash .metric-btn[aria-pressed="true"]::before { transform: scaleX(1); }
+
+.dash .metric-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+}
+.dash .metric-num {
+  display: block;
+  margin-top: 3px;
+  font-size: 30px;
+  line-height: 1.15;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--dash-ink-2);
+  transition: color 0.15s;
+}
+.dash .metric-btn:hover,
+.dash .metric-btn[aria-pressed="true"],
+.dash .metric-btn:hover .metric-num,
+.dash .metric-btn[aria-pressed="true"] .metric-num {
+  color: var(--dash-ink);
+}
+
+@media (max-width: 900px) {
+  .dash .metric-row {
+    grid-template-columns: 1fr 1fr;
+    gap: 22px 28px;
+    margin-top: 28px;
+  }
+  .dash .metric-num { font-size: 24px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dash .metric-btn,
+  .dash .metric-btn::before,
+  .dash .metric-num {
+    transition: none;
+  }
+}
