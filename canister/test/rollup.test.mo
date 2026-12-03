@@ -106,7 +106,7 @@ assert r3.upTo == 13;
 assert PureMap.get(rollOf(r3, "a", 0).events, Text.compare, "click") == ?1;
 
 // cap: a rollup with 1000 keys sends a new key to (other), existing keys still count
-var bigMap = PureMap.empty<Text, Types.Count>();
+var bigMap = PureMap.empty<Text, Types.KeyCount>();
 for (i in Nat.range(0, Store.maxKeys)) {
   bigMap := PureMap.add(bigMap, Text.compare, "/k" # Nat.toText(i), { views = 1; sessions = 1; visitors = 1 });
 };
@@ -167,3 +167,28 @@ for ((f, t) in [(40, 100), (45, 95), (59, 89), (31, 58), (90, 99), (90, 100), (5
   for ((_, d) in ds.vals()) direct += pathViews(d, "/x");
   assert sumPath(Rollup.parts(pr, "a", f, t, ds), "/x") == direct;
 };
+
+// a rollup's total.bounces is the sum of its days' bounces
+func withBounces(s : Store.State, site : Text, d : Nat, b : Nat) : Store.State {
+  let ?ds = PureMap.get(s.sites, Text.compare, site) else { assert false; loop {} };
+  let ?x = PureMap.get(ds, Nat.compare, d) else { assert false; loop {} };
+  let nx : Types.Day = { x with total = { x.total with bounces = b } };
+  { s with sites = PureMap.add(s.sites, Text.compare, site, PureMap.add(ds, Nat.compare, d, nx)) };
+};
+var sb = Store.empty();
+for (d in Nat.range(10, 14)) { sb := rec(sb, "a", d, "/p") };
+sb := rec(sb, "b", 10, "/p");
+sb := withBounces(sb, "a", 10, 1);
+sb := withBounces(sb, "a", 11, 0);
+sb := withBounces(sb, "a", 12, 4);
+sb := withBounces(sb, "a", 13, 2);
+sb := withBounces(sb, "b", 10, 1);
+let rb = closeN(Rollup.empty(), sb, 14, 10);
+assert rollOf(rb, "a", 0).total.bounces == 7;
+assert rollOf(rb, "a", 0).total.views == 4;
+assert rollOf(rb, "b", 0).total.bounces == 1;
+// a second close adds to the same month
+sb := rec(sb, "a", 14, "/p");
+sb := withBounces(sb, "a", 14, 3);
+let rb2 = closeN(rb, sb, 15, 10);
+assert rollOf(rb2, "a", 0).total.bounces == 10;

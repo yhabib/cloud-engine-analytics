@@ -17,7 +17,8 @@ module {
   public let maxDaysPerClose : Nat = 3;
 
   let other : Text = "(other)";
-  let zero : Types.Count = { views = 0; sessions = 0; visitors = 0 };
+  let zero : Types.KeyCount = { views = 0; sessions = 0; visitors = 0 };
+  let zeroTotal : Types.Count = { views = 0; sessions = 0; visitors = 0; bounces = 0 };
 
   public func empty() : State = {
     months = PureMap.empty<Text, PureMap.Map<Nat, Types.Day>>();
@@ -69,6 +70,13 @@ module {
     views = a.views + b.views;
     sessions = a.sessions + b.sessions;
     visitors = a.visitors + b.visitors;
+    bounces = a.bounces + b.bounces;
+  };
+
+  func addKey(a : Types.KeyCount, b : Types.KeyCount) : Types.KeyCount = {
+    views = a.views + b.views;
+    sessions = a.sessions + b.sessions;
+    visitors = a.visitors + b.visitors;
   };
 
   // Same rule as Store: a new key in a full map goes to "(other)".
@@ -76,12 +84,12 @@ module {
     if (PureMap.size(m) >= Store.maxKeys and not PureMap.containsKey(m, Text.compare, key)) other else key;
   };
 
-  func mergeCounts(a : PureMap.Map<Text, Types.Count>, b : PureMap.Map<Text, Types.Count>) : PureMap.Map<Text, Types.Count> {
+  func mergeCounts(a : PureMap.Map<Text, Types.KeyCount>, b : PureMap.Map<Text, Types.KeyCount>) : PureMap.Map<Text, Types.KeyCount> {
     var m = a;
     for ((k, c) in PureMap.entries(b)) {
       let key = capped(m, k);
       let old = switch (PureMap.get(m, Text.compare, key)) { case (?o) o; case null zero };
-      m := PureMap.add(m, Text.compare, key, addCount(old, c));
+      m := PureMap.add(m, Text.compare, key, addKey(old, c));
     };
     m;
   };
@@ -97,15 +105,15 @@ module {
   };
 
   func emptyDay() : Types.Day = {
-    total = zero;
-    path = PureMap.empty<Text, Types.Count>();
-    referrer = PureMap.empty<Text, Types.Count>();
-    utmSource = PureMap.empty<Text, Types.Count>();
-    device = PureMap.empty<Text, Types.Count>();
-    browser = PureMap.empty<Text, Types.Count>();
-    os = PureMap.empty<Text, Types.Count>();
-    language = PureMap.empty<Text, Types.Count>();
-    timeZone = PureMap.empty<Text, Types.Count>();
+    total = zeroTotal;
+    path = PureMap.empty<Text, Types.KeyCount>();
+    referrer = PureMap.empty<Text, Types.KeyCount>();
+    utmSource = PureMap.empty<Text, Types.KeyCount>();
+    device = PureMap.empty<Text, Types.KeyCount>();
+    browser = PureMap.empty<Text, Types.KeyCount>();
+    os = PureMap.empty<Text, Types.KeyCount>();
+    language = PureMap.empty<Text, Types.KeyCount>();
+    timeZone = PureMap.empty<Text, Types.KeyCount>();
     events = PureMap.empty<Text, Nat>();
   };
 

@@ -62,6 +62,7 @@ type EventRow =
  };
 type DayRow = 
  record {
+   bounces: nat;
    day: nat;
    sessions: nat;
    views: nat;
@@ -69,6 +70,7 @@ type DayRow =
  };
 type Count = 
  record {
+   bounces: nat;
    sessions: nat;
    views: nat;
    visitors: nat;
