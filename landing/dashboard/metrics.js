@@ -1,5 +1,6 @@
-// The four dashboard metrics. Pure module: no DOM.
-// A count is {views, sessions, visitors}: Stats.total or a bucket.
+// The dashboard metrics: four today, five once the list includes the bounce rate.
+// Pure module: no DOM.
+// A count is {views, sessions, visitors, bounces}: Stats.total or a bucket.
 
 export const METRICS = [
   { id: "visitors", unit: "visitors", one: "visitor" },
@@ -12,6 +13,7 @@ export const DEFAULT_METRIC = "visitors";
 
 const find = (id) => METRICS.find((m) => m.id === id) ?? METRICS[0];
 const numberFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+const percentFormat = new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 0 });
 const ratioFormat = new Intl.NumberFormat("en-US", {
   minimumFractionDigits: 1,
   maximumFractionDigits: 1,
@@ -19,6 +21,10 @@ const ratioFormat = new Intl.NumberFormat("en-US", {
 
 export function metricValue(count, id) {
   const c = count ?? {};
+  if (id === "bounce-rate") {
+    const total = Number(c.sessions) || 0;
+    return total === 0 ? null : (Number(c.bounces) || 0) / total;
+  }
   const views = Number(c.views) || 0;
   const sessions = Number(c.sessions) || 0;
   if (id === "views-per-session") return sessions === 0 ? 0 : views / sessions;
@@ -28,10 +34,13 @@ export function metricValue(count, id) {
 }
 
 export function formatMetric(value, id) {
+  if (value === null) return "\u2013";
+  if (id === "bounce-rate") return percentFormat.format(value);
   return id === "views-per-session" ? ratioFormat.format(value) : numberFormat.format(Math.round(value));
 }
 
 export function unitOf(value, id) {
+  if (id === "bounce-rate") return "bounce rate";
   const m = find(id);
   return id !== "views-per-session" && Math.round(value) === 1 ? m.one : m.unit;
 }
