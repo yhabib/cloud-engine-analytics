@@ -1,12 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createController } from "./controller.js";
+import { ownerCommand } from "./onboarding.js";
+import { escape } from "./chart.js";
 
 const CANISTER = "aaaaa-aa";
 const TODAY = 20000;
 const base = `?canister=${CANISTER}`;
 
-function setup({ signedIn = false, search = base, sites = ["a", "b"], publicSites = ["p"], stats, listSites } = {}) {
+function setup({ signedIn = false, search = base, sites = ["a", "b"], publicSites = ["p"], stats, listSites, addSite } = {}) {
   const calls = [];
   const renders = [];
   const urls = [];
@@ -21,6 +23,7 @@ function setup({ signedIn = false, search = base, sites = ["a", "b"], publicSite
   const client = {
     stats: stats ?? (async (site, from, to) => { calls.push(["stats", site, from, to]); return { site, from, to, total: { views: 1, sessions: 1, visitors: 1 }, days: [] }; }),
     listSites: listSites ?? (async () => { calls.push(["listSites"]); return sites.map((id) => ({ id, origins: [], isPublic: false })); }),
+    addSite: addSite ?? (async (id, origins) => { calls.push(["addSite", id, origins]); }),
     listPublicSites: async () => { calls.push(["listPublicSites"]); return publicSites; },
   };
   const opts = { identity: undefined };
@@ -119,13 +122,71 @@ test("not authorized and unknown site messages", async () => {
   assert.match(t.last().html, /There is no site with this ID\./);
 });
 
-test("not an owner shows the principal and keeps sign-out available", async () => {
+test("not an owner shows the principal and the add_owner command", async () => {
   const t = setup({ signedIn: true, listSites: async () => { throw new Error("list_sites: not an owner"); } });
   await t.c.start();
-  assert.match(t.last().html, /not an owner of the canister/);
-  assert.match(t.last().html, /prin-1/);
+  const html = t.last().html;
+  assert.match(html, /prin-1/);
+  assert.ok(html.includes(escape(ownerCommand(CANISTER, "prin-1"))));
+  assert.ok(html.includes(CANISTER));
+  assert.match(html, /data-action="retry"/);
+  assert.doesNotMatch(html, /role="alert"/);
   assert.equal(t.last().signedIn, true);
   assert.equal(t.last().busy, false);
+});
+
+test("signed in with no sites shows the create form and loads no stats", async () => {
+  const t = setup({ signedIn: true, sites: [] });
+  await t.c.start();
+  assert.match(t.last().html, /data-form="create-site"/);
+  assert.ok(!names(t.calls).includes("stats"));
+  const anon = setup({ publicSites: [] });
+  await anon.c.start();
+  assert.match(anon.last().html, /Sign in to see your sites/);
+  assert.doesNotMatch(anon.last().html, /create-site/);
+});
+
+test("createSite rejects bad input without calling addSite", async () => {
+  const t = setup({ signedIn: true, sites: [] });
+  await t.c.start();
+  const bad = await t.c.createSite("Bad ID!", "https://example.com");
+  assert.ok(bad.error);
+  assert.match(t.last().html, /role="alert"[^>]*>[^<]*\S/);
+  assert.match(t.last().html, /Bad ID!/);
+  const none = await t.c.createSite("shop", "");
+  assert.ok(none.error);
+  assert.match(t.last().html, /value="shop"/);
+  assert.ok(!names(t.calls).includes("addSite"));
+});
+
+test("createSite success adds the site and loads its stats", async () => {
+  const t = setup({ signedIn: true, sites: [] });
+  await t.c.start();
+  const r = await t.c.createSite(" shop ", "https://example.com\nhttps://www.example.com");
+  assert.deepEqual(r, { id: "shop" });
+  assert.deepEqual(t.calls.find((x) => x[0] === "addSite"), ["addSite", "shop", ["https://example.com", "https://www.example.com"]]);
+  assert.deepEqual(t.last().sites, ["shop"]);
+  assert.equal(t.last().site, "shop");
+  assert.match(t.urls.at(-1), /site=shop/);
+  assert.ok(t.calls.some((x) => x[0] === "stats" && x[1] === "shop"));
+});
+
+test("a failing addSite shows its message and resolves to an error", async () => {
+  const t = setup({ signedIn: true, sites: [], addSite: async () => { throw new Error("boom happened"); } });
+  await t.c.start();
+  const r = await t.c.createSite("shop", "https://example.com");
+  assert.deepEqual(r, { error: "boom happened" });
+  assert.match(t.last().html, /boom happened/);
+  assert.match(t.last().html, /value="shop"/);
+});
+
+test("createSite outside the create-site state does nothing", async () => {
+  const t = setup({ signedIn: true });
+  await t.c.start();
+  const before = t.calls.length;
+  const r = await t.c.createSite("shop", "https://example.com");
+  assert.deepEqual(r, { error: "No site form is open." });
+  assert.equal(t.calls.length, before);
 });
 
 test("a slow first response does not overwrite a later one", async () => {

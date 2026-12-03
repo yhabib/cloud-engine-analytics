@@ -1,6 +1,8 @@
 // Dashboard logic without any DOM: dependencies come in, `render(state)` goes out.
 import { parseParams, toSearch, rangeDays } from "./range.js";
 import { renderReport, renderLoading, renderEmpty, renderError } from "./panels.js";
+import { renderNotOwner, renderCreateSite } from "./onboarding.js";
+import { validateCreate } from "../settings/sites.js";
 
 const NO_CANISTER = "Add ?canister=<canister-id> to the address to open a dashboard.";
 
@@ -20,6 +22,8 @@ export function createController({ createClient, createAuth, search, setSearch, 
   let client = null;
   let seq = 0;
   let retryLoad = false;
+  let creating = false; // the create-first-site form is open
+  let submitting = false;
   let state = {
     html: "",
     sites: [],
@@ -57,6 +61,7 @@ export function createController({ createClient, createAuth, search, setSearch, 
     const id = ++seq;
     params = parseParams(readSearch());
     retryLoad = false;
+    creating = false;
     state = { ...state, range: params.range, message: "", site: null, sites: [] };
     if (!params.canister) {
       emit({ html: renderError(NO_CANISTER), busy: false, signedIn: false, principal: null });
@@ -81,12 +86,7 @@ export function createController({ createClient, createAuth, search, setSearch, 
       } catch (error) {
         if (id !== seq) return;
         if (signedIn && /not an owner/i.test(String(error && error.message))) {
-          emit({
-            html: renderError(
-              `This Internet Identity is not an owner of the canister. Ask an owner to add this principal with set_owners: ${principal}`,
-            ),
-            busy: false,
-          });
+          emit({ html: renderNotOwner({ principal, canisterId: params.canister }), busy: false });
           return;
         }
         if (!params.site) {
@@ -97,12 +97,12 @@ export function createController({ createClient, createAuth, search, setSearch, 
       if (id !== seq) return;
       const site = params.site ?? ids[0] ?? null;
       if (!site) {
-        emit({
-          html: renderEmpty(
-            signedIn ? "No sites yet." : "No public sites yet. Sign in to see your sites.",
-          ),
-          busy: false,
-        });
+        if (signedIn) {
+          creating = true;
+          emit({ html: renderCreateSite(), busy: false });
+        } else {
+          emit({ html: renderEmpty("No public sites yet. Sign in to see your sites."), busy: false });
+        }
         return;
       }
       state = { ...state, sites: sitesWith(ids, site), site };
@@ -134,6 +134,36 @@ export function createController({ createClient, createAuth, search, setSearch, 
       state = { ...state, range, message: "" };
       writeUrl();
       return load();
+    },
+    async createSite(idText, originsText) {
+      if (!creating || submitting || !state.signedIn || !client) {
+        return { error: "No site form is open." };
+      }
+      const v = validateCreate(idText, originsText, []);
+      const form = { id: idText, origins: originsText };
+      if (v.error) {
+        emit({ html: renderCreateSite({ error: v.error, ...form }) });
+        return { error: v.error };
+      }
+      const id = ++seq;
+      submitting = true;
+      emit({ html: renderCreateSite({ busy: true, ...form }) });
+      try {
+        await client.addSite(v.id, v.origins);
+      } catch (error) {
+        submitting = false;
+        const message = errorMessage(error);
+        if (id === seq) emit({ html: renderCreateSite({ error: message, ...form }) });
+        return { error: message };
+      }
+      submitting = false;
+      if (id !== seq) return { id: v.id };
+      creating = false;
+      state = { ...state, sites: [v.id], site: v.id, message: "" };
+      writeUrl();
+      retryLoad = true;
+      await load();
+      return { id: v.id };
     },
     async signIn() {
       try {
