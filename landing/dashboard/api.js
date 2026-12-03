@@ -1,5 +1,6 @@
 import { Actor, HttpAgent } from "@icp-sdk/core/agent";
 import { IDL } from "@icp-sdk/core/candid";
+import { Principal } from "@icp-sdk/core/principal";
 import { AuthClient } from "@icp-sdk/auth/client";
 
 const II_CANISTER_ID = "rdmx6-jaaaa-aaaaa-aaadq-cai";
@@ -32,6 +33,13 @@ export const idlFactory = ({ IDL }) => {
     stats: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat], [Stats], ["query"]),
     list_sites: IDL.Func([], [IDL.Vec(SiteInfo)], ["query"]),
     list_public_sites: IDL.Func([], [IDL.Vec(IDL.Text)], ["query"]),
+    add_site: IDL.Func([IDL.Text, IDL.Vec(IDL.Text)], [], []),
+    remove_site: IDL.Func([IDL.Text], [], []),
+    set_site_public: IDL.Func([IDL.Text, IDL.Bool], [], []),
+    delete_site_data: IDL.Func([IDL.Text], [], []),
+    get_owners: IDL.Func([], [IDL.Vec(IDL.Principal)], ["query"]),
+    add_owner: IDL.Func([IDL.Principal], [], []),
+    remove_owner: IDL.Func([IDL.Principal], [], []),
   });
 };
 
@@ -79,6 +87,14 @@ async function call(fn) {
   }
 }
 
+function parsePrincipal(text) {
+  try {
+    return Principal.fromText(String(text));
+  } catch {
+    throw new Error("invalid principal");
+  }
+}
+
 export function createClient({ canisterId, identity, host, actor } = {}) {
   let real = actor;
   const getActor = async () => {
@@ -96,6 +112,33 @@ export function createClient({ canisterId, identity, host, actor } = {}) {
       call(async () => toStats(await (await getActor()).stats(site, BigInt(from), BigInt(to)))),
     listSites: () => call(async () => (await (await getActor()).list_sites()).map(toSite)),
     listPublicSites: () => call(async () => [...(await (await getActor()).list_public_sites())]),
+    addSite: (id, origins) =>
+      call(async () => {
+        await (await getActor()).add_site(id, origins);
+      }),
+    removeSite: (id) =>
+      call(async () => {
+        await (await getActor()).remove_site(id);
+      }),
+    setSitePublic: (id, isPublic) =>
+      call(async () => {
+        await (await getActor()).set_site_public(id, Boolean(isPublic));
+      }),
+    deleteSiteData: (id) =>
+      call(async () => {
+        await (await getActor()).delete_site_data(id);
+      }),
+    getOwners: () => call(async () => (await (await getActor()).get_owners()).map((p) => p.toText())),
+    addOwner: (principal) =>
+      call(async () => {
+        const p = parsePrincipal(principal);
+        await (await getActor()).add_owner(p);
+      }),
+    removeOwner: (principal) =>
+      call(async () => {
+        const p = parsePrincipal(principal);
+        await (await getActor()).remove_owner(p);
+      }),
   };
 }
 

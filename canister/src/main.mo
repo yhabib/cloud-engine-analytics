@@ -88,6 +88,16 @@ persistent actor Analytics {
     owners := Owners.normalize(list);
   };
 
+  public shared ({ caller }) func add_owner(p : Principal) : async () {
+    ignore (caller, p);
+    Runtime.trap("not implemented");
+  };
+
+  public shared ({ caller }) func remove_owner(p : Principal) : async () {
+    ignore (caller, p);
+    Runtime.trap("not implemented");
+  };
+
   public shared ({ caller }) func add_site(id : Text, origins : [Text]) : async () {
     if (not Owners.isOwner(owners, caller)) Runtime.trap("not an owner");
     switch (Sites.make(id, origins)) {

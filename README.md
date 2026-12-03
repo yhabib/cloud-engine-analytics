@@ -58,7 +58,7 @@ An owner can always call it. Anyone can call it for a public site.
 
 ## Sites
 
-An owner adds a site with an ID and its allowed origins using `add_site`. Calling it again with an existing ID replaces the origins of that site. `list_sites` lists the sites and `remove_site` removes one. Only a controller can change the owner list with `set_owners`.
+An owner adds a site with an ID and its allowed origins using `add_site`. Calling it again with an existing ID replaces the origins of that site. `list_sites` lists the sites and `remove_site` removes one. `add_owner(p)` and `remove_owner(p)` change the owner list. An owner or a controller can call them; anyone else gets "not an owner". `add_owner` rejects the anonymous principal ("invalid owner") and does nothing if the principal is already an owner. `remove_owner` does nothing if the principal is not an owner, and the last owner cannot be removed ("cannot remove the last owner"). An owner may remove themself. Only a controller can replace the whole list with `set_owners`.
 
 An owner can mark a site public with `set_site_public`. `list_sites` shows the flag, and the stats of a public site are open to every caller.
 
