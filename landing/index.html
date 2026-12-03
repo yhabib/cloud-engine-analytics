@@ -9,7 +9,6 @@
 <!-- shell:theme -->
 <link rel="stylesheet" href="/styles.css">
 <script defer src="/tracker.js" data-site-id="landing" data-canister-url="%ANALYTICS_URL%"></script>
-<script type="module" src="/ui/tabs.js"></script>
 <script type="module" src="/ui/copy.js"></script>
 <script type="module" src="/preview.js"></script>
 </head>
@@ -37,47 +36,62 @@
 <div class="preview" id="preview" data-canister="%ANALYTICS_ID%" data-site="landing" hidden></div>
 </div></div>
 <div class="dash-wrap">
-<main class="page">
-<section aria-labelledby="points-title">
-<h2 class="page__heading" id="points-title">Why this one</h2>
-<ul class="features">
-<li class="features__item">
-<svg class="features__icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
-<h3 class="features__title">Private</h3>
-<p class="features__text">No cookies and no consent banner. IPs are hashed with a daily salt and never stored.</p>
-</li>
-<li class="features__item">
-<svg class="features__icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.2 7.8-8 9-4.8-1.2-8-4.5-8-9V6z"/></svg>
-<h3 class="features__title">Sovereign</h3>
-<p class="features__text">The data stays in an analytics canister on your own cloud engine.</p>
-</li>
-<li class="features__item">
-<svg class="features__icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></svg>
-<h3 class="features__title">Lightweight</h3>
-<p class="features__text">One script tag under 1.5 kB gzipped, one small POST per page view.</p>
-</li>
+<main class="land-main">
+<section class="land-two" aria-labelledby="take-title">
+<div>
+<h2 class="land-h2" id="take-title">What the script takes from a visitor.</h2>
+<p class="land-note">It counts a visit and forgets the person. The canister hashes the IP with a salt that changes each day, and never stores the IP.</p>
+</div>
+<ul class="land-ledger">
+<li><span class="land-k">Cookies</span><span class="land-v">0</span></li>
+<li><span class="land-k">Identifiers kept in the browser</span><span class="land-v">0</span></li>
+<li><span class="land-k">IP addresses stored</span><span class="land-v">0</span></li>
+<li><span class="land-k">Companies that receive the data</span><span class="land-v">0</span></li>
+<li class="land-ledger-size"><span class="land-k">Size of the script<small>gzipped, one request</small></span><span class="land-v">%TRACKER_KB%<small>kB</small></span></li>
 </ul>
 </section>
 
-<section id="install" aria-labelledby="install-title">
-<h2 class="page__heading" id="install-title">Install</h2>
-<div class="card">
-<div class="card__body">
-<div class="tabs" data-tabs>
-<div class="tabs__list" role="tablist" aria-label="Install">
-<button type="button" class="tabs__tab" role="tab" id="tab-script" aria-controls="panel-script" aria-selected="true">Script tag</button>
-<button type="button" class="tabs__tab" role="tab" id="tab-events" aria-controls="panel-events" aria-selected="false" tabindex="-1">Custom events</button>
+<section class="land-two" id="install" aria-labelledby="install-title">
+<div>
+<h2 class="land-h2" id="install-title">Two steps, then real numbers.</h2>
+<p class="land-note">The canister runs on your engine. Each page view is one small request to it.</p>
 </div>
-<div class="tabs__panel" role="tabpanel" id="panel-script" aria-labelledby="tab-script">
-<div class="copy"><pre class="snippet snippet--wrap"><code id="install-snippet">&lt;script defer src="%LANDING_URL%/tracker.js" data-site-id="your-site-id" data-canister-url="https://your-canister-id.icp.net"&gt;&lt;/script&gt;</code></pre><button type="button" class="button button--secondary copy__button" data-copy="install-snippet" aria-live="polite">Copy</button></div>
-<p>Set <code>data-site-id</code> to the site ID you added with <code>add_site</code>, and <code>data-canister-url</code> to the URL of your analytics canister.</p>
+<ol class="land-steps">
+<li>
+<h3>Add your site</h3>
+<p>Open the <a class="land-link" href="/settings.html?canister=%ANALYTICS_ID%">settings</a> of your analytics canister, add a site, and list the origins that can send data.</p>
+</li>
+<li>
+<h3>Add the script tag</h3>
+<p>Put it in the head of each page. It tracks the first load and each route change.</p>
+<div class="land-code">
+<pre class="land-pre"><code id="install-snippet">&lt;script defer
+  src="%LANDING_URL%/tracker.js"
+  data-site-id="<em>your-site</em>"
+  data-canister-url="https://<em>your-canister-id</em>.icp.net"&gt;
+&lt;/script&gt;</code></pre>
+<button type="button" class="land-copy" data-copy="install-snippet" aria-live="polite">Copy</button>
 </div>
-<div class="tabs__panel" role="tabpanel" id="panel-events" aria-labelledby="tab-events" hidden>
-<pre class="snippet"><code>cea.track("signup");</code></pre>
+</li>
+</ol>
+</section>
+
+<section aria-labelledby="read-title">
+<h2 class="land-h2" id="read-title">What you can read.</h2>
+<div class="land-strip">
+<div><h3>Traffic</h3><ul><li>Visitors for each day</li><li>Page views</li><li>Sessions</li><li>Views per session</li></ul></div>
+<div><h3>Content</h3><ul><li>Top pages</li><li>Custom events</li><li>12 months of history</li></ul></div>
+<div><h3>Sources</h3><ul><li>Referrers</li><li>Campaigns from UTM tags</li><li>Direct visits</li></ul></div>
+<div><h3>Audience</h3><ul><li>Countries</li><li>Browsers and systems</li><li>Device types</li><li>Languages</li></ul></div>
 </div>
-</div>
-<p>The <a href="/docs/index.html?canister=%ANALYTICS_ID%">docs</a> cover the package install, the Content Security Policy entries, allowed origins and custom domains, and what the canister stores.</p>
-</div>
+</section>
+
+<section aria-labelledby="limits-title">
+<h2 class="land-h2" id="limits-title">What it cannot do.</h2>
+<div class="land-limits">
+<div><h3>Countries are approximate</h3><p>They come from the time zone of the browser, not from the IP address.</p></div>
+<div><h3>Numbers are estimates</h3><p>A visitor who blocks scripts is not counted, as with each script-based tool.</p></div>
+<div><h3>The IP passes through</h3><p>The nodes of your engine see the request. The canister hashes the IP and never stores it.</p></div>
 </div>
 </section>
 </main>

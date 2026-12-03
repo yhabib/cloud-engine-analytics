@@ -1,10 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { gzipSync } from "node:zlib";
 import { mkdtempSync, readFileSync, rmSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { build, trackerFile } from "./build.mjs";
+import { build, trackerFile, formatKb } from "./build.mjs";
 import { GITHUB_URL } from "./shell.mjs";
 import { parseParams } from "./dashboard/range.js";
 import { readStyle, tokenNames, usedVars, hasRawColor } from "./css-helpers.mjs";
@@ -13,7 +14,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 
 const html = readFileSync(join(here, "index.html"), "utf8");
 
-test("index.html scripts: one inline theme script, one deferred classic tracker, four modules", () => {
+test("index.html scripts: one inline theme script, one deferred classic tracker, two modules", () => {
   const tags = html.match(/<script\b[^>]*>/gi) ?? [];
   const attr = (tag, n) => tag.match(new RegExp(`\\s${n}(?:="([^"]*)")?(?=[\\s>])`))?.[1] ?? (new RegExp(`\\s${n}(?=[\\s>])`).test(tag) ? "" : undefined);
   assert.equal(html.match(/<!-- shell:theme -->/g).length, 1);
@@ -24,7 +25,7 @@ test("index.html scripts: one inline theme script, one deferred classic tracker,
   assert.equal(attr(classic[0], "data-site-id"), "landing");
   assert.equal(attr(classic[0], "data-canister-url"), "%ANALYTICS_URL%");
   const others = tags.filter((t) => !classic.includes(t));
-  assert.deepEqual(others.map((t) => [attr(t, "type"), attr(t, "src")]), [["module", "/ui/tabs.js"], ["module", "/ui/copy.js"], ["module", "/preview.js"]]);
+  assert.deepEqual(others.map((t) => [attr(t, "type"), attr(t, "src")]), [["module", "/ui/copy.js"], ["module", "/preview.js"]]);
 });
 
 test("page.css uses only tokens and no raw colour", () => {
@@ -42,40 +43,66 @@ test("index.html has no placeholder wording", () => {
   assert.doesNotMatch(html, /placeholder|sample/i);
 });
 
-test("three features titled Private, Sovereign and Lightweight", () => {
-  const section = html.match(/<ul class="features">[\s\S]*?<\/ul>/)[0];
-  const items = section.split('<li class="features__item">').slice(1);
-  assert.equal(items.length, 3);
-  assert.deepEqual([...section.matchAll(/class="features__title">([^<]*)</g)].map((m) => m[1]), ["Private", "Sovereign", "Lightweight"]);
-  for (const i of items) assert.match(i, /<svg class="features__icon"[^>]*aria-hidden="true"/);
-  assert.ok(!html.match(/<section aria-labelledby="points-title">[\s\S]*?<\/section>/)[0].includes('class="card"'));
-  assert.doesNotMatch(section, /#[0-9a-f]{3,8}\b|rgb|hsl/i);
+const section = (re) => html.match(re)[0];
+const takes = () => section(/<section class="land-two" aria-labelledby="take-title">[\s\S]*?<\/section>/);
+
+test("what the script takes: heading, paragraph and five rows", () => {
+  const s = takes();
+  assert.match(s, /<h2[^>]*>What the script takes from a visitor\.<\/h2>/);
+  assert.ok(s.includes("It counts a visit and forgets the person. The canister hashes the IP with a salt that changes each day, and never stores the IP."));
+  const rows = [...s.matchAll(/<li[^>]*>([\s\S]*?)<\/li>/g)].map((m) => m[1]);
+  assert.equal(rows.length, 5);
+  const labels = ["Cookies", "Identifiers kept in the browser", "IP addresses stored", "Companies that receive the data"];
+  labels.forEach((l, i) => {
+    assert.ok(rows[i].includes(`>${l}</span>`), l);
+    assert.match(rows[i], /<span class="land-v">0<\/span>/);
+  });
+  assert.match(rows[4], /Size of the script<small>gzipped, one request<\/small>/);
+  assert.ok(rows[4].includes('<span class="land-v">%TRACKER_KB%<small>kB</small></span>'));
+  assert.doesNotMatch(html, /\d\.\d\s*<small>kB/);
 });
 
-test("install snippets", () => {
-  const codes = [...html.matchAll(/<pre[^>]*><code[^>]*>([\s\S]*?)<\/code><\/pre>/g)].map((m) => m[1]);
-  assert.ok(html.includes('<pre class="snippet snippet--wrap"><code id="install-snippet">'));
-  assert.match(html, /<button type="button"[^>]*data-copy="install-snippet"[^>]*>Copy<\/button>/);
-  assert.equal(codes.length, 2);
-  assert.ok(codes[0].includes('&lt;script defer src="%LANDING_URL%/tracker.js"'));
-  assert.ok(codes[0].includes("data-site-id"));
-  assert.ok(codes[0].includes("data-canister-url"));
-  assert.ok(codes[1].includes("cea.track("));
+test("install section: heading, two steps, snippet and Copy button", () => {
+  const s = section(/<section class="land-two" id="install"[\s\S]*?<\/section>/);
+  assert.match(s, /<h2[^>]*>Two steps, then real numbers\.<\/h2>/);
+  assert.ok(s.includes("The canister runs on your engine. Each page view is one small request to it."));
+  assert.equal([...s.matchAll(/<ol[\s\S]*?<\/ol>/g)].length, 1);
+  assert.deepEqual([...s.matchAll(/<h3>([^<]*)<\/h3>/g)].map((m) => m[1]), ["Add your site", "Add the script tag"]);
+  assert.ok(s.includes('href="/settings.html?canister=%ANALYTICS_ID%"'));
+  const code = s.match(/<code id="install-snippet">([\s\S]*?)<\/code>/)[1];
+  assert.ok(code.startsWith("&lt;script defer\n"));
+  assert.ok(code.includes('src="%LANDING_URL%/tracker.js"'));
+  assert.ok(code.includes('data-site-id="<em>your-site</em>"'));
+  assert.ok(code.includes('data-canister-url="https://<em>your-canister-id</em>.icp.net"'));
+  assert.ok(code.endsWith("&lt;/script&gt;"));
+  assert.match(s, /<button type="button" class="land-copy" data-copy="install-snippet"[^>]*>Copy<\/button>/);
 });
 
-test("index.html uses button, card and tabs and no style element", () => {
-  for (const c of ["button", "card", "tabs"]) {
-    assert.match(html, new RegExp(`class="[^"]*\\b${c}\\b`), c);
-  }
+test("what you can read: four groups, twelve plus items", () => {
+  const s = section(/<div class="land-strip">[\s\S]*?<\/div>\n<\/section>/);
+  assert.match(html, /<h2[^>]*>What you can read\.<\/h2>/);
+  assert.deepEqual([...s.matchAll(/<h3>([^<]*)<\/h3>/g)].map((m) => m[1]), ["Traffic", "Content", "Sources", "Audience"]);
+  assert.equal([...s.matchAll(/<li>/g)].length, 14);
+  assert.ok(s.includes("<li>Device types</li>"));
+  assert.ok(!s.includes("Screen sizes"));
+});
+
+test("what it cannot do: three limits", () => {
+  const s = section(/<div class="land-limits">[\s\S]*?<\/div>\n<\/section>/);
+  assert.match(html, /<h2[^>]*>What it cannot do\.<\/h2>/);
+  assert.deepEqual([...s.matchAll(/<h3>([^<]*)<\/h3>/g)].map((m) => m[1]), ["Countries are approximate", "Numbers are estimates", "The IP passes through"]);
+  assert.equal([...s.matchAll(/<p>/g)].length, 3);
+});
+
+test("the sections come in order before the end line", () => {
+  const at = ["take-title", "install-title", "read-title", "limits-title", 'class="land-end"'].map((s) => html.indexOf(s));
+  assert.deepEqual([...at].sort((x, y) => x - y), at);
+  assert.ok(at.every((i) => i > 0));
+});
+
+test("index.html has no style element or style attribute", () => {
   assert.doesNotMatch(html, /<style\b/i);
   assert.doesNotMatch(html, /\sstyle=/i);
-});
-
-test("every aria-controls target exists", () => {
-  const ids = new Set([...html.matchAll(/\sid="([^"]*)"/g)].map((m) => m[1]));
-  const refs = [...html.matchAll(/\saria-controls="([^"]*)"/g)].map((m) => m[1]);
-  assert.ok(refs.length >= 2);
-  for (const r of refs) assert.ok(ids.has(r), r);
 });
 
 test("build fills the canister URLs", async () => {
@@ -242,4 +269,12 @@ test("landing.css uses only declared tokens and no raw colour", () => {
   assert.equal(hasRawColor(css), false);
   assert.match(css, /scroll-behavior:\s*smooth/);
   assert.match(css, /prefers-reduced-motion/);
+});
+
+test("build fills the gzipped tracker size and the tracker URL in the snippet", async () => {
+  const built = await builtIndex();
+  const kb = formatKb(gzipSync(readFileSync(trackerFile)).length);
+  assert.ok(built.includes(`${kb}<small>kB</small>`));
+  assert.ok(built.includes('src="https://bbbbb-bb.icp.net/tracker.js"'));
+  assert.ok(!built.includes("%TRACKER_KB%"));
 });
