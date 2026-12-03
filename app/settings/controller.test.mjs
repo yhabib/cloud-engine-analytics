@@ -4,7 +4,7 @@ import { createController } from "./controller.js";
 
 const SITES = [{ id: "a", origins: ["https://a.com"], isPublic: false }];
 
-function setup({ search = "?canister=c1", signedIn = true, listSites, } = {}) {
+function setup({ canisterId = "c1", signedIn = true, listSites, } = {}) {
   const calls = { list: 0, mounts: [], clientArgs: [] };
   let authed = signedIn;
   const auth = {
@@ -34,17 +34,17 @@ function setup({ search = "?canister=c1", signedIn = true, listSites, } = {}) {
   const controller = createController({
     createClient,
     createAuth: async () => auth,
-    search,
+    canisterId,
     sections,
     render: (s) => (last = s),
   });
   return { controller, calls, roots, state: () => last };
 }
 
-test("no canister parameter", async () => {
-  const t = setup({ search: "" });
+test("no canister id", async () => {
+  const t = setup({ canisterId: null });
   await t.controller.start();
-  assert.equal(t.state().gate, "Add ?canister=<canister-id> to the address to open the settings.");
+  assert.match(t.state().gate, /does not know its analytics canister.*ANALYTICS_CANISTER_ID.*icp deploy.*\?canister=<canister-id>/);
   assert.equal(t.calls.mounts.length, 0);
 });
 
@@ -180,7 +180,7 @@ test("signIn state flag", async () => {
   await t.controller.signOut();
   assert.equal(t.state().signIn, true);
 
-  t = setup({ search: "" });
+  t = setup({ canisterId: null });
   await t.controller.start();
   assert.equal(t.state().signIn, false);
 
