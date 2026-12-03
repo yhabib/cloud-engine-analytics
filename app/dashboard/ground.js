@@ -1,5 +1,5 @@
 // The lower part of the dashboard: lists without cards. Pure functions that return strings.
-import { escape } from "./chart.js";
+import { escape } from "../../landing/dashboard/chart.js";
 import { countries } from "./countries.js";
 
 const EMPTY_TEXT = "No data for this period.";

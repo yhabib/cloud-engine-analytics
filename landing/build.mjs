@@ -59,7 +59,7 @@ export async function build(outDir = defaultOutDir, env = process.env) {
   cpSync(trackerFile, join(outDir, "tracker.js"));
 
   await bundle({
-    entryPoints: [join(here, "dashboard", "main.js")],
+    entryPoints: [join(here, "../app/dashboard/main.js")],
     outfile: join(outDir, "dashboard.js"),
     bundle: true,
     format: "esm",
