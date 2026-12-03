@@ -8,9 +8,20 @@ const DEFAULT_PROVIDER = "https://id.ai";
 
 // Hand-written to match canister/analytics.did (only the methods the dashboard calls).
 export const idlFactory = ({ IDL }) => {
-  const Count = IDL.Record({ sessions: IDL.Nat, views: IDL.Nat, visitors: IDL.Nat });
+  const Count = IDL.Record({
+    bounces: IDL.Nat,
+    sessions: IDL.Nat,
+    views: IDL.Nat,
+    visitors: IDL.Nat,
+  });
   const Row = IDL.Record({ key: IDL.Text, sessions: IDL.Nat, views: IDL.Nat, visitors: IDL.Nat });
-  const DayRow = IDL.Record({ day: IDL.Nat, sessions: IDL.Nat, views: IDL.Nat, visitors: IDL.Nat });
+  const DayRow = IDL.Record({
+    bounces: IDL.Nat,
+    day: IDL.Nat,
+    sessions: IDL.Nat,
+    views: IDL.Nat,
+    visitors: IDL.Nat,
+  });
   const EventRow = IDL.Record({ count: IDL.Nat, name: IDL.Text });
   const Stats = IDL.Record({
     browsers: IDL.Vec(Row),
@@ -45,8 +56,18 @@ export const idlFactory = ({ IDL }) => {
 };
 
 const num = (n) => Number(n);
-const count = (c) => ({ views: num(c.views), sessions: num(c.sessions), visitors: num(c.visitors) });
-const row = (r) => ({ key: r.key, ...count(r) });
+const row = (r) => ({
+  key: r.key,
+  views: num(r.views),
+  sessions: num(r.sessions),
+  visitors: num(r.visitors),
+});
+const count = (c) => ({
+  views: num(c.views),
+  sessions: num(c.sessions),
+  visitors: num(c.visitors),
+  bounces: num(c.bounces),
+});
 
 function toStats(s) {
   return {
