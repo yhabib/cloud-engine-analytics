@@ -45,6 +45,12 @@ module {
     n;
   };
 
+  /// Time (ns) of the last page view of `visitor` on `site`, or null if there is none today.
+  public func lastSeen(s : State, site : Text, visitor : Text) : ?Int {
+    let ?m = PureMap.get(s.sites, Text.compare, site) else return null;
+    PureMap.get(m, Text.compare, visitor);
+  };
+
   public func deleteSite(s : State, site : Text) : State {
     { s with sites = PureMap.remove(s.sites, Text.compare, site) };
   };

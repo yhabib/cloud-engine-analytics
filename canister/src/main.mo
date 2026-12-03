@@ -6,6 +6,7 @@ import Hourly "Hourly";
 import Http "Http";
 import Live "Live";
 import Migration "Migration";
+import Minutes "Minutes";
 import Owners "Owners";
 import Nat "mo:core/Nat";
 import Option "mo:core/Option";
@@ -43,6 +44,10 @@ persistent actor Analytics {
   // Totals per UTC hour of the last 192 hours, for `hourly`. Added after the first deploy: it
   // starts empty on the upgrade that adds it; the other vars are unchanged.
   var hourlyState : Hourly.State = Hourly.empty();
+
+  // Page views and visitors per minute of the last 30 minutes, for `realtime`. Added after the
+  // first deploy: it starts empty on the upgrade that adds it; the other vars are unchanged.
+  var minutes : Minutes.State = Minutes.empty();
 
   system func postupgrade() {
     store := Migration.emptyStore();
@@ -100,6 +105,12 @@ persistent actor Analytics {
       days := nextDays;
       if (hit.name == Types.pageview) {
         hourlyState := Hourly.record(hourlyState, site.id, now, counted);
+        // Read the visitor's last page view before `Live.record` updates it.
+        let newInMinute = switch (Live.lastSeen(liveState, site.id, keys.visitorKey)) {
+          case (?t) Minutes.minuteOf(t) < Minutes.minuteOf(now);
+          case null true;
+        };
+        minutes := Minutes.record(minutes, site.id, newInMinute, now);
         liveState := Live.record(liveState, site.id, keys.visitorKey, now);
       };
       d.response;
@@ -163,6 +174,7 @@ persistent actor Analytics {
     days := Store.deleteSite(days, id);
     months := Rollup.deleteSite(months, id);
     liveState := Live.deleteSite(liveState, id);
+    minutes := Minutes.deleteSite(minutes, id);
     hourlyState := Hourly.deleteSite(hourlyState, id);
   };
 
@@ -188,10 +200,12 @@ persistent actor Analytics {
     Hourly.rows(hourlyState, site, fromHour, toHour, Hourly.hourOf(Time.now()));
   };
 
-  // Stub: filled by a later task.
   public shared query ({ caller }) func realtime(site : Text) : async Types.Realtime {
-    ignore (caller, site);
-    Runtime.trap("not implemented");
+    let now = Time.now();
+    switch (Live.read(liveState, sites, publicSites, site, Owners.isOwner(owners, caller), now)) {
+      case (?n) { { live = n; minutes = Minutes.rows(minutes, site, now) } };
+      case null Runtime.trap("not authorized");
+    };
   };
 
   public shared query ({ caller }) func live(site : Text) : async Nat {
@@ -207,6 +221,7 @@ persistent actor Analytics {
     days := Store.deleteSite(days, site);
     months := Rollup.deleteSite(months, site);
     liveState := Live.deleteSite(liveState, site);
+    minutes := Minutes.deleteSite(minutes, site);
     hourlyState := Hourly.deleteSite(hourlyState, site);
   };
 };

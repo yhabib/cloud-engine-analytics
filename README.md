@@ -143,6 +143,10 @@ An owner can always call it. Anyone can call it for a public site.
 
 `live(site)` returns how many different visitors sent a page view in the last 5 minutes, counted by the daily visitor hash. Custom events do not count. The count starts again from 0 at 00:00 UTC. It has the same access rule and the same "not authorized" trap as `stats`.
 
+The canister also keeps page views and visitors for each minute of the last 30 minutes, per site. Only counts are stored (no visitor hashes), minutes older than 30 are dropped, and the totals are empty after the upgrade that adds them. A visitor counts once in a minute, however many pages they view in it. Custom events do not count.
+
+`realtime(site)` returns `{ live; minutes }`. `live` is the same number as `live(site)`. `minutes` has exactly 30 rows `{ minute; views; visitors }`, ascending, for the minutes now-29 to now (`minute` = floor(unix ms / 60000); the last row is the current, unfinished minute), with zero rows for minutes without page views. It has the same access rule and the same "not authorized" trap as `stats`.
+
 For this count only, the canister keeps the visitor hashes of the last minutes, at most 20000 per site, and drops them at the end of the UTC day.
 
 The dashboard does not show this count.
