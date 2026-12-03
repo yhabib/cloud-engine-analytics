@@ -5,6 +5,7 @@ import { escape } from "./chart.js";
 import { formatMetric, unitOf } from "./metrics.js";
 import { RANGES, DEFAULT_RANGE } from "./range.js";
 
+const IN_THE = new Set(["7d", "30d", "12m"]);
 const DAY_MS = 86400000;
 const dayFormat = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC",
@@ -39,12 +40,17 @@ export function sayHtml({ site, metric, value, rangeId, bucket } = {}) {
   );
   if (bucket) {
     const date = new Date(bucket.start * DAY_MS);
+    const hh = (h) => String(h % 24).padStart(2, "0");
     const when =
-      rangeId === "12m"
-        ? `in ${monthFormat.format(date)}`
-        : `on <span class="say-day">${dayFormat.format(date)}</span>`;
+      bucket.hour != null
+        ? `from ${hh(bucket.hour)}:00 to ${hh(bucket.hour + 1)}:00 UTC`
+        : bucket.minute != null
+          ? `at ${escape(bucket.label)} UTC`
+          : rangeId === "12m"
+            ? `in ${monthFormat.format(date)}`
+            : `on <span class="say-day">${dayFormat.format(date)}</span>`;
     return `${siteChip} had ${articleFor(value, metric)}${metricChip}${BREAK}${when}.`;
   }
   const range = RANGES.find((r) => r.id === rangeId) ?? RANGES.find((r) => r.id === DEFAULT_RANGE);
-  return `${siteChip} had ${articleFor(value, metric)}${metricChip}${BREAK}in the ${chip("range", escape(range.phrase))}.`;
+  return `${siteChip} had ${articleFor(value, metric)}${metricChip}${BREAK}${IN_THE.has(range.id) ? "in the " : ""}${chip("range", escape(range.phrase))}.`;
 }
