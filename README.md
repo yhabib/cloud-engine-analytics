@@ -97,7 +97,16 @@ A merge to `main` deploys the parts that changed. A tag releases the canister WA
 
 ## Demo
 
-The landing page tracks itself and links to its own public dashboard.
+The landing page tracks itself with the site ID `landing` and links to its public dashboard at `/dashboard/?site=landing`.
+
+The build fills the canister URLs from `ANALYTICS_CANISTER_ID` and `LANDING_CANISTER_ID`. When they are missing, the tracker stays off, so CI builds send no beacons.
+
+One-time owner steps on the analytics canister:
+
+```
+add_site("landing", vec { "https://<landing-canister-id>.icp.net" })
+set_site_public("landing", true)
+```
 
 ## Where it goes
 

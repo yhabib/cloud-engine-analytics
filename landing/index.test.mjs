@@ -11,18 +11,17 @@ const here = dirname(fileURLToPath(import.meta.url));
 
 const html = readFileSync(join(here, "index.html"), "utf8");
 
-test("index.html scripts: one deferred classic tracker, two ui modules", () => {
+test("index.html scripts: one deferred classic tracker, one ui module", () => {
   const tags = html.match(/<script\b[^>]*>/gi) ?? [];
   const attr = (tag, n) => tag.match(new RegExp(`\\s${n}(?:="([^"]*)")?(?=[\\s>])`))?.[1] ?? (new RegExp(`\\s${n}(?=[\\s>])`).test(tag) ? "" : undefined);
   const classic = tags.filter((t) => attr(t, "type") === undefined || attr(t, "type") === "text/javascript");
   assert.equal(classic.length, 1);
   assert.equal(attr(classic[0], "src"), "/tracker.js");
   assert.notEqual(attr(classic[0], "defer"), undefined);
+  assert.equal(attr(classic[0], "data-site-id"), "landing");
+  assert.equal(attr(classic[0], "data-canister-url"), "%ANALYTICS_URL%");
   const others = tags.filter((t) => !classic.includes(t));
-  assert.deepEqual(others.map((t) => [attr(t, "type"), attr(t, "src")]), [
-    ["module", "/ui/tabs.js"],
-    ["module", "/ui/dialog.js"],
-  ]);
+  assert.deepEqual(others.map((t) => [attr(t, "type"), attr(t, "src")]), [["module", "/ui/tabs.js"]]);
 });
 
 test("page.css uses only tokens and no raw colour", () => {
@@ -32,18 +31,66 @@ test("page.css uses only tokens and no raw colour", () => {
   assert.equal(hasRawColor(css), false);
 });
 
-test("index.html uses every control class", () => {
-  for (const c of ["button", "input", "select", "card", "table", "tabs", "dialog"]) {
+test("index.html has no placeholder wording", () => {
+  assert.doesNotMatch(html, /placeholder|sample/i);
+});
+
+test("three cards titled Private, Sovereign and Lightweight", () => {
+  const titles = [...html.matchAll(/class="card__title">([^<]*)</g)].map((m) => m[1]);
+  assert.deepEqual(titles, ["Private", "Sovereign", "Lightweight"]);
+});
+
+test("install snippets", () => {
+  const codes = [...html.matchAll(/<pre[^>]*><code>([\s\S]*?)<\/code><\/pre>/g)].map((m) => m[1]);
+  assert.equal(codes.length, 2);
+  assert.ok(codes[0].includes('&lt;script defer src="%LANDING_URL%/tracker.js"'));
+  assert.ok(codes[0].includes("data-site-id"));
+  assert.ok(codes[0].includes("data-canister-url"));
+  assert.ok(codes[1].includes("icpboard.track("));
+});
+
+test("links to the public dashboard", () => {
+  assert.ok(html.includes('<a class="button button--primary" href="/dashboard/?site=landing">'));
+});
+
+test("index.html uses button, card and tabs and no style element", () => {
+  for (const c of ["button", "card", "tabs"]) {
     assert.match(html, new RegExp(`class="[^"]*\\b${c}\\b`), c);
   }
   assert.doesNotMatch(html, /<style\b/i);
+  assert.doesNotMatch(html, /\sstyle=/i);
 });
 
-test("every aria-controls and data-dialog-open target exists", () => {
+test("every aria-controls target exists", () => {
   const ids = new Set([...html.matchAll(/\sid="([^"]*)"/g)].map((m) => m[1]));
-  const refs = [...html.matchAll(/\s(?:aria-controls|data-dialog-open)="([^"]*)"/g)].map((m) => m[1]);
-  assert.ok(refs.length >= 3);
+  const refs = [...html.matchAll(/\saria-controls="([^"]*)"/g)].map((m) => m[1]);
+  assert.ok(refs.length >= 2);
   for (const r of refs) assert.ok(ids.has(r), r);
+});
+
+test("build fills the canister URLs", () => {
+  const out = mkdtempSync(join(tmpdir(), "landing-"));
+  try {
+    build(out, { ANALYTICS_CANISTER_ID: "aaaaa-aa", LANDING_CANISTER_ID: "bbbbb-bb" });
+    const built = readFileSync(join(out, "index.html"), "utf8");
+    assert.ok(built.includes('data-canister-url="https://aaaaa-aa.icp.net"'));
+    assert.ok(built.includes("https://bbbbb-bb.icp.net/tracker.js"));
+    assert.ok(!built.includes("%"));
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+});
+
+test("build without canister IDs leaves the tracker off", () => {
+  const out = mkdtempSync(join(tmpdir(), "landing-"));
+  try {
+    build(out, {});
+    const built = readFileSync(join(out, "index.html"), "utf8");
+    assert.ok(built.includes('data-site-id="landing" data-canister-url=""'));
+    assert.ok(!built.includes("%"));
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
 });
 
 test("build output contains ui/tabs.js and ui/dialog.js", () => {

@@ -3,58 +3,57 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>cloud-engine-analytics</title>
+<title>cloud-engine-analytics: privacy-first web analytics for ICP cloud engines</title>
+<meta name="description" content="Privacy-first web analytics for apps on an ICP cloud engine. No cookies, no consent banner, and the data stays in your own analytics canister.">
 <link rel="stylesheet" href="/styles.css">
-<script defer src="/tracker.js"></script>
+<script defer src="/tracker.js" data-site-id="landing" data-canister-url="%ANALYTICS_URL%"></script>
 <script type="module" src="/ui/tabs.js"></script>
-<script type="module" src="/ui/dialog.js"></script>
 </head>
 <body>
 <main class="page">
-<h1>cloud-engine-analytics</h1>
-<p>Privacy-first web analytics for apps on an ICP cloud engine. This page is a placeholder.</p>
-<div class="page__actions">
-<button type="button" class="button button--primary" data-dialog-open="about-dialog">About this page</button>
+<section class="hero" aria-labelledby="hero-title">
+<h1 class="hero__title" id="hero-title">cloud-engine-analytics</h1>
+<p class="hero__lead">Privacy-first web analytics for apps on an ICP cloud engine.</p>
+<p class="hero__note">This page tracks itself with the same script. See its stats in the public dashboard.</p>
+<div class="hero__actions">
+<a class="button button--primary" href="/dashboard/?site=landing">See this page's stats</a>
 </div>
+</section>
 
-<dialog class="dialog" id="about-dialog" aria-labelledby="about-dialog-title">
-<div class="dialog__header"><h2 class="dialog__title" id="about-dialog-title">About this page</h2></div>
-<div class="dialog__body"><p>The dashboard is coming. The data shown on this page is sample data.</p></div>
-<div class="dialog__footer"><button type="button" class="button" data-dialog-close>Close</button></div>
-</dialog>
+<section aria-labelledby="points-title">
+<h2 class="page__heading" id="points-title">Why this one</h2>
+<div class="page__grid">
+<article class="card">
+<div class="card__header"><h3 class="card__title">Private</h3></div>
+<div class="card__body"><p>No cookies, no localStorage and no consent banner. The canister hashes the IP with a salt that changes each day, never stores the IP, and keeps daily aggregates only.</p></div>
+</article>
+<article class="card">
+<div class="card__header"><h3 class="card__title">Sovereign</h3></div>
+<div class="card__body"><p>The data stays in an analytics canister on your own cloud engine, not with a third party.</p></div>
+</article>
+<article class="card">
+<div class="card__header"><h3 class="card__title">Lightweight</h3></div>
+<div class="card__body"><p>One script tag, under 1.5 kB gzipped, sending one small POST per page view.</p></div>
+</article>
+</div>
+</section>
 
-<section class="card">
+<section aria-labelledby="install-title">
+<h2 class="page__heading" id="install-title">Install</h2>
+<div class="card">
 <div class="card__body">
 <div class="tabs" data-tabs>
-<div class="tabs__list" role="tablist" aria-label="Sample dashboard">
-<button type="button" class="tabs__tab" role="tab" id="tab-overview" aria-controls="panel-overview" aria-selected="true">Overview</button>
-<button type="button" class="tabs__tab" role="tab" id="tab-settings" aria-controls="panel-settings" aria-selected="false" tabindex="-1">Settings</button>
+<div class="tabs__list" role="tablist" aria-label="Install">
+<button type="button" class="tabs__tab" role="tab" id="tab-script" aria-controls="panel-script" aria-selected="true">Script tag</button>
+<button type="button" class="tabs__tab" role="tab" id="tab-events" aria-controls="panel-events" aria-selected="false" tabindex="-1">Custom events</button>
 </div>
-<div class="tabs__panel" role="tabpanel" id="panel-overview" aria-labelledby="tab-overview">
-<div class="table-wrap">
-<table class="table">
-<caption>Top pages (sample data)</caption>
-<thead><tr><th scope="col">Page</th><th scope="col" class="num">Views</th><th scope="col" class="num">Visitors</th></tr></thead>
-<tbody>
-<tr><td>/</td><td class="num">1,240</td><td class="num">830</td></tr>
-<tr><td>/pricing</td><td class="num">560</td><td class="num">410</td></tr>
-<tr><td>/docs</td><td class="num">320</td><td class="num">215</td></tr>
-</tbody>
-</table>
+<div class="tabs__panel" role="tabpanel" id="panel-script" aria-labelledby="tab-script">
+<pre class="snippet"><code>&lt;script defer src="%LANDING_URL%/tracker.js" data-site-id="your-site-id" data-canister-url="https://your-canister-id.icp.net"&gt;&lt;/script&gt;</code></pre>
+<p>Set <code>data-site-id</code> to the site ID you added with <code>add_site</code>, and <code>data-canister-url</code> to the URL of your analytics canister.</p>
 </div>
-</div>
-<div class="tabs__panel" role="tabpanel" id="panel-settings" aria-labelledby="tab-settings" hidden>
-<div class="page__form">
-<label class="field"><span class="field__label">Site name</span><input class="input" type="text" name="site-name"></label>
-<label class="field"><span class="field__label">Time range</span><select class="select" name="time-range">
-<option>Today</option>
-<option>Last 7 days</option>
-<option>Last 30 days</option>
-</select></label>
-<div class="page__buttons">
-<button type="button" class="button button--primary">Save</button>
-<button type="button" class="button button--ghost">Cancel</button>
-</div>
+<div class="tabs__panel" role="tabpanel" id="panel-events" aria-labelledby="tab-events" hidden>
+<pre class="snippet"><code>icpboard.track("signup", { plan: "pro" });</code></pre>
+<p>Props are optional and hold strings, numbers or booleans.</p>
 </div>
 </div>
 </div>
