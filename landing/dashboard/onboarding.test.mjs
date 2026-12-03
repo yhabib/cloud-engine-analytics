@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   ownerCommand, renderNotOwner, renderCreateSite, installSnippet,
-  renderWaiting, hasData, RETENTION_DAYS, POLL_MS,
+  renderWaiting, renderNotice, hasData, RETENTION_DAYS, POLL_MS,
 } from "./onboarding.js";
 import { escape } from "./chart.js";
 import { readStyle, tokenNames, usedVars, hasRawColor } from "../css-helpers.mjs";
@@ -92,4 +92,16 @@ test("onboarding.css uses only tokens", () => {
   const css = readStyle("onboarding");
   assert.ok(!hasRawColor(css));
   for (const v of usedVars(css)) assert.ok(tokenNames().has(v), v);
+});
+
+test("renderNotice renders a link action and a button action, escaped, neutral", () => {
+  const link = renderNotice({ text: NASTY, action: { label: NASTY, href: `/x?a="b"&c=<` } });
+  assert.match(link, /^<div class="dashboard__state" data-notice>/);
+  assert.ok(link.includes(`<p>${ESCAPED}</p>`));
+  assert.ok(link.includes(`<a class="button button--primary" href="/x?a=&quot;b&quot;&amp;c=&lt;">${ESCAPED}</a>`));
+  const btn = renderNotice({ text: "t", action: { label: "Go", action: `a"b` } });
+  assert.ok(btn.includes(`<button type="button" class="button button--primary" data-action="a&quot;b">Go</button>`));
+  for (const html of [link, btn]) {
+    assert.doesNotMatch(html, /role="alert"|dashboard__state--error|data-action="retry"/);
+  }
 });

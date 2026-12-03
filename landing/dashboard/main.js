@@ -52,6 +52,7 @@ group.addEventListener("click", (e) => {
 authButton.addEventListener("click", () => (signedIn ? controller.signOut() : controller.signIn()));
 report.addEventListener("click", (e) => {
   if (e.target.closest('[data-action="retry"]')) controller.retry();
+  if (e.target.closest('[data-action="sign-in"]')) controller.signIn();
 });
 
 report.addEventListener("submit", (e) => {
