@@ -1,0 +1,45 @@
+import { describe, expect, it } from "vitest";
+import { isLocalhost, readConfig } from "./config";
+
+const el = (attrs: Record<string, string>) => ({
+  getAttribute: (n: string) => (n in attrs ? attrs[n] : null),
+});
+
+describe("readConfig", () => {
+  it("returns null for a null script", () => {
+    expect(readConfig(null)).toBeNull();
+  });
+
+  it("returns null when the site id is missing", () => {
+    expect(readConfig(el({ "data-canister-url": "https://a.icp0.io" }))).toBeNull();
+  });
+
+  it("returns null when the canister url is missing or empty", () => {
+    expect(readConfig(el({ "data-site-id": "s" }))).toBeNull();
+    expect(readConfig(el({ "data-site-id": "s", "data-canister-url": "  " }))).toBeNull();
+    expect(readConfig(el({ "data-site-id": " ", "data-canister-url": "https://a.icp0.io" }))).toBeNull();
+  });
+
+  it("builds the endpoint", () => {
+    expect(
+      readConfig(el({ "data-site-id": "s", "data-canister-url": "https://abc.icp0.io" })),
+    ).toEqual({ site: "s", endpoint: "https://abc.icp0.io/e" });
+  });
+
+  it("removes trailing slashes", () => {
+    expect(
+      readConfig(el({ "data-site-id": "s", "data-canister-url": "https://abc.icp0.io//" }))?.endpoint,
+    ).toBe("https://abc.icp0.io/e");
+  });
+});
+
+describe("isLocalhost", () => {
+  it.each(["", "localhost", "app.localhost", "127.0.0.1", "127.1.2.3", "0.0.0.0", "::1", "[::1]"])(
+    "true for %j",
+    (h) => expect(isLocalhost(h)).toBe(true),
+  );
+  it.each(["example.com", "mylocalhost.com", "localhost.com", "128.0.0.1", "1.127.0.0", "::2"])(
+    "false for %j",
+    (h) => expect(isLocalhost(h)).toBe(false),
+  );
+});
