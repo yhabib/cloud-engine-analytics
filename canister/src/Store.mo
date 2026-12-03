@@ -1,0 +1,168 @@
+import Array "mo:core/Array";
+import Iter "mo:core/Iter";
+import Nat "mo:core/Nat";
+import Text "mo:core/Text";
+import PureMap "mo:core/pure/Map";
+import PureSet "mo:core/pure/Set";
+import Types "Types";
+import Visitor "Visitor";
+
+module {
+  /// Days kept: a day d is kept only while d + retentionDays > today.
+  public let retentionDays : Nat = 396;
+  /// A visitor idle for at least this long starts a new session.
+  public let sessionTimeoutNs : Int = 1_800_000_000_000;
+  /// Most keys in one dimension map of one day; further keys become "(other)".
+  public let maxKeys : Nat = 1000;
+
+  let other : Text = "(other)";
+
+  type Days = PureMap.Map<Nat, Types.Day>;
+
+  /// Aggregates plus the session state of the current day only.
+  public type State = {
+    sites : PureMap.Map<Text, Days>;
+    day : Nat;
+    /// "site\nvisitor" -> time of the last page view
+    last : PureMap.Map<Text, Int>;
+    /// "site\nvisitor\ndimension\nkey" seen today
+    seen : PureSet.Set<Text>;
+  };
+
+  public func empty() : State = {
+    sites = PureMap.empty<Text, Days>();
+    day = 0;
+    last = PureMap.empty<Text, Int>();
+    seen = PureSet.empty<Text>();
+  };
+
+  let zero : Types.Count = { views = 0; sessions = 0; visitors = 0 };
+
+  func emptyDay() : Types.Day = {
+    total = zero;
+    path = PureMap.empty<Text, Types.Count>();
+    referrer = PureMap.empty<Text, Types.Count>();
+    utmSource = PureMap.empty<Text, Types.Count>();
+    device = PureMap.empty<Text, Types.Count>();
+    browser = PureMap.empty<Text, Types.Count>();
+    os = PureMap.empty<Text, Types.Count>();
+    language = PureMap.empty<Text, Types.Count>();
+    timeZone = PureMap.empty<Text, Types.Count>();
+    events = PureMap.empty<Text, Nat>();
+  };
+
+  /// The oldest kept day for `today` (0 if that would be negative).
+  public func oldestDay(today : Nat) : Nat {
+    if (today + 1 > retentionDays) today + 1 - retentionDays else 0;
+  };
+
+  /// Removes every day d with d + retentionDays <= today, and sites left empty.
+  public func prune(s : State, today : Nat) : State {
+    let oldest = oldestDay(today);
+    var sites = PureMap.empty<Text, Days>();
+    for ((site, ds) in PureMap.entries(s.sites)) {
+      let kept = PureMap.filter<Nat, Types.Day>(ds, Nat.compare, func(d, _) = d >= oldest);
+      if (not PureMap.isEmpty(kept)) sites := PureMap.add(sites, Text.compare, site, kept);
+    };
+    { s with sites };
+  };
+
+  /// Stored days of `site` in [from, to], ascending.
+  public func days(s : State, site : Text, from : Nat, to : Nat) : [(Nat, Types.Day)] {
+    if (from > to) return [];
+    switch (PureMap.get(s.sites, Text.compare, site)) {
+      case null [];
+      case (?ds) {
+        Array.fromIter(Iter.filter(PureMap.entries(ds), func((d, _) : (Nat, Types.Day)) : Bool = d >= from and d <= to));
+      };
+    };
+  };
+
+  /// Removes all days of `site` and its session state.
+  public func deleteSite(s : State, site : Text) : State {
+    let prefix = site # "\n";
+    {
+      s with
+      sites = PureMap.remove(s.sites, Text.compare, site);
+      last = PureMap.filter<Text, Int>(s.last, Text.compare, func(k, _) = not Text.startsWith(k, #text prefix));
+      seen = PureSet.filter<Text>(s.seen, Text.compare, func(k) = not Text.startsWith(k, #text prefix));
+    };
+  };
+
+  // The stored key for `key` in a dimension map: "(other)" when it is new and the map is full.
+  func capped<V>(m : PureMap.Map<Text, V>, key : Text) : Text {
+    if (PureMap.size(m) >= maxKeys and not PureMap.containsKey(m, Text.compare, key)) other else key;
+  };
+
+  func addCount(c : Types.Count, views : Nat, sessions : Nat, visitors : Nat) : Types.Count = {
+    views = c.views + views;
+    sessions = c.sessions + sessions;
+    visitors = c.visitors + visitors;
+  };
+
+  // Records one page view on a dimension map. Returns the map and the stored key.
+  func bump(
+    m : PureMap.Map<Text, Types.Count>,
+    key : Text,
+    newSession : Bool,
+    seenKey : Text -> Bool,
+  ) : (PureMap.Map<Text, Types.Count>, Text) {
+    let k = capped(m, key);
+    let c = switch (PureMap.get(m, Text.compare, k)) { case (?c) c; case null zero };
+    let nc = addCount(c, 1, if newSession 1 else 0, if (seenKey(k)) 0 else 1);
+    (PureMap.add(m, Text.compare, k, nc), k);
+  };
+
+  public func record(s0 : State, site : Text, visitor : Text, nowNs : Int, hit : Types.Hit) : State {
+    let today = Visitor.dayOf(nowNs);
+    let s = if (today > s0.day) {
+      prune({ s0 with day = today; last = PureMap.empty<Text, Int>(); seen = PureSet.empty<Text>() }, today);
+    } else s0;
+    let ds = switch (PureMap.get(s.sites, Text.compare, site)) { case (?x) x; case null PureMap.empty<Nat, Types.Day>() };
+    let day = switch (PureMap.get(ds, Nat.compare, today)) { case (?x) x; case null emptyDay() };
+
+    if (hit.name != Types.pageview) {
+      let k = capped(day.events, hit.name);
+      let n = switch (PureMap.get(day.events, Text.compare, k)) { case (?n) n; case null 0 };
+      let nd = { day with events = PureMap.add(day.events, Text.compare, k, n + 1) };
+      return put(s, site, ds, today, nd);
+    };
+
+    let vkey = site # "\n" # visitor;
+    let newSession = switch (PureMap.get(s.last, Text.compare, vkey)) {
+      case null true;
+      case (?t) nowNs - t >= sessionTimeoutNs;
+    };
+    var seen = s.seen;
+    // Marks (dimension, key) as seen; true if it already was.
+    func mark(dim : Text, key : Text) : Bool {
+      let id = vkey # "\n" # dim # "\n" # key;
+      let was = PureSet.contains(seen, Text.compare, id);
+      if (not was) seen := PureSet.add(seen, Text.compare, id);
+      was;
+    };
+    let totalSeen = mark("total", "");
+    let total = addCount(day.total, 1, if newSession 1 else 0, if totalSeen 0 else 1);
+    func dim(name : Text, m : PureMap.Map<Text, Types.Count>, key : Text) : PureMap.Map<Text, Types.Count> {
+      bump(m, key, newSession, func(k) = mark(name, k)).0;
+    };
+    let nd : Types.Day = {
+      day with
+      total;
+      path = dim("path", day.path, hit.path);
+      referrer = dim("referrer", day.referrer, hit.referrer);
+      utmSource = dim("utmSource", day.utmSource, hit.utmSource);
+      device = dim("device", day.device, hit.device);
+      browser = dim("browser", day.browser, hit.browser);
+      os = dim("os", day.os, hit.os);
+      language = dim("language", day.language, hit.language);
+      timeZone = dim("timeZone", day.timeZone, hit.timeZone);
+    };
+    let last = PureMap.add(s.last, Text.compare, vkey, nowNs);
+    put({ s with last; seen }, site, ds, today, nd);
+  };
+
+  func put(s : State, site : Text, ds : Days, today : Nat, d : Types.Day) : State {
+    { s with sites = PureMap.add(s.sites, Text.compare, site, PureMap.add(ds, Nat.compare, today, d)) };
+  };
+}
