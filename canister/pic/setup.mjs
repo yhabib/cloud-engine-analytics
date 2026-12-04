@@ -52,6 +52,9 @@ export const idlFactory = ({ IDL }) => {
     to: IDL.Nat,
     total: Count,
     utmSources: IDL.Vec(Row),
+    utmMediums: IDL.Vec(Row),
+    utmCampaigns: IDL.Vec(Row),
+    refs: IDL.Vec(Row),
   });
   const SiteInfo = IDL.Record({
     id: IDL.Text,
