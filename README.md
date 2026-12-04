@@ -132,7 +132,7 @@ Custom events are counted by name.
 
 One site counts at most 100000 distinct visitors per UTC day. After that, page views of new visitors are still counted, but not as new visitors or sessions.
 
-The body of a beacon is UTF-8 text in `application/x-www-form-urlencoded` form, at most 2048 bytes. The keys are `n` (event name, empty or `pageview` for a page view), `p` (path), `r` (full referrer URL), `u` (`utm_source`), `l` (browser language) and `z` (IANA time zone). Unknown keys are ignored. A body that does not parse gets a 400.
+The body of a beacon is UTF-8 text in `application/x-www-form-urlencoded` form, at most 2048 bytes. The keys are `n` (event name, empty or `pageview` for a page view), `p` (path), `r` (referrer origin, e.g. https://news.ycombinator.com), `u` (`utm_source`), `l` (browser language) and `z` (IANA time zone). The canister also accepts a full referrer URL and stores only its host, up to 100 characters. Unknown keys are ignored. A body that does not parse gets a 400.
 
 Device class, browser and OS come from the `User-Agent` header.
 
@@ -207,7 +207,7 @@ Add the script to every page of the app:
 
 The script sends one beacon on page load and one more on each route change to a new path (`pushState`, `replaceState` and back/forward). A hash change or a change that keeps the path sends nothing. It does nothing on localhost.
 
-The body of a beacon is URL-encoded text sent as `text/plain`, with the keys `n` (event name, empty for a page view), `p` (path), `r` (referrer), `u` (UTM source), `l` (language) and `z` (time zone). It uses no cookie, no `localStorage` and no `sessionStorage`.
+The body of a beacon is URL-encoded text sent as `text/plain`, with the keys `n` (event name, empty for a page view), `p` (path), `r` (referrer origin), `u` (UTM source), `l` (language) and `z` (time zone). It uses no cookie, no `localStorage` and no `sessionStorage`.
 
 To record a custom event, call `cea.track(name)`:
 
