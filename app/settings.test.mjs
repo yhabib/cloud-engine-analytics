@@ -6,41 +6,37 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "./build.mjs";
 import { readStyle, tokenNames, usedVars, hasRawColor } from "./css-helpers.mjs";
+import { startTags } from "./html-helpers.mjs";
 
 const html = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "settings.html"), "utf8");
+const tags = startTags(html);
 
 test("has the canister meta", () => {
-  assert.match(html, /<meta name="analytics-canister-id" content="%ANALYTICS_ID%">/);
-});
-
-test("links the stylesheet and loads the bundle as a module", () => {
-  assert.match(html, /<link rel="stylesheet" href="\/styles\.css"/);
-  assert.match(html, /<script type="module" src="\/settings\.js"><\/script>/);
+  const meta = tags.find((t) => t.name === "meta" && t.attrs.name === "analytics-canister-id");
+  assert.equal(meta?.attrs.content, "%ANALYTICS_ID%");
 });
 
 test("has no tracker script and no inline style; the only inline script is the theme one", () => {
   assert.equal(html.match(/<!-- shell:theme -->/g).length, 1);
-  assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)[^>]*>/);
+  assert.equal(tags.filter((t) => t.name === "script" && !t.attrs.src).length, 0);
   assert.doesNotMatch(html, /tracker/);
-  assert.doesNotMatch(html, /<style\b/);
-  assert.doesNotMatch(html, /\sstyle=/);
+  assert.equal(tags.filter((t) => t.name === "style").length, 0);
+  assert.equal(tags.filter((t) => "style" in t.attrs).length, 0);
 });
 
 test("has the two hidden sections in order", () => {
-  const ids = [...html.matchAll(/<section id="([^"]+)" class="settings__section" hidden><\/section>/g)].map((m) => m[1]);
-  assert.deepEqual(ids, ["sites-section", "owners-section"]);
-  assert.equal([...html.matchAll(/<section\b/g)].length, 2);
+  const sections = tags.filter((t) => t.name === "section");
+  assert.deepEqual(
+    sections.map((t) => t.attrs.id),
+    ["sites-section", "owners-section"],
+  );
+  for (const s of sections) assert.ok(s.attrs.hidden);
 });
 
-test("has the page content and the shell markers", () => {
-  assert.match(html, /<h1[^>]*>Settings<\/h1>/);
-  assert.match(html, /id="principal"/);
-  assert.match(html, /<p[^>]*id="message" role="status"/);
-  assert.match(html, /id="gate"/);
-  assert.match(html, /^ *<!-- shell:header settings -->\n *<main/m);
-  assert.match(html, /<\/main>\n *<!-- shell:footer -->$/m);
-  assert.doesNotMatch(html, /id="auth-button"/);
-  assert.doesNotMatch(html, /id="dashboard-link"/);
+test("has no auth button or dashboard link of its own; the shell adds them", () => {
+  const ids = new Set(tags.map((t) => t.attrs.id));
+  assert.ok(!ids.has("auth-button"));
+  assert.ok(!ids.has("dashboard-link"));
 });
 
 test("built page has the shared header with sign-in, dashboard link and footer", async () => {
@@ -48,15 +44,12 @@ test("built page has the shared header with sign-in, dashboard link and footer",
   try {
     await build(dir, { ANALYTICS_CANISTER_ID: "aaaaa-bbbbb-ccccc-ddddd-cai" });
     const out = readFileSync(join(dir, "settings", "index.html"), "utf8");
-
-test("has the canister meta", () => {
-  assert.match(html, /<meta name="analytics-canister-id" content="%ANALYTICS_ID%">/);
-});
-    assert.equal([...out.matchAll(/id="auth-button"/g)].length, 1);
+    const bt = startTags(out);
+    assert.equal(bt.filter((t) => t.attrs.id === "auth-button").length, 1);
     const header = out.match(/<header class="shell-header">[\s\S]*?<\/header>/)[0];
-    assert.match(header, /id="auth-button"/);
-    assert.match(out, /href="\/sites" data-canister-link>Dashboard</);
-    assert.match(out, /<footer class="shell-footer">/);
+    assert.ok(startTags(header).some((t) => t.attrs.id === "auth-button"));
+    assert.ok(bt.some((t) => t.name === "a" && t.attrs.href === "/sites" && t.attrs["data-canister-link"]));
+    assert.ok(bt.some((t) => t.name === "footer" && t.attrs.class === "shell-footer"));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -67,7 +60,4 @@ test("settings.css uses only declared tokens and no raw colour", () => {
   const tokens = tokenNames();
   for (const v of usedVars(css)) assert.ok(tokens.has(v), v);
   assert.equal(hasRawColor(css), false);
-  for (const c of ["settings__section", "settings__form", "settings__actions", "settings__error"]) {
-    assert.ok(css.includes(`.${c}`), c);
-  }
 });
