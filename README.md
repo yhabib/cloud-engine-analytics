@@ -21,7 +21,7 @@ The country is approximate for now. The gateway computes it but does not forward
 
 ## Install on your engine
 
-The app is two canisters: the backend (`analytics`) and the dashboard (`app`). The engine console shows them as one app, "Cloud Engine Analytics". You need git, Node.js and the icp CLI.
+The app is two canisters: the backend (`analytics`) and the dashboard (`app`). The engine console shows them as one app, "Analytics". You need git, Node.js and the icp CLI.
 
 ### Install the app on your engine
 
@@ -266,9 +266,9 @@ set_site_public("landing", true)
 
 ## Where it goes
 
-`icp deploy` in the repo root installs the app as two canisters, `analytics` (from `canister/`) and `app` (from `app/`). The engine console groups them as one project, "Cloud Engine Analytics", with the canisters "Backend" (analytics) and "Dashboard" (app). The app is the main canister and its icon is `/icon.svg`. There is no `__META_BASE_URL`, so the console opens the app's gateway URL.
+`icp deploy` in the repo root installs the app as two canisters, `analytics` (from `canister/`) and `app` (from `app/`). The engine console groups them as one project, "Analytics", with the canisters "Backend" (analytics) and "Dashboard" (app). The app is the main canister and its icon is `/icon.svg`. There is no `__META_BASE_URL`, so the console opens the app's gateway URL.
 
-The landing page is its own project, "Cloud Engine Analytics website", and deploys from `landing/` (`cd landing && icp deploy`).
+The landing page is its own project, "Analytics Landing Page", and deploys from `landing/` (`cd landing && icp deploy`).
 
 `scripts/deploy.sh` is the production deploy: it upgrades the analytics, app and landing canisters by their existing IDs (`ANALYTICS_CANISTER_ID`, `APP_CANISTER_ID`, `LANDING_CANISTER_ID`).
 
@@ -279,7 +279,7 @@ The analytics canister holds the data, so it is only ever upgraded, never reinst
 On newer engines the engine operator registers the app. Call it with the canister IDs of your deploy:
 
 ```sh
-icp canister call <engine-operator-id> setApp '(record { key = "cloud-engine-analytics"; name = "Cloud Engine Analytics"; canisters = vec { record { canister_id = opt principal "<analytics-id>"; name = opt "Backend" }; record { canister_id = opt principal "<app-id>"; name = opt "Dashboard" } }; main_canister = principal "<app-id>"; base_url = "https://<app-id>.icp.net"; icon_path = "/icon.svg" })' -n ic
+icp canister call <engine-operator-id> setApp '(record { key = "cloud-engine-analytics"; name = "Analytics"; canisters = vec { record { canister_id = opt principal "<analytics-id>"; name = opt "Backend" }; record { canister_id = opt principal "<app-id>"; name = opt "Dashboard" } }; main_canister = principal "<app-id>"; base_url = "https://<app-id>.icp.net"; icon_path = "/icon.svg" })' -n ic
 ```
 
 `setApp` replaces the whole record, so always pass every field and every canister. The field types here follow the console's app metadata; check them against the Candid of your engine operator, which is not in this repo.
