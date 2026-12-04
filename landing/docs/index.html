@@ -70,31 +70,13 @@ icp deploy -e ic</code></pre><button type="button" class="button copy__button" d
 </div>
 </section>
 
-<section aria-labelledby="package-title">
-<h2 class="page__heading" id="package-title">Install with the package</h2>
-<div class="card">
-<div class="card__body">
-<pre class="snippet"><code>npm install cloud-engine-analytics</code></pre>
-<pre class="snippet"><code>import { init } from "cloud-engine-analytics";
-
-const { track } = init({
-  siteId: "&lt;your-site-id&gt;",
-  canisterUrl: "https://&lt;your-backend-id&gt;.icp.net",
-});
-
-track("signup");</code></pre>
-<p>It behaves like the script tag. Call <code>init</code> once when the app starts; a second call returns the same tracker. It does nothing on localhost or outside a browser.</p>
-</div>
-</div>
-</section>
-
 <section aria-labelledby="csp-title">
 <h2 class="page__heading" id="csp-title">Content Security Policy</h2>
 <div class="card">
 <div class="card__body">
 <p>If your app sends a Content Security Policy, it needs two entries.</p>
-<p><code>script-src</code> needs the origin of your dashboard, <code>https://&lt;your-dashboard-id&gt;.icp.net</code>. It serves <code>tracker.js</code>. This is only for the script tag. With the package, the tracker is part of your own bundle, so no <code>script-src</code> entry is needed.</p>
-<p><code>connect-src</code> needs your backend canister URL, <code>https://&lt;your-backend-id&gt;.icp.net</code>. This is for both ways, because beacons are POSTs to <code>&lt;canister-url&gt;/e?site=&lt;site-id&gt;</code>.</p>
+<p><code>script-src</code> needs the origin of your dashboard, <code>https://&lt;your-dashboard-id&gt;.icp.net</code>. It serves <code>tracker.js</code>.</p>
+<p><code>connect-src</code> needs your backend canister URL, <code>https://&lt;your-backend-id&gt;.icp.net</code>. Beacons are POSTs to <code>&lt;canister-url&gt;/e?site=&lt;site-id&gt;</code>.</p>
 <p>For an asset canister, set the header in <code>.ic-assets.json5</code>:</p>
 <pre class="snippet"><code>[
   {
