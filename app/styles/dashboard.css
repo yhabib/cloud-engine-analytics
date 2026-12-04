@@ -252,8 +252,17 @@
 }
 
 .dash .dash-plot[hidden],
-.dash .dash-axis[hidden] {
+.dash .dash-axis[hidden],
+.dash .dash-caption[hidden] {
   display: none;
+}
+
+.dash .dash-caption {
+  margin: -22px 0 12px;
+  padding-left: 44px;
+  font-family: var(--font-dash);
+  font-size: 12.5px;
+  color: var(--dash-ink-3);
 }
 
 /* Below the horizon */
@@ -363,6 +372,10 @@
   .dash .dash-say .say-h1 {
     font-size: 32px;
     line-height: 1.22;
+  }
+
+  .dash .dash-caption {
+    padding-left: 0;
   }
 
   .dash .shell-footer {

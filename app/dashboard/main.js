@@ -5,6 +5,7 @@ import { resolveCanisterId, readCanisterEnv } from "./canister-id.js";
 import { escape } from "./chart.js";
 import { METRICS, metricValue, formatMetric } from "./metrics.js";
 import { sayHtml } from "./say.js";
+import { changeHtml } from "./changes.js";
 import { SORTS, DEFAULT_SORT } from "./overview.js";
 import { openMenu, closeMenu, isMenuOpen } from "./picker.js";
 import { shortcutOf, mountHelp } from "./keys.js";
@@ -12,17 +13,21 @@ import { mountNav } from "./nav.js";
 import { mountMetricRow } from "./metric-row.js";
 import { mountChart } from "./plot.js";
 import { mountLive } from "./live.js";
+import { reportStatus } from "./status.js";
 import { initMap } from "./map.js";
 import { init as initTabs } from "../ui/tabs.js";
 import { carryCanister } from "../ui/shell.js";
 
 const $ = (id) => document.getElementById(id);
 const say = $("say");
+const change = $("change");
 const plot = $("plot");
 const axis = $("axis");
+const caption = $("chart-caption");
 const report = $("report");
 const authButton = $("auth-button");
 const message = $("message");
+const statusLine = $("report-status");
 let signedIn = false;
 let current = null; // the last state given to render
 let series = [];
@@ -96,9 +101,24 @@ if ($("nav-toggle") && $("dash-nav")) mountNav($("nav-toggle"), $("dash-nav"));
 
 const live = mountLive($("live"), { onOpen: () => controller.selectRange("realtime") });
 // "sites" is left out: the controller hands out a new array on every render.
-const STABLE = ["site", "range", "metric", "stats", "html", "signedIn", "busy", "message"];
+const STABLE = ["site", "range", "metric", "stats", "previous", "html", "signedIn", "busy", "message"];
 const sameSites = (a, b) =>
   a === b || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((s, i) => s === b[i] || JSON.stringify(s) === JSON.stringify(b[i])));
+
+function updateStatus(state) {
+  let info = { kind: "other" };
+  if (state.stats) info = { kind: "report", site: state.site, rangeId: state.range };
+  else if (report.querySelector('[aria-busy="true"]') && !report.querySelector("[data-site-card]")) info = { kind: "loading" };
+  else if (report.querySelector("[data-site-grid]")) {
+    info = {
+      kind: "sites",
+      count: report.querySelectorAll("[data-site-card]").length,
+      query: report.querySelector("[data-site-search]")?.value ?? "",
+    };
+  }
+  const text = reportStatus(info);
+  if (statusLine.textContent !== text) statusLine.textContent = text;
+}
 
 function render(state) {
   const prev = current;
@@ -118,18 +138,25 @@ function render(state) {
   const focused = document.activeElement?.dataset?.pick;
   if (stats) {
     say.innerHTML = totalHtml(state);
+    const html = changeHtml({ stats, previous: state.previous, metric: state.metric, rangeId: state.range });
+    change.innerHTML = html;
+    change.hidden = html === "";
     series = seriesOf(state);
     row.update({ total: stats.total, series: seriesKind(state.range) === "minute" ? [] : series, metric: state.metric });
     metrics.hidden = false;
     plot.hidden = false;
     axis.hidden = false;
+    caption.hidden = !(state.stats && seriesKind(state.range) === "minute");
     chart.update(series, { metric: chartMetric(state), rangeId: state.range });
   } else {
     say.innerHTML = siteOnlyHtml(state.site);
+    change.innerHTML = "";
+    change.hidden = true;
     series = [];
     metrics.hidden = true;
     plot.hidden = true;
     axis.hidden = true;
+    caption.hidden = true;
   }
   if (focused) say.querySelector(`[data-pick="${focused}"]`)?.focus();
   if (!prev || prev.html !== state.html || !prev.stats !== !stats) {
@@ -142,6 +169,7 @@ function render(state) {
     const grid = report.querySelector("[data-site-grid]");
     if (grid) grid.outerHTML = state.grid;
   }
+  updateStatus(state);
   signedIn = state.signedIn;
   authButton.textContent = signedIn ? "Sign out" : "Sign in";
   authButton.disabled = state.busy;

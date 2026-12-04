@@ -48,7 +48,10 @@ export function axisLabels(series, rangeId) {
   const n = list.length;
   const monthly = rangeId === "12m";
   if (rangeId === "today" || rangeId === "yesterday") {
-    return list.map((_, i) => ({ text: i % 6 === 0 ? `${String(i).padStart(2, "0")}:00` : "", end: false }));
+    return list.map((_, i) => ({
+      text: i === 0 ? "00:00 UTC" : i % 6 === 0 ? `${String(i).padStart(2, "0")}:00` : "",
+      end: false,
+    }));
   }
   if (rangeId === "realtime") {
     return list.map((_, i) =>
@@ -69,7 +72,8 @@ export function axisLabels(series, rangeId) {
 export function chartLabel(metricUnit, rangeId) {
   const kind = seriesKind(rangeId);
   const unit = kind === "month" ? "month" : kind === "hour" ? "hour" : kind === "minute" ? "minute" : "day";
-  return `${metricUnit} for each ${unit}. Use the arrow keys to read ${unit === "hour" ? "an" : "a"} ${unit}.`;
+  const zone = kind === "hour" ? " (UTC)" : "";
+  return `${metricUnit} for each ${unit}${zone}. Use the arrow keys to read ${unit === "hour" ? "an" : "a"} ${unit}.`;
 }
 
 /** Bar index under a pointer x, or null outside the bar area. */

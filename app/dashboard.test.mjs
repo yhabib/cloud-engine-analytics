@@ -63,7 +63,8 @@ test("has the upper part, h1, plot, axis and report", () => {
   assert.match(html, /<h1 class="say-h1" id="say">/);
   assert.match(html, /<div id="plot"/);
   assert.match(html, /<div id="axis"/);
-  assert.match(html, /<div id="report" aria-live="polite">/);
+  assert.match(html, /<div id="report"><\/div>/);
+  assert.doesNotMatch(html, /aria-live/);
   assert.match(html, /id="message" role="status"/);
   assert.ok(html.indexOf('id="plot"') < html.indexOf('id="axis"'));
   assert.ok(html.indexOf("</div>\n    <div class=\"dash-wrap\">\n      <div id=\"axis\"") > 0);
@@ -144,4 +145,34 @@ test("main.js live-only render compares sites by content, not identity", () => {
 
 test("index.html has the hidden #change paragraph in .dash-say after #live and before #metrics", () => {
   assert.match(html, /<div class="dash-say">[\s\S]*id="live"[^>]*><\/button>\s*<p class="say-change" id="change" hidden><\/p>\s*<div id="metrics" hidden><\/div>/);
+});
+
+test("index.html has the hidden #chart-caption paragraph after #axis and before #report", () => {
+  assert.match(
+    html,
+    /<p id="chart-caption" class="dash-caption" hidden>Page views per minute in the last 30 minutes, whatever metric is chosen above\.<\/p>/,
+  );
+  assert.ok(html.indexOf('id="axis"') < html.indexOf('id="chart-caption"'));
+  assert.ok(html.indexOf('id="chart-caption"') < html.indexOf('id="report"'));
+});
+
+test("dashboard.css styles .dash-caption and hides it when [hidden]", () => {
+  const css = readStyle("dashboard");
+  assert.match(css, /\.dash \.dash-caption\s*\{/);
+  assert.match(css, /\.dash \.dash-caption\[hidden\][^{]*\{[^}]*display:\s*none/);
+  assert.equal(hasRawColor(css), false);
+});
+
+test("main.js sets #chart-caption visibility from seriesKind with minute", () => {
+  const main = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "dashboard", "main.js"), "utf8");
+  assert.match(main, /\$\("chart-caption"\)/);
+  assert.match(main, /caption\.hidden\s*=\s*[^\n;]*seriesKind\([^\n;]*["']minute["']/);
+});
+
+test("#report-status is a visually hidden status inside main, before #report", () => {
+  assert.match(html, /<p id="report-status" class="visually-hidden" role="status"><\/p>/);
+  const at = html.indexOf('id="report-status"');
+  assert.ok(html.indexOf("<main") < at);
+  assert.ok(at < html.indexOf('id="report"'));
+  assert.ok(html.indexOf('id="report"') < html.indexOf("</main>"));
 });
