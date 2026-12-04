@@ -14,7 +14,10 @@
       <div class="dash-wrap">
         <header class="dash-top">
           <a class="dash-brand" href="/sites" data-canister-link><img src="/icon.svg" width="28" height="28" alt="" />Analytics</a>
-          <nav class="dash-nav" aria-label="Main">
+          <button type="button" class="dash-nav-toggle" id="nav-toggle" aria-controls="dash-nav" aria-expanded="false" aria-label="Menu">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+          </button>
+          <nav class="dash-nav" id="dash-nav" aria-label="Main">
             <a href="/sites" data-canister-link aria-current="page">Dashboard</a>
             <a id="settings-link" href="/settings" data-canister-link>Settings</a>
             <a href="%DOCS_URL%">Docs</a>
