@@ -20,6 +20,7 @@ const $ = (id) => document.getElementById(id);
 const say = $("say");
 const plot = $("plot");
 const axis = $("axis");
+const caption = $("chart-caption");
 const report = $("report");
 const authButton = $("auth-button");
 const message = $("message");
@@ -123,6 +124,7 @@ function render(state) {
     metrics.hidden = false;
     plot.hidden = false;
     axis.hidden = false;
+    caption.hidden = !(state.stats && seriesKind(state.range) === "minute");
     chart.update(series, { metric: chartMetric(state), rangeId: state.range });
   } else {
     say.innerHTML = siteOnlyHtml(state.site);
@@ -130,6 +132,7 @@ function render(state) {
     metrics.hidden = true;
     plot.hidden = true;
     axis.hidden = true;
+    caption.hidden = true;
   }
   if (focused) say.querySelector(`[data-pick="${focused}"]`)?.focus();
   if (!prev || prev.html !== state.html || !prev.stats !== !stats) {

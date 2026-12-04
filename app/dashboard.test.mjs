@@ -145,3 +145,25 @@ test("main.js live-only render compares sites by content, not identity", () => {
 test("index.html has the hidden #change paragraph in .dash-say after #live and before #metrics", () => {
   assert.match(html, /<div class="dash-say">[\s\S]*id="live"[^>]*><\/button>\s*<p class="say-change" id="change" hidden><\/p>\s*<div id="metrics" hidden><\/div>/);
 });
+
+test("index.html has the hidden #chart-caption paragraph after #axis and before #report", () => {
+  assert.match(
+    html,
+    /<p id="chart-caption" class="dash-caption" hidden>Page views per minute in the last 30 minutes, whatever metric is chosen above\.<\/p>/,
+  );
+  assert.ok(html.indexOf('id="axis"') < html.indexOf('id="chart-caption"'));
+  assert.ok(html.indexOf('id="chart-caption"') < html.indexOf('id="report"'));
+});
+
+test("dashboard.css styles .dash-caption and hides it when [hidden]", () => {
+  const css = readStyle("dashboard");
+  assert.match(css, /\.dash \.dash-caption\s*\{/);
+  assert.match(css, /\.dash \.dash-caption\[hidden\][^{]*\{[^}]*display:\s*none/);
+  assert.equal(hasRawColor(css), false);
+});
+
+test("main.js sets #chart-caption visibility from seriesKind with minute", () => {
+  const main = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "dashboard", "main.js"), "utf8");
+  assert.match(main, /\$\("chart-caption"\)/);
+  assert.match(main, /caption\.hidden\s*=\s*[^\n;]*seriesKind\([^\n;]*["']minute["']/);
+});
