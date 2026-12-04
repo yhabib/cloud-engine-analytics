@@ -86,7 +86,6 @@ test("snippets and key terms are present", () => {
 });
 
 test("the page does not offer an npm install", () => {
-  assert.ok(!html.includes("npm install"));
   assert.ok(!html.includes("Install with the package"));
   assert.ok(!html.includes("package-title"));
   assert.ok(!html.includes("import { init }"));
@@ -119,15 +118,19 @@ test("the install section has the steps, commands and copy buttons", () => {
     "cd cloud-engine-analytics",
     "icp identity link web &lt;name&gt; --app &lt;engine-console-host&gt;",
     "icp identity default &lt;name&gt;",
-    "icp deploy -e ic --subnet &lt;subnet-id&gt;",
+    "bash scripts/install.sh &lt;subnet-id&gt;",
+    "npm install --global @icp-sdk/icp-cli @icp-sdk/ic-wasm ic-mops",
+    "Dashboard: https://&lt;app-id&gt;.icp.net",
+    "Next step:",
     CHECKOUT,
     "git fetch --tags",
     "add_owner",
     "icp deploy -e ic",
     "reinstall",
   ]) assert.ok(sec.includes(t), t);
+  assert.ok(!sec.includes("--subnet"));
   const ids = [...sec.matchAll(/<code id="([^"]+)"/g)].map((m) => m[1]);
-  assert.ok(ids.length >= 4);
+  assert.ok(ids.length >= 5);
   for (const id of ids) assert.match(sec, new RegExp(`<button type="button"[^>]*data-copy="${id}"`), id);
 });
 
