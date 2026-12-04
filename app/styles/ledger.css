@@ -148,6 +148,10 @@
   grid-template-columns: minmax(0, 1fr) auto;
 }
 
+.dash .ledger-rows--rates .ledger-row {
+  grid-template-columns: minmax(0, 1fr) auto 46px;
+}
+
 .dash .ledger-strip .ledger-row {
   padding: 10px 0 9px;
   font-size: 14px;
