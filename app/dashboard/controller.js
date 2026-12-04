@@ -56,6 +56,7 @@ export function createController({
   let client = null;
   let seq = 0;
   let retryLoad = false;
+  let isOwner = false; // true only when listSites() succeeded while signed in
   let creating = false; // the create-first-site form is open
   let submitting = false;
   let query = "";
@@ -199,15 +200,16 @@ export function createController({
     render({ ...state, sites: [...state.sites] });
   };
 
-  // Missing site and not-public (when signed out) are notices; the rest is an error.
+  // Missing site and not-public (when signed out) are notices; not authorized as a signed-in non-owner is not-owner; the rest is an error.
   const failureHtml = (error) => {
     const text = String((error && error.message) || error || "");
     if (/unknown site/i.test(text)) {
       const href = sitePath(null, { canister: params.canister ?? undefined });
       return renderNotice({ text: NO_SITE, action: { label: "Show all sites", href } });
     }
-    if (!state.signedIn && /not authorized/i.test(text)) {
-      return renderNotice({ text: NOT_PUBLIC, action: SIGN_IN });
+    if (/not authorized/i.test(text)) {
+      if (!state.signedIn) return renderNotice({ text: NOT_PUBLIC, action: SIGN_IN });
+      if (!isOwner) return renderNotOwner({ principal: state.principal, canisterId });
     }
     return renderError(errorMessage(error));
   };
@@ -266,7 +268,7 @@ export function createController({
               .then((p) => p ?? null, () => null),
       ]);
       if (id !== seq) return;
-      if (!hasData(stats) && state.signedIn) {
+      if (!hasData(stats) && isOwner) {
         const wide = await retentionStats(site);
         if (id !== seq) return;
         if (!hasData(wide)) {
@@ -290,6 +292,9 @@ export function createController({
       if (seriesKind(range) === "day") loadBaseline(site);
     } catch (error) {
       if (id !== seq) return;
+      if (state.signedIn && !isOwner && /not authorized/i.test(String((error && error.message) || error || ""))) {
+        retryLoad = false;
+      }
       emit({ html: failureHtml(error), busy: false });
     }
   }
@@ -316,6 +321,7 @@ export function createController({
       metric: query.get("metric") === params.metric ? params.metric : undefined,
     };
     retryLoad = false;
+    isOwner = false;
     sitesView = null;
     creating = false;
     state = { ...state, range: params.range, metric: params.metric, message: "", site: null, sites: [], live: null, baseline: null };
@@ -340,17 +346,22 @@ export function createController({
       state = { ...state, signedIn, principal };
       let ids = [];
       try {
-        ids = signedIn
-          ? (await client.listSites()).map((s) => s.id)
-          : await client.listPublicSites();
+        if (signedIn) {
+          const listed = await client.listSites();
+          if (id !== seq) return;
+          ids = listed.map((s) => s.id);
+          isOwner = true;
+        } else {
+          ids = await client.listPublicSites();
+        }
       } catch (error) {
         if (id !== seq) return;
-        if (signedIn && /not an owner/i.test(String(error && error.message))) {
-          emit({ html: renderNotOwner({ principal, canisterId }), busy: false });
-          return;
-        }
         if (route.name !== "site") {
-          emit({ html: renderError(errorMessage(error)), busy: false });
+          const html =
+            signedIn && /not an owner/i.test(String(error && error.message))
+              ? renderNotOwner({ principal, canisterId })
+              : renderError(errorMessage(error));
+          emit({ html, busy: false });
           return;
         }
       }
