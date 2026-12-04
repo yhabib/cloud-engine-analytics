@@ -244,6 +244,7 @@ icp canister call analytics add_owner '(principal "<principal shown by the app>"
 ## Layout
 
 - `canister/`: the Motoko analytics canister (the backend).
+- `canister/pic/`: the PocketIC tests of the whole canister, run in CI by `scripts/ci/pocketic.sh` with `npm ci && npm test` in that folder.
 - `app/`: the static site with the dashboard (`/sites`), the settings (`/settings`) and the tracker (`/tracker.js`).
 - `landing/`: the product site, only `/` and `/docs`. Its old `/dashboard.html` and `/settings.html` redirect to the app.
 - `tracker/`: the tracking script (under 1.5 kB, gzipped).
