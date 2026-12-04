@@ -239,3 +239,44 @@ test("overview rejects with the trap text", async () => {
   };
   await assert.rejects(createClient({ actor }).overview(2, 1), { message: "invalid range" });
 });
+
+test("resources converts BigInt fields to Numbers", async () => {
+  let called = 0;
+  const actor = {
+    resources: async (...a) => {
+      called++;
+      assert.deepEqual(a, []);
+      return { cycles: 1_500_000_000_000n, stableMemoryBytes: 65536n, memoryBytes: 1048576n };
+    },
+  };
+  const out = await createClient({ actor }).resources();
+  assert.equal(called, 1);
+  assert.ok(!hasBigInt(out));
+  assert.deepEqual(out, {
+    cycles: 1_500_000_000_000,
+    stableMemoryBytes: 65536,
+    memoryBytes: 1048576,
+  });
+  assert.deepEqual(Object.keys(out).sort(), ["cycles", "memoryBytes", "stableMemoryBytes"]);
+  assert.ok(Object.values(out).every((v) => typeof v === "number"));
+});
+
+test("resources rejects with the trap text", async () => {
+  const actor = {
+    resources: async () => {
+      throw new Error("Call failed:\n  Reject text: Canister trapped: not an owner\n");
+    },
+  };
+  await assert.rejects(createClient({ actor }).resources(), (e) => {
+    assert.ok(e instanceof Error);
+    assert.equal(e.message, "not an owner");
+    return true;
+  });
+});
+
+test("idlFactory has a resources query method with no arguments", () => {
+  const resources = idlFactory({ IDL })._fields.find(([name]) => name === "resources")?.[1];
+  assert.ok(resources);
+  assert.deepEqual(resources.annotations, ["query"]);
+  assert.equal(resources.argTypes.length, 0);
+});
