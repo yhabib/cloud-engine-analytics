@@ -76,7 +76,7 @@ test("base.css uses only declared tokens and no raw colour", () => {
   assert.equal(hasRawColor(base), false);
 });
 
-const DASH_COLORS = ["paper", "ink", "ink-2", "ink-3", "rule", "sky-0", "sky-1", "chip", "chip-hover", "accent",
+const DASH_COLORS = ["paper", "ink", "ink-2", "ink-3", "rule", "sky-0", "sky-1", "chip", "chip-hover", "accent", "alert",
   "on-accent", "menu", "pill", "pill-ink",
   ...[1, 2, 3, 4].flatMap((n) => [`tile-${n}-bg`, `tile-${n}-ink`])].map((n) => `--dash-${n}`);
 const DASH_HEX = DASH_COLORS.filter((n) => !/rule|chip/.test(n));
@@ -181,4 +181,23 @@ test("code block tokens are declared, redefined in dark, and readable", () => {
       const r = ratio(theme[n], theme["--dash-code"]);
       assert.ok(r >= 4.5, `${name} ${n}: ${r.toFixed(2)}`);
     }
+});
+
+for (const [name, theme] of [["light", light], ["dark", dark]]) {
+  test(`--dash-alert reaches 4.5:1 on sky and paper in ${name} theme`, () => {
+    for (const bg of ["--dash-sky-0", "--dash-sky-1", "--dash-paper"]) {
+      const r = ratio(theme["--dash-alert"], blend(theme[bg], theme["--dash-paper"]));
+      assert.ok(r >= 4.5, `--dash-alert on ${bg}: ${r.toFixed(2)}`);
+    }
+  });
+}
+
+test("message and error text use --dash-alert", () => {
+  const css = readStyle("dashboard");
+  for (const sel of [".dash .dash-message", ".dash .dashboard__state--error"]) {
+    const start = css.indexOf(`${sel} {`);
+    assert.ok(start >= 0, `missing ${sel}`);
+    const rule = css.slice(start, css.indexOf("}", start));
+    assert.match(rule, /color:\s*var\(--dash-alert\)/, sel);
+  }
 });
