@@ -46,6 +46,18 @@ test("has the brand image, the nav and the settings link", () => {
   assert.match(html, /<button type="button" id="help-button" aria-label="Keyboard shortcuts">\?<\/button>/);
 });
 
+test("nav toggle button sits right before the nav", () => {
+  assert.match(html, /<button type="button" class="dash-nav-toggle" id="nav-toggle" aria-controls="dash-nav" aria-expanded="false" aria-label="Menu">[\s\S]*?<\/button>\s*<nav class="dash-nav" id="dash-nav" aria-label="Main">/);
+});
+
+test("900px media block shows the nav behind the toggle", () => {
+  const css = readStyle("dashboard");
+  const block = css.slice(css.indexOf("@media (max-width: 900px)"));
+  assert.match(block, /\.dash \.dash-nav-toggle\[aria-expanded="true"\] \+ \.dash-nav\s*\{[^}]*top: 100%/);
+  assert.match(block, /\.dash \.dash-nav-toggle\s*\{[^}]*display: inline-flex/);
+  assert.match(css, /\.dash \.dash-nav-toggle\s*\{\s*display: none/);
+});
+
 test("has the upper part, h1, plot, axis and report", () => {
   assert.match(html, /<div class="dash-sky">/);
   assert.match(html, /<h1 class="say-h1" id="say">/);
