@@ -234,7 +234,7 @@ Today and Yesterday show 24 hourly bars (UTC). Realtime shows 30 minute bars of 
 
 Next to the site name, a live count (a green dot and "N current visitors") is refreshed every 30 seconds while the tab is visible; a click opens Realtime.
 
-Below the sentence, a row of four metrics (visitors, page views, sessions, views per session) shows the totals of the range, or the values of one day, hour or minute bar while the chart is scrubbed; a click selects that metric. The bounce rate is bounces divided by sessions, shown as a percent, and a day without sessions shows no value and no bar.
+Below the sentence, a row of five metrics (visitors, page views, sessions, views per session, bounce rate) shows the totals of the range, or the values of one day, hour or minute bar while the chart is scrubbed; a click selects that metric. The bounce rate is bounces divided by sessions, shown as a percent, and a day without sessions shows no value and no bar.
 
 Owners sign in with Internet Identity. The identity must be in the canister's owner list; if it is not, the dashboard says so and shows the principal to add. Public sites open without signing in.
 
