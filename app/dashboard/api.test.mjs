@@ -4,6 +4,7 @@ import { IDL } from "@icp-sdk/core/candid";
 import { createClient, idlFactory } from "./api.js";
 
 const row = (key) => ({ key, views: 3n, sessions: 2n, visitors: 1n });
+const pageRow = (key) => ({ key, views: 5n, sessions: 3n, exits: 2n, bounces: 1n });
 const fullStats = {
   site: "s1",
   from: 10n,
@@ -20,6 +21,8 @@ const fullStats = {
   timeZones: [row("Europe/Paris")],
   events: [{ name: "signup", count: 7n }],
   rejected: 4n,
+  pages: [pageRow("/")],
+  exitPages: [pageRow("/bye")],
 };
 
 function hasBigInt(v) {
@@ -45,6 +48,12 @@ test("stats converts every BigInt to Number and gets BigInt arguments", async ()
   assert.equal(out.to, 20);
   assert.equal(out.site, "s1");
   assert.equal(out.rejected, 4);
+  assert.deepEqual(out.pages, [{ key: "/", views: 5, sessions: 3, exits: 2, bounces: 1 }]);
+  assert.deepEqual(out.exitPages, [{ key: "/bye", views: 5, sessions: 3, exits: 2, bounces: 1 }]);
+  for (const r of [...out.pages, ...out.exitPages]) {
+    assert.deepEqual(Object.keys(r).sort(), ["bounces", "exits", "key", "sessions", "views"]);
+    assert.ok(["views", "sessions", "exits", "bounces"].every((k) => typeof r[k] === "number"));
+  }
 });
 
 test("listSites returns SiteInfo", async () => {
