@@ -1,6 +1,7 @@
 // HTML of the sites dashboard: header row, site cards, All sites card and loading placeholders.
 // Pure functions that return strings; no DOM.
 import { escape } from "./chart.js";
+import { METRICS } from "./metrics.js";
 import { sitePath } from "./routes.js";
 import { renderSparkline } from "./sparkline.js";
 import {
@@ -72,12 +73,17 @@ function renderSiteCard(s, link) {
   );
 }
 
+function metricLabel(id) {
+  const unit = METRICS.find((m) => m.id === id).unit;
+  return unit.charAt(0).toUpperCase() + unit.slice(1);
+}
+
 function renderAllSites(all) {
   const rows = [
-    ["Unique visitors", formatCompact(all.visitors.value), all.visitors.change],
-    ["Total visits", formatCompact(all.sessions.value), all.sessions.change],
-    ["Total page views", formatCompact(all.views.value), all.views.change],
-    ["Views per visit", formatRatio(all.viewsPerVisit.value), all.viewsPerVisit.change],
+    [metricLabel("visitors"), formatCompact(all.visitors.value), all.visitors.change],
+    [metricLabel("sessions"), formatCompact(all.sessions.value), all.sessions.change],
+    [metricLabel("views"), formatCompact(all.views.value), all.views.change],
+    [metricLabel("views-per-session"), formatRatio(all.viewsPerSession.value), all.viewsPerSession.change],
   ];
   return (
     '<section class="site-card all-sites" data-all-sites>' +
@@ -87,7 +93,7 @@ function renderAllSites(all) {
     rows
       .map(
         ([label, value, change]) =>
-          `<div class="all-sites__stat"><dt>${label}</dt><dd><span class="all-sites__value">${escape(value)}</span>${renderChange(change)}</dd></div>`,
+          `<div class="all-sites__stat"><dt>${escape(label)}</dt><dd><span class="all-sites__value">${escape(value)}</span>${renderChange(change)}</dd></div>`,
       )
       .join("") +
     "</dl></section>"
