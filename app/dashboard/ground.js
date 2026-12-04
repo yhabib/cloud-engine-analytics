@@ -142,6 +142,16 @@ function events(rows) {
   return `<section class="ledger-events">${heading("Events")}${list_}</section>`;
 }
 
+function rejectedNote(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 0) return "";
+  const text =
+    n === 1
+      ? "1 beacon was turned away by the rate limit on these days."
+      : `${n.toLocaleString("en-US")} beacons were turned away by the rate limit on these days.`;
+  return `<p class="ledger-note ledger-rejected-note">${escape(text)}</p>`;
+}
+
 export function renderGround(stats, { note } = {}) {
   const s = stats || {};
   const rows = countries(s.timeZones);
@@ -161,6 +171,7 @@ export function renderGround(stats, { note } = {}) {
     `<div class="ledger-cols">${pages}${sources(s)}</div>` +
     `<div class="ledger-strip">${countriesSection}${devices(s)}</div>` +
     events(s.events) +
+    rejectedNote(s.rejected) +
     `</div>`
   );
 }
