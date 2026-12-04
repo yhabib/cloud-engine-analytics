@@ -1,48 +1,160 @@
 [
   {
     "search": "?canister=rrkah-fqaaa-aaaaa-aaaaq-cai&site=my-site&range=7d&metric=views",
-    "params": { "canister": "rrkah-fqaaa-aaaaa-aaaaq-cai", "site": "my-site", "range": "7d", "metric": "views" }
+    "params": {
+      "canister": "rrkah-fqaaa-aaaaa-aaaaq-cai",
+      "site": "my-site",
+      "range": "7d",
+      "metric": "views",
+      "from": null,
+      "to": null,
+      "tz": "local"
+    }
   },
   {
     "search": "?canister=rrkah-fqaaa-aaaaa-aaaaq-cai&site=a&range=30d&metric=visitors",
-    "params": { "canister": "rrkah-fqaaa-aaaaa-aaaaq-cai", "site": "a", "range": "30d", "metric": "visitors" }
+    "params": {
+      "canister": "rrkah-fqaaa-aaaaa-aaaaq-cai",
+      "site": "a",
+      "range": "30d",
+      "metric": "visitors",
+      "from": null,
+      "to": null,
+      "tz": "local"
+    }
   },
   {
     "search": "?canister=rrkah-fqaaa-aaaaa-aaaaq-cai&site=a&range=12m&metric=sessions",
-    "params": { "canister": "rrkah-fqaaa-aaaaa-aaaaq-cai", "site": "a", "range": "12m", "metric": "sessions" }
+    "params": {
+      "canister": "rrkah-fqaaa-aaaaa-aaaaq-cai",
+      "site": "a",
+      "range": "12m",
+      "metric": "sessions",
+      "from": null,
+      "to": null,
+      "tz": "local"
+    }
   },
   {
     "search": "?canister=rrkah-fqaaa-aaaaa-aaaaq-cai&site=a&range=30d&metric=views-per-session",
-    "params": { "canister": "rrkah-fqaaa-aaaaa-aaaaq-cai", "site": "a", "range": "30d", "metric": "views-per-session" }
+    "params": {
+      "canister": "rrkah-fqaaa-aaaaa-aaaaq-cai",
+      "site": "a",
+      "range": "30d",
+      "metric": "views-per-session",
+      "from": null,
+      "to": null,
+      "tz": "local"
+    }
   },
   {
     "search": "?canister=rrkah-fqaaa-aaaaa-aaaaq-cai&site=a&range=30d&metric=bounce-rate",
-    "params": { "canister": "rrkah-fqaaa-aaaaa-aaaaq-cai", "site": "a", "range": "30d", "metric": "bounce-rate" }
+    "params": {
+      "canister": "rrkah-fqaaa-aaaaa-aaaaq-cai",
+      "site": "a",
+      "range": "30d",
+      "metric": "bounce-rate",
+      "from": null,
+      "to": null,
+      "tz": "local"
+    }
   },
   {
     "search": "?canister=rrkah-fqaaa-aaaaa-aaaaq-cai&site=a&range=7d&metric=bogus",
     "parseOnly": true,
-    "params": { "canister": "rrkah-fqaaa-aaaaa-aaaaq-cai", "site": "a", "range": "7d", "metric": "visitors" }
+    "params": {
+      "canister": "rrkah-fqaaa-aaaaa-aaaaq-cai",
+      "site": "a",
+      "range": "7d",
+      "metric": "visitors",
+      "from": null,
+      "to": null,
+      "tz": "local"
+    }
   },
   {
     "search": "?canister=rrkah-fqaaa-aaaaa-aaaaq-cai&site=a&range=7d",
     "parseOnly": true,
-    "params": { "canister": "rrkah-fqaaa-aaaaa-aaaaq-cai", "site": "a", "range": "7d", "metric": "visitors" }
+    "params": {
+      "canister": "rrkah-fqaaa-aaaaa-aaaaq-cai",
+      "site": "a",
+      "range": "7d",
+      "metric": "visitors",
+      "from": null,
+      "to": null,
+      "tz": "local"
+    }
   },
   {
     "search": "?canister=rrkah-fqaaa-aaaaa-aaaaq-cai&site=a&range=realtime&metric=visitors",
-    "params": { "canister": "rrkah-fqaaa-aaaaa-aaaaq-cai", "site": "a", "range": "realtime", "metric": "visitors" }
+    "params": {
+      "canister": "rrkah-fqaaa-aaaaa-aaaaq-cai",
+      "site": "a",
+      "range": "realtime",
+      "metric": "visitors",
+      "from": null,
+      "to": null,
+      "tz": "local"
+    }
   },
   {
     "search": "?canister=rrkah-fqaaa-aaaaa-aaaaq-cai&site=a&range=today&metric=visitors",
-    "params": { "canister": "rrkah-fqaaa-aaaaa-aaaaq-cai", "site": "a", "range": "today", "metric": "visitors" }
+    "params": {
+      "canister": "rrkah-fqaaa-aaaaa-aaaaq-cai",
+      "site": "a",
+      "range": "today",
+      "metric": "visitors",
+      "from": null,
+      "to": null,
+      "tz": "local"
+    }
   },
   {
     "search": "?canister=rrkah-fqaaa-aaaaa-aaaaq-cai&site=a&range=yesterday&metric=visitors",
-    "params": { "canister": "rrkah-fqaaa-aaaaa-aaaaq-cai", "site": "a", "range": "yesterday", "metric": "visitors" }
+    "params": {
+      "canister": "rrkah-fqaaa-aaaaa-aaaaq-cai",
+      "site": "a",
+      "range": "yesterday",
+      "metric": "visitors",
+      "from": null,
+      "to": null,
+      "tz": "local"
+    }
   },
   {
     "search": "?canister=rrkah-fqaaa-aaaaa-aaaaq-cai&site=a&range=mtd&metric=visitors",
-    "params": { "canister": "rrkah-fqaaa-aaaaa-aaaaq-cai", "site": "a", "range": "mtd", "metric": "visitors" }
+    "params": {
+      "canister": "rrkah-fqaaa-aaaaa-aaaaq-cai",
+      "site": "a",
+      "range": "mtd",
+      "metric": "visitors",
+      "from": null,
+      "to": null,
+      "tz": "local"
+    }
+  },
+  {
+    "search": "?canister=rrkah-fqaaa-aaaaa-aaaaq-cai&site=a&range=custom&from=2026-03-01&to=2026-03-09&metric=visitors",
+    "params": {
+      "canister": "rrkah-fqaaa-aaaaa-aaaaq-cai",
+      "site": "a",
+      "range": "custom",
+      "metric": "visitors",
+      "from": 20513,
+      "to": 20521,
+      "tz": "local"
+    }
+  },
+  {
+    "search": "?canister=rrkah-fqaaa-aaaaa-aaaaq-cai&site=a&range=today&metric=visitors&tz=utc",
+    "params": {
+      "canister": "rrkah-fqaaa-aaaaa-aaaaq-cai",
+      "site": "a",
+      "range": "today",
+      "metric": "visitors",
+      "from": null,
+      "to": null,
+      "tz": "utc"
+    }
   }
 ]
