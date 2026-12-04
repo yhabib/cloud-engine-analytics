@@ -22,7 +22,7 @@ async function built(env, fn) {
 
 test("build writes every output file", () =>
   built({ ANALYTICS_CANISTER_ID: A }, (dir) => {
-    for (const f of ["index.html", "settings/index.html", "dashboard.js", "settings.js", "styles.css", "icon.svg", "tracker.js", "ui/theme.js", "ui/shell.js"]) {
+    for (const f of ["index.html", "settings/index.html", "dashboard.js", "settings.js", "styles.css", "icon.svg", "tracker.js", "ui/theme.js", "ui/html.js", "ui/shell.js"]) {
       assert.ok(existsSync(join(dir, f)), f);
     }
     assert.deepEqual(readdirSync(join(dir, "fonts")).sort(), ["switzer-400.woff2", "switzer-500.woff2", "switzer-600.woff2"]);
