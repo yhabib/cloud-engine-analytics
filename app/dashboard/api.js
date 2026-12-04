@@ -22,12 +22,14 @@ export const idlFactory = ({ IDL }) => {
     views: IDL.Nat,
     visitors: IDL.Nat,
   });
-  const EventRow = IDL.Record({ count: IDL.Nat, name: IDL.Text });
+  const EventRow = IDL.Record({ count: IDL.Nat, name: IDL.Text, visitors: IDL.Nat });
+  const EventDayRow = IDL.Record({ count: IDL.Nat, day: IDL.Nat, name: IDL.Text, visitors: IDL.Nat });
   const PageRow = IDL.Record({ bounces: IDL.Nat, exits: IDL.Nat, key: IDL.Text, sessions: IDL.Nat, views: IDL.Nat });
   const Stats = IDL.Record({
     browsers: IDL.Vec(Row),
     days: IDL.Vec(DayRow),
     devices: IDL.Vec(Row),
+    eventDays: IDL.Vec(EventDayRow),
     events: IDL.Vec(EventRow),
     exitPages: IDL.Vec(PageRow),
     from: IDL.Nat,
@@ -42,6 +44,9 @@ export const idlFactory = ({ IDL }) => {
     to: IDL.Nat,
     total: Count,
     utmSources: IDL.Vec(Row),
+    utmMediums: IDL.Vec(Row),
+    utmCampaigns: IDL.Vec(Row),
+    refs: IDL.Vec(Row),
   });
   const SiteInfo = IDL.Record({ id: IDL.Text, isPublic: IDL.Bool, origins: IDL.Vec(IDL.Text) });
   const HourRow = IDL.Record({
@@ -106,12 +111,21 @@ function toStats(s) {
     paths: s.paths.map(row),
     referrers: s.referrers.map(row),
     utmSources: s.utmSources.map(row),
+    utmMediums: s.utmMediums.map(row),
+    utmCampaigns: s.utmCampaigns.map(row),
+    refs: s.refs.map(row),
     devices: s.devices.map(row),
     browsers: s.browsers.map(row),
     oses: s.oses.map(row),
     languages: s.languages.map(row),
     timeZones: s.timeZones.map(row),
-    events: s.events.map((e) => ({ name: e.name, count: num(e.count) })),
+    events: s.events.map((e) => ({ name: e.name, count: num(e.count), visitors: num(e.visitors) })),
+    eventDays: s.eventDays.map((e) => ({
+      day: num(e.day),
+      name: e.name,
+      count: num(e.count),
+      visitors: num(e.visitors),
+    })),
     rejected: num(s.rejected),
     pages: s.pages.map(pageRow),
     exitPages: s.exitPages.map(pageRow),
