@@ -103,10 +103,12 @@ function devices(stats) {
   return section("devices", heading("Devices", head), panels);
 }
 
+function ledgerTab(id, title, selected) {
+  return `<button type="button" class="ledger-tab" role="tab" id="ledger-tab-${id}" aria-selected="${selected}"${selected ? "" : ' tabindex="-1"'} aria-controls="ledger-panel-${id}">${title}</button>`;
+}
+
 function countryTabs() {
-  const tab = (id, title, on) =>
-    `<button type="button" class="ledger-tab" role="tab" id="ledger-tab-${id}" aria-selected="${on}"${on ? "" : ' tabindex="-1"'} aria-controls="ledger-panel-${id}">${title}</button>`;
-  return `<div class="ledger-tabs" data-tabs role="tablist" aria-label="Countries">${tab("map", "Map", true)}${tab("countries", "Countries", false)}</div>`;
+  return `<div class="ledger-tabs" data-tabs role="tablist" aria-label="Countries">${ledgerTab("map", "Map", true)}${ledgerTab("countries", "Countries", false)}</div>`;
 }
 
 function countryPanels(rows, places) {
@@ -119,15 +121,21 @@ function countryPanels(rows, places) {
 }
 
 function sources(stats) {
-  const refs = sorted(stats.referrers).map((r) => ({ label: referrerLabel(r.key), value: visitorsOf(r) }));
-  const camps = sorted(stats.utmSources).map((r) => ({ label: `<span>${r.key === "(none)" ? "No campaign" : escape(r.key)}</span>`, value: visitorsOf(r) }));
-  const tabs =
-    `<div class="ledger-tabs" data-tabs role="tablist" aria-label="Sources">` +
-    `<button type="button" class="ledger-tab" role="tab" id="ledger-tab-referrers" aria-selected="true" aria-controls="ledger-panel-referrers">Referrers</button>` +
-    `<button type="button" class="ledger-tab" role="tab" id="ledger-tab-campaigns" aria-selected="false" tabindex="-1" aria-controls="ledger-panel-campaigns">Campaigns</button></div>`;
-  const panel = (id, items, hidden) =>
-    `<div role="tabpanel" id="ledger-panel-${id}" aria-labelledby="ledger-tab-${id}"${hidden ? " hidden" : ""}>${items.length ? list(items, FIRST_ROWS) : empty()}</div>`;
-  return section("sources", heading("Sources", tabs), panel("referrers", refs, false) + panel("campaigns", camps, true));
+  const label = (fallback) => (r) => `<span>${r.key === "(none)" ? fallback : escape(r.key)}</span>`;
+  const tabs = [
+    ["referrers", "Referrers", stats.referrers, (r) => referrerLabel(r.key)],
+    ["utm-sources", "Source", stats.utmSources, label("No source")],
+    ["utm-mediums", "Medium", stats.utmMediums, label("No medium")],
+    ["utm-campaigns", "Campaign", stats.utmCampaigns, label("No campaign")],
+    ["refs", "Ref", stats.refs, label("No ref")],
+  ];
+  const head = `<div class="ledger-tabs" data-tabs role="tablist" aria-label="Sources">${tabs
+    .map(([id, title], n) => ledgerTab(id, title, n === 0))
+    .join("")}</div>`;
+  const panels = tabs
+    .map(([id, , rows, labelOf], n) => `<div role="tabpanel" id="ledger-panel-${id}" aria-labelledby="ledger-tab-${id}"${n === 0 ? "" : " hidden"}>${plain(rows, FIRST_ROWS, labelOf)}</div>`)
+    .join("");
+  return section("sources", heading("Sources", head), panels);
 }
 
 const RATE = new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 0 });
