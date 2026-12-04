@@ -1,0 +1,101 @@
+import Blob "mo:core/Blob";
+import PureMap "mo:core/pure/Map";
+import PureSet "mo:core/pure/Set";
+import DailyReset "../src/DailyReset";
+import Live "../src/Live";
+import RateLimit "../src/RateLimit";
+import Store "../src/Store";
+import Types "../src/Types";
+
+let dayNs : Int = 86_400_000_000_000;
+let minNs : Int = 60_000_000_000;
+let t100 : Int = 100 * dayNs;
+let late : Int = 101 * dayNs - minNs; // 23:59 of day 100
+
+func hit(path : Text) : Types.Hit = {
+  name = Types.pageview; path; referrer = "(none)"; utmSource = "(none)"; device = "desktop";
+  browser = "firefox"; os = "linux"; language = "en"; timeZone = "UTC";
+};
+func total(s : Store.State, d : Nat) : Types.Count {
+  let r = Store.days(s, "a", d, d);
+  assert r.size() == 1;
+  r[0].1.total;
+};
+func same(x : Types.Count, y : Types.Count) : Bool =
+  x.views == y.views and x.sessions == y.sessions and x.visitors == y.visitors and x.bounces == y.bounces;
+
+func build(salt : ?{ day : Nat; bytes : Blob }) : DailyReset.State {
+  var d = Store.record(Store.empty(), "a", "v1", t100 + 10 * minNs, hit("/"));
+  d := Store.record(d, "a", "v2", t100 + 11 * minNs, hit("/x"));
+  d := Store.record(d, "a", "v2", t100 + 12 * minNs, hit("/y"));
+  let l = Live.record(Live.empty(), "a", "v1", t100 + 10 * minNs);
+  let m = RateLimit.minuteOf(late);
+  {
+    days = d; live = l; salt;
+    visitorWindow = RateLimit.increment(RateLimit.roll(RateLimit.empty(), m), "h");
+    siteWindow = RateLimit.increment(RateLimit.roll(RateLimit.empty(), m), "s");
+  };
+};
+let salt100 = ?{ day = 100; bytes = "\01\02" : Blob };
+let st = build(salt100);
+assert PureMap.size(st.days.last) > 0 and PureSet.size(st.days.seen) > 0 and PureSet.size(st.days.bouncing) > 0;
+
+// 1. run at 00:00 of day 101 clears everything of day 100
+let r = DailyReset.run(st, 101 * dayNs);
+assert r.days.day == 101;
+assert PureMap.size(r.days.last) == 0 and PureSet.size(r.days.seen) == 0 and PureSet.size(r.days.bouncing) == 0;
+assert same(total(r.days, 100), total(st.days, 100));
+assert total(r.days, 100).views == 3;
+assert r.live.day == 101;
+assert Live.count(r.live, "a", 101 * dayNs) == 0;
+assert Live.lastSeen(r.live, "a", "v1") == null;
+assert r.salt == null;
+assert PureMap.size(r.visitorWindow.counts) == 0 and PureMap.size(r.siteWindow.counts) == 0;
+assert RateLimit.count(r.visitorWindow, "h") == 0 and RateLimit.count(r.siteWindow, "s") == 0;
+assert r.visitorWindow.minute == RateLimit.minuteOf(101 * dayNs);
+assert r.siteWindow.minute == RateLimit.minuteOf(101 * dayNs);
+
+// 2. run on the same day keeps the state
+let k = DailyReset.run(st, late);
+assert k.days.day == 100 and k.live.day == 100;
+assert PureMap.size(k.days.last) == PureMap.size(st.days.last);
+assert PureSet.size(k.days.seen) == PureSet.size(st.days.seen);
+assert PureSet.size(k.days.bouncing) == PureSet.size(st.days.bouncing);
+assert Live.lastSeen(k.live, "a", "v1") == ?(t100 + 10 * minNs);
+assert k.salt == salt100;
+assert RateLimit.count(k.visitorWindow, "h") == 1 and RateLimit.count(k.siteWindow, "s") == 1;
+
+// 3. salt of day 101 is kept on day 101; null stays null
+let s101 = ?{ day = 101; bytes = "\03" : Blob };
+assert DailyReset.run(build(s101), 101 * dayNs).salt == s101;
+assert DailyReset.run(build(null), 101 * dayNs).salt == null;
+
+// 4. idempotent
+let r2 = DailyReset.run(r, 101 * dayNs);
+assert r2.days.day == r.days.day and r2.live.day == r.live.day and r2.salt == r.salt;
+assert PureMap.size(r2.days.last) == 0 and PureSet.size(r2.days.seen) == 0 and PureSet.size(r2.days.bouncing) == 0;
+assert r2.visitorWindow.minute == r.visitorWindow.minute and r2.siteWindow.minute == r.siteWindow.minute;
+assert PureMap.size(r2.visitorWindow.counts) == 0 and PureMap.size(r2.siteWindow.counts) == 0;
+assert same(total(r2.days, 100), total(r.days, 100));
+
+// 5. same result as the beacon path
+let t101 : Int = 101 * dayNs + 5 * minNs;
+let viaBeacon = Store.record(st.days, "a", "v1", t101, hit("/"));
+let viaReset = Store.record(r.days, "a", "v1", t101, hit("/"));
+assert same(total(viaBeacon, 101), total(viaReset, 101));
+assert total(viaReset, 101).views == 1 and total(viaReset, 101).sessions == 1;
+
+// 6. retention pruning
+let old = Store.record(Store.empty(), "a", "v", 10 * dayNs, hit("/"));
+assert Store.days(old, "a", 10, 10).size() == 1;
+let today = 10 + Store.retentionDays;
+let keep = DailyReset.run({ st with days = old }, (today - 1 : Nat) * dayNs);
+assert Store.days(keep.days, "a", 10, 10).size() == 1;
+let pr = DailyReset.run({ st with days = old }, today * dayNs);
+assert Store.days(pr.days, "a", 10, 10).size() == 0;
+
+// 7. nsUntilNextDay
+assert DailyReset.nsUntilNextDay(100 * dayNs) == 86_400_000_000_000;
+assert DailyReset.nsUntilNextDay(100 * dayNs + 1) == 86_400_000_000_000 - 1;
+assert DailyReset.nsUntilNextDay(101 * dayNs - 1) == 1;
+assert DailyReset.nsUntilNextDay(-5) == 86_400_000_000_000;
