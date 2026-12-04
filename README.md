@@ -82,6 +82,33 @@ On newer engines the engine operator holds the app record, so after the deploy y
 
 The beacon is `POST /e?site=<id>`. The `Origin` header must be one of the origins of that site, otherwise the canister answers 403. The visitor hash is the SHA-256 of `X-Real-IP`, `User-Agent`, the site ID and a random salt that changes each UTC day. Only the current day's salt is kept, and the IP is never stored in analytics state. The rate limit of a visitor uses the visitor hash (IP, User-Agent, site and the daily salt), so people behind one shared IP (an office, a VPN, a carrier NAT) with different browsers each get their own limit, and a limit on one site does not affect another site. A client that changes its User-Agent gets a new visitor limit, and the per-site limit of 3000 per minute still caps every site. A visitor may send 30 beacons per minute and a site 3000 per minute, otherwise the canister answers 429. A beacon without `X-Real-IP`, or with an empty one, gets 400.
 
+## Limits and abuse
+
+The canister stops these beacons:
+
+- A site ID that does not exist, or an `Origin` that is not allowed for the site: 403.
+- No `X-Real-IP`, or an empty one: 400.
+- A body that does not parse, or is over 2048 bytes: 400.
+- More than 30 beacons per minute from one IP (only when the IP is real): 429.
+- More than 3000 beacons per minute for one site: 429.
+
+It stores no IPs and no single hits, so forged beacons cannot leak data of real visitors.
+
+The canister cannot stop these:
+
+- `Origin` is only checked against the allowed list. A script outside a browser can set any `Origin`.
+- `http_request_update` is a public method. Anyone can call it directly, without the gateway, with any headers, including `X-Real-IP`.
+- Through the gateway, the source of `ic-gateway` replaces a client-sent `X-Real-IP` with the IP it sees, unless the sender is a trusted network. This is read from source only. It is not confirmed on the live gateway, so do not rely on it.
+
+So one script with random `X-Real-IP` values can use the whole 3000-per-minute budget of a site. Real visitors of that site then get 429, and their page views are not counted for that minute. Forged beacons also count as page views and visitors, and can fill the daily caps: 100000 visitors per site per day, 1000 keys per list per day (more count as "(other)"), and 20000 live visitors per site.
+
+What you can do:
+
+- Treat the counts as only as good as the beacons. A spike of new visitors from one site can be forged.
+- An owner can delete the stored data of a site with `delete_site_data(site)`. It deletes every stored day of the site.
+
+There is no filter for forged beacons yet.
+
 ## What the canister stores
 
 The canister stores daily aggregates per site. It never stores single hits, IPs or visitor hashes of past days. A timer at 00:00 UTC drops the salt, the visitor hashes and the session state of the day before, even when no beacon arrives, and it runs again after each upgrade.

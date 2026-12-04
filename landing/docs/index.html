@@ -123,6 +123,36 @@ icp deploy -e ic</code></pre><button type="button" class="button copy__button" d
 </div>
 </div>
 </section>
+
+<section aria-labelledby="limits-title">
+<h2 class="page__heading" id="limits-title">Limits and abuse</h2>
+<div class="card">
+<div class="card__body">
+<p>The canister stops these beacons:</p>
+<ul>
+<li>A site ID that does not exist, or an <code>Origin</code> that is not allowed for the site: 403.</li>
+<li>No <code>X-Real-IP</code>, or an empty one: 400.</li>
+<li>A body that does not parse, or is over 2048 bytes: 400.</li>
+<li>More than 30 beacons per minute from one IP (only when the IP is real): 429.</li>
+<li>More than 3000 beacons per minute for one site: 429.</li>
+</ul>
+<p>It stores no IPs and no single hits, so forged beacons cannot leak data of real visitors.</p>
+<p>The canister cannot stop these:</p>
+<ul>
+<li><code>Origin</code> is only checked against the allowed list. A script outside a browser can set any <code>Origin</code>.</li>
+<li><code>http_request_update</code> is a public method. Anyone can call it directly, without the gateway, with any headers, including <code>X-Real-IP</code>.</li>
+<li>Through the gateway, the source of <code>ic-gateway</code> replaces a client-sent <code>X-Real-IP</code> with the IP it sees, unless the sender is a trusted network. This is read from source only. It is not confirmed on the live gateway, so do not rely on it.</li>
+</ul>
+<p>So one script with random <code>X-Real-IP</code> values can use the whole 3000-per-minute budget of a site. Real visitors of that site then get 429, and their page views are not counted for that minute. Forged beacons also count as page views and visitors, and can fill the daily caps: 100000 visitors per site per day, 1000 keys per list per day (more count as "(other)"), and 20000 live visitors per site.</p>
+<p>What you can do:</p>
+<ul>
+<li>Treat the counts as only as good as the beacons. A spike of new visitors from one site can be forged.</li>
+<li>An owner can delete the stored data of a site with <code>delete_site_data(site)</code>. It deletes every stored day of the site.</li>
+</ul>
+<p>There is no filter for forged beacons yet.</p>
+</div>
+</div>
+</section>
 </main>
 <!-- shell:footer -->
 </body>
