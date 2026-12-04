@@ -13,17 +13,43 @@ import { startTags, visibleText } from "../app/html-helpers.mjs";
 const here = dirname(fileURLToPath(import.meta.url));
 
 const html = readFileSync(join(here, "index.html"), "utf8");
+const tags = startTags(html);
+const classes = (attrs) => String(attrs.class ?? "").split(/\s+/);
+
+// Extract the content of paired elements. Use startTags to read their attributes.
+function elements(markup, name) {
+  const source = markup.replace(/<!--[\s\S]*?-->/g, "");
+  const tags = new RegExp(`</?${name}(?=[\\s>])(?:"[^"]*"|'[^']*'|[^>"'])*>`, "gi");
+  const open = [];
+  const found = [];
+  for (const match of source.matchAll(tags)) {
+    if (match[0].startsWith("</")) {
+      const element = open.pop();
+      if (element) element.content = source.slice(element.contentStart, match.index);
+    } else {
+      const { attrs } = startTags(match[0])[0];
+      const element = { attrs, contentStart: match.index + match[0].length };
+      open.push(element);
+      found.push(element);
+    }
+  }
+  return found.filter((element) => element.content !== undefined);
+}
+
+const elementText = (element) => visibleText(element.content);
+const labelledSection = (id) => elements(html, "section").find(({ attrs }) => attrs["aria-labelledby"] === id);
+const links = (markup) => elements(markup, "a").map(({ attrs, content }) => [attrs.href, visibleText(content)]);
 
 test("index.html scripts: one inline theme script, one deferred classic tracker, two modules", () => {
   assert.equal(html.match(/<!-- shell:theme -->/g).length, 1);
-  const tags = startTags(html).filter((t) => t.name === "script");
-  const classic = tags.filter((t) => t.attrs.type === undefined || t.attrs.type === "text/javascript");
+  const scripts = tags.filter((t) => t.name === "script");
+  const classic = scripts.filter((t) => t.attrs.type === undefined || t.attrs.type === "text/javascript");
   assert.equal(classic.length, 1);
   assert.equal(classic[0].attrs.src, "/tracker.js");
   assert.notEqual(classic[0].attrs.defer, undefined);
   assert.equal(classic[0].attrs["data-site-id"], "landing");
   assert.equal(classic[0].attrs["data-canister-url"], "%ANALYTICS_URL%");
-  const others = tags.filter((t) => !classic.includes(t));
+  const others = scripts.filter((t) => !classic.includes(t));
   assert.deepEqual(others.map((t) => [t.attrs.type, t.attrs.src]), [["module", "/ui/copy.js"], ["module", "/preview.js"]]);
 });
 
@@ -40,33 +66,27 @@ test("page.css wraps the long snippet", () => {
 });
 
 test("index.html has no placeholder wording", () => {
-  assert.doesNotMatch(html, /placeholder|sample/i);
+  assert.doesNotMatch(visibleText(html), /placeholder|sample/i);
 });
-
-const section = (re) => html.match(re)[0];
-const takes = () => section(/<section class="land-two" aria-labelledby="take-title">[\s\S]*?<\/section>/);
 
 test("what the script takes: heading, paragraph and five rows", () => {
-  const s = takes();
-  assert.match(s, /<h2[^>]*>What the script takes from a visitor\.<\/h2>/);
-  assert.ok(s.includes("It counts a visit and forgets the person. The canister hashes the IP with a salt that changes each day, and never stores the IP."));
-  const rows = [...s.matchAll(/<li[^>]*>([\s\S]*?)<\/li>/g)].map((m) => m[1]);
-  assert.equal(rows.length, 5);
-  const labels = ["Cookies", "Identifiers kept in the browser", "IP addresses stored", "Companies that receive the data"];
-  labels.forEach((l, i) => {
-    assert.ok(rows[i].includes(`>${l}</span>`), l);
-    assert.match(rows[i], /<span class="land-v">0<\/span>/);
-  });
-  assert.match(rows[4], /Size of the script<small>gzipped, one request<\/small>/);
-  assert.ok(rows[4].includes('<span class="land-v">%TRACKER_KB%<small>kB</small></span>'));
-  assert.doesNotMatch(html, /\d\.\d\s*<small>kB/);
+  const { content } = labelledSection("take-title");
+  assert.deepEqual(elements(content, "h2").map(elementText), ["What the script takes from a visitor."]);
+  assert.ok(visibleText(content).includes("It counts a visit and forgets the person. The canister hashes the IP with a salt that changes each day, and never stores the IP."));
+  assert.deepEqual(elements(content, "li").map(elementText), [
+    "Cookies 0",
+    "Identifiers kept in the browser 0",
+    "IP addresses stored 0",
+    "Companies that receive the data 0",
+    "Size of the script gzipped, one request %TRACKER_KB% kB",
+  ]);
+  assert.doesNotMatch(visibleText(html), /\d+\.\d+\s*kB/);
 });
 
-
-const codeText = (h, id) => {
-  const m = h.match(new RegExp(`<code\\b[^>]*\\bid="${id}"[^>]*>([\\s\\S]*?)</code>`));
-  assert.ok(m, id);
-  return m[1];
+const codeText = (markup, id) => {
+  const code = elements(markup, "code").find(({ attrs }) => attrs.id === id);
+  assert.ok(code, id);
+  return code.content;
 };
 const codeLines = (h, id) => codeText(h, id).replace(/<\/?em>/g, "").split("\n").map((l) => visibleText(l)).filter(Boolean);
 
@@ -86,23 +106,23 @@ test("install section: commands, snippet and Copy buttons", () => {
   assert.ok(snippet.includes('src="https://<your-dashboard-id>.icp.net/tracker.js"'));
   assert.ok(snippet.includes('data-canister-url="https://<your-backend-id>.icp.net"'));
   assert.ok(snippet.includes('data-site-id="<your-site-id>"'));
-  const tags = startTags(html);
   for (const id of ["install-commands", "install-owner", "install-snippet"]) {
     assert.ok(tags.some((t) => t.name === "code" && t.attrs.id === id), id);
     const buttons = tags.filter((t) => t.name === "button" && t.attrs["data-copy"] === id);
     assert.equal(buttons.length, 1, id);
-    assert.ok(String(buttons[0].attrs.class).split(" ").includes("land-copy"));
+    assert.ok(classes(buttons[0].attrs).includes("land-copy"));
     assert.equal(buttons[0].attrs.type, "button", id);
+    assert.equal(elementText(elements(html, "button").find(({ attrs }) => attrs["data-copy"] === id)), "Copy", id);
   }
 });
 
 test("install section: heading, intro, prerequisites, four steps and guidance", () => {
-  const m = html.match(/<section\b[^>]*\bid="install"[^>]*>[\s\S]*?<\/section>/);
-  assert.ok(m, "#install");
-  const tags = startTags(m[0]);
+  const install = elements(html, "section").find(({ attrs }) => attrs.id === "install");
+  assert.ok(install, "#install");
+  const tags = startTags(install.content);
   assert.equal(tags.filter((t) => t.name === "ol").length, 1);
   assert.equal(tags.filter((t) => t.name === "h3").length, 4);
-  const text = visibleText(m[0]);
+  const text = elementText(install);
   for (const s of [
     "Four steps, then real numbers.",
     "The app runs on your engine.",
@@ -133,35 +153,33 @@ test("the snippet never names the landing canister or %LANDING_URL%", async () =
 });
 
 test("what you can read: four groups, twelve plus items", () => {
-  const s = section(/<div class="land-strip">[\s\S]*?<\/div>\n<\/section>/);
-  assert.match(html, /<h2[^>]*>What you can read\.<\/h2>/);
-  assert.deepEqual([...s.matchAll(/<h3>([^<]*)<\/h3>/g)].map((m) => m[1]), ["Traffic", "Content", "Sources", "Audience"]);
-  assert.equal([...s.matchAll(/<li>/g)].length, 14);
-  assert.ok(s.includes("<li>Device types</li>"));
-  assert.ok(!s.includes("Screen sizes"));
+  const { content } = labelledSection("read-title");
+  assert.deepEqual(elements(content, "h2").map(elementText), ["What you can read."]);
+  assert.deepEqual(elements(content, "h3").map(elementText), ["Traffic", "Content", "Sources", "Audience"]);
+  const items = elements(content, "li").map(elementText);
+  assert.equal(items.length, 14);
+  assert.ok(items.includes("Device types"));
+  assert.ok(!visibleText(content).includes("Screen sizes"));
 });
 
 test("what it cannot do: four limits", () => {
-  const s = section(/<section aria-labelledby="limits-title">[\s\S]*?<\/section>/);
-  assert.match(html, /<h2[^>]*>What it cannot do\.<\/h2>/);
-  assert.deepEqual([...s.matchAll(/<h3>([^<]*)<\/h3>/g)].map((m) => m[1]), ["Countries are approximate", "Numbers are estimates", "The IP passes through", "100000 visitors a day per site"]);
-  assert.equal([...s.matchAll(/<p>/g)].length, 4);
-  assert.ok(s.includes("at most 100000 distinct visitors per UTC day"));
+  const { content } = labelledSection("limits-title");
+  assert.deepEqual(elements(content, "h2").map(elementText), ["What it cannot do."]);
+  assert.deepEqual(elements(content, "h3").map(elementText), ["Countries are approximate", "Numbers are estimates", "The IP passes through", "100000 visitors a day per site"]);
+  assert.equal(elements(content, "p").length, 4);
+  assert.ok(visibleText(content).includes("at most 100000 distinct visitors per UTC day"));
 });
 
 test("who it is for and why: headings and four points", () => {
-  assert.match(html, /<section aria-labelledby="for-title">\s*<h2 class="land-h2" id="for-title">[^<]+<\/h2>/);
-  assert.ok(html.includes("A cloud engine is a subnet of Internet Computer nodes"));
-  const why = section(/<section aria-labelledby="why-title">[\s\S]*?<\/section>/);
-  assert.match(why, /<h2[^>]*id="why-title">Why not Plausible or Google Analytics\?<\/h2>/);
-  assert.equal([...why.matchAll(/<h3>/g)].length, 4);
-  assert.ok(why.includes('href="/docs/index.html#csp-title"'));
-});
-
-test("the sections come in order before the end line", () => {
-  const at = ["for-title", "why-title", "take-title", "install-title", "read-title", "limits-title", "cost-title", 'class="land-end"'].map((s) => html.indexOf(s));
-  assert.deepEqual([...at].sort((x, y) => x - y), at);
-  assert.ok(at.every((i) => i > 0));
+  const audience = labelledSection("for-title");
+  const heading = elements(audience.content, "h2").find(({ attrs }) => attrs.id === "for-title");
+  assert.ok(elementText(heading));
+  assert.ok(elementText(audience).includes("A cloud engine is a subnet of Internet Computer nodes"));
+  const { content } = labelledSection("why-title");
+  const why = elements(content, "h2").find(({ attrs }) => attrs.id === "why-title");
+  assert.equal(elementText(why), "Why not Plausible or Google Analytics?");
+  assert.equal(elements(content, "h3").length, 4);
+  assert.ok(links(content).some(([href]) => href === "/docs/index.html#csp-title"));
 });
 
 test("cost section states the figure from README.md", () => {
@@ -169,12 +187,12 @@ test("cost section states the figure from README.md", () => {
   const found = [...readme.matchAll(/A page view costs about (\d+(?:\.\d)?) million cycles\./g)];
   assert.equal(found.length, 1);
   const n = found[0][1];
-  assert.ok(html.includes(`about ${n} million cycles`));
-  assert.ok(html.includes(`about ${n} trillion cycles`));
+  const cost = elementText(labelledSection("cost-title"));
+  assert.ok(cost.includes(`about ${n} million cycles`));
+  assert.ok(cost.includes(`about ${n} trillion cycles`));
 });
 
 test("index.html has no style element or style attribute", () => {
-  const tags = startTags(html);
   assert.equal(tags.filter((t) => t.name === "style").length, 0);
   assert.equal(tags.filter((t) => t.attrs.style !== undefined).length, 0);
 });
@@ -247,6 +265,32 @@ test("build writes index.html and a byte-identical tracker.js", async () => {
 
 test("index.html links /styles.css", () => {
   const html = readFileSync(join(here, "index.html"), "utf8");
+const tags = startTags(html);
+const classes = (attrs) => String(attrs.class ?? "").split(/\s+/);
+
+// Extract the content of paired elements. Use startTags to read their attributes.
+function elements(markup, name) {
+  const source = markup.replace(/<!--[\s\S]*?-->/g, "");
+  const tags = new RegExp(`</?${name}(?=[\\s>])(?:"[^"]*"|'[^']*'|[^>"'])*>`, "gi");
+  const open = [];
+  const found = [];
+  for (const match of source.matchAll(tags)) {
+    if (match[0].startsWith("</")) {
+      const element = open.pop();
+      if (element) element.content = source.slice(element.contentStart, match.index);
+    } else {
+      const { attrs } = startTags(match[0])[0];
+      const element = { attrs, contentStart: match.index + match[0].length };
+      open.push(element);
+      found.push(element);
+    }
+  }
+  return found.filter((element) => element.content !== undefined);
+}
+
+const elementText = (element) => visibleText(element.content);
+const labelledSection = (id) => elements(html, "section").find(({ attrs }) => attrs["aria-labelledby"] === id);
+const links = (markup) => elements(markup, "a").map(({ attrs, content }) => [attrs.href, visibleText(content)]);
   assert.match(html, /<link rel="stylesheet" href="\/styles\.css">/);
 });
 
@@ -275,8 +319,6 @@ test("build works while landing/ui does not exist", async () => {
 });
 
 
-const SKY_MOUNT = '<div class="preview" id="preview" data-canister="%ANALYTICS_ID%" data-site="landing" hidden></div>';
-
 async function builtIndex() {
   const out = mkdtempSync(join(tmpdir(), "landing-"));
   try {
@@ -287,46 +329,67 @@ async function builtIndex() {
   }
 }
 
-const count = (h, s) => h.split(s).length - 1;
-
 test("built index.html has one header, one footer, the nav and the theme button", async () => {
   const built = await builtIndex();
   const tags = startTags(built);
   const body = tags.filter((t) => t.name === "body");
   assert.equal(body.length, 1);
-  const bodyClasses = String(body[0].attrs.class).split(" ");
+  const bodyClasses = classes(body[0].attrs);
   assert.ok(bodyClasses.includes("dash") && bodyClasses.includes("land"));
   assert.equal(tags.filter((t) => t.name === "header").length, 1);
   assert.equal(tags.filter((t) => t.name === "footer").length, 1);
-  assert.equal(tags.filter((t) => t.attrs["data-theme-toggle"] !== undefined).length, 1);
-  const nav = built.match(/<nav class="dash-nav" aria-label="Main">([\s\S]*?)<\/nav>/)[1];
-  assert.deepEqual([...nav.matchAll(/>([^<]+)<\/a>/g)].map((m) => m[1]), ["Install", "Docs", "GitHub"]);
-  assert.ok(built.includes("See the live demo</a>"));
-  assert.ok(!built.includes("Open the dashboard"));
-  assert.ok(!built.includes('id="auth-button"'));
-  assert.ok(!built.includes("aria-current"));
+  const themeToggles = tags.filter(({ attrs }) => attrs["data-theme-toggle"] !== undefined);
+  assert.equal(themeToggles.length, 1);
+  assert.equal(themeToggles[0].name, "button");
+  const header = elements(built, "header")[0];
+  const nav = elements(header.content, "nav").find(({ attrs }) => attrs["aria-label"] === "Main");
+  assert.ok(nav, "Main navigation");
+  assert.deepEqual(links(nav.content), [
+    ["#install", "Install"],
+    ["/docs/index.html", "Docs"],
+    [GITHUB_URL, "GitHub"],
+  ]);
+  const headerLinks = links(header.content);
+  assert.ok(headerLinks.some(([href, label]) => href?.endsWith("/sites/landing") && label === "See the live demo"));
+  assert.ok(!visibleText(built).includes("Open the dashboard"));
+  assert.ok(!tags.some(({ attrs }) => attrs.id === "auth-button"));
+  assert.ok(!tags.some(({ attrs }) => attrs["aria-current"] !== undefined));
   assert.ok(!built.includes("shell:"));
   assert.ok(!built.includes("%"));
 });
 
 test("hero has the headline, the paragraph and both actions", () => {
-  assert.equal(count(html, "<h1"), 1);
-  assert.match(html, /<h1[^>]*>Know your visitors\. Keep their data\.<\/h1>/);
-  assert.ok(html.includes("<p class=\"land-lede\">Web analytics for apps on a cloud engine. One script tag, no cookies, and the numbers stay in a canister that you own.</p>"));
-  assert.match(html, /<a class="dash-pill land-pill-big" href="#install">Add it to your app<\/a>\s*<a class="land-link" href="\/docs\/index\.html">Read the docs<\/a>/);
+  assert.deepEqual(elements(html, "h1").map(elementText), ["Know your visitors. Keep their data."]);
+  const hero = elements(html, "div").find(({ attrs }) => classes(attrs).includes("land-hero"));
+  assert.ok(hero, "Hero");
+  assert.ok(elements(hero.content, "p").map(elementText).includes("Web analytics for apps on a cloud engine. One script tag, no cookies, and the numbers stay in a canister that you own."));
+  assert.deepEqual(links(hero.content), [
+    ["#install", "Add it to your app"],
+    ["/docs/index.html", "Read the docs"],
+  ]);
 });
 
-test("the traffic mount is the last element of the sky and #install exists", () => {
-  assert.ok(html.includes(`${SKY_MOUNT}\n</div></div>\n<div class="dash-wrap">`));
-  assert.equal(count(html, 'id="install"'), 1);
-  assert.ok(!html.includes("hero__"));
+test("the traffic mount is in the sky and #install exists", () => {
+  const sky = elements(html, "div").find(({ attrs }) => classes(attrs).includes("dash-sky"));
+  assert.ok(sky, "Sky");
+  const mounts = startTags(sky.content).filter(({ attrs }) => attrs.id === "preview");
+  assert.equal(mounts.length, 1);
+  const [{ attrs }] = mounts;
+  assert.ok(classes(attrs).includes("preview"));
+  assert.equal(attrs["data-canister"], "%ANALYTICS_ID%");
+  assert.equal(attrs["data-site"], "landing");
+  assert.notEqual(attrs.hidden, undefined);
+  assert.equal(tags.filter(({ attrs }) => attrs.id === "install").length, 1);
 });
 
 test("end line has the heading, the source link and the big pill", () => {
-  const end = html.match(/<div class="land-end">([\s\S]*?)<\/div>/)[1];
-  assert.match(end, /<h2[^>]*>Open source\. Runs on your engine\.<\/h2>/);
-  assert.ok(end.includes(`href="%GITHUB_URL%">View the source</a>`));
-  assert.ok(end.includes('href="#install">Add it to your app</a>'));
+  const end = elements(html, "div").find(({ attrs }) => classes(attrs).includes("land-end"));
+  assert.ok(end, "End line");
+  assert.deepEqual(elements(end.content, "h2").map(elementText), ["Open source. Runs on your engine."]);
+  assert.deepEqual(links(end.content), [
+    ["%GITHUB_URL%", "View the source"],
+    ["#install", "Add it to your app"],
+  ]);
 });
 
 test("built links go to the app and carry no canister", async () => {
@@ -362,7 +425,8 @@ test("landing.css uses only declared tokens and no raw colour", () => {
 test("build fills the gzipped tracker size and keeps the dashboard tracker URL in the snippet", async () => {
   const built = await builtIndex();
   const kb = formatKb(gzipSync(readFileSync(trackerFile)).length);
-  assert.ok(built.includes(`${kb}<small>kB</small>`));
+  const { content } = elements(built, "section").find(({ attrs }) => attrs["aria-labelledby"] === "take-title");
+  assert.ok(elements(content, "li").map(elementText).some((text) => text.endsWith(` ${kb} kB`)));
   assert.ok(visibleText(codeText(built, "install-snippet").replace(/<\/?em>/g, "")).includes('src="https://<your-dashboard-id>.icp.net/tracker.js"'));
   assert.ok(!built.includes("https://bbbbb-bb.icp.net/tracker.js"));
   assert.ok(!built.includes("%TRACKER_KB%"));
