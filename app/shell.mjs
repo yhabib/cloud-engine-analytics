@@ -1,4 +1,4 @@
-export const GITHUB_URL = "https://github.com/dfinity/cloud-engine-analytics";
+export const GITHUB_URL = "https://github.com/yhabib/cloud-engine-analytics";
 
 const PAGES = ["landing", "docs", "dashboard", "settings"];
 

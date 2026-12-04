@@ -75,7 +75,7 @@ test("install section: heading, three steps, commands, snippet and Copy buttons"
   ]);
   const cmds = plain(s.match(/<code id="install-commands">([\s\S]*?)<\/code>/)[1]);
   for (const line of [
-    "git clone https://github.com/dfinity/cloud-engine-analytics",
+    "git clone %GITHUB_URL%",
     "cd cloud-engine-analytics",
     "icp identity link web <name> --app <engine-console-host>",
     "icp identity default <name>",
@@ -267,7 +267,7 @@ test("the traffic mount is the last element of the sky and #install exists", () 
 test("end line has the heading, the source link and the big pill", () => {
   const end = html.match(/<div class="land-end">([\s\S]*?)<\/div>/)[1];
   assert.match(end, /<h2[^>]*>Open source\. Runs on your engine\.<\/h2>/);
-  assert.ok(end.includes(`href="${GITHUB_URL}">View the source</a>`));
+  assert.ok(end.includes(`href="%GITHUB_URL%">View the source</a>`));
   assert.ok(end.includes('href="#install">Add it to your app</a>'));
 });
 
@@ -281,6 +281,8 @@ test("built links go to the app and carry no canister", async () => {
     assert.ok(built.includes('href="/index.html"'));
     assert.equal(count(built, 'href="/docs/index.html"'), 3);
     assert.equal(count(built, `href="${GITHUB_URL}"`), 3);
+    const builtCmds = built.match(/<code id="install-commands">([\s\S]*?)<\/code>/)[1];
+    assert.ok(builtCmds.includes(`git clone ${GITHUB_URL}`));
     assert.equal(count(built, 'href="#install"'), 3);
   } finally {
     rmSync(out, { recursive: true, force: true });

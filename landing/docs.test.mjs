@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "./build.mjs";
+import { GITHUB_URL } from "../app/shell.mjs";
 
 const file = join(dirname(fileURLToPath(import.meta.url)), "docs", "index.html");
 
@@ -85,7 +86,7 @@ test("the install section has the steps, commands and copy buttons", () => {
   const h3 = [...sec.matchAll(/<h3>([^<]*)</g)].map((m) => m[1]);
   assert.deepEqual(h3, ["Install the app on your engine", "Add your site", "Add the script tag", "Upgrade"]);
   for (const t of [
-    "git clone https://github.com/dfinity/cloud-engine-analytics",
+    "git clone %GITHUB_URL%",
     "cd cloud-engine-analytics",
     "icp identity link web &lt;name&gt; --app &lt;engine-console-host&gt;",
     "icp identity default &lt;name&gt;",
@@ -107,4 +108,16 @@ test("the page has no %LANDING_URL% and uses the dashboard tracker URL", () => {
 test("the head loads /ui/copy.js as a module", () => {
   const head = html.slice(0, html.indexOf("</head>"));
   assert.match(head, /<script type="module" src="\/ui\/copy\.js"><\/script>/);
+});
+
+test("built docs page has the repository URL in the clone line", async () => {
+  const out = mkdtempSync(join(tmpdir(), "landing-docs-url-"));
+  try {
+    await build(out, {});
+    const built = readFileSync(join(out, "docs", "index.html"), "utf8");
+    assert.ok(built.includes(`git clone ${GITHUB_URL}`));
+    assert.ok(!built.includes("%GITHUB_URL%"));
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
 });
