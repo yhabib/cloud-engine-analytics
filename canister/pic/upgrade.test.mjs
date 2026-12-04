@@ -1,6 +1,7 @@
 // Upgrades from released versions of the canister to HEAD and checks that the data is kept.
 import { test } from 'node:test';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
 import {
@@ -13,6 +14,11 @@ import {
   beacon,
 } from './setup.mjs';
 import { baseVersions, baseWasm } from './base.mjs';
+
+// @dfinity/pic names the port file of its server after the parent pid, which all test files
+// run by `node --test` share, so two files starting a server at once read each other's port.
+// A private temp dir for this process keeps them apart.
+process.env.TMPDIR = mkdtempSync(join(tmpdir(), 'cea-upgrade-'));
 
 // Reduced IDLs: only the methods every base version has, with the older record types.
 function reducedIdl(withBounces) {
