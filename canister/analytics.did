@@ -4,11 +4,14 @@ type Stats =
    days: vec DayRow;
    devices: vec Row;
    events: vec EventRow;
+   exitPages: vec PageRow;
    from: nat;
    languages: vec Row;
    oses: vec Row;
+   pages: vec PageRow;
    paths: vec Row;
    referrers: vec Row;
+   rejected: nat;
    site: text;
    timeZones: vec Row;
    to: nat;
@@ -37,6 +40,14 @@ type Realtime =
  record {
    live: nat;
    minutes: vec MinuteRow;
+ };
+type PageRow = 
+ record {
+   bounces: nat;
+   exits: nat;
+   key: text;
+   sessions: nat;
+   views: nat;
  };
 type MinuteRow = 
  record {

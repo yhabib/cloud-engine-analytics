@@ -4,8 +4,14 @@ export function collectPageView(
   loc: { pathname: string },
   doc: { referrer: string },
 ): PageView {
-  return {
-    path: loc.pathname || "/",
-    referrer: doc.referrer || "",
-  };
+  let referrer = "";
+  if (doc.referrer) {
+    try {
+      const origin = new URL(doc.referrer).origin;
+      if (origin !== "null") referrer = origin;
+    } catch {
+      // Invalid referrers are sent as empty.
+    }
+  }
+  return { path: loc.pathname || "/", referrer };
 }
