@@ -27,6 +27,20 @@ test("card hrefs parse as site routes and carry given parameters only", () => {
   assert.ok(full.includes('href="/sites/a?canister=aaaaa-aa&amp;range=7d&amp;metric=views"'));
 });
 
+test("search field has a visible label and no aria-label", () => {
+  const html = renderSitesHeader({ query: "", sort: "visitors", owner: false });
+  assert.ok(html.includes('<label class="sites-head__label" for="site-search">Search sites</label>'));
+  assert.match(html, /<input[^>]*id="site-search"/);
+  assert.ok(!html.includes("aria-label"));
+});
+
+test("a single site hides label, search and sort but keeps the action", () => {
+  const owner = renderSitesHeader({ owner: true, canister: "aaaaa-aa", single: true });
+  assert.ok(!owner.includes("data-site-search") && !owner.includes("data-site-sort") && !owner.includes("sites-head__label"));
+  assert.ok(owner.includes("data-add-site"));
+  assert.ok(renderSitesHeader({ single: true }).includes('data-action="sign-in"'));
+});
+
 test("addSiteHref matches the contract fixture", () => {
   const rows = JSON.parse(read("../settings/fixtures/add-site-links.json"));
   for (const { canister, href } of rows) assert.equal(addSiteHref(canister ?? undefined), href);

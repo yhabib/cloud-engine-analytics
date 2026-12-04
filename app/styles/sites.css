@@ -6,6 +6,12 @@
   margin-block-end: var(--space-4);
 }
 
+.sites-head__label {
+  flex: 0 0 auto;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
 .sites-head__search {
   flex: 1 1 14rem;
   min-width: 0;

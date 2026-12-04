@@ -158,6 +158,15 @@ test("an overview error shows Retry and Retry starts again", async () => {
   assert.ok(t.last().html.includes("data-site-grid"));
 });
 
+test("/sites hides search for one site and shows it for two", async () => {
+  const one = setup({ signedIn: true, path: "/sites", sites: ["a"] });
+  await one.c.start();
+  assert.ok(one.renders.every((r) => !r.html.includes("data-site-search")));
+  const two = setup({ signedIn: true, path: "/sites", sites: ["a", "b"] });
+  await two.c.start();
+  assert.ok(two.last().html.includes("data-site-search"));
+});
+
 test("an unknown path shows a notice linking to /sites", async () => {
   const t = setup({ path: "/nope" });
   await t.c.start();

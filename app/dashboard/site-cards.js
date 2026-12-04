@@ -46,18 +46,17 @@ function renderChange(change) {
   );
 }
 
-export function renderSitesHeader({ query = "", sort = DEFAULT_SORT, owner = false, canister } = {}) {
+export function renderSitesHeader({ query = "", sort = DEFAULT_SORT, owner = false, canister, single = false } = {}) {
   const current = SORTS.find((s) => s.id === sort) || SORTS.find((s) => s.id === DEFAULT_SORT) || SORTS[0];
   const action = owner
     ? `<a class="button button--primary" data-add-site href="${escape(addSiteHref(canister))}">Add site</a>`
     : '<button type="button" class="button button--primary" data-action="sign-in">Sign in</button>';
-  return (
-    '<div class="sites-head" data-sites-head>' +
-    `<input type="search" class="input sites-head__search" data-site-search placeholder="Press / to search" aria-label="Search sites" value="${escape(query)}">` +
-    `<button type="button" class="button sites-head__sort" data-site-sort aria-haspopup="menu" aria-expanded="false"><span>${escape(current.label)}</span>${CHEVRON}</button>` +
-    action +
-    "</div>"
-  );
+  const tools = single
+    ? ""
+    : '<label class="sites-head__label" for="site-search">Search sites</label>' +
+      `<input type="search" id="site-search" class="input sites-head__search" data-site-search placeholder="Press / to search" value="${escape(query)}">` +
+      `<button type="button" class="button sites-head__sort" data-site-sort aria-haspopup="menu" aria-expanded="false"><span>${escape(current.label)}</span>${CHEVRON}</button>`;
+  return '<div class="sites-head" data-sites-head>' + tools + action + "</div>";
 }
 
 const SILENT_TITLE = "Page views in the 24 hours before, none in the last 24 hours. Check the tracking snippet.";
