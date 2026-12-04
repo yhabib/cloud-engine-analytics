@@ -157,10 +157,10 @@ export function renderGround(stats, { note } = {}) {
   const countriesSection = section("countries", heading("Countries", countryTabs()), countryPanels(rows, places));
   return (
     `<div class="ledger">` +
+    (note ? `<p class="ledger-note ledger-range-note">${escape(note)}</p>` : "") +
     `<div class="ledger-cols">${pages}${sources(s)}</div>` +
     `<div class="ledger-strip">${countriesSection}${devices(s)}</div>` +
     events(s.events) +
-    (note ? `<p class="ledger-note ledger-range-note">${escape(note)}</p>` : "") +
     `</div>`
   );
 }

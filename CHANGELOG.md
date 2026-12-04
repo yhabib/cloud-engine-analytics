@@ -1,0 +1,40 @@
+# Changelog
+
+Every release is a git tag vX.Y.Z. The versions follow the version field of tracker/package.json. The newest releases come first.
+
+## Unreleased
+
+- Nothing yet.
+
+## 0.1.0
+
+The first tagged release.
+
+### Analytics canister
+
+- Receives page view and custom event beacons with `POST /e?site=<id>`, checked against the allowed origins of the site, with rate limits per visitor and per site.
+- Stores daily aggregates per site for 13 months, by path, referrer, UTM source, device class, browser, OS, language and time zone, with bounces. It never stores single hits or IPs.
+- Keeps monthly rollups, and hourly totals of the last 8 days.
+- Keeps per-minute totals of the last 30 minutes and counts live visitors of the last 5 minutes.
+- Offers `stats`, `hourly`, `realtime`, `live` and `overview`, the last one returning the hourly totals of all readable sites in one call.
+- Manages sites, owners and public sites: `add_site`, `list_sites`, `remove_site`, `set_site_public`, `list_public_sites`, `add_owner`, `remove_owner`, `set_owners` and `delete_site_data`.
+
+### Dashboard app
+
+- `/sites` shows a grid of site cards with the visitors of the last 24 hours, a sparkline and the change, loaded with one `overview` call.
+- `/sites/<site-id>` shows one site with ranges (realtime, today, yesterday, 7d, 30d, mtd, 12m) and metrics (visitors, views, sessions, views per session, bounce rate).
+- `/settings` manages sites, allowed origins, public sites, stored data and owners.
+- Owners sign in with Internet Identity. Public sites open without signing in.
+
+### Tracker
+
+- The tracker script `tracker.js` sends a beacon on page load and on each route change, with no cookies and no storage, and offers `cea.track(name)` for custom events.
+- The npm package `cloud-engine-analytics` is built from `tracker/` (ES module with type declarations).
+
+### Landing page
+
+- The landing page presents the project and tracks itself with the site ID `landing`.
+
+### Releases
+
+- Releases attach the analytics and app WASM files with their SHA-256 hashes.

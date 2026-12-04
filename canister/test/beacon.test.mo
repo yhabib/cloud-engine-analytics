@@ -1,4 +1,3 @@
-import Array "mo:core/Array";
 import Blob "mo:core/Blob";
 import Nat "mo:core/Nat";
 import Beacon "../src/Beacon";
@@ -76,23 +75,40 @@ assert keysOf([("x-real-ip", "1.2.3.4")]) != null;
 assert keysOf([("X-REAL-IP", "1.2.3.4")]) != null;
 let k1 = get([("X-Real-IP", "1.2.3.4"), ("User-Agent", "a")]);
 let k2 = get([("X-Real-IP", "1.2.3.4"), ("User-Agent", "b")]);
-assert k1.limitKey == k2.limitKey;
+assert k1.limitKey != k2.limitKey;
 assert k1.visitorKey != k2.visitorKey;
 assert get([("X-Real-IP", "1.2.3.4")]).visitorKey.size() == 64;
+assert k1.limitKey == k1.visitorKey;
+let ka = Beacon.keys(ksalt, [("X-Real-IP", "1.2.3.4"), ("User-Agent", "a")], "shop");
+let kb = Beacon.keys(ksalt, [("X-Real-IP", "1.2.3.4"), ("User-Agent", "a")], "blog");
+let ka2 = Beacon.keys(ksalt, [("X-Real-IP", "1.2.3.4"), ("User-Agent", "a")], "shop");
+switch (ka, kb, ka2) {
+  case (?x, ?y, ?z) { assert x.limitKey != y.limitKey; assert x.limitKey == z.limitKey };
+  case _ { assert false };
+};
 
-// a client that changes its user agent on each call
-var cv = RateLimit.empty();
-var cs = RateLimit.empty();
-var seen : [Text] = [];
-func call(ip : Text, n : Nat) : Nat16 {
-  let k = get([("X-Real-IP", ip), ("User-Agent", "agent-" # Nat.toText(n))]);
-  for (x in seen.vals()) { if (ip == "1.1.1.1") assert x != k.visitorKey };
-  if (ip == "1.1.1.1") seen := Array.concat(seen, [k.visitorKey]);
-  let d = Beacon.limit(cv, cs, 7, k.limitKey, "shop", Beacon.visitorLimitPerMinute, Beacon.siteLimitPerMinute);
-  cv := d.visitorWindow;
-  cs := d.siteWindow;
+// per IP, User-Agent and site limit with the real limits
+let vMax = Beacon.visitorLimitPerMinute;
+let sMax = Beacon.siteLimitPerMinute;
+var rv = RateLimit.empty();
+var rs = RateLimit.empty();
+func hitKey(ip : Text, ua : Text, siteId : Text, siteMax : Nat) : Nat16 {
+  let ?k = Beacon.keys(ksalt, [("X-Real-IP", ip), ("User-Agent", ua)], siteId) else { assert false; return 0 };
+  let d = Beacon.limit(rv, rs, 7, k.limitKey, siteId, vMax, siteMax);
+  rv := d.visitorWindow;
+  rs := d.siteWindow;
   d.response.status_code;
 };
-for (n in Nat.range(0, Beacon.visitorLimitPerMinute)) { assert call("1.1.1.1", n) == 204 };
-assert call("1.1.1.1", Beacon.visitorLimitPerMinute) == 429;
-assert call("2.2.2.2", 0) == 204;
+// (a)
+for (_ in Nat.range(0, vMax)) { assert hitKey("1.1.1.1", "a", "shop", sMax) == noContent };
+assert hitKey("1.1.1.1", "a", "shop", sMax) == tooMany;
+// (b) another User-Agent
+assert hitKey("1.1.1.1", "b", "shop", sMax) == noContent;
+// (c) another site
+assert hitKey("1.1.1.1", "a", "blog", sMax) == noContent;
+
+// (d) many User-Agents from one IP are stopped by the site quota
+rv := RateLimit.empty();
+rs := RateLimit.empty();
+for (n in Nat.range(0, 3)) { assert hitKey("2.2.2.2", "agent-" # Nat.toText(n), "shop", 3) == noContent };
+assert hitKey("2.2.2.2", "agent-3", "shop", 3) == tooMany;
