@@ -72,6 +72,13 @@ assert get("r=ftp://foo.com").referrer == "(none)";
 assert get("r=foo.com").referrer == "(none)";
 assert get("r=https:///x").referrer == "(none)";
 assert get("r=").referrer == "(none)";
+assert get("r=https://" # rep("a", 150) # ".com/x").referrer == rep("a", 100);
+assert get("r=https://" # rep("a", 100)).referrer == rep("a", 100);
+assert get("r=https://" # rep("a", 101)).referrer == rep("a", 100);
+assert get("r=https://" # rep("é", 120)).referrer == rep("é", 100);
+assert get("r=https://news.ycombinator.com").referrer == "news.ycombinator.com";
+assert get("r=https://blog.example.org:8080").referrer == "blog.example.org";
+assert get("r=https://example.com").referrer == "(none)";
 
 // utm, language, time zone
 assert get("u=Newsletter").utmSource == "newsletter";
