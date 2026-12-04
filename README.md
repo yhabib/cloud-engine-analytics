@@ -224,7 +224,7 @@ The Countries panel shows a world map (default tab) and the list, and the Device
 Routes:
 
 - `/` goes to `/sites`.
-- `/sites` is a grid of site cards. A search field (press `/` to focus it) filters by site ID, and a menu sorts by Most visitors or Name. Owners get an Add site button that opens the add-site form of `/settings`. With two sites or more, an All sites card comes first. Each card shows the visitors of the last 24 hours, a sparkline and the change against the 24 hours before; the whole page loads with one `overview` call. A signed-out visitor sees the public sites and a Sign in button. With no site, an owner still sees the form to create the first one, and a signed-out visitor a note that there are none.
+- `/sites` is a grid of site cards. A search field (press `/` to focus it) filters by site ID, and a menu sorts by Most visitors or Name. Owners get an Add site button that opens the add-site form of `/settings`. With two sites or more, an All sites card comes first. Each card shows the visitors of the last 24 hours, a sparkline and the change against the 24 hours before; the whole page loads with one `overview` call. A signed-out visitor sees the public sites and a Sign in button. With no site, an owner still sees the form to create the first one, and a signed-out visitor a note that there are none. Owners see the backend cycle balance and memory below the grid (see [Cycles](#cycles)).
 - `/sites/<site-id>?range=<realtime|today|yesterday|7d|30d|mtd|12m>&metric=<visitors|views|sessions|views-per-session|bounce-rate>` shows one site. `range` defaults to `30d` and `metric` to `visitors`; a value that is not valid falls back to the default. Changing the site, range or metric updates the address too.
 - Any other path says the page does not exist and links to `/sites`.
 
@@ -315,6 +315,29 @@ icp canister call <engine-operator-id> setApp '(record { key = "cloud-engine-ana
 ```
 
 `setApp` replaces the whole record, so always pass every field and every canister. The field types here follow the console's app metadata; check them against the Candid of your engine operator, which is not in this repo.
+
+## Cycles
+
+Every canister pays for its work and storage in cycles. The backend (`analytics`) pays for each beacon (an update call) and for the data it stores, so it uses more cycles as traffic grows. The dashboard (`app`) and the landing page pay mainly for storage and HTTP queries.
+
+When a canister's balance falls to its freezing threshold, the IC freezes it and rejects calls. Beacons fail silently, nothing is counted, and the dashboard cannot load. If the balance then reaches zero, the canister is deleted along with all its data.
+
+The freezing threshold is a duration. The canister freezes while it still has enough cycles to pay for that much time in idle storage and memory costs. Set the threshold to 90 days on `analytics` (the default is 30 days) so a missed top-up leaves months to refill before you lose data. A higher threshold freezes the canister earlier, so keep the balance well above it.
+
+```sh
+icp canister settings update analytics -e ic --freezing-threshold 90d
+```
+
+- `icp canister status analytics -e ic` shows the balance, memory and freezing threshold.
+- `icp canister top-up analytics --amount 2t -e ic` adds 2 T cycles. The amount accepts the suffixes `k`, `m`, `b` and `t`.
+
+The owner-only query `resources()` returns `{ cycles; stableMemoryBytes; memoryBytes }`. These are the cycle balance, the IC stable memory size in bytes and the Wasm main memory size in bytes. With enhanced orthogonal persistence, the stored data lives in Wasm main memory, so `memoryBytes` grows with the data. Any caller outside the owner list, including a controller who is not an owner, gets "not an owner".
+
+```sh
+icp canister call -e ic analytics resources '()'
+```
+
+A signed-in owner sees these values in a "Canister" block below the site grid on `/sites`.
 
 ## Releases
 
