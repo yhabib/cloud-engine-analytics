@@ -251,6 +251,22 @@ icp canister call analytics add_owner '(principal "<principal shown by the app>"
 
 A tag releases the canister WASM.
 
+## Development
+
+CI (`scripts/ci/canister.sh`) checks that the canister source is stable-compatible with `canister/stable/before.most`. This file is the stable-type signature of the released canister. A change that breaks the stored data of an installed canister fails CI before the upgrade.
+
+Each release updates the baseline. After a release, regenerate `canister/stable/before.most` from the released commit and commit it. The next changes are then checked against what installed canisters run. From `canister/`:
+
+```sh
+mops install
+moc="$(mops toolchain bin moc)"
+tmp="$(mktemp -d)"
+"$moc" src/main.mo $(mops sources) --stable-types -o "$tmp/new.wasm"
+cp "$tmp/new.most" stable/before.most
+```
+
+When a release adds a new stable var, the baseline must include it. Without this update, CI does not check the type of that var.
+
 ## Demo
 
 The landing page tracks itself with the site ID `landing` and links to its public dashboard at `<app URL>/sites/landing`.
