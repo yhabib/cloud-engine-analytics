@@ -182,6 +182,15 @@ test("events, empty and filled", () => {
   assert.match(ev, /width:100%/);
   assert.match(ev, /width:25%/);
   assert.doesNotMatch(ev, /ledger-share/);
+  assert.match(ev, /<span class="ledger-value">8 times<\/span>/);
+  assert.match(ev, /<span class="ledger-value">2 times<\/span>/);
+  const units = renderGround(stats({ events: [{ name: "one", count: 1 }, { name: "big", count: 1234 }, { name: "zero", count: 0 }] }));
+  assert.match(units, /<span class="ledger-value">1 time<\/span>/);
+  assert.match(units, /<span class="ledger-value">1,234 times<\/span>/);
+  assert.match(units, /<span class="ledger-value">0 times<\/span>/);
+  const pages = renderGround(stats({ paths: [r("/p", 5)] }));
+  const pagesHtml = pages.slice(0, pages.indexOf('<section class="ledger-events'));
+  assert.match(pagesHtml, /<span class="ledger-value">5<\/span>/);
 });
 
 test("escapes canister strings", () => {
@@ -243,10 +252,54 @@ test("ledger.css uses --dash-bar and --dash-head in the right rules", () => {
   assert.match(body(".dash .ledger-events--empty"), /border-top:[^;]*var\(--dash-head\)/);
 });
 
-test("a note is printed after the lists and escaped", () => {
+test("ledger.css gives .dash .ledger-tab a box at least 24px high", () => {
+  const css = readStyle("ledger").replace(/\/\*[\s\S]*?\*\//g, "");
+  const m = css.match(/\.dash \.ledger-tab\s*\{([^}]*)\}/);
+  assert.ok(m);
+  const h = m[1].match(/min-height:\s*(\d+(?:\.\d+)?)px/);
+  assert.ok(h && Number(h[1]) >= 24);
+  assert.match(m[1], /box-sizing:\s*border-box/);
+});
+
+test("a note is printed before the lists and escaped", () => {
   const html = renderGround(stats(), { note: "All <of> today" });
   assert.ok(html.includes('<p class="ledger-note ledger-range-note">All &lt;of&gt; today</p>'));
-  assert.ok(html.indexOf("ledger-range-note") > html.indexOf("ledger-events"));
+  assert.ok(html.indexOf("ledger-range-note") < html.indexOf("ledger-cols"));
+  assert.ok(html.indexOf("ledger-range-note") < html.indexOf("ledger-events"));
   assert.ok(!renderGround(stats()).includes("ledger-range-note"));
   assert.equal(renderGround(stats(), {}), renderGround(stats()));
+});
+
+test("ledger.css has a .dash .ledger-range-note rule", () => {
+  const css = readStyle("ledger").replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.match(css, /\.dash \.ledger-range-note\s*\{[^}]*margin:\s*0 0 24px/);
+});
+
+test("no rejected note when rejected is 0, missing or not a number", () => {
+  const cases = [{}, { rejected: 0 }, { rejected: -3 }, { rejected: "bad" }, { rejected: NaN }, { rejected: Infinity }];
+  for (const over of cases) {
+    assert.ok(!renderGround(stats(over)).includes("ledger-rejected-note"));
+  }
+});
+
+test("rejected note uses singular for 1", () => {
+  const html = renderGround(stats({ rejected: 1 }));
+  assert.ok(
+    html.includes('<p class="ledger-note ledger-rejected-note">1 beacon was turned away by the rate limit on these days.</p>'),
+  );
+});
+
+test("rejected note formats thousands separator for plural counts", () => {
+  const html = renderGround(stats({ rejected: 1234 }));
+  assert.ok(
+    html.includes(
+      '<p class="ledger-note ledger-rejected-note">1,234 beacons were turned away by the rate limit on these days.</p>',
+    ),
+  );
+});
+
+test("rejected note sits after events when a range note is also given", () => {
+  const html = renderGround(stats({ rejected: 5 }), { note: "All of today" });
+  assert.ok(html.indexOf("ledger-rejected-note") > html.indexOf("ledger-events"));
+  assert.ok(html.indexOf("ledger-range-note") < html.indexOf("ledger-cols"));
 });

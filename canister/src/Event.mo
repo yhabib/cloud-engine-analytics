@@ -11,6 +11,7 @@ import Types "Types";
 
 module {
   let maxBody : Nat = 2048;
+  let maxReferrer : Nat = 100;
   let none : Text = "(none)";
 
   func hexVal(c : Char) : ?Nat {
@@ -153,7 +154,7 @@ module {
             };
           },
         );
-        if (internal) none else h;
+        if (internal) none else cut(h, maxReferrer);
       };
     };
 

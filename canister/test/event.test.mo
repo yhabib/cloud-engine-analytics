@@ -89,6 +89,26 @@ assert get("r=ftp://foo.com").referrer == "(none)";
 assert get("r=foo.com").referrer == "(none)";
 assert get("r=https:///x").referrer == "(none)";
 assert get("r=").referrer == "(none)";
+assert get("r=https://" # rep("a", 150) # ".com/x").referrer == rep("a", 100);
+assert get("r=https://" # rep("a", 100)).referrer == rep("a", 100);
+assert get("r=https://" # rep("a", 101)).referrer == rep("a", 100);
+assert get("r=https://" # rep("é", 120)).referrer == rep("é", 100);
+assert get("r=https://news.ycombinator.com").referrer == "news.ycombinator.com";
+assert get("r=https://blog.example.org:8080").referrer == "blog.example.org";
+assert get("r=https://example.com").referrer == "(none)";
+
+// Internal matching uses the entire host, even when two hosts share the stored prefix.
+let referrerPrefix = rep("a", 100);
+let longOrigin = "https://" # referrerPrefix # "b.com";
+let longOriginSite = { id = "s"; origins = [longOrigin] };
+assert (switch (Event.parse(Text.encodeUtf8("r=" # longOrigin # "/x"), longOriginSite)) {
+  case (?event) event.referrer == "(none)";
+  case null false;
+});
+assert (switch (Event.parse(Text.encodeUtf8("r=https://" # referrerPrefix # "c.com/x"), longOriginSite)) {
+  case (?event) event.referrer == referrerPrefix;
+  case null false;
+});
 
 // utm, language, time zone
 assert get("u=Newsletter").utmSource == "newsletter";

@@ -48,22 +48,49 @@ test("has the tracker tag for the landing site", () => {
   assert.match(tag, /data-canister-url="%ANALYTICS_URL%"/);
 });
 
-test("has the six sections", () => {
+test("has the seven sections", () => {
   const h2 = [...html.matchAll(/<h2 class="page__heading"[^>]*>([^<]*)</g)].map((m) => m[1]);
   assert.deepEqual(h2, [
     "Install the app",
     "Install with the script tag",
-    "Install with the package",
+    "Recipes for dapps",
     "Content Security Policy",
     "Allowed origins and custom domains",
     "What the canister stores",
+    "Limits and abuse",
   ]);
 });
 
+test("the recipes section has both calls and the privacy rule", () => {
+  const section = html.match(/<section aria-labelledby="recipes-title">[\s\S]*?<\/section>/)?.[0] ?? "";
+  assert.ok(section);
+  for (const t of ['cea.track("wallet_connect", "plug")', 'cea.track("canister_call_ok", "transfer")', "Never send a principal", "name:value", "1000", "64"]) {
+    assert.ok(section.includes(t), t);
+  }
+  assert.ok(html.indexOf('aria-labelledby="script-title"') < html.indexOf('aria-labelledby="recipes-title"'));
+  assert.ok(html.indexOf('aria-labelledby="recipes-title"') < html.indexOf('aria-labelledby="csp-title"'));
+});
+
+test("the limits section names the limits and the abuse paths", () => {
+  const section = html.match(/<section aria-labelledby="limits-title">[\s\S]*?<\/section>/)?.[0] ?? "";
+  assert.ok(section);
+  for (const word of ["3000", "429", "X-Real-IP", "Origin", "http_request_update"]) {
+    assert.ok(section.includes(word), word);
+  }
+});
+
 test("snippets and key terms are present", () => {
-  for (const t of ["https://&lt;your-dashboard-id&gt;.icp.net/tracker.js", "npm install cloud-engine-analytics", "init(", "script-src", "connect-src", ".ic-assets.json5", "add_site", "403"]) {
+  for (const t of ["https://&lt;your-dashboard-id&gt;.icp.net/tracker.js", "script-src", "connect-src", ".ic-assets.json5", "add_site", "403"]) {
     assert.ok(html.includes(t), t);
   }
+});
+
+test("the page does not offer an npm install", () => {
+  assert.ok(!html.includes("npm install"));
+  assert.ok(!html.includes("Install with the package"));
+  assert.ok(!html.includes("package-title"));
+  assert.ok(!html.includes("import { init }"));
+  assert.ok(!html.includes("canisterUrl"));
 });
 
 test("the page does not contain the old name", () => {
