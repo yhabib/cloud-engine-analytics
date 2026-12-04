@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# Tests of scripts/release.sh that need no build.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+# shellcheck source=release.sh
+source scripts/release.sh
+
+root="$PWD"
+fixture="$root/scripts/release-fixtures/CHANGELOG.md"
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+failures=0
+
+ok() { echo "ok: $1"; }
+bad() { echo "FAIL: $1" >&2; failures=$((failures + 1)); }
+
+expect_section() {
+  local version="$1" expected="$2" got
+  got="$(changelog_section "$fixture" "$version")"
+  if [ "$got" = "$expected" ]; then ok "section $version"; else bad "section $version: got [$got]"; fi
+}
+
+expect_section 0.2.0 "Second release.
+
+### Added
+
+- Thing one.
+- Thing two with \`code\`.
+
+### Fixed
+
+- Bug one."
+expect_section 0.1.0 "- Only the first."
+expect_section 0.10.0 "- Tenth minor."
+expect_section 0.1 ""
+expect_section 0x1x0 ""
+
+# expect_error <name> <tag> <changelog> <package.json>: the script must fail with "error: ".
+expect_error() {
+  local name="$1" tag="$2" changelog="$3" package="$4" out
+  if out="$(RELEASE_CHANGELOG="$changelog" RELEASE_PACKAGE_JSON="$package" bash scripts/release.sh --check "$tag" 2>&1 >/dev/null)"; then
+    bad "$name: expected a failure"
+  elif [[ "$out" == "error: "* ]] && [ "$(printf '%s\n' "$out" | wc -l)" -eq 1 ]; then
+    ok "$name"
+  else
+    bad "$name: bad message [$out]"
+  fi
+}
+
+pkg() { printf '{ "name": "x", "version": "%s" }\n' "$1" > "$tmp/package-$1.json"; echo "$tmp/package-$1.json"; }
+
+printf '# Changelog\n\n## 0.3.0\n\nNo bullets here.\n\n## 0.2.0\n\n- x\n' > "$tmp/nobullet.md"
+
+expect_error "missing version" v0.3.0 "$fixture" "$(pkg 0.3.0)"
+expect_error "section without a bullet" v0.3.0 "$tmp/nobullet.md" "$(pkg 0.3.0)"
+expect_error "tag without v" 0.1.0 "$fixture" "$(pkg 0.1.0)"
+expect_error "short tag" v0.1 "$fixture" "$(pkg 0.1.0)"
+expect_error "pre-release tag" v0.1.0-rc.1 "$fixture" "$(pkg 0.1.0)"
+expect_error "tag differs from package.json" v0.1.0 "$fixture" "$(pkg 0.2.0)"
+expect_error "missing changelog file" v0.2.0 "$tmp/none.md" "$(pkg 0.2.0)"
+
+# Passing cases.
+for v in 0.1.0 0.2.0 0.10.0; do
+  if RELEASE_CHANGELOG="$fixture" RELEASE_PACKAGE_JSON="$(pkg "$v")" bash scripts/release.sh --check "v$v" >/dev/null; then
+    ok "check passes for v$v"
+  else
+    bad "check fails for v$v"
+  fi
+done
+
+# A bad tag must fail before any build or output directory.
+if bash scripts/release.sh 0.1.0 "$tmp/out" 2>/dev/null || [ -e "$tmp/out" ]; then bad "bad tag built something"; else ok "no output on a bad tag"; fi
+
+if [ "$failures" -gt 0 ]; then echo "$failures test(s) failed" >&2; exit 1; fi
+echo "all release tests passed"
