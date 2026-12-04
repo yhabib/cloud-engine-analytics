@@ -1,6 +1,6 @@
 // Shared helpers of the PocketIC tests of the analytics canister.
 import { execFile } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -125,32 +125,6 @@ export function didMethods(didPath = join(canisterDir, 'analytics.did')) {
   return names.sort();
 }
 
-async function withLock(lockDir, fn) {
-  mkdirSync(dirname(lockDir), { recursive: true });
-  const deadline = Date.now() + 120_000;
-  for (;;) {
-    try {
-      mkdirSync(lockDir);
-      break;
-    } catch (err) {
-      if (err?.code !== 'EEXIST') throw err;
-      try {
-        if (Date.now() - statSync(lockDir).mtimeMs > 120_000) {
-          rmSync(lockDir, { recursive: true, force: true });
-          continue;
-        }
-      } catch {}
-      if (Date.now() >= deadline) throw new Error(`timed out waiting for ${lockDir}`);
-      await new Promise((r) => setTimeout(r, 50));
-    }
-  }
-  try {
-    return await fn();
-  } finally {
-    rmSync(lockDir, { recursive: true, force: true });
-  }
-}
-
 /**
  * Compiles canisterDir/src/main.mo to outFile with the flags `mops build` uses for the
  * `@dfinity/motoko` recipe of canister.yaml (-c --idl --stable-types and the public candid
@@ -158,39 +132,28 @@ async function withLock(lockDir, fn) {
  */
 export async function buildWasm(canisterDir, outFile) {
   const opts = { cwd: canisterDir, maxBuffer: 64 * 1024 * 1024 };
-  const dest = resolve(outFile);
-  const dir = dirname(dest);
-  mkdirSync(dir, { recursive: true });
-  await withLock(join(distDir, '.build.lock'), async () => {
-    await run('mops', ['install'], opts);
-    const { stdout: mocOut } = await run('mops', ['toolchain', 'bin', 'moc'], opts);
-    const moc = mocOut.trim().split('\n').pop().trim();
-    const { stdout: sources } = await run('mops', ['sources'], opts);
-    const tmp = mkdtempSync(join(dir, '.build-'));
-    try {
-      const tmpWasm = join(tmp, 'out.wasm');
-      await run(
-        moc,
-        [
-          '-c',
-          '--idl',
-          '--stable-types',
-          '-o',
-          tmpWasm,
-          'src/main.mo',
-          ...sources.trim().split(/\s+/).filter(Boolean),
-          '--public-metadata',
-          'candid:service',
-          '--public-metadata',
-          'candid:args',
-        ],
-        opts,
-      );
-      renameSync(tmpWasm, dest);
-    } finally {
-      rmSync(tmp, { recursive: true, force: true });
-    }
-  });
+  await run('mops', ['install'], opts);
+  const { stdout: mocOut } = await run('mops', ['toolchain', 'bin', 'moc'], opts);
+  const moc = mocOut.trim().split('\n').pop().trim();
+  const { stdout: sources } = await run('mops', ['sources'], opts);
+  mkdirSync(dirname(resolve(outFile)), { recursive: true });
+  await run(
+    moc,
+    [
+      '-c',
+      '--idl',
+      '--stable-types',
+      '-o',
+      resolve(outFile),
+      'src/main.mo',
+      ...sources.trim().split(/\s+/).filter(Boolean),
+      '--public-metadata',
+      'candid:service',
+      '--public-metadata',
+      'candid:args',
+    ],
+    opts,
+  );
   return outFile;
 }
 
