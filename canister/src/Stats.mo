@@ -111,6 +111,7 @@ module {
   };
 
   /// Like `compute`, but the dimension lists and events are summed from `parts`.
+  /// `rejected` is always 0 here: the caller fills it in.
   public func computeParts(site : Text, from : Nat, to : Nat, days : [(Nat, Types.Day)], parts : [Types.Day]) : Types.Stats {
     var total : Types.Count = { views = 0; sessions = 0; visitors = 0; bounces = 0 };
     for ((_, d) in days.vals()) { total := add(total, d.total) };
@@ -133,6 +134,10 @@ module {
       languages = rows(Array.map<Types.Day, CountMap>(ds, func d = d.language));
       timeZones = rows(Array.map<Types.Day, CountMap>(ds, func d = d.timeZone));
       events = eventRows(Array.map<Types.Day, PureMap.Map<Text, Nat>>(ds, func d = d.events));
+      rejected = 0;
+      // The Stats task fills pages and exitPages.
+      pages = [];
+      exitPages = [];
     };
   };
 };
