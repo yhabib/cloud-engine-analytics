@@ -1,8 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createController, LIVE_MS, REALTIME_MS } from "./controller.js";
 import { ownerCommand, POLL_MS } from "./onboarding.js";
 import { escape } from "./chart.js";
+import { MAX_CUSTOM_DAYS } from "./range.js";
 
 const CANISTER = "aaaaa-aa";
 const TODAY = 20000;
@@ -10,7 +12,7 @@ const NOW = 480000 * 3600000 + 1234;
 const TO_HOUR = 480000;
 const base = `?canister=${CANISTER}`;
 
-function setup({ signedIn = false, search = base, path = "/sites/a", canisterId = CANISTER, sites = ["a", "b"], publicSites = ["p"], stats, listSites, addSite, live, realtime, hourly, isVisible, overview, now = () => NOW } = {}) {
+function setup({ signedIn = false, search = base, path = "/sites/a", canisterId = CANISTER, sites = ["a", "b"], publicSites = ["p"], stats, listSites, addSite, live, realtime, hourly, isVisible, overview, now = () => NOW, today = TODAY } = {}) {
   const timers = [];
   const cleared = [];
   let visible = true;
@@ -49,7 +51,7 @@ function setup({ signedIn = false, search = base, path = "/sites/a", canisterId 
     canisterId,
     setUrl: (u) => urls.push(u),
     navigate: (u) => gone.push(u),
-    todayDay: () => TODAY,
+    todayDay: () => today,
     now,
     render: (s) => renders.push(s),
     setTimer: (cb, ms) => { timers.push({ cb, ms, on: true }); return timers.length; },
@@ -64,6 +66,121 @@ function setup({ signedIn = false, search = base, path = "/sites/a", canisterId 
   return { c, calls, renders, urls, gone, auth, opts, timers, cleared, fire, setVisible, last: () => renders.at(-1) };
 }
 const names = (calls) => calls.map((x) => x[0]);
+
+const customFixtures = JSON.parse(readFileSync(new URL("./fixtures/custom-range.json", import.meta.url), "utf8"));
+const fixtureToday = 20521;
+const searchOf = (path) => new URL(path, "https://example.test").search;
+
+test("a nine-day custom range from the address loads its UTC days", async () => {
+  const { path, params } = customFixtures[0];
+  const t = setup({ search: searchOf(path), today: fixtureToday });
+  await t.c.start();
+  assert.equal(t.renders[0].from, null);
+  assert.equal(t.renders[0].to, null);
+  assert.deepEqual(t.calls.find(([name]) => name === "stats"), ["stats", "a", params.from, params.to]);
+  assert.ok(!names(t.calls).includes("hourly"));
+  const { range, from, to, zone, hours } = t.last();
+  assert.deepEqual({ range, from, to, zone, hours }, {
+    range: "custom", from: params.from, to: params.to, zone: "local", hours: null,
+  });
+});
+
+test("a custom day at the hourly retention boundary loads its 24 UTC hours", async () => {
+  const { path, params } = customFixtures[1];
+  const t = setup({ search: searchOf(path), today: fixtureToday });
+  await t.c.start();
+  const fromHour = params.from * 24;
+  assert.deepEqual(t.calls.find(([name]) => name === "stats"), ["stats", "a", params.from, params.to]);
+  assert.deepEqual(t.calls.filter(([name]) => name === "hourly"), [["hourly", "a", fromHour, fromHour + 23]]);
+  assert.deepEqual(t.last().hours, [{ hour: fromHour, views: 2, sessions: 1, visitors: 1, bounces: 0 }]);
+  assert.equal(t.last().zone, "utc");
+});
+
+test("custom selection validates days and stops realtime refresh while keeping the live timer", async () => {
+  const t = setup({ search: "?range=realtime&tz=utc" });
+  await t.c.start();
+  const before = t.calls.length;
+  const renders = t.renders.length;
+  for (const [from, to] of [[TODAY, TODAY - 1], [TODAY, TODAY + 1], [TODAY - MAX_CUSTOM_DAYS, TODAY], [TODAY - 0.5, TODAY], [TODAY, String(TODAY)]]) {
+    await t.c.selectCustomRange(from, to);
+  }
+  assert.equal(t.calls.length, before);
+  assert.equal(t.renders.length, renders);
+  assert.deepEqual(t.urls, []);
+
+  const oldest = TODAY - (MAX_CUSTOM_DAYS - 1);
+  await t.c.selectCustomRange(oldest, TODAY);
+  assert.deepEqual(t.calls[before], ["stats", "a", oldest, TODAY]);
+  assert.equal(t.last().range, "custom");
+  assert.equal(t.last().zone, "utc");
+  assert.equal(t.timers.filter((timer) => timer.on).length, 1);
+  const after = t.calls.length;
+  await t.c.selectCustomRange(oldest, TODAY);
+  assert.equal(t.calls.length, after);
+  assert.equal(t.urls.length, 1);
+  await t.fire(LIVE_MS);
+  assert.deepEqual(t.calls.slice(after), [["live", "a"]]);
+
+  await t.c.selectRange("today");
+  assert.equal(t.urls.at(-1), "/sites/a?range=today&metric=visitors&tz=utc");
+  assert.equal(t.last().from, TODAY);
+  assert.equal(t.last().to, TODAY);
+});
+
+test("selectZone renders without client calls and ignores invalid or unchanged zones", async () => {
+  const t = setup({ search: "?range=today&metric=visitors" });
+  await t.c.start();
+  const before = t.calls.length;
+  const renders = t.renders.length;
+  t.c.selectZone("utc");
+  t.c.selectZone("utc");
+  t.c.selectZone("UTC");
+  assert.equal(t.last().zone, "utc");
+  assert.equal(t.calls.length, before);
+  assert.equal(t.renders.length, renders + 1);
+  assert.equal(t.urls.length, 1);
+  t.c.selectZone("local");
+  assert.equal(t.last().zone, "local");
+  assert.equal(t.urls.at(-1), "/sites/a?range=today&metric=visitors");
+  assert.equal(t.calls.length, before);
+});
+
+test("controller writes every writable custom-range fixture path", async () => {
+  const written = [];
+  for (const { path, site, params, parseOnly } of customFixtures) {
+    if (parseOnly) continue;
+    const search = new URLSearchParams(searchOf(path));
+    if (params.range === "custom") {
+      for (const key of ["range", "from", "to"]) search.delete(key);
+    } else {
+      search.delete("tz");
+    }
+    const t = setup({ path: `/sites/${site}`, search: search.toString(), today: fixtureToday });
+    await t.c.start();
+    if (params.range === "custom") await t.c.selectCustomRange(params.from, params.to);
+    else t.c.selectZone(params.tz);
+    written.push(...t.urls);
+  }
+  assert.deepEqual(written, customFixtures.filter(({ parseOnly }) => !parseOnly).map(({ path }) => path));
+});
+
+test("site switches and grid links carry custom dates and zone", async () => {
+  const search = searchOf(customFixtures[1].path);
+  const t = setup({ search, today: fixtureToday });
+  await t.c.start();
+  await t.c.selectSite("b");
+  assert.deepEqual(t.gone, [`/sites/b${search}`]);
+
+  const grid = setup({ path: "/sites", search, publicSites: ["a"] });
+  await grid.c.start();
+  assert.ok(grid.last().html.includes(`href="${escape(customFixtures[1].path)}"`));
+  assert.equal(grid.last().from, null);
+  assert.equal(grid.last().to, null);
+
+  const invalid = setup({ path: "/sites", search: "?range=custom&from=2026-02-30&to=2026-03-03&tz=UTC", publicSites: ["a"] });
+  await invalid.c.start();
+  assert.ok(invalid.last().html.includes('href="/sites/a"'));
+});
 
 test("anonymous start uses listPublicSites and never listSites", async () => {
   const t = setup({ path: "/sites/p" });

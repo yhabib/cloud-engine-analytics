@@ -1,5 +1,6 @@
 // Dashboard logic without any DOM: dependencies come in, `render(state)` goes out.
-import { parseParams, rangeDays, seriesKind } from "./range.js";
+import { CUSTOM_RANGE, MAX_CUSTOM_DAYS, RANGES, isoOfDay, parseParams, rangeDays, seriesKind } from "./range.js";
+import { ZONES } from "./zone.js";
 import { parseRoute, sitePath } from "./routes.js";
 import { SORTS, DEFAULT_SORT, overviewRange, summarize, filterSites, sortSites } from "./overview.js";
 import { renderSitesHeader, renderSiteGrid, renderSitesLoading } from "./site-cards.js";
@@ -12,6 +13,9 @@ import { validateCreate } from "../settings/sites.js";
 
 export const LIVE_MS = 30000;
 export const REALTIME_MS = 30000;
+
+const customDates = (range, { from, to }) =>
+  range === CUSTOM_RANGE.id ? { from: isoOfDay(from), to: isoOfDay(to) } : {};
 
 const REALTIME_NOTE = "The lists show all of today (UTC), not only the last 30 minutes.";
 const NO_CANISTER =
@@ -51,6 +55,7 @@ export function createController({
   const readSearch = typeof search === "function" ? search : () => search;
   const readPath = typeof pathname === "function" ? pathname : () => pathname;
   let params = parseParams(readSearch());
+  let custom = { from: params.from, to: params.to };
   let route = parseRoute(readPath());
   let auth = null;
   let client = null;
@@ -67,6 +72,9 @@ export function createController({
     sites: [],
     site: null,
     range: params.range,
+    from: null,
+    to: null,
+    zone: params.tz,
     metric: params.metric,
     stats: null,
     previous: null,
@@ -247,16 +255,17 @@ export function createController({
     stopRealtime();
     const id = ++seq;
     const { site, range } = state;
-    // A report on screen stays (dimmed by the view) while the new range loads.
-    emit(state.stats !== null ? { loading: true, previous: null } : { html: renderLoading() });
     try {
       const today = todayDay();
-      const { from, to } = rangeDays(range, today);
+      const { from, to } = rangeDays(range, today, custom);
+      const kind = seriesKind(range, { from, to, today });
+      // A report on screen stays (dimmed by the view) while the new range loads.
+      emit({ from, to, ...(state.stats !== null ? { loading: true, previous: null } : { html: renderLoading() }) });
       const span = to - from + 1;
       const [stats, extra, previous] = await Promise.all([
         client.stats(site, from, to),
-        range === "today" || range === "yesterday"
-          ? client.hourly(site, (range === "today" ? today : today - 1) * 24, (range === "today" ? today : today - 1) * 24 + 23)
+        kind === "hour"
+          ? client.hourly(site, from * 24, from * 24 + 23)
           : range === "realtime"
             ? client.realtime(site)
             : null,
@@ -284,12 +293,12 @@ export function createController({
         html: renderGround(stats, range === "realtime" ? { note: REALTIME_NOTE } : {}),
         stats,
         previous,
-        hours: range === "today" || range === "yesterday" ? extra : null,
+        hours: kind === "hour" ? extra : null,
         realtime: range === "realtime" ? extra : null,
         busy: false,
       });
       if (range === "realtime") scheduleRealtime();
-      if (seriesKind(range) === "day") loadBaseline(site);
+      if (kind === "day") loadBaseline(site);
     } catch (error) {
       if (id !== seq) return;
       if (state.signedIn && !isOwner && /not authorized/i.test(String((error && error.message) || error || ""))) {
@@ -307,6 +316,7 @@ export function createController({
     baselineSite = null;
     const search = readSearch();
     params = parseParams(search);
+    custom = { from: params.from, to: params.to };
     route = parseRoute(readPath());
     const canister = params.canister ?? undefined;
     if (route.name === "home") {
@@ -318,13 +328,15 @@ export function createController({
     const carried = {
       canister,
       range: query.get("range") === params.range ? params.range : undefined,
+      ...customDates(params.range, custom),
       metric: query.get("metric") === params.metric ? params.metric : undefined,
+      tz: query.get("tz") === params.tz ? params.tz : undefined,
     };
     retryLoad = false;
     isOwner = false;
     sitesView = null;
     creating = false;
-    state = { ...state, range: params.range, metric: params.metric, message: "", site: null, sites: [], live: null, baseline: null };
+    state = { ...state, range: params.range, from: null, to: null, zone: params.tz, metric: params.metric, message: "", site: null, sites: [], live: null, baseline: null };
     if (route.name === "unknown") {
       emit({ html: renderNotice({ text: NO_PAGE, action: { label: "Show all sites", href: sitePath(null, { canister }) } }), busy: false, signedIn: false, principal: null });
       return;
@@ -375,7 +387,7 @@ export function createController({
             emit({ html: renderNotice({ text: "No public sites yet. Sign in to see your sites.", action: SIGN_IN }), busy: false });
           }
         } else {
-          await showSites(id, ids, { canister, range: carried.range, metric: carried.metric }, canister);
+          await showSites(id, ids, carried, canister);
         }
         return;
       }
@@ -390,8 +402,18 @@ export function createController({
     }
   }
 
+  function pathForSite(site) {
+    return sitePath(site, {
+      canister: params.canister ?? undefined,
+      range: state.range,
+      ...customDates(state.range, custom),
+      metric: state.metric,
+      tz: state.zone,
+    });
+  }
+
   function writeUrl() {
-    setUrl(sitePath(state.site, { canister: params.canister ?? undefined, range: state.range, metric: state.metric }));
+    setUrl(pathForSite(state.site));
   }
 
   return {
@@ -404,7 +426,7 @@ export function createController({
       stopTimer();
       stopRefresh();
       seq++;
-      navigate(sitePath(site, { canister: params.canister ?? undefined, range: state.range, metric: state.metric }));
+      navigate(pathForSite(site));
       return Promise.resolve();
     },
     setQuery(text) {
@@ -423,12 +445,29 @@ export function createController({
       emit();
     },
     selectRange(range) {
-      if (!canisterId || range === state.range || !state.site) return Promise.resolve();
+      if (!canisterId || range === state.range || !state.site || !RANGES.some((preset) => preset.id === range)) return Promise.resolve();
       stopRefresh();
       state = { ...state, range, message: "" };
       writeUrl();
       startLive(false);
       return load();
+    },
+    async selectCustomRange(fromDay, toDay) {
+      if (!canisterId || !state.site || !Number.isInteger(fromDay) || !Number.isInteger(toDay)) return;
+      const today = todayDay();
+      if (fromDay > toDay || toDay > today || fromDay < today - (MAX_CUSTOM_DAYS - 1)) return;
+      if (state.range === CUSTOM_RANGE.id && fromDay === custom.from && toDay === custom.to) return;
+      stopRealtime();
+      custom = { from: fromDay, to: toDay };
+      state = { ...state, range: CUSTOM_RANGE.id, message: "" };
+      writeUrl();
+      return load();
+    },
+    selectZone(zone) {
+      if (!ZONES.includes(zone) || zone === state.zone) return;
+      state = { ...state, zone };
+      writeUrl();
+      emit();
     },
     async dayTop(day) {
       const site = state.site;
