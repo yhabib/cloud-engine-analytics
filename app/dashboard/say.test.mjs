@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { sayHtml } from "./say.js";
+import { sayHtml, pageTitle } from "./say.js";
 import { readStyle, tokenNames, usedVars, hasRawColor } from "../css-helpers.mjs";
 
 const DAY = (y, m, d) => Date.UTC(y, m - 1, d) / 86400000;
@@ -132,4 +132,16 @@ test("say.css styles the what-changed sentence", () => {
   for (const sel of [".say-change", ".say-change[hidden]", ".say-change-key", ".say-change-num"]) {
     assert.ok(css.includes(`.dash ${sel} {`), `${sel} has no rule`);
   }
+});
+
+test("pageTitle names the site and the range", () => {
+  assert.equal(pageTitle({ site: "docs", rangeId: "7d" }), "docs \u00b7 Last 7 days");
+  assert.equal(pageTitle({ site: "docs", rangeId: "realtime" }), "docs \u00b7 Realtime");
+  assert.equal(pageTitle({ site: "docs", rangeId: "nope" }), "docs \u00b7 Last 30 days");
+  assert.equal(pageTitle({}), "Dashboard");
+  assert.equal(pageTitle(), "Dashboard");
+});
+
+test("pageTitle does not escape the site", () => {
+  assert.equal(pageTitle({ site: "a&b", rangeId: "today" }), "a&b \u00b7 Today");
 });
