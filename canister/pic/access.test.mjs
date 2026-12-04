@@ -1,0 +1,245 @@
+// Access rules of every public method of the analytics canister (canister/src/main.mo).
+import { after, before, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createIdentity } from '@dfinity/pic';
+import {
+  beacon,
+  didMethods,
+  headWasm,
+  identities,
+  installCanister,
+  startPic,
+  trapMessage,
+} from './setup.mjs';
+
+const PRIVATE = 'private-site';
+const PUBLIC = 'public-site';
+const UNKNOWN = 'no-such-site';
+const CALLERS = ['controller', 'owner', 'stranger', 'anonymous'];
+const ids = identities();
+const extra = createIdentity('analytics-pic-access-extra').getPrincipal();
+
+let pic;
+let actor;
+let day;
+let hour;
+let ownerList; // the owners as the test starts, so set_owners can write them back
+
+// What a caller gets: 'ok' or the text of the trap. Read methods answer per site.
+const OK = 'ok';
+const readRule = {
+  owner: { [PRIVATE]: OK, [PUBLIC]: OK, [UNKNOWN]: 'not authorized' },
+  other: { [PRIVATE]: 'not authorized', [PUBLIC]: OK, [UNKNOWN]: 'not authorized' },
+};
+const siteRead = {
+  controller: readRule.other,
+  owner: readRule.owner,
+  stranger: readRule.other,
+  anonymous: readRule.other,
+};
+const all = { controller: OK, owner: OK, stranger: OK, anonymous: OK };
+const ownerOnly = (msg) => ({ controller: msg, owner: OK, stranger: msg, anonymous: msg });
+const ownerOrController = (msg) => ({ controller: OK, owner: OK, stranger: msg, anonymous: msg });
+
+// One entry per method: the rule of each caller, how to call it and (for methods that change
+// state) how to put the state back after an allowed call.
+const rules = {
+  health: { rule: all, call: (a) => a.health() },
+  http_request: {
+    rule: all,
+    call: (a) => a.http_request({ method: 'GET', url: '/', headers: [], body: [], certificate_version: [] }),
+  },
+  http_request_update: { rule: null }, // checked once as anonymous below
+  list_public_sites: {
+    rule: all,
+    call: (a) => a.list_public_sites(),
+    check: (r) => assert.deepEqual(r, [PUBLIC]),
+  },
+  get_owners: {
+    rule: { controller: OK, owner: OK, stranger: 'not authorized', anonymous: 'not authorized' },
+    call: (a) => a.get_owners(),
+  },
+  set_owners: {
+    rule: {
+      controller: OK,
+      owner: 'only a controller can set owners',
+      stranger: 'only a controller can set owners',
+      anonymous: 'only a controller can set owners',
+    },
+    call: (a) => a.set_owners(ownerList),
+  },
+  add_owner: {
+    rule: ownerOrController('not an owner'),
+    call: (a) => a.add_owner(extra),
+    restore: () => asCaller('controller').remove_owner(extra),
+  },
+  remove_owner: {
+    rule: ownerOrController('not an owner'),
+    call: (a) => a.remove_owner(extra),
+    prepare: () => asCaller('controller').add_owner(extra),
+  },
+  add_site: {
+    rule: ownerOnly('not an owner'),
+    call: (a) => a.add_site('scratch-site', ['https://scratch.example']),
+    restore: () => asCaller('owner').remove_site('scratch-site'),
+  },
+  set_site_public: {
+    rule: ownerOnly('not an owner'),
+    call: (a) => a.set_site_public(PRIVATE, true),
+    restore: () => asCaller('owner').set_site_public(PRIVATE, false),
+  },
+  delete_site_data: {
+    rule: ownerOnly('not an owner'),
+    call: (a) => a.delete_site_data(PRIVATE),
+    after: async () => {
+      // the data is gone: put one page view back
+      await sendView(PRIVATE, 'https://private.example', '203.0.113.50');
+    },
+  },
+  remove_site: {
+    rule: ownerOnly('not an owner'),
+    call: (a) => a.remove_site('scratch-site'),
+    prepare: () => asCaller('owner').add_site('scratch-site', ['https://scratch.example']),
+  },
+  list_sites: { rule: ownerOnly('not an owner'), call: (a) => a.list_sites() },
+  stats: {
+    site: siteRead,
+    call: (a, s) => a.stats(s, day - 1n, day + 1n),
+  },
+  hourly: {
+    site: siteRead,
+    call: (a, s) => a.hourly(s, hour - 1n, hour + 1n),
+  },
+  live: { site: siteRead, call: (a, s) => a.live(s) },
+  realtime: { site: siteRead, call: (a, s) => a.realtime(s) },
+  overview: { rule: null }, // never traps; checked below
+};
+
+function asCaller(name) {
+  actor.setIdentity(ids[name]);
+  return actor;
+}
+async function sendView(site, origin, ip) {
+  asCaller('anonymous');
+  const status = await beacon(actor, {
+    site,
+    origin,
+    ip,
+    userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36',
+    body: 'n=pageview&p=%2F',
+  });
+  assert.equal(status, 204);
+}
+async function snapshot() {
+  const a = asCaller('owner');
+  const views = {};
+  for (const s of [PRIVATE, PUBLIC]) views[s] = (await a.stats(s, day - 1n, day + 1n)).total.views;
+  return { owners: await a.get_owners(), sites: await a.list_sites(), views };
+}
+
+before(async () => {
+  pic = await startPic();
+  ({ actor } = await installCanister(pic, await headWasm()));
+  const ms = BigInt(await pic.getTime());
+  day = ms / 86_400_000n;
+  hour = ms / 3_600_000n;
+
+  asCaller('controller');
+  await actor.add_owner(ids.owner.getPrincipal());
+  asCaller('owner');
+  await actor.add_site(PRIVATE, ['https://private.example']);
+  await actor.add_site(PUBLIC, ['https://public.example']);
+  await actor.set_site_public(PUBLIC, true);
+  await sendView(PRIVATE, 'https://private.example', '203.0.113.10');
+  await sendView(PUBLIC, 'https://public.example', '203.0.113.11');
+  ownerList = await asCaller('owner').get_owners();
+});
+after(async () => {
+  await pic?.tearDown();
+});
+
+test('every method of analytics.did has an access rule, and no rule is left over', () => {
+  const methods = didMethods();
+  const keys = Object.keys(rules).sort();
+  const missing = methods.filter((m) => !keys.includes(m));
+  const extraKeys = keys.filter((k) => !methods.includes(k));
+  assert.deepEqual(missing, [], `methods without an access rule: ${missing.join(', ')}`);
+  assert.deepEqual(extraKeys, [], `rules of methods not in analytics.did: ${extraKeys.join(', ')}`);
+});
+
+// Runs one case: the caller either gets a result or traps with `expected`.
+function addCase(name, method, who, site, expected, def) {
+  test(name, async () => {
+    if (expected === OK) {
+      if (def.prepare) await def.prepare();
+      const result = await def.call(asCaller(who), site);
+      def.check?.(result);
+      if (def.restore) await def.restore();
+      if (def.after) await def.after();
+    } else {
+      const before = await snapshot();
+      const msg = await trapMessage(Promise.resolve(def.call(asCaller(who), site)));
+      assert.ok(msg.includes(expected), `${method} as ${who}: expected "${expected}" in: ${msg}`);
+      assert.deepEqual(await snapshot(), before, `${method} as ${who} changed the state`);
+    }
+  });
+}
+
+for (const [method, def] of Object.entries(rules)) {
+  if (def.rule) {
+    for (const who of CALLERS) {
+      addCase(`${method} as ${who}`, method, who, undefined, def.rule[who], def);
+    }
+  } else if (def.site) {
+    for (const who of CALLERS) {
+      for (const site of [PRIVATE, PUBLIC, UNKNOWN]) {
+        addCase(`${method} as ${who} on ${site}`, method, who, site, def.site[who][site], def);
+      }
+    }
+  }
+}
+
+test('http_request_update as anonymous with a valid beacon gets 204', async () => {
+  asCaller('anonymous');
+  const status = await beacon(actor, {
+    site: PUBLIC,
+    origin: 'https://public.example',
+    ip: '203.0.113.20',
+    userAgent: 'Mozilla/5.0 (X11; Linux x86_64) Chrome/120.0 Safari/537.36',
+    body: 'n=pageview&p=%2Fdocs',
+  });
+  assert.equal(status, 204);
+});
+
+for (const who of CALLERS) {
+  test(`overview as ${who} never traps for access`, async () => {
+    const res = await asCaller(who).overview(hour - 1n, hour + 1n);
+    const got = res.map((s) => s.site).sort();
+    assert.deepEqual(got, who === 'owner' ? [PRIVATE, PUBLIC] : [PUBLIC]);
+  });
+}
+
+for (const m of ['stats', 'hourly']) {
+  for (const who of ['controller', 'stranger', 'anonymous']) {
+    test(`${m} as ${who} on ${PRIVATE} with from > to is "not authorized", not "invalid range"`, async () => {
+      const a = asCaller(who);
+      const p = m === 'stats' ? a.stats(PRIVATE, day + 1n, day - 1n) : a.hourly(PRIVATE, hour + 1n, hour - 1n);
+      const msg = await trapMessage(p);
+      assert.ok(msg.includes('not authorized'), msg);
+      assert.ok(!msg.includes('invalid range'), msg);
+    });
+  }
+}
+
+test(`stats as stranger on ${PRIVATE} follows set_site_public true and false`, async () => {
+  try {
+    await asCaller('owner').set_site_public(PRIVATE, true);
+    const r = await asCaller('stranger').stats(PRIVATE, day - 1n, day + 1n);
+    assert.equal(r.total.views >= 1n, true);
+    await asCaller('owner').set_site_public(PRIVATE, false);
+    const msg = await trapMessage(asCaller('stranger').stats(PRIVATE, day - 1n, day + 1n));
+    assert.ok(msg.includes('not authorized'), msg);
+  } finally {
+    await asCaller('owner').set_site_public(PRIVATE, false);
+  }
+});
