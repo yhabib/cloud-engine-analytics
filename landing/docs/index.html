@@ -20,7 +20,8 @@
 <h2 class="page__heading" id="install-title">Install the app</h2>
 <div class="card">
 <div class="card__body">
-<p>The app is two canisters: the backend and the dashboard. The engine console shows them as one app, "Analytics". You need git, Node.js and the icp CLI.</p>
+<p>The app is two canisters: the backend and the dashboard. The engine console shows them as one app, "Analytics". You need git, Node.js (with npm), the icp CLI, mops and ic-wasm. The install script checks that they are installed. This line installs the last three:</p>
+<div class="copy"><pre class="snippet"><code id="docs-tools">npm install --global @icp-sdk/icp-cli @icp-sdk/ic-wasm ic-mops</code></pre><button type="button" class="button copy__button" data-copy="docs-tools" aria-live="polite">Copy</button></div>
 <h3>Install the app on your engine</h3>
 <p>Only an engine admin can create canisters. The subnet ID is on the Settings page of the engine.</p>
 <div class="copy"><pre class="snippet"><code id="docs-install">git clone %GITHUB_URL%
@@ -28,10 +29,15 @@ cd cloud-engine-analytics
 git checkout "$(git tag --list 'v*' --sort=-v:refname | head -n 1)"
 icp identity link web &lt;name&gt; --app &lt;engine-console-host&gt;
 icp identity default &lt;name&gt;
-icp deploy -e ic --subnet &lt;subnet-id&gt;</code></pre><button type="button" class="button copy__button" data-copy="docs-install" aria-live="polite">Copy</button></div>
-<p>The checkout line picks the newest release, so you deploy a tested release and not the head of main.</p>
+bash scripts/install.sh &lt;subnet-id&gt;</code></pre><button type="button" class="button copy__button" data-copy="docs-install" aria-live="polite">Copy</button></div>
+<p>The checkout line picks the newest release, so you deploy a tested release and not the head of main. The script checks the tools, deploys both canisters to that subnet and prints the dashboard URL and the next step. If the app is already installed, it stops and points to the upgrade command. The end of its output looks like this:</p>
+<pre class="snippet"><code>Installed Cloud Engine Analytics.
+Dashboard: https://&lt;app-id&gt;.icp.net
+Backend: https://&lt;analytics-id&gt;.icp.net
+Next step: open the dashboard, sign in with Internet Identity, and run this once with the principal it shows:
+  icp canister call -e ic analytics add_owner '(principal "&lt;your-principal&gt;")'</code></pre>
 <h3>Add your site</h3>
-<p>Open the dashboard with the "Open" button of the app in the engine console. Sign in with Internet Identity. Add a site with its allowed origins.</p>
+<p>Open the dashboard at the URL the script printed. The "Open" button of the app in the engine console works too. Sign in with Internet Identity. Add a site with its allowed origins.</p>
 <p>A new install has no owners. If the dashboard says "not an owner", it shows your principal. Run this command once from the repo folder, with the identity that deployed. It works because that identity is a controller.</p>
 <div class="copy"><pre class="snippet"><code id="docs-owner">icp canister call -e ic analytics add_owner '(principal "&lt;your-principal&gt;")'</code></pre><button type="button" class="button copy__button" data-copy="docs-owner" aria-live="polite">Copy</button></div>
 <p>Then click "Check again".</p>
