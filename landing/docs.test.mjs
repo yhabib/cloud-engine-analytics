@@ -48,16 +48,27 @@ test("has the tracker tag for the landing site", () => {
   assert.match(tag, /data-canister-url="%ANALYTICS_URL%"/);
 });
 
-test("has the six sections", () => {
+test("has the seven sections", () => {
   const h2 = [...html.matchAll(/<h2 class="page__heading"[^>]*>([^<]*)</g)].map((m) => m[1]);
   assert.deepEqual(h2, [
     "Install the app",
     "Install with the script tag",
+    "Recipes for dapps",
     "Content Security Policy",
     "Allowed origins and custom domains",
     "What the canister stores",
     "Limits and abuse",
   ]);
+});
+
+test("the recipes section has both calls and the privacy rule", () => {
+  const section = html.match(/<section aria-labelledby="recipes-title">[\s\S]*?<\/section>/)?.[0] ?? "";
+  assert.ok(section);
+  for (const t of ['cea.track("wallet_connect", "plug")', 'cea.track("canister_call_ok", "transfer")', "Never send a principal", "name:value", "1000", "64"]) {
+    assert.ok(section.includes(t), t);
+  }
+  assert.ok(html.indexOf('aria-labelledby="script-title"') < html.indexOf('aria-labelledby="recipes-title"'));
+  assert.ok(html.indexOf('aria-labelledby="recipes-title"') < html.indexOf('aria-labelledby="csp-title"'));
 });
 
 test("the limits section names the limits and the abuse paths", () => {

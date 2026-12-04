@@ -46,6 +46,18 @@ test("has the brand image, the nav and the settings link", () => {
   assert.match(html, /<button type="button" id="help-button" aria-label="Keyboard shortcuts">\?<\/button>/);
 });
 
+test("nav toggle button sits right before the nav", () => {
+  assert.match(html, /<button type="button" class="dash-nav-toggle" id="nav-toggle" aria-controls="dash-nav" aria-expanded="false" aria-label="Menu">[\s\S]*?<\/button>\s*<nav class="dash-nav" id="dash-nav" aria-label="Main">/);
+});
+
+test("900px media block shows the nav behind the toggle", () => {
+  const css = readStyle("dashboard");
+  const block = css.slice(css.indexOf("@media (max-width: 900px)"));
+  assert.match(block, /\.dash \.dash-nav-toggle\[aria-expanded="true"\] \+ \.dash-nav\s*\{[^}]*top: 100%/);
+  assert.match(block, /\.dash \.dash-nav-toggle\s*\{[^}]*display: inline-flex/);
+  assert.match(css, /\.dash \.dash-nav-toggle\s*\{\s*display: none/);
+});
+
 test("has the upper part, h1, plot, axis and report", () => {
   assert.match(html, /<div class="dash-sky">/);
   assert.match(html, /<h1 class="say-h1" id="say">/);
@@ -128,4 +140,8 @@ test("main.js live-only render compares sites by content, not identity", () => {
   const stable = main.match(/const STABLE = \[([^\]]*)\]/)[1];
   assert.doesNotMatch(stable, /"sites"/);
   assert.match(main, /sameSites\(prev\.sites, state\.sites\)/);
+});
+
+test("index.html has the hidden #change paragraph in .dash-say after #live and before #metrics", () => {
+  assert.match(html, /<div class="dash-say">[\s\S]*id="live"[^>]*><\/button>\s*<p class="say-change" id="change" hidden><\/p>\s*<div id="metrics" hidden><\/div>/);
 });

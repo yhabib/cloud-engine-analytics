@@ -8,6 +8,7 @@ import { sayHtml } from "./say.js";
 import { SORTS, DEFAULT_SORT } from "./overview.js";
 import { openMenu, closeMenu, isMenuOpen } from "./picker.js";
 import { shortcutOf, mountHelp } from "./keys.js";
+import { mountNav } from "./nav.js";
 import { mountMetricRow } from "./metric-row.js";
 import { mountChart } from "./plot.js";
 import { mountLive } from "./live.js";
@@ -91,6 +92,7 @@ const metrics = $("metrics");
 const row = mountMetricRow(metrics, { onPick: (id) => controller.selectMetric(id) });
 const chart = mountChart(plot, axis, { onScrub });
 const help = mountHelp($("help-button"), $("help-panel"));
+if ($("nav-toggle") && $("dash-nav")) mountNav($("nav-toggle"), $("dash-nav"));
 
 const live = mountLive($("live"), { onOpen: () => controller.selectRange("realtime") });
 // "sites" is left out: the controller hands out a new array on every render.

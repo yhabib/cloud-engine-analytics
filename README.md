@@ -78,6 +78,16 @@ Never use reinstall. It deletes all data.
 
 On newer engines the engine operator holds the app record, so after the deploy you register the app with `setApp`, as shown in [Newer engines](#newer-engines) below.
 
+## Cost
+
+Each page view is one update call to your backend canister. It is paid in cycles from the engine. There is no other bill.
+
+A page view costs about 43 million cycles. 1 million page views cost about 43 trillion cycles.
+
+1 trillion cycles is 1 XDR, a fixed rate.
+
+The figure was measured with PocketIC on an application subnet, with `canister/pic/cost.test.mjs`. A subnet with more nodes costs more.
+
 ## Beacons
 
 The beacon is `POST /e?site=<id>`. The `Origin` header must be one of the origins of that site, otherwise the canister answers 403. The visitor hash is the SHA-256 of `X-Real-IP`, `User-Agent`, the site ID and a random salt that changes each UTC day. Only the current day's salt is kept, and the IP is never stored in analytics state. The rate limit of a visitor uses the visitor hash (IP, User-Agent, site and the daily salt), so people behind one shared IP (an office, a VPN, a carrier NAT) with different browsers each get their own limit, and a limit on one site does not affect another site. A client that changes its User-Agent gets a new visitor limit, and the per-site limit of 3000 per minute still caps every site. A visitor may send 30 beacons per minute and a site 3000 per minute, otherwise the canister answers 429. A beacon without `X-Real-IP`, or with an empty one, gets 400.
@@ -128,11 +138,11 @@ A path that ends with `/index.html` is counted as the path of its folder (`/docs
 
 Each day also counts bounces. A bounce is a session with exactly one page view, with the same session rule as sessions (below). Bounces are counted only in the total of a day, not per path, referrer or other dimension. The only extra state is, for the current day, which sessions have had one page view so far. It uses the same visitor hash as the session state and is dropped at the end of the day like it.
 
-Custom events are counted by name.
+Custom events are counted by name. When a beacon has a value, the key is `name:value` instead, each part cut to 64 characters. The cap of 1000 keys per day, and per month rollup, is the same, so values must come from a small fixed set.
 
 One site counts at most 100000 distinct visitors per UTC day. After that, page views of new visitors are still counted, but not as new visitors or sessions.
 
-The body of a beacon is UTF-8 text in `application/x-www-form-urlencoded` form, at most 2048 bytes. The keys are `n` (event name, empty or `pageview` for a page view), `p` (path), `r` (full referrer URL), `u` (`utm_source`), `l` (browser language) and `z` (IANA time zone). Unknown keys are ignored. A body that does not parse gets a 400.
+The body of a beacon is UTF-8 text in `application/x-www-form-urlencoded` form, at most 2048 bytes. The keys are `n` (event name, empty or `pageview` for a page view), `p` (path), `r` (referrer origin, e.g. https://news.ycombinator.com), `u` (`utm_source`), `l` (browser language) and `z` (IANA time zone) and the optional `v` (event value, ignored on page views). The canister also accepts a full referrer URL and stores only its host, up to 100 characters. Unknown keys are ignored. A body that does not parse gets a 400.
 
 Device class, browser and OS come from the `User-Agent` header.
 
@@ -207,13 +217,31 @@ Add the script to every page of the app:
 
 The script sends one beacon on page load and one more on each route change to a new path (`pushState`, `replaceState` and back/forward). A hash change or a change that keeps the path sends nothing. It does nothing on localhost.
 
-The body of a beacon is URL-encoded text sent as `text/plain`, with the keys `n` (event name, empty for a page view), `p` (path), `r` (referrer), `u` (UTM source), `l` (language) and `z` (time zone). It uses no cookie, no `localStorage` and no `sessionStorage`.
+The body of a beacon is URL-encoded text sent as `text/plain`, with the keys `n` (event name, empty for a page view), `p` (path), `r` (referrer origin), `u` (UTM source), `l` (language) and `z` (time zone), plus `v` (event value) as the last key, only when it is not empty. It uses no cookie, no `localStorage` and no `sessionStorage`.
 
 To record a custom event, call `cea.track(name)`:
 
 ```js
 cea.track("signup");
 ```
+
+`cea.track(name, value)` takes an optional second argument, one string. It is sent as the key `v` (the last key, only when it is not empty) and the canister stores the event as `name:value`, for example `wallet_connect:plug`. With the package, the same call is `track(name, value?)`.
+
+### Recipes for dapps
+
+After a wallet or Internet Identity login succeeds:
+
+```js
+cea.track("wallet_connect", "plug");
+```
+
+After an awaited canister call returns without error, with the method name as the value:
+
+```js
+cea.track("canister_call_ok", "transfer");
+```
+
+The same works with `track` from the package. Never send a principal, account ID, wallet address or any other user identifier as the name or the value. Values must come from a small fixed set, such as a wallet kind (`ii`, `plug`, `oisy`) or a method name.
 
 ## Dashboard
 
@@ -234,7 +262,7 @@ Today and Yesterday show 24 hourly bars (UTC). Realtime shows 30 minute bars of 
 
 Next to the site name, a live count (a green dot and "N current visitors") is refreshed every 30 seconds while the tab is visible; a click opens Realtime.
 
-Below the sentence, a row of four metrics (visitors, page views, sessions, views per session) shows the totals of the range, or the values of one day, hour or minute bar while the chart is scrubbed; a click selects that metric. The bounce rate is bounces divided by sessions, shown as a percent, and a day without sessions shows no value and no bar.
+Below the sentence, a row of five metrics (visitors, page views, sessions, views per session, bounce rate) shows the totals of the range, or the values of one day, hour or minute bar while the chart is scrubbed; a click selects that metric. The bounce rate is bounces divided by sessions, shown as a percent, and a day without sessions shows no value and no bar.
 
 Owners sign in with Internet Identity. The identity must be in the canister's owner list; if it is not, the dashboard says so and shows the principal to add. Public sites open without signing in.
 
