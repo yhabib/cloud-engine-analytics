@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   SORTS, DEFAULT_SORT, overviewRange, summarize, changePercent, formatChange,
-  changeDirection, formatCompact, formatRatio, visitorsLabel, filterSites, sortSites,
+  changeDirection, formatCompact, formatRatio, visitorsLabel, filterSites, sortSites, isTrackerSilent,
 } from "./overview.js";
 
 const T = 500000;
@@ -49,13 +49,13 @@ test("summarize empty site and all", () => {
   assert.equal(all.visitors.previous, 1);
   assert.equal(all.sessions.value, 2);
   assert.equal(all.views.value, 6);
-  assert.equal(all.viewsPerVisit.value, 3);
-  assert.equal(all.viewsPerVisit.previous, 1);
-  assert.equal(all.viewsPerVisit.change, 200);
+  assert.equal(all.viewsPerSession.value, 3);
+  assert.equal(all.viewsPerSession.previous, 1);
+  assert.equal(all.viewsPerSession.change, 200);
   assert.equal(all.series[23], 3);
   const none = summarize([{ site: "a", hours: [] }], T).all;
-  assert.equal(none.viewsPerVisit.value, 0);
-  assert.equal(none.viewsPerVisit.change, 0);
+  assert.equal(none.viewsPerSession.value, 0);
+  assert.equal(none.viewsPerSession.change, 0);
 });
 
 test("summarize marks sites and metrics with no previous data as new", () => {
@@ -68,7 +68,7 @@ test("summarize marks sites and metrics with no previous data as new", () => {
   assert.equal(all.visitors.change, null);
   assert.equal(all.sessions.change, null);
   assert.equal(all.views.change, null);
-  assert.equal(all.viewsPerVisit.change, null);
+  assert.equal(all.viewsPerSession.change, null);
 });
 
 test("change", () => {
@@ -118,4 +118,29 @@ test("sortSites", () => {
   assert.deepEqual(sortSites(l, "name").map((s) => s.site), ["a", "b", "c"]);
   assert.deepEqual(sortSites(l, "bogus").map((s) => s.site), ["c", "a", "b"]);
   assert.deepEqual(l, copy);
+});
+
+test("isTrackerSilent truth table", () => {
+  assert.equal(isTrackerSilent(0, 0), false);
+  assert.equal(isTrackerSilent(5, 0), true);
+  assert.equal(isTrackerSilent(5, 3), false);
+  assert.equal(isTrackerSilent(0, 3), false);
+});
+
+test("summarize flags a site silent when views stop", () => {
+  const { sites } = summarize([
+    { site: "gone", hours: [row(T - 30, 2, 2, 4), row(T - 24, 1, 1, 3)] },
+    { site: "live", hours: [row(T - 30, 2, 2, 4), row(T - 1, 1, 1, 1)] },
+    { site: "empty", hours: [] },
+    { site: "old", hours: [row(T - 24 - 24, 9, 9, 9)] },
+  ], T);
+  const by = Object.fromEntries(sites.map((s) => [s.site, s]));
+  assert.equal(by.gone.silent, true);
+  assert.equal(by.gone.views, 0);
+  assert.equal(by.gone.previousViews, 7);
+  assert.equal(by.live.silent, false);
+  assert.equal(by.live.views, 1);
+  assert.equal(by.empty.silent, false);
+  assert.equal(by.old.previousViews, 0);
+  assert.equal(by.old.silent, false);
 });
