@@ -21,7 +21,7 @@ export function start(
   script: Script,
 ): { track: (name: string) => void } {
   const config = readConfig(script);
-  if (!config || isLocalhost(win.location.hostname)) {
+  if (!config || isLocalhost(win.location.hostname) || navigator.webdriver === true) {
     return { track() {} };
   }
   const { location, history } = win;

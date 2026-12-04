@@ -21,7 +21,8 @@ diff -u analytics.did "$tmp/analytics.did" || {
 }
 
 # An upgrade of the deployed canister must keep its stable data: the current source must be
-# compatible with the signature of the first deployed version.
+# compatible with the baseline, the stable signature of the last release. It is updated at each
+# release (see README, Development).
 # shellcheck disable=SC2046
 "$moc" src/main.mo $(mops sources) --stable-types -o "$tmp/new.wasm"
 "$moc" --stable-compatible stable/before.most "$tmp/new.most" || {

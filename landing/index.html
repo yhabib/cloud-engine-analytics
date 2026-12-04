@@ -59,10 +59,11 @@
 <ol class="land-steps">
 <li>
 <h3>Install the app on your engine</h3>
-<p>This creates two canisters, the backend and the dashboard. The engine console shows them as one app, "Cloud Engine Analytics". You need git, Node.js and the icp CLI. Only an engine admin can create canisters. The subnet ID is on the Settings page of the engine.</p>
+<p>This creates two canisters, the backend and the dashboard. The engine console shows them as one app, "Analytics". You need git, Node.js and the icp CLI. Only an engine admin can create canisters. The subnet ID is on the Settings page of the engine.</p>
 <div class="land-code">
 <pre class="land-pre"><code id="install-commands">git clone %GITHUB_URL%
 cd cloud-engine-analytics
+git checkout "$(git tag --list 'v*' --sort=-v:refname | head -n 1)"
 icp identity link web <em>&lt;name&gt;</em> --app <em>&lt;engine-console-host&gt;</em>
 icp identity default <em>&lt;name&gt;</em>
 icp deploy -e ic --subnet <em>&lt;subnet-id&gt;</em></code></pre>
