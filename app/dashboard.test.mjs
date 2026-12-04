@@ -38,6 +38,8 @@ test("body class is dash", () => {
 
 test("one theme marker and one theme toggle, the toggle before the help button", () => {
   assert.equal(html.match(/<!-- shell:theme -->/g).length, 1);
+  const sheetAt = html.search(/<link\b[^>]*rel="stylesheet"/);
+  assert.ok(sheetAt > 0 && html.indexOf("<!-- shell:theme -->") < sheetAt);
   const toggles = tags.filter((t) => t.attrs["data-theme-toggle"]);
   assert.equal(toggles.length, 1);
   assert.equal(toggles[0].name, "button");
@@ -58,16 +60,24 @@ test("has the canister meta, the settings link and the help button", () => {
   assert.equal(settings.attrs.href, "/settings");
   assert.ok(settings.attrs["data-canister-link"]);
   assert.equal(find(tags, "help-button").attrs["aria-label"], "Keyboard shortcuts");
-  assert.equal(tags.filter((t) => t.name === "a" && t.attrs["aria-current"] === "page").length, 1);
+  const current = tags.filter((t) => t.name === "a" && t.attrs["aria-current"] === "page");
+  assert.equal(current.length, 1);
+  assert.equal(current[0].attrs.href, "/sites");
+  const brand = tags.findIndex((t) => t.name === "a" && t.attrs.class === "dash-brand");
+  assert.ok(brand >= 0);
+  assert.equal(tags[brand].attrs.href, "/sites");
+  assert.equal(tags[brand + 1].name, "img");
+  assert.equal(tags[brand + 1].attrs.src, "/icon.svg");
 });
 
-test("nav toggle controls the nav and sits right before it", () => {
+test("nav toggle controls the nav and comes before it", () => {
   const toggle = find(tags, "nav-toggle");
   assert.equal(toggle.attrs["aria-controls"], "dash-nav");
   assert.equal(toggle.attrs["aria-expanded"], "false");
   const nav = find(tags, "dash-nav");
   assert.equal(nav.name, "nav");
   assert.ok(idsIn(tags).has(toggle.attrs["aria-controls"]));
+  assert.ok(indexOfId(tags, "nav-toggle") < indexOfId(tags, "dash-nav"));
 });
 
 test("900px media block shows the nav behind the toggle", () => {

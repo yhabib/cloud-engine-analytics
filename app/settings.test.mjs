@@ -6,7 +6,7 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "./build.mjs";
 import { readStyle, tokenNames, usedVars, hasRawColor } from "./css-helpers.mjs";
-import { startTags } from "./html-helpers.mjs";
+import { startTags, visibleText } from "./html-helpers.mjs";
 
 const html = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "settings.html"), "utf8");
 const tags = startTags(html);
@@ -14,6 +14,14 @@ const tags = startTags(html);
 test("has the canister meta", () => {
   const meta = tags.find((t) => t.name === "meta" && t.attrs.name === "analytics-canister-id");
   assert.equal(meta?.attrs.content, "%ANALYTICS_ID%");
+});
+
+test("links the stylesheet and loads the bundle as a module", () => {
+  const sheet = tags.find((t) => t.name === "link" && t.attrs.rel === "stylesheet");
+  assert.equal(sheet?.attrs.href, "/styles.css");
+  const script = tags.find((t) => t.name === "script" && t.attrs.src);
+  assert.equal(script?.attrs.src, "/settings.js");
+  assert.equal(script.attrs.type, "module");
 });
 
 test("has no tracker script and no inline style; the only inline script is the theme one", () => {
@@ -33,8 +41,15 @@ test("has the two hidden sections in order", () => {
   for (const s of sections) assert.ok(s.attrs.hidden);
 });
 
-test("has no auth button or dashboard link of its own; the shell adds them", () => {
+test("has every element settings/main.js looks up by id, and the shell adds the auth button", () => {
   const ids = new Set(tags.map((t) => t.attrs.id));
+  const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "settings", "main.js"), "utf8");
+  const wanted = [...new Set([...src.matchAll(/\$\("([\w-]+)"\)/g)].map((m) => m[1]))].filter((id) => id !== "auth-button");
+  assert.ok(wanted.includes("gate") && wanted.includes("principal") && wanted.includes("message"));
+  for (const id of wanted) assert.ok(ids.has(id), id);
+  assert.equal(tags.find((t) => t.attrs.id === "message").attrs.role, "status");
+  assert.ok(tags.some((t) => t.name === "h1"));
+  assert.equal(visibleText(html.match(/<h1[\s\S]*?<\/h1>/)[0]), "Settings");
   assert.ok(!ids.has("auth-button"));
   assert.ok(!ids.has("dashboard-link"));
 });
