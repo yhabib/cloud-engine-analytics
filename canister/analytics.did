@@ -9,6 +9,7 @@ type Stats =
    oses: vec Row;
    paths: vec Row;
    referrers: vec Row;
+   rejected: nat;
    site: text;
    timeZones: vec Row;
    to: nat;

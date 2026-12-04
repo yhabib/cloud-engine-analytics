@@ -36,6 +36,8 @@ module {
     paths : [Row]; referrers : [Row]; utmSources : [Row]; devices : [Row];
     browsers : [Row]; oses : [Row]; languages : [Row]; timeZones : [Row];
     events : [EventRow];
+    // Beacons of the site answered with HTTP 429 on the days of the range.
+    rejected : Nat;
   };
   public type SiteInfo = { id : Text; origins : [Text]; isPublic : Bool };
 }

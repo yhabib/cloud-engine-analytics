@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { start } from "./tracker";
 
-function setup(opts: { hostname?: string; attrs?: boolean } = {}) {
+function setup(opts: { hostname?: string; attrs?: boolean; webdriver?: boolean } = {}) {
   const sent: any[] = [];
   const listeners: Record<string, () => void> = {};
   const location = {
@@ -30,6 +30,7 @@ function setup(opts: { hostname?: string; attrs?: boolean } = {}) {
   Object.defineProperty(win, "sessionStorage", { get: fail("sessionStorage") });
   vi.stubGlobal("navigator", {
     language: "de-CH",
+    ...(opts.webdriver === undefined ? {} : { webdriver: opts.webdriver }),
     sendBeacon: (u: string, d: string) => (sent.push([u, new URLSearchParams(d)]), true),
   });
   const script =
@@ -44,6 +45,21 @@ function setup(opts: { hostname?: string; attrs?: boolean } = {}) {
 }
 
 describe("tracker", () => {
+  it("does nothing when navigator.webdriver is true", () => {
+    const { api, sent, win, origPush, origReplace, history, listeners } = setup({ webdriver: true });
+    api.track("x");
+    expect(sent).toHaveLength(0);
+    expect(history.pushState).toBe(origPush);
+    expect(history.replaceState).toBe(origReplace);
+    expect(win.history.pushState).toBe(origPush);
+    expect(Object.keys(listeners)).toHaveLength(0);
+  });
+
+  it("sends a pageview on start when navigator.webdriver is false", () => {
+    const { sent } = setup({ webdriver: false });
+    expect(sent).toHaveLength(1);
+  });
+
   it("sends a pageview on start", () => {
     const { sent } = setup();
     expect(sent).toHaveLength(1);

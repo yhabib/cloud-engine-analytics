@@ -33,6 +33,7 @@ export const idlFactory = ({ IDL }) => {
     oses: IDL.Vec(Row),
     paths: IDL.Vec(Row),
     referrers: IDL.Vec(Row),
+    rejected: IDL.Nat,
     site: IDL.Text,
     timeZones: IDL.Vec(Row),
     to: IDL.Nat,
@@ -98,6 +99,7 @@ function toStats(s) {
     languages: s.languages.map(row),
     timeZones: s.timeZones.map(row),
     events: s.events.map((e) => ({ name: e.name, count: num(e.count) })),
+    rejected: num(s.rejected),
   };
 }
 

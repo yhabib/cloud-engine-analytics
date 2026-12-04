@@ -19,6 +19,7 @@ const fullStats = {
   languages: [row("en")],
   timeZones: [row("Europe/Paris")],
   events: [{ name: "signup", count: 7n }],
+  rejected: 4n,
 };
 
 function hasBigInt(v) {
@@ -43,6 +44,7 @@ test("stats converts every BigInt to Number and gets BigInt arguments", async ()
   assert.equal(out.from, 10);
   assert.equal(out.to, 20);
   assert.equal(out.site, "s1");
+  assert.equal(out.rejected, 4);
 });
 
 test("listSites returns SiteInfo", async () => {
