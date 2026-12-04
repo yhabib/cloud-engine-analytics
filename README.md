@@ -21,11 +21,11 @@ The country is approximate for now. The gateway computes it but does not forward
 
 ## Install on your engine
 
-The app is two canisters: the backend (`analytics`) and the dashboard (`app`). The engine console shows them as one app, "Analytics". You need git, Node.js 24 (see `.nvmrc`) and the icp CLI.
+The app is two canisters: the backend (`analytics`) and the dashboard (`app`). The engine console shows them as one app, "Analytics". You need git, Node.js (with npm), the icp CLI, mops and ic-wasm. Install the last three with `npm install --global @icp-sdk/icp-cli @icp-sdk/ic-wasm ic-mops`. The install script checks that all of them are on your PATH.
 
 ### Install the app on your engine
 
-`icp deploy` in the repo root installs the app as two canisters: the backend (`analytics`, from `canister/`) and the dashboard (`app`, from `app/`). Only an engine admin can create canisters. The subnet ID is on the Settings page of the engine.
+The app is installed as two canisters: the backend (`analytics`, from `canister/`) and the dashboard (`app`, from `app/`). Only an engine admin can create canisters. The subnet ID is on the Settings page of the engine.
 
 ```sh
 git clone https://github.com/yhabib/cloud-engine-analytics
@@ -33,14 +33,26 @@ cd cloud-engine-analytics
 git checkout "$(git tag --list 'v*' --sort=-v:refname | head -n 1)"
 icp identity link web <name> --app <engine-console-host>
 icp identity default <name>
-icp deploy -e ic --subnet <subnet-id>
+bash scripts/install.sh <subnet-id>
 ```
+
+The script checks the tools, deploys both canisters (analytics and app) to that subnet, then prints the dashboard URL and the next step. The end of its output looks like this:
+
+```text
+Installed Cloud Engine Analytics.
+Dashboard: https://<app-id>.icp.net
+Backend: https://<analytics-id>.icp.net
+Next step: open the dashboard, sign in with Internet Identity, and run this once with the principal it shows:
+  icp canister call -e ic analytics add_owner '(principal "<your-principal>")'
+```
+
+If the app is already installed, the script stops and points to the upgrade command (`icp deploy -e ic`).
 
 The checkout line picks the newest release tag, so you deploy a tested release and not the head of main.
 
 ### Add your site
 
-Open the dashboard with the "Open" button of the app in the engine console. Sign in with Internet Identity.
+Open the dashboard URL the script printed (the "Open" button of the app in the engine console works too). Sign in with Internet Identity.
 
 A new install has no owners. The dashboard says you are not an owner and shows your principal. Run this command once from the repo folder, with the identity that deployed (a controller):
 
@@ -297,7 +309,7 @@ icp canister call analytics add_owner '(principal "<principal shown by the app>"
 - `app/`: the static site with the dashboard (`/sites`), the settings (`/settings`) and the tracker (`/tracker.js`).
 - `landing/`: the product site, only `/` and `/docs`. Its old `/dashboard.html` and `/settings.html` redirect to the app.
 - `tracker/`: the tracking script (under 1.5 kB, gzipped).
-- `scripts/`: `ci.sh` runs every `scripts/ci/*.sh`, the checks for all parts, on each pull request. `deploy.sh` is our production deploy of all three canisters.
+- `scripts/`: `ci.sh` runs every `scripts/ci/*.sh`, the checks for all parts, on each pull request. `scripts/ci/shell.sh` runs `shellcheck -x` on every `scripts/**/*.sh`, so each new shell script must pass it. `deploy.sh` is our production deploy of all three canisters. `install.sh` is the one-command install of the app on an engine, and `install-test.sh` its tests.
 - `scripts/release.sh`: builds the WASMs, the checksums and the notes of a release.
 - `CHANGELOG.md`: what changed in each release.
 
@@ -332,7 +344,7 @@ set_site_public("landing", true)
 
 ## Where it goes
 
-`icp deploy` in the repo root installs the app as two canisters, `analytics` (from `canister/`) and `app` (from `app/`). The engine console groups them as one project, "Analytics", with the canisters "Backend" (analytics) and "Dashboard" (app). The app is the main canister and its icon is `/icon.svg`. There is no `__META_BASE_URL`, so the console opens the app's gateway URL.
+`icp deploy` in the repo root installs the app (`scripts/install.sh` runs it for a first install) as two canisters, `analytics` (from `canister/`) and `app` (from `app/`). The engine console groups them as one project, "Analytics", with the canisters "Backend" (analytics) and "Dashboard" (app). The app is the main canister and its icon is `/icon.svg`. There is no `__META_BASE_URL`, so the console opens the app's gateway URL.
 
 The landing page is its own project, "Analytics Landing Page", and deploys from `landing/` (`cd landing && icp deploy`).
 
