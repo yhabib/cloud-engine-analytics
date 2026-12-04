@@ -48,7 +48,7 @@ test("has the tracker tag for the landing site", () => {
   assert.match(tag, /data-canister-url="%ANALYTICS_URL%"/);
 });
 
-test("has the five sections", () => {
+test("has the six sections", () => {
   const h2 = [...html.matchAll(/<h2 class="page__heading"[^>]*>([^<]*)</g)].map((m) => m[1]);
   assert.deepEqual(h2, [
     "Install the app",
@@ -56,7 +56,16 @@ test("has the five sections", () => {
     "Content Security Policy",
     "Allowed origins and custom domains",
     "What the canister stores",
+    "Limits and abuse",
   ]);
+});
+
+test("the limits section names the limits and the abuse paths", () => {
+  const section = html.match(/<section aria-labelledby="limits-title">[\s\S]*?<\/section>/)?.[0] ?? "";
+  assert.ok(section);
+  for (const word of ["3000", "429", "X-Real-IP", "Origin", "http_request_update"]) {
+    assert.ok(section.includes(word), word);
+  }
 });
 
 test("snippets and key terms are present", () => {
