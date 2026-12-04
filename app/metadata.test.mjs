@@ -32,7 +32,7 @@ function listed(text) {
 test("app/canister.yaml has the console variables", () => {
   const vars = envVars(read("./canister.yaml"));
   assert.deepEqual(vars, {
-    __META_PROJECT: "Cloud Engine Analytics",
+    __META_PROJECT: "Analytics",
     __META_NAME: "Dashboard",
     __META_MAIN_CANISTER: "true",
     __META_ICON_PATH: "/icon.svg",
@@ -42,7 +42,7 @@ test("app/canister.yaml has the console variables", () => {
 
 test("the analytics canister has the console variables", () => {
   assert.deepEqual(envVars(read("../canister/canister.yaml")), {
-    __META_PROJECT: "Cloud Engine Analytics",
+    __META_PROJECT: "Analytics",
     __META_NAME: "Backend",
   });
 });
