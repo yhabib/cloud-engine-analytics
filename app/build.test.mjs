@@ -53,7 +53,7 @@ test("styles.css is the minified sources: tokens, then base, then the rest sorte
 test("styles.css is minified", () =>
   built({}, (dir) => {
     const css = readFileSync(join(dir, "styles.css"), "utf8");
-    assert.ok(css.length < styleSources().length);
+    assert.ok(Buffer.byteLength(css) < Buffer.byteLength(styleSources()));
     assert.ok(!css.includes("/*"));
     assert.ok(!/^ {2}/m.test(css));
   }));
@@ -61,12 +61,13 @@ test("styles.css is minified", () =>
 test("styles.css keeps the Switzer @font-face rules", () =>
   built({}, (dir) => {
     const css = readFileSync(join(dir, "styles.css"), "utf8");
-    const faces = css.match(/@font-face\{[^}]*\}/g).filter((r) => r.includes("Switzer"));
+    const faces = (css.match(/@font-face\{[^}]*\}/g) ?? []).filter((rule) => rule.includes("Switzer"));
     assert.equal(faces.length, 3);
     for (const w of [400, 500, 600]) {
-      const face = faces.find((r) => new RegExp(`url\\(["']?/fonts/switzer-${w}\\.woff2["']?\\)`).test(r));
+      const url = new RegExp(`url\\((["']?)/fonts/switzer-${w}\\.woff2\\1\\)`);
+      const face = faces.find((rule) => url.test(rule));
       assert.ok(face, `switzer-${w}`);
-      assert.ok(face.includes("font-display:swap"), `switzer-${w} font-display`);
+      assert.match(face, /[;{]font-display:swap[;}]/, `switzer-${w} font-display`);
     }
   }));
 
