@@ -1,8 +1,9 @@
 name: analytics
 recipe:
   type: "@dfinity/motoko@v5.1.0"
+# This canister needs cycles. See Cycles in README.md for the freezing threshold and top-ups.
 settings:
   environment_variables:
     # The engine console groups the app and names it from these.
-    __META_PROJECT: "Cloud Engine Analytics"
+    __META_PROJECT: "Analytics"
     __META_NAME: "Backend"

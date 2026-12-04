@@ -8,12 +8,16 @@ describe("collectPageView", () => {
   it("uses / for an empty pathname", () => {
     expect(collectPageView({ pathname: "" }, { referrer: "" }).path).toBe("/");
   });
-  it("gives an empty string for an empty referrer", () => {
-    expect(collectPageView({ pathname: "/" }, { referrer: "" }).referrer).toBe("");
-  });
-  it("keeps a non-empty referrer", () => {
-    expect(
-      collectPageView({ pathname: "/" }, { referrer: "https://example.com/" }).referrer,
-    ).toBe("https://example.com/");
+  it.each([
+    ["https://news.ycombinator.com/item?id=1", "https://news.ycombinator.com"],
+    ["https://example.com/", "https://example.com"],
+    ["https://user:pw@WWW.Foo.com:81/x?y#z", "https://www.foo.com:81"],
+    ["https://foo.com:443/a", "https://foo.com"],
+    ["", ""],
+    ["not a url", ""],
+    ["about:blank", ""],
+    ["android-app://com.google.android.gm/", ""],
+  ])("normalizes referrer %j to %j", (referrer, origin) => {
+    expect(collectPageView({ pathname: "/" }, { referrer }).referrer).toBe(origin);
   });
 });

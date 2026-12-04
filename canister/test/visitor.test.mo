@@ -25,12 +25,3 @@ assert Visitor.hash(Blob.fromArray([1, 2, 3, 5]), "1.2.3.4", "agent", "site") !=
 assert Visitor.hash(salt, "1.2.3.5", "agent", "site") != h;
 assert Visitor.hash(salt, "1.2.3.4", "agent2", "site") != h;
 assert Visitor.hash(salt, "1.2.3.4", "agent", "site2") != h;
-
-// limitHash
-let lh = Visitor.limitHash(salt, "1.2.3.4");
-assert lh.size() == 32;
-assert lh == Sha256.fromBlob(#sha256, Blob.fromArray([1, 2, 3, 4, 0x31, 0x2e, 0x32, 0x2e, 0x33, 0x2e, 0x34]));
-assert Visitor.limitHash(Blob.fromArray([1, 2, 3, 5]), "1.2.3.4") != lh;
-assert Visitor.limitHash(salt, "1.2.3.5") != lh;
-assert lh != Visitor.hash(salt, "1.2.3.4", "agent", "site");
-assert lh != Visitor.hash(salt, "1.2.3.4", "", "");

@@ -226,7 +226,7 @@
 
 .dash .dash-message {
   margin: 0;
-  color: var(--dash-accent);
+  color: var(--dash-alert);
   font-size: 13px;
 }
 
@@ -292,7 +292,7 @@
 }
 
 .dash .dashboard__state--error {
-  color: var(--dash-accent);
+  color: var(--dash-alert);
 }
 
 .dash .dashboard__state p {

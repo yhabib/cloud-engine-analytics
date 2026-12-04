@@ -23,16 +23,20 @@ export const idlFactory = ({ IDL }) => {
     visitors: IDL.Nat,
   });
   const EventRow = IDL.Record({ count: IDL.Nat, name: IDL.Text });
+  const PageRow = IDL.Record({ bounces: IDL.Nat, exits: IDL.Nat, key: IDL.Text, sessions: IDL.Nat, views: IDL.Nat });
   const Stats = IDL.Record({
     browsers: IDL.Vec(Row),
     days: IDL.Vec(DayRow),
     devices: IDL.Vec(Row),
     events: IDL.Vec(EventRow),
+    exitPages: IDL.Vec(PageRow),
     from: IDL.Nat,
     languages: IDL.Vec(Row),
     oses: IDL.Vec(Row),
+    pages: IDL.Vec(PageRow),
     paths: IDL.Vec(Row),
     referrers: IDL.Vec(Row),
+    rejected: IDL.Nat,
     site: IDL.Text,
     timeZones: IDL.Vec(Row),
     to: IDL.Nat,
@@ -82,6 +86,14 @@ const count = (c) => ({
   bounces: num(c.bounces),
 });
 
+const pageRow = (p) => ({
+  key: p.key,
+  views: num(p.views),
+  sessions: num(p.sessions),
+  exits: num(p.exits),
+  bounces: num(p.bounces),
+});
+
 function toStats(s) {
   return {
     site: s.site,
@@ -98,6 +110,9 @@ function toStats(s) {
     languages: s.languages.map(row),
     timeZones: s.timeZones.map(row),
     events: s.events.map((e) => ({ name: e.name, count: num(e.count) })),
+    rejected: num(s.rejected),
+    pages: s.pages.map(pageRow),
+    exitPages: s.exitPages.map(pageRow),
   };
 }
 
