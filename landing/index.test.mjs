@@ -92,7 +92,31 @@ test("install section: commands, snippet and Copy buttons", () => {
     const buttons = tags.filter((t) => t.name === "button" && t.attrs["data-copy"] === id);
     assert.equal(buttons.length, 1, id);
     assert.ok(String(buttons[0].attrs.class).split(" ").includes("land-copy"));
+    assert.equal(buttons[0].attrs.type, "button", id);
   }
+});
+
+test("install section: heading, intro, prerequisites, four steps and guidance", () => {
+  const m = html.match(/<section\b[^>]*\bid="install"[^>]*>[\s\S]*?<\/section>/);
+  assert.ok(m, "#install");
+  const tags = startTags(m[0]);
+  assert.equal(tags.filter((t) => t.name === "ol").length, 1);
+  assert.equal(tags.filter((t) => t.name === "h3").length, 4);
+  const text = visibleText(m[0]);
+  for (const s of [
+    "Four steps, then real numbers.",
+    "The app runs on your engine.",
+    "You need:",
+    "git", "Node.js", "the icp CLI", "the subnet ID",
+    "Install the app on your engine",
+    "Make yourself an owner",
+    "Add your site",
+    "Add the script tag",
+    "takes a few minutes",
+    "engine console",
+    '"Open" button',
+    '"Check again"',
+  ]) assert.ok(text.includes(s), s);
 });
 
 test("the snippet never names the landing canister or %LANDING_URL%", async () => {
@@ -268,6 +292,10 @@ const count = (h, s) => h.split(s).length - 1;
 test("built index.html has one header, one footer, the nav and the theme button", async () => {
   const built = await builtIndex();
   const tags = startTags(built);
+  const body = tags.filter((t) => t.name === "body");
+  assert.equal(body.length, 1);
+  const bodyClasses = String(body[0].attrs.class).split(" ");
+  assert.ok(bodyClasses.includes("dash") && bodyClasses.includes("land"));
   assert.equal(tags.filter((t) => t.name === "header").length, 1);
   assert.equal(tags.filter((t) => t.name === "footer").length, 1);
   assert.equal(tags.filter((t) => t.attrs["data-theme-toggle"] !== undefined).length, 1);
