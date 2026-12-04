@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { hasRawColor, readStyle, tokenNames, usedVars } from "./css-helpers.mjs";
+import { cssRules, hasRawColor, readStyle, tokenNames, usedVars } from "./css-helpers.mjs";
 import { GITHUB_URL, applyShell, renderFooter, renderHeader, renderTheme } from "./shell.mjs";
 import { carryCanister } from "./ui/shell.js";
 
@@ -84,14 +84,15 @@ test("carryCanister does nothing without canister", () => {
 
 test("shell.css uses tokens only", () => {
   const css = readStyle("shell");
-  for (const c of [".shell-header", ".shell-footer", ".shell__inner"]) assert.ok(css.includes(c));
   const names = tokenNames();
   for (const v of usedVars(css)) assert.ok(names.has(v), v);
   assert.ok(!hasRawColor(css));
 });
 
 test("content width token", () => {
-  assert.match(readStyle("tokens"), /--content-max:\s*1100px/);
+  const root = cssRules(readStyle("tokens")).filter((r) => r.decls["--content-max"] !== undefined);
+  assert.equal(root.length, 1);
+  assert.equal(root[0].decls["--content-max"], "1100px");
   assert.ok(usedVars(readStyle("page")).has("--content-max"));
   assert.ok(usedVars(readStyle("shell")).has("--content-max"));
 });

@@ -46,6 +46,16 @@ const ownerOrController = (msg) => ({ controller: OK, owner: OK, stranger: msg, 
 // state) how to put the state back after an allowed call.
 const rules = {
   health: { rule: all, call: (a) => a.health() },
+  // Stub until the resources query is implemented; will become ownerOnly('not an owner').
+  resources: {
+    rule: {
+      controller: 'not implemented',
+      owner: 'not implemented',
+      stranger: 'not implemented',
+      anonymous: 'not implemented',
+    },
+    call: (a) => a.resources(),
+  },
   http_request: {
     rule: all,
     call: (a) => a.http_request({ method: 'GET', url: '/', headers: [], body: [], certificate_version: [] }),
