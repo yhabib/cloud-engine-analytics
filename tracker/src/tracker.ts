@@ -19,13 +19,13 @@ export type Script = { getAttribute(name: string): string | null } | null;
 export function start(
   win: Win,
   script: Script,
-): { track: (name: string) => void } {
+): { track: (name: string, value?: string) => void } {
   const config = readConfig(script);
   if (!config || isLocalhost(win.location.hostname) || navigator.webdriver === true) {
     return { track() {} };
   }
   const { location, history } = win;
-  const make = (n: string): Beacon => {
+  const make = (n: string, v?: string): Beacon => {
     let z = "";
     try {
       z = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
@@ -35,7 +35,9 @@ export function start(
       l = navigator.language || "";
     } catch {}
     const pv = collectPageView(location, win.document);
-    return { n, p: pv.path, r: pv.referrer, u: readUtmSource(location.search), l, z };
+    const b: Beacon = { n, p: pv.path, r: pv.referrer, u: readUtmSource(location.search), l, z };
+    if (n !== "" && typeof v === "string" && v !== "") b.v = v;
+    return b;
   };
   let last = "";
   const view = () => {
@@ -55,8 +57,8 @@ export function start(
   win.addEventListener("popstate", check);
   view();
   return {
-    track(name) {
-      send(config.endpoint, make(name));
+    track(name, value) {
+      send(config.endpoint, make(name, value));
     },
   };
 }
