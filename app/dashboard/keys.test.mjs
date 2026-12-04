@@ -99,3 +99,10 @@ test("/ gives search, but not while typing", () => {
   assert.equal(shortcutOf(ev("/", { target: { tagName: "INPUT" } })), null);
   assert.equal(shortcutOf(ev("?")), "help");
 });
+
+test("mountHelp renders the help list as markup, not escaped text", () => {
+  const { button, panel } = fakes();
+  mountHelp(button, panel);
+  assert.ok(panel.innerHTML.startsWith('<h3 class="keys-title">Keyboard shortcuts</h3><dl class="keys-list"><dt>'));
+  assert.ok(!panel.innerHTML.includes("&lt;"));
+});
