@@ -79,6 +79,8 @@ test("no style element and no style attribute", () => {
   assert.doesNotMatch(html, /\sstyle=/i);
 });
 
+const CHECKOUT = `git checkout "$(git tag --list 'v*' --sort=-v:refname | head -n 1)"`;
+
 test("the install section has the steps, commands and copy buttons", () => {
   const sec = html.match(/<section aria-labelledby="install-title">[\s\S]*?<\/section>/)?.[0] ?? "";
   assert.ok(sec.length > 0);
@@ -91,6 +93,8 @@ test("the install section has the steps, commands and copy buttons", () => {
     "icp identity link web &lt;name&gt; --app &lt;engine-console-host&gt;",
     "icp identity default &lt;name&gt;",
     "icp deploy -e ic --subnet &lt;subnet-id&gt;",
+    CHECKOUT,
+    "git fetch --tags",
     "add_owner",
     "icp deploy -e ic",
     "reinstall",
@@ -116,6 +120,18 @@ test("built docs page has the repository URL in the clone line", async () => {
     await build(out, {});
     const built = readFileSync(join(out, "docs", "index.html"), "utf8");
     assert.ok(built.includes(`git clone ${GITHUB_URL}`));
+    assert.ok(!built.includes("%GITHUB_URL%"));
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+});
+
+test("built docs page links the releases page and has no placeholder", async () => {
+  const out = mkdtempSync(join(tmpdir(), "landing-docs-rel-"));
+  try {
+    await build(out, {});
+    const built = readFileSync(join(out, "docs", "index.html"), "utf8");
+    assert.ok(built.includes('href="https://github.com/yhabib/cloud-engine-analytics/releases"'));
     assert.ok(!built.includes("%GITHUB_URL%"));
   } finally {
     rmSync(out, { recursive: true, force: true });

@@ -2,6 +2,7 @@
 type Count__826525258 =
   {bounces : Nat; sessions : Nat; views : Nat; visitors : Nat};
 type Count__945626952 = {sessions : Nat; views : Nat; visitors : Nat};
+type Counts__880163560 = {views : Nat; visitors : Nat};
 type DayV1__960448010 =
   {
     browser : Map__546314096<Text, KeyCount__124351686>;
@@ -29,6 +30,7 @@ type Day__991709551 =
     utmSource : Map__546314096<Text, KeyCount__124351686>
   };
 type Days__425707340 = Map__546314096<Nat, Day__991709551>;
+type Hours__428534920 = Map__546314096<Nat, Count__826525258>;
 type KeyCount__124351686 = {sessions : Nat; views : Nat; visitors : Nat};
 type Map__368546590<K, V> =
   {root : Tree__106835754<K, V>; size : Nat__93962160};
@@ -62,8 +64,15 @@ actor {
       seen : Set__664526086<Text>;
       sites : Map__546314096<Text, Days__425707340>
     };
+  stable var hourlyState :
+    {root : Tree__106835754<Text, Hours__428534920>; size : Nat__93962160};
   stable var liveState :
     {day : Nat; sites : Map__546314096<Text, Map__546314096<Text, Int>>};
+  stable var minutes :
+    {
+      root : Tree__106835754<Text, Map__546314096<Nat, Counts__880163560>>;
+      size : Nat__93962160
+    };
   stable var months :
     {
       months : Map__546314096<Text, Map__546314096<Nat, Day__991709551>>;

@@ -4,5 +4,5 @@ recipe:
 settings:
   environment_variables:
     # The engine console groups the app and names it from these.
-    __META_PROJECT: "Cloud Engine Analytics"
+    __META_PROJECT: "Analytics"
     __META_NAME: "Backend"
