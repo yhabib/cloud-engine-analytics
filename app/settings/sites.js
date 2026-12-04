@@ -74,12 +74,16 @@ export function renderDeleteDataDialog(id) {
 export function renderDialogContent(id) {
   return `<div class="dialog__header"><h3 class="dialog__title">Remove site ${escape(id)}?</h3></div>
 <div class="dialog__body">
-<label><input type="checkbox" data-delete-data> Also delete all stored data of this site</label>
+<p>This also deletes all data of this site. This cannot be undone.</p>
+<div class="field">
+<label class="field__label" for="remove-site-confirm">Type <strong>${escape(id)}</strong> to confirm</label>
+<input class="input" id="remove-site-confirm" type="text" autocomplete="off" spellcheck="false" data-typed>
+</div>
 <p class="settings__error" data-dialog-error role="alert"></p>
 </div>
 <div class="dialog__footer settings__actions">
 <button type="button" class="button button--secondary" data-cancel>Cancel</button>
-<button type="button" class="button button--danger" data-confirm>Remove</button>
+<button type="button" class="button button--danger" data-confirm disabled>Remove</button>
 </div>`;
 }
 
@@ -144,9 +148,8 @@ export async function createSite(ctx, idText, originsText) {
 }
 
 // Resolves to { error } or { id }; never rejects.
-export async function removeSite(ctx, id, deleteData) {
+export async function removeSite(ctx, id) {
   try {
-    if (deleteData) await ctx.client.deleteSiteData(id);
     await ctx.client.removeSite(id);
     await ctx.refreshSites();
     ctx.notify(`Site ${id} removed.`);
@@ -279,16 +282,16 @@ export function mount(root, ctx) {
     if (!row) return;
     const id = row.getAttribute("data-site");
     const action = actionBtn.getAttribute("data-menu-action");
-    if (action === "remove") {
-      openDialog(renderDialogContent(id), () => removeSite(ctx, id, dialog.querySelector("[data-delete-data]").checked));
-    } else if (action === "delete-data") {
+    const confirmTyped = (html, run) => {
       const ready = () => canConfirm(dialog.querySelector("[data-typed]").value, id);
-      openDialog(renderDeleteDataDialog(id), () => deleteData(ctx, id), ready);
+      openDialog(html, run, ready);
       const typed = dialog.querySelector("[data-typed]");
       const confirm = dialog.querySelector("[data-confirm]");
       typed.addEventListener("input", () => {
         confirm.disabled = !ready();
       });
-    }
+    };
+    if (action === "remove") confirmTyped(renderDialogContent(id), () => removeSite(ctx, id));
+    else if (action === "delete-data") confirmTyped(renderDeleteDataDialog(id), () => deleteData(ctx, id));
   });
 }
