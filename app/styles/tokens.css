@@ -64,6 +64,7 @@
   --dash-chip: rgba(255, 255, 255, 0.6);
   --dash-chip-hover: rgba(255, 255, 255, 0.95);
   --dash-accent: #d23f27;
+  --dash-alert: #b02e1a;
   --dash-on-accent: #ffffff;
   --dash-menu: #ffffff;
   --dash-menu-shadow: 0 18px 40px -12px rgba(19, 19, 21, 0.28);
@@ -125,6 +126,7 @@
   --dash-chip: rgba(255, 255, 255, 0.045);
   --dash-chip-hover: rgba(255, 255, 255, 0.11);
   --dash-accent: #f26a52;
+  --dash-alert: #f26a52;
   --dash-on-accent: #ffffff;
   --dash-menu: #211f1b;
   --dash-menu-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.7);

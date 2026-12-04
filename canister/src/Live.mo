@@ -20,9 +20,14 @@ module {
 
   public func empty() : State = { sites = PureMap.empty<Text, PureMap.Map<Text, Int>>(); day = 0 };
 
+  /// If `today > s.day`, drops every visitor and moves to `today`; otherwise `s` unchanged.
+  public func resetDay(s : State, today : Nat) : State {
+    if (today > s.day) { { sites = PureMap.empty<Text, PureMap.Map<Text, Int>>(); day = today } } else s;
+  };
+
   public func record(s : State, site : Text, visitor : Text, nowNs : Int) : State {
     let today = Visitor.dayOf(nowNs);
-    let base : State = if (today > s.day) { { sites = PureMap.empty<Text, PureMap.Map<Text, Int>>(); day = today } } else s;
+    let base = resetDay(s, today);
     var m = switch (PureMap.get(base.sites, Text.compare, site)) {
       case (?m) m;
       case null PureMap.empty<Text, Int>();
