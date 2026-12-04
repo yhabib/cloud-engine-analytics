@@ -4,6 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
+import { GITHUB_URL } from "../app/shell.mjs";
 import { build, formatKb, renderHtml, trackerFile, trackerKb } from "./build.mjs";
 
 const A = "aaaaa-bbbbb-ccccc-ddddd-cai";
@@ -47,6 +48,7 @@ test("build writes index.html with no placeholders left", async () => {
     const out = readFileSync(join(dir, "index.html"), "utf8");
     assert.ok(!out.includes("%ANALYTICS_URL%"));
     assert.ok(!out.includes("%LANDING_URL%"));
+    assert.ok(!out.includes("%GITHUB_URL%"));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -161,4 +163,8 @@ test("%APP_URL% comes from APP_CANISTER_ID, empty when unset or invalid", () => 
   assert.equal(renderHtml("%APP_URL%|%APP_URL%", { APP_CANISTER_ID: ` ${L}\n` }), `https://${L}.icp.net|https://${L}.icp.net`);
   assert.equal(renderHtml("[%APP_URL%]", {}), "[]");
   assert.equal(renderHtml("[%APP_URL%]", { APP_CANISTER_ID: "nope" }), "[]");
+});
+
+test("%GITHUB_URL% becomes the repository URL", () => {
+  assert.equal(renderHtml("%GITHUB_URL%|%GITHUB_URL%", {}), `${GITHUB_URL}|${GITHUB_URL}`);
 });

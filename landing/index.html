@@ -19,7 +19,7 @@
 <nav class="dash-nav" aria-label="Main">
 <a href="#install">Install</a>
 <a href="/docs/index.html">Docs</a>
-<a href="https://github.com/dfinity/cloud-engine-analytics">GitHub</a>
+<a href="%GITHUB_URL%">GitHub</a>
 </nav>
 <span class="dash-spacer"></span>
 <button type="button" class="keys-btn" data-theme-toggle></button>
@@ -61,7 +61,7 @@
 <h3>Install the app on your engine</h3>
 <p>This creates two canisters, the backend and the dashboard. The engine console shows them as one app, "Cloud Engine Analytics". You need git, Node.js and the icp CLI. Only an engine admin can create canisters. The subnet ID is on the Settings page of the engine.</p>
 <div class="land-code">
-<pre class="land-pre"><code id="install-commands">git clone https://github.com/dfinity/cloud-engine-analytics
+<pre class="land-pre"><code id="install-commands">git clone %GITHUB_URL%
 cd cloud-engine-analytics
 icp identity link web <em>&lt;name&gt;</em> --app <em>&lt;engine-console-host&gt;</em>
 icp identity default <em>&lt;name&gt;</em>
@@ -111,7 +111,7 @@ icp deploy -e ic --subnet <em>&lt;subnet-id&gt;</em></code></pre>
 <div class="land-end">
 <h2 class="land-end-title">Open source. Runs on your engine.</h2>
 <span class="dash-spacer"></span>
-<a class="land-link" href="https://github.com/dfinity/cloud-engine-analytics">View the source</a>
+<a class="land-link" href="%GITHUB_URL%">View the source</a>
 <a class="dash-pill land-pill-big" href="#install">Add it to your app</a>
 </div>
 <footer class="land-footer">
@@ -119,7 +119,7 @@ icp deploy -e ic --subnet <em>&lt;subnet-id&gt;</em></code></pre>
 <span class="dash-spacer"></span>
 <a href="/docs/index.html">Docs</a>
 <a href="%APP_URL%/sites/landing">Dashboard</a>
-<a href="https://github.com/dfinity/cloud-engine-analytics">GitHub</a>
+<a href="%GITHUB_URL%">GitHub</a>
 </footer>
 </div>
 </body>

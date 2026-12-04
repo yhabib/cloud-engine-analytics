@@ -3,7 +3,7 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, write
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
-import { applyShell } from "../app/shell.mjs";
+import { applyShell, GITHUB_URL } from "../app/shell.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const trackerFile = resolve(here, "../tracker/dist/tracker.js");
@@ -39,7 +39,8 @@ export function renderHtml(html, env = process.env, { trackerKb = "" } = {}) {
     .replaceAll("%ANALYTICS_ID%", () => analyticsId)
     .replaceAll("%ANALYTICS_URL%", () => analytics)
     .replaceAll("%LANDING_URL%", () => landing)
-    .replaceAll("%TRACKER_KB%", () => trackerKb);
+    .replaceAll("%TRACKER_KB%", () => trackerKb)
+    .replaceAll("%GITHUB_URL%", () => GITHUB_URL);
 }
 
 export async function build(outDir = defaultOutDir, env = process.env) {

@@ -28,7 +28,7 @@ The app is two canisters: the backend (`analytics`) and the dashboard (`app`). T
 `icp deploy` in the repo root installs the app as two canisters: the backend (`analytics`, from `canister/`) and the dashboard (`app`, from `app/`). Only an engine admin can create canisters. The subnet ID is on the Settings page of the engine.
 
 ```sh
-git clone https://github.com/dfinity/cloud-engine-analytics
+git clone https://github.com/yhabib/cloud-engine-analytics
 cd cloud-engine-analytics
 icp identity link web <name> --app <engine-console-host>
 icp identity default <name>
