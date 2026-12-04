@@ -13,6 +13,7 @@ import { mountMetricRow } from "./metric-row.js";
 import { mountChart } from "./plot.js";
 import { mountLive } from "./live.js";
 import { initMap } from "./map.js";
+import { markStale, markBusy } from "./stale.js";
 import { init as initTabs } from "../ui/tabs.js";
 import { carryCanister } from "../ui/shell.js";
 
@@ -25,6 +26,7 @@ const authButton = $("auth-button");
 const message = $("message");
 let signedIn = false;
 let current = null; // the last state given to render
+let drawn = null; // the state behind the visible series
 let series = [];
 let sortId = DEFAULT_SORT; // the sort chosen on the sites page
 
@@ -71,7 +73,7 @@ function seriesOf(state) {
 let scrubAt = null; // the bar under the pointer or keyboard, or null
 function onScrub(i) {
   scrubAt = i;
-  if (!current || !current.stats || isMenuOpen()) return;
+  if (!drawn?.stats || isMenuOpen()) return;
   const bucket = i == null ? null : series[i];
   if (i != null && !bucket) return;
   const shown = bucket && !bucket.future ? bucket : null;
@@ -79,18 +81,24 @@ function onScrub(i) {
   row.scrub(shown && bucket.minute == null ? i : null);
   say.innerHTML = shown
     ? sayHtml({
-        site: current.site,
-        metric: chartMetric(current),
-        value: metricValue(shown, chartMetric(current)),
-        rangeId: current.range,
+        site: drawn.site,
+        metric: chartMetric(drawn),
+        value: metricValue(shown, chartMetric(drawn)),
+        rangeId: drawn.range,
         bucket: shown,
       })
-    : totalHtml(current);
+    : totalHtml(drawn);
 }
 
 const metrics = $("metrics");
 const row = mountMetricRow(metrics, { onPick: (id) => controller.selectMetric(id) });
 const chart = mountChart(plot, axis, { onScrub });
+plot.addEventListener("keydown", (e) => {
+  if (current?.loading && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }
+}, { capture: true });
 const help = mountHelp($("help-button"), $("help-panel"));
 if ($("nav-toggle") && $("dash-nav")) mountNav($("nav-toggle"), $("dash-nav"));
 
@@ -99,13 +107,32 @@ const live = mountLive($("live"), { onOpen: () => controller.selectRange("realti
 const STABLE = ["site", "range", "metric", "stats", "html", "signedIn", "busy", "message"];
 const sameSites = (a, b) =>
   a === b || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((s, i) => s === b[i] || JSON.stringify(s) === JSON.stringify(b[i])));
+const staleElements = [metrics, plot, axis, report];
+
+function updateStatus(state) {
+  signedIn = state.signedIn;
+  authButton.textContent = signedIn ? "Sign out" : "Sign in";
+  authButton.disabled = state.busy;
+  message.textContent = state.message;
+}
 
 function render(state) {
   const prev = current;
-  const liveOnly = !!prev && state.stats && STABLE.every((k) => prev[k] === state[k]) && sameSites(prev.sites, state.sites);
   current = state;
+  if (state.loading && prev?.stats) {
+    live.update(state.site ? state.live : null);
+    markStale(staleElements, true);
+    markBusy(report, true);
+    updateStatus(state);
+    return;
+  }
+  markStale(staleElements, false);
+  markBusy(report, false);
+
   const { stats } = state;
+  const liveOnly = !!prev && !prev.loading && stats && STABLE.every((k) => prev[k] === state[k]) && sameSites(prev.sites, state.sites);
   live.update(state.site ? state.live : null);
+  if (!state.loading) drawn = state;
   if (liveOnly) {
     // A 30 s refresh: only the chart and the live element change.
     series = seriesOf(state);
@@ -142,10 +169,7 @@ function render(state) {
     const grid = report.querySelector("[data-site-grid]");
     if (grid) grid.outerHTML = state.grid;
   }
-  signedIn = state.signedIn;
-  authButton.textContent = signedIn ? "Sign out" : "Sign in";
-  authButton.disabled = state.busy;
-  message.textContent = state.message;
+  updateStatus(state);
 }
 
 const controller = createController({
@@ -216,9 +240,9 @@ document.addEventListener("keydown", (e) => {
   } else if (RANGES.some((r) => r.id === action)) {
     controller.selectRange(action);
   } else if (action === "prev") {
-    if (current?.stats) chart.step(-1);
+    if (current?.stats && !current.loading) chart.step(-1);
   } else if (action === "next") {
-    if (current?.stats) chart.step(1);
+    if (current?.stats && !current.loading) chart.step(1);
   } else if (action === "escape") {
     help.toggle(false);
     chart.scrub(null);

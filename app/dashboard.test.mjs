@@ -117,6 +117,15 @@ test("dashboard.css themes selection and focus ring", () => {
   assert.match(css, /\.dash :focus-visible\s*\{[^}]*2px solid var\(--dash-accent\)[^}]*outline-offset: 3px/);
 });
 
+test("dashboard.css dims stale content without hiding it", () => {
+  const css = readStyle("dashboard");
+  const rule = css.match(/\.dash \[data-stale\]\s*\{([^}]+)\}/)?.[1];
+  assert.ok(rule);
+  const opacity = Number(rule.match(/\bopacity:\s*([\d.]+)\s*;/)?.[1]);
+  assert.ok(opacity > 0 && opacity < 1);
+  assert.doesNotMatch(rule, /display:\s*none/);
+});
+
 test("has every element main.js looks up by id", () => {
   const main = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "dashboard", "main.js"), "utf8");
   const ids = new Set([...main.matchAll(/\$\("([a-z-]+)"\)/g)].map((m) => m[1]));
@@ -140,6 +149,12 @@ test("main.js live-only render compares sites by content, not identity", () => {
   const stable = main.match(/const STABLE = \[([^\]]*)\]/)[1];
   assert.doesNotMatch(stable, /"sites"/);
   assert.match(main, /sameSites\(prev\.sites, state\.sites\)/);
+});
+
+test("main.js handles loading before checking for a live-only render", () => {
+  const main = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "dashboard", "main.js"), "utf8");
+  assert.match(main, /from "\.\/stale\.js"/);
+  assert.match(main, /function render\(state\) \{[\s\S]*?if \(state\.loading && prev\?\.stats\)[\s\S]*?const liveOnly = [^\n]*!prev\.loading/);
 });
 
 test("index.html has the hidden #change paragraph in .dash-say after #live and before #metrics", () => {

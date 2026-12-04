@@ -251,6 +251,11 @@
   padding: 54px 0 0;
 }
 
+.dash [data-stale] {
+  opacity: 0.45;
+  transition: opacity 150ms var(--ease-out);
+}
+
 .dash .dash-plot[hidden],
 .dash .dash-axis[hidden] {
   display: none;
