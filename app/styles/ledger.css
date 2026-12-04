@@ -52,6 +52,10 @@
 
 .dash .ledger-tab {
   appearance: none;
+  display: inline-flex;
+  align-items: flex-end;
+  box-sizing: border-box;
+  min-height: 24px;
   background: none;
   border: 0;
   border-bottom: 1.5px solid transparent;

@@ -19,11 +19,11 @@ function barWidth(value, max) {
   return Math.round(Math.min(100, Math.max(1, w)) * 100) / 100;
 }
 
-function row({ label, value, max, share, keyClass = "" }) {
+function row({ label, value, max, share, keyClass = "", unit, text }) {
   const cls = keyClass ? `ledger-key ${keyClass}` : "ledger-key";
   return (
     `<li class="ledger-row"><span class="${cls}">${label}</span>` +
-    `<span class="ledger-value">${escape(grouped(value))}</span>` +
+    `<span class="ledger-value">${escape(text ?? (unit ? `${grouped(value)} ${unit(value)}` : grouped(value)))}</span>` +
     (share === null ? "" : `<span class="ledger-share">${share}%</span>`) +
     `<span class="ledger-bar" style="width:${barWidth(value, max)}%" aria-hidden="true"></span></li>`
   );
@@ -47,10 +47,10 @@ function shares(items) {
   return out;
 }
 
-function list(items, limit, { shared = true } = {}) {
+function list(items, limit, { shared = true, fixedMax } = {}) {
   const pct = shares(items);
   const shown = items.slice(0, limit);
-  const max = Math.max(0, ...shown.map((i) => i.value));
+  const max = fixedMax ?? Math.max(0, ...shown.map((i) => i.value));
   const cls = shared ? "ledger-rows" : "ledger-rows ledger-rows--plain";
   return `<ul class="${cls}">${shown.map((i, n) => row({ ...i, max, share: shared ? pct[n] : null })).join("")}</ul>`;
 }
@@ -135,7 +135,7 @@ function events(rows) {
     return `<section class="ledger-events ledger-events--empty"><h2 class="ledger-title">Events</h2><p class="ledger-line">No custom events in this period. Send the first one with <code>cea.track("signup")</code></p></section>`;
   }
   const list_ = list(
-    items.map((e) => ({ label: `<span>${escape(e.name)}</span>`, value: Number(e.count) || 0 })),
+    items.map((e) => ({ label: `<span>${escape(e.name)}</span>`, value: Number(e.count) || 0, unit: (n) => (n === 1 ? "time" : "times") })),
     items.length,
     { shared: false },
   );
@@ -152,6 +152,40 @@ function rejectedNote(value) {
   return `<p class="ledger-note ledger-rejected-note">${escape(text)}</p>`;
 }
 
+const num = (v) => Number(v) || 0;
+const asList = (v) => (Array.isArray(v) ? v : []);
+const pathLabel = (r) => `<span>${escape(r.key)}</span>`;
+
+function pagesSection(s) {
+  const exits = asList(s.exitPages)
+    .map((r, i) => [r, i])
+    .sort((a, b) => num(b[0].exits) - num(a[0].exits) || a[1] - b[1])
+    .map(([r]) => ({ label: pathLabel(r), value: num(r.exits), keyClass: "ledger-path" }));
+  const bounces = asList(s.pages)
+    .map((r, i) => [r, i])
+    .filter(([r]) => num(r.sessions) > 0)
+    .sort((a, b) => num(b[0].sessions) - num(a[0].sessions) || a[1] - b[1])
+    .map(([r]) => {
+      const rate = Math.round((100 * num(r.bounces)) / num(r.sessions));
+      return { label: pathLabel(r), value: rate, text: `${rate}%`, keyClass: "ledger-path" };
+    });
+  const tabs = [
+    ["top-pages", "Top pages", plain(s.paths, FIRST_ROWS, pathLabel, "ledger-path")],
+    ["exit-pages", "Exit pages", exits.length ? list(exits, FIRST_ROWS) : empty()],
+    ["bounce-pages", "Bounce rate", bounces.length ? list(bounces, FIRST_ROWS, { shared: false, fixedMax: 100 }) : empty()],
+  ];
+  const head =
+    `<div class="ledger-tabs" data-tabs role="tablist" aria-label="Pages">` +
+    tabs
+      .map(([id, title], n) => `<button type="button" class="ledger-tab" role="tab" id="ledger-tab-${id}" aria-selected="${n === 0}"${n === 0 ? "" : ' tabindex="-1"'} aria-controls="ledger-panel-${id}">${title}</button>`)
+      .join("") +
+    `</div>`;
+  const panels = tabs
+    .map(([id, , body], n) => `<div role="tabpanel" id="ledger-panel-${id}" aria-labelledby="ledger-tab-${id}"${n === 0 ? "" : " hidden"}>${body}</div>`)
+    .join("");
+  return section("pages", heading("Pages", head), panels);
+}
+
 export function renderGround(stats, { note } = {}) {
   const s = stats || {};
   const rows = countries(s.timeZones);
@@ -159,11 +193,7 @@ export function renderGround(stats, { note } = {}) {
     .map((c) => ({ label: countryLabel(c), value: Number(c.visitors) || 0 }))
     .sort((a, b) => b.value - a.value);
 
-  const pages = section(
-    "pages",
-    heading("Pages", `<span class="ledger-of">by visitors</span>`),
-    plain(s.paths, FIRST_ROWS, (r) => `<span>${escape(r.key)}</span>`, "ledger-path"),
-  );
+  const pages = pagesSection(s);
   const countriesSection = section("countries", heading("Countries", countryTabs()), countryPanels(rows, places));
   return (
     `<div class="ledger">` +

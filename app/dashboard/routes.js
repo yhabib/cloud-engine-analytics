@@ -8,12 +8,17 @@ export function parseRoute(pathname) {
   return { name: "unknown" };
 }
 
-export function sitePath(site, { range, metric, canister } = {}) {
+export function sitePath(site, { canister, range, from, to, metric, tz } = {}) {
   const base = site == null ? "/sites" : `/sites/${site}`;
   const q = new URLSearchParams();
   if (canister) q.set("canister", canister);
   if (range) q.set("range", range);
+  if (range === "custom" && from && to) {
+    q.set("from", from);
+    q.set("to", to);
+  }
   if (metric) q.set("metric", metric);
+  if (tz === "utc") q.set("tz", "utc");
   const s = q.toString();
   return s ? `${base}?${s}` : base;
 }
