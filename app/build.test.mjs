@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { transform } from "esbuild";
 import { build, renderHtml } from "./build.mjs";
 import { GITHUB_URL } from "./shell.mjs";
 
@@ -35,12 +36,38 @@ test("tracker.js and icon.svg are copies of their sources", () =>
     assert.ok(readFileSync(join(dir, "icon.svg")).equals(read("../design/icon.svg")));
   }));
 
-test("styles.css starts with tokens, then base, then the rest sorted", () =>
+const styleSources = () => {
+  const dir = new URL("./styles/", import.meta.url);
+  const rest = readdirSync(dir).filter((f) => f.endsWith(".css") && f !== "tokens.css" && f !== "base.css").sort();
+  return ["tokens.css", "base.css", ...rest].map((f) => readFileSync(new URL(f, dir), "utf8")).join("\n");
+};
+
+test("styles.css is the minified sources: tokens, then base, then the rest sorted", () =>
+  built({}, async (dir) => {
+    const css = readFileSync(join(dir, "styles.css"), "utf8");
+    assert.equal(css, (await transform(styleSources(), { loader: "css", minify: true })).code);
+    assert.ok(css.startsWith(":root{"));
+    assert.ok(css.indexOf(".button{") >= 0 && css.indexOf(".button{") < css.indexOf(".tabs__list{"));
+  }));
+
+test("styles.css is minified", () =>
   built({}, (dir) => {
     const css = readFileSync(join(dir, "styles.css"), "utf8");
-    const at = (n) => css.indexOf(readFileSync(new URL(`./styles/${n}.css`, import.meta.url), "utf8").slice(0, 60));
-    assert.equal(at("tokens"), 0);
-    assert.ok(at("tokens") < at("base") && at("base") < at("button") && at("button") < at("tabs"));
+    assert.ok(css.length < styleSources().length);
+    assert.ok(!css.includes("/*"));
+    assert.ok(!/^ {2}/m.test(css));
+  }));
+
+test("styles.css keeps the Switzer @font-face rules", () =>
+  built({}, (dir) => {
+    const css = readFileSync(join(dir, "styles.css"), "utf8");
+    const faces = css.match(/@font-face\{[^}]*\}/g).filter((r) => r.includes("Switzer"));
+    assert.equal(faces.length, 3);
+    for (const w of [400, 500, 600]) {
+      const face = faces.find((r) => new RegExp(`url\\(["']?/fonts/switzer-${w}\\.woff2["']?\\)`).test(r));
+      assert.ok(face, `switzer-${w}`);
+      assert.ok(face.includes("font-display:swap"), `switzer-${w} font-display`);
+    }
   }));
 
 test("the pages carry the canister id in the meta and the docs link", () =>
