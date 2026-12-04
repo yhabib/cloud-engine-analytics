@@ -1,4 +1,3 @@
-import Array "mo:core/Array";
 import Iter "mo:core/Iter";
 import Nat "mo:core/Nat";
 import Text "mo:core/Text";
@@ -82,7 +81,7 @@ module {
     switch (PureMap.get(s.sites, Text.compare, site)) {
       case null [];
       case (?ds) {
-        Array.fromIter(Iter.filter(PureMap.entries(ds), func((d, _) : (Nat, Types.Day)) : Bool = d >= from and d <= to));
+        Iter.toArray(Iter.filter(PureMap.entries(ds), func((d, _) : (Nat, Types.Day)) : Bool = d >= from and d <= to));
       };
     };
   };
