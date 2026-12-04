@@ -1,10 +1,12 @@
 // The dashboard bar chart with scrub. Pure helpers first, then mountChart.
 import { seriesKind } from "./range.js";
-import { metricValue, formatMetric } from "./metrics.js";
+import { metricValue, formatMetric, unitOf } from "./metrics.js";
 
 const DAY_MS = 86400000;
 const shortWeekday = new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: "UTC" });
 const shortDate = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+const longDate = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" });
+const longMonth = new Intl.DateTimeFormat("en-US", { month: "long", timeZone: "UTC" });
 const shortMonth = new Intl.DateTimeFormat("en-US", { month: "short", timeZone: "UTC" });
 
 /**
@@ -91,6 +93,25 @@ export function stepIndex(current, delta, n) {
   return Math.min(n - 1, Math.max(0, current + delta));
 }
 
+/** A plain-text sentence for one bucket, for a screen reader: "Monday, Dec 1: 42 visitors." */
+export function barText(bucket, metric, rangeId) {
+  const b = bucket ?? {};
+  const pad = (n) => String(n).padStart(2, "0");
+  let when;
+  if (b.hour != null) {
+    const h = ((Number(b.hour) % 24) + 24) % 24;
+    when = `${pad(h)}:00 to ${pad((h + 1) % 24)}:00 UTC`;
+  } else if (b.minute != null) {
+    when = `${b.label} UTC`;
+  } else {
+    const date = new Date(Number(b.start) * DAY_MS);
+    when = rangeId === "12m" ? longMonth.format(date) : longDate.format(date);
+  }
+  const v = b.future ? null : metricValue(b, metric);
+  const value = v == null ? "no data" : `${formatMetric(v, metric)} ${unitOf(v, metric)}`;
+  return `${when}: ${value}.`;
+}
+
 const UNITS = { visitors: "Visitors", views: "Page views", sessions: "Sessions", "views-per-session": "Views per session", "bounce-rate": "Bounce rate" };
 
 const SPIKE_NOTE = "Marked bars are well above the usual for their weekday.";
@@ -118,23 +139,34 @@ export function mountChart(plotEl, axisEl, { onScrub } = {}) {
   const barsEl = make("div", "plot-bars");
   plotEl.appendChild(barsEl);
 
+  const live = make("p", "visually-hidden");
+  live.setAttribute("aria-live", "polite");
+  const parent = plotEl.parentNode;
+  if (parent && typeof parent.insertBefore === "function") parent.insertBefore(live, plotEl.nextSibling ?? null);
+
   let bars = [];
   let at = null;
+  let current = [];
+  let currentOpts = {};
 
   function paint() {
     plotEl.classList.toggle("plot-chart--scrub", at != null);
     bars.forEach((b, j) => b.classList.toggle("plot-bar--on", j === at));
   }
-  function scrub(i) {
+  function scrub(i, announce = false) {
     const next = Number.isInteger(i) && i >= 0 && i < bars.length ? i : null;
+    if (announce && next != null) live.textContent = barText(current[next], currentOpts.metric, currentOpts.rangeId);
     if (next === at) return;
     at = next;
+    if (at == null) live.textContent = "";
     paint();
     if (onScrub) onScrub(at);
   }
 
   function update(series, { metric, rangeId, spikes } = {}) {
     const list = Array.isArray(series) ? series : [];
+    current = list;
+    currentOpts = { metric, rangeId };
     const values = seriesValues(list, metric);
     const max = Math.max(0, ...values.filter((v) => v != null));
     const whole = metric !== "views-per-session" && metric !== "bounce-rate";
@@ -169,6 +201,7 @@ export function mountChart(plotEl, axisEl, { onScrub } = {}) {
     });
     const label = chartLabel(UNITS[metric] ?? UNITS.visitors, rangeId);
     plotEl.setAttribute("aria-label", anySpike ? `${label} ${SPIKE_NOTE}` : label);
+    live.textContent = "";
     if (at != null) {
       at = null;
       paint();
@@ -200,8 +233,8 @@ export function mountChart(plotEl, axisEl, { onScrub } = {}) {
   });
   plotEl.addEventListener("blur", () => scrub(null));
   plotEl.addEventListener("keydown", (e) => {
-    if (e.key === "ArrowLeft") scrub(stepIndex(at, -1, bars.length));
-    else if (e.key === "ArrowRight") scrub(stepIndex(at, 1, bars.length));
+    if (e.key === "ArrowLeft") scrub(stepIndex(at, -1, bars.length), true);
+    else if (e.key === "ArrowRight") scrub(stepIndex(at, 1, bars.length), true);
     else if (e.key === "Escape") scrub(null);
     else return;
     e.preventDefault();
@@ -210,7 +243,7 @@ export function mountChart(plotEl, axisEl, { onScrub } = {}) {
   return {
     update,
     scrub,
-    step: (delta) => scrub(stepIndex(at, delta, bars.length)),
+    step: (delta) => scrub(stepIndex(at, delta, bars.length), true),
     index: () => at,
   };
 }

@@ -158,6 +158,15 @@ test("an overview error shows Retry and Retry starts again", async () => {
   assert.ok(t.last().html.includes("data-site-grid"));
 });
 
+test("/sites hides search for one site and shows it for two", async () => {
+  const one = setup({ signedIn: true, path: "/sites", sites: ["a"] });
+  await one.c.start();
+  assert.ok(one.renders.every((r) => !r.html.includes("data-site-search")));
+  const two = setup({ signedIn: true, path: "/sites", sites: ["a", "b"] });
+  await two.c.start();
+  assert.ok(two.last().html.includes("data-site-search"));
+});
+
 test("an unknown path shows a notice linking to /sites", async () => {
   const t = setup({ path: "/nope" });
   await t.c.start();
@@ -453,7 +462,8 @@ test("anonymous visitor of an empty public site gets the report and no polling",
   const t = withTimers({ signedIn: false, results: () => EMPTY });
   await t.c.start();
   assert.match(t.last().html, /ledger-cols/);
-  assert.equal(t.statCalls.length, 2); // the range and the previous period
+  // the range, the previous period and the baseline
+  assert.equal(t.statCalls.length, 3);
   assert.equal(t.timers.length, 0);
 });
 
@@ -596,7 +606,7 @@ test("a load requests the shown range and the period before it", async () => {
   const t = setup({ search: `${base}&range=7d`, stats: async (site, from, to) => { t.calls.push(["stats", site, from, to]); return withDays(site, from, to); } });
   await t.c.start();
   const calls = t.calls.filter((x) => x[0] === "stats");
-  assert.deepEqual(calls, [["stats", "a", TODAY - 6, TODAY], ["stats", "a", TODAY - 13, TODAY - 7]]);
+  assert.deepEqual(calls, [["stats", "a", TODAY - 6, TODAY], ["stats", "a", TODAY - 13, TODAY - 7], ["stats", "a", TODAY - 395, TODAY]]);
   assert.ok(t.last().stats);
   assert.deepEqual([t.last().previous.from, t.last().previous.to], [TODAY - 13, TODAY - 7]);
   assert.ok(!("prior" in t.last()));
@@ -625,7 +635,7 @@ test("from/to and calls for every range id", async () => {
     const [, , from, to] = callsOf(t, "stats")[0];
     if (range !== "mtd") assert.deepEqual([from, to], days[range], range);
     else { assert.ok(from <= to && to === TODAY); }
-    assert.equal(callsOf(t, "stats").length, range === "realtime" ? 1 : 2, range);
+    assert.equal(callsOf(t, "stats").length, range === "realtime" ? 1 : ["7d", "30d", "mtd"].includes(range) ? 3 : 2, range);
     assert.equal(callsOf(t, "hourly").length, range === "today" || range === "yesterday" ? 1 : 0, range);
     assert.equal(callsOf(t, "realtime").length, range === "realtime" ? 1 : 0, range);
   }
@@ -754,6 +764,109 @@ test("no live call on /sites, and the timers stop there", async () => {
   assert.ok(t.timers.every((x) => !x.on));
 });
 
+// A stats call per request that the test settles by hand.
+function deferredStats() {
+  const pending = [];
+  const stats = (site, from, to) =>
+    new Promise((resolve, reject) => pending.push({ resolve: (extra = {}) => resolve({ site, from, to, total: { views: 5, sessions: 3, visitors: 2 }, days: [], ...extra }), reject }));
+  return { pending, stats };
+}
+const tick = () => new Promise((r) => setTimeout(r, 0));
+async function reportThenPending() {
+  const d = deferredStats();
+  let n = 0;
+  const t = setup({
+    stats: (site, from, to) => {
+      // Each load asks for the shown period, then the previous one; only the shown period stays pending.
+      if (from === TODAY - 395) return Promise.resolve({ site, from, to, total: {}, days: [] });
+      const i = n++;
+      if (i < 2 || i % 2 === 1) return Promise.resolve({ site, from, to, total: { views: 1, sessions: 1, visitors: 1 }, days: [] });
+      return d.stats(site, from, to);
+    },
+  });
+  await t.c.start();
+  const report = t.last();
+  const before = t.renders.length;
+  const p = t.c.selectRange("7d");
+  await tick();
+  return { t, d, report, before, p };
+}
+
+test("initial render state has loading false", async () => {
+  const t = setup();
+  await t.c.start();
+  assert.ok(t.renders.length > 0);
+  assert.ok(t.renders.every((r) => r.loading === false));
+});
+
+test("a range change keeps the report and flags loading", async () => {
+  const { t, report, before } = await reportThenPending();
+  const last = t.last();
+  assert.equal(last.loading, true);
+  assert.equal(last.range, "7d");
+  assert.equal(last.stats, report.stats);
+  assert.equal(last.html, report.html);
+  assert.ok(report.stats);
+  assert.ok(t.renders.slice(before).every((r) => !r.html.includes("aria-busy")));
+});
+
+test("the new report ends loading", async () => {
+  const { t, d, report, p } = await reportThenPending();
+  d.pending[0].resolve({ paths: [{ key: "/new", views: 5, sessions: 3, visitors: 2 }] });
+  await p;
+  const last = t.last();
+  assert.equal(last.loading, false);
+  assert.notEqual(last.stats, report.stats);
+  assert.equal(last.stats.total.views, 5);
+  assert.notEqual(last.html, report.html);
+});
+
+test("a failed load ends loading with the error", async () => {
+  const { t, d, p } = await reportThenPending();
+  d.pending[0].reject(new Error("boom"));
+  await p;
+  const last = t.last();
+  assert.equal(last.loading, false);
+  assert.equal(last.stats, null);
+  assert.ok(last.html.includes("boom"));
+});
+
+test("a live count during the load keeps loading", async () => {
+  const { t, p, d } = await reportThenPending();
+  await t.fire(LIVE_MS);
+  assert.equal(t.last().loading, true);
+  assert.equal(t.last().live, 4);
+  d.pending[0].resolve();
+  await p;
+});
+
+test("without a report, load still shows the Loading panel", async () => {
+  let n = 0;
+  const t = setup({ stats: async (site, from, to) => { if (n++ === 0) throw new Error("boom"); return { site, from, to, total: { views: 1, sessions: 1, visitors: 1 }, days: [] }; } });
+  await t.c.start();
+  const before = t.renders.length;
+  await t.c.retry();
+  const fresh = t.renders.slice(before);
+  assert.ok(fresh[0].html.includes("aria-busy"));
+  assert.equal(fresh[0].loading, false);
+  assert.ok(fresh.every((r) => r.loading === false));
+});
+
+test("two range changes in a row: only the second one's stats end up in state", async () => {
+  const { t, d, p } = await reportThenPending();
+  const p2 = t.c.selectRange("30d");
+  await tick();
+  assert.equal(t.last().loading, true);
+  assert.equal(t.last().range, "30d");
+  d.pending[1].resolve({ total: { views: 22, sessions: 1, visitors: 1 } });
+  await p2;
+  d.pending[0].resolve({ total: { views: 11, sessions: 1, visitors: 1 } });
+  await p;
+  assert.equal(t.last().stats.total.views, 22);
+  assert.equal(t.last().loading, false);
+  assert.equal(t.last().range, "30d");
+});
+
 test("previous is the period before the shown one, none for realtime", async () => {
   for (const [range, from, to] of [["today", TODAY - 1, TODAY - 1], ["yesterday", TODAY - 2, TODAY - 2], ["30d", TODAY - 59, TODAY - 30]]) {
     const t = setup({ search: `${base}&range=${range}` });
@@ -794,4 +907,112 @@ test("previous is null while loading and on errors, and cleared by a new load", 
   await t.c.selectRange("7d");
   assert.match(t.last().html, /boom/);
   assert.equal(t.last().previous, null);
+});
+
+// ---- baseline and dayTop ----
+const baselineCalls = (t) => callsOf(t, "stats").filter((x) => x[2] === TODAY - 395);
+const DAYS = [{ day: TODAY - 1, views: 1, sessions: 1, visitors: 1, bounces: 0 }];
+const baselineStats = (t, extra = {}) => async (site, from, to) => {
+  t.calls.push(["stats", site, from, to]);
+  const base = { site, from, to, total: { views: 1, sessions: 1, visitors: 1 }, days: from === TODAY - 395 ? DAYS : [] };
+  return { ...base, ...extra };
+};
+const withStats = (search, fn) => {
+  const t = setup({ search, stats: (...a) => (t.stats ? t.stats(...a) : fn(...a)) });
+  t.stats = baselineStats(t);
+  return t;
+};
+
+test("a 30d load makes one baseline call after the report and renders baseline", async () => {
+  const t = withStats(`${base}&range=30d`);
+  await t.c.start();
+  await tick();
+  assert.deepEqual(baselineCalls(t), [["stats", "a", TODAY - 395, TODAY]]);
+  assert.equal(callsOf(t, "stats").at(-1)[2], TODAY - 395);
+  assert.equal(t.last().baseline, DAYS);
+  const i = t.renders.length - 1;
+  const report = t.renders[i - 1];
+  assert.ok(report.stats);
+  assert.equal(report.baseline, null);
+  assert.equal(t.last().html, report.html);
+  assert.equal(t.last().stats, report.stats);
+});
+
+test("selectRange from 30d to 7d keeps baseline and makes no second baseline call", async () => {
+  const t = withStats(`${base}&range=30d`);
+  await t.c.start();
+  await tick();
+  await t.c.selectRange("7d");
+  await tick();
+  assert.equal(baselineCalls(t).length, 1);
+  assert.equal(t.last().baseline, DAYS);
+  assert.equal(t.last().range, "7d");
+});
+
+test("other ranges and /sites make no baseline call", async () => {
+  for (const range of ["today", "yesterday", "realtime", "12m"]) {
+    const t = withStats(`${base}&range=${range}`);
+    await t.c.start();
+    await tick();
+    assert.equal(baselineCalls(t).length, 0, range);
+    assert.equal(t.last().baseline, null, range);
+  }
+  const s = setup({ path: "/sites" });
+  await s.c.start();
+  await tick();
+  assert.equal(baselineCalls(s).length, 0);
+  assert.equal(s.last().baseline, null);
+});
+
+test("a failing baseline call keeps the report and baseline null", async () => {
+  const t = setup({ search: `${base}&range=30d`, stats: async (site, from, to) => { if (from === TODAY - 395) throw new Error("nope"); return withDays(site, from, to); } });
+  await t.c.start();
+  await tick();
+  assert.ok(t.last().stats);
+  assert.equal(t.last().baseline, null);
+  assert.ok(!t.last().html.includes("nope"));
+});
+
+test("a baseline call that resolves after a new start sets nothing", async () => {
+  const pending = [];
+  const t = setup({
+    search: `${base}&range=30d`,
+    stats: (site, from, to) => from === TODAY - 395 ? new Promise((r) => pending.push(() => r({ site, from, to, days: DAYS }))) : Promise.resolve(withDays(site, from, to)),
+  });
+  await t.c.start();
+  await tick();
+  assert.equal(pending.length, 1);
+  await t.c.start();
+  await tick();
+  const n = t.renders.length;
+  pending[0]();
+  await tick();
+  assert.equal(t.renders.length, n);
+  assert.equal(t.last().baseline, null);
+});
+
+test("dayTop asks for the day, caches past days and not today", async () => {
+  const t2 = setup({ search: `${base}&range=today`, stats: async (site, from, to) => { t2.calls.push(["stats", site, from, to]); return from === to ? { referrers: [{ key: "x.com", visitors: 2 }, { key: "", visitors: 1 }], paths: [{ key: "/p", visitors: 3 }] } : withDays(site, from, to); } });
+  await t2.c.start();
+  const renders = t2.renders.length;
+  const before = callsOf(t2, "stats").length;
+  const a = await t2.c.dayTop(TODAY - 3);
+  assert.deepEqual(a, { source: "x.com", page: "/p" });
+  assert.deepEqual(callsOf(t2, "stats").slice(before), [["stats", "a", TODAY - 3, TODAY - 3]]);
+  await t2.c.dayTop(TODAY - 3);
+  assert.equal(callsOf(t2, "stats").length, before + 1);
+  await t2.c.dayTop(TODAY);
+  await t2.c.dayTop(TODAY);
+  assert.equal(callsOf(t2, "stats").length, before + 3);
+  assert.equal(t2.renders.length, renders);
+});
+
+test("dayTop resolves to null on failure, without a site or client", async () => {
+  const t = setup({ search: `${base}&range=today`, stats: async (site, from, to) => { if (from === to) throw new Error("x"); return withDays(site, from, to); } });
+  assert.equal(await t.c.dayTop(TODAY - 1), null);
+  await t.c.start();
+  assert.equal(await t.c.dayTop(TODAY - 1), null);
+  const s = setup({ path: "/sites" });
+  await s.c.start();
+  assert.equal(await s.c.dayTop(TODAY - 1), null);
 });

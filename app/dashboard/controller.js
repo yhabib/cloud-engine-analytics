@@ -1,5 +1,5 @@
 // Dashboard logic without any DOM: dependencies come in, `render(state)` goes out.
-import { parseParams, rangeDays } from "./range.js";
+import { parseParams, rangeDays, seriesKind } from "./range.js";
 import { parseRoute, sitePath } from "./routes.js";
 import { SORTS, DEFAULT_SORT, overviewRange, summarize, filterSites, sortSites } from "./overview.js";
 import { renderSitesHeader, renderSiteGrid, renderSitesLoading } from "./site-cards.js";
@@ -7,6 +7,7 @@ import { METRICS } from "./metrics.js";
 import { renderLoading, renderError } from "./panels.js";
 import { renderGround } from "./ground.js";
 import { renderNotice, renderNotOwner, renderCreateSite, renderWaiting, hasData, RETENTION_DAYS, POLL_MS } from "./onboarding.js";
+import { topOfDay } from "./spikes.js";
 import { validateCreate } from "../settings/sites.js";
 
 export const LIVE_MS = 30000;
@@ -75,7 +76,12 @@ export function createController({
     busy: true,
     message: "",
     grid: null,
+    loading: false,
+    baseline: null,
   };
+  let session = 0; // counts start() runs
+  let baselineSite = null; // the site whose baseline call was made on this page
+  const topCache = new Map();
 
   let timer = null;
   const stopTimer = () => {
@@ -153,6 +159,20 @@ export function createController({
   }
   const retentionStats = (site) =>
     client.stats(site, todayDay() - (RETENTION_DAYS - 1), todayDay());
+  function loadBaseline(site) {
+    if (baselineSite === site) return;
+    baselineSite = site;
+    const mine = session;
+    Promise.resolve()
+      .then(() => retentionStats(site))
+      .then(
+        (stats) => {
+          if (mine !== session || site !== state.site) return;
+          if (stats && Array.isArray(stats.days)) emit({ baseline: stats.days });
+        },
+        () => {},
+      );
+  }
   const schedule = () => {
     timer = setTimer(check, POLL_MS);
   };
@@ -174,7 +194,7 @@ export function createController({
 
   const emit = (patch = {}) => {
     // `stats` and `previous` are set only together with the report; any new html clears it.
-    state = { ...state, ...("html" in patch ? { stats: null, previous: null, hours: null, realtime: null, grid: null } : {}), ...patch };
+    state = { ...state, ...("html" in patch ? { stats: null, previous: null, hours: null, realtime: null, grid: null, loading: false } : {}), ...patch };
     render({ ...state, sites: [...state.sites] });
   };
 
@@ -203,14 +223,14 @@ export function createController({
   async function showSites(id, ids, link, canister) {
     sitesView = null;
     const owner = state.signedIn;
-    const head = renderSitesHeader({ query, sort, owner, canister });
+    const head = renderSitesHeader({ query, sort, owner, canister, single: ids.length === 1 });
     emit({ html: wrap(head + renderSitesLoading({ ids })), busy: false });
     try {
       const { fromHour, toHour } = overviewRange(now());
       const entries = await client.overview(fromHour, toHour);
       if (id !== seq) return;
       sitesView = { summary: summarize(entries, toHour), link };
-      emit({ html: wrap(renderSitesHeader({ query, sort, owner, canister }) + gridHtml()), busy: false });
+      emit({ html: wrap(renderSitesHeader({ query, sort, owner, canister, single: ids.length === 1 }) + gridHtml()), busy: false });
     } catch (error) {
       if (id !== seq) return;
       emit({ html: renderError(errorMessage(error)), busy: false });
@@ -224,7 +244,8 @@ export function createController({
     stopRealtime();
     const id = ++seq;
     const { site, range } = state;
-    emit({ html: renderLoading() });
+    // A report on screen stays (dimmed by the view) while the new range loads.
+    emit(state.stats !== null ? { loading: true, previous: null } : { html: renderLoading() });
     try {
       const today = todayDay();
       const { from, to } = rangeDays(range, today);
@@ -265,6 +286,7 @@ export function createController({
         busy: false,
       });
       if (range === "realtime") scheduleRealtime();
+      if (seriesKind(range) === "day") loadBaseline(site);
     } catch (error) {
       if (id !== seq) return;
       emit({ html: failureHtml(error), busy: false });
@@ -275,6 +297,8 @@ export function createController({
     stopTimer();
     stopRefresh();
     const id = ++seq;
+    session++;
+    baselineSite = null;
     const search = readSearch();
     params = parseParams(search);
     route = parseRoute(readPath());
@@ -293,7 +317,7 @@ export function createController({
     retryLoad = false;
     sitesView = null;
     creating = false;
-    state = { ...state, range: params.range, metric: params.metric, message: "", site: null, sites: [], live: null };
+    state = { ...state, range: params.range, metric: params.metric, message: "", site: null, sites: [], live: null, baseline: null };
     if (route.name === "unknown") {
       emit({ html: renderNotice({ text: NO_PAGE, action: { label: "Show all sites", href: sitePath(null, { canister }) } }), busy: false, signedIn: false, principal: null });
       return;
@@ -393,6 +417,20 @@ export function createController({
       writeUrl();
       startLive(false);
       return load();
+    },
+    async dayTop(day) {
+      const site = state.site;
+      if (!site || !client) return null;
+      const key = `${site}|${day}`;
+      const cacheable = day < todayDay();
+      if (cacheable && topCache.has(key)) return topCache.get(key);
+      try {
+        const top = topOfDay(await client.stats(site, day, day));
+        if (cacheable) topCache.set(key, top);
+        return top;
+      } catch {
+        return null;
+      }
     },
     refreshLive() {
       if (!state.site || !client || !isVisible()) return Promise.resolve();
