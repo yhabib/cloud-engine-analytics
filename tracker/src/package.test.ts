@@ -74,11 +74,17 @@ describe("init", () => {
     expect(sent[1][0]).toBe("https://c.icp0.io/e?site=s1");
     expect(sent[1][1].get("n")).toBe("signup");
     expect(sent[1][1].get("p")).toBe("/a");
+    expect(sent[1][1].has("v")).toBe(false);
+    track("signup", "x");
+    expect(sent).toHaveLength(3);
+    expect(sent[2][1].get("n")).toBe("signup");
+    expect(sent[2][1].get("v")).toBe("x");
   });
 
   it("is a no-op without a window", async () => {
     vi.stubGlobal("window", undefined);
     const { track } = (await load())(opts);
     expect(() => track("x")).not.toThrow();
+    expect(() => track("x", "y")).not.toThrow();
   });
 });
