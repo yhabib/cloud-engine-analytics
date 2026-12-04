@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createController, LIVE_MS, REALTIME_MS } from "./controller.js";
-import { ownerCommand } from "./onboarding.js";
+import { ownerCommand, POLL_MS } from "./onboarding.js";
 import { escape } from "./chart.js";
 
 const CANISTER = "aaaaa-aa";
@@ -269,7 +269,7 @@ test("missing canister is a notice linking to the docs", async () => {
 });
 
 test("not an owner shows the principal and the add_owner command", async () => {
-  const t = setup({ signedIn: true, listSites: async () => { throw new Error("list_sites: not an owner"); } });
+  const t = setup({ signedIn: true, path: "/sites", listSites: async () => { throw new Error("list_sites: not an owner"); } });
   await t.c.start();
   const html = t.last().html;
   assert.match(html, /prin-1/);
@@ -279,6 +279,83 @@ test("not an owner shows the principal and the add_owner command", async () => {
   assert.doesNotMatch(html, /role="alert"/);
   assert.equal(t.last().signedIn, true);
   assert.equal(t.last().busy, false);
+  assert.ok(!names(t.calls).includes("stats"));
+});
+
+test("signed-in viewer opens a site when listSites rejects not an owner", async () => {
+  const t = setup({
+    signedIn: true,
+    path: "/sites/a",
+    listSites: async () => { throw new Error("list_sites: not an owner"); },
+  });
+  await t.c.start();
+  const last = t.last();
+  assert.ok(last.stats);
+  assert.equal(last.stats.site, "a");
+  assert.match(last.html, /ledger-cols/);
+  assert.doesNotMatch(last.html, /prin-1|add_owner|onboarding/);
+  assert.deepEqual(t.calls.filter((x) => x[0] === "live"), [["live", "a"]]);
+  assert.deepEqual(last.sites, ["a"]);
+  assert.equal(last.site, "a");
+  assert.equal(last.signedIn, true);
+  assert.equal(last.busy, false);
+});
+
+test("signed-in non-owner on an unauthorized site shows the not-owner view", async () => {
+  const t = setup({
+    signedIn: true,
+    path: "/sites/a",
+    listSites: async () => { throw new Error("list_sites: not an owner"); },
+    stats: async () => { throw new Error("stats: not authorized"); },
+  });
+  await t.c.start();
+  const html = t.last().html;
+  assert.match(html, /prin-1/);
+  assert.ok(html.includes(escape(ownerCommand(CANISTER, "prin-1"))));
+  assert.ok(html.includes(CANISTER));
+  assert.match(html, /data-action="retry"/);
+  assert.doesNotMatch(html, /role="alert"/);
+  assert.equal(t.last().stats, null);
+  assert.equal(t.last().previous, null);
+  assert.equal(t.last().signedIn, true);
+  assert.equal(t.last().busy, false);
+});
+
+test("signed-in non-owner on a site keeps current handling for other stats errors", async () => {
+  const unknown = setup({
+    signedIn: true,
+    path: "/sites/a",
+    listSites: async () => { throw new Error("list_sites: not an owner"); },
+    stats: async () => { throw new Error("unknown site"); },
+  });
+  await unknown.c.start();
+  assert.match(unknown.last().html, /There is no site with this ID\./);
+  assertNotice(unknown.last().html, "link");
+
+  const boom = setup({
+    signedIn: true,
+    path: "/sites/a",
+    listSites: async () => { throw new Error("list_sites: not an owner"); },
+    stats: async () => { throw new Error("boom"); },
+  });
+  await boom.c.start();
+  assert.match(boom.last().html, /dashboard__state--error/);
+  assert.match(boom.last().html, /boom/);
+});
+
+test("signed-in non-owner with empty stats gets the report without snippet or polling", async () => {
+  const t = setup({
+    signedIn: true,
+    path: "/sites/a",
+    listSites: async () => { throw new Error("list_sites: not an owner"); },
+    stats: async (site, from, to) => ({ site, from, to, total: { views: 0, sessions: 0, visitors: 0 }, days: [], events: [] }),
+  });
+  await t.c.start();
+  const html = t.last().html;
+  assert.ok(t.last().stats);
+  assert.match(html, /ledger-cols/);
+  assert.doesNotMatch(html, /data-waiting|data-snippet/);
+  assert.equal(t.timers.filter((x) => x.ms === POLL_MS).length, 0);
 });
 
 test("signed in with no sites shows the create form and loads no stats", async () => {
@@ -590,7 +667,7 @@ test("stats is set with the report and null for every other page", async () => {
   assert.equal(notice.last().stats, null);
   assert.equal(notice.last().previous, null);
 
-  const owner = setup({ signedIn: true, listSites: async () => { throw new Error("not an owner"); } });
+  const owner = setup({ signedIn: true, path: "/sites", listSites: async () => { throw new Error("not an owner"); } });
   await owner.c.start();
   assert.equal(owner.last().stats, null);
   assert.equal(owner.last().previous, null);
