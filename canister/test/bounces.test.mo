@@ -20,46 +20,49 @@ func total(s : Store.State, site : Text, d : Nat) : Types.Count {
 };
 func sb(c : Types.Count, sessions : Nat, bounces : Nat) : Bool = c.sessions == sessions and c.bounces == bounces;
 
+func record(s : Store.State, site : Text, v : Text, t : Int, h : Types.Hit) : Store.State = Store.recordCounted(s, site, v, t, h, Store.maxVisitorsPerDay).0;
+func recordCap(s : Store.State, site : Text, v : Text, t : Int, h : Types.Hit, cap : Nat) : Store.State = Store.recordCounted(s, site, v, t, h, cap).0;
+
 // 1. one view is one bounce
-var s = Store.record(Store.empty(), "a", "v", 0, hit("/"));
+var s = record(Store.empty(), "a", "v", 0, hit("/"));
 assert sb(total(s, "a", 0), 1, 1);
 
 // 2. two views: no bounce; a third keeps it
-s := Store.record(s, "a", "v", 10 * minNs, hit("/"));
+s := record(s, "a", "v", 10 * minNs, hit("/"));
 assert sb(total(s, "a", 0), 1, 0);
-s := Store.record(s, "a", "v", 11 * minNs, hit("/"));
+s := record(s, "a", "v", 11 * minNs, hit("/"));
 assert sb(total(s, "a", 0), 1, 0);
 
 // 3. two sessions of one visitor, one view each
-var t = Store.record(Store.empty(), "a", "v", 0, hit("/"));
-t := Store.record(t, "a", "v", 31 * minNs, hit("/"));
+var t = record(Store.empty(), "a", "v", 0, hit("/"));
+t := record(t, "a", "v", 31 * minNs, hit("/"));
 assert sb(total(t, "a", 0), 2, 2);
 // one session with one view, one with two views
-var u = Store.record(Store.empty(), "a", "v", 0, hit("/"));
-u := Store.record(u, "a", "v", 31 * minNs, hit("/"));
-u := Store.record(u, "a", "v", 32 * minNs, hit("/"));
+var u = record(Store.empty(), "a", "v", 0, hit("/"));
+u := record(u, "a", "v", 31 * minNs, hit("/"));
+u := record(u, "a", "v", 32 * minNs, hit("/"));
 assert sb(total(u, "a", 0), 2, 1);
 // a bounced session that timed out, then a new one: one more bounce
-u := Store.record(u, "a", "v", 100 * minNs, hit("/"));
+u := record(u, "a", "v", 100 * minNs, hit("/"));
 assert sb(total(u, "a", 0), 3, 2);
 
 // 4. custom events and visitors over the cap
-var e = Store.record(Store.empty(), "a", "v", 0, hit("/"));
-e := Store.record(e, "a", "v", 1, { hit("/") with name = "signup" });
+var e = record(Store.empty(), "a", "v", 0, hit("/"));
+e := record(e, "a", "v", 1, { hit("/") with name = "signup" });
 assert sb(total(e, "a", 0), 1, 1);
-e := Store.record(e, "a", "w", 2, { hit("/") with name = "signup" });
+e := record(e, "a", "w", 2, { hit("/") with name = "signup" });
 assert sb(total(e, "a", 0), 1, 1);
-var c = Store.recordCapped(Store.empty(), "a", "v1", 0, hit("/"), 1);
-c := Store.recordCapped(c, "a", "v2", 1, hit("/"), 1);
-c := Store.recordCapped(c, "a", "v2", 2, hit("/"), 1);
+var c = recordCap(Store.empty(), "a", "v1", 0, hit("/"), 1);
+c := recordCap(c, "a", "v2", 1, hit("/"), 1);
+c := recordCap(c, "a", "v2", 2, hit("/"), 1);
 assert total(c, "a", 0).views == 3;
 assert sb(total(c, "a", 0), 1, 1);
-c := Store.recordCapped(c, "a", "v1", 3, hit("/"), 1);
+c := recordCap(c, "a", "v1", 3, hit("/"), 1);
 assert sb(total(c, "a", 0), 1, 0);
 
 // 5. a new UTC day starts a new session
-var d = Store.record(Store.empty(), "a", "v", 3 * dayNs - minNs, hit("/"));
-d := Store.record(d, "a", "v", 3 * dayNs + minNs, hit("/"));
+var d = record(Store.empty(), "a", "v", 3 * dayNs - minNs, hit("/"));
+d := record(d, "a", "v", 3 * dayNs + minNs, hit("/"));
 assert sb(total(d, "a", 2), 1, 1);
 assert sb(total(d, "a", 3), 1, 1);
 
@@ -69,12 +72,12 @@ for (day in Nat.range(0, 6)) {
   let base : Int = day * dayNs;
   for (v in Nat.range(0, 4 + day)) {
     let vis = "v" # Nat.toText(v);
-    m := Store.record(m, "a", vis, base + v * minNs, hit("/p" # Nat.toText(v % 2)));
-    if (v % 3 == 0) m := Store.record(m, "a", vis, base + v * minNs + 5 * minNs, hit("/q"));
-    if (v % 4 == 0) m := Store.record(m, "a", vis, base + v * minNs + 40 * minNs, hit("/q"));
-    if (v % 5 == 0) m := Store.record(m, "a", vis, base + v * minNs + 41 * minNs, hit("/q"));
+    m := record(m, "a", vis, base + v * minNs, hit("/p" # Nat.toText(v % 2)));
+    if (v % 3 == 0) m := record(m, "a", vis, base + v * minNs + 5 * minNs, hit("/q"));
+    if (v % 4 == 0) m := record(m, "a", vis, base + v * minNs + 40 * minNs, hit("/q"));
+    if (v % 5 == 0) m := record(m, "a", vis, base + v * minNs + 41 * minNs, hit("/q"));
   };
-  m := Store.record(m, "a", "ev", base + 7, { hit("/") with name = "click" });
+  m := record(m, "a", "ev", base + 7, { hit("/") with name = "click" });
 };
 let st = Stats.compute("a", 0, 5, Store.days(m, "a", 0, 5));
 var rowSum = 0;
@@ -95,11 +98,11 @@ for (day in Nat.range(0, lastDay + 1)) {
     let base : Int = day * dayNs;
     for (v in Nat.range(0, 1 + day % 4)) {
       let vis = "v" # Nat.toText(v);
-      big := Store.record(big, "a", vis, base + v * minNs + 1, hit("/p" # Nat.toText((day + v) % 3)));
-      if ((day + v) % 2 == 0) big := Store.record(big, "a", vis, base + v * minNs + 6 * minNs, hit("/z"));
-      if ((day + v) % 5 == 0) big := Store.record(big, "a", vis, base + v * minNs + 50 * minNs, hit("/z"));
+      big := record(big, "a", vis, base + v * minNs + 1, hit("/p" # Nat.toText((day + v) % 3)));
+      if ((day + v) % 2 == 0) big := record(big, "a", vis, base + v * minNs + 6 * minNs, hit("/z"));
+      if ((day + v) % 5 == 0) big := record(big, "a", vis, base + v * minNs + 50 * minNs, hit("/z"));
     };
-    if (day % 5 == 0) big := Store.record(big, "a", "ev", base + 9, { hit("/") with name = "click" });
+    if (day % 5 == 0) big := record(big, "a", "ev", base + 9, { hit("/") with name = "click" });
   };
 };
 var r = Rollup.empty();
