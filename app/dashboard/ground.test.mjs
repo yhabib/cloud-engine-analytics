@@ -182,6 +182,15 @@ test("events, empty and filled", () => {
   assert.match(ev, /width:100%/);
   assert.match(ev, /width:25%/);
   assert.doesNotMatch(ev, /ledger-share/);
+  assert.match(ev, /<span class="ledger-value">8 times<\/span>/);
+  assert.match(ev, /<span class="ledger-value">2 times<\/span>/);
+  const units = renderGround(stats({ events: [{ name: "one", count: 1 }, { name: "big", count: 1234 }, { name: "zero", count: 0 }] }));
+  assert.match(units, /<span class="ledger-value">1 time<\/span>/);
+  assert.match(units, /<span class="ledger-value">1,234 times<\/span>/);
+  assert.match(units, /<span class="ledger-value">0 times<\/span>/);
+  const pages = renderGround(stats({ paths: [r("/p", 5)] }));
+  const pagesHtml = pages.slice(0, pages.indexOf('<section class="ledger-events'));
+  assert.match(pagesHtml, /<span class="ledger-value">5<\/span>/);
 });
 
 test("escapes canister strings", () => {
