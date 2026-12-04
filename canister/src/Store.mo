@@ -151,6 +151,14 @@ module {
     recordCounted(s0, site, visitor, nowNs, hit, maxVisitors).0;
   };
 
+  /// The day-change step: if `today > s.day`, moves to `today`, clears the visitor state
+  /// (`last`, `seen`, `bouncing`) and prunes old days; otherwise returns `s` unchanged.
+  public func resetDay(s : State, today : Nat) : State {
+    if (today > s.day) {
+      prune({ s with day = today; last = PureMap.empty<Text, Int>(); seen = PureSet.empty<Text>(); bouncing = PureSet.empty<Text>() }, today);
+    } else s;
+  };
+
   /// What one recorded hit added to the total of its day.
   /// `bounceRemovedFrom` is the start time (ns) of the session whose bounce was removed by
   /// this page view: the time of the visitor's previous page view.
@@ -164,13 +172,12 @@ module {
 
   let nothing : Counted = { views = 0; sessions = 0; visitors = 0; bounceAdded = false; bounceRemovedFrom = null };
 
+  /// A day change is `resetDay`.
   /// Like `recordCapped`, and also returns what it counted for the total of the day.
   /// A custom event counts nothing; a page view over the cap counts one view only.
   public func recordCounted(s0 : State, site : Text, visitor : Text, nowNs : Int, hit : Types.Hit, maxVisitors : Nat) : (State, Counted) {
     let today = Visitor.dayOf(nowNs);
-    let s = if (today > s0.day) {
-      prune({ s0 with day = today; last = PureMap.empty<Text, Int>(); seen = PureSet.empty<Text>(); bouncing = PureSet.empty<Text>() }, today);
-    } else s0;
+    let s = resetDay(s0, today);
     let ds = switch (PureMap.get(s.sites, Text.compare, site)) { case (?x) x; case null PureMap.empty<Nat, Types.Day>() };
     let day = switch (PureMap.get(ds, Nat.compare, today)) { case (?x) x; case null emptyDay() };
 
