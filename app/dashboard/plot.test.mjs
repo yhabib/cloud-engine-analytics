@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readStyle, tokenNames, usedVars, hasRawColor } from "../css-helpers.mjs";
 import { hourBuckets, minuteBuckets } from "./range.js";
-import { niceMax, seriesValues, barHeights, gridLines, axisLabels, indexFromX, stepIndex, chartLabel, mountChart } from "./plot.js";
+import { niceMax, seriesValues, barHeights, gridLines, axisLabels, indexFromX, stepIndex, chartLabel, mountChart, barText } from "./plot.js";
 
 const D = 86400000;
 const day = (n) => Math.floor(Date.UTC(2026, 11, 3) / D) - n;
@@ -95,7 +95,18 @@ function fakeEl() {
       has: (c) => classes.has(c),
     },
     setAttribute: (k, v) => (el.attrs[k] = v),
+    parentNode: null,
+    nextSibling: null,
     appendChild: (c) => el.children.push(c),
+    insertBefore: (c, ref) => {
+      const i = ref ? el.children.indexOf(ref) : -1;
+      if (i < 0) el.children.push(c);
+      else el.children.splice(i, 0, c);
+      c.parentNode = el;
+      const k = el.children.indexOf(c);
+      for (let j = 0; j < el.children.length; j++) el.children[j].nextSibling = el.children[j + 1] ?? null;
+      return k;
+    },
     replaceChildren: (...c) => (el.children = c),
     addEventListener: (t, f) => (listeners[t] = f),
     fire: (t, e = {}) => listeners[t]({ preventDefault() { e.prevented = true; }, ...e }),
@@ -109,9 +120,12 @@ function setup() {
   const axis = fakeEl();
   plot.ownerDocument = doc;
   axis.ownerDocument = doc;
+  const parent = fakeEl();
+  parent.children.push(plot);
+  plot.parentNode = parent;
   const calls = [];
   const chart = mountChart(plot, axis, { onScrub: (i) => calls.push(i) });
-  return { plot, axis, chart, calls, bars: () => plot.children[2].children };
+  return { plot, axis, chart, calls, live: plot.nextSibling, bars: () => plot.children[2].children };
 }
 
 test("mountChart draws bars, grid, axis and aria", () => {
@@ -333,4 +347,58 @@ test("mouse pointerleave still clears and mouse down scrubs", () => {
   assert.equal(chart.index(), 2);
   plot.fire("pointerleave", { pointerType: "mouse" });
   assert.equal(chart.index(), null);
+});
+
+test("barText for a day, an hour, a minute, a month, a future bucket and null", () => {
+  assert.equal(barText({ start: Math.floor(Date.UTC(2026, 11, 1) / D), visitors: 42 }, "visitors", "30d"), "Tuesday, Dec 1: 42 visitors.");
+  assert.equal(barText({ start: Math.floor(Date.UTC(2026, 11, 1) / D), visitors: 1 }, "visitors", "7d"), "Tuesday, Dec 1: 1 visitor.");
+  const d = Math.floor(Date.UTC(2026, 11, 3) / D);
+  const hb = hourBuckets([{ hour: d * 24 + 9, views: 4, sessions: 1, visitors: 1, bounces: 0 }, { hour: d * 24 + 23, views: 2, sessions: 1, visitors: 1, bounces: 0 }], d, Date.UTC(2026, 11, 3, 23, 30));
+  assert.equal(barText(hb[9], "views", "today"), "09:00 to 10:00 UTC: 4 page views.");
+  assert.equal(barText(hb[23], "views", "today"), "23:00 to 00:00 UTC: 2 page views.");
+  const mb = minuteBuckets([{ minute: 9 * 60 + 5, views: 3, visitors: 2 }]);
+  assert.equal(barText(mb[0], "visitors", "realtime"), "09:05 UTC: 2 visitors.");
+  const m = { start: Math.floor(Date.UTC(2026, 11, 1) / D), visitors: 5, sessions: 5, views: 5 };
+  assert.equal(barText(m, "visitors", "12m"), "December: 5 visitors.");
+  assert.equal(barText({ ...m, future: true }, "visitors", "30d"), "Tuesday, Dec 1: no data.");
+  assert.equal(barText({ ...m, sessions: 0, bounces: 0 }, "bounce-rate", "30d"), "Tuesday, Dec 1: no data.");
+  assert.equal(barText({ ...m, sessions: 4, bounces: 1 }, "bounce-rate", "30d"), "Tuesday, Dec 1: 25% bounce rate.");
+});
+
+test("live region is the plot's next sibling and only keyboard selection fills it", () => {
+  const { plot, chart, live } = setup();
+  assert.ok(live);
+  assert.equal(live.className, "visually-hidden");
+  assert.equal(live.attrs["aria-live"], "polite");
+  assert.equal(plot.children.includes(live), false);
+  chart.update(mk([1, 2, 3, 4]), { metric: "visitors", rangeId: "7d" });
+  assert.equal(live.textContent, "");
+  plot.fire("pointermove", { clientX: 320 });
+  assert.equal(live.textContent, "");
+  chart.scrub(1);
+  assert.equal(live.textContent, "");
+  chart.scrub(null);
+  plot.fire("keydown", { key: "ArrowRight" });
+  assert.equal(live.textContent, "Monday, Nov 30: 1 visitor.");
+  chart.step(1);
+  assert.equal(live.textContent, "Tuesday, Dec 1: 2 visitors.");
+  plot.fire("keydown", { key: "Escape" });
+  assert.equal(live.textContent, "");
+  chart.step(-1);
+  assert.match(live.textContent, /^Thursday, Dec 3: 4 visitors\.$/);
+  plot.fire("blur");
+  assert.equal(live.textContent, "");
+  chart.step(1);
+  chart.update(mk([1, 2, 3, 4]), { metric: "visitors", rangeId: "7d" });
+  assert.equal(live.textContent, "");
+});
+
+test("mountChart without a parent keeps the live element unattached", () => {
+  const doc = { createElement: fakeEl, defaultView: null };
+  const plot = fakeEl();
+  plot.ownerDocument = doc;
+  const chart = mountChart(plot, null);
+  chart.update(mk([1, 2]), { metric: "visitors", rangeId: "7d" });
+  chart.step(1);
+  assert.equal(chart.index(), 0);
 });
