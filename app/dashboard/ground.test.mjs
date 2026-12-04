@@ -174,6 +174,41 @@ test("empty lists", () => {
   assert.doesNotMatch(section(html, "countries"), /Approximate/);
 });
 
+const evHtml = (events, total = { views: 200, sessions: 100, visitors: 100 }) => {
+  const html = renderGround(stats({ events, total }));
+  return html.slice(html.indexOf('<section class="ledger-events">'));
+};
+const shareOf = (html) => [...html.matchAll(/<span class="ledger-share"[^>]*>([^<]*)<\/span>/g)].map((m) => m[1]);
+
+test("events show the rate against visitors", () => {
+  const ev = evHtml([{ name: "signup", count: 8, visitors: 25 }]);
+  assert.deepEqual(shareOf(ev), ["25%"]);
+  assert.match(ev, /title="25% of visitors"/);
+  assert.match(ev, /aria-label="25% of visitors"/);
+  assert.match(ev, /<span class="ledger-value">8 times<\/span>/);
+  assert.match(ev, /ledger-of">percent of visitors who sent the event</);
+});
+
+test("event rate is absent without visitors or a denominator", () => {
+  const none = evHtml([{ name: "a", count: 3, visitors: 0 }, { name: "b", count: 2 }]);
+  assert.deepEqual(shareOf(none), []);
+  const zero = evHtml([{ name: "a", count: 3, visitors: 5 }], { views: 0, sessions: 0, visitors: 0 });
+  assert.deepEqual(shareOf(zero), []);
+  for (const h of [none, zero]) assert.doesNotMatch(h, /NaN|Infinity|of visitors"/);
+});
+
+test("event rate rounds and is not clamped", () => {
+  assert.deepEqual(shareOf(evHtml([{ name: "a", count: 1, visitors: 1 }], { visitors: 3 })), ["33%"]);
+  assert.deepEqual(shareOf(evHtml([{ name: "a", count: 1, visitors: 150 }])), ["150%"]);
+});
+
+test("events keep the count order and escape names", () => {
+  const ev = evHtml([{ name: "x<b>", count: 1, visitors: 1 }, { name: "big", count: 9, visitors: 2 }, { name: "tie", count: 1, visitors: 3 }]);
+  assert.ok(ev.indexOf("big") < ev.indexOf("x&lt;b&gt;"));
+  assert.ok(ev.indexOf("x&lt;b&gt;") < ev.indexOf(">tie<"));
+  assert.doesNotMatch(ev, /x<b>/);
+});
+
 test("events, empty and filled", () => {
   const none = renderGround(stats());
   assert.match(none, /ledger-events--empty/);

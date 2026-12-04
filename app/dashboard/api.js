@@ -44,6 +44,9 @@ export const idlFactory = ({ IDL }) => {
     to: IDL.Nat,
     total: Count,
     utmSources: IDL.Vec(Row),
+    utmMediums: IDL.Vec(Row),
+    utmCampaigns: IDL.Vec(Row),
+    refs: IDL.Vec(Row),
   });
   const SiteInfo = IDL.Record({ id: IDL.Text, isPublic: IDL.Bool, origins: IDL.Vec(IDL.Text) });
   const HourRow = IDL.Record({
@@ -108,6 +111,9 @@ function toStats(s) {
     paths: s.paths.map(row),
     referrers: s.referrers.map(row),
     utmSources: s.utmSources.map(row),
+    utmMediums: s.utmMediums.map(row),
+    utmCampaigns: s.utmCampaigns.map(row),
+    refs: s.refs.map(row),
     devices: s.devices.map(row),
     browsers: s.browsers.map(row),
     oses: s.oses.map(row),

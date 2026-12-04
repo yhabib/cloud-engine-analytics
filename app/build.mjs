@@ -22,7 +22,7 @@ export function docsUrl(env = process.env) {
 }
 
 export function renderHtml(html, env = process.env) {
-  const links = { home: "/sites", docs: docsUrl(env), dashboard: "/sites" };
+  const links = { home: "/sites", docs: docsUrl(env), dashboard: "/sites", settings: "/settings" };
   return applyShell(html, links)
     .replaceAll("%ANALYTICS_ID%", () => canisterId(env.ANALYTICS_CANISTER_ID))
     .replaceAll("%DOCS_URL%", () => links.docs);
