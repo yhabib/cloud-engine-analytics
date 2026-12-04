@@ -63,6 +63,7 @@
 <div class="land-code">
 <pre class="land-pre"><code id="install-commands">git clone %GITHUB_URL%
 cd cloud-engine-analytics
+git checkout "$(git tag --list 'v*' --sort=-v:refname | head -n 1)"
 icp identity link web <em>&lt;name&gt;</em> --app <em>&lt;engine-console-host&gt;</em>
 icp identity default <em>&lt;name&gt;</em>
 icp deploy -e ic --subnet <em>&lt;subnet-id&gt;</em></code></pre>

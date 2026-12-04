@@ -30,10 +30,13 @@ The app is two canisters: the backend (`analytics`) and the dashboard (`app`). T
 ```sh
 git clone https://github.com/yhabib/cloud-engine-analytics
 cd cloud-engine-analytics
+git checkout "$(git tag --list 'v*' --sort=-v:refname | head -n 1)"
 icp identity link web <name> --app <engine-console-host>
 icp identity default <name>
 icp deploy -e ic --subnet <subnet-id>
 ```
+
+The checkout line picks the newest release tag, so you deploy a tested release and not the head of main.
 
 ### Add your site
 
@@ -61,9 +64,11 @@ The tracker comes from your own dashboard canister. It posts to your own backend
 
 ### Upgrade
 
-Pull the repo and run the upgrade command again. It keeps the data.
+Before you upgrade, read the changelog ([CHANGELOG.md](CHANGELOG.md)) for the releases between your tag and the new one. Then run these commands from the repo folder. They keep the data.
 
 ```sh
+git fetch --tags
+git checkout "$(git tag --list 'v*' --sort=-v:refname | head -n 1)"
 icp deploy -e ic
 ```
 
@@ -249,8 +254,8 @@ icp canister call analytics add_owner '(principal "<principal shown by the app>"
 - `landing/`: the product site, only `/` and `/docs`. Its old `/dashboard.html` and `/settings.html` redirect to the app.
 - `tracker/`: the tracking script (under 1.5 kB, gzipped).
 - `scripts/`: `ci.sh` runs every `scripts/ci/*.sh`, the checks for all parts, on each pull request. `deploy.sh` is our production deploy of all three canisters.
-
-A tag releases the canister WASM.
+- `scripts/release.sh`: builds the WASMs, the checksums and the notes of a release.
+- `CHANGELOG.md`: what changed in each release.
 
 ## Development
 
@@ -300,6 +305,23 @@ icp canister call <engine-operator-id> setApp '(record { key = "cloud-engine-ana
 ```
 
 `setApp` replaces the whole record, so always pass every field and every canister. The field types here follow the console's app metadata; check them against the Candid of your engine operator, which is not in this repo.
+
+## Releases
+
+Each release is a git tag `vX.Y.Z`. Its version is the version of `tracker/package.json`, and `CHANGELOG.md` has a section `## X.Y.Z` for it. On each such tag the workflow `.github/workflows/release.yml` runs `scripts/release.sh`. The script builds the analytics and app WASMs and attaches them to the [GitHub release](https://github.com/yhabib/cloud-engine-analytics/releases), with a `SHA256SUMS` file and the changelog section as the notes.
+
+To check a download, put the files in one folder and run:
+
+```sh
+sha256sum -c SHA256SUMS
+```
+
+To make a release, a maintainer:
+
+1. Adds the changelog section `## X.Y.Z` to `CHANGELOG.md`.
+2. Sets the version in `tracker/package.json` and `tracker/package-lock.json`.
+3. Merges the change to main.
+4. Tags that commit with `vX.Y.Z` and pushes the tag.
 
 ## License
 
