@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-# shellcheck source=release.sh
+# shellcheck source=scripts/release.sh
 source scripts/release.sh
 
 root="$PWD"

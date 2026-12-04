@@ -309,7 +309,7 @@ icp canister call analytics add_owner '(principal "<principal shown by the app>"
 - `app/`: the static site with the dashboard (`/sites`), the settings (`/settings`) and the tracker (`/tracker.js`).
 - `landing/`: the product site, only `/` and `/docs`. Its old `/dashboard.html` and `/settings.html` redirect to the app.
 - `tracker/`: the tracking script (under 1.5 kB, gzipped).
-- `scripts/`: `ci.sh` runs every `scripts/ci/*.sh`, the checks for all parts, on each pull request. `deploy.sh` is our production deploy of all three canisters. `install.sh` is the one-command install of the app on an engine, and `install-test.sh` its tests.
+- `scripts/`: `ci.sh` runs every `scripts/ci/*.sh`, the checks for all parts, on each pull request. `scripts/ci/shell.sh` runs `shellcheck -x` on every `scripts/**/*.sh`, so each new shell script must pass it. `deploy.sh` is our production deploy of all three canisters. `install.sh` is the one-command install of the app on an engine, and `install-test.sh` its tests.
 - `scripts/release.sh`: builds the WASMs, the checksums and the notes of a release.
 - `CHANGELOG.md`: what changed in each release.
 
