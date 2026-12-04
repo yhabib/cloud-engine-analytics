@@ -78,6 +78,16 @@ Never use reinstall. It deletes all data.
 
 On newer engines the engine operator holds the app record, so after the deploy you register the app with `setApp`, as shown in [Newer engines](#newer-engines) below.
 
+## Cost
+
+Each page view is one update call to your backend canister. It is paid in cycles from the engine. There is no other bill.
+
+A page view costs about 43 million cycles. 1 million page views cost about 43 trillion cycles.
+
+1 trillion cycles is 1 XDR, a fixed rate.
+
+The figure was measured with PocketIC on an application subnet, with `canister/pic/cost.test.mjs`. A subnet with more nodes costs more.
+
 ## Beacons
 
 The beacon is `POST /e?site=<id>`. The `Origin` header must be one of the origins of that site, otherwise the canister answers 403. The visitor hash is the SHA-256 of `X-Real-IP`, `User-Agent`, the site ID and a random salt that changes each UTC day. Only the current day's salt is kept, and the IP is never stored in analytics state. The rate limit of a visitor uses the visitor hash (IP, User-Agent, site and the daily salt), so people behind one shared IP (an office, a VPN, a carrier NAT) with different browsers each get their own limit, and a limit on one site does not affect another site. A client that changes its User-Agent gets a new visitor limit, and the per-site limit of 3000 per minute still caps every site. A visitor may send 30 beacons per minute and a site 3000 per minute, otherwise the canister answers 429. A beacon without `X-Real-IP`, or with an empty one, gets 400.
