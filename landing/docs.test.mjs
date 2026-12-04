@@ -48,12 +48,11 @@ test("has the tracker tag for the landing site", () => {
   assert.match(tag, /data-canister-url="%ANALYTICS_URL%"/);
 });
 
-test("has the six sections", () => {
+test("has the five sections", () => {
   const h2 = [...html.matchAll(/<h2 class="page__heading"[^>]*>([^<]*)</g)].map((m) => m[1]);
   assert.deepEqual(h2, [
     "Install the app",
     "Install with the script tag",
-    "Install with the package",
     "Content Security Policy",
     "Allowed origins and custom domains",
     "What the canister stores",
@@ -61,9 +60,17 @@ test("has the six sections", () => {
 });
 
 test("snippets and key terms are present", () => {
-  for (const t of ["https://&lt;your-dashboard-id&gt;.icp.net/tracker.js", "npm install cloud-engine-analytics", "init(", "script-src", "connect-src", ".ic-assets.json5", "add_site", "403"]) {
+  for (const t of ["https://&lt;your-dashboard-id&gt;.icp.net/tracker.js", "script-src", "connect-src", ".ic-assets.json5", "add_site", "403"]) {
     assert.ok(html.includes(t), t);
   }
+});
+
+test("the page does not offer an npm install", () => {
+  assert.ok(!html.includes("npm install"));
+  assert.ok(!html.includes("Install with the package"));
+  assert.ok(!html.includes("package-title"));
+  assert.ok(!html.includes("import { init }"));
+  assert.ok(!html.includes("canisterUrl"));
 });
 
 test("the page does not contain the old name", () => {

@@ -188,23 +188,6 @@ To record a custom event, call `cea.track(name)`:
 cea.track("signup");
 ```
 
-### With the package
-
-Instead of the script tag, install the package:
-
-```sh
-npm install cloud-engine-analytics
-```
-
-```js
-import { init } from "cloud-engine-analytics";
-
-const { track } = init({ siteId: "SITE", canisterUrl: "https://<your-backend-id>.icp.net" });
-track("signup");
-```
-
-It behaves like the script tag: one beacon on `init` and one on each route change to a new path. `init` does nothing on localhost, and calling it twice is safe: the second call returns the first tracker and starts nothing new. Outside a browser (server-side rendering) it returns a `track` that does nothing.
-
 ## Dashboard
 
 The dashboard is part of the app (`app/`), a static site served by the `app` canister. It needs no canister parameter: it finds the analytics canister ID from the `ANALYTICS_CANISTER_ID` set at build time, or else from the `PUBLIC_CANISTER_ID:analytics` variable of the asset canister. `?canister=<canister-id>` is an optional override for development, accepted on every page and carried along in the links.
