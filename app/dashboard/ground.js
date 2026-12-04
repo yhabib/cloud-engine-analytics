@@ -19,12 +19,13 @@ function barWidth(value, max) {
   return Math.round(Math.min(100, Math.max(1, w)) * 100) / 100;
 }
 
-function row({ label, value, max, share, keyClass = "", unit, text }) {
+function row({ label, value, max, share, keyClass = "", unit, text, rate }) {
   const cls = keyClass ? `ledger-key ${keyClass}` : "ledger-key";
   return (
     `<li class="ledger-row"><span class="${cls}">${label}</span>` +
     `<span class="ledger-value">${escape(text ?? (unit ? `${grouped(value)} ${unit(value)}` : grouped(value)))}</span>` +
     (share === null ? "" : `<span class="ledger-share">${share}%</span>`) +
+    (rate ? `<span class="ledger-share" title="${rate} of visitors" aria-label="${rate} of visitors">${rate}</span>` : "") +
     `<span class="ledger-bar" style="width:${barWidth(value, max)}%" aria-hidden="true"></span></li>`
   );
 }
@@ -129,17 +130,29 @@ function sources(stats) {
   return section("sources", heading("Sources", tabs), panel("referrers", refs, false) + panel("campaigns", camps, true));
 }
 
-function events(rows) {
+const RATE = new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 0 });
+
+// Share of the range's visitors who sent the event; "" (absent) when either count is 0 or missing.
+function rateOf(visitors, total) {
+  const v = Number(visitors);
+  const t = Number(total);
+  return v > 0 && t > 0 ? RATE.format(v / t) : "";
+}
+
+function events(stats) {
+  const rows = stats.events;
+  const totalVisitors = stats.total?.visitors;
   const items = (Array.isArray(rows) ? rows : []).map((e, i) => [e, i]).sort((a, b) => (Number(b[0].count) || 0) - (Number(a[0].count) || 0) || a[1] - b[1]).map((p) => p[0]);
   if (!items.length) {
     return `<section class="ledger-events ledger-events--empty"><h2 class="ledger-title">Events</h2><p class="ledger-line">No custom events in this period. Send the first one with <code>cea.track("signup")</code></p></section>`;
   }
   const list_ = list(
-    items.map((e) => ({ label: `<span>${escape(e.name)}</span>`, value: Number(e.count) || 0, unit: (n) => (n === 1 ? "time" : "times") })),
+    items.map((e) => ({ label: `<span>${escape(e.name)}</span>`, value: Number(e.count) || 0, unit: (n) => (n === 1 ? "time" : "times"), rate: rateOf(e.visitors, totalVisitors) })),
     items.length,
     { shared: false },
-  );
-  return `<section class="ledger-events">${heading("Events")}${list_}</section>`;
+  ).replace('class="ledger-rows ledger-rows--plain"', 'class="ledger-rows ledger-rows--plain ledger-rows--rates"');
+  const note = `<span class="ledger-of">percent of visitors who sent the event</span>`;
+  return `<section class="ledger-events">${heading("Events", note)}${list_}</section>`;
 }
 
 function rejectedNote(value) {
@@ -200,7 +213,7 @@ export function renderGround(stats, { note } = {}) {
     (note ? `<p class="ledger-note ledger-range-note">${escape(note)}</p>` : "") +
     `<div class="ledger-cols">${pages}${sources(s)}</div>` +
     `<div class="ledger-strip">${countriesSection}${devices(s)}</div>` +
-    events(s.events) +
+    events(s) +
     rejectedNote(s.rejected) +
     `</div>`
   );
