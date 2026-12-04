@@ -11,6 +11,7 @@ recipe:
 settings:
   environment_variables:
     # The engine console groups the app and names it from these.
-    __META_PROJECT: "Cloud Engine Analytics website"
+    __META_PROJECT: "Analytics Landing Page"
     __META_NAME: "Website"
     __META_MAIN_CANISTER: "true"
+    __META_ICON_PATH: "/icon.svg"

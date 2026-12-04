@@ -20,14 +20,16 @@
 <h2 class="page__heading" id="install-title">Install the app</h2>
 <div class="card">
 <div class="card__body">
-<p>The app is two canisters: the backend and the dashboard. The engine console shows them as one app, "Cloud Engine Analytics". You need git, Node.js and the icp CLI.</p>
+<p>The app is two canisters: the backend and the dashboard. The engine console shows them as one app, "Analytics". You need git, Node.js and the icp CLI.</p>
 <h3>Install the app on your engine</h3>
 <p>Only an engine admin can create canisters. The subnet ID is on the Settings page of the engine.</p>
 <div class="copy"><pre class="snippet"><code id="docs-install">git clone %GITHUB_URL%
 cd cloud-engine-analytics
+git checkout "$(git tag --list 'v*' --sort=-v:refname | head -n 1)"
 icp identity link web &lt;name&gt; --app &lt;engine-console-host&gt;
 icp identity default &lt;name&gt;
 icp deploy -e ic --subnet &lt;subnet-id&gt;</code></pre><button type="button" class="button copy__button" data-copy="docs-install" aria-live="polite">Copy</button></div>
+<p>The checkout line picks the newest release, so you deploy a tested release and not the head of main.</p>
 <h3>Add your site</h3>
 <p>Open the dashboard with the "Open" button of the app in the engine console. Sign in with Internet Identity. Add a site with its allowed origins.</p>
 <p>A new install has no owners. If the dashboard says "not an owner", it shows your principal. Run this command once from the repo folder, with the identity that deployed. It works because that identity is a controller.</p>
@@ -41,8 +43,10 @@ icp deploy -e ic --subnet &lt;subnet-id&gt;</code></pre><button type="button" cl
   data-canister-url="https://&lt;your-backend-id&gt;.icp.net"&gt;
 &lt;/script&gt;</code></pre><button type="button" class="button copy__button" data-copy="docs-snippet" aria-live="polite">Copy</button></div>
 <h3>Upgrade</h3>
-<p>Pull the repo and run this command from the repo folder. It keeps the data.</p>
-<div class="copy"><pre class="snippet"><code id="docs-upgrade">icp deploy -e ic</code></pre><button type="button" class="button copy__button" data-copy="docs-upgrade" aria-live="polite">Copy</button></div>
+<p>Run these commands from the repo folder: fetch the tags, check out the newest release and deploy. It keeps the data. See the <a href="%GITHUB_URL%/releases">releases page</a> for what changed.</p>
+<div class="copy"><pre class="snippet"><code id="docs-upgrade">git fetch --tags
+git checkout "$(git tag --list 'v*' --sort=-v:refname | head -n 1)"
+icp deploy -e ic</code></pre><button type="button" class="button copy__button" data-copy="docs-upgrade" aria-live="polite">Copy</button></div>
 <p>Never use reinstall. It deletes all data.</p>
 </div>
 </div>
@@ -130,7 +134,7 @@ track("signup");</code></pre>
 <ul>
 <li>IP addresses.</li>
 <li>Single hits or a log of requests.</li>
-<li>Visitor hashes of past days. The visitor hash is SHA-256 of the IP, User-Agent, site ID and a salt that changes each UTC day, and only the current day's salt is kept.</li>
+<li>Visitor hashes of past days. The visitor hash is SHA-256 of the IP, User-Agent, site ID and a salt that changes each UTC day, and only the current day's salt is kept. A timer at 00:00 UTC drops the salt, the visitor hashes and the session state of the day before, even when no beacon arrives, and it runs again after each upgrade.</li>
 <li>The tracker uses no cookies, localStorage or sessionStorage.</li>
 </ul>
 <p>The country is approximate for now and comes from the browser time zone.</p>
