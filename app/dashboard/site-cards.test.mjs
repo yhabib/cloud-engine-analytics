@@ -111,3 +111,25 @@ test("a null change renders as new, not a percentage", () => {
   const all = renderSiteGrid({ sites: [], all: { series: new Array(24).fill(0), visitors: n, sessions: n, views: n, viewsPerSession: n }, query: "" });
   assert.equal(all.split('data-change="new"').length - 1, 4);
 });
+
+test("silent sites get the Tracker silent flag, others and All sites do not", () => {
+  const html = renderSiteGrid({
+    sites: [{ ...site("quiet"), silent: true }, { ...site("busy"), silent: false }, site("plain")],
+    all: ALL,
+    query: "",
+  });
+  const cards = Object.fromEntries(
+    [...html.matchAll(/<a class="site-card" data-site-card="([^"]+)"[\s\S]*?<\/a>/g)].map((m) => [m[1], m[0]]),
+  );
+  assert.ok(cards.quiet.includes("data-tracker-silent"));
+  assert.ok(cards.quiet.includes("data-silent-flag"));
+  assert.ok(cards.quiet.includes(">Tracker silent</span>"));
+  for (const id of ["busy", "plain"]) {
+    assert.ok(!cards[id].includes("data-tracker-silent"));
+    assert.ok(!cards[id].includes("data-silent-flag"));
+    assert.ok(!cards[id].includes("Tracker silent"));
+  }
+  const all = html.match(/<section class="site-card all-sites"[\s\S]*?<\/section>/)[0];
+  assert.ok(!all.includes("Tracker silent") && !all.includes("data-silent-flag"));
+  assert.equal(html.match(/class="site-card" data-site-card="quiet" href="\/sites\/quiet"/)?.length, 1);
+});

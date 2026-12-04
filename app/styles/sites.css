@@ -74,6 +74,18 @@ a.site-card:focus-visible {
   white-space: nowrap;
 }
 
+.site-card__flag {
+  flex: none;
+  align-self: flex-start;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid currentColor;
+  border-radius: var(--radius-sm);
+  color: var(--dash-down);
+  font-size: var(--text-xs);
+  line-height: var(--leading-tight);
+  white-space: nowrap;
+}
+
 .site-card__spark {
   display: block;
   flex: none;

@@ -60,11 +60,15 @@ export function renderSitesHeader({ query = "", sort = DEFAULT_SORT, owner = fal
   );
 }
 
+const SILENT_TITLE = "Page views in the 24 hours before, none in the last 24 hours. Check the tracking snippet.";
+
 function renderSiteCard(s, link) {
   const id = escape(s.site);
+  const silent = s.silent === true;
   return (
-    `<a class="site-card" data-site-card="${id}" href="${escape(sitePath(s.site, link || {}))}">` +
+    `<a class="site-card" data-site-card="${id}" href="${escape(sitePath(s.site, link || {}))}"${silent ? " data-tracker-silent" : ""}>` +
     `<span class="site-card__id">${id}</span>` +
+    (silent ? `<span class="site-card__flag" data-silent-flag title="${SILENT_TITLE}">Tracker silent</span>` : "") +
     `<span class="site-card__spark">${renderSparkline(s.series)}</span>` +
     `<span class="site-card__stat"><span class="site-card__value">${escape(formatCompact(s.visitors))}</span>` +
     `<span class="site-card__label">${escape(visitorsLabel(s.visitors))}</span></span>` +
