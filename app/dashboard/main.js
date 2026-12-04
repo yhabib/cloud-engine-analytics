@@ -5,6 +5,7 @@ import { resolveCanisterId, readCanisterEnv } from "./canister-id.js";
 import { escape } from "./chart.js";
 import { METRICS, metricValue, formatMetric } from "./metrics.js";
 import { sayHtml } from "./say.js";
+import { changeHtml } from "./changes.js";
 import { SORTS, DEFAULT_SORT } from "./overview.js";
 import { openMenu, closeMenu, isMenuOpen } from "./picker.js";
 import { shortcutOf, mountHelp } from "./keys.js";
@@ -18,6 +19,7 @@ import { carryCanister } from "../ui/shell.js";
 
 const $ = (id) => document.getElementById(id);
 const say = $("say");
+const change = $("change");
 const plot = $("plot");
 const axis = $("axis");
 const caption = $("chart-caption");
@@ -97,7 +99,7 @@ if ($("nav-toggle") && $("dash-nav")) mountNav($("nav-toggle"), $("dash-nav"));
 
 const live = mountLive($("live"), { onOpen: () => controller.selectRange("realtime") });
 // "sites" is left out: the controller hands out a new array on every render.
-const STABLE = ["site", "range", "metric", "stats", "html", "signedIn", "busy", "message"];
+const STABLE = ["site", "range", "metric", "stats", "previous", "html", "signedIn", "busy", "message"];
 const sameSites = (a, b) =>
   a === b || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((s, i) => s === b[i] || JSON.stringify(s) === JSON.stringify(b[i])));
 
@@ -119,6 +121,9 @@ function render(state) {
   const focused = document.activeElement?.dataset?.pick;
   if (stats) {
     say.innerHTML = totalHtml(state);
+    const html = changeHtml({ stats, previous: state.previous, metric: state.metric, rangeId: state.range });
+    change.innerHTML = html;
+    change.hidden = html === "";
     series = seriesOf(state);
     row.update({ total: stats.total, series: seriesKind(state.range) === "minute" ? [] : series, metric: state.metric });
     metrics.hidden = false;
@@ -128,6 +133,8 @@ function render(state) {
     chart.update(series, { metric: chartMetric(state), rangeId: state.range });
   } else {
     say.innerHTML = siteOnlyHtml(state.site);
+    change.innerHTML = "";
+    change.hidden = true;
     series = [];
     metrics.hidden = true;
     plot.hidden = true;
