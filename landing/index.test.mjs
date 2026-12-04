@@ -67,6 +67,11 @@ test("page.css wraps the long snippet", () => {
 
 test("index.html has no placeholder wording", () => {
   assert.doesNotMatch(visibleText(html), /placeholder|sample/i);
+  for (const { attrs } of tags) {
+    for (const value of Object.values(attrs)) {
+      if (typeof value === "string") assert.doesNotMatch(value, /placeholder|sample/i);
+    }
+  }
 });
 
 test("what the script takes: heading, paragraph and five rows", () => {
@@ -264,34 +269,8 @@ test("build writes index.html and a byte-identical tracker.js", async () => {
 });
 
 test("index.html links /styles.css", () => {
-  const html = readFileSync(join(here, "index.html"), "utf8");
-const tags = startTags(html);
-const classes = (attrs) => String(attrs.class ?? "").split(/\s+/);
-
-// Extract the content of paired elements. Use startTags to read their attributes.
-function elements(markup, name) {
-  const source = markup.replace(/<!--[\s\S]*?-->/g, "");
-  const tags = new RegExp(`</?${name}(?=[\\s>])(?:"[^"]*"|'[^']*'|[^>"'])*>`, "gi");
-  const open = [];
-  const found = [];
-  for (const match of source.matchAll(tags)) {
-    if (match[0].startsWith("</")) {
-      const element = open.pop();
-      if (element) element.content = source.slice(element.contentStart, match.index);
-    } else {
-      const { attrs } = startTags(match[0])[0];
-      const element = { attrs, contentStart: match.index + match[0].length };
-      open.push(element);
-      found.push(element);
-    }
-  }
-  return found.filter((element) => element.content !== undefined);
-}
-
-const elementText = (element) => visibleText(element.content);
-const labelledSection = (id) => elements(html, "section").find(({ attrs }) => attrs["aria-labelledby"] === id);
-const links = (markup) => elements(markup, "a").map(({ attrs, content }) => [attrs.href, visibleText(content)]);
-  assert.match(html, /<link rel="stylesheet" href="\/styles\.css">/);
+  const stylesheets = tags.filter((t) => t.name === "link" && t.attrs.rel === "stylesheet");
+  assert.equal(stylesheets.filter((t) => t.attrs.href === "/styles.css").length, 1);
 });
 
 test("build writes styles.css starting with tokens.css and containing base.css", async () => {
