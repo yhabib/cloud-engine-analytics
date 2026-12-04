@@ -737,3 +737,33 @@ test("no live call on /sites, and the timers stop there", async () => {
   assert.equal(callsOf(t, "live").length, 0);
   assert.ok(t.timers.every((x) => !x.on));
 });
+
+test("signed in on a site that does not exist shows the notice and loads nothing", async () => {
+  const t = setup({ signedIn: true, path: "/sites/zzz" });
+  await t.c.start();
+  assert.match(t.last().html, /There is no site with this ID\./);
+  const href = t.last().html.match(/href="([^"]*)"/)[1];
+  assert.match(href, /^\/sites\?/);
+  assert.ok(href.includes(`canister=${CANISTER}`));
+  assert.equal(t.last().busy, false);
+  for (const n of ["stats", "hourly", "realtime", "live"]) assert.ok(!names(t.calls).includes(n), n);
+  assert.equal(t.timers.filter((x) => x.on).length, 0);
+  // Retry starts again, not load.
+  const before = t.calls.filter((x) => x[0] === "listSites").length;
+  await t.c.retry();
+  assert.equal(t.calls.filter((x) => x[0] === "listSites").length, before + 1);
+});
+
+test("signed in on an existing site still loads stats", async () => {
+  const t = setup({ signedIn: true, path: "/sites/a" });
+  await t.c.start();
+  assert.ok(names(t.calls).includes("stats"));
+  assert.doesNotMatch(t.last().html, /There is no site with this ID\./);
+});
+
+test("signed out on a site missing from the public list still goes to the sign-in notice", async () => {
+  const t = setup({ path: "/sites/zzz", stats: async () => { throw new Error("stats: not authorized"); } });
+  await t.c.start();
+  assert.match(t.last().html, /This site is not public\. Sign in as an owner to see it\./);
+  assertNotice(t.last().html, "button");
+});

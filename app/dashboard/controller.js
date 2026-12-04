@@ -177,13 +177,16 @@ export function createController({
     render({ ...state, sites: [...state.sites] });
   };
 
+  const noSiteHtml = () =>
+    renderNotice({
+      text: NO_SITE,
+      action: { label: "Show all sites", href: sitePath(null, { canister: params.canister ?? undefined }) },
+    });
+
   // Missing site and not-public (when signed out) are notices; the rest is an error.
   const failureHtml = (error) => {
     const text = String((error && error.message) || error || "");
-    if (/unknown site/i.test(text)) {
-      const href = sitePath(null, { canister: params.canister ?? undefined });
-      return renderNotice({ text: NO_SITE, action: { label: "Show all sites", href } });
-    }
+    if (/unknown site/i.test(text)) return noSiteHtml();
     if (!state.signedIn && /not authorized/i.test(text)) {
       return renderNotice({ text: NOT_PUBLIC, action: SIGN_IN });
     }
@@ -305,10 +308,12 @@ export function createController({
       });
       state = { ...state, signedIn, principal };
       let ids = [];
+      let listed = false;
       try {
         ids = signedIn
           ? (await client.listSites()).map((s) => s.id)
           : await client.listPublicSites();
+        listed = true;
       } catch (error) {
         if (id !== seq) return;
         if (signedIn && /not an owner/i.test(String(error && error.message))) {
@@ -335,6 +340,11 @@ export function createController({
         return;
       }
       const site = route.site;
+      // Signed in, `ids` holds every site: a missing one cannot be read, so say so.
+      if (signedIn && listed && !ids.includes(site)) {
+        emit({ html: noSiteHtml(), busy: false });
+        return;
+      }
       state = { ...state, sites: sitesWith(ids, site), site };
       retryLoad = true;
       startLive(true);
