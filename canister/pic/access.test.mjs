@@ -158,6 +158,18 @@ async function snapshot() {
   return { owners: await a.get_owners(), sites: await a.list_sites(), views };
 }
 
+// @dfinity/pic names the PocketIC port file after process.ppid, and every test file is a child of
+// the same `node --test` process, so all files would share one server and the first tearDown would
+// kill it for the others. Give this process its own port file. Remove once startPic() starts one
+// server per process.
+Object.defineProperty(process, 'ppid', {
+  value: process.pid,
+  writable: true,
+  enumerable: true,
+  configurable: true,
+});
+assert.equal(process.ppid, process.pid, 'could not override process.ppid for a per-process PocketIC server');
+
 before(async () => {
   pic = await startPic();
   ({ actor } = await installCanister(pic, await headWasm()));
