@@ -5,7 +5,7 @@ import type { Beacon } from "./beacon";
 import { collectPageView } from "./pageview";
 
 type Win = {
-  location: { hostname: string; pathname: string; search: string };
+  location: { hostname: string; pathname: string; search: string; hash?: string };
   history: {
     pushState: (...a: any[]) => void;
     replaceState: (...a: any[]) => void;
@@ -34,18 +34,19 @@ export function start(
     try {
       l = navigator.language || "";
     } catch {}
-    const pv = collectPageView(location, win.document);
+    const pv = collectPageView(location, win.document, config.hashRoutes);
     const b: Beacon = { n, p: pv.path, r: pv.referrer, u: readUtmSource(location.search), l, z };
     if (n !== "" && typeof v === "string" && v !== "") b.v = v;
     return b;
   };
   let last = "";
   const view = () => {
-    last = location.pathname;
-    send(config.endpoint, make(""));
+    const b = make("");
+    last = b.p;
+    send(config.endpoint, b);
   };
   const check = () => {
-    if (location.pathname !== last) view();
+    if (collectPageView(location, win.document, config.hashRoutes).path !== last) view();
   };
   for (const m of ["pushState", "replaceState"] as const) {
     const orig = history[m];
@@ -55,6 +56,7 @@ export function start(
     };
   }
   win.addEventListener("popstate", check);
+  if (config.hashRoutes) win.addEventListener("hashchange", check);
   view();
   return {
     track(name, value) {

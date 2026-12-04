@@ -69,7 +69,8 @@ icp deploy -e ic</code></pre><button type="button" class="button copy__button" d
   data-canister-url="https://&lt;your-backend-id&gt;.icp.net"&gt;
 &lt;/script&gt;</code></pre>
 <p><code>data-site-id</code> is the site ID you added with <code>add_site</code>. <code>data-canister-url</code> is the URL of your backend canister. The script posts to that URL plus <code>/e?site=</code> followed by the site ID.</p>
-<p>It sends a page view on load and on each route change to a new path (<code>pushState</code>, <code>replaceState</code>, back and forward). A hash change sends nothing. It does nothing on localhost.</p>
+<p>It sends a page view on load and on each route change to a new path (<code>pushState</code>, <code>replaceState</code>, back and forward). It does nothing on localhost.</p>
+<p>A hash change to a route hash (<code>#/...</code>) also sends a page view. Its path is the pathname joined with the route, without the <code>#</code> and without any query or second <code>#</code>: <code>/#/about</code> is recorded as <code>/about</code>. A plain anchor like <code>#section</code> sends nothing. A hash route <code>/#/about</code> and a real page <code>/about</code> are recorded as the same path. To turn this off, add <code>data-hash-routes="false"</code> to the tag.</p>
 <p>To send a custom event:</p>
 <pre class="snippet"><code>cea.track("signup");</code></pre>
 <p>A custom event may also have one optional value: <code>cea.track("signup", "newsletter")</code>.</p>
@@ -85,7 +86,7 @@ icp deploy -e ic</code></pre><button type="button" class="button copy__button" d
 <pre class="snippet"><code>cea.track("wallet_connect", "plug");</code></pre>
 <p>Call this after an awaited canister call returns without error, with the method name as the value:</p>
 <pre class="snippet"><code>cea.track("canister_call_ok", "transfer");</code></pre>
-<p>The same works with <code>track</code> from the package.</p>
+<p>The same works with <code>track</code> from the package. To turn off hash route page views in the package, call <code>init</code> with <code>hashRoutes: false</code>.</p>
 <p>The optional second argument is one value. It is stored as <code>name:value</code> (for example <code>wallet_connect:plug</code>) and counted like any custom event. Each part is cut to 64 characters. The limit of 1000 distinct event keys per day is the same, so values must come from a small fixed set, such as a wallet kind (<code>ii</code>, <code>plug</code>, <code>oisy</code>) or a method name.</p>
 <p><strong>Never send a principal, account ID, wallet address or any other user identifier as the name or the value.</strong></p>
 </div>
