@@ -135,6 +135,9 @@ module {
       timeZones = rows(Array.map<Types.Day, CountMap>(ds, func d = d.timeZone));
       events = eventRows(Array.map<Types.Day, PureMap.Map<Text, Nat>>(ds, func d = d.events));
       rejected = 0;
+      // The Stats task fills pages and exitPages.
+      pages = [];
+      exitPages = [];
     };
   };
 };
