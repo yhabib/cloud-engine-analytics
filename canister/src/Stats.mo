@@ -1,4 +1,5 @@
 import Array "mo:core/Array";
+import Iter "mo:core/Iter";
 import Nat "mo:core/Nat";
 import Order "mo:core/Order";
 import Text "mo:core/Text";
@@ -49,7 +50,7 @@ module {
     };
     while (i < na) { buf[n] := a[i]; i += 1; n += 1 };
     while (j < nb) { buf[n] := b[j]; j += 1; n += 1 };
-    if (n == na + nb) Array.fromVarArray<(Text, V)>(buf) else Array.tabulate<(Text, V)>(n, func k = buf[k]);
+    if (n == na + nb) VarArray.toArray<(Text, V)>(buf) else Array.tabulate<(Text, V)>(n, func k = buf[k]);
   };
 
   // Sums sorted arrays pairwise as a balanced tree.
@@ -69,7 +70,7 @@ module {
   // Sums the counts of one dimension over all parts, sorted and cut to maxRows.
   func rows(maps : [CountMap]) : [Types.Row] {
     let merged = mergeAll<Types.KeyCount>(
-      Array.map<CountMap, [(Text, Types.KeyCount)]>(maps, func m = Array.fromIter<(Text, Types.KeyCount)>(PureMap.entries(m))),
+      Array.map<CountMap, [(Text, Types.KeyCount)]>(maps, func m = Iter.toArray<(Text, Types.KeyCount)>(PureMap.entries(m))),
       addKey,
     );
     let all = Array.map<(Text, Types.KeyCount), Types.Row>(
@@ -88,7 +89,7 @@ module {
 
   func eventRows(maps : [PureMap.Map<Text, Nat>]) : [Types.EventRow] {
     let merged = mergeAll<Nat>(
-      Array.map<PureMap.Map<Text, Nat>, [(Text, Nat)]>(maps, func m = Array.fromIter<(Text, Nat)>(PureMap.entries(m))),
+      Array.map<PureMap.Map<Text, Nat>, [(Text, Nat)]>(maps, func m = Iter.toArray<(Text, Nat)>(PureMap.entries(m))),
       Nat.add,
     );
     let all = Array.map<(Text, Nat), Types.EventRow>(
