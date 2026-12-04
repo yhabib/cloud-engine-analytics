@@ -75,6 +75,7 @@ export function createController({
     busy: true,
     message: "",
     grid: null,
+    loading: false,
   };
 
   let timer = null;
@@ -174,7 +175,7 @@ export function createController({
 
   const emit = (patch = {}) => {
     // `stats` and `previous` are set only together with the report; any new html clears it.
-    state = { ...state, ...("html" in patch ? { stats: null, previous: null, hours: null, realtime: null, grid: null } : {}), ...patch };
+    state = { ...state, ...("html" in patch ? { stats: null, previous: null, hours: null, realtime: null, grid: null, loading: false } : {}), ...patch };
     render({ ...state, sites: [...state.sites] });
   };
 
@@ -224,7 +225,8 @@ export function createController({
     stopRealtime();
     const id = ++seq;
     const { site, range } = state;
-    emit({ html: renderLoading() });
+    // A report on screen stays (dimmed by the view) while the new range loads.
+    emit(state.stats !== null ? { loading: true, previous: null } : { html: renderLoading() });
     try {
       const today = todayDay();
       const { from, to } = rangeDays(range, today);
