@@ -29,6 +29,7 @@ module {
   public type MinuteRow = { minute : Nat; views : Nat; visitors : Nat };
   public type Realtime = { live : Nat; minutes : [MinuteRow] };
   public type EventRow = { name : Text; count : Nat };
+  public type PageRow = { key : Text; views : Nat; sessions : Nat; exits : Nat; bounces : Nat };
   public type Stats = {
     site : Text; from : Nat; to : Nat;
     total : Count;
@@ -36,6 +37,10 @@ module {
     paths : [Row]; referrers : [Row]; utmSources : [Row]; devices : [Row];
     browsers : [Row]; oses : [Row]; languages : [Row]; timeZones : [Row];
     events : [EventRow];
+    // Beacons of the site answered with HTTP 429 on the days of the range.
+    rejected : Nat;
+    pages : [PageRow];
+    exitPages : [PageRow];
   };
   public type SiteInfo = { id : Text; origins : [Text]; isPublic : Bool };
 }

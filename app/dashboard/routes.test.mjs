@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { isoOfDay } from "./range.js";
 import { parseRoute, sitePath } from "./routes.js";
 
 const fixture = JSON.parse(
@@ -43,4 +44,25 @@ test("sitePath", () => {
     sitePath("a", { canister: "rrkah-fqaaa-aaaaa-aaaaq-cai", range: "7d" }),
     "/sites/a?canister=rrkah-fqaaa-aaaaa-aaaaq-cai&range=7d",
   );
+});
+
+const custom = JSON.parse(
+  readFileSync(new URL("./fixtures/custom-range.json", import.meta.url), "utf8"),
+);
+
+test("sitePath writes every custom-range fixture entry", () => {
+  for (const { path, site, params, parseOnly } of custom) {
+    if (parseOnly) continue;
+    assert.equal(
+      sitePath(site, {
+        canister: params.canister ?? undefined,
+        range: params.range,
+        from: params.from == null ? undefined : isoOfDay(params.from),
+        to: params.to == null ? undefined : isoOfDay(params.to),
+        metric: params.metric,
+        tz: params.tz,
+      }),
+      path,
+    );
+  }
 });

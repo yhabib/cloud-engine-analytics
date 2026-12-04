@@ -1,5 +1,5 @@
 import Text "mo:core/Text";
-import Blob "mo:core/Blob";
+import Array "mo:core/Array";
 
 module {
   public type HeaderField = (Text, Text);
@@ -37,11 +37,11 @@ module {
   };
 
   public func upgrade() : HttpResponse {
-    { status_code = 200; headers = []; body = Blob.fromArray([]); upgrade = ?true };
+    { status_code = 200; headers = []; body = Array.toBlob([]); upgrade = ?true };
   };
 
   public func noContent() : HttpResponse {
-    { status_code = 204; headers = []; body = Blob.fromArray([]); upgrade = null };
+    { status_code = 204; headers = []; body = Array.toBlob([]); upgrade = null };
   };
 
   public func notFound() : HttpResponse {

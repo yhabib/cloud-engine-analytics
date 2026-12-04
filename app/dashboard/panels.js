@@ -2,7 +2,7 @@
 import { escape } from "./chart.js";
 
 export function renderLoading() {
-  return `<div class="dashboard__state" aria-busy="true" role="status"><p>Loading…</p></div>`;
+  return `<div class="dashboard__state" aria-busy="true"><p>Loading…</p></div>`;
 }
 
 export function renderEmpty(message) {

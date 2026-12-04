@@ -1,11 +1,14 @@
-export type Config = { site: string; endpoint: string };
+export type Config = { site: string; endpoint: string; hashRoutes: boolean };
 
 export function readConfig(
   script: { getAttribute(name: string): string | null } | null,
 ): Config | null {
   const site = script?.getAttribute("data-site-id")?.trim();
   const url = script?.getAttribute("data-canister-url")?.trim();
-  return site && url ? { site, endpoint: url.replace(/\/+$/, "") + "/e?site=" + encodeURIComponent(site) } : null;
+  const hashRoutes = script?.getAttribute("data-hash-routes")?.trim() !== "false";
+  return site && url
+    ? { site, endpoint: url.replace(/\/+$/, "") + "/e?site=" + encodeURIComponent(site), hashRoutes }
+    : null;
 }
 
 export function isLocalhost(hostname: string): boolean {

@@ -6,6 +6,9 @@
     "build": "node build.mjs",
     "test": "node --test"
   },
+  "engines": {
+    "node": ">=24"
+  },
   "dependencies": {
     "@icp-sdk/auth": "11.2.1",
     "@icp-sdk/core": "6.1.3"

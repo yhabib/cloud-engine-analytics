@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { opensAddSite, renderSection, renderTable, validateCreate, createSite, removeSite, setPublic, saveOrigins, deleteData, canConfirm } from "./sites.js";
+import { opensAddSite, renderSection, renderTable, validateCreate, createSite, removeSite, setPublic, saveOrigins, deleteData, canConfirm, renderDialogContent } from "./sites.js";
 
 function mockCtx(sites = [], failOn = null) {
   const calls = [];
@@ -130,22 +130,27 @@ test("create shows client error and does not refresh", async () => {
   assert.deepEqual(ctx.calls.map((c) => c[0]), ["addSite"]);
 });
 
-test("remove without deleting data", async () => {
+test("remove only calls removeSite, refresh and notify", async () => {
   const ctx = mockCtx();
-  assert.deepEqual(await removeSite(ctx, "s", false), { id: "s" });
+  assert.deepEqual(await removeSite(ctx, "s"), { id: "s" });
   assert.deepEqual(ctx.calls, [["removeSite", "s"], ["refreshSites"], ["notify", "Site s removed."]]);
 });
 
-test("remove with data deletes data first", async () => {
-  const ctx = mockCtx();
-  await removeSite(ctx, "s", true);
-  assert.deepEqual(ctx.calls, [["deleteSiteData", "s"], ["removeSite", "s"], ["refreshSites"], ["notify", "Site s removed."]]);
+test("remove error is returned and stops the sequence", async () => {
+  const ctx = mockCtx([], "removeSite");
+  assert.deepEqual(await removeSite(ctx, "s"), { error: "removeSite failed" });
+  assert.deepEqual(ctx.calls.map((c) => c[0]), ["removeSite"]);
 });
 
-test("remove error is returned and stops the sequence", async () => {
-  const ctx = mockCtx([], "deleteSiteData");
-  assert.deepEqual(await removeSite(ctx, "s", true), { error: "deleteSiteData failed" });
-  assert.deepEqual(ctx.calls.map((c) => c[0]), ["deleteSiteData"]);
+test("remove dialog says the data is deleted and asks for the typed id", () => {
+  const html = renderDialogContent("a<b");
+  assert.ok(html.includes("This also deletes all data of this site"));
+  assert.ok(html.includes("data-typed"));
+  assert.ok(html.includes("a&lt;b"));
+  assert.ok(!html.includes("a<b"));
+  assert.match(html, /data-confirm disabled/);
+  assert.ok(!html.includes("data-delete-data"));
+  assert.ok(!html.includes('type="checkbox"'));
 });
 
 const addSiteLinks = JSON.parse(readFileSync(new URL("./fixtures/add-site-links.json", import.meta.url), "utf8"));

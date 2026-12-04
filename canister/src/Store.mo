@@ -1,4 +1,3 @@
-import Array "mo:core/Array";
 import Iter "mo:core/Iter";
 import Nat "mo:core/Nat";
 import Text "mo:core/Text";
@@ -82,7 +81,7 @@ module {
     switch (PureMap.get(s.sites, Text.compare, site)) {
       case null [];
       case (?ds) {
-        Array.fromIter(Iter.filter(PureMap.entries(ds), func((d, _) : (Nat, Types.Day)) : Bool = d >= from and d <= to));
+        Iter.toArray(Iter.filter(PureMap.entries(ds), func((d, _) : (Nat, Types.Day)) : Bool = d >= from and d <= to));
       };
     };
   };
@@ -137,20 +136,6 @@ module {
     PureMap.add(m, Text.compare, k, addKey(c, 1, 0, 0));
   };
 
-  /// Records a page view or custom event of `visitor` on `site` at `nowNs`, with the cap
-  /// `maxVisitorsPerDay`.
-  public func record(s0 : State, site : Text, visitor : Text, nowNs : Int, hit : Types.Hit) : State {
-    recordCapped(s0, site, visitor, nowNs, hit, maxVisitorsPerDay);
-  };
-
-  /// Like `record` with a given cap. A page view of a visitor not yet in `last` today, when
-  /// the site already has `maxVisitors` visitors today, only adds views (total and every
-  /// dimension); no session, visitor, `last` or `seen` entry is added. Visitors already in
-  /// `last` and custom events are counted as usual.
-  public func recordCapped(s0 : State, site : Text, visitor : Text, nowNs : Int, hit : Types.Hit, maxVisitors : Nat) : State {
-    recordCounted(s0, site, visitor, nowNs, hit, maxVisitors).0;
-  };
-
   /// The day-change step: if `today > s.day`, moves to `today`, clears the visitor state
   /// (`last`, `seen`, `bouncing`) and prunes old days; otherwise returns `s` unchanged.
   public func resetDay(s : State, today : Nat) : State {
@@ -173,7 +158,11 @@ module {
   let nothing : Counted = { views = 0; sessions = 0; visitors = 0; bounceAdded = false; bounceRemovedFrom = null };
 
   /// A day change is `resetDay`.
-  /// Like `recordCapped`, and also returns what it counted for the total of the day.
+  /// Records a page view or custom event of `visitor` on `site` at `nowNs`, and returns what
+  /// it counted for the total of the day. A page view of a visitor not yet in `last` today,
+  /// when the site already has `maxVisitors` visitors today, only adds views (total and every
+  /// dimension); no session, visitor, `last` or `seen` entry is added. Visitors already in
+  /// `last` and custom events are counted as usual.
   /// A custom event counts nothing; a page view over the cap counts one view only.
   public func recordCounted(s0 : State, site : Text, visitor : Text, nowNs : Int, hit : Types.Hit, maxVisitors : Nat) : (State, Counted) {
     let today = Visitor.dayOf(nowNs);
