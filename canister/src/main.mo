@@ -1,6 +1,7 @@
 import Array "mo:core/Array";
 import Beacon "Beacon";
 import DailyReset "DailyReset";
+import Errors "Errors";
 import Event "Event";
 import Health "Health";
 import Hourly "Hourly";
@@ -156,18 +157,18 @@ persistent actor Analytics {
 
   public shared query ({ caller }) func get_owners() : async [Principal] {
     if (not (Principal.isController(caller) or Owners.isOwner(owners, caller))) {
-      Runtime.trap("not authorized");
+      Runtime.trap(Errors.notAuthorized);
     };
     owners;
   };
 
   public shared ({ caller }) func set_owners(list : [Principal]) : async () {
-    if (not Principal.isController(caller)) Runtime.trap("only a controller can set owners");
+    if (not Principal.isController(caller)) Runtime.trap(Errors.onlyController);
     owners := Owners.normalize(list);
   };
 
   public shared ({ caller }) func add_owner(p : Principal) : async () {
-    if (not (Principal.isController(caller) or Owners.isOwner(owners, caller))) Runtime.trap("not an owner");
+    if (not (Principal.isController(caller) or Owners.isOwner(owners, caller))) Runtime.trap(Errors.notAnOwner);
     switch (Owners.add(owners, p)) {
       case (#err msg) Runtime.trap(msg);
       case (#ok list) { owners := list };
@@ -175,7 +176,7 @@ persistent actor Analytics {
   };
 
   public shared ({ caller }) func remove_owner(p : Principal) : async () {
-    if (not (Principal.isController(caller) or Owners.isOwner(owners, caller))) Runtime.trap("not an owner");
+    if (not (Principal.isController(caller) or Owners.isOwner(owners, caller))) Runtime.trap(Errors.notAnOwner);
     switch (Owners.remove(owners, p)) {
       case (#err msg) Runtime.trap(msg);
       case (#ok list) { owners := list };
@@ -183,7 +184,7 @@ persistent actor Analytics {
   };
 
   public shared ({ caller }) func add_site(id : Text, origins : [Text]) : async () {
-    if (not Owners.isOwner(owners, caller)) Runtime.trap("not an owner");
+    if (not Owners.isOwner(owners, caller)) Runtime.trap(Errors.notAnOwner);
     switch (Sites.make(id, origins)) {
       case (#err msg) Runtime.trap(msg);
       case (#ok site) { sites := Sites.put(sites, site) };
@@ -191,7 +192,7 @@ persistent actor Analytics {
   };
 
   public shared query ({ caller }) func list_sites() : async [Types.SiteInfo] {
-    if (not Owners.isOwner(owners, caller)) Runtime.trap("not an owner");
+    if (not Owners.isOwner(owners, caller)) Runtime.trap(Errors.notAnOwner);
     Array.map<Sites.Site, Types.SiteInfo>(
       sites,
       func(s) { { id = s.id; origins = s.origins; isPublic = Sites.isPublic(publicSites, s.id) } },
@@ -203,7 +204,7 @@ persistent actor Analytics {
   };
 
   public shared ({ caller }) func remove_site(id : Text) : async () {
-    if (not Owners.isOwner(owners, caller)) Runtime.trap("not an owner");
+    if (not Owners.isOwner(owners, caller)) Runtime.trap(Errors.notAnOwner);
     sites := Sites.remove(sites, id);
     publicSites := Sites.setPublic(publicSites, id, false);
     days := Store.deleteSite(days, id);
@@ -214,15 +215,15 @@ persistent actor Analytics {
   };
 
   public shared ({ caller }) func set_site_public(id : Text, isPublic : Bool) : async () {
-    if (not Owners.isOwner(owners, caller)) Runtime.trap("not an owner");
-    if (Sites.find(sites, id) == null) Runtime.trap("unknown site");
+    if (not Owners.isOwner(owners, caller)) Runtime.trap(Errors.notAnOwner);
+    if (Sites.find(sites, id) == null) Runtime.trap(Errors.unknownSite);
     publicSites := Sites.setPublic(publicSites, id, isPublic);
   };
 
   public shared query ({ caller }) func stats(_site : Text, _from : Nat, _to : Nat) : async Types.Stats {
     let (site, from, to) = (_site, _from, _to);
-    if (not Sites.canRead(sites, publicSites, site, Owners.isOwner(owners, caller))) Runtime.trap("not authorized");
-    if (from > to) Runtime.trap("invalid range");
+    if (not Sites.canRead(sites, publicSites, site, Owners.isOwner(owners, caller))) Runtime.trap(Errors.notAuthorized);
+    if (from > to) Runtime.trap(Errors.invalidRange);
     let oldest = Store.oldestDay(Visitor.dayOf(Time.now()));
     let f = Nat.max(from, oldest);
     let ds = Store.days(days, site, f, to);
@@ -230,14 +231,14 @@ persistent actor Analytics {
   };
 
   public shared query ({ caller }) func hourly(site : Text, fromHour : Nat, toHour : Nat) : async [Types.HourRow] {
-    if (not Sites.canRead(sites, publicSites, site, Owners.isOwner(owners, caller))) Runtime.trap("not authorized");
-    if (fromHour > toHour) Runtime.trap("invalid range");
+    if (not Sites.canRead(sites, publicSites, site, Owners.isOwner(owners, caller))) Runtime.trap(Errors.notAuthorized);
+    if (fromHour > toHour) Runtime.trap(Errors.invalidRange);
     Hourly.rows(hourlyState, site, fromHour, toHour, Hourly.hourOf(Time.now()));
   };
 
   public shared query ({ caller }) func overview(fromHour : Nat, toHour : Nat) : async [Types.SiteHours] {
     let ids = Sites.readableIds(sites, publicSites, Owners.isOwner(owners, caller));
-    if (fromHour > toHour) Runtime.trap("invalid range");
+    if (fromHour > toHour) Runtime.trap(Errors.invalidRange);
     Hourly.overview(hourlyState, ids, fromHour, toHour, Hourly.hourOf(Time.now()));
   };
 
@@ -245,20 +246,20 @@ persistent actor Analytics {
     let now = Time.now();
     switch (Live.read(liveState, sites, publicSites, site, Owners.isOwner(owners, caller), now)) {
       case (?n) { { live = n; minutes = Minutes.rows(minutes, site, now) } };
-      case null Runtime.trap("not authorized");
+      case null Runtime.trap(Errors.notAuthorized);
     };
   };
 
   public shared query ({ caller }) func live(site : Text) : async Nat {
     switch (Live.read(liveState, sites, publicSites, site, Owners.isOwner(owners, caller), Time.now())) {
       case (?n) n;
-      case null Runtime.trap("not authorized");
+      case null Runtime.trap(Errors.notAuthorized);
     };
   };
 
   public shared ({ caller }) func delete_site_data(_site : Text) : async () {
     let site = _site;
-    if (not Owners.isOwner(owners, caller)) Runtime.trap("not an owner");
+    if (not Owners.isOwner(owners, caller)) Runtime.trap(Errors.notAnOwner);
     days := Store.deleteSite(days, site);
     months := Rollup.deleteSite(months, site);
     liveState := Live.deleteSite(liveState, site);
