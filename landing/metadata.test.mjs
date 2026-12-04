@@ -17,9 +17,10 @@ test("landing/canister.yaml has the console variables", () => {
     if (m) vars[m[1]] = m[2];
   }
   assert.deepEqual(vars, {
-    __META_PROJECT: "Cloud Engine Analytics website",
+    __META_PROJECT: "Analytics Landing Page",
     __META_NAME: "Website",
     __META_MAIN_CANISTER: "true",
+    __META_ICON_PATH: "/icon.svg",
   });
 });
 

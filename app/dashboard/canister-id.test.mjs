@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { resolveCanisterId, readCanisterEnv } from "./canister-id.js";
+import { resolveCanisterId, readCanisterEnv, isCanisterId } from "./canister-id.js";
 
 const Q = "rrkah-fqaaa-aaaaa-aaaaq-cai";
 const B = "ryjl3-tyaaa-aaaaa-aaaba-cai";
@@ -32,4 +32,9 @@ test("null when nothing valid", () => {
 });
 test("readCanisterEnv is {} in Node", () => {
   assert.deepEqual(readCanisterEnv(), {});
+});
+
+test("isCanisterId accepts a canister id and rejects other text", () => {
+  assert.equal(isCanisterId(Q), true);
+  for (const t of ["example", "stats", "localhost", ""]) assert.equal(isCanisterId(t), false);
 });
