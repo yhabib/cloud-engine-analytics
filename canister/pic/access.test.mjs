@@ -1,7 +1,6 @@
 // Access rules of every public method of the analytics canister (canister/src/main.mo).
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createIdentity } from '@dfinity/pic';
 import {
   beacon,
   didMethods,
@@ -17,7 +16,8 @@ const PUBLIC = 'public-site';
 const UNKNOWN = 'no-such-site';
 const CALLERS = ['controller', 'owner', 'stranger', 'anonymous'];
 const ids = identities();
-const extra = createIdentity('analytics-pic-access-extra').getPrincipal();
+// the target of add_owner/remove_owner: a fixed principal that is not an owner at the start (the controller)
+const extra = ids.controller.getPrincipal();
 
 let pic;
 let actor;
@@ -49,7 +49,19 @@ const rules = {
     rule: all,
     call: (a) => a.http_request({ method: 'GET', url: '/', headers: [], body: [], certificate_version: [] }),
   },
-  http_request_update: { rule: null }, // checked once as anonymous below
+  http_request_update: {
+    rule: all,
+    only: ['anonymous'], // the beacon endpoint takes any caller; checked once, as anonymous
+    call: (a) =>
+      beacon(a, {
+        site: PUBLIC,
+        origin: 'https://public.example',
+        ip: '203.0.113.20',
+        userAgent: 'Mozilla/5.0 (X11; Linux x86_64) Chrome/120.0 Safari/537.36',
+        body: 'n=pageview&p=%2Fdocs',
+      }),
+    check: (r) => assert.equal(r, 204),
+  },
   list_public_sites: {
     rule: all,
     call: (a) => a.list_public_sites(),
@@ -76,7 +88,9 @@ const rules = {
   remove_owner: {
     rule: ownerOrController('not an owner'),
     call: (a) => a.remove_owner(extra),
+    // extra is an owner before every call, so a missing guard would remove it
     prepare: () => asCaller('controller').add_owner(extra),
+    restore: () => asCaller('controller').remove_owner(extra),
   },
   add_site: {
     rule: ownerOnly('not an owner'),
@@ -100,6 +114,7 @@ const rules = {
     rule: ownerOnly('not an owner'),
     call: (a) => a.remove_site('scratch-site'),
     prepare: () => asCaller('owner').add_site('scratch-site', ['https://scratch.example']),
+    restore: () => asCaller('owner').remove_site('scratch-site'),
   },
   list_sites: { rule: ownerOnly('not an owner'), call: (a) => a.list_sites() },
   stats: {
@@ -112,7 +127,12 @@ const rules = {
   },
   live: { site: siteRead, call: (a, s) => a.live(s) },
   realtime: { site: siteRead, call: (a, s) => a.realtime(s) },
-  overview: { rule: null }, // never traps; checked below
+  overview: {
+    rule: all, // never traps for access; the answer depends on the caller
+    call: (a) => a.overview(hour - 1n, hour + 1n),
+    check: (r, who) =>
+      assert.deepEqual(r.map((s) => s.site).sort(), who === 'owner' ? [PRIVATE, PUBLIC] : [PUBLIC]),
+  },
 };
 
 function asCaller(name) {
@@ -170,53 +190,36 @@ test('every method of analytics.did has an access rule, and no rule is left over
 // Runs one case: the caller either gets a result or traps with `expected`.
 function addCase(name, method, who, site, expected, def) {
   test(name, async () => {
-    if (expected === OK) {
-      if (def.prepare) await def.prepare();
-      const result = await def.call(asCaller(who), site);
-      def.check?.(result);
-      if (def.restore) await def.restore();
-      if (def.after) await def.after();
-    } else {
-      const before = await snapshot();
-      const msg = await trapMessage(Promise.resolve(def.call(asCaller(who), site)));
-      assert.ok(msg.includes(expected), `${method} as ${who}: expected "${expected}" in: ${msg}`);
-      assert.deepEqual(await snapshot(), before, `${method} as ${who} changed the state`);
+    if (def.prepare) await def.prepare();
+    try {
+      if (expected === OK) {
+        const result = await def.call(asCaller(who), site);
+        def.check?.(result, who, site);
+      } else {
+        const before = await snapshot();
+        const msg = await trapMessage(Promise.resolve(def.call(asCaller(who), site)));
+        assert.ok(msg.includes(expected), `${method} as ${who}: expected "${expected}" in: ${msg}`);
+        assert.deepEqual(await snapshot(), before, `${method} as ${who} changed the state`);
+      }
+    } finally {
+      if (def.restore) await def.restore().catch(() => {});
     }
+    if (expected === OK && def.after) await def.after();
   });
 }
 
 for (const [method, def] of Object.entries(rules)) {
   if (def.rule) {
-    for (const who of CALLERS) {
+    for (const who of def.only ?? CALLERS) {
       addCase(`${method} as ${who}`, method, who, undefined, def.rule[who], def);
     }
-  } else if (def.site) {
+  } else {
     for (const who of CALLERS) {
       for (const site of [PRIVATE, PUBLIC, UNKNOWN]) {
         addCase(`${method} as ${who} on ${site}`, method, who, site, def.site[who][site], def);
       }
     }
   }
-}
-
-test('http_request_update as anonymous with a valid beacon gets 204', async () => {
-  asCaller('anonymous');
-  const status = await beacon(actor, {
-    site: PUBLIC,
-    origin: 'https://public.example',
-    ip: '203.0.113.20',
-    userAgent: 'Mozilla/5.0 (X11; Linux x86_64) Chrome/120.0 Safari/537.36',
-    body: 'n=pageview&p=%2Fdocs',
-  });
-  assert.equal(status, 204);
-});
-
-for (const who of CALLERS) {
-  test(`overview as ${who} never traps for access`, async () => {
-    const res = await asCaller(who).overview(hour - 1n, hour + 1n);
-    const got = res.map((s) => s.site).sort();
-    assert.deepEqual(got, who === 'owner' ? [PRIVATE, PUBLIC] : [PUBLIC]);
-  });
 }
 
 for (const m of ['stats', 'hourly']) {
