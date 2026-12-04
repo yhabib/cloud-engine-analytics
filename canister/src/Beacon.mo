@@ -18,16 +18,15 @@ module {
 
   public type Keys = { limitKey : Text; visitorKey : Text };
 
-  /// The rate-limit key (salt + IP) and the visitor key (salt + IP + user
-  /// agent + site). Null when `X-Real-IP` is missing or empty.
+  /// The rate-limit key and the visitor key. Both are the same value: the
+  /// hash of salt, IP, user agent and site, so the rate limit is per IP,
+  /// User-Agent and site. Null when `X-Real-IP` is missing or empty.
   public func keys(salt : Blob, headers : [Http.HeaderField], siteId : Text) : ?Keys {
     let ?ip = Http.header(headers, "x-real-ip") else return null;
     if (ip == "") return null;
     let ua = switch (Http.header(headers, "user-agent")) { case (?u) u; case null "" };
-    ?{
-      limitKey = Visitor.toHex(Visitor.limitHash(salt, ip));
-      visitorKey = Visitor.toHex(Visitor.hash(salt, ip, ua, siteId));
-    };
+    let key = Visitor.toHex(Visitor.hash(salt, ip, ua, siteId));
+    ?{ limitKey = key; visitorKey = key };
   };
 
   public type Decision = {

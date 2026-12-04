@@ -1,0 +1,12 @@
+{
+  "name": "analytics-pic",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@dfinity/pic": "0.25.0",
+    "@icp-sdk/core": "6.1.3"
+  }
+}

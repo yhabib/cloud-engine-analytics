@@ -21,7 +21,7 @@ The country is approximate for now. The gateway computes it but does not forward
 
 ## Install on your engine
 
-The app is two canisters: the backend (`analytics`) and the dashboard (`app`). The engine console shows them as one app, "Cloud Engine Analytics". You need git, Node.js and the icp CLI.
+The app is two canisters: the backend (`analytics`) and the dashboard (`app`). The engine console shows them as one app, "Analytics". You need git, Node.js and the icp CLI.
 
 ### Install the app on your engine
 
@@ -30,10 +30,13 @@ The app is two canisters: the backend (`analytics`) and the dashboard (`app`). T
 ```sh
 git clone https://github.com/yhabib/cloud-engine-analytics
 cd cloud-engine-analytics
+git checkout "$(git tag --list 'v*' --sort=-v:refname | head -n 1)"
 icp identity link web <name> --app <engine-console-host>
 icp identity default <name>
 icp deploy -e ic --subnet <subnet-id>
 ```
+
+The checkout line picks the newest release tag, so you deploy a tested release and not the head of main.
 
 ### Add your site
 
@@ -61,9 +64,11 @@ The tracker comes from your own dashboard canister. It posts to your own backend
 
 ### Upgrade
 
-Pull the repo and run the upgrade command again. It keeps the data.
+Before you upgrade, read the changelog ([CHANGELOG.md](CHANGELOG.md)) for the releases between your tag and the new one. Then run these commands from the repo folder. They keep the data.
 
 ```sh
+git fetch --tags
+git checkout "$(git tag --list 'v*' --sort=-v:refname | head -n 1)"
 icp deploy -e ic
 ```
 
@@ -75,11 +80,11 @@ On newer engines the engine operator holds the app record, so after the deploy y
 
 ## Beacons
 
-The beacon is `POST /e?site=<id>`. The `Origin` header must be one of the origins of that site, otherwise the canister answers 403. The visitor hash is the SHA-256 of `X-Real-IP`, `User-Agent`, the site ID and a random salt that changes each UTC day. Only the current day's salt is kept, and the IP is never stored in analytics state. The rate limit of a visitor uses a second hash, the SHA-256 of the daily salt and `X-Real-IP` only, so changing the `User-Agent` does not reset it, and it is shared across all sites of the canister. The visitor hash with the user agent is still used for the counts. A visitor may send 30 beacons per minute and a site 3000 per minute, otherwise the canister answers 429. A beacon without `X-Real-IP`, or with an empty one, gets 400.
+The beacon is `POST /e?site=<id>`. The `Origin` header must be one of the origins of that site, otherwise the canister answers 403. The visitor hash is the SHA-256 of `X-Real-IP`, `User-Agent`, the site ID and a random salt that changes each UTC day. Only the current day's salt is kept, and the IP is never stored in analytics state. The rate limit of a visitor uses the visitor hash (IP, User-Agent, site and the daily salt), so people behind one shared IP (an office, a VPN, a carrier NAT) with different browsers each get their own limit, and a limit on one site does not affect another site. A client that changes its User-Agent gets a new visitor limit, and the per-site limit of 3000 per minute still caps every site. A visitor may send 30 beacons per minute and a site 3000 per minute, otherwise the canister answers 429. A beacon without `X-Real-IP`, or with an empty one, gets 400.
 
 ## What the canister stores
 
-The canister stores daily aggregates per site. It never stores single hits, IPs or visitor hashes of past days.
+The canister stores daily aggregates per site. It never stores single hits, IPs or visitor hashes of past days. A timer at 00:00 UTC drops the salt, the visitor hashes and the session state of the day before, even when no beacon arrives, and it runs again after each upgrade.
 
 For each UTC day it counts page views, sessions and unique visitors, in total and by:
 
@@ -244,12 +249,13 @@ icp canister call analytics add_owner '(principal "<principal shown by the app>"
 ## Layout
 
 - `canister/`: the Motoko analytics canister (the backend).
+- `canister/pic/`: the PocketIC tests of the whole canister, run in CI by `scripts/ci/pocketic.sh` with `npm ci && npm test` in that folder.
 - `app/`: the static site with the dashboard (`/sites`), the settings (`/settings`) and the tracker (`/tracker.js`).
 - `landing/`: the product site, only `/` and `/docs`. Its old `/dashboard.html` and `/settings.html` redirect to the app.
 - `tracker/`: the tracking script (under 1.5 kB, gzipped).
 - `scripts/`: `ci.sh` runs every `scripts/ci/*.sh`, the checks for all parts, on each pull request. `deploy.sh` is our production deploy of all three canisters.
-
-A tag releases the canister WASM.
+- `scripts/release.sh`: builds the WASMs, the checksums and the notes of a release.
+- `CHANGELOG.md`: what changed in each release.
 
 ## Development
 
@@ -282,9 +288,9 @@ set_site_public("landing", true)
 
 ## Where it goes
 
-`icp deploy` in the repo root installs the app as two canisters, `analytics` (from `canister/`) and `app` (from `app/`). The engine console groups them as one project, "Cloud Engine Analytics", with the canisters "Backend" (analytics) and "Dashboard" (app). The app is the main canister and its icon is `/icon.svg`. There is no `__META_BASE_URL`, so the console opens the app's gateway URL.
+`icp deploy` in the repo root installs the app as two canisters, `analytics` (from `canister/`) and `app` (from `app/`). The engine console groups them as one project, "Analytics", with the canisters "Backend" (analytics) and "Dashboard" (app). The app is the main canister and its icon is `/icon.svg`. There is no `__META_BASE_URL`, so the console opens the app's gateway URL.
 
-The landing page is its own project, "Cloud Engine Analytics website", and deploys from `landing/` (`cd landing && icp deploy`).
+The landing page is its own project, "Analytics Landing Page", and deploys from `landing/` (`cd landing && icp deploy`).
 
 `scripts/deploy.sh` is the production deploy: it upgrades the analytics, app and landing canisters by their existing IDs (`ANALYTICS_CANISTER_ID`, `APP_CANISTER_ID`, `LANDING_CANISTER_ID`).
 
@@ -295,10 +301,27 @@ The analytics canister holds the data, so it is only ever upgraded, never reinst
 On newer engines the engine operator registers the app. Call it with the canister IDs of your deploy:
 
 ```sh
-icp canister call <engine-operator-id> setApp '(record { key = "cloud-engine-analytics"; name = "Cloud Engine Analytics"; canisters = vec { record { canister_id = opt principal "<analytics-id>"; name = opt "Backend" }; record { canister_id = opt principal "<app-id>"; name = opt "Dashboard" } }; main_canister = principal "<app-id>"; base_url = "https://<app-id>.icp.net"; icon_path = "/icon.svg" })' -n ic
+icp canister call <engine-operator-id> setApp '(record { key = "cloud-engine-analytics"; name = "Analytics"; canisters = vec { record { canister_id = opt principal "<analytics-id>"; name = opt "Backend" }; record { canister_id = opt principal "<app-id>"; name = opt "Dashboard" } }; main_canister = principal "<app-id>"; base_url = "https://<app-id>.icp.net"; icon_path = "/icon.svg" })' -n ic
 ```
 
 `setApp` replaces the whole record, so always pass every field and every canister. The field types here follow the console's app metadata; check them against the Candid of your engine operator, which is not in this repo.
+
+## Releases
+
+Each release is a git tag `vX.Y.Z`. Its version is the version of `tracker/package.json`, and `CHANGELOG.md` has a section `## X.Y.Z` for it. On each such tag the workflow `.github/workflows/release.yml` runs `scripts/release.sh`. The script builds the analytics and app WASMs and attaches them to the [GitHub release](https://github.com/yhabib/cloud-engine-analytics/releases), with a `SHA256SUMS` file and the changelog section as the notes.
+
+To check a download, put the files in one folder and run:
+
+```sh
+sha256sum -c SHA256SUMS
+```
+
+To make a release, a maintainer:
+
+1. Adds the changelog section `## X.Y.Z` to `CHANGELOG.md`.
+2. Sets the version in `tracker/package.json` and `tracker/package-lock.json`.
+3. Merges the change to main.
+4. Tags that commit with `vX.Y.Z` and pushes the tag.
 
 ## License
 

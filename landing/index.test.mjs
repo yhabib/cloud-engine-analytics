@@ -77,6 +77,7 @@ test("install section: heading, three steps, commands, snippet and Copy buttons"
   for (const line of [
     "git clone %GITHUB_URL%",
     "cd cloud-engine-analytics",
+    `git checkout "$(git tag --list 'v*' --sort=-v:refname | head -n 1)"`,
     "icp identity link web <name> --app <engine-console-host>",
     "icp identity default <name>",
     "icp deploy -e ic --subnet <subnet-id>",
