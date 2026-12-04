@@ -737,3 +737,103 @@ test("no live call on /sites, and the timers stop there", async () => {
   assert.equal(callsOf(t, "live").length, 0);
   assert.ok(t.timers.every((x) => !x.on));
 });
+
+// A stats call per request that the test settles by hand.
+function deferredStats() {
+  const pending = [];
+  const stats = (site, from, to) =>
+    new Promise((resolve, reject) => pending.push({ resolve: (extra = {}) => resolve({ site, from, to, total: { views: 5, sessions: 3, visitors: 2 }, days: [], ...extra }), reject }));
+  return { pending, stats };
+}
+const tick = () => new Promise((r) => setTimeout(r, 0));
+async function reportThenPending() {
+  const d = deferredStats();
+  let first = true;
+  const t = setup({
+    stats: (site, from, to) => {
+      if (first) { first = false; return Promise.resolve({ site, from, to, total: { views: 1, sessions: 1, visitors: 1 }, days: [] }); }
+      return d.stats(site, from, to);
+    },
+  });
+  await t.c.start();
+  const report = t.last();
+  const before = t.renders.length;
+  const p = t.c.selectRange("7d");
+  await tick();
+  return { t, d, report, before, p };
+}
+
+test("initial render state has loading false", async () => {
+  const t = setup();
+  await t.c.start();
+  assert.ok(t.renders.length > 0);
+  assert.ok(t.renders.every((r) => r.loading === false));
+});
+
+test("a range change keeps the report and flags loading", async () => {
+  const { t, report, before } = await reportThenPending();
+  const last = t.last();
+  assert.equal(last.loading, true);
+  assert.equal(last.range, "7d");
+  assert.equal(last.stats, report.stats);
+  assert.equal(last.html, report.html);
+  assert.ok(report.stats);
+  assert.ok(t.renders.slice(before).every((r) => !r.html.includes("aria-busy")));
+});
+
+test("the new report ends loading", async () => {
+  const { t, d, report, p } = await reportThenPending();
+  d.pending[0].resolve({ paths: [{ key: "/new", views: 5, sessions: 3, visitors: 2 }] });
+  await p;
+  const last = t.last();
+  assert.equal(last.loading, false);
+  assert.notEqual(last.stats, report.stats);
+  assert.equal(last.stats.total.views, 5);
+  assert.notEqual(last.html, report.html);
+});
+
+test("a failed load ends loading with the error", async () => {
+  const { t, d, p } = await reportThenPending();
+  d.pending[0].reject(new Error("boom"));
+  await p;
+  const last = t.last();
+  assert.equal(last.loading, false);
+  assert.equal(last.stats, null);
+  assert.ok(last.html.includes("boom"));
+});
+
+test("a live count during the load keeps loading", async () => {
+  const { t, p, d } = await reportThenPending();
+  await t.fire(LIVE_MS);
+  assert.equal(t.last().loading, true);
+  assert.equal(t.last().live, 4);
+  d.pending[0].resolve();
+  await p;
+});
+
+test("without a report, load still shows the Loading panel", async () => {
+  let n = 0;
+  const t = setup({ stats: async (site, from, to) => { if (n++ === 0) throw new Error("boom"); return { site, from, to, total: { views: 1, sessions: 1, visitors: 1 }, days: [] }; } });
+  await t.c.start();
+  const before = t.renders.length;
+  await t.c.retry();
+  const fresh = t.renders.slice(before);
+  assert.ok(fresh[0].html.includes("aria-busy"));
+  assert.equal(fresh[0].loading, false);
+  assert.ok(fresh.every((r) => r.loading === false));
+});
+
+test("two range changes in a row: only the second one's stats end up in state", async () => {
+  const { t, d, p } = await reportThenPending();
+  const p2 = t.c.selectRange("30d");
+  await tick();
+  assert.equal(t.last().loading, true);
+  assert.equal(t.last().range, "30d");
+  d.pending[1].resolve({ total: { views: 22, sessions: 1, visitors: 1 } });
+  await p2;
+  d.pending[0].resolve({ total: { views: 11, sessions: 1, visitors: 1 } });
+  await p;
+  assert.equal(t.last().stats.total.views, 22);
+  assert.equal(t.last().loading, false);
+  assert.equal(t.last().range, "30d");
+});
