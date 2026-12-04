@@ -243,6 +243,15 @@ test("ledger.css uses --dash-bar and --dash-head in the right rules", () => {
   assert.match(body(".dash .ledger-events--empty"), /border-top:[^;]*var\(--dash-head\)/);
 });
 
+test("ledger.css gives .dash .ledger-tab a box at least 24px high", () => {
+  const css = readStyle("ledger").replace(/\/\*[\s\S]*?\*\//g, "");
+  const m = css.match(/\.dash \.ledger-tab\s*\{([^}]*)\}/);
+  assert.ok(m);
+  const h = m[1].match(/min-height:\s*(\d+(?:\.\d+)?)px/);
+  assert.ok(h && Number(h[1]) >= 24);
+  assert.match(m[1], /box-sizing:\s*border-box/);
+});
+
 test("a note is printed before the lists and escaped", () => {
   const html = renderGround(stats(), { note: "All <of> today" });
   assert.ok(html.includes('<p class="ledger-note ledger-range-note">All &lt;of&gt; today</p>'));
