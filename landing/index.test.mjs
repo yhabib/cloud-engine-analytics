@@ -63,13 +63,14 @@ test("what the script takes: heading, paragraph and five rows", () => {
 
 const plain = (s) => s.replace(/<\/?em>/g, "").replaceAll("&lt;", "<").replaceAll("&gt;", ">");
 
-test("install section: heading, three steps, commands, snippet and Copy buttons", () => {
+test("install section: heading, four steps, commands, snippet and Copy buttons", () => {
   const s = section(/<section class="land-two" id="install"[\s\S]*?<\/section>/);
-  assert.match(s, /<h2[^>]*>Three steps, then real numbers\.<\/h2>/);
+  assert.match(s, /<h2[^>]*>Four steps, then real numbers\.<\/h2>/);
   assert.ok(s.includes("The app runs on your engine. Each page view is one small request to it."));
   assert.equal([...s.matchAll(/<ol[\s\S]*?<\/ol>/g)].length, 1);
   assert.deepEqual([...s.matchAll(/<h3>([^<]*)<\/h3>/g)].map((m) => m[1]), [
     "Install the app on your engine",
+    "Make yourself an owner",
     "Add your site",
     "Add the script tag",
   ]);
@@ -77,13 +78,20 @@ test("install section: heading, three steps, commands, snippet and Copy buttons"
   for (const line of [
     "git clone %GITHUB_URL%",
     "cd cloud-engine-analytics",
+    `git checkout "$(git tag --list 'v*' --sort=-v:refname | head -n 1)"`,
     "icp identity link web <name> --app <engine-console-host>",
     "icp identity default <name>",
     "icp deploy -e ic --subnet <subnet-id>",
   ]) assert.ok(cmds.split("\n").includes(line), line);
   assert.match(s, /<button type="button" class="land-copy" data-copy="install-commands"[^>]*>Copy<\/button>/);
-  const step2 = s.split("<h3>Add your site</h3>")[1].split("<h3>")[0];
-  assert.ok(step2.includes('"Open" button') && step2.includes("engine console"));
+  const step2 = s.split("<h3>Make yourself an owner</h3>")[1].split("<h3>")[0];
+  assert.ok(step2.includes('"Open" button') && step2.includes("engine console") && step2.includes('"Check again"'));
+  const owner = plain(s.match(/<code id="install-owner">([\s\S]*?)<\/code>/)[1]);
+  assert.equal(owner, `icp canister call -e ic analytics add_owner '(principal "<your-principal>")'`);
+  assert.match(s, /<button type="button" class="land-copy" data-copy="install-owner"[^>]*>Copy<\/button>/);
+  const before = s.split("<ol")[0];
+  for (const need of ["git", "Node.js", "icp CLI", "subnet ID"]) assert.ok(before.includes(need), need);
+  assert.ok(s.includes("takes a few minutes"));
   const code = plain(s.match(/<code id="install-snippet">([\s\S]*?)<\/code>/)[1]);
   assert.ok(code.includes('src="https://<your-dashboard-id>.icp.net/tracker.js"'));
   assert.ok(code.includes('data-canister-url="https://<your-backend-id>.icp.net"'));
@@ -113,17 +121,36 @@ test("what you can read: four groups, twelve plus items", () => {
   assert.ok(!s.includes("Screen sizes"));
 });
 
-test("what it cannot do: three limits", () => {
-  const s = section(/<div class="land-limits">[\s\S]*?<\/div>\n<\/section>/);
+test("what it cannot do: four limits", () => {
+  const s = section(/<section aria-labelledby="limits-title">[\s\S]*?<\/section>/);
   assert.match(html, /<h2[^>]*>What it cannot do\.<\/h2>/);
-  assert.deepEqual([...s.matchAll(/<h3>([^<]*)<\/h3>/g)].map((m) => m[1]), ["Countries are approximate", "Numbers are estimates", "The IP passes through"]);
-  assert.equal([...s.matchAll(/<p>/g)].length, 3);
+  assert.deepEqual([...s.matchAll(/<h3>([^<]*)<\/h3>/g)].map((m) => m[1]), ["Countries are approximate", "Numbers are estimates", "The IP passes through", "100000 visitors a day per site"]);
+  assert.equal([...s.matchAll(/<p>/g)].length, 4);
+  assert.ok(s.includes("at most 100000 distinct visitors per UTC day"));
+});
+
+test("who it is for and why: headings and four points", () => {
+  assert.match(html, /<section aria-labelledby="for-title">\s*<h2 class="land-h2" id="for-title">[^<]+<\/h2>/);
+  assert.ok(html.includes("A cloud engine is a subnet of Internet Computer nodes"));
+  const why = section(/<section aria-labelledby="why-title">[\s\S]*?<\/section>/);
+  assert.match(why, /<h2[^>]*id="why-title">Why not Plausible or Google Analytics\?<\/h2>/);
+  assert.equal([...why.matchAll(/<h3>/g)].length, 4);
+  assert.ok(why.includes('href="/docs/index.html#csp-title"'));
 });
 
 test("the sections come in order before the end line", () => {
-  const at = ["take-title", "install-title", "read-title", "limits-title", 'class="land-end"'].map((s) => html.indexOf(s));
+  const at = ["for-title", "why-title", "take-title", "install-title", "read-title", "limits-title", "cost-title", 'class="land-end"'].map((s) => html.indexOf(s));
   assert.deepEqual([...at].sort((x, y) => x - y), at);
   assert.ok(at.every((i) => i > 0));
+});
+
+test("cost section states the figure from README.md", () => {
+  const readme = readFileSync(join(here, "../README.md"), "utf8");
+  const found = [...readme.matchAll(/A page view costs about (\d+(?:\.\d)?) million cycles\./g)];
+  assert.equal(found.length, 1);
+  const n = found[0][1];
+  assert.ok(html.includes(`about ${n} million cycles`));
+  assert.ok(html.includes(`about ${n} trillion cycles`));
 });
 
 test("index.html has no style element or style attribute", () => {
@@ -244,7 +271,8 @@ test("built index.html has one header, one footer, the nav and the theme button"
   assert.match(built, /<body class="dash land">/);
   const nav = built.match(/<nav class="dash-nav" aria-label="Main">([\s\S]*?)<\/nav>/)[1];
   assert.deepEqual([...nav.matchAll(/>([^<]+)<\/a>/g)].map((m) => m[1]), ["Install", "Docs", "GitHub"]);
-  assert.ok(built.includes("Open the dashboard</a>"));
+  assert.ok(built.includes("See the live demo</a>"));
+  assert.ok(!built.includes("Open the dashboard"));
   assert.ok(!built.includes('id="auth-button"'));
   assert.ok(!built.includes("aria-current"));
   assert.ok(!built.includes("shell:"));
@@ -280,6 +308,7 @@ test("built links go to the app and carry no canister", async () => {
     assert.ok(!built.includes("?canister="));
     assert.ok(built.includes('href="/index.html"'));
     assert.equal(count(built, 'href="/docs/index.html"'), 3);
+    assert.equal(count(built, 'href="/docs/index.html#csp-title"'), 1);
     assert.equal(count(built, `href="${GITHUB_URL}"`), 3);
     const builtCmds = built.match(/<code id="install-commands">([\s\S]*?)<\/code>/)[1];
     assert.ok(builtCmds.includes(`git clone ${GITHUB_URL}`));

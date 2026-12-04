@@ -11,7 +11,7 @@ const ALL = {
   visitors: { value: 1234, previous: 1, change: 25 },
   sessions: { value: 2500, previous: 1, change: -10 },
   views: { value: 7, previous: 7, change: 0 },
-  viewsPerVisit: metric(1.8),
+  viewsPerSession: metric(1.8),
 };
 const site = (id, visitors = 5, change = 0) => ({ site: id, series: new Array(24).fill(0), visitors, previousVisitors: 0, change });
 
@@ -25,6 +25,20 @@ test("card hrefs parse as site routes and carry given parameters only", () => {
   }
   const full = renderSiteGrid({ sites: [site("a")], all: null, query: "", link: { canister: "aaaaa-aa", range: "7d", metric: "views" } });
   assert.ok(full.includes('href="/sites/a?canister=aaaaa-aa&amp;range=7d&amp;metric=views"'));
+});
+
+test("search field has a visible label and no aria-label", () => {
+  const html = renderSitesHeader({ query: "", sort: "visitors", owner: false });
+  assert.ok(html.includes('<label class="sites-head__label" for="site-search">Search sites</label>'));
+  assert.match(html, /<input[^>]*id="site-search"/);
+  assert.ok(!html.includes("aria-label"));
+});
+
+test("a single site hides label, search and sort but keeps the action", () => {
+  const owner = renderSitesHeader({ owner: true, canister: "aaaaa-aa", single: true });
+  assert.ok(!owner.includes("data-site-search") && !owner.includes("data-site-sort") && !owner.includes("sites-head__label"));
+  assert.ok(owner.includes("data-add-site"));
+  assert.ok(renderSitesHeader({ single: true }).includes('data-action="sign-in"'));
 });
 
 test("addSiteHref matches the contract fixture", () => {
@@ -46,8 +60,10 @@ test("owners get Add site, others Sign in", () => {
 test("All sites card is first when given, absent for null", () => {
   const html = renderSiteGrid({ sites: [site("a")], all: ALL, query: "" });
   assert.ok(html.indexOf("data-all-sites") < html.indexOf("data-site-card"));
-  for (const t of ["All sites", "Unique visitors", "Total visits", "Total page views", "Views per visit", "1.2k", "2.5k", ">7<", "1.8"])
+  for (const t of ["All sites", "Visitors", "Sessions", "Page views", "Views per session", "1.2k", "2.5k", ">7<", "1.8"])
     assert.ok(html.includes(t), t);
+  for (const old of ["Unique", "visits", "Total ", "per visit"])
+    assert.ok(!html.includes(old), `unexpected ${old}`);
   assert.ok(!renderSiteGrid({ sites: [site("a")], all: null, query: "" }).includes("data-all-sites"));
 });
 
@@ -96,4 +112,38 @@ test("sites.css breakpoints and no raw colours; tokens declared in both blocks",
   const dark = tokens.indexOf(':root[data-theme="dark"]');
   for (const part of [tokens.slice(0, dark), tokens.slice(dark)])
     for (const n of ["--dash-up", "--dash-down"]) assert.ok(part.includes(`${n}:`), n);
+});
+
+test("a null change renders as new, not a percentage", () => {
+  const html = renderSiteGrid({ sites: [site("a", 5, null)], all: null, query: "" });
+  assert.ok(html.includes('data-change="new"'));
+  assert.ok(html.includes(">new<"));
+  assert.ok(html.includes("new, no data in the 24 hours before"));
+  assert.ok(!html.includes("100%"));
+  assert.ok(!html.includes("up "));
+  const n = { value: 3, previous: 0, change: null };
+  const all = renderSiteGrid({ sites: [], all: { series: new Array(24).fill(0), visitors: n, sessions: n, views: n, viewsPerSession: n }, query: "" });
+  assert.equal(all.split('data-change="new"').length - 1, 4);
+});
+
+test("silent sites get the Tracker silent flag, others and All sites do not", () => {
+  const html = renderSiteGrid({
+    sites: [{ ...site("quiet"), silent: true }, { ...site("busy"), silent: false }, site("plain")],
+    all: ALL,
+    query: "",
+  });
+  const cards = Object.fromEntries(
+    [...html.matchAll(/<a class="site-card" data-site-card="([^"]+)"[\s\S]*?<\/a>/g)].map((m) => [m[1], m[0]]),
+  );
+  assert.ok(cards.quiet.includes("data-tracker-silent"));
+  assert.ok(cards.quiet.includes("data-silent-flag"));
+  assert.ok(cards.quiet.includes(">Tracker silent</span>"));
+  for (const id of ["busy", "plain"]) {
+    assert.ok(!cards[id].includes("data-tracker-silent"));
+    assert.ok(!cards[id].includes("data-silent-flag"));
+    assert.ok(!cards[id].includes("Tracker silent"));
+  }
+  const all = html.match(/<section class="site-card all-sites"[\s\S]*?<\/section>/)[0];
+  assert.ok(!all.includes("Tracker silent") && !all.includes("data-silent-flag"));
+  assert.equal(html.match(/class="site-card" data-site-card="quiet" href="\/sites\/quiet"/)?.length, 1);
 });

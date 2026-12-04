@@ -1,6 +1,6 @@
 import { start } from "./tracker";
 
-export type Tracker = { track(name: string): void };
+export type Tracker = { track(name: string, value?: string): void };
 
 let instance: Tracker | undefined;
 

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { start } from "./tracker";
 
-function setup(opts: { hostname?: string; attrs?: boolean } = {}) {
+function setup(opts: { hostname?: string; attrs?: boolean; webdriver?: boolean } = {}) {
   const sent: any[] = [];
   const listeners: Record<string, () => void> = {};
   const location = {
@@ -30,6 +30,7 @@ function setup(opts: { hostname?: string; attrs?: boolean } = {}) {
   Object.defineProperty(win, "sessionStorage", { get: fail("sessionStorage") });
   vi.stubGlobal("navigator", {
     language: "de-CH",
+    ...(opts.webdriver === undefined ? {} : { webdriver: opts.webdriver }),
     sendBeacon: (u: string, d: string) => (sent.push([u, new URLSearchParams(d)]), true),
   });
   const script =
@@ -44,6 +45,21 @@ function setup(opts: { hostname?: string; attrs?: boolean } = {}) {
 }
 
 describe("tracker", () => {
+  it("does nothing when navigator.webdriver is true", () => {
+    const { api, sent, win, origPush, origReplace, history, listeners } = setup({ webdriver: true });
+    api.track("x");
+    expect(sent).toHaveLength(0);
+    expect(history.pushState).toBe(origPush);
+    expect(history.replaceState).toBe(origReplace);
+    expect(win.history.pushState).toBe(origPush);
+    expect(Object.keys(listeners)).toHaveLength(0);
+  });
+
+  it("sends a pageview on start when navigator.webdriver is false", () => {
+    const { sent } = setup({ webdriver: false });
+    expect(sent).toHaveLength(1);
+  });
+
   it("sends a pageview on start", () => {
     const { sent } = setup();
     expect(sent).toHaveLength(1);
@@ -52,11 +68,11 @@ describe("tracker", () => {
     expect([...b.keys()]).toEqual(["n", "p", "r", "u", "l", "z"]);
     expect(b.get("n")).toBe("");
     expect(b.get("p")).toBe("/a");
-    expect(b.get("r")).toBe("https://ref.test/");
+    expect(b.get("r")).toBe("https://ref.test");
     expect(b.get("u")).toBe("x");
     expect(b.get("l")).toBe("de-CH");
     expect(typeof b.get("z")).toBe("string");
-    for (const k of ["s", "session", "w", "width", "props", "type", "site"]) expect(b.has(k)).toBe(false);
+    for (const k of ["s", "session", "w", "width", "props", "type", "site", "v"]) expect(b.has(k)).toBe(false);
   });
 
   it("sends on pushState to a new path only", () => {
@@ -92,6 +108,33 @@ describe("tracker", () => {
     expect(sent[1][1].get("n")).toBe("click");
     expect(sent[1][1].get("p")).toBe("/a");
     expect([...sent[1][1].keys()]).toEqual(["n", "p", "r", "u", "l", "z"]);
+  });
+
+  it("track sends v as the last key when given a non-empty value", () => {
+    const { sent, api } = setup();
+    api.track("wallet_connect", "plug");
+    expect([...sent[1][1].keys()]).toEqual(["n", "p", "r", "u", "l", "z", "v"]);
+    expect(sent[1][1].get("n")).toBe("wallet_connect");
+    expect(sent[1][1].get("v")).toBe("plug");
+  });
+
+  it("track omits v when value is empty and does not trim non-empty values", () => {
+    const { sent, api } = setup();
+    api.track("click", "");
+    expect([...sent[1][1].keys()]).toEqual(["n", "p", "r", "u", "l", "z"]);
+    expect(sent[1][1].has("v")).toBe(false);
+    api.track("click", "  plug  ");
+    expect(sent[2][1].get("v")).toBe("  plug  ");
+  });
+
+  it("page views never include v", () => {
+    const { sent, api, win } = setup();
+    expect(sent[0][1].has("v")).toBe(false);
+    win.history.pushState(null, "", "/b");
+    expect(sent[1][1].has("v")).toBe(false);
+    api.track("", "plug");
+    expect([...sent[2][1].keys()]).toEqual(["n", "p", "r", "u", "l", "z"]);
+    expect(sent[2][1].has("v")).toBe(false);
   });
 
   it("does nothing on localhost", () => {
