@@ -21,24 +21,26 @@ function stats(over = {}) {
 }
 const section = (html, name) => html.match(new RegExp(`<section class="ledger-section ledger-section--${name}">[\\s\\S]*?</section>`))[0];
 const panel = (html, id) => html.match(new RegExp(`<div role="tabpanel" id="ledger-panel-${id}"[\\s\\S]*?</div>`))[0];
+const topPages = (html) => panel(section(html, "pages"), "top-pages");
 const rowCount = (html) => (html.match(/class="ledger-row"/g) || []).length;
 
 test("sections and their order", () => {
   const html = renderGround(stats());
   const heads = [...html.matchAll(/<h2 class="ledger-title">([^<]*)<\/h2>/g)].map((m) => m[1]);
   assert.deepEqual(heads, ["Pages", "Sources", "Countries", "Devices", "Events"]);
-  assert.match(section(html, "pages"), /by visitors/);
+  assert.match(section(html, "pages"), /Top pages/);
+  assert.doesNotMatch(section(html, "pages"), /by visitors/);
 });
 
 test("row limits", () => {
   const html = renderGround(stats({ paths: many(15), browsers: many(9), referrers: many(14, "h") }));
-  assert.equal(rowCount(section(html, "pages")), 10);
+  assert.equal(rowCount(topPages(html)), 10);
   assert.equal(rowCount(panel(section(html, "devices"), "browsers")), 5);
   assert.equal(rowCount(section(html, "sources").split(`id="ledger-panel-campaigns"`)[0]), 10);
 });
 
 test("sort, share and bar width", () => {
-  const html = section(renderGround(stats({ paths: [r("/s", 1), r("/big", 1234), r("/m", 617)], total: { views: 1, sessions: 1, visitors: 3000 } })), "pages");
+  const html = topPages(renderGround(stats({ paths: [r("/s", 1), r("/big", 1234), r("/m", 617)], total: { views: 1, sessions: 1, visitors: 3000 } })));
   assert.ok(html.indexOf(">/big<") < html.indexOf(">/m<") && html.indexOf(">/m<") < html.indexOf(">/s<"));
   assert.match(html, /1,234/);
   assert.match(html, /67%/);
@@ -50,18 +52,18 @@ test("sort, share and bar width", () => {
 
 test("share is 0% when the list sums to 0", () => {
   const html = renderGround(stats({ paths: [r("/a", 0), r("/b", 0)] }));
-  assert.match(section(html, "pages"), />0%</);
-  assert.doesNotMatch(section(html, "pages"), /NaN/);
+  assert.match(topPages(html), />0%</);
+  assert.doesNotMatch(topPages(html), /NaN/);
 });
 
 test("share is value over the sum of the list", () => {
-  const html = section(renderGround(stats({ paths: [r("/a", 50), r("/b", 25), r("/c", 25)], total: { visitors: 1000 } })), "pages");
+  const html = topPages(renderGround(stats({ paths: [r("/a", 50), r("/b", 25), r("/c", 25)], total: { visitors: 1000 } })));
   assert.deepEqual([...html.matchAll(/ledger-share">(\d+)%/g)].map((m) => m[1]), ["50", "25", "25"]);
 });
 
 test("share uses all rows, including those cut by the limit", () => {
   const rows = [r("/a", 10), ...Array.from({ length: 11 }, (_, i) => r(`/p${i}`, 10))];
-  const html = section(renderGround(stats({ paths: rows })), "pages");
+  const html = topPages(renderGround(stats({ paths: rows })));
   assert.equal(rowCount(html), 10);
   assert.match(html, /ledger-share">8%/);
 });
@@ -132,7 +134,7 @@ test("countries map with no data", () => {
 
 test("path rows use the mono class, others do not", () => {
   const html = renderGround(stats());
-  assert.match(section(html, "pages"), /ledger-key ledger-path/);
+  assert.match(topPages(html), /ledger-key ledger-path/);
   assert.doesNotMatch(section(html, "devices"), /ledger-path/);
 });
 
@@ -182,6 +184,15 @@ test("events, empty and filled", () => {
   assert.match(ev, /width:100%/);
   assert.match(ev, /width:25%/);
   assert.doesNotMatch(ev, /ledger-share/);
+  assert.match(ev, /<span class="ledger-value">8 times<\/span>/);
+  assert.match(ev, /<span class="ledger-value">2 times<\/span>/);
+  const units = renderGround(stats({ events: [{ name: "one", count: 1 }, { name: "big", count: 1234 }, { name: "zero", count: 0 }] }));
+  assert.match(units, /<span class="ledger-value">1 time<\/span>/);
+  assert.match(units, /<span class="ledger-value">1,234 times<\/span>/);
+  assert.match(units, /<span class="ledger-value">0 times<\/span>/);
+  const pages = renderGround(stats({ paths: [r("/p", 5)] }));
+  const pagesHtml = pages.slice(0, pages.indexOf('<section class="ledger-events'));
+  assert.match(pagesHtml, /<span class="ledger-value">5<\/span>/);
 });
 
 test("escapes canister strings", () => {
@@ -218,19 +229,19 @@ const shareList = (html) => [...html.matchAll(/ledger-share">(\d+)%/g)].map((m) 
 
 test("six equal rows share exactly 100", () => {
   const rows = Array.from({ length: 6 }, (_, i) => r(`/p${i}`, 10));
-  const sh = shareList(section(renderGround(stats({ paths: rows })), "pages"));
+  const sh = shareList(topPages(renderGround(stats({ paths: rows }))));
   assert.equal(sh.length, 6);
   assert.equal(sh.reduce((a, b) => a + b, 0), 100);
 });
 
 test("three equal rows give 34, 33, 33", () => {
   const rows = [r("/a", 5), r("/b", 5), r("/c", 5)];
-  assert.deepEqual(shareList(section(renderGround(stats({ paths: rows })), "pages")), [34, 33, 33]);
+  assert.deepEqual(shareList(topPages(renderGround(stats({ paths: rows })))), [34, 33, 33]);
 });
 
 test("shown shares sum to at most 100 when rows are cut", () => {
   const rows = Array.from({ length: 23 }, (_, i) => r(`/p${i}`, 7));
-  const sh = shareList(section(renderGround(stats({ paths: rows })), "pages"));
+  const sh = shareList(topPages(renderGround(stats({ paths: rows }))));
   assert.equal(sh.length, 10);
   assert.ok(sh.reduce((a, b) => a + b, 0) <= 100);
 });
@@ -243,10 +254,116 @@ test("ledger.css uses --dash-bar and --dash-head in the right rules", () => {
   assert.match(body(".dash .ledger-events--empty"), /border-top:[^;]*var\(--dash-head\)/);
 });
 
-test("a note is printed after the lists and escaped", () => {
+test("ledger.css gives .dash .ledger-tab a box at least 24px high", () => {
+  const css = readStyle("ledger").replace(/\/\*[\s\S]*?\*\//g, "");
+  const m = css.match(/\.dash \.ledger-tab\s*\{([^}]*)\}/);
+  assert.ok(m);
+  const h = m[1].match(/min-height:\s*(\d+(?:\.\d+)?)px/);
+  assert.ok(h && Number(h[1]) >= 24);
+  assert.match(m[1], /box-sizing:\s*border-box/);
+});
+
+test("a note is printed before the lists and escaped", () => {
   const html = renderGround(stats(), { note: "All <of> today" });
   assert.ok(html.includes('<p class="ledger-note ledger-range-note">All &lt;of&gt; today</p>'));
-  assert.ok(html.indexOf("ledger-range-note") > html.indexOf("ledger-events"));
+  assert.ok(html.indexOf("ledger-range-note") < html.indexOf("ledger-cols"));
+  assert.ok(html.indexOf("ledger-range-note") < html.indexOf("ledger-events"));
   assert.ok(!renderGround(stats()).includes("ledger-range-note"));
   assert.equal(renderGround(stats(), {}), renderGround(stats()));
+});
+
+test("ledger.css has a .dash .ledger-range-note rule", () => {
+  const css = readStyle("ledger").replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.match(css, /\.dash \.ledger-range-note\s*\{[^}]*margin:\s*0 0 24px/);
+});
+
+test("no rejected note when rejected is 0, missing or not a number", () => {
+  const cases = [{}, { rejected: 0 }, { rejected: -3 }, { rejected: "bad" }, { rejected: NaN }, { rejected: Infinity }];
+  for (const over of cases) {
+    assert.ok(!renderGround(stats(over)).includes("ledger-rejected-note"));
+  }
+});
+
+test("rejected note uses singular for 1", () => {
+  const html = renderGround(stats({ rejected: 1 }));
+  assert.ok(
+    html.includes('<p class="ledger-note ledger-rejected-note">1 beacon was turned away by the rate limit on these days.</p>'),
+  );
+});
+
+test("rejected note formats thousands separator for plural counts", () => {
+  const html = renderGround(stats({ rejected: 1234 }));
+  assert.ok(
+    html.includes(
+      '<p class="ledger-note ledger-rejected-note">1,234 beacons were turned away by the rate limit on these days.</p>',
+    ),
+  );
+});
+
+test("rejected note sits after events when a range note is also given", () => {
+  const html = renderGround(stats({ rejected: 5 }), { note: "All of today" });
+  assert.ok(html.indexOf("ledger-rejected-note") > html.indexOf("ledger-events"));
+  assert.ok(html.indexOf("ledger-range-note") < html.indexOf("ledger-cols"));
+});
+
+const pg = (key, sessions, bounces, exits = 0, views = sessions) => ({ key, views, sessions, exits, bounces });
+const exitPanel = (html) => panel(section(html, "pages"), "exit-pages");
+const bouncePanel = (html) => panel(section(html, "pages"), "bounce-pages");
+const keysOf = (html) => [...html.matchAll(/ledger-path"><span>([^<]*)<\/span>/g)].map((m) => m[1]);
+
+test("pages tabs: ids, roles, selection", () => {
+  const html = section(renderGround(stats()), "pages");
+  assert.match(html, /data-tabs role="tablist" aria-label="Pages"/);
+  assert.equal((html.match(/role="tab"/g) || []).length, 3);
+  assert.equal((html.match(/role="tabpanel"/g) || []).length, 3);
+  for (const id of ["top-pages", "exit-pages", "bounce-pages"]) {
+    assert.match(html, new RegExp(`id="ledger-tab-${id}"`));
+    assert.match(html, new RegExp(`id="ledger-panel-${id}" aria-labelledby="ledger-tab-${id}"`));
+    assert.match(html, new RegExp(`aria-controls="ledger-panel-${id}"`));
+  }
+  assert.match(html, /id="ledger-tab-top-pages" aria-selected="true"/);
+  assert.match(html, /id="ledger-tab-exit-pages" aria-selected="false"/);
+  assert.match(html, /id="ledger-panel-exit-pages"[^>]* hidden/);
+  assert.match(html, /id="ledger-panel-bounce-pages"[^>]* hidden/);
+  assert.doesNotMatch(html, /id="ledger-panel-top-pages"[^>]* hidden/);
+});
+
+test("exit pages: order, ties, limit, shares", () => {
+  const exitPages = [pg("/a", 1, 0, 2), pg("/b", 1, 0, 6), pg("/c", 1, 0, 2)];
+  const html = exitPanel(renderGround(stats({ exitPages })));
+  assert.deepEqual(keysOf(html), ["/b", "/a", "/c"]);
+  assert.deepEqual([...html.matchAll(/ledger-share">(\d+)%/g)].map((m) => m[1]), ["60", "20", "20"]);
+  const many15 = Array.from({ length: 15 }, (_, i) => pg(`/p${i}`, 1, 0, i + 1));
+  assert.equal(rowCount(exitPanel(renderGround(stats({ exitPages: many15 })))), 10);
+});
+
+test("bounce rate: rounded percent, order, limit, bar", () => {
+  const pages = [pg("/a", 3, 1), pg("/b", 10, 10), pg("/z", 0, 0), pg("/c", 3, 2)];
+  const html = bouncePanel(renderGround(stats({ pages })));
+  assert.deepEqual(keysOf(html), ["/b", "/a", "/c"]);
+  assert.deepEqual([...html.matchAll(/ledger-value">([^<]*)</g)].map((m) => m[1]), ["100%", "33%", "67%"]);
+  assert.match(html, /width:100%/);
+  assert.match(html, /width:33%/);
+  assert.doesNotMatch(html, /ledger-share/);
+  assert.doesNotMatch(html, />\/z</);
+  const many15 = Array.from({ length: 15 }, (_, i) => pg(`/p${i}`, i + 1, 1));
+  assert.equal(rowCount(bouncePanel(renderGround(stats({ pages: many15 })))), 10);
+});
+
+test("missing or non-array page lists give the empty text", () => {
+  for (const bad of [{}, { pages: null, exitPages: "x" }, { pages: [pg("/z", 0, 0)], exitPages: [] }]) {
+    const html = renderGround(stats(bad));
+    assert.match(exitPanel(html), /No data for this period\./);
+    assert.match(bouncePanel(html), /No data for this period\./);
+  }
+  assert.match(topPages(renderGround(stats({ paths: [] }))), /No data for this period\./);
+});
+
+test("page keys are escaped in the new panels", () => {
+  const key = "/<img src=x>&\"";
+  const html = renderGround(stats({ pages: [pg(key, 2, 1)], exitPages: [pg(key, 2, 1, 1)] }));
+  for (const p of [exitPanel(html), bouncePanel(html)]) {
+    assert.doesNotMatch(p, /<img/);
+    assert.match(p, /&lt;img src=x&gt;/);
+  }
 });

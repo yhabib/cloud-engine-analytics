@@ -27,15 +27,15 @@ const series = [
 const nums = (el) => el.children.map((b) => b.children[1].textContent);
 const pressed = (el) => el.children.map((b) => b.attrs["aria-pressed"]);
 
-test("mount builds four buttons", () => {
+test("mount builds five buttons", () => {
   const el = fakeEl();
   el.className = "x";
   mountMetricRow(el);
-  assert.deepEqual(ROW_METRICS, ["visitors", "views", "sessions", "views-per-session"]);
+  assert.deepEqual(ROW_METRICS, ["visitors", "views", "sessions", "views-per-session", "bounce-rate"]);
   assert.equal(el.className, "x metric-row");
   assert.equal(el.attrs.role, "group");
   assert.equal(el.attrs["aria-label"], "Metrics");
-  assert.deepEqual(el.children.map((b) => b.children[0].textContent), ["Visitors", "Page views", "Sessions", "Views per session"]);
+  assert.deepEqual(el.children.map((b) => b.children[0].textContent), ["Visitors", "Page views", "Sessions", "Views per session", "Bounce rate"]);
   el.children.forEach((b, i) => {
     assert.equal(b.attrs.type, "button");
     assert.equal(b.className, "metric-btn");
@@ -49,10 +49,10 @@ test("update shows totals and presses the metric", () => {
   const el = fakeEl();
   const row = mountMetricRow(el);
   row.update({ total, series, metric: "views" });
-  assert.deepEqual(nums(el), ["1,225", "3,000", "1,300", "2.3"]);
-  assert.deepEqual(pressed(el), ["false", "true", "false", "false"]);
+  assert.deepEqual(nums(el), ["1,225", "3,000", "1,300", "2.3", "38%"]);
+  assert.deepEqual(pressed(el), ["false", "true", "false", "false", "false"]);
   row.update({ total, series, metric: "bounce-rate" });
-  assert.deepEqual(pressed(el), ["false", "false", "false", "false"]);
+  assert.deepEqual(pressed(el), ["false", "false", "false", "false", "true"]);
 });
 
 test("scrub shows the day, then the totals", () => {
@@ -60,17 +60,17 @@ test("scrub shows the day, then the totals", () => {
   const row = mountMetricRow(el);
   row.update({ total, series, metric: "visitors" });
   row.scrub(1);
-  assert.deepEqual(nums(el), ["25", "90", "30", "3.0"]);
+  assert.deepEqual(nums(el), ["25", "90", "30", "3.0", "17%"]);
   row.scrub(null);
-  assert.deepEqual(nums(el), ["1,225", "3,000", "1,300", "2.3"]);
+  assert.deepEqual(nums(el), ["1,225", "3,000", "1,300", "2.3", "38%"]);
   row.scrub(0);
   row.scrub(5);
-  assert.deepEqual(nums(el), ["1,225", "3,000", "1,300", "2.3"]);
+  assert.deepEqual(nums(el), ["1,225", "3,000", "1,300", "2.3", "38%"]);
   row.scrub(-1);
-  assert.deepEqual(nums(el), ["1,225", "3,000", "1,300", "2.3"]);
+  assert.deepEqual(nums(el), ["1,225", "3,000", "1,300", "2.3", "38%"]);
   row.scrub(1);
   row.update({ total, series, metric: "visitors" });
-  assert.deepEqual(nums(el), ["1,225", "3,000", "1,300", "2.3"]);
+  assert.deepEqual(nums(el), ["1,225", "3,000", "1,300", "2.3", "38%"]);
 });
 
 test("click calls onPick with the id", () => {
@@ -79,7 +79,16 @@ test("click calls onPick with the id", () => {
   mountMetricRow(el, { onPick: (id) => picked.push(id) });
   el.children[2].listeners.click();
   el.children[3].listeners.click();
-  assert.deepEqual(picked, ["sessions", "views-per-session"]);
+  el.children[4].listeners.click();
+  assert.deepEqual(picked, ["sessions", "views-per-session", "bounce-rate"]);
+});
+
+test("bounce rate shows an en dash without sessions", () => {
+  const el = fakeEl();
+  const row = mountMetricRow(el);
+  assert.equal(nums(el)[4], "\u2013");
+  row.update({ total: { views: 5, sessions: 0, visitors: 2, bounces: 0 }, series: [], metric: "views" });
+  assert.equal(nums(el)[4], "\u2013");
 });
 
 test("metric-row.css uses tokens, scoped selectors, both queries", () => {
