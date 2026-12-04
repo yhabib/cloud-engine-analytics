@@ -139,9 +139,18 @@ test("who it is for and why: headings and four points", () => {
 });
 
 test("the sections come in order before the end line", () => {
-  const at = ["for-title", "why-title", "take-title", "install-title", "read-title", "limits-title", 'class="land-end"'].map((s) => html.indexOf(s));
+  const at = ["for-title", "why-title", "take-title", "install-title", "read-title", "limits-title", "cost-title", 'class="land-end"'].map((s) => html.indexOf(s));
   assert.deepEqual([...at].sort((x, y) => x - y), at);
   assert.ok(at.every((i) => i > 0));
+});
+
+test("cost section states the figure from README.md", () => {
+  const readme = readFileSync(join(here, "../README.md"), "utf8");
+  const found = [...readme.matchAll(/A page view costs about (\d+(?:\.\d)?) million cycles\./g)];
+  assert.equal(found.length, 1);
+  const n = found[0][1];
+  assert.ok(html.includes(`about ${n} million cycles`));
+  assert.ok(html.includes(`about ${n} trillion cycles`));
 });
 
 test("index.html has no style element or style attribute", () => {
