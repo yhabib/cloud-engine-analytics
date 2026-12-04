@@ -45,6 +45,7 @@ let d3 = day(c(1, 1, 1), cm([("/a", k(1, 1, 1)), ("/c", k(0, 0, 1))]), []);
 let s = Stats.compute("s", 10, 12, [(10, d1), (11, d2), (12, d3)]);
 assert s.total == c(10, 4, 4);
 assert s.days.size() == 3;
+assert s.rejected == 0;
 assert s.days[0] == { day = 10; views = 5; sessions = 2; visitors = 2; bounces = 0 };
 assert s.days[1] == { day = 11; views = 4; sessions = 1; visitors = 1; bounces = 0 };
 assert s.days[2] == { day = 12; views = 1; sessions = 1; visitors = 1; bounces = 0 };
@@ -93,6 +94,7 @@ assert b.events[0].name == "k140" and b.events[10].name == "k000" and b.events[9
 let sum12 = day(c(9, 3, 3), cm([("/a", k(3, 1, 1)), ("/b", k(6, 2, 2))]), [("signup", 3), ("buy", 1)]);
 let cp = Stats.computeParts("s", 1, 2, [(1, d1), (2, d2)], [sum12]);
 assert cp.total == c(9, 3, 3);
+assert cp.rejected == 0;
 assert cp.days.size() == 2 and cp.days[1] == { day = 2; views = 4; sessions = 1; visitors = 1; bounces = 0 };
 assert cp.paths == [{ key = "/b"; views = 6; sessions = 2; visitors = 2 }, { key = "/a"; views = 3; sessions = 1; visitors = 1 }];
 assert cp.events == [{ name = "signup"; count = 3 }, { name = "buy"; count = 1 }];

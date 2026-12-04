@@ -8,6 +8,7 @@ import { sayHtml } from "./say.js";
 import { SORTS, DEFAULT_SORT } from "./overview.js";
 import { openMenu, closeMenu, isMenuOpen } from "./picker.js";
 import { shortcutOf, mountHelp } from "./keys.js";
+import { mountNav } from "./nav.js";
 import { mountMetricRow } from "./metric-row.js";
 import { mountChart } from "./plot.js";
 import { mountLive } from "./live.js";
@@ -19,6 +20,7 @@ const $ = (id) => document.getElementById(id);
 const say = $("say");
 const plot = $("plot");
 const axis = $("axis");
+const caption = $("chart-caption");
 const report = $("report");
 const authButton = $("auth-button");
 const message = $("message");
@@ -91,6 +93,7 @@ const metrics = $("metrics");
 const row = mountMetricRow(metrics, { onPick: (id) => controller.selectMetric(id) });
 const chart = mountChart(plot, axis, { onScrub });
 const help = mountHelp($("help-button"), $("help-panel"));
+if ($("nav-toggle") && $("dash-nav")) mountNav($("nav-toggle"), $("dash-nav"));
 
 const live = mountLive($("live"), { onOpen: () => controller.selectRange("realtime") });
 // "sites" is left out: the controller hands out a new array on every render.
@@ -121,6 +124,7 @@ function render(state) {
     metrics.hidden = false;
     plot.hidden = false;
     axis.hidden = false;
+    caption.hidden = !(state.stats && seriesKind(state.range) === "minute");
     chart.update(series, { metric: chartMetric(state), rangeId: state.range });
   } else {
     say.innerHTML = siteOnlyHtml(state.site);
@@ -128,6 +132,7 @@ function render(state) {
     metrics.hidden = true;
     plot.hidden = true;
     axis.hidden = true;
+    caption.hidden = true;
   }
   if (focused) say.querySelector(`[data-pick="${focused}"]`)?.focus();
   if (!prev || prev.html !== state.html || !prev.stats !== !stats) {

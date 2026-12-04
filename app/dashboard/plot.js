@@ -48,7 +48,10 @@ export function axisLabels(series, rangeId) {
   const n = list.length;
   const monthly = rangeId === "12m";
   if (rangeId === "today" || rangeId === "yesterday") {
-    return list.map((_, i) => ({ text: i % 6 === 0 ? `${String(i).padStart(2, "0")}:00` : "", end: false }));
+    return list.map((_, i) => ({
+      text: i === 0 ? "00:00 UTC" : i % 6 === 0 ? `${String(i).padStart(2, "0")}:00` : "",
+      end: false,
+    }));
   }
   if (rangeId === "realtime") {
     return list.map((_, i) =>
@@ -69,7 +72,8 @@ export function axisLabels(series, rangeId) {
 export function chartLabel(metricUnit, rangeId) {
   const kind = seriesKind(rangeId);
   const unit = kind === "month" ? "month" : kind === "hour" ? "hour" : kind === "minute" ? "minute" : "day";
-  return `${metricUnit} for each ${unit}. Use the arrow keys to read ${unit === "hour" ? "an" : "a"} ${unit}.`;
+  const zone = kind === "hour" ? " (UTC)" : "";
+  return `${metricUnit} for each ${unit}${zone}. Use the arrow keys to read ${unit === "hour" ? "an" : "a"} ${unit}.`;
 }
 
 /** Bar index under a pointer x, or null outside the bar area. */
@@ -88,6 +92,8 @@ export function stepIndex(current, delta, n) {
 }
 
 const UNITS = { visitors: "Visitors", views: "Page views", sessions: "Sessions", "views-per-session": "Views per session", "bounce-rate": "Bounce rate" };
+
+const SPIKE_NOTE = "Marked bars are well above the usual for their weekday.";
 
 export function mountChart(plotEl, axisEl, { onScrub } = {}) {
   const doc = plotEl.ownerDocument ?? globalThis.document;
@@ -127,7 +133,7 @@ export function mountChart(plotEl, axisEl, { onScrub } = {}) {
     if (onScrub) onScrub(at);
   }
 
-  function update(series, { metric, rangeId } = {}) {
+  function update(series, { metric, rangeId, spikes } = {}) {
     const list = Array.isArray(series) ? series : [];
     const values = seriesValues(list, metric);
     const max = Math.max(0, ...values.filter((v) => v != null));
@@ -154,7 +160,15 @@ export function mountChart(plotEl, axisEl, { onScrub } = {}) {
         }),
       );
     }
-    plotEl.setAttribute("aria-label", chartLabel(UNITS[metric] ?? UNITS.visitors, rangeId));
+    const marks = Array.isArray(spikes) ? spikes : [];
+    let anySpike = false;
+    bars.forEach((b, i) => {
+      const on = marks[i] === true;
+      b.classList.toggle("plot-bar--spike", on);
+      if (on) anySpike = true;
+    });
+    const label = chartLabel(UNITS[metric] ?? UNITS.visitors, rangeId);
+    plotEl.setAttribute("aria-label", anySpike ? `${label} ${SPIKE_NOTE}` : label);
     if (at != null) {
       at = null;
       paint();
@@ -169,11 +183,21 @@ export function mountChart(plotEl, axisEl, { onScrub } = {}) {
     if (!view || !view.getComputedStyle) return 0;
     return parseFloat(view.getComputedStyle(barsEl).paddingLeft) || 0;
   }
-  plotEl.addEventListener("pointermove", (e) => {
+  const indexAt = (e) => {
     const r = barsEl.getBoundingClientRect();
-    scrub(indexFromX(e.clientX, r.left, r.width, barPad(), bars.length));
+    return indexFromX(e.clientX, r.left, r.width, barPad(), bars.length);
+  };
+  plotEl.addEventListener("pointermove", (e) => scrub(indexAt(e)));
+  plotEl.addEventListener("pointerdown", (e) => {
+    const i = indexAt(e);
+    // A second tap on the bar that is already read closes it.
+    scrub(e.pointerType === "touch" && i != null && i === at ? null : i);
   });
-  plotEl.addEventListener("pointerleave", () => scrub(null));
+  plotEl.addEventListener("pointerleave", (e) => {
+    // A lifted finger fires pointerleave; the tapped bar stays read.
+    if (e && e.pointerType === "touch") return;
+    scrub(null);
+  });
   plotEl.addEventListener("blur", () => scrub(null));
   plotEl.addEventListener("keydown", (e) => {
     if (e.key === "ArrowLeft") scrub(stepIndex(at, -1, bars.length));
