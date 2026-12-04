@@ -3,6 +3,13 @@
 
 let current = null; // {button, menu, onDocClick}
 
+// Move `left` so [left, left + width] lies inside [margin, viewport - margin].
+export function clampLeft(left, width, viewport, margin = 8) {
+  const max = viewport - margin - width;
+  if (max < margin) return margin;
+  return Math.min(Math.max(left, margin), max);
+}
+
 export function isMenuOpen() {
   return current !== null;
 }
@@ -100,9 +107,15 @@ export function openMenu(button, items, onPick) {
 
   const win = doc.defaultView;
   const rect = button.getBoundingClientRect?.() ?? { left: 0, bottom: 0 };
-  menu.style.left = `${rect.left + (win?.scrollX ?? 0)}px`;
+  const scrollX = win?.scrollX ?? 0;
+  menu.style.left = `${rect.left + scrollX}px`;
   menu.style.top = `${rect.bottom + (win?.scrollY ?? 0) + 8}px`;
   doc.body.appendChild(menu);
+  const width = menu.getBoundingClientRect?.().width || menu.offsetWidth || 0;
+  const viewport = doc.documentElement?.clientWidth || win?.innerWidth || 0;
+  if (width > 0 && viewport > 0) {
+    menu.style.left = `${clampLeft(rect.left, width, viewport) + scrollX}px`;
+  }
   doc.addEventListener("click", onDocClick);
 
   (els.find((_, i) => items[i].checked) ?? els[0])?.focus();

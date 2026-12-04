@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { openMenu, closeMenu, isMenuOpen } from "./picker.js";
+import { readFileSync } from "node:fs";
+import { openMenu, closeMenu, isMenuOpen, clampLeft } from "./picker.js";
 
 class El {
   constructor(doc, tag) {
@@ -22,7 +23,7 @@ class El {
   addEventListener(t, f) { (this.listeners[t] ??= []).push(f); }
   removeEventListener(t, f) { this.listeners[t] = (this.listeners[t] ?? []).filter((x) => x !== f); }
   focus() { this.ownerDocument.activeElement = this; }
-  getBoundingClientRect() { return { left: 10, bottom: 20 }; }
+  getBoundingClientRect() { return this.rect ?? { left: 10, bottom: 20 }; }
   // bubbles to the parents; the setup helper adds the document
   fire(type, extra = {}) {
     const e = { type, target: this, key: extra.key, defaultPrevented: false, stopped: false,
@@ -198,4 +199,42 @@ test("separators only where the group changes; arrows skip them; pick returns th
   fire(btns[1], "keydown", { key: "ArrowDown" });
   fire(btns[2], "keydown", { key: "Enter" });
   assert.deepEqual(picked, ["c"]);
+});
+
+test("clampLeft keeps the menu inside the viewport", () => {
+  assert.equal(clampLeft(20, 250, 375), 20);
+  assert.equal(clampLeft(300, 250, 375), 117);
+  assert.equal(clampLeft(-30, 250, 375), 8);
+  assert.equal(clampLeft(50, 400, 375), 8);
+});
+
+test("a menu opened near the right edge is clamped", () => {
+  const { doc, button } = setup();
+  doc.documentElement = { clientWidth: 375 };
+  doc.defaultView.scrollX = 5;
+  button.rect = { left: 300, bottom: 20 };
+  const orig = doc.createElement;
+  doc.createElement = (t) => {
+    const el = orig(t);
+    if (t === "div") el.rect = { left: 0, bottom: 0, width: 250 };
+    return el;
+  };
+  openMenu(button, items, () => {});
+  const left = parseFloat(menuOf(doc).style.left);
+  assert.equal(left, 117 + 5);
+  assert.ok(left - 5 + 250 <= 375 - 8);
+});
+
+test("without a measurable width or viewport the left stays as before", () => {
+  const { doc, button } = setup();
+  doc.defaultView.scrollX = 5;
+  openMenu(button, items, () => {});
+  assert.equal(menuOf(doc).style.left, "15px");
+});
+
+test("the menu css caps the width to the viewport", () => {
+  const css = readFileSync(new URL("../styles/say.css", import.meta.url), "utf8");
+  const rule = css.match(/\.dash \.pick-menu \{[^}]*\}/)[0];
+  assert.match(rule, /max-width:[^;]*100vw/);
+  assert.doesNotMatch(rule, /min-width:\s*250px/);
 });
