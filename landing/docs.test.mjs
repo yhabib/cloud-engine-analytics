@@ -53,17 +53,33 @@ test("has the six sections", () => {
   assert.deepEqual(h2, [
     "Install the app",
     "Install with the script tag",
-    "Install with the package",
     "Content Security Policy",
     "Allowed origins and custom domains",
     "What the canister stores",
+    "Limits and abuse",
   ]);
 });
 
+test("the limits section names the limits and the abuse paths", () => {
+  const section = html.match(/<section aria-labelledby="limits-title">[\s\S]*?<\/section>/)?.[0] ?? "";
+  assert.ok(section);
+  for (const word of ["3000", "429", "X-Real-IP", "Origin", "http_request_update"]) {
+    assert.ok(section.includes(word), word);
+  }
+});
+
 test("snippets and key terms are present", () => {
-  for (const t of ["https://&lt;your-dashboard-id&gt;.icp.net/tracker.js", "npm install cloud-engine-analytics", "init(", "script-src", "connect-src", ".ic-assets.json5", "add_site", "403"]) {
+  for (const t of ["https://&lt;your-dashboard-id&gt;.icp.net/tracker.js", "script-src", "connect-src", ".ic-assets.json5", "add_site", "403"]) {
     assert.ok(html.includes(t), t);
   }
+});
+
+test("the page does not offer an npm install", () => {
+  assert.ok(!html.includes("npm install"));
+  assert.ok(!html.includes("Install with the package"));
+  assert.ok(!html.includes("package-title"));
+  assert.ok(!html.includes("import { init }"));
+  assert.ok(!html.includes("canisterUrl"));
 });
 
 test("the page does not contain the old name", () => {
