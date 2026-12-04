@@ -34,12 +34,13 @@ export function renderCreateSite({ error = "", busy = false, id = "", origins = 
 <form class="settings__form" data-form="create-site" novalidate>
 <div class="field">
 <label class="field__label" for="create-site-id">Site ID</label>
-<input class="input" id="create-site-id" name="id" type="text" autocomplete="off" spellcheck="false" value="${escape(id)}">
+<input class="input" id="create-site-id" name="id" type="text" autocomplete="off" spellcheck="false" aria-describedby="create-site-id-hint" value="${escape(id)}">
+<span class="field__hint" id="create-site-id-hint">A short name for this site, used in the tracking snippet. Lowercase letters, digits and hyphens, up to 64 characters.</span>
 </div>
 <div class="field">
 <label class="field__label" for="create-site-origins">Origins</label>
-<textarea class="input" id="create-site-origins" name="origins" rows="3">${escape(origins)}</textarea>
-<span class="field__hint">One origin per line, like https://example.com</span>
+<textarea class="input" id="create-site-origins" name="origins" rows="3" aria-describedby="create-site-origins-hint">${escape(origins)}</textarea>
+<span class="field__hint" id="create-site-origins-hint">The addresses your site is served from, one per line, like https://example.com. Visits from other addresses are not counted.</span>
 </div>
 <p class="settings__error" data-form-error role="alert">${escape(error)}</p>
 <button type="submit" class="button button--primary"${busy ? " disabled" : ""}>Create site</button>

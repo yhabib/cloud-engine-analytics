@@ -39,6 +39,10 @@ test("renderCreateSite renders the form", () => {
   assert.match(html, /name="id"/);
   assert.match(html, /name="origins"/);
   assert.match(html, /<p class="settings__error" data-form-error role="alert">Bad id<\/p>/);
+  assert.match(html, /<input[^>]*id="create-site-id"[^>]*aria-describedby="create-site-id-hint"/);
+  assert.match(html, /<textarea[^>]*id="create-site-origins"[^>]*aria-describedby="create-site-origins-hint"/);
+  assert.ok(html.includes(`<span class="field__hint" id="create-site-id-hint">A short name for this site, used in the tracking snippet. Lowercase letters, digits and hyphens, up to 64 characters.</span>`));
+  assert.ok(html.includes(`<span class="field__hint" id="create-site-origins-hint">The addresses your site is served from, one per line, like https://example.com. Visits from other addresses are not counted.</span>`));
   assert.ok(!/<button[^>]*disabled/.test(html));
   assert.match(renderCreateSite(), /Create site/);
 });
