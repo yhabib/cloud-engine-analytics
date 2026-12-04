@@ -283,3 +283,7 @@ icp canister call <engine-operator-id> setApp '(record { key = "cloud-engine-ana
 ```
 
 `setApp` replaces the whole record, so always pass every field and every canister. The field types here follow the console's app metadata; check them against the Candid of your engine operator, which is not in this repo.
+
+## License
+
+This project is licensed under the Apache License, Version 2.0. See the [LICENSE](LICENSE) file for the full text.
