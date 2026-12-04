@@ -58,8 +58,22 @@ test("summarize empty site and all", () => {
   assert.equal(none.viewsPerVisit.change, 0);
 });
 
+test("summarize marks sites and metrics with no previous data as new", () => {
+  const { sites, all } = summarize([
+    { site: "a", hours: [row(T, 2, 1, 5)] },
+    { site: "b", hours: [] },
+  ], T);
+  assert.equal(sites[0].change, null);
+  assert.equal(sites[1].change, 0);
+  assert.equal(all.visitors.change, null);
+  assert.equal(all.sessions.change, null);
+  assert.equal(all.views.change, null);
+  assert.equal(all.viewsPerVisit.change, null);
+});
+
 test("change", () => {
-  assert.equal(changePercent(0, 5), 100);
+  assert.equal(changePercent(0, 5), null);
+  assert.equal(changeDirection(null), "new");
   assert.equal(changeDirection(100), "up");
   assert.equal(changePercent(5, 0), -100);
   assert.equal(changeDirection(-100), "down");
