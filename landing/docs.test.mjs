@@ -68,6 +68,9 @@ test("snippets and key terms are present", () => {
 test("the page does not offer an npm install", () => {
   assert.ok(!html.includes("npm install"));
   assert.ok(!html.includes("Install with the package"));
+  assert.ok(!html.includes("package-title"));
+  assert.ok(!html.includes("import { init }"));
+  assert.ok(!html.includes("canisterUrl"));
 });
 
 test("the page does not contain the old name", () => {

@@ -100,7 +100,7 @@ icp deploy -e ic</code></pre><button type="button" class="button copy__button" d
 <p>An origin is <code>scheme://host[:port]</code>. It is stored in lowercase without a trailing slash. It has no path, query or fragment.</p>
 <p>Each domain your app is served from is its own origin. List the canister URL of the app (<code>https://&lt;app-canister-id&gt;.icp.net</code>), each custom domain (<code>https://example.com</code>), and <code>www</code> or other subdomains (<code>https://www.example.com</code>).</p>
 <pre class="snippet"><code>add_site("my-app", vec { "https://&lt;app-canister-id&gt;.icp.net"; "https://example.com"; "https://www.example.com" })</code></pre>
-<p><code>data-canister-url</code> and <code>canisterUrl</code> stay the backend canister URL on every domain.</p>
+<p><code>data-canister-url</code> stays the backend canister URL on every domain.</p>
 <p>A site ID is 1 to 64 characters of <code>a-z</code>, <code>0-9</code> and <code>-</code>.</p>
 </div>
 </div>
