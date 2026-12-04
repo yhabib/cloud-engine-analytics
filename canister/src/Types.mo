@@ -36,6 +36,7 @@ module {
     total : Count;
     days : [DayRow];
     paths : [Row]; referrers : [Row]; utmSources : [Row]; devices : [Row];
+    utmMediums : [Row]; utmCampaigns : [Row]; refs : [Row];
     browsers : [Row]; oses : [Row]; languages : [Row]; timeZones : [Row];
     events : [EventRow];
     eventDays : [EventDayRow];

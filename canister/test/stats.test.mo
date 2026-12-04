@@ -97,6 +97,7 @@ let sum12 = day(c(9, 3, 3), cm([("/a", k(3, 1, 1)), ("/b", k(6, 2, 2))]), [("sig
 let cp = Stats.computeParts("s", 1, 2, [(1, d1), (2, d2)], [sum12]);
 assert cp.total == c(9, 3, 3);
 assert cp.rejected == 0;
+assert cp.utmMediums == [] and cp.utmCampaigns == [] and cp.refs == [];
 assert cp.days.size() == 2 and cp.days[1] == { day = 2; views = 4; sessions = 1; visitors = 1; bounces = 0 };
 assert cp.paths == [{ key = "/b"; views = 6; sessions = 2; visitors = 2 }, { key = "/a"; views = 3; sessions = 1; visitors = 1 }];
 assert cp.events == [{ name = "signup"; count = 3; visitors = 0 }, { name = "buy"; count = 1; visitors = 0 }];
