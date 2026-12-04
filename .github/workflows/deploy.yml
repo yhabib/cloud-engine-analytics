@@ -1,12 +1,13 @@
-# Deploys `main` to the cloud engine on each push: first the analytics
-# canister, then the landing page.
+# Deploys `main` to the cloud engine on each push: the analytics canister,
+# the app (the dashboard), then the landing page. `scripts/deploy.sh` holds
+# the deploy commands.
 #
 # The job runs in the `production` environment with the landing page URL, so
 # GitHub sends a `deployment_status` webhook that the board reads.
 #
 # CI cannot create a canister: on an engine only an engine admin can. The
-# owner deployed once by hand and added the CI key as a controller of both
-# canisters. CI only upgrades them, with `--no-create`.
+# owner deployed once by hand and added the CI key as a controller of the
+# three canisters. CI only upgrades them, with `--no-create`.
 name: deploy
 
 on:
@@ -33,6 +34,7 @@ jobs:
       url: ${{ steps.ids.outputs.url }}
     env:
       ANALYTICS_CANISTER_ID: ${{ vars.ANALYTICS_CANISTER_ID }}
+      APP_CANISTER_ID: ${{ vars.APP_CANISTER_ID }}
       LANDING_CANISTER_ID: ${{ vars.LANDING_CANISTER_ID }}
       ICP_CLI_VERSION: 1.8.0
       IC_WASM_VERSION: 0.11.1
@@ -45,11 +47,12 @@ jobs:
         id: ids
         run: |
           id='^[a-z2-7]{5}(-[a-z2-7]{1,5}){1,10}$'
-          if ! [[ "$ANALYTICS_CANISTER_ID" =~ $id && "$LANDING_CANISTER_ID" =~ $id ]]; then
-            echo "::error::Set the repository variables ANALYTICS_CANISTER_ID and LANDING_CANISTER_ID."
+          if ! [[ "$ANALYTICS_CANISTER_ID" =~ $id && "$APP_CANISTER_ID" =~ $id && "$LANDING_CANISTER_ID" =~ $id ]]; then
+            echo "::error::Set the repository variables ANALYTICS_CANISTER_ID, APP_CANISTER_ID and LANDING_CANISTER_ID."
             exit 1
           fi
           echo "url=https://$LANDING_CANISTER_ID.icp.net" >> "$GITHUB_OUTPUT"
+          echo "app_url=https://$APP_CANISTER_ID.icp.net" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-node@v5
         with:
@@ -77,27 +80,27 @@ jobs:
           icp identity default ci-deploy
           echo "Deploying as $(icp identity principal)"
 
-      - name: Point icp-cli at the canisters
-        run: |
-          mkdir -p .icp/data/mappings
-          printf '{\n  "analytics": "%s",\n  "landing": "%s"\n}\n' "$ANALYTICS_CANISTER_ID" "$LANDING_CANISTER_ID" > .icp/data/mappings/ic.ids.json
+      - name: Deploy the three canisters
+        run: bash scripts/deploy.sh
 
-      - name: Deploy the analytics canister
-        run: icp deploy analytics -e ic --no-create --yes
-
-      - name: Deploy the landing page
-        run: icp deploy landing -e ic --no-create --yes
-
-      - name: Check the landing page answers
+      # The engine console reads the app icon from `/icon.svg` of the app.
+      - name: Check the pages answer
         env:
           url: ${{ steps.ids.outputs.url }}
+          app_url: ${{ steps.ids.outputs.app_url }}
         run: |
-          for attempt in 1 2 3 4 5 6; do
-            if curl --fail --silent --show-error --max-time 20 --output /dev/null "$url/"; then
-              echo "Live at $url"
-              exit 0
+          for page in "$url/" "$app_url/" "$app_url/icon.svg"; do
+            ok=
+            for attempt in 1 2 3 4 5 6; do
+              if curl --fail --silent --show-error --max-time 20 --output /dev/null "$page"; then
+                echo "Live at $page"
+                ok=1
+                break
+              fi
+              sleep $((attempt * 5))
+            done
+            if [ -z "$ok" ]; then
+              echo "::error::$page did not answer."
+              exit 1
             fi
-            sleep $((attempt * 5))
           done
-          echo "::error::$url did not answer."
-          exit 1
