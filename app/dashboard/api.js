@@ -54,7 +54,9 @@ export const idlFactory = ({ IDL }) => {
   const SiteHours = IDL.Record({ site: IDL.Text, hours: IDL.Vec(HourRow) });
   const MinuteRow = IDL.Record({ minute: IDL.Nat, views: IDL.Nat, visitors: IDL.Nat });
   const Realtime = IDL.Record({ live: IDL.Nat, minutes: IDL.Vec(MinuteRow) });
+  const Resources = IDL.Record({ cycles: IDL.Nat, memoryBytes: IDL.Nat, stableMemoryBytes: IDL.Nat });
   return IDL.Service({
+    resources: IDL.Func([], [Resources], ["query"]),
     stats: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat], [Stats], ["query"]),
     hourly: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat], [IDL.Vec(HourRow)], ["query"]),
     overview: IDL.Func([IDL.Nat, IDL.Nat], [IDL.Vec(SiteHours)], ["query"]),
@@ -170,6 +172,15 @@ export function createClient({ canisterId, identity, host, actor } = {}) {
     return real;
   };
   return {
+    resources: () =>
+      call(async () => {
+        const r = await (await getActor()).resources();
+        return {
+          cycles: Number(r.cycles),
+          stableMemoryBytes: Number(r.stableMemoryBytes),
+          memoryBytes: Number(r.memoryBytes),
+        };
+      }),
     stats: (site, from, to) =>
       call(async () => toStats(await (await getActor()).stats(site, BigInt(from), BigInt(to)))),
     hourly: (site, fromHour, toHour) =>
