@@ -19,11 +19,11 @@ function barWidth(value, max) {
   return Math.round(Math.min(100, Math.max(1, w)) * 100) / 100;
 }
 
-function row({ label, value, max, share, keyClass = "" }) {
+function row({ label, value, max, share, keyClass = "", unit }) {
   const cls = keyClass ? `ledger-key ${keyClass}` : "ledger-key";
   return (
     `<li class="ledger-row"><span class="${cls}">${label}</span>` +
-    `<span class="ledger-value">${escape(grouped(value))}</span>` +
+    `<span class="ledger-value">${escape(unit ? `${grouped(value)} ${unit(value)}` : grouped(value))}</span>` +
     (share === null ? "" : `<span class="ledger-share">${share}%</span>`) +
     `<span class="ledger-bar" style="width:${barWidth(value, max)}%" aria-hidden="true"></span></li>`
   );
@@ -135,7 +135,7 @@ function events(rows) {
     return `<section class="ledger-events ledger-events--empty"><h2 class="ledger-title">Events</h2><p class="ledger-line">No custom events in this period. Send the first one with <code>cea.track("signup")</code></p></section>`;
   }
   const list_ = list(
-    items.map((e) => ({ label: `<span>${escape(e.name)}</span>`, value: Number(e.count) || 0 })),
+    items.map((e) => ({ label: `<span>${escape(e.name)}</span>`, value: Number(e.count) || 0, unit: (n) => (n === 1 ? "time" : "times") })),
     items.length,
     { shared: false },
   );
