@@ -31,6 +31,12 @@ const ARROWS = {
 
 function renderChange(change) {
   const dir = changeDirection(change);
+  if (dir === "new") {
+    return (
+      '<span class="change" data-change="new"><span class="change__value" aria-hidden="true">new</span>' +
+      '<span class="visually-hidden">new, no data in the 24 hours before</span></span>'
+    );
+  }
   const text = formatChange(change);
   const spoken = dir === "flat" ? "unchanged from the 24 hours before" : `${dir} ${text} from the 24 hours before`;
   return (

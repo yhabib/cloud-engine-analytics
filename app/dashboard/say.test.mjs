@@ -126,3 +126,10 @@ test("hour and minute scrub text", () => {
   assert.equal(say({ start: 100, hour: 100 * 24 + 23, label: "23:00" }, "today"), "a had 5 page views from 23:00 to 00:00 UTC.");
   assert.equal(say({ minute: 1, label: "14:05" }, "realtime"), "a had 5 page views at 14:05 UTC.");
 });
+
+test("say.css styles the what-changed sentence", () => {
+  const css = readStyle("say");
+  for (const sel of [".say-change", ".say-change[hidden]", ".say-change-key", ".say-change-num"]) {
+    assert.ok(css.includes(`.dash ${sel} {`), `${sel} has no rule`);
+  }
+});

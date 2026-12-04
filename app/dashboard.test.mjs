@@ -129,3 +129,7 @@ test("main.js live-only render compares sites by content, not identity", () => {
   assert.doesNotMatch(stable, /"sites"/);
   assert.match(main, /sameSites\(prev\.sites, state\.sites\)/);
 });
+
+test("index.html has the hidden #change paragraph in .dash-say after #live and before #metrics", () => {
+  assert.match(html, /<div class="dash-say">[\s\S]*id="live"[^>]*><\/button>\s*<p class="say-change" id="change" hidden><\/p>\s*<div id="metrics" hidden><\/div>/);
+});

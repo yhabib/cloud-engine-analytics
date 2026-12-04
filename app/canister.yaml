@@ -8,6 +8,7 @@ recipe:
       - npm ci --no-audit --no-fund --loglevel=error
       - npm run build
     dir: dist
+# This canister needs cycles. See Cycles in README.md for the freezing threshold and top-ups.
 settings:
   environment_variables:
     # The engine console groups the app and names it from these.

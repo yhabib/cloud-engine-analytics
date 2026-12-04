@@ -97,3 +97,15 @@ test("sites.css breakpoints and no raw colours; tokens declared in both blocks",
   for (const part of [tokens.slice(0, dark), tokens.slice(dark)])
     for (const n of ["--dash-up", "--dash-down"]) assert.ok(part.includes(`${n}:`), n);
 });
+
+test("a null change renders as new, not a percentage", () => {
+  const html = renderSiteGrid({ sites: [site("a", 5, null)], all: null, query: "" });
+  assert.ok(html.includes('data-change="new"'));
+  assert.ok(html.includes(">new<"));
+  assert.ok(html.includes("new, no data in the 24 hours before"));
+  assert.ok(!html.includes("100%"));
+  assert.ok(!html.includes("up "));
+  const n = { value: 3, previous: 0, change: null };
+  const all = renderSiteGrid({ sites: [], all: { series: new Array(24).fill(0), visitors: n, sessions: n, views: n, viewsPerVisit: n }, query: "" });
+  assert.equal(all.split('data-change="new"').length - 1, 4);
+});

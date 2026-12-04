@@ -68,7 +68,7 @@ describe("tracker", () => {
     expect([...b.keys()]).toEqual(["n", "p", "r", "u", "l", "z"]);
     expect(b.get("n")).toBe("");
     expect(b.get("p")).toBe("/a");
-    expect(b.get("r")).toBe("https://ref.test/");
+    expect(b.get("r")).toBe("https://ref.test");
     expect(b.get("u")).toBe("x");
     expect(b.get("l")).toBe("de-CH");
     expect(typeof b.get("z")).toBe("string");

@@ -16,7 +16,7 @@ module {
       browserTimeZone = "Europe/Zurich";
       event = "";
       url = "/e?site=shop";
-      body = "n=&p=%2Fdocs&r=https%3A%2F%2Fnews.ycombinator.com%2Fitem%3Fid%3D1&u=Newsletter&l=en-US&z=Europe%2FZurich";
+      body = "n=&p=%2Fdocs&r=https%3A%2F%2Fnews.ycombinator.com&u=Newsletter&l=en-US&z=Europe%2FZurich";
       name = "pageview";
       path = "/docs";
       referrer = "news.ycombinator.com";
@@ -43,6 +43,24 @@ module {
       timeZone = "America/New_York";
     },
     {
+      title = "page view with a non-http referrer";
+      origin = "https://example.com";
+      pathname = "/";
+      search = "";
+      referrerUrl = "android-app://com.google.android.gm/";
+      browserLanguage = "de-CH";
+      browserTimeZone = "America/New_York";
+      event = "";
+      url = "/e?site=shop";
+      body = "n=&p=%2F&r=&u=&l=de-CH&z=America%2FNew_York";
+      name = "pageview";
+      path = "/";
+      referrer = "(none)";
+      utmSource = "(none)";
+      language = "de-CH";
+      timeZone = "America/New_York";
+    },
+    {
       title = "event with an internal referrer";
       origin = "https://example.com";
       pathname = "/pricing";
@@ -52,7 +70,7 @@ module {
       browserTimeZone = "Asia/Tokyo";
       event = "signup";
       url = "/e?site=shop";
-      body = "n=signup&p=%2Fpricing&r=https%3A%2F%2Fwww.example.com%2F&u=&l=fr&z=Asia%2FTokyo";
+      body = "n=signup&p=%2Fpricing&r=https%3A%2F%2Fwww.example.com&u=&l=fr&z=Asia%2FTokyo";
       name = "signup";
       path = "/pricing";
       referrer = "(none)";
@@ -70,7 +88,7 @@ module {
       browserTimeZone = "America/Sao_Paulo";
       event = "add to cart";
       url = "/e?site=shop";
-      body = "n=add+to+cart&p=%2Fcaf%25C3%25A9%2Fmenu&r=https%3A%2F%2Fuser%40Blog.Example.org%3A8080%2Fa%3Fb%3Dc%23d&u=spring+sale&l=pt-BR&z=America%2FSao_Paulo";
+      body = "n=add+to+cart&p=%2Fcaf%25C3%25A9%2Fmenu&r=https%3A%2F%2Fblog.example.org%3A8080&u=spring+sale&l=pt-BR&z=America%2FSao_Paulo";
       name = "add to cart";
       path = "/caf%C3%A9/menu";
       referrer = "blog.example.org";
