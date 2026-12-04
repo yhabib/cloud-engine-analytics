@@ -1,6 +1,7 @@
 // HTML of the sites dashboard: header row, site cards, All sites card and loading placeholders.
 // Pure functions that return strings; no DOM.
 import { escape } from "./chart.js";
+import { METRICS } from "./metrics.js";
 import { sitePath } from "./routes.js";
 import { renderSparkline } from "./sparkline.js";
 import {
@@ -45,25 +46,28 @@ function renderChange(change) {
   );
 }
 
-export function renderSitesHeader({ query = "", sort = DEFAULT_SORT, owner = false, canister } = {}) {
+export function renderSitesHeader({ query = "", sort = DEFAULT_SORT, owner = false, canister, single = false } = {}) {
   const current = SORTS.find((s) => s.id === sort) || SORTS.find((s) => s.id === DEFAULT_SORT) || SORTS[0];
   const action = owner
     ? `<a class="button button--primary" data-add-site href="${escape(addSiteHref(canister))}">Add site</a>`
     : '<button type="button" class="button button--primary" data-action="sign-in">Sign in</button>';
-  return (
-    '<div class="sites-head" data-sites-head>' +
-    `<input type="search" class="input sites-head__search" data-site-search placeholder="Press / to search" aria-label="Search sites" value="${escape(query)}">` +
-    `<button type="button" class="button sites-head__sort" data-site-sort aria-haspopup="menu" aria-expanded="false"><span>${escape(current.label)}</span>${CHEVRON}</button>` +
-    action +
-    "</div>"
-  );
+  const tools = single
+    ? ""
+    : '<label class="sites-head__label" for="site-search">Search sites</label>' +
+      `<input type="search" id="site-search" class="input sites-head__search" data-site-search placeholder="Press / to search" value="${escape(query)}">` +
+      `<button type="button" class="button sites-head__sort" data-site-sort aria-haspopup="menu" aria-expanded="false"><span>${escape(current.label)}</span>${CHEVRON}</button>`;
+  return '<div class="sites-head" data-sites-head>' + tools + action + "</div>";
 }
+
+const SILENT_TITLE = "Page views in the 24 hours before, none in the last 24 hours. Check the tracking snippet.";
 
 function renderSiteCard(s, link) {
   const id = escape(s.site);
+  const silent = s.silent === true;
   return (
-    `<a class="site-card" data-site-card="${id}" href="${escape(sitePath(s.site, link || {}))}">` +
+    `<a class="site-card" data-site-card="${id}" href="${escape(sitePath(s.site, link || {}))}"${silent ? " data-tracker-silent" : ""}>` +
     `<span class="site-card__id">${id}</span>` +
+    (silent ? `<span class="site-card__flag" data-silent-flag title="${SILENT_TITLE}">Tracker silent</span>` : "") +
     `<span class="site-card__spark">${renderSparkline(s.series)}</span>` +
     `<span class="site-card__stat"><span class="site-card__value">${escape(formatCompact(s.visitors))}</span>` +
     `<span class="site-card__label">${escape(visitorsLabel(s.visitors))}</span></span>` +
@@ -72,12 +76,17 @@ function renderSiteCard(s, link) {
   );
 }
 
+function metricLabel(id) {
+  const unit = METRICS.find((m) => m.id === id).unit;
+  return unit.charAt(0).toUpperCase() + unit.slice(1);
+}
+
 function renderAllSites(all) {
   const rows = [
-    ["Unique visitors", formatCompact(all.visitors.value), all.visitors.change],
-    ["Total visits", formatCompact(all.sessions.value), all.sessions.change],
-    ["Total page views", formatCompact(all.views.value), all.views.change],
-    ["Views per visit", formatRatio(all.viewsPerVisit.value), all.viewsPerVisit.change],
+    [metricLabel("visitors"), formatCompact(all.visitors.value), all.visitors.change],
+    [metricLabel("sessions"), formatCompact(all.sessions.value), all.sessions.change],
+    [metricLabel("views"), formatCompact(all.views.value), all.views.change],
+    [metricLabel("views-per-session"), formatRatio(all.viewsPerSession.value), all.viewsPerSession.change],
   ];
   return (
     '<section class="site-card all-sites" data-all-sites>' +
@@ -87,7 +96,7 @@ function renderAllSites(all) {
     rows
       .map(
         ([label, value, change]) =>
-          `<div class="all-sites__stat"><dt>${label}</dt><dd><span class="all-sites__value">${escape(value)}</span>${renderChange(change)}</dd></div>`,
+          `<div class="all-sites__stat"><dt>${escape(label)}</dt><dd><span class="all-sites__value">${escape(value)}</span>${renderChange(change)}</dd></div>`,
       )
       .join("") +
     "</dl></section>"

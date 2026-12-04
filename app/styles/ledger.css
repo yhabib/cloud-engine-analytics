@@ -52,6 +52,10 @@
 
 .dash .ledger-tab {
   appearance: none;
+  display: inline-flex;
+  align-items: flex-end;
+  box-sizing: border-box;
+  min-height: 24px;
   background: none;
   border: 0;
   border-bottom: 1.5px solid transparent;
@@ -185,6 +189,11 @@
   font-family: var(--font-dash);
   color: var(--dash-ink-3);
   font-size: 12.5px;
+}
+
+/* The Realtime range note sits above the lists, so it needs space below. */
+.dash .ledger-range-note {
+  margin: 0 0 24px;
 }
 
 .dash .ledger-empty {
