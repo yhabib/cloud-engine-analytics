@@ -29,6 +29,23 @@ assert get("n=signup").name == "signup";
 assert get("n=%20signup%20").name == "signup";
 assert get("n=" # rep("é", 70)).name == rep("é", 64);
 
+// Value
+assert get("n=wallet_connect&v=plug").name == "wallet_connect:plug";
+assert get("n=canister_call_ok&v=transfer").name == "canister_call_ok:transfer";
+assert get("n=x&v=a+b%21").name == "x:a b!";
+assert get("n=x&v=%20plug%20").name == "x:plug";
+assert get("n=x&v=%20%20").name == "x";
+assert get("n=x&v=").name == "x";
+assert get("v=plug").name == "pageview";
+assert get("n=&v=plug").name == "pageview";
+assert get("n=pageview&v=plug").name == "pageview";
+assert get("n=" # rep("a", 70) # "&v=" # rep("é", 70)).name == rep("a", 64) # ":" # rep("é", 64);
+assert get("n=x&v=one&v=two").name == "x:one";
+assert get("n=x&v=&v=two").name == "x";
+let noV = get("n=signup&p=%2Fdocs&r=https%3A%2F%2Ffoo.com&u=Blog&l=en-US&z=UTC");
+assert noV.name == "signup" and noV.path == "/docs" and noV.referrer == "foo.com";
+assert noV.utmSource == "blog" and noV.language == "en-US" and noV.timeZone == "UTC";
+
 // Path
 assert get("p=/a/b?x=1").path == "/a/b";
 assert get("p=/a%23b").path == "/a";
@@ -72,6 +89,26 @@ assert get("r=ftp://foo.com").referrer == "(none)";
 assert get("r=foo.com").referrer == "(none)";
 assert get("r=https:///x").referrer == "(none)";
 assert get("r=").referrer == "(none)";
+assert get("r=https://" # rep("a", 150) # ".com/x").referrer == rep("a", 100);
+assert get("r=https://" # rep("a", 100)).referrer == rep("a", 100);
+assert get("r=https://" # rep("a", 101)).referrer == rep("a", 100);
+assert get("r=https://" # rep("é", 120)).referrer == rep("é", 100);
+assert get("r=https://news.ycombinator.com").referrer == "news.ycombinator.com";
+assert get("r=https://blog.example.org:8080").referrer == "blog.example.org";
+assert get("r=https://example.com").referrer == "(none)";
+
+// Internal matching uses the entire host, even when two hosts share the stored prefix.
+let referrerPrefix = rep("a", 100);
+let longOrigin = "https://" # referrerPrefix # "b.com";
+let longOriginSite = { id = "s"; origins = [longOrigin] };
+assert (switch (Event.parse(Text.encodeUtf8("r=" # longOrigin # "/x"), longOriginSite)) {
+  case (?event) event.referrer == "(none)";
+  case null false;
+});
+assert (switch (Event.parse(Text.encodeUtf8("r=https://" # referrerPrefix # "c.com/x"), longOriginSite)) {
+  case (?event) event.referrer == referrerPrefix;
+  case null false;
+});
 
 // utm, language, time zone
 assert get("u=Newsletter").utmSource == "newsletter";
@@ -84,6 +121,8 @@ assert get("z=+").timeZone == "(none)";
 
 // Bad bodies
 assert p("n=%zz") == null;
+assert p("n=x&v=%zz") == null;
+assert p("v=%zz") == null;
 assert p("n=%4") == null;
 assert p("n=%") == null;
 assert p("n=%FF") == null;

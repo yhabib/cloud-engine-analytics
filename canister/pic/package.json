@@ -5,6 +5,9 @@
   "scripts": {
     "test": "node --test"
   },
+  "engines": {
+    "node": ">=24"
+  },
   "dependencies": {
     "@dfinity/pic": "0.25.0",
     "@icp-sdk/core": "6.1.3"

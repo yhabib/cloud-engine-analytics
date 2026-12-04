@@ -21,11 +21,11 @@ The country is approximate for now. The gateway computes it but does not forward
 
 ## Install on your engine
 
-The app is two canisters: the backend (`analytics`) and the dashboard (`app`). The engine console shows them as one app, "Analytics". You need git, Node.js and the icp CLI.
+The app is two canisters: the backend (`analytics`) and the dashboard (`app`). The engine console shows them as one app, "Analytics". You need git, Node.js (with npm), the icp CLI, mops and ic-wasm. Install the last three with `npm install --global @icp-sdk/icp-cli @icp-sdk/ic-wasm ic-mops`. The install script checks that all of them are on your PATH.
 
 ### Install the app on your engine
 
-`icp deploy` in the repo root installs the app as two canisters: the backend (`analytics`, from `canister/`) and the dashboard (`app`, from `app/`). Only an engine admin can create canisters. The subnet ID is on the Settings page of the engine.
+The app is installed as two canisters: the backend (`analytics`, from `canister/`) and the dashboard (`app`, from `app/`). Only an engine admin can create canisters. The subnet ID is on the Settings page of the engine.
 
 ```sh
 git clone https://github.com/yhabib/cloud-engine-analytics
@@ -33,14 +33,26 @@ cd cloud-engine-analytics
 git checkout "$(git tag --list 'v*' --sort=-v:refname | head -n 1)"
 icp identity link web <name> --app <engine-console-host>
 icp identity default <name>
-icp deploy -e ic --subnet <subnet-id>
+bash scripts/install.sh <subnet-id>
 ```
+
+The script checks the tools, deploys both canisters (analytics and app) to that subnet, then prints the dashboard URL and the next step. The end of its output looks like this:
+
+```text
+Installed Cloud Engine Analytics.
+Dashboard: https://<app-id>.icp.net
+Backend: https://<analytics-id>.icp.net
+Next step: open the dashboard, sign in with Internet Identity, and run this once with the principal it shows:
+  icp canister call -e ic analytics add_owner '(principal "<your-principal>")'
+```
+
+If the app is already installed, the script stops and points to the upgrade command (`icp deploy -e ic`).
 
 The checkout line picks the newest release tag, so you deploy a tested release and not the head of main.
 
 ### Add your site
 
-Open the dashboard with the "Open" button of the app in the engine console. Sign in with Internet Identity.
+Open the dashboard URL the script printed (the "Open" button of the app in the engine console works too). Sign in with Internet Identity.
 
 A new install has no owners. The dashboard says you are not an owner and shows your principal. Run this command once from the repo folder, with the identity that deployed (a controller):
 
@@ -78,9 +90,46 @@ Never use reinstall. It deletes all data.
 
 On newer engines the engine operator holds the app record, so after the deploy you register the app with `setApp`, as shown in [Newer engines](#newer-engines) below.
 
+## Cost
+
+Each page view is one update call to your backend canister. It is paid in cycles from the engine. There is no other bill.
+
+A page view costs about 43 million cycles. 1 million page views cost about 43 trillion cycles.
+
+1 trillion cycles is 1 XDR, a fixed rate.
+
+The figure was measured with PocketIC on an application subnet, with `canister/pic/cost.test.mjs`. A subnet with more nodes costs more.
+
 ## Beacons
 
-The beacon is `POST /e?site=<id>`. The `Origin` header must be one of the origins of that site, otherwise the canister answers 403. The visitor hash is the SHA-256 of `X-Real-IP`, `User-Agent`, the site ID and a random salt that changes each UTC day. Only the current day's salt is kept, and the IP is never stored in analytics state. The rate limit of a visitor uses a second hash, the SHA-256 of the daily salt and `X-Real-IP` only, so changing the `User-Agent` does not reset it, and it is shared across all sites of the canister. The visitor hash with the user agent is still used for the counts. A visitor may send 30 beacons per minute and a site 3000 per minute, otherwise the canister answers 429. A beacon without `X-Real-IP`, or with an empty one, gets 400.
+The beacon is `POST /e?site=<id>`. The `Origin` header must be one of the origins of that site, otherwise the canister answers 403. The visitor hash is the SHA-256 of `X-Real-IP`, `User-Agent`, the site ID and a random salt that changes each UTC day. Only the current day's salt is kept, and the IP is never stored in analytics state. The rate limit of a visitor uses the visitor hash (IP, User-Agent, site and the daily salt), so people behind one shared IP (an office, a VPN, a carrier NAT) with different browsers each get their own limit, and a limit on one site does not affect another site. A client that changes its User-Agent gets a new visitor limit, and the per-site limit of 3000 per minute still caps every site. A visitor may send 30 beacons per minute and a site 3000 per minute, otherwise the canister answers 429. A beacon without `X-Real-IP`, or with an empty one, gets 400.
+
+## Limits and abuse
+
+The canister stops these beacons:
+
+- A site ID that does not exist, or an `Origin` that is not allowed for the site: 403.
+- No `X-Real-IP`, or an empty one: 400.
+- A body that does not parse, or is over 2048 bytes: 400.
+- More than 30 beacons per minute from one IP (only when the IP is real): 429.
+- More than 3000 beacons per minute for one site: 429.
+
+It stores no IPs and no single hits, so forged beacons cannot leak data of real visitors.
+
+The canister cannot stop these:
+
+- `Origin` is only checked against the allowed list. A script outside a browser can set any `Origin`.
+- `http_request_update` is a public method. Anyone can call it directly, without the gateway, with any headers, including `X-Real-IP`.
+- Through the gateway, the source of `ic-gateway` replaces a client-sent `X-Real-IP` with the IP it sees, unless the sender is a trusted network. This is read from source only. It is not confirmed on the live gateway, so do not rely on it.
+
+So one script with random `X-Real-IP` values can use the whole 3000-per-minute budget of a site. Real visitors of that site then get 429, and their page views are not counted for that minute. Forged beacons also count as page views and visitors, and can fill the daily caps: 100000 visitors per site per day, 1000 keys per list per day (more count as "(other)"), and 20000 live visitors per site.
+
+What you can do:
+
+- Treat the counts as only as good as the beacons. A spike of new visitors from one site can be forged.
+- An owner can delete the stored data of a site with `delete_site_data(site)`. It deletes every stored day of the site.
+
+There is no filter for forged beacons yet.
 
 ## What the canister stores
 
@@ -101,11 +150,11 @@ A path that ends with `/index.html` is counted as the path of its folder (`/docs
 
 Each day also counts bounces. A bounce is a session with exactly one page view, with the same session rule as sessions (below). Bounces are counted only in the total of a day, not per path, referrer or other dimension. The only extra state is, for the current day, which sessions have had one page view so far. It uses the same visitor hash as the session state and is dropped at the end of the day like it.
 
-Custom events are counted by name.
+Custom events are counted by name. When a beacon has a value, the key is `name:value` instead, each part cut to 64 characters. The cap of 1000 keys per day, and per month rollup, is the same, so values must come from a small fixed set.
 
 One site counts at most 100000 distinct visitors per UTC day. After that, page views of new visitors are still counted, but not as new visitors or sessions.
 
-The body of a beacon is UTF-8 text in `application/x-www-form-urlencoded` form, at most 2048 bytes. The keys are `n` (event name, empty or `pageview` for a page view), `p` (path), `r` (full referrer URL), `u` (`utm_source`), `l` (browser language) and `z` (IANA time zone). Unknown keys are ignored. A body that does not parse gets a 400.
+The body of a beacon is UTF-8 text in `application/x-www-form-urlencoded` form, at most 2048 bytes. The keys are `n` (event name, empty or `pageview` for a page view), `p` (path), `r` (referrer origin, e.g. https://news.ycombinator.com), `u` (`utm_source`), `l` (browser language) and `z` (IANA time zone) and the optional `v` (event value, ignored on page views). The canister also accepts a full referrer URL and stores only its host, up to 100 characters. Unknown keys are ignored. A body that does not parse gets a 400.
 
 Device class, browser and OS come from the `User-Agent` header.
 
@@ -178,9 +227,15 @@ Add the script to every page of the app:
 - `data-site-id` is the site ID added with `add_site`.
 - `data-canister-url` is the canister URL. The script posts to that URL plus `/e?site=<site-id>`.
 
-The script sends one beacon on page load and one more on each route change to a new path (`pushState`, `replaceState` and back/forward). A hash change or a change that keeps the path sends nothing. It does nothing on localhost.
+The script sends one beacon on page load and one more on each route change to a new path (`pushState`, `replaceState` and back/forward). A change that keeps the path sends nothing. It does nothing on localhost.
 
-The body of a beacon is URL-encoded text sent as `text/plain`, with the keys `n` (event name, empty for a page view), `p` (path), `r` (referrer), `u` (UTM source), `l` (language) and `z` (time zone). It uses no cookie, no `localStorage` and no `sessionStorage`.
+A hash change to a route hash (`#/...`) sends a page view whose path is the pathname joined with the route, without the `#` and without any query or second `#` in the fragment: `/#/about` is recorded as `/about`, and `/app/#/about?token=x` as `/app/about`. A plain anchor like `#section` sends nothing. Custom events use the same path. To turn this off, add `data-hash-routes="false"` to the script tag: the script then ignores the hash and records only the pathname. Known limit: a hash route `/#/about` and a real page `/about` on the same site are recorded as the same path.
+
+### With the package
+
+`init({ siteId, canisterUrl })` starts the same tracker. Pass `hashRoutes: false` to turn off hash route page views, like `data-hash-routes="false"`.
+
+The body of a beacon is URL-encoded text sent as `text/plain`, with the keys `n` (event name, empty for a page view), `p` (path), `r` (referrer origin), `u` (UTM source), `l` (language) and `z` (time zone), plus `v` (event value) as the last key, only when it is not empty. It uses no cookie, no `localStorage` and no `sessionStorage`.
 
 To record a custom event, call `cea.track(name)`:
 
@@ -188,22 +243,23 @@ To record a custom event, call `cea.track(name)`:
 cea.track("signup");
 ```
 
-### With the package
+`cea.track(name, value)` takes an optional second argument, one string. It is sent as the key `v` (the last key, only when it is not empty) and the canister stores the event as `name:value`, for example `wallet_connect:plug`. With the package, the same call is `track(name, value?)`.
 
-Instead of the script tag, install the package:
+### Recipes for dapps
 
-```sh
-npm install cloud-engine-analytics
-```
+After a wallet or Internet Identity login succeeds:
 
 ```js
-import { init } from "cloud-engine-analytics";
-
-const { track } = init({ siteId: "SITE", canisterUrl: "https://<your-backend-id>.icp.net" });
-track("signup");
+cea.track("wallet_connect", "plug");
 ```
 
-It behaves like the script tag: one beacon on `init` and one on each route change to a new path. `init` does nothing on localhost, and calling it twice is safe: the second call returns the first tracker and starts nothing new. Outside a browser (server-side rendering) it returns a `track` that does nothing.
+After an awaited canister call returns without error, with the method name as the value:
+
+```js
+cea.track("canister_call_ok", "transfer");
+```
+
+The same works with `track` from the package. Never send a principal, account ID, wallet address or any other user identifier as the name or the value. Values must come from a small fixed set, such as a wallet kind (`ii`, `plug`, `oisy`) or a method name.
 
 ## Dashboard
 
@@ -214,7 +270,7 @@ The Countries panel shows a world map (default tab) and the list, and the Device
 Routes:
 
 - `/` goes to `/sites`.
-- `/sites` is a grid of site cards. A search field (press `/` to focus it) filters by site ID, and a menu sorts by Most visitors or Name. Owners get an Add site button that opens the add-site form of `/settings`. With two sites or more, an All sites card comes first. Each card shows the visitors of the last 24 hours, a sparkline and the change against the 24 hours before; the whole page loads with one `overview` call. A signed-out visitor sees the public sites and a Sign in button. With no site, an owner still sees the form to create the first one, and a signed-out visitor a note that there are none.
+- `/sites` is a grid of site cards. A search field (press `/` to focus it) filters by site ID, and a menu sorts by Most visitors or Name. Owners get an Add site button that opens the add-site form of `/settings`. With two sites or more, an All sites card comes first. Each card shows the visitors of the last 24 hours, a sparkline and the change against the 24 hours before; the whole page loads with one `overview` call. A signed-out visitor sees the public sites and a Sign in button. With no site, an owner still sees the form to create the first one, and a signed-out visitor a note that there are none. Owners see the backend cycle balance and memory below the grid (see [Cycles](#cycles)).
 - `/sites/<site-id>?range=<realtime|today|yesterday|7d|30d|mtd|12m>&metric=<visitors|views|sessions|views-per-session|bounce-rate>` shows one site. `range` defaults to `30d` and `metric` to `visitors`; a value that is not valid falls back to the default. Changing the site, range or metric updates the address too.
 - Any other path says the page does not exist and links to `/sites`.
 
@@ -224,7 +280,7 @@ Today and Yesterday show 24 hourly bars (UTC). Realtime shows 30 minute bars of 
 
 Next to the site name, a live count (a green dot and "N current visitors") is refreshed every 30 seconds while the tab is visible; a click opens Realtime.
 
-Below the sentence, a row of four metrics (visitors, page views, sessions, views per session) shows the totals of the range, or the values of one day, hour or minute bar while the chart is scrubbed; a click selects that metric. The bounce rate is bounces divided by sessions, shown as a percent, and a day without sessions shows no value and no bar.
+Below the sentence, a row of five metrics (visitors, page views, sessions, views per session, bounce rate) shows the totals of the range, or the values of one day, hour or minute bar while the chart is scrubbed; a click selects that metric. The bounce rate is bounces divided by sessions, shown as a percent, and a day without sessions shows no value and no bar.
 
 Owners sign in with Internet Identity. The identity must be in the canister's owner list; if it is not, the dashboard says so and shows the principal to add. Public sites open without signing in.
 
@@ -253,7 +309,7 @@ icp canister call analytics add_owner '(principal "<principal shown by the app>"
 - `app/`: the static site with the dashboard (`/sites`), the settings (`/settings`) and the tracker (`/tracker.js`).
 - `landing/`: the product site, only `/` and `/docs`. Its old `/dashboard.html` and `/settings.html` redirect to the app.
 - `tracker/`: the tracking script (under 1.5 kB, gzipped).
-- `scripts/`: `ci.sh` runs every `scripts/ci/*.sh`, the checks for all parts, on each pull request. `deploy.sh` is our production deploy of all three canisters.
+- `scripts/`: `ci.sh` runs every `scripts/ci/*.sh`, the checks for all parts, on each pull request. `scripts/ci/shell.sh` runs `shellcheck -x` on every `scripts/**/*.sh`, so each new shell script must pass it. `deploy.sh` is our production deploy of all three canisters. `install.sh` is the one-command install of the app on an engine, and `install-test.sh` its tests.
 - `scripts/release.sh`: builds the WASMs, the checksums and the notes of a release.
 - `CHANGELOG.md`: what changed in each release.
 
@@ -288,7 +344,7 @@ set_site_public("landing", true)
 
 ## Where it goes
 
-`icp deploy` in the repo root installs the app as two canisters, `analytics` (from `canister/`) and `app` (from `app/`). The engine console groups them as one project, "Analytics", with the canisters "Backend" (analytics) and "Dashboard" (app). The app is the main canister and its icon is `/icon.svg`. There is no `__META_BASE_URL`, so the console opens the app's gateway URL.
+`icp deploy` in the repo root installs the app (`scripts/install.sh` runs it for a first install) as two canisters, `analytics` (from `canister/`) and `app` (from `app/`). The engine console groups them as one project, "Analytics", with the canisters "Backend" (analytics) and "Dashboard" (app). The app is the main canister and its icon is `/icon.svg`. There is no `__META_BASE_URL`, so the console opens the app's gateway URL.
 
 The landing page is its own project, "Analytics Landing Page", and deploys from `landing/` (`cd landing && icp deploy`).
 
@@ -306,6 +362,29 @@ icp canister call <engine-operator-id> setApp '(record { key = "cloud-engine-ana
 
 `setApp` replaces the whole record, so always pass every field and every canister. The field types here follow the console's app metadata; check them against the Candid of your engine operator, which is not in this repo.
 
+## Cycles
+
+Every canister pays for its work and storage in cycles. The backend (`analytics`) pays for each beacon (an update call) and for the data it stores, so it uses more cycles as traffic grows. The dashboard (`app`) and the landing page pay mainly for storage and HTTP queries.
+
+When a canister's balance falls to its freezing threshold, the IC freezes it and rejects calls. Beacons fail silently, nothing is counted, and the dashboard cannot load. If the balance then reaches zero, the canister is deleted along with all its data.
+
+The freezing threshold is a duration. The canister freezes while it still has enough cycles to pay for that much time in idle storage and memory costs. Set the threshold to 90 days on `analytics` (the default is 30 days) so a missed top-up leaves months to refill before you lose data. A higher threshold freezes the canister earlier, so keep the balance well above it.
+
+```sh
+icp canister settings update analytics -e ic --freezing-threshold 90d
+```
+
+- `icp canister status analytics -e ic` shows the balance, memory and freezing threshold.
+- `icp canister top-up analytics --amount 2t -e ic` adds 2 T cycles. The amount accepts the suffixes `k`, `m`, `b` and `t`.
+
+The owner-only query `resources()` returns `{ cycles; stableMemoryBytes; memoryBytes }`. These are the cycle balance, the IC stable memory size in bytes and the Wasm main memory size in bytes. With enhanced orthogonal persistence, the stored data lives in Wasm main memory, so `memoryBytes` grows with the data. Any caller outside the owner list, including a controller who is not an owner, gets "not an owner".
+
+```sh
+icp canister call -e ic analytics resources '()'
+```
+
+A signed-in owner sees these values in a "Canister" block below the site grid on `/sites`.
+
 ## Releases
 
 Each release is a git tag `vX.Y.Z`. Its version is the version of `tracker/package.json`, and `CHANGELOG.md` has a section `## X.Y.Z` for it. On each such tag the workflow `.github/workflows/release.yml` runs `scripts/release.sh`. The script builds the analytics and app WASMs and attaches them to the [GitHub release](https://github.com/yhabib/cloud-engine-analytics/releases), with a `SHA256SUMS` file and the changelog section as the notes.
@@ -322,6 +401,10 @@ To make a release, a maintainer:
 2. Sets the version in `tracker/package.json` and `tracker/package-lock.json`.
 3. Merges the change to main.
 4. Tags that commit with `vX.Y.Z` and pushes the tag.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) to set up, check and propose a change. Coding agents read [AGENTS.md](AGENTS.md).
 
 ## License
 
