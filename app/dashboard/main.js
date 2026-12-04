@@ -14,6 +14,7 @@ import { mountMetricRow } from "./metric-row.js";
 import { mountChart } from "./plot.js";
 import { mountLive } from "./live.js";
 import { reportStatus } from "./status.js";
+import { isStale, STALE_CLASS, STALE_IDS } from "./stale.js";
 import { initMap } from "./map.js";
 import { init as initTabs } from "../ui/tabs.js";
 import { carryCanister } from "../ui/shell.js";
@@ -29,7 +30,8 @@ const authButton = $("auth-button");
 const message = $("message");
 const statusLine = $("report-status");
 let signedIn = false;
-let current = null; // the last state given to render
+let current = null; // the last drawn state
+let stale = false;
 let series = [];
 let sortId = DEFAULT_SORT; // the sort chosen on the sites page
 
@@ -75,6 +77,7 @@ function seriesOf(state) {
 
 let scrubAt = null; // the bar under the pointer or keyboard, or null
 function onScrub(i) {
+  if (stale) return;
   scrubAt = i;
   if (!current || !current.stats || isMenuOpen()) return;
   const bucket = i == null ? null : series[i];
@@ -122,6 +125,17 @@ function updateStatus(state) {
 
 function render(state) {
   document.title = pageTitle({ site: state.site, rangeId: state.range });
+  stale = isStale(current, state);
+  if (stale) {
+    live.update(state.site ? state.live : null);
+    for (const id of STALE_IDS) $(id).classList.add(STALE_CLASS);
+    report.setAttribute("aria-busy", "true");
+    const text = reportStatus({ kind: "loading" });
+    if (statusLine.textContent !== text) statusLine.textContent = text;
+    return;
+  }
+  for (const id of STALE_IDS) $(id).classList.remove(STALE_CLASS);
+  report.removeAttribute("aria-busy");
   const prev = current;
   const liveOnly = !!prev && state.stats && STABLE.every((k) => prev[k] === state[k]) && sameSites(prev.sites, state.sites);
   current = state;
@@ -246,8 +260,10 @@ document.addEventListener("keydown", (e) => {
   } else if (RANGES.some((r) => r.id === action)) {
     controller.selectRange(action);
   } else if (action === "prev") {
+    if (stale) return;
     if (current?.stats) chart.step(-1);
   } else if (action === "next") {
+    if (stale) return;
     if (current?.stats) chart.step(1);
   } else if (action === "escape") {
     help.toggle(false);
