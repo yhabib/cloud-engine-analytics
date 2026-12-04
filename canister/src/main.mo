@@ -1,5 +1,6 @@
 import Array "mo:core/Array";
 import Beacon "Beacon";
+import DailyReset "DailyReset";
 import Event "Event";
 import Health "Health";
 import Hourly "Hourly";
@@ -19,6 +20,7 @@ import Sites "Sites";
 import Stats "Stats";
 import Store "Store";
 import Time "mo:core/Time";
+import Timer "mo:core/Timer";
 import Types "Types";
 import UserAgent "UserAgent";
 import Visitor "Visitor";
@@ -49,9 +51,39 @@ persistent actor Analytics {
   // first deploy: it starts empty on the upgrade that adds it; the other vars are unchanged.
   var minutes : Minutes.State = Minutes.empty();
 
+  // Timers do not survive an upgrade, so this is transient and `postupgrade` arms it again.
+  transient var midnightTimer : ?Timer.TimerId = null;
+
+  func resetNow() {
+    let s = DailyReset.run({ days; live = liveState; salt; visitorWindow; siteWindow }, Time.now());
+    days := s.days;
+    liveState := s.live;
+    salt := s.salt;
+    visitorWindow := s.visitorWindow;
+    siteWindow := s.siteWindow;
+  };
+
+  // A one-shot timer for the next 00:00 UTC, re-armed by `onMidnight`.
+  func armMidnight<system>() {
+    switch (midnightTimer) {
+      case (?id) Timer.cancelTimer(id);
+      case null {};
+    };
+    midnightTimer := ?Timer.setTimer<system>(#nanoseconds(DailyReset.nsUntilNextDay(Time.now())), onMidnight);
+  };
+
+  func onMidnight() : async () {
+    resetNow();
+    armMidnight<system>();
+  };
+
+  armMidnight<system>();
+
   system func postupgrade() {
     store := Migration.emptyStore();
     rollups := Migration.emptyRollups();
+    resetNow();
+    armMidnight<system>();
   };
 
   let visitorLimitPerMinute : Nat = Beacon.visitorLimitPerMinute;

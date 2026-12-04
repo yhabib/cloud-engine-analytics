@@ -79,7 +79,7 @@ The beacon is `POST /e?site=<id>`. The `Origin` header must be one of the origin
 
 ## What the canister stores
 
-The canister stores daily aggregates per site. It never stores single hits, IPs or visitor hashes of past days.
+The canister stores daily aggregates per site. It never stores single hits, IPs or visitor hashes of past days. A timer at 00:00 UTC drops the salt, the visitor hashes and the session state of the day before, even when no beacon arrives, and it runs again after each upgrade.
 
 For each UTC day it counts page views, sessions and unique visitors, in total and by:
 
