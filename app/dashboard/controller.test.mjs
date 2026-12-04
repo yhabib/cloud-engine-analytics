@@ -418,6 +418,7 @@ function withTimers(opts) {
     todayDay: () => TODAY,
     render: (s) => renders.push(s),
     trackerUrl: "https://x.test/tracker.js",
+    location: opts.location,
     setTimer: (cb, ms) => { if (ms === LIVE_MS || ms === REALTIME_MS) return 1000 + ms; timers.push({ cb, ms }); return timers.length; },
     clearTimer: (h) => cleared.push(h),
   });
@@ -437,6 +438,17 @@ test("empty site while signed in shows the install snippet and polls", async () 
   assert.equal(t.timers[0].ms, 5000);
   // calls: the range, the previous period, then the retention window
   assert.deepEqual(t.statCalls[2], ["a", TODAY - 395, TODAY]);
+});
+
+test("the snippet's canister url follows the dashboard's location", async () => {
+  const t = withTimers({
+    results: () => EMPTY,
+    location: { protocol: "http:", host: "rrkah-fqaaa-aaaaa-aaaaq-cai.localhost:8000" },
+  });
+  await t.c.start();
+  const html = t.last().html;
+  assert.ok(html.includes("http://aaaaa-aa.localhost:8000"));
+  assert.ok(!html.includes("aaaaa-aa.icp.net"));
 });
 
 test("a check without data keeps waiting; with data it renders the report", async () => {
