@@ -21,7 +21,7 @@ The country is approximate for now. The gateway computes it but does not forward
 
 ## Install on your engine
 
-The app is two canisters: the backend (`analytics`) and the dashboard (`app`). The engine console shows them as one app, "Analytics". You need git, Node.js and the icp CLI.
+The app is two canisters: the backend (`analytics`) and the dashboard (`app`). The engine console shows them as one app, "Analytics". You need git, Node.js 24 (see `.nvmrc`) and the icp CLI.
 
 ### Install the app on your engine
 
@@ -383,6 +383,10 @@ To make a release, a maintainer:
 2. Sets the version in `tracker/package.json` and `tracker/package-lock.json`.
 3. Merges the change to main.
 4. Tags that commit with `vX.Y.Z` and pushes the tag.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) to set up, check and propose a change. Coding agents read [AGENTS.md](AGENTS.md).
 
 ## License
 
