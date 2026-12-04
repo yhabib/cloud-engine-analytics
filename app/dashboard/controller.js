@@ -66,6 +66,7 @@ export function createController({
     range: params.range,
     metric: params.metric,
     stats: null,
+    previous: null,
     hours: null,
     realtime: null,
     live: null,
@@ -173,8 +174,8 @@ export function createController({
   }
 
   const emit = (patch = {}) => {
-    // `stats` is set only together with the report; any new html clears it.
-    state = { ...state, ...("html" in patch ? { stats: null, hours: null, realtime: null, grid: null, loading: false } : {}), ...patch };
+    // `stats` and `previous` are set only together with the report; any new html clears it.
+    state = { ...state, ...("html" in patch ? { stats: null, previous: null, hours: null, realtime: null, grid: null, loading: false } : {}), ...patch };
     render({ ...state, sites: [...state.sites] });
   };
 
@@ -225,17 +226,24 @@ export function createController({
     const id = ++seq;
     const { site, range } = state;
     // A report on screen stays (dimmed by the view) while the new range loads.
-    emit(state.stats !== null ? { loading: true } : { html: renderLoading() });
+    emit(state.stats !== null ? { loading: true, previous: null } : { html: renderLoading() });
     try {
-      const { from, to } = rangeDays(range, todayDay());
       const today = todayDay();
-      const [stats, extra] = await Promise.all([
+      const { from, to } = rangeDays(range, today);
+      const span = to - from + 1;
+      const [stats, extra, previous] = await Promise.all([
         client.stats(site, from, to),
         range === "today" || range === "yesterday"
           ? client.hourly(site, (range === "today" ? today : today - 1) * 24, (range === "today" ? today : today - 1) * 24 + 23)
           : range === "realtime"
             ? client.realtime(site)
             : null,
+        // The period just before the shown one; its failure only drops the comparison.
+        range === "realtime"
+          ? null
+          : Promise.resolve()
+              .then(() => client.stats(site, from - span, from - 1))
+              .then((p) => p ?? null, () => null),
       ]);
       if (id !== seq) return;
       if (!hasData(stats) && state.signedIn) {
@@ -253,6 +261,7 @@ export function createController({
       emit({
         html: renderGround(stats, range === "realtime" ? { note: REALTIME_NOTE } : {}),
         stats,
+        previous,
         hours: range === "today" || range === "yesterday" ? extra : null,
         realtime: range === "realtime" ? extra : null,
         busy: false,

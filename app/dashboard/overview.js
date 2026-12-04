@@ -66,6 +66,10 @@ function windows(hours, toHour) {
   return { series, last, prev };
 }
 
+export function isTrackerSilent(previousViews, views) {
+  return previousViews > 0 && views === 0;
+}
+
 function metric(value, previous) {
   return { value, previous, change: changePercent(previous, value) };
 }
@@ -85,6 +89,9 @@ export function summarize(entries, toHour) {
       visitors: w.last.visitors,
       previousVisitors: w.prev.visitors,
       change: changePercent(w.prev.visitors, w.last.visitors),
+      views: w.last.views,
+      previousViews: w.prev.views,
+      silent: isTrackerSilent(w.prev.views, w.last.views),
     };
   });
   const ratio = (m) => (m.sessions === 0 ? 0 : m.views / m.sessions);
