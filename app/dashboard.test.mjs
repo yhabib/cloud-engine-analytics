@@ -63,7 +63,8 @@ test("has the upper part, h1, plot, axis and report", () => {
   assert.match(html, /<h1 class="say-h1" id="say">/);
   assert.match(html, /<div id="plot"/);
   assert.match(html, /<div id="axis"/);
-  assert.match(html, /<div id="report" aria-live="polite">/);
+  assert.match(html, /<div id="report"><\/div>/);
+  assert.doesNotMatch(html, /aria-live/);
   assert.match(html, /id="message" role="status"/);
   assert.ok(html.indexOf('id="plot"') < html.indexOf('id="axis"'));
   assert.ok(html.indexOf("</div>\n    <div class=\"dash-wrap\">\n      <div id=\"axis\"") > 0);
@@ -166,4 +167,12 @@ test("main.js sets #chart-caption visibility from seriesKind with minute", () =>
   const main = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "dashboard", "main.js"), "utf8");
   assert.match(main, /\$\("chart-caption"\)/);
   assert.match(main, /caption\.hidden\s*=\s*[^\n;]*seriesKind\([^\n;]*["']minute["']/);
+});
+
+test("#report-status is a visually hidden status inside main, before #report", () => {
+  assert.match(html, /<p id="report-status" class="visually-hidden" role="status"><\/p>/);
+  const at = html.indexOf('id="report-status"');
+  assert.ok(html.indexOf("<main") < at);
+  assert.ok(at < html.indexOf('id="report"'));
+  assert.ok(html.indexOf('id="report"') < html.indexOf("</main>"));
 });

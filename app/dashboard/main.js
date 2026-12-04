@@ -13,6 +13,7 @@ import { mountNav } from "./nav.js";
 import { mountMetricRow } from "./metric-row.js";
 import { mountChart } from "./plot.js";
 import { mountLive } from "./live.js";
+import { reportStatus } from "./status.js";
 import { initMap } from "./map.js";
 import { init as initTabs } from "../ui/tabs.js";
 import { carryCanister } from "../ui/shell.js";
@@ -26,6 +27,7 @@ const caption = $("chart-caption");
 const report = $("report");
 const authButton = $("auth-button");
 const message = $("message");
+const statusLine = $("report-status");
 let signedIn = false;
 let current = null; // the last state given to render
 let series = [];
@@ -103,6 +105,21 @@ const STABLE = ["site", "range", "metric", "stats", "previous", "html", "signedI
 const sameSites = (a, b) =>
   a === b || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((s, i) => s === b[i] || JSON.stringify(s) === JSON.stringify(b[i])));
 
+function updateStatus(state) {
+  let info = { kind: "other" };
+  if (state.stats) info = { kind: "report", site: state.site, rangeId: state.range };
+  else if (report.querySelector('[aria-busy="true"]') && !report.querySelector("[data-site-card]")) info = { kind: "loading" };
+  else if (report.querySelector("[data-site-grid]")) {
+    info = {
+      kind: "sites",
+      count: report.querySelectorAll("[data-site-card]").length,
+      query: report.querySelector("[data-site-search]")?.value ?? "",
+    };
+  }
+  const text = reportStatus(info);
+  if (statusLine.textContent !== text) statusLine.textContent = text;
+}
+
 function render(state) {
   const prev = current;
   const liveOnly = !!prev && state.stats && STABLE.every((k) => prev[k] === state[k]) && sameSites(prev.sites, state.sites);
@@ -152,6 +169,7 @@ function render(state) {
     const grid = report.querySelector("[data-site-grid]");
     if (grid) grid.outerHTML = state.grid;
   }
+  updateStatus(state);
   signedIn = state.signedIn;
   authButton.textContent = signedIn ? "Sign out" : "Sign in";
   authButton.disabled = state.busy;
