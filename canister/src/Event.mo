@@ -122,7 +122,14 @@ module {
     };
 
     let n = get("n");
-    let name = if (n == "" or n == Types.pageview) Types.pageview else cut(n, 64);
+    let v = get("v");
+    let name = if (n == "" or n == Types.pageview) {
+      Types.pageview;
+    } else if (v == "") {
+      cut(n, 64);
+    } else {
+      cut(n, 64) # ":" # cut(v, 64);
+    };
 
     let rawPath = switch (Text.split(get("p"), #predicate(func(c : Char) : Bool { c == '?' or c == '#' })).next()) {
       case (?p) p;
