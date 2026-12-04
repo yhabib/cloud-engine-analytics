@@ -1,4 +1,5 @@
 import { escape } from "./chart.js";
+import { isCanisterId } from "./canister-id.js";
 
 export const RETENTION_DAYS = 396;
 export const POLL_MS = 5000;
@@ -49,14 +50,27 @@ export function renderCreateSite({ error = "", busy = false, id = "", origins = 
 </div>`;
 }
 
-export function installSnippet({ site, canisterId, trackerUrl }) {
-  return `<script defer src="${trackerUrl}" data-site-id="${site}" data-canister-url="https://${canisterId}.icp.net"></script>`;
+// The analytics canister's URL for the tracker's beacons. When the dashboard is
+// served from a canister subdomain, the analytics canister lives on the same
+// gateway; anywhere else (custom domains, bare localhost) use icp.net.
+export function canisterUrl(location, canisterId) {
+  const fallback = `https://${canisterId}.icp.net`;
+  const protocol = location && location.protocol;
+  const host = location && location.host;
+  if (typeof protocol !== "string" || typeof host !== "string") return fallback;
+  const dot = host.indexOf(".");
+  if (dot < 0 || !isCanisterId(host.slice(0, dot))) return fallback;
+  return `${protocol}//${canisterId}${host.slice(dot)}`;
 }
 
-export function renderWaiting({ site, canisterId, trackerUrl }) {
+export function installSnippet({ site, canisterId, trackerUrl, location }) {
+  return `<script defer src="${trackerUrl}" data-site-id="${site}" data-canister-url="${canisterUrl(location, canisterId)}"></script>`;
+}
+
+export function renderWaiting({ site, canisterId, trackerUrl, location }) {
   return `<div class="dashboard__state onboarding" data-waiting>
 <p>Site <strong>${escape(site)}</strong> has no data yet.</p>
-<pre class="snippet"><code data-snippet>${escape(installSnippet({ site, canisterId, trackerUrl }))}</code></pre>
+<pre class="snippet"><code data-snippet>${escape(installSnippet({ site, canisterId, trackerUrl, location }))}</code></pre>
 <p>Add this snippet to every page of the app.</p>
 <p role="status">Waiting for the first visit…</p>
 </div>`;

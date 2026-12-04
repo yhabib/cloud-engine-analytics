@@ -42,6 +42,7 @@ export function createController({
   todayDay,
   render,
   trackerUrl = "/tracker.js",
+  location = null,
   setTimer = globalThis.setTimeout,
   clearTimer = globalThis.clearTimeout,
   isVisible = () => true,
@@ -270,7 +271,7 @@ export function createController({
         if (id !== seq) return;
         if (!hasData(wide)) {
           emit({
-            html: renderWaiting({ site, canisterId, trackerUrl }),
+            html: renderWaiting({ site, canisterId, trackerUrl, location }),
             busy: false,
           });
           schedule();

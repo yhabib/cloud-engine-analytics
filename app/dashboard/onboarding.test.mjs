@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  ownerCommand, renderNotOwner, renderCreateSite, installSnippet,
+  ownerCommand, renderNotOwner, renderCreateSite, installSnippet, canisterUrl,
   renderWaiting, renderNotice, hasData, RETENTION_DAYS, POLL_MS,
 } from "./onboarding.js";
 import { escape } from "./chart.js";
@@ -108,4 +108,36 @@ test("renderNotice renders a link action and a button action, escaped, neutral",
   for (const html of [link, btn]) {
     assert.doesNotMatch(html, /role="alert"|dashboard__state--error|data-action="retry"/);
   }
+});
+
+const AN = "ryjl3-tyaaa-aaaaa-aaaba-cai";
+const DASH = "rrkah-fqaaa-aaaaa-aaaaq-cai";
+const canisterAttr = (s) => s.match(/data-canister-url="([^"]*)"/)[1];
+
+test("custom domains keep the icp.net canister url and the dashboard tracker src", () => {
+  for (const host of ["example.com", "stats.example.com"]) {
+    const location = { protocol: "https:", host };
+    const s = installSnippet({ site: "a", canisterId: AN, trackerUrl: `https://${host}/tracker.js`, location });
+    assert.ok(s.includes(`src="https://${host}/tracker.js"`));
+    assert.equal(canisterAttr(s), `https://${AN}.icp.net`);
+    assert.ok(!canisterAttr(s).includes("example.com"));
+  }
+});
+
+test("canisterUrl follows a canister-subdomain gateway", () => {
+  assert.equal(canisterUrl({ protocol: "http:", host: `${DASH}.localhost:8000` }, AN), `http://${AN}.localhost:8000`);
+  assert.equal(canisterUrl({ protocol: "https:", host: `${DASH}.icp0.io` }, AN), `https://${AN}.icp0.io`);
+  const args = { site: "a", canisterId: AN, trackerUrl: "/tracker.js" };
+  assert.equal(
+    installSnippet({ ...args, location: { protocol: "https:", host: `${DASH}.icp.net` } }),
+    installSnippet(args),
+  );
+});
+
+test("canisterUrl falls back to icp.net without a usable location", () => {
+  const want = `https://${AN}.icp.net`;
+  assert.equal(canisterUrl(undefined, AN), want);
+  assert.equal(canisterUrl(null, AN), want);
+  assert.equal(canisterUrl({ protocol: "http:", host: "localhost:8000" }, AN), want);
+  assert.equal(installSnippet({ site: "a", canisterId: AN, trackerUrl: "/t.js" }).includes(`data-canister-url="${want}"`), true);
 });
