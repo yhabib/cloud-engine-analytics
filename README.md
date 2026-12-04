@@ -215,7 +215,13 @@ Add the script to every page of the app:
 - `data-site-id` is the site ID added with `add_site`.
 - `data-canister-url` is the canister URL. The script posts to that URL plus `/e?site=<site-id>`.
 
-The script sends one beacon on page load and one more on each route change to a new path (`pushState`, `replaceState` and back/forward). A hash change or a change that keeps the path sends nothing. It does nothing on localhost.
+The script sends one beacon on page load and one more on each route change to a new path (`pushState`, `replaceState` and back/forward). A change that keeps the path sends nothing. It does nothing on localhost.
+
+A hash change to a route hash (`#/...`) sends a page view whose path is the pathname joined with the route, without the `#` and without any query or second `#` in the fragment: `/#/about` is recorded as `/about`, and `/app/#/about?token=x` as `/app/about`. A plain anchor like `#section` sends nothing. Custom events use the same path. To turn this off, add `data-hash-routes="false"` to the script tag: the script then ignores the hash and records only the pathname. Known limit: a hash route `/#/about` and a real page `/about` on the same site are recorded as the same path.
+
+### With the package
+
+`init({ siteId, canisterUrl })` starts the same tracker. Pass `hashRoutes: false` to turn off hash route page views, like `data-hash-routes="false"`.
 
 The body of a beacon is URL-encoded text sent as `text/plain`, with the keys `n` (event name, empty for a page view), `p` (path), `r` (referrer origin), `u` (UTM source), `l` (language) and `z` (time zone), plus `v` (event value) as the last key, only when it is not empty. It uses no cookie, no `localStorage` and no `sessionStorage`.
 
