@@ -54,7 +54,7 @@ jobs:
           echo "url=https://$LANDING_CANISTER_ID.icp.net" >> "$GITHUB_OUTPUT"
           echo "app_url=https://$APP_CANISTER_ID.icp.net" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
 
