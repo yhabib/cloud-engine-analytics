@@ -515,6 +515,7 @@ test("selectMetric writes the address, renders once and does not reload", async 
   assert.equal(t.renders.length, renders + 1);
   assert.equal(t.last().metric, "sessions");
   assert.ok(t.last().stats);
+  assert.ok(t.last().previous);
   assert.equal(t.calls.filter((x) => x[0] === "stats").length, statsCalls);
   assert.equal(t.urls.at(-1), `/sites/a?canister=${CANISTER}&range=7d&metric=sessions`);
 });
@@ -555,27 +556,38 @@ test("stats is set with the report and null for every other page", async () => {
   await t.c.start();
   assert.equal(t.last().stats.site, "a");
   assert.equal(t.renders.find((r) => r.html.includes("aria-busy")).stats, null);
+  assert.equal(t.renders.find((r) => r.html.includes("aria-busy")).previous, null);
 
   const err = setup({ stats: async () => { throw new Error("boom"); } });
   await err.c.start();
   assert.equal(err.last().stats, null);
+  assert.equal(err.last().previous, null);
 
   const notice = setup({ search: "", canisterId: null });
   await notice.c.start();
   assert.equal(notice.last().stats, null);
+  assert.equal(notice.last().previous, null);
 
   const owner = setup({ signedIn: true, listSites: async () => { throw new Error("not an owner"); } });
   await owner.c.start();
   assert.equal(owner.last().stats, null);
+  assert.equal(owner.last().previous, null);
 
   const create = setup({ signedIn: true, sites: [], path: "/sites" });
   await create.c.start();
   assert.equal(create.last().stats, null);
+  assert.equal(create.last().previous, null);
+
+  const sitesPage = setup({ signedIn: true, path: "/sites" });
+  await sitesPage.c.start();
+  assert.equal(sitesPage.last().stats, null);
+  assert.equal(sitesPage.last().previous, null);
 
   const wait = withTimers({ results: () => EMPTY });
   await wait.c.start();
   assert.match(wait.last().html, /data-waiting/);
   assert.equal(wait.last().stats, null);
+  assert.equal(wait.last().previous, null);
 });
 
 const withDays = (site, from, to) => ({ site, from, to, total: { views: 1, sessions: 1, visitors: 1 }, days: [] });
@@ -764,14 +776,22 @@ test("a failing previous request still shows the report with previous null", asy
 });
 
 test("previous is null while loading and on errors, and cleared by a new load", async () => {
-  const t = setup({ search: `${base}&range=7d` });
+  let fail = false;
+  const t = setup({
+    search: `${base}&range=7d`,
+    stats: async (site, from, to) => {
+      if (fail) throw new Error("boom");
+      return withDays(site, from, to);
+    },
+  });
   await t.c.start();
   assert.ok(t.last().previous);
   const n = t.renders.length;
   await t.c.selectRange("30d");
   assert.equal(t.renders[n].previous, null);
   assert.ok(t.last().previous);
-  const e = setup({ stats: async () => { throw new Error("boom"); } });
-  await e.c.start();
-  assert.equal(e.last().previous, null);
+  fail = true;
+  await t.c.selectRange("7d");
+  assert.match(t.last().html, /boom/);
+  assert.equal(t.last().previous, null);
 });

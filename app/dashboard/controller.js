@@ -226,8 +226,8 @@ export function createController({
     const { site, range } = state;
     emit({ html: renderLoading() });
     try {
-      const { from, to } = rangeDays(range, todayDay());
       const today = todayDay();
+      const { from, to } = rangeDays(range, today);
       const span = to - from + 1;
       const [stats, extra, previous] = await Promise.all([
         client.stats(site, from, to),
