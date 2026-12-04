@@ -223,14 +223,14 @@ export function createController({
   async function showSites(id, ids, link, canister) {
     sitesView = null;
     const owner = state.signedIn;
-    const head = renderSitesHeader({ query, sort, owner, canister });
+    const head = renderSitesHeader({ query, sort, owner, canister, single: ids.length === 1 });
     emit({ html: wrap(head + renderSitesLoading({ ids })), busy: false });
     try {
       const { fromHour, toHour } = overviewRange(now());
       const entries = await client.overview(fromHour, toHour);
       if (id !== seq) return;
       sitesView = { summary: summarize(entries, toHour), link };
-      emit({ html: wrap(renderSitesHeader({ query, sort, owner, canister }) + gridHtml()), busy: false });
+      emit({ html: wrap(renderSitesHeader({ query, sort, owner, canister, single: ids.length === 1 }) + gridHtml()), busy: false });
     } catch (error) {
       if (id !== seq) return;
       emit({ html: renderError(errorMessage(error)), busy: false });
