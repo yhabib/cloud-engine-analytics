@@ -105,6 +105,10 @@ persistent actor Analytics {
     Health.status();
   };
 
+  public shared query ({ caller }) func resources() : async Types.Resources {
+    Runtime.trap("not implemented");
+  };
+
   public query func http_request(req : Http.HttpRequest) : async Http.HttpResponse {
     if (Http.isEventPost(req.method, req.url)) Http.upgrade() else Http.notFound();
   };

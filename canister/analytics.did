@@ -36,6 +36,12 @@ type Row =
    views: nat;
    visitors: nat;
  };
+type Resources = 
+ record {
+   cycles: nat;
+   memoryBytes: nat;
+   stableMemoryBytes: nat;
+ };
 type Realtime = 
  record {
    live: nat;
@@ -126,6 +132,7 @@ service : {
   realtime: (site: text) -> (Realtime) query;
   remove_owner: (p: principal) -> ();
   remove_site: (id: text) -> ();
+  resources: () -> (Resources) query;
   set_owners: (list: vec principal) -> ();
   set_site_public: (id: text, isPublic: bool) -> ();
   stats: (_site: text, _from: nat, _to: nat) -> (Stats) query;
