@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { hasRawColor, readStyle as readAppStyle, usedVars } from "../app/css-helpers.mjs";
+import { cssRules, hasRawColor, readStyle as readAppStyle, usedVars } from "../app/css-helpers.mjs";
 
 const stylesDir = join(dirname(fileURLToPath(import.meta.url)), "styles");
 
@@ -14,4 +14,4 @@ export function tokenNames() {
   return new Set(readStyle("tokens").match(/--[\w-]+(?=\s*:)/g) ?? []);
 }
 
-export { hasRawColor, usedVars };
+export { cssRules, hasRawColor, usedVars };

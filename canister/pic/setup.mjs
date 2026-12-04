@@ -1,6 +1,6 @@
 // Shared helpers of the PocketIC tests of the analytics canister.
 import { execFile } from 'node:child_process';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, renameSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -70,6 +70,11 @@ export const idlFactory = ({ IDL }) => {
     visitors: IDL.Nat,
   });
   const Realtime = IDL.Record({ live: IDL.Nat, minutes: IDL.Vec(MinuteRow) });
+  const Resources = IDL.Record({
+    cycles: IDL.Nat,
+    memoryBytes: IDL.Nat,
+    stableMemoryBytes: IDL.Nat,
+  });
   const HeaderField = IDL.Tuple(IDL.Text, IDL.Text);
   const HttpRequest = IDL.Record({
     body: IDL.Vec(IDL.Nat8),
@@ -106,6 +111,7 @@ export const idlFactory = ({ IDL }) => {
     realtime: IDL.Func([IDL.Text], [Realtime], ['query']),
     remove_owner: IDL.Func([IDL.Principal], [], []),
     remove_site: IDL.Func([IDL.Text], [], []),
+    resources: IDL.Func([], [Resources], ['query']),
     set_owners: IDL.Func([IDL.Vec(IDL.Principal)], [], []),
     set_site_public: IDL.Func([IDL.Text, IDL.Bool], [], []),
     stats: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat], [Stats], ['query']),
@@ -137,6 +143,8 @@ export async function buildWasm(canisterDir, outFile) {
   const moc = mocOut.trim().split('\n').pop().trim();
   const { stdout: sources } = await run('mops', ['sources'], opts);
   mkdirSync(dirname(resolve(outFile)), { recursive: true });
+  // compile to a private file and rename it, so test files running in parallel never read a half-written wasm
+  const tmpFile = resolve(outFile).replace(/\.wasm$/, `.${process.pid}.wasm`);
   await run(
     moc,
     [
@@ -144,7 +152,7 @@ export async function buildWasm(canisterDir, outFile) {
       '--idl',
       '--stable-types',
       '-o',
-      resolve(outFile),
+      tmpFile,
       'src/main.mo',
       ...sources.trim().split(/\s+/).filter(Boolean),
       '--public-metadata',
@@ -154,6 +162,7 @@ export async function buildWasm(canisterDir, outFile) {
     ],
     opts,
   );
+  renameSync(tmpFile, resolve(outFile));
   return outFile;
 }
 

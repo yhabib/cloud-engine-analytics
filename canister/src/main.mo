@@ -105,6 +105,10 @@ persistent actor Analytics {
     Health.status();
   };
 
+  public shared query ({ caller }) func resources() : async Types.Resources {
+    Runtime.trap("not implemented");
+  };
+
   public query func http_request(req : Http.HttpRequest) : async Http.HttpResponse {
     if (Http.isEventPost(req.method, req.url)) Http.upgrade() else Http.notFound();
   };
@@ -113,9 +117,8 @@ persistent actor Analytics {
     if (Http.isEventPost(req.method, req.url)) {
       let ?site = Beacon.siteFor(sites, req.url, req.headers) else return Http.forbidden();
       switch (Http.header(req.headers, "x-real-ip")) {
-        case (?ip) if (ip == "") return Http.badRequest();
-        case null return Http.badRequest();
-        case _ {};
+        case (null or ?"") return Http.badRequest();
+        case (?_) {};
       };
       let today = Visitor.dayOf(Time.now());
       let saltBytes = switch (salt) {

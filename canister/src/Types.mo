@@ -43,4 +43,5 @@ module {
     exitPages : [PageRow];
   };
   public type SiteInfo = { id : Text; origins : [Text]; isPublic : Bool };
+  public type Resources = { cycles : Nat; stableMemoryBytes : Nat; memoryBytes : Nat };
 }
