@@ -130,7 +130,7 @@ track("signup");</code></pre>
 <ul>
 <li>IP addresses.</li>
 <li>Single hits or a log of requests.</li>
-<li>Visitor hashes of past days. The visitor hash is SHA-256 of the IP, User-Agent, site ID and a salt that changes each UTC day, and only the current day's salt is kept.</li>
+<li>Visitor hashes of past days. The visitor hash is SHA-256 of the IP, User-Agent, site ID and a salt that changes each UTC day, and only the current day's salt is kept. A timer at 00:00 UTC drops the salt, the visitor hashes and the session state of the day before, even when no beacon arrives, and it runs again after each upgrade.</li>
 <li>The tracker uses no cookies, localStorage or sessionStorage.</li>
 </ul>
 <p>The country is approximate for now and comes from the browser time zone.</p>
