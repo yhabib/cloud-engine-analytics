@@ -45,7 +45,14 @@ describe("init", () => {
     expect(sent).toHaveLength(1);
     expect(win.history.pushState).toBe(patched);
     expect(patched).not.toBe(push);
-    expect(win.addEventListener).toHaveBeenCalledTimes(1);
+    expect(win.addEventListener).toHaveBeenCalledTimes(2);
+  });
+
+  it("registers no hashchange listener with hashRoutes false", async () => {
+    const { win } = setup();
+    (await load())({ ...opts, hashRoutes: false });
+    const types = win.addEventListener.mock.calls.map((c: any[]) => c[0]);
+    expect(types).toEqual(["popstate"]);
   });
 
   it("sends nothing for an empty siteId or canisterUrl", async () => {

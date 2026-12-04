@@ -1,8 +1,9 @@
 export type PageView = { path: string; referrer: string };
 
 export function collectPageView(
-  loc: { pathname: string },
+  loc: { pathname: string; hash?: string },
   doc: { referrer: string },
+  hashRoutes = false,
 ): PageView {
   let referrer = "";
   if (doc.referrer) {
@@ -13,5 +14,10 @@ export function collectPageView(
       // Invalid referrers are sent as empty.
     }
   }
-  return { path: loc.pathname || "/", referrer };
+  const p = loc.pathname || "/";
+  const h = loc.hash || "";
+  return {
+    path: hashRoutes && h.startsWith("#/") ? p.replace(/\/$/, "") + h.slice(1).split(/[?#]/)[0] : p,
+    referrer,
+  };
 }
