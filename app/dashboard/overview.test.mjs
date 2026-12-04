@@ -49,17 +49,31 @@ test("summarize empty site and all", () => {
   assert.equal(all.visitors.previous, 1);
   assert.equal(all.sessions.value, 2);
   assert.equal(all.views.value, 6);
-  assert.equal(all.viewsPerVisit.value, 3);
-  assert.equal(all.viewsPerVisit.previous, 1);
-  assert.equal(all.viewsPerVisit.change, 200);
+  assert.equal(all.viewsPerSession.value, 3);
+  assert.equal(all.viewsPerSession.previous, 1);
+  assert.equal(all.viewsPerSession.change, 200);
   assert.equal(all.series[23], 3);
   const none = summarize([{ site: "a", hours: [] }], T).all;
-  assert.equal(none.viewsPerVisit.value, 0);
-  assert.equal(none.viewsPerVisit.change, 0);
+  assert.equal(none.viewsPerSession.value, 0);
+  assert.equal(none.viewsPerSession.change, 0);
+});
+
+test("summarize marks sites and metrics with no previous data as new", () => {
+  const { sites, all } = summarize([
+    { site: "a", hours: [row(T, 2, 1, 5)] },
+    { site: "b", hours: [] },
+  ], T);
+  assert.equal(sites[0].change, null);
+  assert.equal(sites[1].change, 0);
+  assert.equal(all.visitors.change, null);
+  assert.equal(all.sessions.change, null);
+  assert.equal(all.views.change, null);
+  assert.equal(all.viewsPerSession.change, null);
 });
 
 test("change", () => {
-  assert.equal(changePercent(0, 5), 100);
+  assert.equal(changePercent(0, 5), null);
+  assert.equal(changeDirection(null), "new");
   assert.equal(changeDirection(100), "up");
   assert.equal(changePercent(5, 0), -100);
   assert.equal(changeDirection(-100), "down");

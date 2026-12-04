@@ -12,7 +12,7 @@ export function overviewRange(nowMs) {
 }
 
 export function changePercent(previous, current) {
-  if (previous === 0) return current === 0 ? 0 : 100;
+  if (previous === 0) return current === 0 ? 0 : null;
   return Math.round(((current - previous) / previous) * 100);
 }
 
@@ -21,6 +21,7 @@ export function formatChange(p) {
 }
 
 export function changeDirection(p) {
+  if (p === null) return "new";
   return p > 0 ? "up" : p < 0 ? "down" : "flat";
 }
 
@@ -94,7 +95,7 @@ export function summarize(entries, toHour) {
       visitors: metric(all.last.visitors, all.prev.visitors),
       sessions: metric(all.last.sessions, all.prev.sessions),
       views: metric(all.last.views, all.prev.views),
-      viewsPerVisit: metric(ratio(all.last), ratio(all.prev)),
+      viewsPerSession: metric(ratio(all.last), ratio(all.prev)),
     },
   };
 }

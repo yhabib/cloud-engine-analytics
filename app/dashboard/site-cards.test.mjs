@@ -11,7 +11,7 @@ const ALL = {
   visitors: { value: 1234, previous: 1, change: 25 },
   sessions: { value: 2500, previous: 1, change: -10 },
   views: { value: 7, previous: 7, change: 0 },
-  viewsPerVisit: metric(1.8),
+  viewsPerSession: metric(1.8),
 };
 const site = (id, visitors = 5, change = 0) => ({ site: id, series: new Array(24).fill(0), visitors, previousVisitors: 0, change });
 
@@ -46,8 +46,10 @@ test("owners get Add site, others Sign in", () => {
 test("All sites card is first when given, absent for null", () => {
   const html = renderSiteGrid({ sites: [site("a")], all: ALL, query: "" });
   assert.ok(html.indexOf("data-all-sites") < html.indexOf("data-site-card"));
-  for (const t of ["All sites", "Unique visitors", "Total visits", "Total page views", "Views per visit", "1.2k", "2.5k", ">7<", "1.8"])
+  for (const t of ["All sites", "Visitors", "Sessions", "Page views", "Views per session", "1.2k", "2.5k", ">7<", "1.8"])
     assert.ok(html.includes(t), t);
+  for (const old of ["Unique", "visits", "Total ", "per visit"])
+    assert.ok(!html.includes(old), `unexpected ${old}`);
   assert.ok(!renderSiteGrid({ sites: [site("a")], all: null, query: "" }).includes("data-all-sites"));
 });
 
@@ -96,4 +98,16 @@ test("sites.css breakpoints and no raw colours; tokens declared in both blocks",
   const dark = tokens.indexOf(':root[data-theme="dark"]');
   for (const part of [tokens.slice(0, dark), tokens.slice(dark)])
     for (const n of ["--dash-up", "--dash-down"]) assert.ok(part.includes(`${n}:`), n);
+});
+
+test("a null change renders as new, not a percentage", () => {
+  const html = renderSiteGrid({ sites: [site("a", 5, null)], all: null, query: "" });
+  assert.ok(html.includes('data-change="new"'));
+  assert.ok(html.includes(">new<"));
+  assert.ok(html.includes("new, no data in the 24 hours before"));
+  assert.ok(!html.includes("100%"));
+  assert.ok(!html.includes("up "));
+  const n = { value: 3, previous: 0, change: null };
+  const all = renderSiteGrid({ sites: [], all: { series: new Array(24).fill(0), visitors: n, sessions: n, views: n, viewsPerSession: n }, query: "" });
+  assert.equal(all.split('data-change="new"').length - 1, 4);
 });
