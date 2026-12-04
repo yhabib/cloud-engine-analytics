@@ -19,7 +19,7 @@ const DIMENSIONS = [
   { rows: (s) => s.paths, label: (r) => r.key },
   { rows: (s) => s.utmSources, skip: (r) => r.key === "(none)", label: (r) => r.key },
   { rows: (s) => countries(s.timeZones), label: (r) => r.name },
-  { rows: (s) => s.devices, label: (r) => DEVICES[r.key] ?? r.key },
+  { rows: (s) => s.devices, label: (r) => (Object.hasOwn(DEVICES, r.key) ? DEVICES[r.key] : r.key) },
   { rows: (s) => s.browsers, label: (r) => r.key },
   { rows: (s) => s.oses, label: (r) => r.key },
 ];

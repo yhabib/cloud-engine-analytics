@@ -26,7 +26,8 @@ test("down case uses the minus sign", () => {
 });
 
 test("about the same", () => {
-  assert.equal(run(mk(1000), mk(1003)), "Visitors are about the same as in the previous period.");
+  const previous = mk(1003, { paths: [row("/a", 3)] });
+  assert.equal(run(mk(1000), previous), "Visitors are about the same as in the previous period.");
 });
 
 test("empty cases", () => {
@@ -62,6 +63,7 @@ test("labels: Direct, no-campaign skipped, devices, country", () => {
   assert.match(out, /Direct \(\+80 visitors\) and France\./);
   assert.doesNotMatch(out, /none/);
   assert.match(text(run(mk(200, { devices: [row("mobile", 60)] }), mk(100))), /Mobile \(\+60 visitors\)/);
+  assert.match(text(run(mk(200, { devices: [row("constructor", 60)] }), mk(100))), /from constructor \(\+60 visitors\)/);
 });
 
 test("rows only in one period", () => {
@@ -74,6 +76,11 @@ test("rows only in one period", () => {
 test("tie order: dimension order, then list order", () => {
   const stats = mk(200, { paths: [row("/p", 10)], browsers: [row("Firefox", 10)], referrers: [row("a.com", 10), row("b.com", 10)] });
   assert.match(text(run(stats, mk(100))), /from a\.com \(\+10 visitors\) and \/p\./);
+
+  const previous = mk(200, { paths: [row("/gone-first", 10), row("/gone-second", 10), row("/still-here", 20)] });
+  const current = mk(100, { paths: [row("/still-here", 10)] });
+  assert.match(text(run(current, previous)), /from \/still-here \(−10 visitors\)/);
+  assert.match(text(run(mk(100, { paths: [row("/still-here", 20)] }), previous)), /from \/gone-first \(−10 visitors\)/);
 });
 
 test("escaping", () => {
