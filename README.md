@@ -21,11 +21,11 @@ The country is approximate for now. The gateway computes it but does not forward
 
 ## Install on your engine
 
-The app is two canisters: the backend (`analytics`) and the dashboard (`app`). The engine console shows them as one app, "Analytics". You need git, Node.js and the icp CLI.
+The app is two canisters: the backend (`analytics`) and the dashboard (`app`). The engine console shows them as one app, "Analytics". You need git, Node.js (with npm), the icp CLI, mops and ic-wasm. Install the last three with `npm install --global @icp-sdk/icp-cli @icp-sdk/ic-wasm ic-mops`. The install script checks that all of them are on your PATH.
 
 ### Install the app on your engine
 
-`icp deploy` in the repo root installs the app as two canisters: the backend (`analytics`, from `canister/`) and the dashboard (`app`, from `app/`). Only an engine admin can create canisters. The subnet ID is on the Settings page of the engine.
+The app is installed as two canisters: the backend (`analytics`, from `canister/`) and the dashboard (`app`, from `app/`). Only an engine admin can create canisters. The subnet ID is on the Settings page of the engine.
 
 ```sh
 git clone https://github.com/yhabib/cloud-engine-analytics
@@ -33,14 +33,26 @@ cd cloud-engine-analytics
 git checkout "$(git tag --list 'v*' --sort=-v:refname | head -n 1)"
 icp identity link web <name> --app <engine-console-host>
 icp identity default <name>
-icp deploy -e ic --subnet <subnet-id>
+bash scripts/install.sh <subnet-id>
 ```
+
+The script checks the tools, deploys both canisters (analytics and app) to that subnet, then prints the dashboard URL and the next step. The end of its output looks like this:
+
+```text
+Installed Cloud Engine Analytics.
+Dashboard: https://<app-id>.icp.net
+Backend: https://<analytics-id>.icp.net
+Next step: open the dashboard, sign in with Internet Identity, and run this once with the principal it shows:
+  icp canister call -e ic analytics add_owner '(principal "<your-principal>")'
+```
+
+If the app is already installed, the script stops and points to the upgrade command (`icp deploy -e ic`).
 
 The checkout line picks the newest release tag, so you deploy a tested release and not the head of main.
 
 ### Add your site
 
-Open the dashboard with the "Open" button of the app in the engine console. Sign in with Internet Identity.
+Open the dashboard URL the script printed (the "Open" button of the app in the engine console works too). Sign in with Internet Identity.
 
 A new install has no owners. The dashboard says you are not an owner and shows your principal. Run this command once from the repo folder, with the identity that deployed (a controller):
 
@@ -215,7 +227,13 @@ Add the script to every page of the app:
 - `data-site-id` is the site ID added with `add_site`.
 - `data-canister-url` is the canister URL. The script posts to that URL plus `/e?site=<site-id>`.
 
-The script sends one beacon on page load and one more on each route change to a new path (`pushState`, `replaceState` and back/forward). A hash change or a change that keeps the path sends nothing. It does nothing on localhost.
+The script sends one beacon on page load and one more on each route change to a new path (`pushState`, `replaceState` and back/forward). A change that keeps the path sends nothing. It does nothing on localhost.
+
+A hash change to a route hash (`#/...`) sends a page view whose path is the pathname joined with the route, without the `#` and without any query or second `#` in the fragment: `/#/about` is recorded as `/about`, and `/app/#/about?token=x` as `/app/about`. A plain anchor like `#section` sends nothing. Custom events use the same path. To turn this off, add `data-hash-routes="false"` to the script tag: the script then ignores the hash and records only the pathname. Known limit: a hash route `/#/about` and a real page `/about` on the same site are recorded as the same path.
+
+### With the package
+
+`init({ siteId, canisterUrl })` starts the same tracker. Pass `hashRoutes: false` to turn off hash route page views, like `data-hash-routes="false"`.
 
 The body of a beacon is URL-encoded text sent as `text/plain`, with the keys `n` (event name, empty for a page view), `p` (path), `r` (referrer origin), `u` (UTM source), `l` (language) and `z` (time zone), plus `v` (event value) as the last key, only when it is not empty. It uses no cookie, no `localStorage` and no `sessionStorage`.
 
@@ -291,7 +309,7 @@ icp canister call analytics add_owner '(principal "<principal shown by the app>"
 - `app/`: the static site with the dashboard (`/sites`), the settings (`/settings`) and the tracker (`/tracker.js`).
 - `landing/`: the product site, only `/` and `/docs`. Its old `/dashboard.html` and `/settings.html` redirect to the app.
 - `tracker/`: the tracking script (under 1.5 kB, gzipped).
-- `scripts/`: `ci.sh` runs every `scripts/ci/*.sh`, the checks for all parts, on each pull request. `deploy.sh` is our production deploy of all three canisters.
+- `scripts/`: `ci.sh` runs every `scripts/ci/*.sh`, the checks for all parts, on each pull request. `scripts/ci/shell.sh` runs `shellcheck -x` on every `scripts/**/*.sh`, so each new shell script must pass it. `deploy.sh` is our production deploy of all three canisters. `install.sh` is the one-command install of the app on an engine, and `install-test.sh` its tests.
 - `scripts/release.sh`: builds the WASMs, the checksums and the notes of a release.
 - `CHANGELOG.md`: what changed in each release.
 
@@ -326,7 +344,7 @@ set_site_public("landing", true)
 
 ## Where it goes
 
-`icp deploy` in the repo root installs the app as two canisters, `analytics` (from `canister/`) and `app` (from `app/`). The engine console groups them as one project, "Analytics", with the canisters "Backend" (analytics) and "Dashboard" (app). The app is the main canister and its icon is `/icon.svg`. There is no `__META_BASE_URL`, so the console opens the app's gateway URL.
+`icp deploy` in the repo root installs the app (`scripts/install.sh` runs it for a first install) as two canisters, `analytics` (from `canister/`) and `app` (from `app/`). The engine console groups them as one project, "Analytics", with the canisters "Backend" (analytics) and "Dashboard" (app). The app is the main canister and its icon is `/icon.svg`. There is no `__META_BASE_URL`, so the console opens the app's gateway URL.
 
 The landing page is its own project, "Analytics Landing Page", and deploys from `landing/` (`cd landing && icp deploy`).
 
@@ -383,6 +401,10 @@ To make a release, a maintainer:
 2. Sets the version in `tracker/package.json` and `tracker/package-lock.json`.
 3. Merges the change to main.
 4. Tags that commit with `vX.Y.Z` and pushes the tag.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) to set up, check and propose a change. Coding agents read [AGENTS.md](AGENTS.md).
 
 ## License
 

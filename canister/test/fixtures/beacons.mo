@@ -3,7 +3,7 @@
 // and canister/test/contract.test.mo checks that the canister accepts and parses each one;
 // change both sides together.
 module {
-  public type Example = { title : Text; origin : Text; pathname : Text; search : Text; referrerUrl : Text; browserLanguage : Text; browserTimeZone : Text; event : Text; url : Text; body : Text; name : Text; path : Text; referrer : Text; utmSource : Text; language : Text; timeZone : Text };
+  public type Example = { title : Text; origin : Text; pathname : Text; search : Text; referrerUrl : Text; browserLanguage : Text; browserTimeZone : Text; event : Text; value : Text; url : Text; body : Text; name : Text; path : Text; referrer : Text; utmSource : Text; language : Text; timeZone : Text };
 
   public let examples : [Example] = [
     {
@@ -15,6 +15,7 @@ module {
       browserLanguage = "en-US";
       browserTimeZone = "Europe/Zurich";
       event = "";
+      value = "";
       url = "/e?site=shop";
       body = "n=&p=%2Fdocs&r=https%3A%2F%2Fnews.ycombinator.com&u=Newsletter&l=en-US&z=Europe%2FZurich";
       name = "pageview";
@@ -33,6 +34,7 @@ module {
       browserLanguage = "de-CH";
       browserTimeZone = "America/New_York";
       event = "";
+      value = "";
       url = "/e?site=shop";
       body = "n=&p=%2F&r=&u=&l=de-CH&z=America%2FNew_York";
       name = "pageview";
@@ -51,6 +53,7 @@ module {
       browserLanguage = "de-CH";
       browserTimeZone = "America/New_York";
       event = "";
+      value = "";
       url = "/e?site=shop";
       body = "n=&p=%2F&r=&u=&l=de-CH&z=America%2FNew_York";
       name = "pageview";
@@ -69,6 +72,7 @@ module {
       browserLanguage = "fr";
       browserTimeZone = "Asia/Tokyo";
       event = "signup";
+      value = "";
       url = "/e?site=shop";
       body = "n=signup&p=%2Fpricing&r=https%3A%2F%2Fwww.example.com&u=&l=fr&z=Asia%2FTokyo";
       name = "signup";
@@ -87,6 +91,7 @@ module {
       browserLanguage = "pt-BR";
       browserTimeZone = "America/Sao_Paulo";
       event = "add to cart";
+      value = "";
       url = "/e?site=shop";
       body = "n=add+to+cart&p=%2Fcaf%25C3%25A9%2Fmenu&r=https%3A%2F%2Fblog.example.org%3A8080&u=spring+sale&l=pt-BR&z=America%2FSao_Paulo";
       name = "add to cart";
@@ -105,9 +110,67 @@ module {
       browserLanguage = "";
       browserTimeZone = "UTC";
       event = "a=b&c";
+      value = "";
       url = "/e?site=shop";
       body = "n=a%3Db%26c&p=%2Fx&r=&u=&l=&z=UTC";
       name = "a=b&c";
+      path = "/x";
+      referrer = "(none)";
+      utmSource = "(none)";
+      language = "(none)";
+      timeZone = "UTC";
+    },
+    {
+      title = "event with a value";
+      origin = "https://example.com";
+      pathname = "/";
+      search = "";
+      referrerUrl = "";
+      browserLanguage = "";
+      browserTimeZone = "UTC";
+      event = "wallet_connect";
+      value = "plug";
+      url = "/e?site=shop";
+      body = "n=wallet_connect&p=%2F&r=&u=&l=&z=UTC&v=plug";
+      name = "wallet_connect:plug";
+      path = "/";
+      referrer = "(none)";
+      utmSource = "(none)";
+      language = "(none)";
+      timeZone = "UTC";
+    },
+    {
+      title = "canister call event with a value";
+      origin = "https://example.com";
+      pathname = "/swap";
+      search = "?utm_source=app";
+      referrerUrl = "https://portal.example.org/apps";
+      browserLanguage = "en-GB";
+      browserTimeZone = "Europe/London";
+      event = "canister_call_ok";
+      value = "transfer";
+      url = "/e?site=shop";
+      body = "n=canister_call_ok&p=%2Fswap&r=https%3A%2F%2Fportal.example.org&u=app&l=en-GB&z=Europe%2FLondon&v=transfer";
+      name = "canister_call_ok:transfer";
+      path = "/swap";
+      referrer = "portal.example.org";
+      utmSource = "app";
+      language = "en-GB";
+      timeZone = "Europe/London";
+    },
+    {
+      title = "event value with spaces and reserved characters";
+      origin = "https://example.com";
+      pathname = "/x";
+      search = "";
+      referrerUrl = "";
+      browserLanguage = "";
+      browserTimeZone = "UTC";
+      event = "filter";
+      value = "a b&c";
+      url = "/e?site=shop";
+      body = "n=filter&p=%2Fx&r=&u=&l=&z=UTC&v=a+b%26c";
+      name = "filter:a b&c";
       path = "/x";
       referrer = "(none)";
       utmSource = "(none)";

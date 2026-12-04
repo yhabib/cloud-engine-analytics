@@ -13,9 +13,11 @@ func hit(path : Text) : Types.Hit = {
 };
 // one view of `path` by a fresh visitor on `day`
 func rec(s : Store.State, site : Text, day : Nat, path : Text) : Store.State =
-  Store.record(s, site, "v" # path # Nat.toText(day), day * dayNs + 1, hit(path));
+  record(s, site, "v" # path # Nat.toText(day), day * dayNs + 1, hit(path));
 func evt(s : Store.State, site : Text, day : Nat, name : Text) : Store.State =
-  Store.record(s, site, "e", day * dayNs + 2, { hit("/") with name });
+  record(s, site, "e", day * dayNs + 2, { hit("/") with name });
+
+func record(s : Store.State, site : Text, v : Text, t : Int, h : Types.Hit) : Store.State = Store.recordCounted(s, site, v, t, h, Store.maxVisitorsPerDay).0;
 
 func pathViews(d : Types.Day, k : Text) : Nat =
   switch (PureMap.get(d.path, Text.compare, k)) { case (?c) c.views; case null 0 };

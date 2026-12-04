@@ -23,7 +23,18 @@ describe("readConfig", () => {
   it("builds the endpoint", () => {
     expect(
       readConfig(el({ "data-site-id": "s", "data-canister-url": "https://abc.icp0.io" })),
-    ).toEqual({ site: "s", endpoint: "https://abc.icp0.io/e?site=s" });
+    ).toEqual({ site: "s", endpoint: "https://abc.icp0.io/e?site=s", hashRoutes: true });
+  });
+
+  it.each([
+    [undefined, true],
+    ["false", false],
+    [" false ", false],
+    ["true", true],
+  ])("reads data-hash-routes %j as %j", (v, want) => {
+    const attrs: Record<string, string> = { "data-site-id": "s", "data-canister-url": "https://abc.icp0.io" };
+    if (v !== undefined) attrs["data-hash-routes"] = v;
+    expect(readConfig(el(attrs))?.hashRoutes).toBe(want);
   });
 
   it("removes trailing slashes", () => {
