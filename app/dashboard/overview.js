@@ -95,7 +95,7 @@ export function summarize(entries, toHour) {
       visitors: metric(all.last.visitors, all.prev.visitors),
       sessions: metric(all.last.sessions, all.prev.sessions),
       views: metric(all.last.views, all.prev.views),
-      viewsPerVisit: metric(ratio(all.last), ratio(all.prev)),
+      viewsPerSession: metric(ratio(all.last), ratio(all.prev)),
     },
   };
 }
