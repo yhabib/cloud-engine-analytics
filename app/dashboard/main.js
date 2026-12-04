@@ -4,7 +4,7 @@ import { createController } from "./controller.js";
 import { resolveCanisterId, readCanisterEnv } from "./canister-id.js";
 import { escape } from "./chart.js";
 import { METRICS, metricValue, formatMetric } from "./metrics.js";
-import { sayHtml } from "./say.js";
+import { sayHtml, pageTitle } from "./say.js";
 import { changeHtml } from "./changes.js";
 import { SORTS, DEFAULT_SORT } from "./overview.js";
 import { openMenu, closeMenu, isMenuOpen } from "./picker.js";
@@ -121,6 +121,7 @@ function updateStatus(state) {
 }
 
 function render(state) {
+  document.title = pageTitle({ site: state.site, rangeId: state.range });
   const prev = current;
   const liveOnly = !!prev && state.stats && STABLE.every((k) => prev[k] === state[k]) && sameSites(prev.sites, state.sites);
   current = state;
