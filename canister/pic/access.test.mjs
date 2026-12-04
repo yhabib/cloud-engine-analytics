@@ -1,6 +1,7 @@
 // Access rules of every public method of the analytics canister (canister/src/main.mo).
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { Principal } from '@icp-sdk/core/principal';
 import {
   beacon,
   didMethods,
@@ -16,8 +17,8 @@ const PUBLIC = 'public-site';
 const UNKNOWN = 'no-such-site';
 const CALLERS = ['controller', 'owner', 'stranger', 'anonymous'];
 const ids = identities();
-// the target of add_owner/remove_owner: a fixed principal that is not an owner at the start (the controller)
-const extra = ids.controller.getPrincipal();
+// the target of add_owner/remove_owner: a fixed principal that is neither the controller nor an owner at the start
+const extra = Principal.fromUint8Array(new Uint8Array([42, 42, 42]));
 
 let pic;
 let actor;
