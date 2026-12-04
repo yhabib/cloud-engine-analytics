@@ -19,7 +19,8 @@ const fullStats = {
   oses: [row("o")],
   languages: [row("en")],
   timeZones: [row("Europe/Paris")],
-  events: [{ name: "signup", count: 7n }],
+  events: [{ name: "signup", count: 7n, visitors: 5n }],
+  eventDays: [{ day: 20000n, name: "signup", count: 7n, visitors: 5n }],
   rejected: 4n,
   pages: [pageRow("/")],
   exitPages: [pageRow("/bye")],
@@ -43,7 +44,8 @@ test("stats converts every BigInt to Number and gets BigInt arguments", async ()
   for (const k of ["paths", "referrers", "utmSources", "devices", "browsers", "oses", "languages", "timeZones"]) {
     assert.ok(out[k].every((r) => !("bounces" in r)), k);
   }
-  assert.deepEqual(out.events, [{ name: "signup", count: 7 }]);
+  assert.deepEqual(out.events, [{ name: "signup", count: 7, visitors: 5 }]);
+  assert.deepEqual(out.eventDays, [{ day: 20000, name: "signup", count: 7, visitors: 5 }]);
   assert.equal(out.from, 10);
   assert.equal(out.to, 20);
   assert.equal(out.site, "s1");

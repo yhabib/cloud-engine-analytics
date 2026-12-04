@@ -11,6 +11,9 @@ module {
   /// The most rows kept in each list of a result.
   public let maxRows : Nat = 100;
 
+  /// The most event names in the per-day event series (`Stats.eventDays`).
+  public let maxSeriesEvents : Nat = 10;
+
   type CountMap = PureMap.Map<Text, Types.KeyCount>;
 
   func add(a : Types.Count, b : Types.Count) : Types.Count = {
@@ -94,7 +97,8 @@ module {
     );
     let all = Array.map<(Text, Nat), Types.EventRow>(
       merged,
-      func((k, n)) = { name = k; count = n },
+      // Placeholder: visitors is 0 until the storage task fills it.
+      func((k, n)) = { name = k; count = n; visitors = 0 },
     );
     let sorted = Array.sort<Types.EventRow>(
       all,
@@ -135,6 +139,8 @@ module {
       languages = rows(Array.map<Types.Day, CountMap>(ds, func d = d.language));
       timeZones = rows(Array.map<Types.Day, CountMap>(ds, func d = d.timeZone));
       events = eventRows(Array.map<Types.Day, PureMap.Map<Text, Nat>>(ds, func d = d.events));
+      // Placeholder: the series task fills eventDays.
+      eventDays = [];
       rejected = 0;
       // The Stats task fills pages and exitPages.
       pages = [];

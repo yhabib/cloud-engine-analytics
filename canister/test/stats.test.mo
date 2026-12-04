@@ -55,8 +55,10 @@ assert s.paths[1] == { key = "/a"; views = 4; sessions = 2; visitors = 2 };
 assert s.paths[2] == { key = "/c"; views = 0; sessions = 0; visitors = 1 };
 assert s.devices.size() == 1 and s.devices[0].views == 10;
 assert s.events.size() == 2;
-assert s.events[0] == { name = "signup"; count = 3 };
-assert s.events[1] == { name = "buy"; count = 1 };
+assert s.events[0] == { name = "signup"; count = 3; visitors = 0 };
+assert s.eventDays == [];
+for (r in s.events.vals()) { assert r.visitors == 0 };
+assert s.events[1] == { name = "buy"; count = 1; visitors = 0 };
 
 // two days
 let t = Stats.compute("s", 1, 2, [(1, d1), (2, d2)]);
@@ -97,7 +99,7 @@ assert cp.total == c(9, 3, 3);
 assert cp.rejected == 0;
 assert cp.days.size() == 2 and cp.days[1] == { day = 2; views = 4; sessions = 1; visitors = 1; bounces = 0 };
 assert cp.paths == [{ key = "/b"; views = 6; sessions = 2; visitors = 2 }, { key = "/a"; views = 3; sessions = 1; visitors = 1 }];
-assert cp.events == [{ name = "signup"; count = 3 }, { name = "buy"; count = 1 }];
+assert cp.events == [{ name = "signup"; count = 3; visitors = 0 }, { name = "buy"; count = 1; visitors = 0 }];
 let cp2 = Stats.computeParts("s", 1, 2, [(1, d1)], [d2, d3]);
 assert cp2.total == c(5, 2, 2);
 assert cp2.paths.size() == 3 and cp2.paths[0].key == "/b" and cp2.paths[0].views == 4;
