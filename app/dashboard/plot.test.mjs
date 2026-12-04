@@ -267,3 +267,48 @@ test("axis and chart labels for hour and minute ranges", () => {
   assert.match(chartLabel("Visitors", "realtime"), /each minute\./);
   assert.match(chartLabel("Visitors", "mtd"), /each day\./);
 });
+
+test("update marks spike bars and clears them", () => {
+  const { chart, bars } = setup();
+  const has = () => bars().map((b) => b.classList.has("plot-bar--spike"));
+  chart.update(mk([1, 2, 3, 4]), { metric: "visitors", rangeId: "7d", spikes: [false, true, false, true] });
+  assert.deepEqual(has(), [false, true, false, true]);
+  chart.update(mk([1, 2, 3, 4]), { metric: "visitors", rangeId: "7d" });
+  assert.deepEqual(has(), [false, false, false, false]);
+  chart.update(mk([1, 2, 3, 4]), { metric: "visitors", rangeId: "7d", spikes: [false, true] });
+  assert.deepEqual(has(), [false, true, false, false]);
+});
+
+test("aria-label gets the spike sentence only with a spike", () => {
+  const { plot, chart } = setup();
+  const base = "Visitors for each day. Use the arrow keys to read a day.";
+  chart.update(mk([1, 2]), { metric: "visitors", rangeId: "7d", spikes: [false, true] });
+  assert.equal(plot.attrs["aria-label"], `${base} Marked bars are well above the usual for their weekday.`);
+  chart.update(mk([1, 2]), { metric: "visitors", rangeId: "7d", spikes: [false, false] });
+  assert.equal(plot.attrs["aria-label"], base);
+});
+
+test("touch tap scrubs, survives pointerleave, second tap closes", () => {
+  const { plot, chart, calls } = setup();
+  chart.update(mk([1, 2, 3, 4]), { metric: "visitors", rangeId: "7d" });
+  const touch = (x) => plot.fire("pointerdown", { pointerType: "touch", clientX: x });
+  touch(320);
+  assert.equal(chart.index(), 2);
+  assert.deepEqual(calls, [2]);
+  plot.fire("pointerleave", { pointerType: "touch" });
+  assert.equal(chart.index(), 2);
+  touch(150);
+  assert.equal(chart.index(), 0);
+  touch(150);
+  assert.equal(chart.index(), null);
+  assert.deepEqual(calls, [2, 0, null]);
+});
+
+test("mouse pointerleave still clears and mouse down scrubs", () => {
+  const { plot, chart } = setup();
+  chart.update(mk([1, 2, 3, 4]), { metric: "visitors", rangeId: "7d" });
+  plot.fire("pointerdown", { pointerType: "mouse", clientX: 320 });
+  assert.equal(chart.index(), 2);
+  plot.fire("pointerleave", { pointerType: "mouse" });
+  assert.equal(chart.index(), null);
+});
