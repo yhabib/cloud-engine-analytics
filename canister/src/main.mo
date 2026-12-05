@@ -150,7 +150,7 @@ persistent actor Analytics {
   };
 
   public query func http_request(req : Http.HttpRequest) : async Http.HttpResponse {
-    if (Http.isEventPost(req.method, req.url)) Http.upgrade() else Http.notFound();
+    Beacon.queryResponse(sites, req.method, req.url, req.headers);
   };
 
   public func http_request_update(req : Http.HttpUpdateRequest) : async Http.HttpResponse {

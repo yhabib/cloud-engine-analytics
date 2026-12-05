@@ -16,6 +16,13 @@ module {
     if (Sites.allows(site, origin)) ?site else null;
   };
 
+  /// Upgrades only event posts from an allowed origin of a known site.
+  public func queryResponse(sites : [Sites.Site], method : Text, url : Text, headers : [Http.HeaderField]) : Http.HttpResponse {
+    if (not Http.isEventPost(method, url)) return Http.notFound();
+    if (siteFor(sites, url, headers) == null) return Http.forbidden();
+    Http.upgrade();
+  };
+
   public type Keys = { limitKey : Text; visitorKey : Text };
 
   /// The rate-limit key and the visitor key. Both are the same value: the
