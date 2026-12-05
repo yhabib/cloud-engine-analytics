@@ -107,7 +107,7 @@ test("built page has the shared app header, nav links, one auth button, no help 
   const brandMatch = header.match(/<a\b[^>]*class="dash-brand"[^>]*>[\s\S]*?<\/a>/);
   assert.ok(brandMatch);
   const brandTag = startTags(brandMatch[0])[0];
-  assert.equal(brandTag.attrs.href, "/sites");
+  assert.equal(brandTag.attrs.href, "/");
   assert.ok(brandTag.attrs["data-canister-link"]);
   assert.equal(visibleText(brandMatch[0]), "Analytics");
 
@@ -121,11 +121,11 @@ test("built page has the shared app header, nav links, one auth button, no help 
     navLinks.map((l) => l.text),
     ["Dashboard", "Settings", "Docs"],
   );
-  assert.equal(navLinks[0].tag.attrs.href, "/sites");
+  assert.equal(navLinks[0].tag.attrs.href, "/");
   assert.ok(navLinks[0].tag.attrs["data-canister-link"]);
   assert.equal(navLinks[0].tag.attrs["aria-current"], undefined);
 
-  assert.equal(navLinks[1].tag.attrs.href, "/settings");
+  assert.equal(navLinks[1].tag.attrs.href, "/settings/");
   assert.ok(navLinks[1].tag.attrs["data-canister-link"]);
   assert.equal(navLinks[1].tag.attrs["aria-current"], "page");
 
