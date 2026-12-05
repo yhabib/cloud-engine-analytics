@@ -505,7 +505,7 @@ export function createController({
     stopTimer();
     stopRefresh();
     const id = ++seq;
-    session++;
+    const started = ++session;
     baselineSite = null;
     const search = readSearch();
     params = parseParams(search);
@@ -583,7 +583,6 @@ export function createController({
           if (id !== seq) return;
           ids = listed.map((s) => s.id);
           isOwner = true;
-          state = { ...state, owner: true };
         } else {
           ids = await client.listPublicSites();
         }
@@ -640,6 +639,8 @@ export function createController({
     } catch (error) {
       if (id !== seq) return;
       emit({ html: renderError(errorMessage(error)), busy: false });
+    } finally {
+      if (started === session && isOwner) emit({ owner: true });
     }
   }
 
@@ -808,8 +809,8 @@ export function createController({
         emit({ notes: saved, noteError: "" });
         return {};
       } catch (error) {
-        const message = String((error && /** @type {{ message?: unknown }} */ (error).message) || error);
-        if (mine !== session || site !== state.site) return { error: message };
+        if (mine !== session || site !== state.site) return {};
+        const message = /** @type {Error} */ (error).message;
         emit({ noteError: message });
         return { error: message };
       }

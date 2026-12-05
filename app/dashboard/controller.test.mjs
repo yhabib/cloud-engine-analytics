@@ -1699,7 +1699,7 @@ test("a range=note in the sites address is not carried into the site links", asy
   assert.ok(!String(t.last().html).includes("day="));
 });
 
-function fakeNotes(initial = {}, { failWith = null } = {}) {
+function fakeNotes(initial = {}, { failFirstSaveWith = null } = {}) {
   const data = new Map(Object.entries(initial));
   const log = [];
   return {
@@ -1710,7 +1710,11 @@ function fakeNotes(initial = {}, { failWith = null } = {}) {
     },
     save: async (site, day, text) => {
       log.push(["save", site, day, text]);
-      if (failWith) throw new Error(failWith);
+      if (failFirstSaveWith) {
+        const error = new Error(failFirstSaveWith);
+        failFirstSaveWith = null;
+        throw error;
+      }
       const rest = (data.get(site) ?? []).filter((n) => n.day !== day);
       const next = (text.trim() ? [...rest, { day, text: text.trim() }] : rest).sort((a, b) => a.day - b.day);
       data.set(site, next);
@@ -1720,9 +1724,16 @@ function fakeNotes(initial = {}, { failWith = null } = {}) {
 }
 
 test("owner is true for a signed-in owner and false before start finishes", async () => {
-  const t = setup({ signedIn: true, notes: fakeNotes() });
+  const d = deferredStats();
+  const store = fakeNotes();
+  const t = setup({ signedIn: true, notes: store, stats: d.stats });
   const p = t.c.start();
-  assert.equal(t.renders[0].owner, false);
+  await tick();
+  assert.equal(d.pending.length, 2);
+  assert.ok(t.renders.every((state) => state.owner === false));
+  assert.deepEqual(await t.c.saveNote(1, "x"), { error: "Only owners can change notes." });
+  assert.deepEqual(store.log, [["list", "a"]]);
+  for (const request of d.pending) request.resolve();
   await p;
   assert.equal(t.last().owner, true);
 });
@@ -1789,14 +1800,20 @@ test("saveNote saves for an owner, updates notes, clears noteError and does not 
   assert.equal(names(t.calls).filter((n) => n === "stats").length, before);
 });
 
-test("a rejected save sets noteError and keeps notes", async () => {
-  const store = fakeNotes({ a: [{ day: 1, text: "k" }] }, { failWith: "A note can have at most 200 characters." });
+test("a rejected save keeps notes and sets noteError until a successful save", async () => {
+  const store = fakeNotes(
+    { a: [{ day: 1, text: "k" }] },
+    { failFirstSaveWith: "A note can have at most 200 characters." },
+  );
   const t = setup({ signedIn: true, notes: store });
   await t.c.start();
   const r = await t.c.saveNote(2, "x");
   assert.deepEqual(r, { error: "A note can have at most 200 characters." });
   assert.equal(t.last().noteError, "A note can have at most 200 characters.");
   assert.deepEqual(t.last().notes, [{ day: 1, text: "k" }]);
+  assert.deepEqual(await t.c.saveNote(1, "updated"), {});
+  assert.equal(t.last().noteError, "");
+  assert.deepEqual(t.last().notes, [{ day: 1, text: "updated" }]);
 });
 
 test("a non-owner saveNote is refused without calling the store", async () => {
@@ -1807,19 +1824,24 @@ test("a non-owner saveNote is refused without calling the store", async () => {
   assert.ok(!store.log.some(([n]) => n === "save"));
 });
 
-test("a save result that arrives after the site changed is ignored", async () => {
-  let release;
-  const store = fakeNotes();
-  const slow = { ...store, save: () => new Promise((res) => (release = res)) };
-  const t = setup({ signedIn: true, notes: slow });
-  await t.c.start();
-  const p = t.c.saveNote(3, "late");
-  await t.c.start();
-  release([{ day: 3, text: "late" }]);
-  await p;
-  assert.deepEqual(t.last().notes, []);
-  assert.equal(t.last().noteError, "");
-});
+for (const failed of [false, true]) {
+  test(`a ${failed ? "failed" : "successful"} save after the site changed is ignored`, async () => {
+    const pending = Promise.withResolvers();
+    const next = [{ day: 4, text: "site b" }];
+    const store = fakeNotes({ b: next });
+    let path = "/sites/a";
+    const t = setup({ signedIn: true, path: () => path, notes: { ...store, save: () => pending.promise } });
+    await t.c.start();
+    const p = t.c.saveNote(3, "late");
+    path = "/sites/b";
+    await t.c.start();
+    if (failed) pending.reject(new Error("late error"));
+    else pending.resolve([{ day: 3, text: "late" }]);
+    assert.deepEqual(await p, {});
+    assert.deepEqual(t.last().notes, next);
+    assert.equal(t.last().noteError, "");
+  });
+}
 
 test("the default store lists nothing and refuses saves", async () => {
   const t = setup({ signedIn: true });
