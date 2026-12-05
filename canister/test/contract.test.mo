@@ -15,6 +15,7 @@ suite("Beacon fixtures", func() {
   for (ex in Fixtures.examples.vals()) {
     test(ex.title, func() {
       Debug.print(ex.title);
+      assert Beacon.queryResponse([site], "POST", ex.url, [("origin", ex.origin)]).upgrade == ?true;
       switch (Beacon.siteFor([site], ex.url, [("origin", ex.origin)])) {
         case (?s) assert s.id == "shop";
         case null assert false;
