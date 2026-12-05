@@ -1,22 +1,13 @@
 // Accessible dropdown actions menu: a trigger button that opens a list of action buttons.
 
-function esc(value) {
-  return String(value ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
+import { html } from "./html.js";
 
 export function menuHtml({ label, items }) {
-  const rows = (items || [])
-    .map((item) => {
-      const cls = item.danger ? "menu__item menu__item--danger" : "menu__item";
-      return `<button type="button" role="menuitem" class="${cls}" data-menu-action="${esc(item.action)}">${esc(item.text)}</button>`;
-    })
-    .join("");
-  return `<div class="menu" data-menu><button type="button" class="button button--ghost button--sm menu__trigger" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(label)}">…</button><div class="menu__list" role="menu" hidden>${rows}</div></div>`;
+  const rows = (items || []).map((item) => {
+    const cls = item.danger ? "menu__item menu__item--danger" : "menu__item";
+    return html`<button type="button" role="menuitem" class="${cls}" data-menu-action="${item.action}">${item.text}</button>`;
+  });
+  return html`<div class="menu" data-menu><button type="button" class="button button--ghost button--sm menu__trigger" aria-haspopup="menu" aria-expanded="false" aria-label="${label}">…</button><div class="menu__list" role="menu" hidden>${rows}</div></div>`;
 }
 
 export function nextItemIndex(current, key, count) {

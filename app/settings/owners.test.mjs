@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { Html } from "../ui/html.js";
 import { createState, ownersListHtml, ownersHtml, loadOwners, addOwner, removeOwner } from "./owners.js";
 
 function setup(owners, over = {}) {
@@ -19,21 +20,21 @@ function setup(owners, over = {}) {
 }
 
 test("list marks you and escapes", () => {
-  const html = ownersListHtml(["me-aaa", "<b>x</b>"], "me-aaa", {});
+  const html = String(ownersListHtml(["me-aaa", "<b>x</b>"], "me-aaa", {}));
   assert.match(html, /me-aaa<\/code> \(you\)/);
   assert.ok(!html.includes("<b>x</b>"));
   assert.match(html, /&lt;b&gt;/);
 });
 
 test("remove disabled with one owner", () => {
-  assert.match(ownersListHtml(["me-aaa"], "me-aaa", {}), /disabled/);
-  assert.ok(!/disabled/.test(ownersListHtml(["a", "b"], "a", {})));
+  assert.match(String(ownersListHtml(["me-aaa"], "me-aaa", {})), /disabled/);
+  assert.ok(!/disabled/.test(String(ownersListHtml(["a", "b"], "a", {}))));
 });
 
 test("confirm labels", () => {
-  const html = ownersListHtml(["me-aaa", "b"], "me-aaa", { confirming: "b" });
+  const html = String(ownersListHtml(["me-aaa", "b"], "me-aaa", { confirming: "b" }));
   assert.match(html, /Confirm remove/);
-  assert.match(ownersListHtml(["me-aaa", "b"], "me-aaa", { confirming: "me-aaa" }), /Remove yourself/);
+  assert.match(String(ownersListHtml(["me-aaa", "b"], "me-aaa", { confirming: "me-aaa" })), /Remove yourself/);
 });
 
 test("empty input error", async () => {
@@ -41,7 +42,7 @@ test("empty input error", async () => {
   await addOwner(ctx, state, "   ");
   assert.equal(state.formError, "Enter a principal.");
   assert.deepEqual(calls, []);
-  assert.match(ownersHtml(state, "me"), /settings__error/);
+  assert.match(String(ownersHtml(state, "me")), /settings__error/);
 });
 
 test("add success", async () => {
@@ -55,7 +56,7 @@ test("add error inline", async () => {
   const { ctx, calls, state } = setup([], { addOwner: async () => { throw new Error("invalid principal"); } });
   await addOwner(ctx, state, "x");
   assert.equal(state.formError, "invalid principal");
-  assert.match(ownersHtml(state, "me"), /invalid principal/);
+  assert.match(String(ownersHtml(state, "me")), /invalid principal/);
   assert.deepEqual(calls, []);
 });
 
@@ -73,9 +74,9 @@ test("remove self", async () => {
 
 test("load error and loading", async () => {
   const { ctx, state } = setup([], { getOwners: async () => { throw new Error("boom"); } });
-  assert.match(ownersHtml(state, "me"), /Loading owners\.\.\./);
+  assert.match(String(ownersHtml(state, "me")), /Loading owners\.\.\./);
   await loadOwners(ctx, state);
-  const html = ownersHtml(state, "me");
+  const html = String(ownersHtml(state, "me"));
   assert.match(html, /settings__error">boom/);
   assert.match(html, /Retry/);
 });
@@ -119,8 +120,20 @@ test("mount attaches listeners to a wrapper that replaceChildren drops", async (
 });
 
 test("ownersHtml starts with the section heading and has no card title", () => {
-  const html = ownersHtml(createState(), "me");
+  const html = String(ownersHtml(createState(), "me"));
   assert.ok(html.startsWith('<h2 class="settings__heading">Owners</h2>'));
   assert.doesNotMatch(html, /card__title/);
   assert.doesNotMatch(html, /card__header/);
+});
+
+test("owner renderers return Html and escape owner principals", () => {
+  const principal = "<img src=x onerror=alert(1)>";
+  const state = { ...createState(), loading: false, owners: [principal] };
+  const escaped = "&lt;img src=x onerror=alert(1)&gt;";
+  for (const result of [ownersListHtml(state.owners, principal), ownersHtml(state, principal)]) {
+    assert.ok(result instanceof Html);
+    assert.ok(String(result).includes(`<code>${escaped}</code>`));
+    assert.ok(String(result).includes(`data-principal="${escaped}"`));
+    assert.doesNotMatch(String(result), /<img/);
+  }
 });
