@@ -16,7 +16,7 @@ export function viewersListHtml(viewers, busy = false) {
 }
 
 export function viewersBodyHtml({ sites, view, busy }) {
-  const help = "<p>Viewers can read a site's stats but cannot change settings. They open the site's dashboard at /sites/&lt;site-id&gt;.</p>";
+  const help = "<p>Viewers can read a site's stats but cannot change settings. They open the site's dashboard at /site/?id=&lt;site-id&gt;.</p>";
   if (!view) return `${help}<p>No sites yet.</p>`;
 
   const options = sites.map(({ id }) => {
