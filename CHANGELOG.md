@@ -4,45 +4,38 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ## Unreleased
 
-- The landing page preview shows the visitors of the last 7 days (7 bars) instead of the last 30 days.
-- Dashboard app: owners can add dated notes to a site. They show as markers on the chart, each with a link to the 7 days before and after. Notes are stored in the browser only and are not shared with other devices or viewers.
-- Analytics canister: `stats` returns `utmMediums`, `utmCampaigns` and `refs`, counted from the utm_medium, utm_campaign and ref the tracker sends. Days recorded before this change have none.
-- Dashboard app: the app canister serves `/sites` and `/sites/<site>` (a `_redirects` rule rewrites them to the dashboard) and shows its own page for unknown paths.
-- The tracker sends a page view on a hash route change (`/#/about` is recorded as `/about`). Turn it off with `data-hash-routes="false"` or `hashRoutes: false` in the package.
-- `scripts/install.sh <subnet-id>` checks the tools, deploys both canisters to the subnet and prints the dashboard URL and the next step.
-- Analytics canister: a read-only viewer role per site. An owner adds a principal with `add_viewer(site, p)`, removes it with `remove_viewer(site, p)` and lists them with `list_viewers(site)`. A viewer can read that site with `stats`, `hourly`, `live`, `realtime` and `overview`, and can change nothing. `remove_site` removes the viewers of the site. The viewers are kept in a new stable var; upgrades keep them and existing data is unchanged.
-- Dashboard app: the routes are `/`, `/site/?id=<site-id>` and `/settings/`, because `/sites` and `/sites/<id>` answered 404 on the asset canister. `/sites/` redirects.
-- Dashboard app: a viewer opens `/site/?id=<site-id>` after signing in. `/settings/` has a Viewers section to see, add and remove the viewers of a site.
-- The Candid of the analytics canister names the arguments of `stats` (`site`, `from`, `to`) and `delete_site_data` (`site`) without a leading underscore. Candid argument names are not part of the type, so clients need no change.
-
-### Breaking
-
-- Analytics canister: `get_owners`, `set_owners`, `add_owner`, `remove_owner`, `add_site`, `list_sites`, `remove_site`, `set_site_public`, `delete_site_data`, `stats`, `hourly`, `overview`, `realtime` and `live` return `variant { ok: ...; err: text }` (`variant { ok; err: text }` for the ones that returned nothing) instead of trapping. The `err` text is the text of the old trap. The dashboard is updated; other callers of the Candid API must read `ok` and `err`.
-
 ## 0.1.0
 
 The first tagged release.
 
 ### Analytics canister
 
-- Receives page view and custom event beacons with `POST /e?site=<id>`, checked against the allowed origins of the site, with rate limits per visitor and per site.
-- Stores daily aggregates per site for 13 months, by path, referrer, UTM source, device class, browser, OS, language and time zone, with bounces. It never stores single hits or IPs.
+- Receives page view and custom event beacons with `POST /e?site=<id>`, checked against the allowed origins of the site, with rate limits per visitor and per site. Beacons from bots, crawlers and headless browsers are answered with 204 and not counted.
+- Stores daily aggregates per site for 13 months, by path, referrer, UTM source, medium and campaign, `ref`, device class, browser, OS, language and time zone, with bounces. It never stores single hits or IPs.
 - Keeps monthly rollups, and hourly totals of the last 8 days.
 - Keeps per-minute totals of the last 30 minutes and counts live visitors of the last 5 minutes.
 - Offers `stats`, `hourly`, `realtime`, `live` and `overview`, the last one returning the hourly totals of all readable sites in one call.
-- Manages sites, owners and public sites: `add_site`, `list_sites`, `remove_site`, `set_site_public`, `list_public_sites`, `add_owner`, `remove_owner`, `set_owners` and `delete_site_data`.
+- Manages sites, owners, viewers and public sites: `add_site`, `list_sites`, `remove_site`, `set_site_public`, `list_public_sites`, `set_path_patterns`, `add_owner`, `remove_owner`, `set_owners`, `add_viewer`, `remove_viewer`, `list_viewers` and `delete_site_data`.
+- A viewer can read one site with `stats`, `hourly`, `live`, `realtime` and `overview`, and can change nothing.
+- The methods that can fail return `variant { ok: ...; err: text }` instead of trapping.
 
 ### Dashboard app
 
-- `/sites` shows a grid of site cards with the visitors of the last 24 hours, a sparkline and the change, loaded with one `overview` call.
-- `/sites/<site-id>` shows one site with ranges (realtime, today, yesterday, 7d, 30d, mtd, 12m) and metrics (visitors, views, sessions, views per session, bounce rate).
-- `/settings` manages sites, allowed origins, public sites, stored data and owners.
-- Owners sign in with Internet Identity. Public sites open without signing in.
+- `/` shows a grid of site cards with the visitors of the last 24 hours, a sparkline and the change, loaded with one `overview` call. `/sites` and `/sites/<site>` lead to the same pages.
+- `/site/?id=<site-id>` shows one site with ranges (realtime, today, yesterday, 7d, 30d, mtd, 12m), metrics (visitors, views, sessions, views per session, bounce rate) and a world map.
+- Owners can add dated notes to a site. They show as markers on the chart and are stored in the browser only.
+- `/settings/` manages sites, allowed origins, path patterns, public sites, viewers, stored data and owners.
+- Owners and viewers sign in with Internet Identity. Public sites open without signing in.
 
 ### Tracker
 
-- The tracker script `tracker.js` sends a beacon on page load and on each route change, with no cookies and no storage, and offers `cea.track(name)` for custom events.
+- The tracker script `tracker.js` sends a beacon on page load, on each route change and on a hash route change (`/#/about` is recorded as `/about`), with no cookies and no storage. It offers `cea.track(name, value)` for custom events.
+- `data-path-patterns` groups paths such as `/proposal/:id` in the browser. `data-hash-routes="false"` turns off hash route page views.
 - The npm package `cloud-engine-analytics` is built from `tracker/` (ES module with type declarations).
+
+### Install
+
+- `scripts/install.sh <subnet-id>` checks the tools, deploys both canisters to the subnet and prints the dashboard URL and the next step.
 
 ### Landing page
 
