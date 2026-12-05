@@ -126,3 +126,47 @@ test("dist/ui holds one .js per source in shared/ui and no .ts", () =>
     mod.carryCanister(root, "?canister=aaaaa-bbbbb-ccccc-ddddd-cai");
     assert.equal(attrs.get("href"), "/sites?canister=aaaaa-bbbbb-ccccc-ddddd-cai");
   }));
+
+function markerPlugin(pattern, marker, counter) {
+  return {
+    name: "marker",
+    setup(b) {
+      counter.calls++;
+      b.onLoad({ filter: pattern }, () => ({ contents: `console.log("${marker}")`, loader: "js" }));
+    },
+  };
+}
+
+function snapshot(dir) {
+  const out = new Map();
+  for (const f of ["dashboard.js", "settings.js"].map((n) => join(dir, n)))
+    out.set(f.slice(dir.length), readFileSync(f, "utf8"));
+  for (const f of readdirSync(join(dir, "ui")).sort()) out.set(`/ui/${f}`, readFileSync(join(dir, "ui", f), "utf8"));
+  return out;
+}
+
+test("build passes plugins to every bundle", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "app-build-"));
+  try {
+    const counter = { calls: 0 };
+    const plugin = markerPlugin(/dashboard[\\/]main\.js$/, "plugin-marker-app", counter);
+    await build(dir, {}, { plugins: [plugin] });
+    assert.ok(readFileSync(join(dir, "dashboard.js"), "utf8").includes("plugin-marker-app"));
+    assert.equal(counter.calls, 3);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("empty plugins give the same output as no third argument", async () => {
+  const a = mkdtempSync(join(tmpdir(), "app-build-"));
+  const b = mkdtempSync(join(tmpdir(), "app-build-"));
+  try {
+    await build(a, {});
+    await build(b, {}, { plugins: [] });
+    assert.deepEqual(snapshot(b), snapshot(a));
+  } finally {
+    rmSync(a, { recursive: true, force: true });
+    rmSync(b, { recursive: true, force: true });
+  }
+});
