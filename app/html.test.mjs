@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { uiDir } from "@cloud-engine-analytics/shared/paths.mjs";
-import { escape, Html, html, raw, isHtml, setHtml, replaceHtml } from "@cloud-engine-analytics/shared/ui/html.js";
+import { escape, Html, html, raw, isHtml, setHtml, replaceHtml } from "@cloud-engine-analytics/shared/ui/html.ts";
 
 test("escape handles all five characters", () => {
   assert.equal(escape(`&<>"'`), "&amp;&lt;&gt;&quot;&#39;");
@@ -64,8 +64,8 @@ test("setHtml and replaceHtml reject plain strings", () => {
   assert.deepEqual(el, { innerHTML: "keep", outerHTML: "keep" });
 });
 
-test("html.js has no import statement", () => {
-  const src = readFileSync(join(uiDir, "html.js"), "utf8");
+test("html.ts has no import statement", () => {
+  const src = readFileSync(join(uiDir, "html.ts"), "utf8");
   assert.equal(/^\s*import\b/m.test(src), false);
   assert.equal(/\bimport\s*\(/.test(src), false);
 });

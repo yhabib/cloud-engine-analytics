@@ -191,6 +191,7 @@ test("dist/ui holds one .js per source in shared/ui and no .ts", async () => {
   try {
     await build(dir, {});
     const expected = readdirSync(uiDir)
+      .filter((f) => f.endsWith(".ts"))
       .map((f) => `${basename(f, extname(f))}.js`)
       .sort();
     assert.deepEqual(readdirSync(join(dir, "ui")).sort(), expected);

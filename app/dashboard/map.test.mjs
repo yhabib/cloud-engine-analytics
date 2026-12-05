@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cssRules, readStyle, tokenNames, usedVars, hasRawColor } from "../css-helpers.mjs";
 
-import { isHtml } from "@cloud-engine-analytics/shared/ui/html.js";
+import { isHtml } from "@cloud-engine-analytics/shared/ui/html.ts";
 
 const { fillShare, readoutText, renderMap, initMap } = await import("./map.js");
 const { SHAPES } = await import("./world.js");

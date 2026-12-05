@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { renderGround as renderGroundHtml } from "./ground.js";
 const renderGround = (...args) => String(renderGroundHtml(...args));
-import { escape } from "@cloud-engine-analytics/shared/ui/html.js";
+import { escape } from "@cloud-engine-analytics/shared/ui/html.ts";
 import { cssRules, readStyle, tokenNames, usedVars, hasRawColor } from "../css-helpers.mjs";
 
 const r = (key, visitors) => ({ key, views: visitors * 2, sessions: visitors, visitors });

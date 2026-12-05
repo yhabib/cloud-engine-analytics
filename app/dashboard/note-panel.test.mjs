@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { NOTES_LOCAL_TEXT, dayToDate, dateToDay, defaultNoteDay, renderNotePanel } from "./note-panel.js";
 import { NOTE_MAX_CHARS } from "./notes.js";
-import { isHtml } from "@cloud-engine-analytics/shared/ui/html.js";
+import { isHtml } from "@cloud-engine-analytics/shared/ui/html.ts";
 import { readStyle, tokenNames, usedVars, hasRawColor } from "../css-helpers.mjs";
 
 const XSS = "<img src=x onerror=alert(1)>";

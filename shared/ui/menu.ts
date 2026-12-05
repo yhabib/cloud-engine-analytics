@@ -1,7 +1,7 @@
 // Accessible dropdown actions menu: a trigger button that opens a list of action buttons.
 
-import { html } from "./html.js";
-import type { Html } from "./html.js";
+import { html } from "./html.ts";
+import type { Html } from "./html.ts";
 
 export interface MenuItem {
   action: string;

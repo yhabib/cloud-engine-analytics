@@ -1,7 +1,7 @@
 // Fills the preview element. No DOM globals: the element and dependencies are passed in.
 // The mount stays hidden and empty unless the stats load and have visitors.
 import { parseParams } from "@cloud-engine-analytics/shared/range.js";
-import { setHtml } from "@cloud-engine-analytics/shared/ui/html.js";
+import { setHtml } from "@cloud-engine-analytics/shared/ui/html.ts";
 import { renderPreview } from "./render.ts";
 import type { Stats } from "./render.ts";
 

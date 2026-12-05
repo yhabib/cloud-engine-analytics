@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Html } from "@cloud-engine-analytics/shared/ui/html.js";
+import { Html } from "@cloud-engine-analytics/shared/ui/html.ts";
 import { cssRules, readStyle, tokenNames, usedVars, hasRawColor } from "./css-helpers.mjs";
 
 const { menuHtml, nextItemIndex, init } = await import("@cloud-engine-analytics/shared/ui/menu.ts");

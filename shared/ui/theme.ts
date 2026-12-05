@@ -1,4 +1,4 @@
-import { raw, setHtml } from "./html.js";
+import { raw, setHtml } from "./html.ts";
 
 export type Theme = "light" | "dark" | "system";
 

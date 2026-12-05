@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isHtml } from "@cloud-engine-analytics/shared/ui/html.js";
+import { isHtml } from "@cloud-engine-analytics/shared/ui/html.ts";
 import {
   createState,
   viewersListHtml,

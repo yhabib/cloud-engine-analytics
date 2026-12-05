@@ -1,6 +1,6 @@
 // Scrub and key logic of the traffic chart. No DOM globals: elements are passed in.
 import { indexFromX, stepIndex } from "@cloud-engine-analytics/shared/scrub.js";
-import { setHtml } from "@cloud-engine-analytics/shared/ui/html.js";
+import { setHtml } from "@cloud-engine-analytics/shared/ui/html.ts";
 import { renderDaySentence, renderSentence } from "./render.ts";
 
 /** A class list that can toggle a class. */

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spikeNoteHtml as renderSpikeNote } from "./spike-note.js";
-import { isHtml } from "@cloud-engine-analytics/shared/ui/html.js";
+import { isHtml } from "@cloud-engine-analytics/shared/ui/html.ts";
 
 const spikeNoteHtml = (args) => String(renderSpikeNote(args));
 
