@@ -12,6 +12,7 @@ import {
   installCanister,
   upgradeCanister,
   beacon,
+  okOf,
 } from './setup.mjs';
 import { baseVersions, baseWasm } from './base.mjs';
 
@@ -144,9 +145,11 @@ for (const version of versions) {
         await send(SITES[i % 2], `10.1.${i >> 8}.${i & 255}`, ua, { p: '/roll' });
       }
 
+      // old versions return the plain record (they trap), HEAD returns a Result
+      const val = (r) => ('ok' in r || 'err' in r ? okOf(r) : r);
       const read = async (a, extra = {}) => {
         const stats = {};
-        for (const site of SITES) stats[site] = await a.stats(site, BigInt(DAY1), BigInt(DAY2));
+        for (const site of SITES) stats[site] = val(await a.stats(site, BigInt(DAY1), BigInt(DAY2)));
         return { stats, ...extra };
       };
       const before = {
@@ -168,7 +171,7 @@ for (const version of versions) {
       // `months` variable itself was kept.
       const readMarch = async (a) => {
         const m = {};
-        for (const site of SITES) m[site] = await a.stats(site, BigInt(MARCH_FIRST), BigInt(MARCH_LAST));
+        for (const site of SITES) m[site] = val(await a.stats(site, BigInt(MARCH_FIRST), BigInt(MARCH_LAST)));
         return m;
       };
       const marchBefore = await readMarch(old);
@@ -228,14 +231,14 @@ for (const version of versions) {
       const actor = pic.createActor({ idlFactory, canisterId });
       actor.setIdentity(owner);
       const expectedSites = before.sites.map((s) => ({ ...s, pathPatterns: [] }));
-      assert.deepEqual(await actor.get_owners(), before.owners);
-      assert.deepEqual(await actor.list_sites(), expectedSites);
+      assert.deepEqual(okOf(await actor.get_owners()), before.owners);
+      assert.deepEqual(okOf(await actor.list_sites()), expectedSites);
       assert.deepEqual(await actor.list_public_sites(), before.pub);
       await check(actor, 'after upgrade');
       await checkMonths(actor, 'after upgrade');
 
       // Still works. The time is in April now, so the new view lands on the April day.
-      const aprilViews = async (a) => (await a.stats('alpha', BigInt(APRIL_DAY), BigInt(APRIL_DAY))).total.views;
+      const aprilViews = async (a) => (okOf(await a.stats('alpha', BigInt(APRIL_DAY), BigInt(APRIL_DAY)))).total.views;
       const aprilBefore = await aprilViews(actor);
       const status = await beacon(actor, {
         site: 'alpha',
@@ -245,25 +248,25 @@ for (const version of versions) {
         body: form({ p: '/new' }),
       });
       assert.equal(status, 204);
-      const grown = await actor.stats('alpha', BigInt(DAY1), BigInt(DAY2));
+      const grown = okOf(await actor.stats('alpha', BigInt(DAY1), BigInt(DAY2)));
       assert.equal(await aprilViews(actor), aprilBefore + 1n);
       assert.equal(grown.total.views, statsBefore.alpha.total.views);
       const hour = BigInt(Math.floor(APRIL_NOW / 3_600_000));
-      await actor.hourly('alpha', hour - 24n, hour + 1n);
-      await actor.overview(hour - 24n, hour + 1n);
+      okOf(await actor.hourly('alpha', hour - 24n, hour + 1n));
+      okOf(await actor.overview(hour - 24n, hour + 1n));
 
       // Second upgrade: nothing is lost.
       await upgradeCanister(pic, canisterId, head);
       const again = pic.createActor({ idlFactory, canisterId });
       again.setIdentity(owner);
-      const s2 = await again.stats('alpha', BigInt(DAY1), BigInt(DAY2));
+      const s2 = okOf(await again.stats('alpha', BigInt(DAY1), BigInt(DAY2)));
       assert.deepEqual(s2.total, grown.total);
       assert.deepEqual(s2.days, grown.days);
       assert.deepEqual(s2.paths, grown.paths);
-      const sb = await again.stats('beta', BigInt(DAY1), BigInt(DAY2));
-      assert.deepEqual(sb.days, (await actor.stats('beta', BigInt(DAY1), BigInt(DAY2))).days);
-      assert.deepEqual(await again.list_sites(), expectedSites);
-      assert.deepEqual(await again.get_owners(), before.owners);
+      const sb = okOf(await again.stats('beta', BigInt(DAY1), BigInt(DAY2)));
+      assert.deepEqual(sb.days, (okOf(await actor.stats('beta', BigInt(DAY1), BigInt(DAY2)))).days);
+      assert.deepEqual(okOf(await again.list_sites()), expectedSites);
+      assert.deepEqual(okOf(await again.get_owners()), before.owners);
       assert.equal(await aprilViews(again), aprilBefore + 1n);
       await check(again, 'after second upgrade');
       await checkMonths(again, 'after second upgrade');

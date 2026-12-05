@@ -1,7 +1,7 @@
 // The x-real-ip header of the beacon endpoint: missing or empty gives 400, any other value goes on.
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { beacon, headWasm, identities, installCanister, startPic } from './setup.mjs';
+import { beacon, headWasm, identities, installCanister, startPic, okOf } from './setup.mjs';
 
 const SITE = 'real-ip-site';
 const ORIGIN = 'https://real-ip.example';
@@ -15,8 +15,8 @@ let actor;
 before(async () => {
   pic = await startPic();
   ({ actor } = await installCanister(pic, await headWasm()));
-  await actor.add_owner(identities().controller.getPrincipal());
-  await actor.add_site(SITE, [ORIGIN]);
+  okOf(await actor.add_owner(identities().controller.getPrincipal()));
+  okOf(await actor.add_site(SITE, [ORIGIN]));
 });
 after(async () => {
   await pic?.tearDown();

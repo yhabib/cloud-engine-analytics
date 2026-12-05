@@ -65,26 +65,27 @@ export const idlFactory = ({ IDL }) => {
   const MinuteRow = IDL.Record({ minute: IDL.Nat, views: IDL.Nat, visitors: IDL.Nat });
   const Realtime = IDL.Record({ live: IDL.Nat, minutes: IDL.Vec(MinuteRow) });
   const Resources = IDL.Record({ cycles: IDL.Nat, memoryBytes: IDL.Nat, stableMemoryBytes: IDL.Nat });
+  const Result = (T) => IDL.Variant({ ok: T, err: IDL.Text });
   return IDL.Service({
     resources: IDL.Func([], [Resources], ["query"]),
-    stats: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat], [Stats], ["query"]),
-    hourly: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat], [IDL.Vec(HourRow)], ["query"]),
-    overview: IDL.Func([IDL.Nat, IDL.Nat], [IDL.Vec(SiteHours)], ["query"]),
-    realtime: IDL.Func([IDL.Text], [Realtime], ["query"]),
-    live: IDL.Func([IDL.Text], [IDL.Nat], ["query"]),
-    list_sites: IDL.Func([], [IDL.Vec(SiteInfo)], ["query"]),
+    stats: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat], [Result(Stats)], ["query"]),
+    hourly: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat], [Result(IDL.Vec(HourRow))], ["query"]),
+    overview: IDL.Func([IDL.Nat, IDL.Nat], [Result(IDL.Vec(SiteHours))], ["query"]),
+    realtime: IDL.Func([IDL.Text], [Result(Realtime)], ["query"]),
+    live: IDL.Func([IDL.Text], [Result(IDL.Nat)], ["query"]),
+    list_sites: IDL.Func([], [Result(IDL.Vec(SiteInfo))], ["query"]),
     list_public_sites: IDL.Func([], [IDL.Vec(IDL.Text)], ["query"]),
-    add_site: IDL.Func([IDL.Text, IDL.Vec(IDL.Text)], [], []),
-    remove_site: IDL.Func([IDL.Text], [], []),
+    add_site: IDL.Func([IDL.Text, IDL.Vec(IDL.Text)], [Result(IDL.Null)], []),
+    remove_site: IDL.Func([IDL.Text], [Result(IDL.Null)], []),
     set_path_patterns: IDL.Func([IDL.Text, IDL.Vec(IDL.Text)], [], []),
-    set_site_public: IDL.Func([IDL.Text, IDL.Bool], [], []),
-    delete_site_data: IDL.Func([IDL.Text], [], []),
-    get_owners: IDL.Func([], [IDL.Vec(IDL.Principal)], ["query"]),
-    add_owner: IDL.Func([IDL.Principal], [], []),
+    set_site_public: IDL.Func([IDL.Text, IDL.Bool], [Result(IDL.Null)], []),
+    delete_site_data: IDL.Func([IDL.Text], [Result(IDL.Null)], []),
+    get_owners: IDL.Func([], [Result(IDL.Vec(IDL.Principal))], ["query"]),
+    add_owner: IDL.Func([IDL.Principal], [Result(IDL.Null)], []),
     add_viewer: IDL.Func([IDL.Text, IDL.Principal], [], []),
     list_viewers: IDL.Func([IDL.Text], [IDL.Vec(IDL.Principal)], ["query"]),
     remove_viewer: IDL.Func([IDL.Text, IDL.Principal], [], []),
-    remove_owner: IDL.Func([IDL.Principal], [], []),
+    remove_owner: IDL.Func([IDL.Principal], [Result(IDL.Null)], []),
   });
 };
 
@@ -160,8 +161,9 @@ const toSite = (s) => ({
   pathPatterns: [...(s.pathPatterns ?? [])],
 });
 
-// Keeps the canister's trap text, e.g. from
-// `... Reject text: Canister trapped: not an owner`.
+// A canister error comes from the `err` of a Result (see `unwrap`). `toError` is for real
+// call failures (network errors, or a trap for any other reason): it keeps the trap text, e.g. from
+// `... Reject text: Canister trapped: some reason`.
 function toError(e) {
   const raw = String((e && (e.message ?? e.reject_message)) ?? e ?? "");
   const m = raw.match(/Reject text:\s*([\s\S]*?)(?:\n|$)/i);
@@ -169,6 +171,12 @@ function toError(e) {
   const trap = text.match(/trapped(?: explicitly)?:\s*([\s\S]*)$/i);
   if (trap) text = trap[1].trim();
   return new Error(text || "request failed");
+}
+
+// Returns the value of `{ ok }`; throws an Error with the text of `{ err }`.
+function unwrap(result) {
+  if ("ok" in result) return result.ok;
+  throw new Error(result.err);
 }
 
 async function call(fn) {
@@ -210,29 +218,29 @@ export function createClient({ canisterId, identity, host, actor } = {}) {
         };
       }),
     stats: (site, from, to) =>
-      call(async () => toStats(await (await getActor()).stats(site, BigInt(from), BigInt(to)))),
+      call(async () => toStats(unwrap(await (await getActor()).stats(site, BigInt(from), BigInt(to))))),
     hourly: (site, fromHour, toHour) =>
       call(async () =>
-        (await (await getActor()).hourly(site, BigInt(fromHour), BigInt(toHour))).map(hourRow),
+        unwrap(await (await getActor()).hourly(site, BigInt(fromHour), BigInt(toHour))).map(hourRow),
       ),
     overview: (fromHour, toHour) =>
       call(async () =>
-        (await (await getActor()).overview(BigInt(fromHour), BigInt(toHour))).map((e) => ({
+        unwrap(await (await getActor()).overview(BigInt(fromHour), BigInt(toHour))).map((e) => ({
           site: e.site,
           hours: e.hours.map(hourRow),
         })),
       ),
-    realtime: (site) => call(async () => toRealtime(await (await getActor()).realtime(site))),
-    live: (site) => call(async () => num(await (await getActor()).live(site))),
-    listSites: () => call(async () => (await (await getActor()).list_sites()).map(toSite)),
+    realtime: (site) => call(async () => toRealtime(unwrap(await (await getActor()).realtime(site)))),
+    live: (site) => call(async () => num(unwrap(await (await getActor()).live(site)))),
+    listSites: () => call(async () => unwrap(await (await getActor()).list_sites()).map(toSite)),
     listPublicSites: () => call(async () => [...(await (await getActor()).list_public_sites())]),
     addSite: (id, origins) =>
       call(async () => {
-        await (await getActor()).add_site(id, origins);
+        unwrap(await (await getActor()).add_site(id, origins));
       }),
     removeSite: (id) =>
       call(async () => {
-        await (await getActor()).remove_site(id);
+        unwrap(await (await getActor()).remove_site(id));
       }),
     setPathPatterns: (id, patterns) =>
       call(async () => {
@@ -240,22 +248,22 @@ export function createClient({ canisterId, identity, host, actor } = {}) {
       }),
     setSitePublic: (id, isPublic) =>
       call(async () => {
-        await (await getActor()).set_site_public(id, Boolean(isPublic));
+        unwrap(await (await getActor()).set_site_public(id, Boolean(isPublic)));
       }),
     deleteSiteData: (id) =>
       call(async () => {
-        await (await getActor()).delete_site_data(id);
+        unwrap(await (await getActor()).delete_site_data(id));
       }),
-    getOwners: () => call(async () => (await (await getActor()).get_owners()).map((p) => p.toText())),
+    getOwners: () => call(async () => unwrap(await (await getActor()).get_owners()).map((p) => p.toText())),
     addOwner: (principal) =>
       call(async () => {
         const p = parsePrincipal(principal);
-        await (await getActor()).add_owner(p);
+        unwrap(await (await getActor()).add_owner(p));
       }),
     removeOwner: (principal) =>
       call(async () => {
         const p = parsePrincipal(principal);
-        await (await getActor()).remove_owner(p);
+        unwrap(await (await getActor()).remove_owner(p));
       }),
     listViewers: (site) =>
       call(async () => (await (await getActor()).list_viewers(site)).map((p) => p.toText())),
