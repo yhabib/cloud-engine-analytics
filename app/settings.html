@@ -9,16 +9,18 @@
     <!-- shell:theme -->
     <link rel="stylesheet" href="/styles.css" />
   </head>
-  <body>
-    <!-- shell:header settings -->
-    <main class="page">
-      <header class="dashboard-header">
-        <h1 class="dashboard-header__title">Settings</h1>
-        <div class="dashboard-header__controls">
+  <body class="dash">
+    <div class="dash-sky">
+      <div class="dash-wrap">
+        <!-- shell:app-header settings -->
+        <p class="dash-message" id="message" role="status"></p>
+        <div class="dash-say">
+          <h1 class="say-h1">Settings</h1>
           <span id="principal"></span>
         </div>
-        <p class="dashboard-header__message" id="message" role="status"></p>
-      </header>
+      </div>
+    </div>
+    <main class="dash-wrap dash-main settings-main">
       <div id="gate" aria-live="polite"></div>
       <section id="sites-section" class="settings__section" hidden></section>
       <section id="owners-section" class="settings__section" hidden></section>
