@@ -27,16 +27,16 @@ function setup() {
       handlers[t] = f;
     }) as ScrubOptions["chart"]["addEventListener"],
   };
-  const bars = Array.from({ length: 30 }, mk);
+  const bars = Array.from({ length: 7 }, mk);
   const sentence = { innerHTML: "" };
-  const values = Array.from({ length: 30 }, (_, i) => i + 1);
+  const values = Array.from({ length: 7 }, (_, i) => i + 1);
   const api = mountScrub({
     chart,
     bars,
     sentence,
-    rect: () => ({ left: 10, width: 300 }),
+    rect: () => ({ left: 10, width: 70 }),
     values,
-    from: 20790 - 29,
+    from: 20790 - 6,
     total: 465,
   });
   const key = (k: string) => {
@@ -55,26 +55,26 @@ function setup() {
 
 test("pointer picks the bar under it and leave clears", () => {
   const t = setup();
-  t.handlers.pointermove({ clientX: 10 + 305 * 0 + 155 });
-  assert.equal(t.api.index(), 15);
-  assert.ok(t.bars[15].classList.has("land-traffic-bar--on"));
+  t.handlers.pointermove({ clientX: 10 + 35 });
+  assert.equal(t.api.index(), 3);
+  assert.ok(t.bars[3].classList.has("land-traffic-bar--on"));
   assert.ok(t.chart.classList.has("land-traffic-chart--scrub"));
-  assert.match(t.sentence.innerHTML, /<b>16 visitors<\/b> on /);
+  assert.match(t.sentence.innerHTML, /<b>4 visitors<\/b> on /);
   t.handlers.pointermove({ clientX: 500 });
   assert.equal(t.api.index(), null);
   t.handlers.pointermove({ clientX: 12 });
   t.handlers.pointerleave();
   assert.equal(t.api.index(), null);
-  assert.equal(t.sentence.innerHTML, "This page had <b>465 visitors</b> in the last 30 days.");
+  assert.equal(t.sentence.innerHTML, "This page had <b>465 visitors</b> in the last 7 days.");
 });
 
 test("keys: left from nothing goes to last, right to first, escape clears", () => {
   const t = setup();
   assert.equal(t.key("ArrowLeft").prevented, true);
-  assert.equal(t.api.index(), 29);
-  assert.match(t.sentence.innerHTML, /<b>30 visitors<\/b> on Thursday, Dec 3\./);
+  assert.equal(t.api.index(), 6);
+  assert.match(t.sentence.innerHTML, /<b>7 visitors<\/b> on Thursday, Dec 3\./);
   t.key("ArrowLeft");
-  assert.equal(t.api.index(), 28);
+  assert.equal(t.api.index(), 5);
   t.key("Escape");
   assert.equal(t.api.index(), null);
   t.key("ArrowRight");
