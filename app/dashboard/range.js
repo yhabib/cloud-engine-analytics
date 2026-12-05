@@ -2,6 +2,7 @@
 // Pure module: no DOM; depends only on ./metrics.js. Day numbers are UTC days since the Unix epoch.
 
 import { METRICS, DEFAULT_METRIC } from "./metrics.js";
+import { CANISTER_ID_PATTERN } from "./canister-id-pattern.js";
 
 const DAY_MS = 86400000;
 
@@ -41,7 +42,6 @@ export function dayOfIso(text) {
 
 const SPAN = { realtime: 1, today: 1, "7d": 7, "30d": 30, "12m": 365 };
 
-const CANISTER_RE = /^[a-z2-7]{5}(-[a-z2-7]{1,5}){1,10}$/;
 const SITE_RE = /^[a-z0-9-]{1,64}$/;
 
 const dayFormat = new Intl.DateTimeFormat("en-US", {
@@ -183,7 +183,7 @@ export function parseParams(search) {
     }
   }
   return {
-    canister: canister !== null && CANISTER_RE.test(canister) ? canister : null,
+    canister: canister !== null && CANISTER_ID_PATTERN.test(canister) ? canister : null,
     site: site !== null && SITE_RE.test(site) ? site : null,
     range: rangeId,
     metric: METRICS.some((m) => m.id === metric) ? metric : DEFAULT_METRIC,
