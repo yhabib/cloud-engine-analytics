@@ -1,6 +1,8 @@
-import { escape } from "../lib/escape.js";
+const ENTITIES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 
-export { escape };
+export function escape(text) {
+  return String(text ?? "").replace(/[&<>"']/g, (c) => ENTITIES[c]);
+}
 
 /** Trusted markup. Only html and raw create instances. */
 export class Html {

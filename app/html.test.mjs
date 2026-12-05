@@ -1,6 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Html, html, raw, isHtml, setHtml, replaceHtml } from "./ui/html.js";
+import { readFileSync } from "node:fs";
+import { escape, Html, html, raw, isHtml, setHtml, replaceHtml } from "./ui/html.js";
+
+test("escape handles all five characters", () => {
+  assert.equal(escape(`&<>"'`), "&amp;&lt;&gt;&quot;&#39;");
+});
+
+test("escape handles null, undefined and numbers", () => {
+  assert.equal(escape(null), "");
+  assert.equal(escape(undefined), "");
+  assert.equal(escape(42), "42");
+});
 
 test("html escapes strings in text and quoted attributes", () => {
   const out = String(html`<a title="${'"><img src=x onerror=alert(1)>'}">${"<b>"}</a>`);
@@ -52,4 +63,10 @@ test("setHtml and replaceHtml reject plain strings", () => {
   assert.throws(() => setHtml(el, "<b>x</b>"), TypeError);
   assert.throws(() => replaceHtml(el, "<b>x</b>"), TypeError);
   assert.deepEqual(el, { innerHTML: "keep", outerHTML: "keep" });
+});
+
+test("html.js has no import statement", () => {
+  const src = readFileSync(new URL("./ui/html.js", import.meta.url), "utf8");
+  assert.equal(/^\s*import\b/m.test(src), false);
+  assert.equal(/\bimport\s*\(/.test(src), false);
 });
