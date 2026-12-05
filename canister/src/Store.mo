@@ -203,6 +203,9 @@ module {
         path = bumpViews(day.path, hit.path);
         referrer = bumpViews(day.referrer, hit.referrer);
         utmSource = bumpViews(day.utmSource, hit.utmSource);
+        utmMedium = bumpViews(day.utmMedium, hit.utmMedium);
+        utmCampaign = bumpViews(day.utmCampaign, hit.utmCampaign);
+        ref = bumpViews(day.ref, hit.ref);
         device = bumpViews(day.device, hit.device);
         browser = bumpViews(day.browser, hit.browser);
         os = bumpViews(day.os, hit.os);
@@ -268,6 +271,9 @@ module {
       pages;
       referrer = dim("referrer", day.referrer, hit.referrer);
       utmSource = dim("utmSource", day.utmSource, hit.utmSource);
+      utmMedium = dim("utmMedium", day.utmMedium, hit.utmMedium);
+      utmCampaign = dim("utmCampaign", day.utmCampaign, hit.utmCampaign);
+      ref = dim("ref", day.ref, hit.ref);
       device = dim("device", day.device, hit.device);
       browser = dim("browser", day.browser, hit.browser);
       os = dim("os", day.os, hit.os);

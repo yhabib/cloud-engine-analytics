@@ -97,6 +97,20 @@ suite("Stats", func() {
     assert t.paths[0].key == "/b" and t.paths[0].views == 6;
   });
 
+  test("utm medium, utm campaign and ref rows are summed over days and sorted like utm sources", func() {
+    let a = cm([("email", k(3, 1, 1)), ("cpc", k(1, 1, 1))]);
+    let b = cm([("email", k(2, 1, 1)), ("social", k(5, 1, 1))]);
+    let x = { day(c(4, 2, 2), none, []) with utmMedium = a; utmCampaign = a; ref = a };
+    let y = { day(c(7, 2, 2), none, []) with utmMedium = b; utmCampaign = b; ref = b };
+    let t = Stats.compute("s", 1, 2, [(1, x), (2, y)]);
+    for (r in [t.utmMediums, t.utmCampaigns, t.refs].vals()) {
+      assert r.size() == 3;
+      assert r[0] == { key = "email"; views = 5; sessions = 2; visitors = 2 };
+      assert r[1] == { key = "social"; views = 5; sessions = 1; visitors = 1 };
+      assert r[2] == { key = "cpc"; views = 1; sessions = 1; visitors = 1 };
+    };
+  });
+
   test("ties are broken by key ascending, for paths and events", func() {
     // tie-break by key ascending, events too
     let tie = day(c(0, 0, 0), cm([("z", k(2, 0, 0)), ("b", k(2, 0, 0)), ("m", k(2, 0, 0)), ("a", k(1, 0, 0))]), [("y", ev(2, 1)), ("x", ev(2, 2)), ("w", ev(5, 3))]);
