@@ -313,6 +313,8 @@ Routes:
 - `/sites/<site-id>?range=<realtime|today|yesterday|7d|30d|mtd|12m>&metric=<visitors|views|sessions|views-per-session|bounce-rate>` shows one site. `range` defaults to `30d` and `metric` to `visitors`; a value that is not valid falls back to the default. Changing the site, range or metric updates the address too.
 - Any other path says the page does not exist and links to `/sites`.
 
+On day ranges (Last 7 days, Last 30 days, Month to date) and the metrics visitors, page views and sessions, a dot marks a day that is at least twice the median of the same UTC weekday over the stored days (at least 5 more, and at least 3 other such days stored). Hovering or tapping that bar shows the top source (referrer) and top page of that day, read with `stats(site, day, day)`. The dashboard loads the stored days once per site page for this.
+
 The range menu has three groups: Realtime, Today, Yesterday; Last 7 days, Last 30 days; Month to date, Last 12 months. Its keys are R, D, E, W, T, M and L (1, 2 and 3 still pick 7d, 30d and 12m). The metric menu moved from M to C.
 
 Today and Yesterday show 24 hourly bars (UTC). Realtime shows 30 minute bars of page views, refreshed every 30 seconds; its lists show all of today, as the page says below them.
