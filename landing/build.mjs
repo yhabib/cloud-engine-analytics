@@ -45,7 +45,7 @@ export function renderHtml(html, env = process.env, { trackerKb = "" } = {}) {
 
 export async function build(outDir = defaultOutDir, env = process.env) {
   if (!existsSync(trackerFile)) {
-    throw new Error("tracker/dist/tracker.js not found: run `npm ci && npm run build` in tracker/ first.");
+    throw new Error("tracker/dist/tracker.js not found: run `npm ci && npm run build -w tracker` in the repo root first.");
   }
   const kb = trackerKb();
   rmSync(outDir, { recursive: true, force: true });
@@ -74,7 +74,6 @@ export async function build(outDir = defaultOutDir, env = process.env) {
     target: "es2020",
     platform: "browser",
     logLevel: "silent",
-    nodePaths: [join(here, "node_modules")],
   });
 
   await bundle({
@@ -86,7 +85,6 @@ export async function build(outDir = defaultOutDir, env = process.env) {
     target: "es2020",
     platform: "browser",
     logLevel: "silent",
-    nodePaths: [join(here, "node_modules")],
   });
 
   const styleDirs = [join(here, "../app/styles"), join(here, "styles")];
