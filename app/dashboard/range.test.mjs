@@ -293,3 +293,34 @@ test("buckets month for a long custom range", () => {
   assert.equal(out[1].views, 2);
   assert.equal(buckets([], "custom", day("2026-03-01"), day("2026-03-09")).length, 9);
 });
+
+test("noteDays clamps at day 0 and noteBuckets flags the future", async () => {
+  const { noteDays, noteBuckets, parseDay, parseParams, NOTE_RANGE, NOTE_SPAN } = await import("./range.js");
+  assert.equal(NOTE_RANGE, "note");
+  assert.equal(NOTE_SPAN, 7);
+  assert.deepEqual(noteDays(20000), { from: 19993, to: 20007 });
+  assert.deepEqual(noteDays(7), { from: 0, to: 14 });
+  assert.deepEqual(noteDays(3), { from: 0, to: 10 });
+  assert.equal(parseDay("?day=0"), 0);
+  assert.equal(parseDay("?day=07"), null);
+  assert.equal(parseDay(""), null);
+  assert.deepEqual(Object.keys(parseParams("?range=note&day=5")), [
+    "canister",
+    "site",
+    "range",
+    "metric",
+    "from",
+    "to",
+    "tz",
+  ]);
+  assert.equal(parseParams("?range=note").range, DEFAULT_RANGE);
+  assert.ok(!RANGES.some((r) => r.id === "note"));
+  const out = noteBuckets([{ day: 20000, views: 4 }], 20000, 20002);
+  assert.equal(out.length, 15);
+  assert.deepEqual(
+    out.map((b) => b.future),
+    out.map((b) => b.start > 20002),
+  );
+  assert.equal(out[7].views, 4);
+  assert.equal(out.filter((b) => b.future).length, 5);
+});

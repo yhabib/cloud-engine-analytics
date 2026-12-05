@@ -291,3 +291,16 @@ test("month text for a custom month bucket", () => {
     /on Sunday, Mar 1\.$/,
   );
 });
+
+test("note range chip reads the days in UTC", () => {
+  const out = sayHtml({
+    site: "landing",
+    metric: "visitors",
+    value: 120,
+    rangeId: "note",
+    bucket: null,
+    days: { from: DAY(2026, 2, 25), to: DAY(2026, 3, 11) },
+  });
+  assert.equal(text(out), "landing had 120 visitors from Feb 25 to Mar 11.");
+  assert.match(String(out), /data-pick="range"/);
+});

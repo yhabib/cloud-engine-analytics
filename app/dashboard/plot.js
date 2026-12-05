@@ -103,6 +103,12 @@ export function axisLabels(series, rangeId, { kind, zone, timeZone } = {}) {
       end: false,
     }));
   }
+  if (rangeId === "note") {
+    return list.map((b, i) => ({
+      text: i % 7 === 0 ? shortDate.format(new Date(Number(b.start) * DAY_MS)) : "",
+      end: false,
+    }));
+  }
   const monthly = k === "month";
   return list.map((b, i) => {
     const date = new Date(Number(b.start) * DAY_MS);
