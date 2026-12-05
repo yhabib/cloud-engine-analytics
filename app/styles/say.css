@@ -48,6 +48,33 @@
   white-space: nowrap;
 }
 
+/* What changed, under the sentence */
+.dash .say-change {
+  flex-basis: 100%;
+  max-width: 46em;
+  margin: 20px 0 0;
+  font-family: var(--font-dash);
+  font-size: 20px;
+  line-height: 1.4;
+  font-weight: 400;
+  color: var(--dash-ink-2);
+}
+
+.dash .say-change[hidden] {
+  display: none;
+}
+
+.dash .say-change-key {
+  color: var(--dash-ink);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.dash .say-change-num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .dash .say-br {
   display: inline;
 }
@@ -190,6 +217,23 @@
   gap: 4px;
 }
 
+.dash .keys-switch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--dash-rule);
+  color: var(--dash-ink-2);
+  cursor: pointer;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .dash .keys-btn--help {
+    display: none;
+  }
+}
+
 @media (max-width: 899.98px) {
   .dash .say-br {
     display: none;
@@ -200,6 +244,10 @@
   .dash .say-h1 {
     font-size: 32px;
     line-height: 1.22;
+  }
+
+  .dash .say-change {
+    font-size: 16px;
   }
 }
 

@@ -94,16 +94,6 @@ module {
     m;
   };
 
-  func mergeEvents(a : PureMap.Map<Text, Nat>, b : PureMap.Map<Text, Nat>) : PureMap.Map<Text, Nat> {
-    var m = a;
-    for ((k, n) in PureMap.entries(b)) {
-      let key = capped(m, k);
-      let old = switch (PureMap.get(m, Text.compare, key)) { case (?o) o; case null 0 };
-      m := PureMap.add(m, Text.compare, key, old + n);
-    };
-    m;
-  };
-
   func emptyDay() : Types.Day = {
     total = zeroTotal;
     path = PureMap.empty<Text, Types.KeyCount>();
@@ -114,12 +104,26 @@ module {
     os = PureMap.empty<Text, Types.KeyCount>();
     language = PureMap.empty<Text, Types.KeyCount>();
     timeZone = PureMap.empty<Text, Types.KeyCount>();
-    events = PureMap.empty<Text, Nat>();
+    events = PureMap.empty<Text, Types.KeyCount>();
+    pages = PureMap.empty<Text, Types.PageCount>();
   };
 
-  func addDay(r : Types.Day, d : Types.Day) : Types.Day = {
+  // Sums the page counts; a key missing from the merged `path` map goes to "(other)", so both maps keep the same keys.
+  func mergePages(path : PureMap.Map<Text, Types.KeyCount>, a : PureMap.Map<Text, Types.PageCount>, b : PureMap.Map<Text, Types.PageCount>) : PureMap.Map<Text, Types.PageCount> {
+    var m = a;
+    for ((k, c) in PureMap.entries(b)) {
+      let key = if (PureMap.containsKey(path, Text.compare, k)) k else other;
+      let old = switch (PureMap.get(m, Text.compare, key)) { case (?o) o; case null ({ exits = 0; bounces = 0 } : Types.PageCount) };
+      m := PureMap.add(m, Text.compare, key, { exits = old.exits + c.exits; bounces = old.bounces + c.bounces });
+    };
+    m;
+  };
+
+  func addDay(r : Types.Day, d : Types.Day) : Types.Day {
+    let path = mergeCounts(r.path, d.path);
+    {
     total = addCount(r.total, d.total);
-    path = mergeCounts(r.path, d.path);
+    path;
     referrer = mergeCounts(r.referrer, d.referrer);
     utmSource = mergeCounts(r.utmSource, d.utmSource);
     device = mergeCounts(r.device, d.device);
@@ -127,7 +131,9 @@ module {
     os = mergeCounts(r.os, d.os);
     language = mergeCounts(r.language, d.language);
     timeZone = mergeCounts(r.timeZone, d.timeZone);
-    events = mergeEvents(r.events, d.events);
+    events = mergeCounts(r.events, d.events);
+    pages = mergePages(path, r.pages, d.pages);
+    };
   };
 
   /// Rolls up the next closed days (at most `maxDaysPerClose`) and drops rollups of months

@@ -1,8 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { isHtml } from "../ui/html.js";
 import { browserIcon, systemIcon, screenIcon, sourceIcon } from "./icons.js";
 
-const id = (svg) => /data-icon="([^"]+)"/.exec(svg)[1];
+const id = (svg) => /data-icon="([^"]+)"/.exec(String(svg))[1];
 
 test("browser icons", () => {
   const ids = { Chrome: "chrome", Safari: "safari", Firefox: "firefox", Edge: "edge", Opera: "opera", "Samsung Internet": "samsung-internet", Other: "browser-other", Nope: "browser-other" };
@@ -40,9 +41,17 @@ test("every icon is a self-contained monochrome svg", () => {
     ...["desktop", "mobile", "tablet", "unknown"].map(screenIcon),
     ...["", "google.com", "bing.com", "duckduckgo.com", "x.com", "github.com", "linkedin.com", "reddit.com", "chatgpt.com", "news.ycombinator.com", "example.com"].map(sourceIcon),
   ];
-  for (const s of all) {
+  for (const h of all) {
+    assert.ok(isHtml(h));
+    const s = String(h);
     assert.match(s, /^<svg class="ledger-icon"/);
     for (const t of ['aria-hidden="true"', 'focusable="false"', 'width="16"', 'height="16"', "currentColor"]) assert.ok(s.includes(t), t);
     for (const bad of ["#", "rgb(", "url(", "http", "<image"]) assert.ok(!s.includes(bad), bad);
+  }
+});
+
+test("every icon function returns Html", () => {
+  for (const h of [browserIcon("Chrome"), browserIcon("x"), systemIcon("Linux"), screenIcon("mobile"), sourceIcon("github.com"), sourceIcon("")]) {
+    assert.ok(isHtml(h));
   }
 });

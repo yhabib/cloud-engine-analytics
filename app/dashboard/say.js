@@ -31,6 +31,12 @@ function articleFor(value, metric) {
   return /^(8\d?|11|18)%$/.test(formatMetric(value, metric)) ? "an " : "a ";
 }
 
+export function pageTitle({ site, rangeId } = {}) {
+  if (!site) return "Dashboard";
+  const range = RANGES.find((r) => r.id === rangeId) ?? RANGES.find((r) => r.id === DEFAULT_RANGE);
+  return `${site} \u00b7 ${range.label}`;
+}
+
 export function sayHtml({ site, metric, value, rangeId, bucket } = {}) {
   const siteChip = chip("site", escape(site));
   const noRate = metric === "bounce-rate" && (value === null || value === undefined);

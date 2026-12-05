@@ -4,7 +4,11 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node --test"
+    "test": "node --test",
+    "coverage": "node --test --experimental-test-coverage"
+  },
+  "engines": {
+    "node": ">=24"
   },
   "dependencies": {
     "@icp-sdk/auth": "11.2.1",

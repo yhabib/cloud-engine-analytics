@@ -1,4 +1,3 @@
-import Array "mo:core/Array";
 import Iter "mo:core/Iter";
 import Nat "mo:core/Nat";
 import Text "mo:core/Text";
@@ -30,6 +29,8 @@ module {
     day : Nat;
     /// "site\nvisitor" -> time of the last page view
     last : PureMap.Map<Text, Int>;
+    /// "site\nvisitor" (keys of `last`) -> stored path key of the visitor's last page view today
+    lastPath : PureMap.Map<Text, Text>;
     /// "site\nvisitor\ndimension\nkey" seen today
     seen : PureSet.Set<Text>;
     /// "site\nvisitor" (keys of `last`) whose current session has had exactly one page view
@@ -40,6 +41,7 @@ module {
     sites = PureMap.empty<Text, Days>();
     day = 0;
     last = PureMap.empty<Text, Int>();
+    lastPath = PureMap.empty<Text, Text>();
     seen = PureSet.empty<Text>();
     bouncing = PureSet.empty<Text>();
   };
@@ -57,7 +59,8 @@ module {
     os = PureMap.empty<Text, Types.KeyCount>();
     language = PureMap.empty<Text, Types.KeyCount>();
     timeZone = PureMap.empty<Text, Types.KeyCount>();
-    events = PureMap.empty<Text, Nat>();
+    events = PureMap.empty<Text, Types.KeyCount>();
+    pages = PureMap.empty<Text, Types.PageCount>();
   };
 
   /// The oldest kept day for `today` (0 if that would be negative).
@@ -82,7 +85,7 @@ module {
     switch (PureMap.get(s.sites, Text.compare, site)) {
       case null [];
       case (?ds) {
-        Array.fromIter(Iter.filter(PureMap.entries(ds), func((d, _) : (Nat, Types.Day)) : Bool = d >= from and d <= to));
+        Iter.toArray(Iter.filter(PureMap.entries(ds), func((d, _) : (Nat, Types.Day)) : Bool = d >= from and d <= to));
       };
     };
   };
@@ -94,6 +97,7 @@ module {
       s with
       sites = PureMap.remove(s.sites, Text.compare, site);
       last = PureMap.filter<Text, Int>(s.last, Text.compare, func(k, _) = not Text.startsWith(k, #text prefix));
+      lastPath = PureMap.filter<Text, Text>(s.lastPath, Text.compare, func(k, _) = not Text.startsWith(k, #text prefix));
       seen = PureSet.filter<Text>(s.seen, Text.compare, func(k) = not Text.startsWith(k, #text prefix));
       bouncing = PureSet.filter<Text>(s.bouncing, Text.compare, func(k) = not Text.startsWith(k, #text prefix));
     };
@@ -137,25 +141,11 @@ module {
     PureMap.add(m, Text.compare, k, addKey(c, 1, 0, 0));
   };
 
-  /// Records a page view or custom event of `visitor` on `site` at `nowNs`, with the cap
-  /// `maxVisitorsPerDay`.
-  public func record(s0 : State, site : Text, visitor : Text, nowNs : Int, hit : Types.Hit) : State {
-    recordCapped(s0, site, visitor, nowNs, hit, maxVisitorsPerDay);
-  };
-
-  /// Like `record` with a given cap. A page view of a visitor not yet in `last` today, when
-  /// the site already has `maxVisitors` visitors today, only adds views (total and every
-  /// dimension); no session, visitor, `last` or `seen` entry is added. Visitors already in
-  /// `last` and custom events are counted as usual.
-  public func recordCapped(s0 : State, site : Text, visitor : Text, nowNs : Int, hit : Types.Hit, maxVisitors : Nat) : State {
-    recordCounted(s0, site, visitor, nowNs, hit, maxVisitors).0;
-  };
-
   /// The day-change step: if `today > s.day`, moves to `today`, clears the visitor state
-  /// (`last`, `seen`, `bouncing`) and prunes old days; otherwise returns `s` unchanged.
+  /// (`last`, `lastPath`, `seen`, `bouncing`) and prunes old days; otherwise returns `s` unchanged.
   public func resetDay(s : State, today : Nat) : State {
     if (today > s.day) {
-      prune({ s with day = today; last = PureMap.empty<Text, Int>(); seen = PureSet.empty<Text>(); bouncing = PureSet.empty<Text>() }, today);
+      prune({ s with day = today; last = PureMap.empty<Text, Int>(); lastPath = PureMap.empty<Text, Text>(); seen = PureSet.empty<Text>(); bouncing = PureSet.empty<Text>() }, today);
     } else s;
   };
 
@@ -173,7 +163,11 @@ module {
   let nothing : Counted = { views = 0; sessions = 0; visitors = 0; bounceAdded = false; bounceRemovedFrom = null };
 
   /// A day change is `resetDay`.
-  /// Like `recordCapped`, and also returns what it counted for the total of the day.
+  /// Records a page view or custom event of `visitor` on `site` at `nowNs`, and returns what
+  /// it counted for the total of the day. A page view of a visitor not yet in `last` today,
+  /// when the site already has `maxVisitors` visitors today, only adds views (total and every
+  /// dimension); no session, visitor, `last` or `seen` entry is added. Visitors already in
+  /// `last` and custom events are counted as usual.
   /// A custom event counts nothing; a page view over the cap counts one view only.
   public func recordCounted(s0 : State, site : Text, visitor : Text, nowNs : Int, hit : Types.Hit, maxVisitors : Nat) : (State, Counted) {
     let today = Visitor.dayOf(nowNs);
@@ -181,14 +175,24 @@ module {
     let ds = switch (PureMap.get(s.sites, Text.compare, site)) { case (?x) x; case null PureMap.empty<Nat, Types.Day>() };
     let day = switch (PureMap.get(ds, Nat.compare, today)) { case (?x) x; case null emptyDay() };
 
+    let vkey = site # "\n" # visitor;
     if (hit.name != Types.pageview) {
       let k = capped(day.events, hit.name);
-      let n = switch (PureMap.get(day.events, Text.compare, k)) { case (?n) n; case null 0 };
-      let nd = { day with events = PureMap.add(day.events, Text.compare, k, n + 1) };
-      return (put(s, site, ds, today, nd), nothing);
+      let c = switch (PureMap.get(day.events, Text.compare, k)) { case (?c) c; case null zero };
+      var seen = s.seen;
+      var newVisitor = false;
+      if (PureMap.containsKey(s.last, Text.compare, vkey)) {
+        let id = vkey # "\nevent\n" # k;
+        if (not PureSet.contains(seen, Text.compare, id)) {
+          seen := PureSet.add(seen, Text.compare, id);
+          newVisitor := true;
+        };
+      };
+      let nc = addKey(c, 1, 0, if newVisitor 1 else 0);
+      let nd = { day with events = PureMap.add(day.events, Text.compare, k, nc) };
+      return (put({ s with seen }, site, ds, today, nd), nothing);
     };
 
-    let vkey = site # "\n" # visitor;
     if (not PureMap.containsKey(s.last, Text.compare, vkey) and day.total.visitors >= maxVisitors) {
       let nd : Types.Day = {
         day with

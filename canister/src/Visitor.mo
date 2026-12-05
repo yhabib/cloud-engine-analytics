@@ -1,5 +1,6 @@
 import Array "mo:core/Array";
 import Blob "mo:core/Blob";
+import Char "mo:core/Char";
 import Int "mo:core/Int";
 import Nat8 "mo:core/Nat8";
 import Text "mo:core/Text";
@@ -19,7 +20,7 @@ module {
   /// The 32-byte visitor hash. Keeps nothing and logs nothing.
   public func hash(salt : Blob, ip : Text, userAgent : Text, siteId : Text) : Blob {
     let tail = Text.encodeUtf8(ip # "\n" # userAgent # "\n" # siteId);
-    Sha256.fromBlob(#sha256, Blob.fromArray(Array.concat(Blob.toArray(salt), Blob.toArray(tail))));
+    Sha256.fromBlob(#sha256, Array.toBlob(Array.concat(Blob.toArray(salt), Blob.toArray(tail))));
   };
 
   /// Lowercase hex, two characters per byte.
@@ -28,7 +29,7 @@ module {
     var s = "";
     for (x in b.vals()) {
       let n = Nat8.toNat(x);
-      s #= Text.fromChar(digits[n / 16]) # Text.fromChar(digits[n % 16]);
+      s #= Char.toText(digits[n / 16]) # Char.toText(digits[n % 16]);
     };
     s;
   };

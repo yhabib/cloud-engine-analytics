@@ -1,4 +1,5 @@
 import { escape } from "./chart.js";
+import { isCanisterId } from "./canister-id.js";
 
 export const RETENTION_DAYS = 396;
 export const POLL_MS = 5000;
@@ -34,12 +35,13 @@ export function renderCreateSite({ error = "", busy = false, id = "", origins = 
 <form class="settings__form" data-form="create-site" novalidate>
 <div class="field">
 <label class="field__label" for="create-site-id">Site ID</label>
-<input class="input" id="create-site-id" name="id" type="text" autocomplete="off" spellcheck="false" value="${escape(id)}">
+<input class="input" id="create-site-id" name="id" type="text" autocomplete="off" spellcheck="false" aria-describedby="create-site-id-hint" value="${escape(id)}">
+<span class="field__hint" id="create-site-id-hint">A short name for this site, used in the tracking snippet. Lowercase letters, digits and hyphens, up to 64 characters.</span>
 </div>
 <div class="field">
 <label class="field__label" for="create-site-origins">Origins</label>
-<textarea class="input" id="create-site-origins" name="origins" rows="3">${escape(origins)}</textarea>
-<span class="field__hint">One origin per line, like https://example.com</span>
+<textarea class="input" id="create-site-origins" name="origins" rows="3" aria-describedby="create-site-origins-hint">${escape(origins)}</textarea>
+<span class="field__hint" id="create-site-origins-hint">The addresses your site is served from, one per line, like https://example.com. Visits from other addresses are not counted.</span>
 </div>
 <p class="settings__error" data-form-error role="alert">${escape(error)}</p>
 <button type="submit" class="button button--primary"${busy ? " disabled" : ""}>Create site</button>
@@ -48,14 +50,27 @@ export function renderCreateSite({ error = "", busy = false, id = "", origins = 
 </div>`;
 }
 
-export function installSnippet({ site, canisterId, trackerUrl }) {
-  return `<script defer src="${trackerUrl}" data-site-id="${site}" data-canister-url="https://${canisterId}.icp.net"></script>`;
+// The analytics canister's URL for the tracker's beacons. When the dashboard is
+// served from a canister subdomain, the analytics canister lives on the same
+// gateway; anywhere else (custom domains, bare localhost) use icp.net.
+export function canisterUrl(location, canisterId) {
+  const fallback = `https://${canisterId}.icp.net`;
+  const protocol = location && location.protocol;
+  const host = location && location.host;
+  if (typeof protocol !== "string" || typeof host !== "string") return fallback;
+  const dot = host.indexOf(".");
+  if (dot < 0 || !isCanisterId(host.slice(0, dot))) return fallback;
+  return `${protocol}//${canisterId}${host.slice(dot)}`;
 }
 
-export function renderWaiting({ site, canisterId, trackerUrl }) {
+export function installSnippet({ site, canisterId, trackerUrl, location }) {
+  return `<script defer src="${trackerUrl}" data-site-id="${site}" data-canister-url="${canisterUrl(location, canisterId)}"></script>`;
+}
+
+export function renderWaiting({ site, canisterId, trackerUrl, location }) {
   return `<div class="dashboard__state onboarding" data-waiting>
 <p>Site <strong>${escape(site)}</strong> has no data yet.</p>
-<pre class="snippet"><code data-snippet>${escape(installSnippet({ site, canisterId, trackerUrl }))}</code></pre>
+<pre class="snippet"><code data-snippet>${escape(installSnippet({ site, canisterId, trackerUrl, location }))}</code></pre>
 <p>Add this snippet to every page of the app.</p>
 <p role="status">Waiting for the first visit…</p>
 </div>`;
