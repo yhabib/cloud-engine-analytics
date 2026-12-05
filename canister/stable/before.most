@@ -16,7 +16,7 @@ type DayV1__960448010 =
     total : Count__945626952;
     utmSource : Map__546314096<Text, KeyCount__124351686>
   };
-type Day__991709551 =
+type DayV2__237828325 =
   {
     browser : Map__546314096<Text, KeyCount__124351686>;
     device : Map__546314096<Text, KeyCount__124351686>;
@@ -29,6 +29,50 @@ type Day__991709551 =
     total : Count__826525258;
     utmSource : Map__546314096<Text, KeyCount__124351686>
   };
+type DayV3__652981398 =
+  {
+    browser : Map__546314096<Text, KeyCount__124351686>;
+    device : Map__546314096<Text, KeyCount__124351686>;
+    events : Map__546314096<Text, KeyCount__124351686>;
+    language : Map__546314096<Text, KeyCount__124351686>;
+    os : Map__546314096<Text, KeyCount__124351686>;
+    path : Map__546314096<Text, KeyCount__124351686>;
+    referrer : Map__546314096<Text, KeyCount__124351686>;
+    timeZone : Map__546314096<Text, KeyCount__124351686>;
+    total : Count__826525258;
+    utmSource : Map__546314096<Text, KeyCount__124351686>
+  };
+type DayV4__618651063 =
+  {
+    browser : Map__546314096<Text, KeyCount__124351686>;
+    device : Map__546314096<Text, KeyCount__124351686>;
+    events : Map__546314096<Text, KeyCount__124351686>;
+    language : Map__546314096<Text, KeyCount__124351686>;
+    os : Map__546314096<Text, KeyCount__124351686>;
+    pages : Map__546314096<Text, PageCount__1016010894>;
+    path : Map__546314096<Text, KeyCount__124351686>;
+    referrer : Map__546314096<Text, KeyCount__124351686>;
+    timeZone : Map__546314096<Text, KeyCount__124351686>;
+    total : Count__826525258;
+    utmSource : Map__546314096<Text, KeyCount__124351686>
+  };
+type Day__991709551 =
+  {
+    browser : Map__546314096<Text, KeyCount__124351686>;
+    device : Map__546314096<Text, KeyCount__124351686>;
+    events : Map__546314096<Text, KeyCount__124351686>;
+    language : Map__546314096<Text, KeyCount__124351686>;
+    os : Map__546314096<Text, KeyCount__124351686>;
+    pages : Map__546314096<Text, PageCount__1016010894>;
+    path : Map__546314096<Text, KeyCount__124351686>;
+    ref : Map__546314096<Text, KeyCount__124351686>;
+    referrer : Map__546314096<Text, KeyCount__124351686>;
+    timeZone : Map__546314096<Text, KeyCount__124351686>;
+    total : Count__826525258;
+    utmCampaign : Map__546314096<Text, KeyCount__124351686>;
+    utmMedium : Map__546314096<Text, KeyCount__124351686>;
+    utmSource : Map__546314096<Text, KeyCount__124351686>
+  };
 type Days__425707340 = Map__546314096<Nat, Day__991709551>;
 type Hours__428534920 = Map__546314096<Nat, Count__826525258>;
 type KeyCount__124351686 = {sessions : Nat; views : Nat; visitors : Nat};
@@ -38,6 +82,7 @@ type Map__546314096<K, V> = Map__929012984<K, V>;
 type Map__929012984<K, V> = Map__368546590<K, V>;
 type Nat__920180692 = Nat;
 type Nat__93962160 = Nat__920180692;
+type PageCount__1016010894 = {bounces : Nat; exits : Nat};
 type Salt__590035360 = {bytes : Blob; day : Nat};
 type Set__188022854<T> = Set__306007645<T>;
 type Set__306007645<T> = {root : Tree__420310358<T>; size : Nat__93962160};
@@ -56,13 +101,39 @@ type Tree__420310358<T> =
     #red : (Tree__420310358<T>, T, Tree__420310358<T>)
   };
 actor {
+  stable var dayState :
+    {
+      bouncing : Set__664526086<Text>;
+      day : Nat;
+      last : Map__546314096<Text, Int>;
+      seen : Set__664526086<Text>;
+      sites : Map__546314096<Text, Map__546314096<Nat, DayV3__652981398>>
+    };
+  stable var dayStateV4 :
+    {
+      bouncing : Set__664526086<Text>;
+      day : Nat;
+      last : Map__546314096<Text, Int>;
+      lastPath : Map__546314096<Text, Text>;
+      seen : Set__664526086<Text>;
+      sites : Map__546314096<Text, Map__546314096<Nat, DayV4__618651063>>
+    };
+  stable var dayStateV5 :
+    {
+      bouncing : Set__664526086<Text>;
+      day : Nat;
+      last : Map__546314096<Text, Int>;
+      lastPath : Map__546314096<Text, Text>;
+      seen : Set__664526086<Text>;
+      sites : Map__546314096<Text, Days__425707340>
+    };
   stable var days :
     {
       bouncing : Set__664526086<Text>;
       day : Nat;
       last : Map__546314096<Text, Int>;
       seen : Set__664526086<Text>;
-      sites : Map__546314096<Text, Days__425707340>
+      sites : Map__546314096<Text, Map__546314096<Nat, DayV2__237828325>>
     };
   stable var hourlyState :
     {root : Tree__106835754<Text, Hours__428534920>; size : Nat__93962160};
@@ -73,13 +144,35 @@ actor {
       root : Tree__106835754<Text, Map__546314096<Nat, Counts__880163560>>;
       size : Nat__93962160
     };
-  stable var months :
+  stable var monthState :
+    {
+      months : Map__546314096<Text, Map__546314096<Nat, DayV3__652981398>>;
+      upTo : Nat
+    };
+  stable var monthStateV4 :
+    {
+      months : Map__546314096<Text, Map__546314096<Nat, DayV4__618651063>>;
+      upTo : Nat
+    };
+  stable var monthStateV5 :
     {
       months : Map__546314096<Text, Map__546314096<Nat, Day__991709551>>;
       upTo : Nat
     };
+  stable var months :
+    {
+      months : Map__546314096<Text, Map__546314096<Nat, DayV2__237828325>>;
+      upTo : Nat
+    };
   stable var owners : [Principal];
+  stable var pathPatterns :
+    {root : Tree__106835754<Text, [Text]>; size : Nat__93962160};
   stable var publicSites : [Text];
+  stable var rejects :
+    {
+      root : Tree__106835754<Text, Map__546314096<Nat, Nat>>;
+      size : Nat__93962160
+    };
   stable var rollups :
     {
       months : Map__546314096<Text, Map__546314096<Nat, DayV1__960448010>>;
@@ -87,6 +180,7 @@ actor {
     };
   stable var salt : ?Salt__590035360;
   stable siteLimitPerMinute : Nat;
+  stable var siteViewers : [(Text, [Principal])];
   stable var siteWindow : {counts : Map__546314096<Text, Nat>; minute : Nat};
   stable var sites : [Site__515025380];
   stable var store :
