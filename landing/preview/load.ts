@@ -2,9 +2,23 @@
 // The mount stays hidden and empty unless the stats load and have visitors.
 import { parseParams } from "@cloud-engine-analytics/shared/range.js";
 import { setHtml } from "@cloud-engine-analytics/shared/ui/html.js";
-import { renderPreview } from "./render.js";
+import { renderPreview } from "./render.ts";
+import type { Stats } from "./render.ts";
 
-export async function loadPreview(el, { createClient, todayDay, onReady }) {
+/** The members of the preview element that loadPreview uses. */
+export interface PreviewElement {
+  dataset?: { canister?: string; site?: string };
+  innerHTML: string;
+  removeAttribute(name: string): void;
+}
+
+export interface PreviewDeps {
+  createClient(options: { canisterId: string }): { stats(site: string, from: number, to: number): Promise<Stats> };
+  todayDay(): number;
+  onReady?(stats: Stats): void;
+}
+
+export async function loadPreview(el: PreviewElement, { createClient, todayDay, onReady }: PreviewDeps): Promise<void> {
   const canisterId = parseParams(`?canister=${encodeURIComponent(el.dataset?.canister ?? "")}`).canister;
   const site = el.dataset?.site ?? "";
   if (!canisterId || !site) return;
