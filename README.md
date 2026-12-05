@@ -356,6 +356,8 @@ icp canister call analytics add_owner '(principal "<principal shown by the app>"
 
 ## Development
 
+Run `npm ci && npm run lint` from the repo root to run Biome lint on `app/`, `landing/` and `tracker/`. CI runs the same check with `scripts/ci/lint.sh`.
+
 CI (`scripts/ci/canister.sh`) checks that the canister source is stable-compatible with `canister/stable/before.most`. This file is the stable-type signature of the released canister. A change that breaks the stored data of an installed canister fails CI before the upgrade.
 
 Each release updates the baseline. After a release, regenerate `canister/stable/before.most` from the released commit and commit it. The next changes are then checked against what installed canisters run. From `canister/`:
