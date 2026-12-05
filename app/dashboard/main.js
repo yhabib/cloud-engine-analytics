@@ -13,10 +13,10 @@ import {
   MAX_CUSTOM_DAYS,
   isoOfDay,
   dayOfIso,
-} from "./range.js";
+} from "@cloud-engine-analytics/shared/range.js";
 import { createController } from "./controller.js";
 import { resolveCanisterId, readCanisterEnv } from "../lib/canister-id.js";
-import { METRICS, metricValue, formatMetric } from "./metrics.js";
+import { METRICS, metricValue, formatMetric } from "@cloud-engine-analytics/shared/metrics.js";
 import { sayHtml, pageTitle } from "./say.js";
 import { changeHtml } from "./changes.js";
 import { SORTS, DEFAULT_SORT } from "./overview.js";
@@ -38,7 +38,7 @@ import { init as initTabs } from "@cloud-engine-analytics/shared/ui/tabs.ts";
 import { carryCanister } from "@cloud-engine-analytics/shared/ui/shell.ts";
 
 /** @typedef {import("./controller.js").State} State */
-/** @typedef {import("./range.js").Bucket} Bucket */
+/** @typedef {import("@cloud-engine-analytics/shared/range.js").Bucket} Bucket */
 /** @typedef {import("./picker.js").MenuItem} MenuItem */
 /** @typedef {import("./types.js").Stats} Stats */
 

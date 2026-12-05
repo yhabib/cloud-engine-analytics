@@ -1,5 +1,5 @@
 // Settings section: list sites and do everything with them: create, edit origins, switch public, delete data, remove.
-import { sitePath } from "../dashboard/routes.js";
+import { sitePath } from "@cloud-engine-analytics/shared/routes.js";
 import { copyFrom } from "@cloud-engine-analytics/shared/ui/copy.ts";
 import { html, setHtml } from "@cloud-engine-analytics/shared/ui/html.js";
 import { menuHtml } from "@cloud-engine-analytics/shared/ui/menu.ts";

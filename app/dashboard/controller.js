@@ -11,13 +11,13 @@ import {
   parseParams,
   rangeDays,
   seriesKind,
-} from "./range.js";
+} from "@cloud-engine-analytics/shared/range.js";
 import { ZONES } from "./zone.js";
-import { parseRoute, sitePath } from "./routes.js";
+import { parseRoute, sitePath } from "@cloud-engine-analytics/shared/routes.js";
 import { SORTS, DEFAULT_SORT, overviewRange, summarize, filterSites, sortSites } from "./overview.js";
 import { renderCanisterStatus } from "./canister-status.js";
 import { renderSitesHeader, renderSiteGrid, renderSitesLoading } from "./site-cards.js";
-import { METRICS } from "./metrics.js";
+import { METRICS } from "@cloud-engine-analytics/shared/metrics.js";
 import { renderLoading, renderError } from "./panels.js";
 import { renderGround } from "./ground.js";
 import {

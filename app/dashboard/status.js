@@ -1,4 +1,4 @@
-import { RANGES, DEFAULT_RANGE } from "./range.js";
+import { RANGES, DEFAULT_RANGE } from "@cloud-engine-analytics/shared/range.js";
 
 // The short text for the visually hidden status line of the report.
 export function reportStatus({ kind, site, rangeId, count, query } = {}) {
