@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readStyle, tokenNames, usedVars, hasRawColor } from "../css-helpers.mjs";
+import { cssRules, readStyle, tokenNames, usedVars, hasRawColor } from "../css-helpers.mjs";
 
 import { isHtml } from "../ui/html.js";
 
@@ -93,13 +93,11 @@ test("map.css uses only tokens, no raw colour, and scoped selectors", () => {
     assert.ok(tokens.has(name), name);
   }
   assert.equal(hasRawColor(css), false);
-  const selectors = css.replace(/\{[^}]*\}/g, "{").split("{").map((s) => s.trim()).filter(Boolean);
-  for (const group of selectors) {
-    for (const sel of group.split(",")) assert.ok(sel.trim().startsWith(".dash "), sel);
-  }
-  const rule = css.match(/\.map-country--on\s*\{[^}]*\}/)[0];
-  assert.match(rule, /--dash-bar/);
-  assert.match(rule, /--dash-paper/);
+  const rules = cssRules(css);
+  for (const { selectors } of rules) for (const sel of selectors) assert.ok(sel.startsWith(".dash "), sel);
+  const on = rules.find((r) => r.selectors.some((s) => s.endsWith(".map-country--on")));
+  assert.match(Object.values(on.decls).join(" "), /--dash-bar/);
+  assert.match(Object.values(on.decls).join(" "), /--dash-paper/);
 });
 
 test("renderMap returns Html", () => {

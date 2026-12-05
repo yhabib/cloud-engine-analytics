@@ -1,3 +1,4 @@
+import { suite; test } "mo:test";
 import Nat "mo:core/Nat";
 import Text "mo:core/Text";
 import PureMap "mo:core/pure/Map";
@@ -110,92 +111,6 @@ func sameDaysV2V3(o : PureMap.Map<Text, PureMap.Map<Nat, Migration.DayV2>>, n : 
   true;
 };
 
-// V1 -> V2: empty values
-let es2 = Migration.storeV2(Migration.emptyStore());
-assert PureMap.isEmpty(es2.sites) and es2.day == 0 and PureMap.isEmpty(es2.last);
-assert PureSet.isEmpty(es2.seen) and PureSet.isEmpty(es2.bouncing);
-let er2 = Migration.rollupsV2(Migration.emptyRollups());
-assert PureMap.isEmpty(er2.months) and er2.upTo == 0;
-
-// V1 -> V2: store
-var last = PureMap.empty<Text, Int>();
-last := PureMap.add(last, Text.compare, "a\nv1", 123);
-last := PureMap.add(last, Text.compare, "b\nv2", 456);
-var seen = PureSet.empty<Text>();
-seen := PureSet.add(seen, Text.compare, "a\nv1\npath\n/a");
-seen := PureSet.add(seen, Text.compare, "b\nv2\ntotal\n");
-let old1 : Migration.StoreV1 = { sites = sitesV1(); day = 107; last; seen };
-let ns2 = Migration.storeV2(old1);
-assert sameDaysV1V2(old1.sites, ns2.sites);
-assert ns2.day == 107;
-assert ns2.last == old1.last and PureMap.size(ns2.last) == 2;
-assert ns2.seen == old1.seen and PureSet.size(ns2.seen) == 2;
-assert PureSet.isEmpty(ns2.bouncing);
-
-// V1 -> V2: rollups
-let oldR1 : Migration.RollupV1 = { months = sitesV1(); upTo = 105 };
-let nr2 = Migration.rollupsV2(oldR1);
-assert sameDaysV1V2(oldR1.months, nr2.months);
-assert nr2.upTo == 105;
-
-// V2 -> V3: empty values
-let es3 = Migration.storeV3(Migration.emptyStoreV2());
-assert PureMap.isEmpty(es3.sites) and es3.day == 0 and PureMap.isEmpty(es3.last);
-assert PureSet.isEmpty(es3.seen) and PureSet.isEmpty(es3.bouncing);
-let er3 = Migration.rollupsV3(Migration.emptyRollupsV2());
-assert PureMap.isEmpty(er3.months) and er3.upTo == 0;
-
-// V2 -> V3: store
-var bouncing = PureSet.empty<Text>();
-bouncing := PureSet.add(bouncing, Text.compare, "a\nv1");
-let old2 : Migration.StoreV2 = { sites = sitesV2(); day = 107; last; seen; bouncing };
-let ns3 = Migration.storeV3(old2);
-assert sameDaysV2V3(old2.sites, ns3.sites);
-assert ns3.day == 107;
-assert ns3.last == old2.last and PureMap.size(ns3.last) == 2;
-assert ns3.seen == old2.seen and PureSet.size(ns3.seen) == 2;
-assert ns3.bouncing == old2.bouncing and PureSet.size(ns3.bouncing) == 1;
-
-// V2 -> V3: rollups
-let oldR2 : Migration.RollupV2 = { months = sitesV2(); upTo = 105 };
-let nr3 = Migration.rollupsV3(oldR2);
-assert sameDaysV2V3(oldR2.months, nr3.months);
-assert nr3.upTo == 105;
-
-// Full chain V1 -> V2 -> V3
-let chainStore = Migration.storeV3(Migration.storeV2(old1));
-assert sameDaysV2V3(ns2.sites, chainStore.sites);
-assert chainStore.day == 107;
-assert chainStore.last == old1.last;
-assert chainStore.seen == old1.seen;
-assert PureSet.isEmpty(chainStore.bouncing);
-let chainRollup = Migration.rollupsV3(Migration.rollupsV2(oldR1));
-assert sameDaysV2V3(nr2.months, chainRollup.months);
-assert chainRollup.upTo == 105;
-
-// Large V2 -> V3 input: 60 days with 1000 events each does not trap
-var bigEvents = PureMap.empty<Text, Nat>();
-for (i in Nat.range(0, 1000)) {
-  bigEvents := PureMap.add(bigEvents, Text.compare, "e" # Nat.toText(i), i + 1);
-};
-let bigDay : Migration.DayV2 = { dayV2(0) with events = bigEvents };
-var bigDays = PureMap.empty<Nat, Migration.DayV2>();
-for (d in Nat.range(0, 60)) {
-  bigDays := PureMap.add(bigDays, Nat.compare, 1000 + d, bigDay);
-};
-let bigStore : Migration.StoreV2 = {
-  Migration.emptyStoreV2() with
-  sites = PureMap.add(PureMap.empty<Text, PureMap.Map<Nat, Migration.DayV2>>(), Text.compare, "big", bigDays);
-  day = 1059;
-};
-let bigOut = Migration.storeV3(bigStore);
-let ?bigSite = PureMap.get(bigOut.sites, Text.compare, "big") else { assert false; loop {} };
-assert PureMap.size(bigSite) == 60;
-let ?firstOut = PureMap.get(bigSite, Nat.compare, 1000) else { assert false; loop {} };
-assert PureMap.size(firstOut.events) == 1000;
-assert PureMap.get(firstOut.events, Text.compare, "e999") == ?{ views = 1000; sessions = 0; visitors = 0 };
-
-// V3 -> V4: every count, day and month is kept; `pages` and `lastPath` start empty
 func dayV3(n : Nat) : Migration.DayV3 = { dayV2(n) with events = PureMap.map<Text, Nat, Types.KeyCount>(dayV2(n).events, func(_, v) = { views = v; sessions = 0; visitors = 1 }) };
 func sitesV3() : PureMap.Map<Text, PureMap.Map<Nat, Migration.DayV3>> {
   var r = PureMap.empty<Text, PureMap.Map<Nat, Migration.DayV3>>();
@@ -223,18 +138,121 @@ func sameDaysV3V4(o : PureMap.Map<Text, PureMap.Map<Nat, Migration.DayV3>>, n : 
   };
   true;
 };
-let es4 = Migration.storeV4(Migration.emptyStoreV3());
-assert PureMap.isEmpty(es4.sites) and es4.day == 0 and PureMap.isEmpty(es4.last) and PureMap.isEmpty(es4.lastPath);
-assert PureSet.isEmpty(es4.seen) and PureSet.isEmpty(es4.bouncing);
-let er4 = Migration.rollupsV4(Migration.emptyRollupsV3());
-assert PureMap.isEmpty(er4.months) and er4.upTo == 0;
 
-let old3 : Migration.StoreV3 = { sites = sitesV3(); day = 107; last; seen; bouncing };
-let ns4 = Migration.storeV4(old3);
-assert sameDaysV3V4(old3.sites, ns4.sites);
-assert ns4.day == 107 and ns4.last == last and ns4.seen == seen and ns4.bouncing == bouncing;
-assert PureMap.isEmpty(ns4.lastPath);
-let oldR3 : Migration.RollupV3 = { months = sitesV3(); upTo = 105 };
-let nr4 = Migration.rollupsV4(oldR3);
-assert sameDaysV3V4(oldR3.months, nr4.months);
-assert nr4.upTo == 105;
+let last : PureMap.Map<Text, Int> = PureMap.fromIter<Text, Int>([("a\nv1", 123), ("b\nv2", 456)].vals(), Text.compare);
+let seen : PureSet.Set<Text> = PureSet.fromIter<Text>(["a\nv1\npath\n/a", "b\nv2\ntotal\n"].vals(), Text.compare);
+let bouncing : PureSet.Set<Text> = PureSet.fromIter<Text>(["a\nv1"].vals(), Text.compare);
+
+suite("Migration", func() {
+  test("V1 -> V2 empty values", func() {
+    let es2 = Migration.storeV2(Migration.emptyStore());
+    assert PureMap.isEmpty(es2.sites) and es2.day == 0 and PureMap.isEmpty(es2.last);
+    assert PureSet.isEmpty(es2.seen) and PureSet.isEmpty(es2.bouncing);
+    let er2 = Migration.rollupsV2(Migration.emptyRollups());
+    assert PureMap.isEmpty(er2.months) and er2.upTo == 0;
+  });
+
+  test("V1 -> V2 store", func() {
+    let old1 : Migration.StoreV1 = { sites = sitesV1(); day = 107; last; seen };
+    let ns2 = Migration.storeV2(old1);
+    assert sameDaysV1V2(old1.sites, ns2.sites);
+    assert ns2.day == 107;
+    assert ns2.last == old1.last and PureMap.size(ns2.last) == 2;
+    assert ns2.seen == old1.seen and PureSet.size(ns2.seen) == 2;
+    assert PureSet.isEmpty(ns2.bouncing);
+  });
+
+  test("V1 -> V2 rollups", func() {
+    let oldR1 : Migration.RollupV1 = { months = sitesV1(); upTo = 105 };
+    let nr2 = Migration.rollupsV2(oldR1);
+    assert sameDaysV1V2(oldR1.months, nr2.months);
+    assert nr2.upTo == 105;
+  });
+
+  test("V2 -> V3 empty values", func() {
+    let es3 = Migration.storeV3(Migration.emptyStoreV2());
+    assert PureMap.isEmpty(es3.sites) and es3.day == 0 and PureMap.isEmpty(es3.last);
+    assert PureSet.isEmpty(es3.seen) and PureSet.isEmpty(es3.bouncing);
+    let er3 = Migration.rollupsV3(Migration.emptyRollupsV2());
+    assert PureMap.isEmpty(er3.months) and er3.upTo == 0;
+  });
+
+  test("V2 -> V3 store", func() {
+    let old2 : Migration.StoreV2 = { sites = sitesV2(); day = 107; last; seen; bouncing };
+    let ns3 = Migration.storeV3(old2);
+    assert sameDaysV2V3(old2.sites, ns3.sites);
+    assert ns3.day == 107;
+    assert ns3.last == old2.last and PureMap.size(ns3.last) == 2;
+    assert ns3.seen == old2.seen and PureSet.size(ns3.seen) == 2;
+    assert ns3.bouncing == old2.bouncing and PureSet.size(ns3.bouncing) == 1;
+  });
+
+  test("V2 -> V3 rollups", func() {
+    let oldR2 : Migration.RollupV2 = { months = sitesV2(); upTo = 105 };
+    let nr3 = Migration.rollupsV3(oldR2);
+    assert sameDaysV2V3(oldR2.months, nr3.months);
+    assert nr3.upTo == 105;
+  });
+
+  test("full chain V1 -> V2 -> V3 preserves store and rollups", func() {
+    let old1 : Migration.StoreV1 = { sites = sitesV1(); day = 107; last; seen };
+    let ns2 = Migration.storeV2(old1);
+    let chainStore = Migration.storeV3(Migration.storeV2(old1));
+    assert sameDaysV2V3(ns2.sites, chainStore.sites);
+    assert chainStore.day == 107;
+    assert chainStore.last == old1.last;
+    assert chainStore.seen == old1.seen;
+    assert PureSet.isEmpty(chainStore.bouncing);
+    let oldR1 : Migration.RollupV1 = { months = sitesV1(); upTo = 105 };
+    let nr2 = Migration.rollupsV2(oldR1);
+    let chainRollup = Migration.rollupsV3(Migration.rollupsV2(oldR1));
+    assert sameDaysV2V3(nr2.months, chainRollup.months);
+    assert chainRollup.upTo == 105;
+  });
+
+  test("large V2 -> V3 input of 60 days with 1000 events each does not trap", func() {
+    var bigEvents = PureMap.empty<Text, Nat>();
+    for (i in Nat.range(0, 1000)) {
+      bigEvents := PureMap.add(bigEvents, Text.compare, "e" # Nat.toText(i), i + 1);
+    };
+    let bigDay : Migration.DayV2 = { dayV2(0) with events = bigEvents };
+    var bigDays = PureMap.empty<Nat, Migration.DayV2>();
+    for (d in Nat.range(0, 60)) {
+      bigDays := PureMap.add(bigDays, Nat.compare, 1000 + d, bigDay);
+    };
+    let bigStore : Migration.StoreV2 = {
+      Migration.emptyStoreV2() with
+      sites = PureMap.add(PureMap.empty<Text, PureMap.Map<Nat, Migration.DayV2>>(), Text.compare, "big", bigDays);
+      day = 1059;
+    };
+    let bigOut = Migration.storeV3(bigStore);
+    let ?bigSite = PureMap.get(bigOut.sites, Text.compare, "big") else { assert false; loop {} };
+    assert PureMap.size(bigSite) == 60;
+    let ?firstOut = PureMap.get(bigSite, Nat.compare, 1000) else { assert false; loop {} };
+    assert PureMap.size(firstOut.events) == 1000;
+    assert PureMap.get(firstOut.events, Text.compare, "e999") == ?{ views = 1000; sessions = 0; visitors = 0 };
+  });
+
+  test("V3 -> V4 empty values", func() {
+    let es4 = Migration.storeV4(Migration.emptyStoreV3());
+    assert PureMap.isEmpty(es4.sites) and es4.day == 0 and PureMap.isEmpty(es4.last) and PureMap.isEmpty(es4.lastPath);
+    assert PureSet.isEmpty(es4.seen) and PureSet.isEmpty(es4.bouncing);
+    let er4 = Migration.rollupsV4(Migration.emptyRollupsV3());
+    assert PureMap.isEmpty(er4.months) and er4.upTo == 0;
+  });
+
+  test("V3 -> V4 store keeps every count and day with empty pages and lastPath", func() {
+    let old3 : Migration.StoreV3 = { sites = sitesV3(); day = 107; last; seen; bouncing };
+    let ns4 = Migration.storeV4(old3);
+    assert sameDaysV3V4(old3.sites, ns4.sites);
+    assert ns4.day == 107 and ns4.last == last and ns4.seen == seen and ns4.bouncing == bouncing;
+    assert PureMap.isEmpty(ns4.lastPath);
+  });
+
+  test("V3 -> V4 rollups keeps every count and month with empty pages", func() {
+    let oldR3 : Migration.RollupV3 = { months = sitesV3(); upTo = 105 };
+    let nr4 = Migration.rollupsV4(oldR3);
+    assert sameDaysV3V4(oldR3.months, nr4.months);
+    assert nr4.upTo == 105;
+  });
+});

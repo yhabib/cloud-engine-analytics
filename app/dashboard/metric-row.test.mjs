@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readStyle, tokenNames, usedVars, hasRawColor } from "../css-helpers.mjs";
+import { cssRules, readStyle, tokenNames, usedVars, hasRawColor } from "../css-helpers.mjs";
 import { ROW_METRICS, mountMetricRow } from "./metric-row.js";
 
 function fakeEl() {
@@ -96,8 +96,8 @@ test("metric-row.css uses tokens, scoped selectors, both queries", () => {
   const names = tokenNames();
   for (const v of usedVars(css)) assert.ok(names.has(v), `undeclared token ${v}`);
   assert.equal(hasRawColor(css), false);
-  const sels = css.replace(/@media[^{]*\{/g, "").replace(/\{[^}]*\}/g, "{").split("{").flatMap((s) => s.split(",")).map((s) => s.replace(/[}\s]+/g, " ").trim()).filter(Boolean);
-  for (const s of sels) assert.ok(s.startsWith(".dash "), `selector ${s}`);
-  assert.match(css, /@media \(max-width: 900px\)[\s\S]*grid-template-columns: 1fr 1fr/);
-  assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
+  const rules = cssRules(css);
+  for (const { selectors } of rules) for (const s of selectors) assert.ok(s.startsWith(".dash "), `selector ${s}`);
+  assert.ok(rules.some((r) => r.media === "(max-width: 900px)" && r.decls["grid-template-columns"] === "1fr 1fr"));
+  assert.ok(rules.some((r) => r.media === "(prefers-reduced-motion: reduce)"));
 });
