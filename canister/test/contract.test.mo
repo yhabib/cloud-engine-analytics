@@ -21,13 +21,13 @@ suite("Beacon fixtures", func() {
         case null assert false;
       };
       assert Text.encodeUtf8(ex.body).size() <= 2048;
-      assert Event.parse(Text.encodeUtf8(ex.body), site) == ?{
-        name = ex.name;
-        path = ex.path;
-        referrer = ex.referrer;
-        utmSource = ex.utmSource;
-        language = ex.language;
-        timeZone = ex.timeZone;
+      switch (Event.parse(Text.encodeUtf8(ex.body), site)) {
+        case (?e) {
+          assert e.name == ex.name and e.path == ex.path and e.referrer == ex.referrer;
+          assert e.utmSource == ex.utmSource and e.language == ex.language and e.timeZone == ex.timeZone;
+          assert e.utmMedium == "(none)" and e.utmCampaign == "(none)" and e.ref == "(none)";
+        };
+        case null assert false;
       };
     });
   };
