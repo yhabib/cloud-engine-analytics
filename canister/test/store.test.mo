@@ -62,17 +62,26 @@ assert eq(day(s, "b", 0).total, 1, 1, 1);
 assert eq(day(s, "a", 0).total, 6, 4, 2);
 assert Store.days(s, "zz", 0, 10).size() == 0;
 
-// custom events
+// custom events: views always count; visitors count once per visitor, name and day,
+// only when the visitor already sent a page view to this site today.
 let before = day(s, "a", 0).total;
-s := record(s, "a", "v1", 80 * minNs, event("signup"));
-s := record(s, "a", "v1", 81 * minNs, event("signup"));
+let (s1, evCounted) = Store.recordCounted(s, "a", "v1", 80 * minNs, event("signup"), Store.maxVisitorsPerDay);
+assert evCounted == { views = 0; sessions = 0; visitors = 0; bounceAdded = false; bounceRemovedFrom = null };
+s := record(s1, "a", "v1", 81 * minNs, event("signup"));
+s := record(s, "a", "v2", 81 * minNs + 1, event("signup"));
+// v9 has no page view today: adds a view, not a visitor, and does not enter `last` or `seen`
 s := record(s, "a", "v9", 82 * minNs, event("buy"));
 assert day(s, "a", 0).total == before;
-assert PureMap.get(day(s, "a", 0).events, Text.compare, "signup") == ?2;
-assert PureMap.get(day(s, "a", 0).events, Text.compare, "buy") == ?1;
+assert eq(cnt(day(s, "a", 0).events, "signup"), 3, 0, 2);
+assert eq(cnt(day(s, "a", 0).events, "buy"), 1, 0, 0);
+assert PureMap.get(s.last, Text.compare, "a\nv9") == null;
 // events leave the session state alone: v9 is still new on first page view
 s := record(s, "a", "v9", 83 * minNs, hit("/x"));
 assert eq(day(s, "a", 0).total, before.views + 1, before.sessions + 1, before.visitors + 1);
+// now v9 has a page view today, so a new "buy" event counts v9 as a visitor once
+s := record(s, "a", "v9", 84 * minNs, event("buy"));
+s := record(s, "a", "v9", 85 * minNs, event("buy"));
+assert eq(cnt(day(s, "a", 0).events, "buy"), 3, 0, 1);
 
 // "(other)" cap
 var c = Store.empty();
@@ -90,11 +99,18 @@ assert cnt(day(c, "a", 0).path, "/p0").views == 2;
 // the visitor set uses the stored key: another visitor of an overflow path adds to (other)
 c := record(c, "a", "w", 0, hit("/zzz"));
 assert eq(cnt(day(c, "a", 0).path, "(other)"), 2, 1, 2);
-// events are capped as well
-var e = Store.empty();
+// events are capped as well, including visitor counting on "(other)"
+var e = record(Store.empty(), "a", "v", 0, hit("/"));
 for (i in Nat.range(0, Store.maxKeys + 1)) { e := record(e, "a", "v", 0, event("e" # Nat.toText(i))) };
 assert PureMap.size(day(e, "a", 0).events) == Store.maxKeys + 1;
-assert PureMap.get(day(e, "a", 0).events, Text.compare, "(other)") == ?1;
+assert eq(cnt(day(e, "a", 0).events, "(other)"), 1, 0, 1);
+// same visitor sending another overflow event adds a view, not a second visitor
+e := record(e, "a", "v", 0, event("overflow2"));
+assert eq(cnt(day(e, "a", 0).events, "(other)"), 2, 0, 1);
+// another visitor with a page view sending an overflow event adds both view and visitor
+e := record(e, "a", "w", 0, hit("/"));
+e := record(e, "a", "w", 0, event("overflow3"));
+assert eq(cnt(day(e, "a", 0).events, "(other)"), 3, 0, 2);
 
 // new day clears the session state
 var n = record(Store.empty(), "a", "v", 5 * dayNs, hit("/"));
@@ -204,13 +220,21 @@ assert eq(cnt(day(k, "a", 0).path, "/y"), 1, 0, 1);
 // the cap is per site
 k := recordCap(k, "b", "v3", 42 * minNs, hit("/x"), 2);
 assert eq(day(k, "b", 0).total, 1, 1, 1);
-// custom events from a capped visitor
+// custom events from a capped visitor: view counts, visitor does not, seen unchanged
+let seenBeforeEv = PureSet.size(k.seen);
 k := recordCap(k, "a", "v3", 43 * minNs, event("signup"), 2);
-assert PureMap.get(day(k, "a", 0).events, Text.compare, "signup") == ?1;
-// next day: v3 is new again
+assert eq(cnt(day(k, "a", 0).events, "signup"), 1, 0, 0);
+assert PureSet.size(k.seen) == seenBeforeEv;
+// custom event from a non-capped visitor counts as a visitor
+k := recordCap(k, "a", "v1", 44 * minNs, event("signup"), 2);
+assert eq(cnt(day(k, "a", 0).events, "signup"), 2, 0, 1);
+// next day: v3 is new again, and same visitor counts for events again after a page view
 k := recordCap(k, "a", "v3", dayNs + minNs, hit("/z"), 2);
 assert eq(day(k, "a", 1).total, 1, 1, 1);
 assert PureMap.get(k.last, Text.compare, "a\nv3") != null;
+k := recordCap(k, "a", "v1", dayNs + 2 * minNs, hit("/x"), 2);
+k := recordCap(k, "a", "v1", dayNs + 3 * minNs, event("signup"), 2);
+assert eq(cnt(day(k, "a", 1).events, "signup"), 1, 0, 1);
 
 // two sessions with one view each: two bounces
 var bz = record(Store.empty(), "a", "v", 0, hit("/"));
@@ -244,3 +268,13 @@ bd := record(bd, "a", "v", 3 * minNs, hit("/")); // second view
 assert day(bd, "a", 0).total.bounces == 0;
 bd := record(bd, "a", "v", 4 * minNs, hit("/")); // third view: no change
 assert day(bd, "a", 0).total.bounces == 0;
+
+// lastPath: deleteSite removes only the keys of that site
+var lp = record(Store.empty(), "a", "v", 7 * dayNs, hit("/"));
+assert PureMap.size(lp.lastPath) == 1;
+lp := { lp with lastPath = PureMap.add(PureMap.add(PureMap.add(lp.lastPath, Text.compare, "a\nv", "/x"), Text.compare, "ab\nv", "/y"), Text.compare, "b\nv", "/z") };
+let lpDel = Store.deleteSite(lp, "a");
+assert PureMap.get(lpDel.lastPath, Text.compare, "a\nv") == null;
+assert PureMap.get(lpDel.lastPath, Text.compare, "ab\nv") == ?"/y";
+assert PureMap.get(lpDel.lastPath, Text.compare, "b\nv") == ?"/z";
+assert PureMap.size(lpDel.lastPath) == 2;

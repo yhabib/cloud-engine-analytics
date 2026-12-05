@@ -14,9 +14,10 @@ func k(v : Nat, s : Nat, u : Nat) : Types.KeyCount = { views = v; sessions = s; 
 func cm(xs : [(Text, Types.KeyCount)]) : CM = PureMap.fromIter<Text, Types.KeyCount>(xs.vals(), Text.compare);
 
 let none : CM = PureMap.empty<Text, Types.KeyCount>();
-let noEvents = PureMap.empty<Text, Nat>();
 
-func day(total : Types.Count, path : CM, events : [(Text, Nat)]) : Types.Day = {
+func ev(v : Nat, u : Nat) : Types.KeyCount = { views = v; sessions = 0; visitors = u };
+
+func day(total : Types.Count, path : CM, events : [(Text, Types.KeyCount)]) : Types.Day = {
   total = total;
   path = path;
   referrer = none;
@@ -26,7 +27,8 @@ func day(total : Types.Count, path : CM, events : [(Text, Nat)]) : Types.Day = {
   os = none;
   language = none;
   timeZone = none;
-  events = PureMap.fromIter<Text, Nat>(events.vals(), Text.compare);
+  events = cm(events);
+  pages = PureMap.empty<Text, Types.PageCount>();
 };
 
 // empty input
@@ -39,8 +41,8 @@ assert e.oses.size() == 0 and e.languages.size() == 0 and e.timeZones.size() == 
 assert e.events.size() == 0;
 
 // sums over three days, day rows, events
-let d1 = day(c(5, 2, 2), cm([("/a", k(3, 1, 1)), ("/b", k(2, 1, 1))]), [("signup", 2), ("buy", 1)]);
-let d2 = day(c(4, 1, 1), cm([("/b", k(4, 1, 1))]), [("signup", 1)]);
+let d1 = day(c(5, 2, 2), cm([("/a", k(3, 1, 1)), ("/b", k(2, 1, 1))]), [("signup", ev(2, 2)), ("buy", ev(1, 0))]);
+let d2 = day(c(4, 1, 1), cm([("/b", k(4, 1, 1))]), [("signup", ev(1, 1))]);
 let d3 = day(c(1, 1, 1), cm([("/a", k(1, 1, 1)), ("/c", k(0, 0, 1))]), []);
 let s = Stats.compute("s", 10, 12, [(10, d1), (11, d2), (12, d3)]);
 assert s.total == c(10, 4, 4);
@@ -55,9 +57,7 @@ assert s.paths[1] == { key = "/a"; views = 4; sessions = 2; visitors = 2 };
 assert s.paths[2] == { key = "/c"; views = 0; sessions = 0; visitors = 1 };
 assert s.devices.size() == 1 and s.devices[0].views == 10;
 assert s.events.size() == 2;
-assert s.events[0] == { name = "signup"; count = 3; visitors = 0 };
-assert s.eventDays == [];
-for (r in s.events.vals()) { assert r.visitors == 0 };
+assert s.events[0] == { name = "signup"; count = 3; visitors = 3 };
 assert s.events[1] == { name = "buy"; count = 1; visitors = 0 };
 
 // two days
@@ -66,7 +66,7 @@ assert t.total == c(9, 3, 3);
 assert t.paths[0].key == "/b" and t.paths[0].views == 6;
 
 // tie-break by key ascending, events too
-let tie = day(c(0, 0, 0), cm([("z", k(2, 0, 0)), ("b", k(2, 0, 0)), ("m", k(2, 0, 0)), ("a", k(1, 0, 0))]), [("y", 2), ("x", 2), ("w", 5)]);
+let tie = day(c(0, 0, 0), cm([("z", k(2, 0, 0)), ("b", k(2, 0, 0)), ("m", k(2, 0, 0)), ("a", k(1, 0, 0))]), [("y", ev(2, 1)), ("x", ev(2, 2)), ("w", ev(5, 3))]);
 let ts = Stats.compute("s", 0, 0, [(0, tie)]);
 assert ts.paths.size() == 4;
 assert ts.paths[0].key == "b" and ts.paths[1].key == "m" and ts.paths[2].key == "z" and ts.paths[3].key == "a";
@@ -79,10 +79,10 @@ func key(i : Nat) : Text {
   if (i < 10) "k00" # t else if (i < 100) "k0" # t else "k" # t;
 };
 var big = none;
-var evs : [(Text, Nat)] = [];
+var evs : [(Text, Types.KeyCount)] = [];
 for (i in Nat.range(0, 150)) {
   big := PureMap.add(big, Text.compare, key(i), k(if (i >= 140) 2 else 1, 0, 0));
-  evs := Array.concat(evs, [(key(i), if (i >= 140) 2 else 1)]);
+  evs := Array.concat(evs, [(key(i), ev(if (i >= 140) 2 else 1, 1))]);
 };
 let bd = day(c(0, 0, 0), big, evs);
 let b = Stats.compute("s", 0, 1, [(0, bd), (1, day(c(0, 0, 0), none, []))]);
@@ -92,15 +92,17 @@ assert b.paths[10].key == "k000" and b.paths[99].key == "k089";
 assert b.events.size() == 100;
 assert b.events[0].name == "k140" and b.events[10].name == "k000" and b.events[99].name == "k089";
 
-// computeParts: totals and day rows from days, lists from parts
-let sum12 = day(c(9, 3, 3), cm([("/a", k(3, 1, 1)), ("/b", k(6, 2, 2))]), [("signup", 3), ("buy", 1)]);
+// computeParts: totals and day rows from days, lists from parts (including event visitors summed over rollups)
+let sum12 = day(c(9, 3, 3), cm([("/a", k(3, 1, 1)), ("/b", k(6, 2, 2))]), [("signup", ev(3, 3)), ("buy", ev(1, 0))]);
 let cp = Stats.computeParts("s", 1, 2, [(1, d1), (2, d2)], [sum12]);
 assert cp.total == c(9, 3, 3);
 assert cp.rejected == 0;
 assert cp.utmMediums == [] and cp.utmCampaigns == [] and cp.refs == [];
 assert cp.days.size() == 2 and cp.days[1] == { day = 2; views = 4; sessions = 1; visitors = 1; bounces = 0 };
 assert cp.paths == [{ key = "/b"; views = 6; sessions = 2; visitors = 2 }, { key = "/a"; views = 3; sessions = 1; visitors = 1 }];
-assert cp.events == [{ name = "signup"; count = 3; visitors = 0 }, { name = "buy"; count = 1; visitors = 0 }];
+assert cp.events == [{ name = "signup"; count = 3; visitors = 3 }, { name = "buy"; count = 1; visitors = 0 }];
+let cpRollups = Stats.computeParts("s", 1, 3, [(1, d1), (2, d2), (3, d3)], [sum12, day(c(1, 1, 1), none, [("signup", ev(4, 2)), ("buy", ev(2, 1))])]);
+assert cpRollups.events == [{ name = "signup"; count = 7; visitors = 5 }, { name = "buy"; count = 3; visitors = 1 }];
 let cp2 = Stats.computeParts("s", 1, 2, [(1, d1)], [d2, d3]);
 assert cp2.total == c(5, 2, 2);
 assert cp2.paths.size() == 3 and cp2.paths[0].key == "/b" and cp2.paths[0].views == 4;
@@ -115,13 +117,13 @@ func many(i : Nat) : Types.Day {
     if ((j + i) % 3 != 0) { items := Array.concat(items, [("k" # Nat.toText(j), k(1 + (j + i) % 4, 1, 1))]) };
     j += 1;
   };
-  var ev : [(Text, Nat)] = [];
+  var evs : [(Text, Types.KeyCount)] = [];
   j := 0;
   while (j < 120) {
-    if ((j * i) % 2 == 0) { ev := Array.concat(ev, [("e" # Nat.toText(j), 1 + j % 3)]) };
+    if ((j * i) % 2 == 0) { evs := Array.concat(evs, [("e" # Nat.toText(j), ev(1 + j % 3, 1))]) };
     j += 1;
   };
-  { day(c(10 + i, 1, 1), cm(items), ev) with browser = cm(items) };
+  { day(c(10 + i, 1, 1), cm(items), evs) with browser = cm(items) };
 };
 let manyDays = Array.tabulate<(Nat, Types.Day)>(7, func i = (i + 100, many(i)));
 let ma = Stats.compute("s", 100, 106, manyDays);
@@ -157,3 +159,36 @@ assert bs.paths == [{ key = "/a"; views = 10; sessions = 6; visitors = 6 }];
 let bp = Stats.computeParts("s", 20, 21, [(20, bd1), (21, bd2)], [bd3]);
 assert bp.total == cb(9, 5, 5, 3);
 assert bp.days[1].bounces == 2;
+
+// eventDays
+assert e.eventDays == [];
+assert s.eventDays == [
+  { day = 10; name = "buy"; count = 1; visitors = 0 },
+  { day = 10; name = "signup"; count = 2; visitors = 2 },
+  { day = 11; name = "signup"; count = 1; visitors = 1 },
+];
+
+// only the top maxSeriesEvents names, in day then name order
+func nm(i : Nat) : Text = "ev" # (if (i < 10) "0" else "") # Nat.toText(i);
+let manyEv = Array.tabulate<(Text, Types.KeyCount)>(12, func i = (nm(i), ev(100 - i, 1)));
+let me1 = day(c(1, 1, 1), none, manyEv);
+let me2 = day(c(1, 1, 1), none, Array.tabulate<(Text, Types.KeyCount)>(12, func i = (nm(i), ev(i + 1, 2))));
+let mes = Stats.compute("s", 5, 6, [(5, me1), (6, me2)]);
+assert mes.eventDays.size() == Stats.maxSeriesEvents * 2;
+for (r in mes.eventDays.vals()) { assert r.name != nm(10) and r.name != nm(11) };
+for (i in Nat.range(0, 20)) {
+  let r = mes.eventDays[i];
+  assert r.day == 5 + i / 10 and r.name == nm(i % 10);
+  assert r.count == (if (i < 10) 100 - i else i % 10 + 1);
+  assert r.visitors == (if (i < 10) 1 else 2);
+};
+
+// computeParts: the series comes from the stored days; names from the rollup sum still get rows
+let rd1 = day(c(1, 1, 1), none, [("a", ev(1, 1))]);
+let rd2 = day(c(1, 1, 1), none, [("a", ev(2, 1)), ("b", ev(1, 1))]);
+let rollup = day(c(0, 0, 0), none, [("a", ev(5, 3)), ("z", ev(50, 7))]);
+let rp = Stats.computeParts("s", 7, 8, [(7, rd1), (8, rd2)], [rollup]);
+assert rp.events.size() == 2 and rp.events[0].name == "z";
+assert rp.eventDays == [{ day = 7; name = "a"; count = 1; visitors = 1 }, { day = 8; name = "a"; count = 2; visitors = 1 }];
+let rp2 = Stats.computeParts("s", 7, 8, [(7, rd1), (8, rd2)], [day(c(0, 0, 0), none, [("b", ev(9, 3))])]);
+assert rp2.eventDays == [{ day = 8; name = "b"; count = 1; visitors = 1 }];

@@ -48,7 +48,12 @@ export const idlFactory = ({ IDL }) => {
     utmCampaigns: IDL.Vec(Row),
     refs: IDL.Vec(Row),
   });
-  const SiteInfo = IDL.Record({ id: IDL.Text, isPublic: IDL.Bool, origins: IDL.Vec(IDL.Text) });
+  const SiteInfo = IDL.Record({
+    id: IDL.Text,
+    isPublic: IDL.Bool,
+    origins: IDL.Vec(IDL.Text),
+    pathPatterns: IDL.Vec(IDL.Text),
+  });
   const HourRow = IDL.Record({
     bounces: IDL.Nat,
     hour: IDL.Nat,
@@ -71,10 +76,14 @@ export const idlFactory = ({ IDL }) => {
     list_public_sites: IDL.Func([], [IDL.Vec(IDL.Text)], ["query"]),
     add_site: IDL.Func([IDL.Text, IDL.Vec(IDL.Text)], [], []),
     remove_site: IDL.Func([IDL.Text], [], []),
+    set_path_patterns: IDL.Func([IDL.Text, IDL.Vec(IDL.Text)], [], []),
     set_site_public: IDL.Func([IDL.Text, IDL.Bool], [], []),
     delete_site_data: IDL.Func([IDL.Text], [], []),
     get_owners: IDL.Func([], [IDL.Vec(IDL.Principal)], ["query"]),
     add_owner: IDL.Func([IDL.Principal], [], []),
+    add_viewer: IDL.Func([IDL.Text, IDL.Principal], [], []),
+    list_viewers: IDL.Func([IDL.Text], [IDL.Vec(IDL.Principal)], ["query"]),
+    remove_viewer: IDL.Func([IDL.Text, IDL.Principal], [], []),
     remove_owner: IDL.Func([IDL.Principal], [], []),
   });
 };
@@ -144,7 +153,12 @@ const toRealtime = (r) => ({
   minutes: r.minutes.map((m) => ({ minute: num(m.minute), views: num(m.views), visitors: num(m.visitors) })),
 });
 
-const toSite = (s) => ({ id: s.id, origins: [...s.origins], isPublic: Boolean(s.isPublic) });
+const toSite = (s) => ({
+  id: s.id,
+  origins: [...s.origins],
+  isPublic: Boolean(s.isPublic),
+  pathPatterns: [...(s.pathPatterns ?? [])],
+});
 
 // Keeps the canister's trap text, e.g. from
 // `... Reject text: Canister trapped: not an owner`.
@@ -220,6 +234,10 @@ export function createClient({ canisterId, identity, host, actor } = {}) {
       call(async () => {
         await (await getActor()).remove_site(id);
       }),
+    setPathPatterns: (id, patterns) =>
+      call(async () => {
+        await (await getActor()).set_path_patterns(id, patterns);
+      }),
     setSitePublic: (id, isPublic) =>
       call(async () => {
         await (await getActor()).set_site_public(id, Boolean(isPublic));
@@ -238,6 +256,18 @@ export function createClient({ canisterId, identity, host, actor } = {}) {
       call(async () => {
         const p = parsePrincipal(principal);
         await (await getActor()).remove_owner(p);
+      }),
+    listViewers: (site) =>
+      call(async () => (await (await getActor()).list_viewers(site)).map((p) => p.toText())),
+    addViewer: (site, principal) =>
+      call(async () => {
+        const p = parsePrincipal(principal);
+        await (await getActor()).add_viewer(site, p);
+      }),
+    removeViewer: (site, principal) =>
+      call(async () => {
+        const p = parsePrincipal(principal);
+        await (await getActor()).remove_viewer(site, p);
       }),
   };
 }

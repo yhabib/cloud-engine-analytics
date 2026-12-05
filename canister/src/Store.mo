@@ -29,6 +29,8 @@ module {
     day : Nat;
     /// "site\nvisitor" -> time of the last page view
     last : PureMap.Map<Text, Int>;
+    /// "site\nvisitor" (keys of `last`) -> stored path key of the visitor's last page view today
+    lastPath : PureMap.Map<Text, Text>;
     /// "site\nvisitor\ndimension\nkey" seen today
     seen : PureSet.Set<Text>;
     /// "site\nvisitor" (keys of `last`) whose current session has had exactly one page view
@@ -39,6 +41,7 @@ module {
     sites = PureMap.empty<Text, Days>();
     day = 0;
     last = PureMap.empty<Text, Int>();
+    lastPath = PureMap.empty<Text, Text>();
     seen = PureSet.empty<Text>();
     bouncing = PureSet.empty<Text>();
   };
@@ -56,7 +59,8 @@ module {
     os = PureMap.empty<Text, Types.KeyCount>();
     language = PureMap.empty<Text, Types.KeyCount>();
     timeZone = PureMap.empty<Text, Types.KeyCount>();
-    events = PureMap.empty<Text, Nat>();
+    events = PureMap.empty<Text, Types.KeyCount>();
+    pages = PureMap.empty<Text, Types.PageCount>();
   };
 
   /// The oldest kept day for `today` (0 if that would be negative).
@@ -93,6 +97,7 @@ module {
       s with
       sites = PureMap.remove(s.sites, Text.compare, site);
       last = PureMap.filter<Text, Int>(s.last, Text.compare, func(k, _) = not Text.startsWith(k, #text prefix));
+      lastPath = PureMap.filter<Text, Text>(s.lastPath, Text.compare, func(k, _) = not Text.startsWith(k, #text prefix));
       seen = PureSet.filter<Text>(s.seen, Text.compare, func(k) = not Text.startsWith(k, #text prefix));
       bouncing = PureSet.filter<Text>(s.bouncing, Text.compare, func(k) = not Text.startsWith(k, #text prefix));
     };
@@ -137,10 +142,10 @@ module {
   };
 
   /// The day-change step: if `today > s.day`, moves to `today`, clears the visitor state
-  /// (`last`, `seen`, `bouncing`) and prunes old days; otherwise returns `s` unchanged.
+  /// (`last`, `lastPath`, `seen`, `bouncing`) and prunes old days; otherwise returns `s` unchanged.
   public func resetDay(s : State, today : Nat) : State {
     if (today > s.day) {
-      prune({ s with day = today; last = PureMap.empty<Text, Int>(); seen = PureSet.empty<Text>(); bouncing = PureSet.empty<Text>() }, today);
+      prune({ s with day = today; last = PureMap.empty<Text, Int>(); lastPath = PureMap.empty<Text, Text>(); seen = PureSet.empty<Text>(); bouncing = PureSet.empty<Text>() }, today);
     } else s;
   };
 
@@ -170,14 +175,24 @@ module {
     let ds = switch (PureMap.get(s.sites, Text.compare, site)) { case (?x) x; case null PureMap.empty<Nat, Types.Day>() };
     let day = switch (PureMap.get(ds, Nat.compare, today)) { case (?x) x; case null emptyDay() };
 
+    let vkey = site # "\n" # visitor;
     if (hit.name != Types.pageview) {
       let k = capped(day.events, hit.name);
-      let n = switch (PureMap.get(day.events, Text.compare, k)) { case (?n) n; case null 0 };
-      let nd = { day with events = PureMap.add(day.events, Text.compare, k, n + 1) };
-      return (put(s, site, ds, today, nd), nothing);
+      let c = switch (PureMap.get(day.events, Text.compare, k)) { case (?c) c; case null zero };
+      var seen = s.seen;
+      var newVisitor = false;
+      if (PureMap.containsKey(s.last, Text.compare, vkey)) {
+        let id = vkey # "\nevent\n" # k;
+        if (not PureSet.contains(seen, Text.compare, id)) {
+          seen := PureSet.add(seen, Text.compare, id);
+          newVisitor := true;
+        };
+      };
+      let nc = addKey(c, 1, 0, if newVisitor 1 else 0);
+      let nd = { day with events = PureMap.add(day.events, Text.compare, k, nc) };
+      return (put({ s with seen }, site, ds, today, nd), nothing);
     };
 
-    let vkey = site # "\n" # visitor;
     if (not PureMap.containsKey(s.last, Text.compare, vkey) and day.total.visitors >= maxVisitors) {
       let nd : Types.Day = {
         day with
@@ -222,10 +237,32 @@ module {
     func dim(name : Text, m : PureMap.Map<Text, Types.KeyCount>, key : Text) : PureMap.Map<Text, Types.KeyCount> {
       bump(m, key, newSession, func(k) = mark(name, k)).0;
     };
+    let (path, k) = bump(day.path, hit.path, newSession, func(k) = mark("path", k));
+    let prev = PureMap.get(s.lastPath, Text.compare, vkey);
+    let zeroPage : Types.PageCount = { exits = 0; bounces = 0 };
+    func pageAdd(m : PureMap.Map<Text, Types.PageCount>, key : Text, exits : Nat, bounces : Nat) : PureMap.Map<Text, Types.PageCount> {
+      let c = switch (PureMap.get(m, Text.compare, key)) { case (?c) c; case null zeroPage };
+      PureMap.add(m, Text.compare, key, { exits = c.exits + exits; bounces = c.bounces + bounces });
+    };
+    func pageSub(m : PureMap.Map<Text, Types.PageCount>, key : Text, exits : Nat, bounces : Nat) : PureMap.Map<Text, Types.PageCount> {
+      let c = switch (PureMap.get(m, Text.compare, key)) { case (?c) c; case null zeroPage };
+      PureMap.add(m, Text.compare, key, { exits = if (c.exits >= exits) Nat.sub(c.exits, exits) else 0; bounces = if (c.bounces >= bounces) Nat.sub(c.bounces, bounces) else 0 });
+    };
+    var pages = day.pages;
+    if newSession {
+      pages := pageAdd(pages, k, 1, 1);
+    } else {
+      switch prev {
+        case (?p) pages := pageSub(pages, p, 1, if (bounceRemovedFrom == null) 0 else 1);
+        case null {};
+      };
+      pages := pageAdd(pages, k, 1, 0);
+    };
     let nd : Types.Day = {
       day with
       total;
-      path = dim("path", day.path, hit.path);
+      path;
+      pages;
       referrer = dim("referrer", day.referrer, hit.referrer);
       utmSource = dim("utmSource", day.utmSource, hit.utmSource);
       device = dim("device", day.device, hit.device);
@@ -235,8 +272,9 @@ module {
       timeZone = dim("timeZone", day.timeZone, hit.timeZone);
     };
     let last = PureMap.add(s.last, Text.compare, vkey, nowNs);
+    let lastPath = PureMap.add(s.lastPath, Text.compare, vkey, k);
     (
-      put({ s with last; seen; bouncing }, site, ds, today, nd),
+      put({ s with last; lastPath; seen; bouncing }, site, ds, today, nd),
       {
         views = 1;
         sessions = if newSession 1 else 0;

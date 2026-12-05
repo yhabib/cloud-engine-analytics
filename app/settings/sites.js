@@ -1,33 +1,49 @@
 // Settings section: list sites and do everything with them: create, edit origins, switch public, delete data, remove.
-import { escape } from "../dashboard/chart.js";
+import { sitePath } from "../dashboard/routes.js";
+import { copyFrom } from "../ui/copy.js";
+import { html, setHtml } from "../ui/html.js";
 import { menuHtml } from "../ui/menu.js";
-import { isValidSiteId, parseOrigins } from "./validate.js";
+import { isValidSiteId, parseOrigins, parsePathPatterns } from "./validate.js";
 
-/** state: { busy: Set of site ids with a running request }. */
+export function shareLink(siteId, { origin = "", canister } = {}) {
+  const opts = typeof canister === "string" && canister !== "" ? { canister } : undefined;
+  return `${origin ?? ""}${sitePath(siteId, opts)}`;
+}
+
+/** state: { busy: Set of site ids with a running request, origin: string, canister: string | null }. */
 export function renderTable(sites, state = {}) {
-  if (!sites || sites.length === 0) return `<p class="field__hint">No sites yet.</p>`;
+  if (!sites || sites.length === 0) return html`<p class="field__hint">No sites yet.</p>`;
   const busy = state.busy || new Set();
-  const rows = sites
-    .map((s) => {
-      const id = escape(s.id);
-      const origins = s.origins.map((o) => escape(o)).join("<br>");
-      const menu = menuHtml({
-        label: `Actions for ${s.id}`,
-        items: [
-          { action: "delete-data", text: "Delete all data", danger: true },
-          { action: "remove", text: "Remove site", danger: true },
-        ],
-      });
-      return `<tr data-site="${id}">
+  const origin = state.origin ?? "";
+  const canister = state.canister ?? null;
+  const rows = sites.map((s, i) => {
+    const id = s.id;
+    const origins = s.origins.map((o, i) => html`${i ? html`<br>` : ""}${o}`);
+    const menu = menuHtml({
+      label: `Actions for ${s.id}`,
+      items: [
+        { action: "delete-data", text: "Delete all data", danger: true },
+        { action: "remove", text: "Remove site", danger: true },
+      ],
+    });
+    const patterns = s.pathPatterns || [];
+    const patternCells = patterns.length
+      ? patterns.map((p, i) => html`${i ? html`<br>` : ""}<code>${p}</code>`)
+      : html`<span class="sites__none">None</span>`;
+    const share = s.isPublic
+      ? html`<code class="sites__link" id="share-link-${id}">${shareLink(id, { origin, canister })}</code><button type="button" class="button button--ghost button--sm" data-copy="share-link-${id}" aria-describedby="share-link-${id}">Copy</button>`
+      : "";
+    return html`${i ? "\n" : ""}<tr data-site="${id}">
 <td><code>${id}</code></td>
 <td>${origins}</td>
-<td><input type="checkbox" role="switch" class="switch" data-public="${id}" aria-label="Public: ${id}"${s.isPublic ? " checked" : ""}${busy.has(s.id) ? " disabled" : ""}></td>
-<td class="sites__actions"><button type="button" class="button button--ghost button--sm" data-edit="${id}">Edit origins</button>${menu}</td>
+<td class="sites__patterns">${patternCells}</td>
+<td><div class="sites__public"><input type="checkbox" role="switch" class="switch" data-public="${id}" aria-label="Public: ${id}" aria-describedby="public-hint"${s.isPublic ? html` checked` : ""}${busy.has(s.id) ? html` disabled` : ""}>${share}</div></td>
+<td class="sites__actions"><button type="button" class="button button--ghost button--sm" data-edit="${id}">Edit origins</button><button type="button" class="button button--ghost button--sm" data-edit-patterns="${id}">Edit path patterns</button>${menu}</td>
 </tr>`;
-    })
-    .join("\n");
-  return `<div class="table-wrap"><table class="table">
-<thead><tr><th>ID</th><th>Origins</th><th>Public</th><th></th></tr></thead>
+  });
+  return html`<p class="field__hint" id="public-hint">Anyone with the link can read the stats.</p>
+<div class="table-wrap"><table class="table">
+<thead><tr><th>ID</th><th>Origins</th><th>Path patterns</th><th>Public</th><th></th></tr></thead>
 <tbody>
 ${rows}
 </tbody></table></div>`;
@@ -39,11 +55,11 @@ export function canConfirm(typed, siteId) {
 }
 
 export function renderEditDialog(site) {
-  return `<div class="dialog__header"><h3 class="dialog__title">Edit origins of ${escape(site.id)}</h3></div>
+  return html`<div class="dialog__header"><h3 class="dialog__title">Edit origins of ${site.id}</h3></div>
 <div class="dialog__body">
 <div class="field">
 <label class="field__label" for="edit-origins-input">Origins</label>
-<textarea class="input" id="edit-origins-input" rows="4">${escape(site.origins.join("\n"))}</textarea>
+<textarea class="input" id="edit-origins-input" rows="4">${site.origins.join("\n")}</textarea>
 <span class="field__hint">One origin per line, like https://example.com</span>
 </div>
 <p class="settings__error" data-dialog-error role="alert"></p>
@@ -54,13 +70,28 @@ export function renderEditDialog(site) {
 </div>`;
 }
 
+export function renderPatternsDialog(site) {
+  return html`<div class="dialog__header"><h3 class="dialog__title">Path patterns of ${site.id}</h3></div>
+<div class="dialog__body">
+<div class="field">
+<label class="field__label" for="edit-patterns-input">Path patterns</label>
+<textarea class="input" id="edit-patterns-input" rows="4">${(site.pathPatterns || []).join("\n")}</textarea>
+<span class="field__hint">One pattern per line, like /proposal/:id. A segment that starts with : matches any one segment, and matching paths are stored as the pattern. Applies to new page views only.</span>
+</div>
+<p class="settings__error" data-dialog-error role="alert"></p>
+</div>
+<div class="dialog__footer settings__actions">
+<button type="button" class="button button--secondary" data-cancel>Cancel</button>
+<button type="button" class="button button--primary" data-confirm>Save</button>
+</div>`;
+}
+
 export function renderDeleteDataDialog(id) {
-  const e = escape(id);
-  return `<div class="dialog__header"><h3 class="dialog__title">Delete all data of ${e}?</h3></div>
+  return html`<div class="dialog__header"><h3 class="dialog__title">Delete all data of ${id}?</h3></div>
 <div class="dialog__body">
 <p>This deletes every stored day of the site's stats and cannot be undone. The site, its origins and its public setting stay.</p>
 <div class="field">
-<label class="field__label" for="delete-data-confirm">Type <strong>${e}</strong> to confirm</label>
+<label class="field__label" for="delete-data-confirm">Type <strong>${id}</strong> to confirm</label>
 <input class="input" id="delete-data-confirm" type="text" autocomplete="off" spellcheck="false" data-typed>
 </div>
 <p class="settings__error" data-dialog-error role="alert"></p>
@@ -72,11 +103,11 @@ export function renderDeleteDataDialog(id) {
 }
 
 export function renderDialogContent(id) {
-  return `<div class="dialog__header"><h3 class="dialog__title">Remove site ${escape(id)}?</h3></div>
+  return html`<div class="dialog__header"><h3 class="dialog__title">Remove site ${id}?</h3></div>
 <div class="dialog__body">
 <p>This also deletes all data of this site. This cannot be undone.</p>
 <div class="field">
-<label class="field__label" for="remove-site-confirm">Type <strong>${escape(id)}</strong> to confirm</label>
+<label class="field__label" for="remove-site-confirm">Type <strong>${id}</strong> to confirm</label>
 <input class="input" id="remove-site-confirm" type="text" autocomplete="off" spellcheck="false" data-typed>
 </div>
 <p class="settings__error" data-dialog-error role="alert"></p>
@@ -94,7 +125,7 @@ export function opensAddSite(hash) {
 }
 
 export function renderSection() {
-  return `<h2 class="settings__heading">Sites</h2>
+  return html`<h2 class="settings__heading">Sites</h2>
 <div class="card">
 <div class="card__body">
 <p class="settings__error" data-list-error role="alert"></p>
@@ -187,6 +218,21 @@ export async function saveOrigins(ctx, id, text) {
 }
 
 // Resolves to { error } or { id }; never rejects.
+export async function savePathPatterns(ctx, id, text) {
+  const { patterns, invalid } = parsePathPatterns(text);
+  if (invalid.length > 0) return { error: `Invalid path patterns: ${invalid.join(", ")}` };
+  if (patterns.length > 50) return { error: "At most 50 path patterns." };
+  try {
+    await ctx.client.setPathPatterns(id, patterns);
+    await ctx.refreshSites();
+    ctx.notify(`Path patterns of ${id} saved.`);
+    return { id };
+  } catch (e) {
+    return { error: errorText(e) };
+  }
+}
+
+// Resolves to { error } or { id }; never rejects.
 export async function deleteData(ctx, id) {
   try {
     await ctx.client.deleteSiteData(id);
@@ -202,7 +248,7 @@ function errorText(e) {
 }
 
 export function mount(root, ctx) {
-  root.innerHTML = renderSection();
+  setHtml(root, renderSection());
   const tableEl = root.querySelector("[data-table]");
   const listError = root.querySelector("[data-list-error]");
   const form = root.querySelector("[data-form]");
@@ -212,7 +258,9 @@ export function mount(root, ctx) {
   const busy = new Set();
 
   const renderList = (sites = ctx.sites()) => {
-    tableEl.innerHTML = renderTable(sites, { busy });
+    const origin = globalThis.location?.origin ?? "";
+    const canister = new URLSearchParams(globalThis.location?.search ?? "").get("canister")?.trim() || null;
+    setHtml(tableEl, renderTable(sites, { busy, origin, canister }));
   };
   renderList();
   if (opensAddSite(globalThis.location?.hash ?? "")) {
@@ -246,8 +294,8 @@ export function mount(root, ctx) {
   });
 
   // Opens a dialog; wire(confirmButton, errorEl) returns a promise of a result.
-  const openDialog = (html, run, ready) => {
-    dialog.innerHTML = html;
+  const openDialog = (content, run, ready) => {
+    setHtml(dialog, content);
     const confirm = dialog.querySelector("[data-confirm]");
     const cancel = dialog.querySelector("[data-cancel]");
     const err = dialog.querySelector("[data-dialog-error]");
@@ -267,6 +315,16 @@ export function mount(root, ctx) {
   tableEl.addEventListener("click", (event) => {
     const target = event.target;
     if (!target.closest) return;
+    const copyBtn = target.closest("[data-copy]");
+    if (copyBtn) {
+      copyFrom(copyBtn, {
+        doc: document,
+        clipboard: navigator.clipboard,
+        setTimer: (fn, ms) => setTimeout(fn, ms),
+        clearTimer: (id) => clearTimeout(id),
+      });
+      return;
+    }
     const editBtn = target.closest("[data-edit]");
     const actionBtn = target.closest("[data-menu-action]");
     if (editBtn) {
@@ -277,14 +335,23 @@ export function mount(root, ctx) {
       );
       return;
     }
+    const patternsBtn = target.closest("[data-edit-patterns]");
+    if (patternsBtn) {
+      const site = ctx.sites().find((s) => s.id === patternsBtn.getAttribute("data-edit-patterns"));
+      if (!site) return;
+      openDialog(renderPatternsDialog(site), () =>
+        savePathPatterns(ctx, site.id, dialog.querySelector("textarea").value),
+      );
+      return;
+    }
     if (!actionBtn) return;
     const row = actionBtn.closest("[data-site]");
     if (!row) return;
     const id = row.getAttribute("data-site");
     const action = actionBtn.getAttribute("data-menu-action");
-    const confirmTyped = (html, run) => {
+    const confirmTyped = (content, run) => {
       const ready = () => canConfirm(dialog.querySelector("[data-typed]").value, id);
-      openDialog(html, run, ready);
+      openDialog(content, run, ready);
       const typed = dialog.querySelector("[data-typed]");
       const confirm = dialog.querySelector("[data-confirm]");
       typed.addEventListener("input", () => {

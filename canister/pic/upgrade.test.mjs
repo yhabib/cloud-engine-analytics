@@ -170,8 +170,9 @@ for (const version of versions) {
       await upgradeCanister(pic, canisterId, head);
       const actor = pic.createActor({ idlFactory, canisterId });
       actor.setIdentity(owner);
+      const expectedSites = before.sites.map((s) => ({ ...s, pathPatterns: [] }));
       assert.deepEqual(await actor.get_owners(), before.owners);
-      assert.deepEqual(await actor.list_sites(), before.sites);
+      assert.deepEqual(await actor.list_sites(), expectedSites);
       assert.deepEqual(await actor.list_public_sites(), before.pub);
       await check(actor, 'after upgrade');
 
@@ -200,7 +201,7 @@ for (const version of versions) {
       assert.deepEqual(s2.paths, grown.paths);
       const sb = await again.stats('beta', BigInt(DAY1), BigInt(DAY2));
       assert.deepEqual(sb.days, (await actor.stats('beta', BigInt(DAY1), BigInt(DAY2))).days);
-      assert.deepEqual(await again.list_sites(), before.sites);
+      assert.deepEqual(await again.list_sites(), expectedSites);
       assert.deepEqual(await again.get_owners(), before.owners);
     } finally {
       await pic.tearDown();

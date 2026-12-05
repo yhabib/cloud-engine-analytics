@@ -62,10 +62,43 @@ test("stats converts every BigInt to Number and gets BigInt arguments", async ()
 });
 
 test("listSites returns SiteInfo", async () => {
-  const actor = { list_sites: async () => [{ id: "a", origins: ["https://a.example"], isPublic: true }] };
+  const actor = {
+    list_sites: async () => [
+      { id: "a", origins: ["https://a.example"], isPublic: true, pathPatterns: ["/proposal/:id"] },
+      { id: "b", origins: [], isPublic: false },
+    ],
+  };
   assert.deepEqual(await createClient({ actor }).listSites(), [
-    { id: "a", origins: ["https://a.example"], isPublic: true },
+    { id: "a", origins: ["https://a.example"], isPublic: true, pathPatterns: ["/proposal/:id"] },
+    { id: "b", origins: [], isPublic: false, pathPatterns: [] },
   ]);
+});
+
+test("setPathPatterns passes its arguments and resolves to undefined", async () => {
+  const calls = [];
+  const actor = { set_path_patterns: async (...a) => void calls.push(a) };
+  assert.equal(await createClient({ actor }).setPathPatterns("s1", ["/a/:id"]), undefined);
+  assert.deepEqual(calls, [["s1", ["/a/:id"]]]);
+});
+
+test("setPathPatterns keeps the trap text as the Error message", async () => {
+  const actor = {
+    set_path_patterns: async () => {
+      throw new Error("Reject code: 5\n  Reject text: Canister aaaaa-aa trapped: invalid path pattern: /x\n");
+    },
+  };
+  await assert.rejects(
+    createClient({ actor }).setPathPatterns("s1", ["/x"]),
+    (e) => e instanceof Error && e.message === "invalid path pattern: /x",
+  );
+});
+
+test("idlFactory has set_path_patterns as an update and pathPatterns in SiteInfo", () => {
+  const f = idlFactory({ IDL })._fields.find(([name]) => name === "set_path_patterns")?.[1];
+  assert.ok(f);
+  assert.deepEqual(f.annotations, []);
+  assert.equal(f.argTypes.length, 2);
+  assert.equal(f.retTypes.length, 0);
 });
 
 test("listPublicSites passes IDs through", async () => {
@@ -153,6 +186,61 @@ test("trap messages are kept by the settings methods", async () => {
   await assert.rejects(c.removeOwner(P1), (e) => e.message === "cannot remove the last owner");
   await assert.rejects(c.addSite("s", []), /cannot remove the last owner/);
   await assert.rejects(c.getOwners(), /cannot remove the last owner/);
+});
+
+test("listViewers passes the site and returns principal text", async () => {
+  const { Principal } = await import("@icp-sdk/core/principal");
+  let args;
+  const actor = { list_viewers: async (...a) => ((args = a), [Principal.fromText(P1), Principal.fromText(P2)]) };
+  assert.deepEqual(await createClient({ actor }).listViewers("s1"), [P1, P2]);
+  assert.deepEqual(args, ["s1"]);
+});
+
+test("addViewer and removeViewer pass the site and a Principal object", async () => {
+  const calls = [];
+  const actor = {
+    add_viewer: async (...a) => void calls.push(["add", ...a]),
+    remove_viewer: async (...a) => void calls.push(["remove", ...a]),
+  };
+  const c = createClient({ actor });
+  assert.equal(await c.addViewer("s1", P1), undefined);
+  await c.removeViewer("s2", P2);
+  assert.equal(calls[0][0], "add");
+  assert.equal(calls[0][1], "s1");
+  assert.equal(typeof calls[0][2], "object");
+  assert.equal(calls[0][2].toText(), P1);
+  assert.equal(calls[1][0], "remove");
+  assert.equal(calls[1][1], "s2");
+  assert.equal(calls[1][2].toText(), P2);
+});
+
+test("an invalid viewer principal rejects and does not call the actor", async () => {
+  let called = 0;
+  const actor = { add_viewer: async () => called++, remove_viewer: async () => called++ };
+  const c = createClient({ actor });
+  await assert.rejects(c.addViewer("s", "not a principal"), (e) => e instanceof Error && e.message === "invalid principal");
+  await assert.rejects(c.removeViewer("s", ""), (e) => e.message === "invalid principal");
+  assert.equal(called, 0);
+});
+
+test("trap messages are kept by the viewer methods", async () => {
+  const trap = (text) => async () => {
+    throw new Error(`Reject code: 5\n  Reject text: Canister aaaaa-aa trapped: ${text}\n  Error code: X`);
+  };
+  const c = createClient({
+    actor: { add_viewer: trap("invalid viewer"), remove_viewer: trap("not an owner"), list_viewers: trap("not an owner") },
+  });
+  await assert.rejects(c.addViewer("s", P1), (e) => e instanceof Error && e.message === "invalid viewer");
+  await assert.rejects(c.removeViewer("s", P1), (e) => e.message === "not an owner");
+  await assert.rejects(c.listViewers("s"), (e) => e.message === "not an owner");
+});
+
+test("idlFactory has list_viewers as a query and add/remove_viewer as updates", () => {
+  const fields = idlFactory({ IDL })._fields;
+  const get = (n) => fields.find(([name]) => name === n)?.[1];
+  assert.deepEqual(get("list_viewers")?.annotations, ["query"]);
+  assert.deepEqual(get("add_viewer")?.annotations, []);
+  assert.deepEqual(get("remove_viewer")?.annotations, []);
 });
 
 test("live passes the site through and returns a Number", async () => {

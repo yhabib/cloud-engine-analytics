@@ -27,6 +27,7 @@ type SiteInfo =
    id: text;
    isPublic: bool;
    origins: vec text;
+   pathPatterns: vec text;
  };
 type SiteHours = 
  record {
@@ -131,6 +132,7 @@ type Count =
 service : {
   add_owner: (p: principal) -> ();
   add_site: (id: text, origins: vec text) -> ();
+  add_viewer: (site: text, p: principal) -> ();
   delete_site_data: (_site: text) -> ();
   get_owners: () -> (vec principal) query;
   health: () -> (text) query;
@@ -139,13 +141,16 @@ service : {
   http_request_update: (req: HttpUpdateRequest) -> (HttpResponse);
   list_public_sites: () -> (vec text) query;
   list_sites: () -> (vec SiteInfo) query;
+  list_viewers: (site: text) -> (vec principal) query;
   live: (site: text) -> (nat) query;
   overview: (fromHour: nat, toHour: nat) -> (vec SiteHours) query;
   realtime: (site: text) -> (Realtime) query;
   remove_owner: (p: principal) -> ();
   remove_site: (id: text) -> ();
+  remove_viewer: (site: text, p: principal) -> ();
   resources: () -> (Resources) query;
   set_owners: (list: vec principal) -> ();
+  set_path_patterns: (site: text, patterns: vec text) -> ();
   set_site_public: (id: text, isPublic: bool) -> ();
   stats: (_site: text, _from: nat, _to: nat) -> (Stats) query;
 }

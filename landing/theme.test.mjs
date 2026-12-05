@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { build } from "./build.mjs";
 import { hasRawColor, readStyle, tokenNames, usedVars } from "./css-helpers.mjs";
+import { startTags } from "../app/html-helpers.mjs";
 import { renderTheme } from "../app/shell.mjs";
 import { mountTheme, nextTheme, readTheme, resolveTheme } from "../app/ui/theme.js";
 
@@ -140,12 +141,14 @@ test("built pages load the theme script first and have one toggle", async () => 
     await build(dir, { ANALYTICS_CANISTER_ID: "aaaaa-bbbbb-ccccc-ddddd-cai" });
     for (const f of ["index.html", "docs/index.html", "dashboard.html", "settings.html"]) {
       const out = readFileSync(join(dir, f), "utf8");
-      const head = out.slice(out.indexOf("<head>"), out.indexOf("</head>"));
-      const inline = head.indexOf(renderTheme().split("</script>")[0]);
-      assert.ok(inline > 0, f);
-      assert.ok(inline < head.indexOf('<link rel="stylesheet"'), f);
-      assert.equal(out.match(/src="\/ui\/theme\.js"/g).length, 1, f);
-      assert.equal(out.match(/data-theme-toggle/g).length, 1, f);
+      const tags = startTags(out);
+      const inline = tags.findIndex((t) => t.name === "script" && !("src" in t.attrs));
+      const sheet = tags.findIndex((t) => t.name === "link" && t.attrs.rel === "stylesheet");
+      assert.ok(inline >= 0 && inline < tags.findIndex((t) => t.name === "body"), f);
+      assert.ok(out.includes(renderTheme().split("</script>")[0]), f);
+      assert.ok(inline < sheet, f);
+      assert.equal(tags.filter((t) => t.name === "script" && t.attrs.src === "/ui/theme.js").length, 1, f);
+      assert.equal(tags.filter((t) => "data-theme-toggle" in t.attrs).length, 1, f);
       assert.ok(!out.includes("<!-- shell:"), f);
     }
     assert.match(readFileSync(join(dir, "ui", "theme.js"), "utf8"), /mountTheme/);
