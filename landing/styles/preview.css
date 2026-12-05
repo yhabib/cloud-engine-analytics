@@ -34,10 +34,13 @@
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
   align-items: end;
-  gap: 4px;
+  gap: 8px;
 }
 
 .land-traffic-bar {
+  width: 100%;
+  max-width: 48px;
+  justify-self: center;
   min-height: 2px;
   border-radius: 4px 4px 0 0;
   background: var(--dash-ink);
@@ -71,6 +74,10 @@
   }
 
   .land-traffic-bars {
-    gap: 2px;
+    gap: 4px;
+  }
+
+  .land-traffic-bar {
+    max-width: 32px;
   }
 }

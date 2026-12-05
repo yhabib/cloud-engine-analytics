@@ -30,17 +30,18 @@ git checkout "$(git tag --list 'v*' --sort=-v:refname | head -n 1)"
 icp identity link web &lt;name&gt; --app &lt;engine-console-host&gt;
 icp identity default &lt;name&gt;
 bash scripts/install.sh &lt;subnet-id&gt;</code></pre><button type="button" class="button copy__button" data-copy="docs-install" aria-live="polite">Copy</button></div>
-<p>The checkout line picks the newest release, so you deploy a tested release and not the head of main. The script checks the tools, deploys both canisters to that subnet and prints the dashboard URL and the next step. If the app is already installed, it stops and points to the upgrade command. The end of its output looks like this:</p>
+<p>The checkout line picks the highest version tag. The script deploys both canisters to that subnet. If the project already has both canister IDs, the script points to the upgrade command. The end of its output looks like this:</p>
 <pre class="snippet"><code>Installed Cloud Engine Analytics.
-Dashboard: https://&lt;app-id&gt;.icp.net
-Backend: https://&lt;analytics-id&gt;.icp.net
+Dashboard: https://&lt;your-dashboard-id&gt;.icp.net
+Backend: https://&lt;your-backend-id&gt;.icp.net
 Next step: open the dashboard, sign in with Internet Identity, and run this once with the principal it shows:
   icp canister call -e ic analytics add_owner '(principal "&lt;your-principal&gt;")'</code></pre>
 <h3>Add your site</h3>
-<p>Open the dashboard at the URL the script printed. The "Open" button of the app in the engine console works too. Sign in with Internet Identity. Add a site with its allowed origins.</p>
+<p>Open the dashboard at the URL the script printed and sign in with Internet Identity.</p>
 <p>A new install has no owners. If the dashboard says "not an owner", it shows your principal. Run this command once from the repo folder, with the identity that deployed. It works because that identity is a controller.</p>
 <div class="copy"><pre class="snippet"><code id="docs-owner">icp canister call -e ic analytics add_owner '(principal "&lt;your-principal&gt;")'</code></pre><button type="button" class="button copy__button" data-copy="docs-owner" aria-live="polite">Copy</button></div>
-<p>Then click "Check again".</p>
+<p>Click "Check again", then add a site with its allowed origins.</p>
+<p>The dashboard has <code>/</code> for all sites you can see, <code>/site/?id=&lt;site-id&gt;</code> for one site, and <code>/settings/</code> for settings. Owners can add dated notes to a site's chart. Notes stay in that browser.</p>
 <h3>Add the script tag</h3>
 <p>Add this tag to every page:</p>
 <div class="copy"><pre class="snippet"><code id="docs-snippet">&lt;script defer
@@ -62,19 +63,30 @@ icp deploy -e ic</code></pre><button type="button" class="button copy__button" d
 <h2 class="page__heading" id="script-title">Install with the script tag</h2>
 <div class="card">
 <div class="card__body">
-<p>Add this tag to every page:</p>
-<pre class="snippet"><code>&lt;script defer
-  src="https://&lt;your-dashboard-id&gt;.icp.net/tracker.js"
-  data-site-id="&lt;your-site-id&gt;"
-  data-canister-url="https://&lt;your-backend-id&gt;.icp.net"&gt;
-&lt;/script&gt;</code></pre>
+<p>Add the <a href="#docs-snippet">script tag</a> to every page.</p>
 <p><code>data-site-id</code> is the site ID you added with <code>add_site</code>. <code>data-canister-url</code> is the URL of your backend canister. The script posts to that URL plus <code>/e?site=</code> followed by the site ID.</p>
 <p>It sends a page view on load and on each route change to a new path (<code>pushState</code>, <code>replaceState</code>, back and forward). It does nothing on localhost.</p>
-<p>A hash change to a route hash (<code>#/...</code>) also sends a page view. Its path is the pathname joined with the route, without the <code>#</code> and without any query or second <code>#</code>: <code>/#/about</code> is recorded as <code>/about</code>. A plain anchor like <code>#section</code> sends nothing. A hash route <code>/#/about</code> and a real page <code>/about</code> are recorded as the same path. To turn this off, add <code>data-hash-routes="false"</code> to the tag.</p>
-<p>To group paths, add <code>data-path-patterns</code> with one or more patterns separated by spaces or commas, for example <code>data-path-patterns="/proposal/:id /user/:principal"</code>. A segment that starts with <code>:</code> matches any one segment, so <code>/proposal/123</code> and <code>/proposal/456</code> are both sent as <code>/proposal/:id</code>. The first matching pattern wins, and a trailing slash on the path is ignored. The grouped path is what the script sends, so the ID never leaves the browser. A pattern starts with <code>/</code>, has no trailing slash, and has at least one <code>:name</code> segment; invalid patterns are ignored.</p>
+<p>Route hashes count as part of the path. For example, <code>/#/about</code> and <code>/about</code> both report <code>/about</code>. A query or second <code>#</code> in the route hash is dropped. Plain anchors such as <code>#section</code> do not affect the path. To turn off hash route tracking, add <code>data-hash-routes="false"</code>.</p>
+<p>Use <code>data-path-patterns="/proposal/:id /user/:principal"</code> to group paths in the browser. Separate patterns with spaces or commas. A pattern starts with <code>/</code>, has no trailing slash and needs a <code>:name</code> that matches one nonempty segment. The tracker ignores invalid patterns and ignores a path's trailing slash when matching. The first match wins, so <code>/proposal/123</code> is sent as <code>/proposal/:id</code> and the matched ID stays in the browser.</p>
+<p>An owner can also call <code>set_path_patterns(site, patterns)</code> or use "Edit path patterns" in <code>/settings/</code>. The canister accepts up to 50 distinct patterns and traps if any pattern is invalid. With server-side patterns alone, the raw path reaches the canister. For a matching beacon it stores only the grouped path.</p>
 <p>To send a custom event:</p>
 <pre class="snippet"><code>cea.track("signup");</code></pre>
 <p>A custom event may also have one optional value: <code>cea.track("signup", "newsletter")</code>.</p>
+</div>
+</div>
+</section>
+
+<section aria-labelledby="package-title">
+<h2 class="page__heading" id="package-title">Install with the npm package</h2>
+<div class="card">
+<div class="card__body">
+<pre class="snippet"><code>npm install cloud-engine-analytics</code></pre>
+<pre class="snippet"><code>import { init } from "cloud-engine-analytics";
+
+const cea = init({ siteId, canisterUrl, hashRoutes, pathPatterns });
+cea.track(name, value);</code></pre>
+<p><code>siteId</code> and <code>canisterUrl</code> are the values you would use for <code>data-site-id</code> and <code>data-canister-url</code>. Pass the same browser-side patterns as a list, for example <code>pathPatterns: ["/proposal/:id"]</code>. Set <code>hashRoutes: false</code> to turn off hash route page views.</p>
+<p>The custom events in the recipes below also work with the package's <code>track</code> method.</p>
 </div>
 </div>
 </section>
@@ -87,8 +99,6 @@ icp deploy -e ic</code></pre><button type="button" class="button copy__button" d
 <pre class="snippet"><code>cea.track("wallet_connect", "plug");</code></pre>
 <p>Call this after an awaited canister call returns without error, with the method name as the value:</p>
 <pre class="snippet"><code>cea.track("canister_call_ok", "transfer");</code></pre>
-<p>The package takes the same patterns as a list, in the <code>pathPatterns: ["/proposal/:id"]</code> option of <code>init</code>.</p>
-<p>The same works with <code>track</code> from the package. To turn off hash route page views in the package, call <code>init</code> with <code>hashRoutes: false</code>.</p>
 <p>The optional second argument is one value. It is stored as <code>name:value</code> (for example <code>wallet_connect:plug</code>) and counted like any custom event. Each part is cut to 64 characters. The limit of 1000 distinct event keys per day is the same, so values must come from a small fixed set, such as a wallet kind (<code>ii</code>, <code>plug</code>, <code>oisy</code>) or a method name.</p>
 <p><strong>Never send a principal, account ID, wallet address or any other user identifier as the name or the value.</strong></p>
 </div>
@@ -121,13 +131,14 @@ icp deploy -e ic</code></pre><button type="button" class="button copy__button" d
 <div class="card">
 <div class="card__body">
 <p>The canister accepts a beacon only when the browser's <code>Origin</code> header is one of the origins of that site. Otherwise it answers 403.</p>
-<p>An owner sets the origins with <code>add_site(id, origins)</code>. Calling it again with the same ID replaces the whole list, so pass every origin each time.</p>
-<p>An owner can give a principal read-only access to one site with <code>add_viewer(site, principal)</code> or in the Viewers section of <code>/settings/</code>. A viewer can read the stats of that site and change nothing.</p>
-<p>An origin is <code>scheme://host[:port]</code>. It is stored in lowercase without a trailing slash. It has no path, query or fragment.</p>
-<p>Each domain your app is served from is its own origin. List the canister URL of the app (<code>https://&lt;app-canister-id&gt;.icp.net</code>), each custom domain (<code>https://example.com</code>), and <code>www</code> or other subdomains (<code>https://www.example.com</code>).</p>
-<pre class="snippet"><code>add_site("my-app", vec { "https://&lt;app-canister-id&gt;.icp.net"; "https://example.com"; "https://www.example.com" })</code></pre>
+<p>Set origins in the Sites section of <code>/settings/</code> or with the command below. Calling it again with the same site ID replaces the whole list. The command needs an owner identity. It returns <code>variant { ok; err: text }</code>, with <code>err "not an owner"</code> for any caller without the owner role, including a controller.</p>
+<p>List at least one origin. Use <code>http://</code> or <code>https://</code> with a host and optional port. The canister lowercases the origin, drops one trailing slash and rejects paths, queries and fragments.</p>
+<p>List every origin that serves the site you are tracking, including its canister URL and any custom domains or subdomains.</p>
+<pre class="snippet"><code>icp canister call -e ic analytics add_site '("my-app", vec { "https://&lt;app-canister-id&gt;.icp.net"; "https://example.com"; "https://www.example.com" })'</code></pre>
 <p><code>data-canister-url</code> stays the backend canister URL on every domain.</p>
 <p>A site ID is 1 to 64 characters of <code>a-z</code>, <code>0-9</code> and <code>-</code>.</p>
+<p>An owner can grant read-only access with <code>add_viewer(site, principal)</code> or in the Viewers section of <code>/settings/</code>. Only owners can call <code>add_viewer</code>, <code>remove_viewer(site, principal)</code> or <code>list_viewers(site)</code>. After signing in, a viewer opens <code>/site/?id=&lt;site-id&gt;</code>.</p>
+<p>An owner can make a site's stats readable without sign-in with <code>set_site_public(id, isPublic)</code> or the Public switch in <code>/settings/</code>.</p>
 </div>
 </div>
 </section>
@@ -136,15 +147,18 @@ icp deploy -e ic</code></pre><button type="button" class="button copy__button" d
 <h2 class="page__heading" id="stores-title">What the canister stores</h2>
 <div class="card">
 <div class="card__body">
-<p>The canister stores daily aggregates per site, per UTC day: page views, sessions and unique visitors. It keeps them in total and by path, referrer host, UTM source, device class, browser, OS, language and time zone. Custom events keep a count and unique visitors per name (or <code>name:value</code> when a value is sent) and UTC day, counting visitors who sent a page view to that site the same day; older events keep their count with 0 visitors, and the month of the upgrade has partial event visitors.</p>
-<p>It keeps 13 months (396 days) and drops older days. <code>delete_site_data(site)</code> deletes every stored day of a site. Only an owner can call it.</p>
+<p>For each site and UTC day, the canister stores total page views, sessions, unique visitors and bounces. It breaks down views, sessions and visitors by path, referrer host, <code>utm_source</code>, <code>utm_medium</code>, <code>utm_campaign</code>, <code>ref</code>, device class, browser, OS, language and time zone. It also stores exits and bounces per page, and the daily count of beacons rejected with 429.</p>
+<p>Custom events have a count and a unique visitor count per day and event key (<code>name</code> or <code>name:value</code>). An event contributes to the visitor count only after a counted page view from that visitor on the same site and UTC day.</p>
+<p>The canister keeps 396 days of daily stats and rolls up closed days by month. It also keeps hourly totals for the last 8 days, per-minute views and visitors for the last 30 minutes, and live visitors for the last 5 minutes. Stats return up to 100 rows per ranked list.</p>
+<p>The canister replaces a trailing <code>/index.html</code> with <code>/</code> and cuts the path to 200 characters. It stores up to 100 characters of the referrer's host without <code>www.</code>, using "(none)" when the host matches one of the site's own origins. It lowercases UTM and <code>ref</code> values and cuts them to 100 characters.</p>
+<p>Only an owner can call <code>delete_site_data(site)</code> to delete all stored stats for a site.</p>
 <p>It never stores:</p>
 <ul>
 <li>IP addresses.</li>
 <li>Single hits or a log of requests.</li>
 <li>Visitor hashes of past days. The visitor hash is SHA-256 of the IP, User-Agent, site ID and a salt that changes each UTC day, and only the current day's salt is kept. A timer at 00:00 UTC drops the salt, the visitor hashes and the session state of the day before, even when no beacon arrives, and it runs again after each upgrade.</li>
-<li>The tracker uses no cookies, localStorage or sessionStorage.</li>
 </ul>
+<p>The tracker uses no cookies, localStorage or sessionStorage.</p>
 <p>The country is approximate for now and comes from the browser time zone.</p>
 </div>
 </div>
@@ -159,23 +173,17 @@ icp deploy -e ic</code></pre><button type="button" class="button copy__button" d
 <li>A site ID that does not exist, or an <code>Origin</code> that is not allowed for the site: 403.</li>
 <li>No <code>X-Real-IP</code>, or an empty one: 400.</li>
 <li>A body that does not parse, or is over 2048 bytes: 400.</li>
-<li>More than 30 beacons per minute from one IP (only when the IP is real): 429.</li>
+<li>More than 30 beacons per minute per visitor (IP and User-Agent) and site: 429.</li>
 <li>More than 3000 beacons per minute for one site: 429.</li>
 </ul>
-<p>It stores no IPs and no single hits, so forged beacons cannot leak data of real visitors.</p>
+<p>For an otherwise eligible site, origin and IP header, the canister returns 204 and counts nothing if the User-Agent contains a marker such as <code>bot</code>, <code>crawler</code>, <code>headless</code>, <code>lighthouse</code> or an uptime monitor name such as <code>pingdom</code>. Matching ignores case. The tracker sends nothing when <code>navigator.webdriver</code> is true.</p>
 <p>The canister cannot stop these:</p>
 <ul>
 <li><code>Origin</code> is only checked against the allowed list. A script outside a browser can set any <code>Origin</code>.</li>
 <li><code>http_request_update</code> is a public method. Anyone can call it directly, without the gateway, with any headers, including <code>X-Real-IP</code>.</li>
-<li>Through the gateway, the source of <code>ic-gateway</code> replaces a client-sent <code>X-Real-IP</code> with the IP it sees, unless the sender is a trusted network. This is read from source only. It is not confirmed on the live gateway, so do not rely on it.</li>
+<li>A script that changes the User-Agent can also get past the per-visitor limit.</li>
 </ul>
-<p>So one script with random <code>X-Real-IP</code> values can use the whole 3000-per-minute budget of a site. Real visitors of that site then get 429, and their page views are not counted for that minute. Forged beacons also count as page views and visitors, and can fill the daily caps: 100000 visitors per site per day, 1000 keys per list per day (more count as "(other)"), and 20000 live visitors per site.</p>
-<p>What you can do:</p>
-<ul>
-<li>Treat the counts as only as good as the beacons. A spike of new visitors from one site can be forged.</li>
-<li>An owner can delete the stored data of a site with <code>delete_site_data(site)</code>. It deletes every stored day of the site.</li>
-</ul>
-<p>There is no filter for forged beacons yet.</p>
+<p>Accepted forged beacons can inflate counts and use up the site's minute budget. The daily limits are 100000 visitors per site and 1000 keys per list, with new keys beyond the limit counted as "(other)". See <a href="#stores-title">What the canister stores</a> for how to delete a site's stats.</p>
 </div>
 </div>
 </section>
