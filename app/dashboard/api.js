@@ -75,6 +75,9 @@ export const idlFactory = ({ IDL }) => {
     delete_site_data: IDL.Func([IDL.Text], [], []),
     get_owners: IDL.Func([], [IDL.Vec(IDL.Principal)], ["query"]),
     add_owner: IDL.Func([IDL.Principal], [], []),
+    add_viewer: IDL.Func([IDL.Text, IDL.Principal], [], []),
+    list_viewers: IDL.Func([IDL.Text], [IDL.Vec(IDL.Principal)], ["query"]),
+    remove_viewer: IDL.Func([IDL.Text, IDL.Principal], [], []),
     remove_owner: IDL.Func([IDL.Principal], [], []),
   });
 };
@@ -238,6 +241,18 @@ export function createClient({ canisterId, identity, host, actor } = {}) {
       call(async () => {
         const p = parsePrincipal(principal);
         await (await getActor()).remove_owner(p);
+      }),
+    listViewers: (site) =>
+      call(async () => (await (await getActor()).list_viewers(site)).map((p) => p.toText())),
+    addViewer: (site, principal) =>
+      call(async () => {
+        const p = parsePrincipal(principal);
+        await (await getActor()).add_viewer(site, p);
+      }),
+    removeViewer: (site, principal) =>
+      call(async () => {
+        const p = parsePrincipal(principal);
+        await (await getActor()).remove_viewer(site, p);
       }),
   };
 }
