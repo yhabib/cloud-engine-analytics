@@ -10,6 +10,7 @@ import { renderLoading, renderError } from "./panels.js";
 import { renderGround } from "./ground.js";
 import { renderNotice, renderNotOwner, renderCreateSite, renderWaiting, hasData, RETENTION_DAYS, POLL_MS } from "./onboarding.js";
 import { topOfDay } from "./spikes.js";
+import { html } from "../ui/html.js";
 import { validateCreate } from "../settings/sites.js";
 
 export const LIVE_MS = 30000;
@@ -69,7 +70,7 @@ export function createController({
   let sort = DEFAULT_SORT;
   let sitesView = null; // { summary, link } once the overview has arrived
   let state = {
-    html: "",
+    html: html``,
     sites: [],
     site: null,
     range: params.range,
@@ -160,7 +161,7 @@ export function createController({
       if (isVisible()) {
         try {
           const realtime = await client.realtime(site);
-          if (token === realtimeToken && state.html && state.range === "realtime") emit({ realtime });
+          if (token === realtimeToken && String(state.html) !== "" && state.range === "realtime") emit({ realtime });
         } catch {
           // keep the last data
         }
@@ -232,15 +233,15 @@ export function createController({
       query,
       link: sitesView.link,
     });
-  let statusHtml = "";
-  const wrap = (inner) => `<div class="sites" data-sites>${inner}</div>`;
+  let statusHtml = html``;
+  const wrap = (inner) => html`<div class="sites" data-sites>${inner}</div>`;
 
   async function showSites(id, ids, link, canister) {
     sitesView = null;
-    statusHtml = "";
+    statusHtml = html``;
     const owner = state.signedIn;
     const head = renderSitesHeader({ query, sort, owner, canister, single: ids.length === 1 });
-    emit({ html: wrap(head + renderSitesLoading({ ids })), busy: false });
+    emit({ html: wrap(html`${head}${renderSitesLoading({ ids })}`), busy: false });
     try {
       const { fromHour, toHour } = overviewRange(now());
       // Only an owner reaches this path signed in; a failed resources call just drops the block.
@@ -250,9 +251,9 @@ export function createController({
           : Promise.resolve(null);
       const [entries, resources] = await Promise.all([client.overview(fromHour, toHour), status]);
       if (id !== seq) return;
-      statusHtml = resources ? renderCanisterStatus(resources) : "";
+      statusHtml = resources ? renderCanisterStatus(resources) : html``;
       sitesView = { summary: summarize(entries, toHour), link };
-      emit({ html: wrap(renderSitesHeader({ query, sort, owner, canister, single: ids.length === 1 }) + gridHtml() + statusHtml), busy: false });
+      emit({ html: wrap(html`${renderSitesHeader({ query, sort, owner, canister, single: ids.length === 1 })}${gridHtml()}${statusHtml}`), busy: false });
     } catch (error) {
       if (id !== seq) return;
       emit({ html: renderError(errorMessage(error)), busy: false });
@@ -380,11 +381,11 @@ export function createController({
       } catch (error) {
         if (id !== seq) return;
         if (route.name !== "site") {
-          const html =
+          const failed =
             signedIn && /not an owner/i.test(String(error && error.message))
               ? renderNotOwner({ principal, canisterId })
               : renderError(errorMessage(error));
-          emit({ html, busy: false });
+          emit({ html: failed, busy: false });
           return;
         }
       }

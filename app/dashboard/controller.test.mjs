@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createController, LIVE_MS, REALTIME_MS } from "./controller.js";
 import { ownerCommand, POLL_MS } from "./onboarding.js";
-import { escape } from "./chart.js";
+import { escape, isHtml } from "../ui/html.js";
 import { MAX_CUSTOM_DAYS } from "./range.js";
 import { trapText } from "./fixtures/errors.mjs";
 
@@ -175,13 +175,13 @@ test("site switches and grid links carry custom dates and zone", async () => {
 
   const grid = setup({ path: "/sites", search, publicSites: ["a"] });
   await grid.c.start();
-  assert.ok(grid.last().html.includes(`href="${escape(customFixtures[1].path)}"`));
+  assert.ok(String(grid.last().html).includes(`href="${escape(customFixtures[1].path)}"`));
   assert.equal(grid.last().from, null);
   assert.equal(grid.last().to, null);
 
   const invalid = setup({ path: "/sites", search: "?range=custom&from=2026-02-30&to=2026-03-03&tz=UTC", publicSites: ["a"] });
   await invalid.c.start();
-  assert.ok(invalid.last().html.includes('href="/sites/a"'));
+  assert.ok(String(invalid.last().html).includes('href="/sites/a"'));
 });
 
 test("anonymous start uses listPublicSites and never listSites", async () => {
@@ -206,7 +206,7 @@ test("home redirects to /sites and shows the list", async () => {
   const t = setup({ path: "/", search: "" });
   await t.c.start();
   assert.deepEqual(t.urls, ["/sites"]);
-  assert.match(t.last().html, /data-site-grid/);
+  assert.match(String(t.last().html), /data-site-grid/);
   const withCanister = setup({ path: "/index.html", search: "" });
   await withCanister.c.start();
   assert.deepEqual(withCanister.urls, ["/sites"]);
@@ -218,24 +218,24 @@ test("home redirects to /sites and shows the list", async () => {
 test("/sites: header, loading cards, one overview call, then a card per site", async () => {
   const t = setup({ signedIn: true, path: "/sites", search: `${base}&range=7d` });
   await t.c.start();
-  const loading = t.renders.find((r) => r.html.includes("data-sites") && !r.html.includes("data-site-card"));
-  assert.ok(loading.html.includes("data-add-site"));
+  const loading = t.renders.find((r) => String(r.html).includes("data-sites") && !String(r.html).includes("data-site-card"));
+  assert.ok(String(loading.html).includes("data-add-site"));
   assert.deepEqual(t.calls.filter((x) => x[0] === "overview"), [["overview", TO_HOUR - 47, TO_HOUR]]);
   for (const n of ["stats", "hourly", "live"]) assert.ok(!names(t.calls).includes(n), n);
   assert.equal(t.last().site, null);
-  const html = t.last().html;
+  const html = String(t.last().html);
   assert.ok(html.includes(`href="/sites/a?canister=${CANISTER}&amp;range=7d"`));
   assert.ok(html.includes(`href="/sites/b?canister=${CANISTER}&amp;range=7d"`));
   assert.ok(html.includes("data-all-sites"));
   const plain = setup({ signedIn: true, path: "/sites", search: "" , canisterId: CANISTER});
   await plain.c.start();
-  assert.ok(plain.last().html.includes('href="/sites/a"'));
+  assert.ok(String(plain.last().html).includes('href="/sites/a"'));
 });
 
 test("anonymous visitor: public sites, Sign in, no Add site, no All sites for one", async () => {
   const t = setup({ path: "/sites/", search: "" });
   await t.c.start();
-  const html = t.last().html;
+  const html = String(t.last().html);
   assert.ok(html.includes('href="/sites/p"'));
   assert.ok(!html.includes('href="/sites/a"'));
   assert.ok(html.includes('data-action="sign-in"'));
@@ -248,49 +248,49 @@ test("anonymous visitor: public sites, Sign in, no Add site, no All sites for on
 test("setQuery and setSort change only the grid", async () => {
   const t = setup({ signedIn: true, path: "/sites", sites: ["alpha", "beta", "gamma"] });
   await t.c.start();
-  const html = t.last().html;
+  const html = String(t.last().html);
   t.c.setQuery("BET");
   let s = t.last();
-  assert.equal(s.html, html);
-  assert.ok(s.grid.includes('href="/sites/beta') && !s.grid.includes('href="/sites/alpha'));
-  assert.ok(s.grid.includes("data-all-sites"));
+  assert.equal(String(s.html), html);
+  assert.ok(String(s.grid).includes('href="/sites/beta') && !String(s.grid).includes('href="/sites/alpha'));
+  assert.ok(String(s.grid).includes("data-all-sites"));
   t.c.setQuery("");
   s = t.last();
-  assert.ok(s.grid.indexOf("/sites/gamma") < s.grid.indexOf("/sites/alpha"));
+  assert.ok(String(s.grid).indexOf("/sites/gamma") < String(s.grid).indexOf("/sites/alpha"));
   t.c.setSort("name");
   s = t.last();
-  assert.ok(s.grid.indexOf("/sites/alpha") < s.grid.indexOf("/sites/gamma"));
+  assert.ok(String(s.grid).indexOf("/sites/alpha") < String(s.grid).indexOf("/sites/gamma"));
   const n = t.renders.length;
   t.c.setSort("bogus");
   assert.equal(t.renders.length, n);
-  assert.equal(s.html, html);
+  assert.equal(String(s.html), html);
 });
 
 test("an overview error shows Retry and Retry starts again", async () => {
   let fail = true;
   const t = setup({ signedIn: true, path: "/sites", overview: async () => { if (fail) throw new Error(trapText("invalidRange")); return []; } });
   await t.c.start();
-  assert.match(t.last().html, /invalid range/);
-  assert.ok(t.last().html.includes('data-action="retry"'));
+  assert.match(String(t.last().html), /invalid range/);
+  assert.ok(String(t.last().html).includes('data-action="retry"'));
   fail = false;
   await t.c.retry();
-  assert.ok(t.last().html.includes("data-site-grid"));
+  assert.ok(String(t.last().html).includes("data-site-grid"));
 });
 
 test("/sites hides search for one site and shows it for two", async () => {
   const one = setup({ signedIn: true, path: "/sites", sites: ["a"] });
   await one.c.start();
-  assert.ok(one.renders.every((r) => !r.html.includes("data-site-search")));
+  assert.ok(one.renders.every((r) => !String(r.html).includes("data-site-search")));
   const two = setup({ signedIn: true, path: "/sites", sites: ["a", "b"] });
   await two.c.start();
-  assert.ok(two.last().html.includes("data-site-search"));
+  assert.ok(String(two.last().html).includes("data-site-search"));
 });
 
 test("an unknown path shows a notice linking to /sites", async () => {
   const t = setup({ path: "/nope" });
   await t.c.start();
-  assert.match(t.last().html, /This page does not exist\./);
-  assert.ok(t.last().html.includes(`href="/sites?canister=${CANISTER}"`));
+  assert.match(String(t.last().html), /This page does not exist\./);
+  assert.ok(String(t.last().html).includes(`href="/sites?canister=${CANISTER}"`));
   assert.deepEqual(t.calls, []);
 });
 
@@ -317,7 +317,8 @@ const DATA_CALLS = ["stats", "hourly", "realtime", "live"];
 test("a signed-in owner on a missing site sees the no-site notice and no data calls", async () => {
   const t = setup({ signedIn: true, sites: ["a", "b"], path: "/sites/missing" });
   await t.c.start();
-  const { html, busy } = t.last();
+  const { html: rendered, busy } = t.last();
+  const html = String(rendered);
   assert.match(html, /There is no site with this ID\./);
   assertNotice(html, "link");
   const href = html.match(/href="([^"]*)"/)[1];
@@ -336,9 +337,9 @@ test("a signed-in owner on a missing site sees the no-site notice and no data ca
 test("the no-site notice link has no canister parameter when the address has none", async () => {
   const t = setup({ signedIn: true, sites: ["a", "b"], path: "/sites/missing", search: "", canisterId: CANISTER });
   await t.c.start();
-  assert.match(t.last().html, /There is no site with this ID\./);
-  assertNotice(t.last().html, "link");
-  assert.equal(t.last().html.match(/href="([^"]*)"/)[1], "/sites");
+  assert.match(String(t.last().html), /There is no site with this ID\./);
+  assertNotice(String(t.last().html), "link");
+  assert.equal(String(t.last().html).match(/href="([^"]*)"/)[1], "/sites");
 });
 
 test("signed out on an unlisted site still calls stats", async () => {
@@ -364,7 +365,7 @@ test("from/to for each range", async () => {
 test("loading is rendered before the report", async () => {
   const t = setup();
   await t.c.start();
-  const html = t.renders.map((r) => r.html);
+  const html = t.renders.map((r) => String(r.html));
   const li = html.findIndex((h) => h.includes("aria-busy"));
   const ri = html.findIndex((h) => h.includes("ledger-cols"));
   assert.ok(li >= 0 && ri > li);
@@ -373,7 +374,7 @@ test("loading is rendered before the report", async () => {
 test("no site: empty with a sign-in hint when anonymous", async () => {
   const t = setup({ publicSites: [], path: "/sites" });
   await t.c.start();
-  assert.match(t.last().html, /Sign in/);
+  assert.match(String(t.last().html), /Sign in/);
   assert.ok(!names(t.calls).includes("stats"));
 });
 
@@ -381,10 +382,10 @@ test("an error then Retry succeeds", async () => {
   let n = 0;
   const t = setup({ stats: async (site, from, to) => { if (n++ === 0) throw new Error("boom"); return { site, from, to, total: {}, days: [] }; } });
   await t.c.start();
-  assert.match(t.last().html, /boom/);
-  assert.match(t.last().html, /data-action="retry"/);
+  assert.match(String(t.last().html), /boom/);
+  assert.match(String(t.last().html), /data-action="retry"/);
   await t.c.retry();
-  assert.match(t.last().html, /ledger-cols/);
+  assert.match(String(t.last().html), /ledger-cols/);
 });
 
 function assertNotice(html, kind) {
@@ -398,23 +399,23 @@ function assertNotice(html, kind) {
 test("anonymous not authorized is a sign-in notice", async () => {
   const t = setup({ stats: async () => { throw new Error("stats: " + trapText("notAuthorized")); } });
   await t.c.start();
-  assert.match(t.last().html, /This site is not public\. Sign in as an owner to see it\./);
-  assertNotice(t.last().html, "button");
+  assert.match(String(t.last().html), /This site is not public\. Sign in as an owner to see it\./);
+  assertNotice(String(t.last().html), "button");
 });
 
 test("signed in not authorized stays an error with retry", async () => {
   const t = setup({ signedIn: true, stats: async () => { throw new Error("stats: " + trapText("notAuthorized")); } });
   await t.c.start();
-  assert.match(t.last().html, /dashboard__state--error/);
-  assert.match(t.last().html, /data-action="retry"/);
+  assert.match(String(t.last().html), /dashboard__state--error/);
+  assert.match(String(t.last().html), /data-action="retry"/);
 });
 
 test("unknown site is a notice linking to all sites", async () => {
   const t = setup({ stats: async () => { throw new Error(trapText("unknownSite")); } });
   await t.c.start();
-  assert.match(t.last().html, /There is no site with this ID\./);
-  assertNotice(t.last().html, "link");
-  const href = t.last().html.match(/href="([^"]*)"/)[1];
+  assert.match(String(t.last().html), /There is no site with this ID\./);
+  assertNotice(String(t.last().html), "link");
+  const href = String(t.last().html).match(/href="([^"]*)"/)[1];
   assert.match(href, /^\/sites\?/);
   assert.ok(href.includes(CANISTER));
   assert.doesNotMatch(href, /site=/);
@@ -423,15 +424,15 @@ test("unknown site is a notice linking to all sites", async () => {
 test("missing canister is a notice linking to the docs", async () => {
   const t = setup({ search: "", canisterId: null });
   await t.c.start();
-  assertNotice(t.last().html, "link");
-  assert.match(t.last().html, /href="\/docs\/index\.html"/);
-  assert.match(t.last().html, /does not know its analytics canister/);
+  assertNotice(String(t.last().html), "link");
+  assert.match(String(t.last().html), /href="\/docs\/index\.html"/);
+  assert.match(String(t.last().html), /does not know its analytics canister/);
 });
 
 test("not an owner shows the principal and the add_owner command", async () => {
   const t = setup({ signedIn: true, path: "/sites", listSites: async () => { throw new Error("list_sites: " + trapText("notAnOwner")); } });
   await t.c.start();
-  const html = t.last().html;
+  const html = String(t.last().html);
   assert.match(html, /prin-1/);
   assert.ok(html.includes(escape(ownerCommand(CANISTER, "prin-1"))));
   assert.ok(html.includes(CANISTER));
@@ -452,8 +453,8 @@ test("signed-in viewer opens a site when listSites rejects not an owner", async 
   const last = t.last();
   assert.ok(last.stats);
   assert.equal(last.stats.site, "a");
-  assert.match(last.html, /ledger-cols/);
-  assert.doesNotMatch(last.html, /prin-1|add_owner|onboarding/);
+  assert.match(String(last.html), /ledger-cols/);
+  assert.doesNotMatch(String(last.html), /prin-1|add_owner|onboarding/);
   assert.deepEqual(t.calls.filter((x) => x[0] === "live"), [["live", "a"]]);
   assert.deepEqual(last.sites, ["a"]);
   assert.equal(last.site, "a");
@@ -469,7 +470,7 @@ test("signed-in non-owner on an unauthorized site shows the not-owner view", asy
     stats: async () => { throw new Error("stats: " + trapText("notAuthorized")); },
   });
   await t.c.start();
-  const html = t.last().html;
+  const html = String(t.last().html);
   assert.match(html, /prin-1/);
   assert.ok(html.includes(escape(ownerCommand(CANISTER, "prin-1"))));
   assert.ok(html.includes(CANISTER));
@@ -489,8 +490,8 @@ test("signed-in non-owner on a site keeps current handling for other stats error
     stats: async () => { throw new Error(trapText("unknownSite")); },
   });
   await unknown.c.start();
-  assert.match(unknown.last().html, /There is no site with this ID\./);
-  assertNotice(unknown.last().html, "link");
+  assert.match(String(unknown.last().html), /There is no site with this ID\./);
+  assertNotice(String(unknown.last().html), "link");
 
   const boom = setup({
     signedIn: true,
@@ -499,8 +500,8 @@ test("signed-in non-owner on a site keeps current handling for other stats error
     stats: async () => { throw new Error("boom"); },
   });
   await boom.c.start();
-  assert.match(boom.last().html, /dashboard__state--error/);
-  assert.match(boom.last().html, /boom/);
+  assert.match(String(boom.last().html), /dashboard__state--error/);
+  assert.match(String(boom.last().html), /boom/);
 });
 
 test("signed-in non-owner with empty stats gets the report without snippet or polling", async () => {
@@ -511,7 +512,7 @@ test("signed-in non-owner with empty stats gets the report without snippet or po
     stats: async (site, from, to) => ({ site, from, to, total: { views: 0, sessions: 0, visitors: 0 }, days: [], events: [] }),
   });
   await t.c.start();
-  const html = t.last().html;
+  const html = String(t.last().html);
   assert.ok(t.last().stats);
   assert.match(html, /ledger-cols/);
   assert.doesNotMatch(html, /data-waiting|data-snippet/);
@@ -521,13 +522,13 @@ test("signed-in non-owner with empty stats gets the report without snippet or po
 test("signed in with no sites shows the create form and loads no stats", async () => {
   const t = setup({ signedIn: true, sites: [], path: "/sites" });
   await t.c.start();
-  assert.match(t.last().html, /data-form="create-site"/);
+  assert.match(String(t.last().html), /data-form="create-site"/);
   assert.ok(!names(t.calls).includes("stats"));
   const anon = setup({ publicSites: [], path: "/sites" });
   await anon.c.start();
-  assert.match(anon.last().html, /Sign in to see your sites/);
-  assertNotice(anon.last().html, "button");
-  assert.doesNotMatch(anon.last().html, /create-site/);
+  assert.match(String(anon.last().html), /Sign in to see your sites/);
+  assertNotice(String(anon.last().html), "button");
+  assert.doesNotMatch(String(anon.last().html), /create-site/);
 });
 
 test("createSite rejects bad input without calling addSite", async () => {
@@ -535,11 +536,11 @@ test("createSite rejects bad input without calling addSite", async () => {
   await t.c.start();
   const bad = await t.c.createSite("Bad ID!", "https://example.com");
   assert.ok(bad.error);
-  assert.match(t.last().html, /role="alert"[^>]*>[^<]*\S/);
-  assert.match(t.last().html, /Bad ID!/);
+  assert.match(String(t.last().html), /role="alert"[^>]*>[^<]*\S/);
+  assert.match(String(t.last().html), /Bad ID!/);
   const none = await t.c.createSite("shop", "");
   assert.ok(none.error);
-  assert.match(t.last().html, /value="shop"/);
+  assert.match(String(t.last().html), /value="shop"/);
   assert.ok(!names(t.calls).includes("addSite"));
 });
 
@@ -557,8 +558,8 @@ test("a failing addSite shows its message and resolves to an error", async () =>
   await t.c.start();
   const r = await t.c.createSite("shop", "https://example.com");
   assert.deepEqual(r, { error: "boom happened" });
-  assert.match(t.last().html, /boom happened/);
-  assert.match(t.last().html, /value="shop"/);
+  assert.match(String(t.last().html), /boom happened/);
+  assert.match(String(t.last().html), /value="shop"/);
 });
 
 test("createSite outside the create-site state does nothing", async () => {
@@ -593,7 +594,7 @@ test("no canister parameter makes no calls", async () => {
   const t = setup({ search: "?site=a", canisterId: null });
   await t.c.start();
   assert.deepEqual(t.calls, []);
-  assert.match(t.last().html, /does not know its analytics canister[\s\S]*ANALYTICS_CANISTER_ID[\s\S]*icp deploy[\s\S]*\?canister=&lt;canister-id&gt;/);
+  assert.match(String(t.last().html), /does not know its analytics canister[\s\S]*ANALYTICS_CANISTER_ID[\s\S]*icp deploy[\s\S]*\?canister=&lt;canister-id&gt;/);
 });
 
 test("sign-in restarts with the identity; sign-out restarts anonymously", async () => {
@@ -610,9 +611,9 @@ test("a failed sign-in leaves the page as it was with a message", async () => {
   const t = setup();
   await t.c.start();
   t.auth.login = async () => { throw new Error("closed"); };
-  const html = t.last().html;
+  const html = String(t.last().html);
   await t.c.signIn();
-  assert.equal(t.last().html, html);
+  assert.equal(String(t.last().html), html);
   assert.ok(t.last().message);
 });
 
@@ -665,7 +666,7 @@ function withTimers(opts) {
 test("empty site while signed in shows the install snippet and polls", async () => {
   const t = withTimers({ results: () => EMPTY });
   await t.c.start();
-  const html = t.last().html;
+  const html = String(t.last().html);
   assert.match(html, /data-waiting/);
   assert.ok(html.includes(escape('data-site-id="a"')));
   assert.ok(html.includes("https://aaaaa-aa.icp.net"));
@@ -683,7 +684,7 @@ test("the snippet's canister url follows the dashboard's location", async () => 
     location: { protocol: "http:", host: "rrkah-fqaaa-aaaaa-aaaaq-cai.localhost:8000" },
   });
   await t.c.start();
-  const html = t.last().html;
+  const html = String(t.last().html);
   assert.ok(html.includes("http://aaaaa-aa.localhost:8000"));
   assert.ok(!html.includes("aaaaa-aa.icp.net"));
 });
@@ -693,24 +694,24 @@ test("a check without data keeps waiting; with data it renders the report", asyn
   await t.c.start();
   await t.timers[0].cb();
   assert.equal(t.timers.length, 2);
-  assert.match(t.last().html, /data-waiting/);
+  assert.match(String(t.last().html), /data-waiting/);
   t.setResults(() => FULL);
   await t.timers[1].cb();
-  assert.match(t.last().html, /ledger-cols/);
+  assert.match(String(t.last().html), /ledger-cols/);
   assert.equal(t.timers.length, 2);
 });
 
 test("empty range but data in the retention window renders the report", async () => {
   const t = withTimers({ results: (n) => (n === 1 ? EMPTY : FULL) });
   await t.c.start();
-  assert.match(t.last().html, /ledger-cols/);
+  assert.match(String(t.last().html), /ledger-cols/);
   assert.equal(t.timers.length, 0);
 });
 
 test("anonymous visitor of an empty public site gets the report and no polling", async () => {
   const t = withTimers({ signedIn: false, results: () => EMPTY });
   await t.c.start();
-  assert.match(t.last().html, /ledger-cols/);
+  assert.match(String(t.last().html), /ledger-cols/);
   // the range, the previous period and the baseline
   assert.equal(t.statCalls.length, 3);
   assert.equal(t.timers.length, 0);
@@ -752,7 +753,7 @@ test("a failing check keeps the waiting panel and sets the next timer", async ()
   await t.c.start();
   t.setResults(() => new Error("boom"));
   await t.timers[0].cb();
-  assert.match(t.last().html, /data-waiting/);
+  assert.match(String(t.last().html), /data-waiting/);
   assert.equal(t.timers.length, 2);
 });
 
@@ -814,8 +815,8 @@ test("stats is set with the report and null for every other page", async () => {
   const t = setup();
   await t.c.start();
   assert.equal(t.last().stats.site, "a");
-  assert.equal(t.renders.find((r) => r.html.includes("aria-busy")).stats, null);
-  assert.equal(t.renders.find((r) => r.html.includes("aria-busy")).previous, null);
+  assert.equal(t.renders.find((r) => String(r.html).includes("aria-busy")).stats, null);
+  assert.equal(t.renders.find((r) => String(r.html).includes("aria-busy")).previous, null);
 
   const err = setup({ stats: async () => { throw new Error("boom"); } });
   await err.c.start();
@@ -844,7 +845,7 @@ test("stats is set with the report and null for every other page", async () => {
 
   const wait = withTimers({ results: () => EMPTY });
   await wait.c.start();
-  assert.match(wait.last().html, /data-waiting/);
+  assert.match(String(wait.last().html), /data-waiting/);
   assert.equal(wait.last().stats, null);
   assert.equal(wait.last().previous, null);
 });
@@ -922,31 +923,31 @@ test("the Realtime note is in the html only for Realtime", async () => {
   const note = "The lists show all of today (UTC), not only the last 30 minutes.";
   const r = setup({ search: `${base}&range=realtime` });
   await r.c.start();
-  assert.ok(r.last().html.includes(`<p class="ledger-note ledger-range-note">${note}</p>`));
+  assert.ok(String(r.last().html).includes(`<p class="ledger-note ledger-range-note">${note}</p>`));
   await r.c.selectRange("today");
-  assert.ok(!r.last().html.includes("ledger-range-note"));
+  assert.ok(!String(r.last().html).includes("ledger-range-note"));
 });
 
 test("a failing hourly or realtime call shows the error", async () => {
   const t = setup({ search: `${base}&range=today`, hourly: async () => { throw new Error("boom"); } });
   await t.c.start();
-  assert.match(t.last().html, /boom/);
+  assert.match(String(t.last().html), /boom/);
   assert.equal(t.last().hours, null);
   const r = setup({ search: `${base}&range=realtime`, realtime: async () => { throw new Error("rt down"); } });
   await r.c.start();
-  assert.match(r.last().html, /rt down/);
+  assert.match(String(r.last().html), /rt down/);
 });
 
 test("the Realtime timer refreshes realtime only, and stops after another range", async () => {
   let n = 0;
   const t = setup({ search: `${base}&range=realtime`, realtime: async (site) => ({ live: ++n, minutes: [] }) });
   await t.c.start();
-  const html = t.last().html;
+  const html = String(t.last().html);
   const stats = t.last().stats;
   assert.equal(t.last().realtime.live, 1);
   await t.fire(REALTIME_MS);
   assert.equal(t.last().realtime.live, 2);
-  assert.equal(t.last().html, html);
+  assert.equal(String(t.last().html), html);
   assert.equal(t.last().stats, stats);
   assert.equal(callsOf(t, "stats").length, 1);
   await t.fire(REALTIME_MS);
@@ -1002,7 +1003,7 @@ test("live is null after a failing call, without an error text", async () => {
   fail = true;
   await t.fire(LIVE_MS);
   assert.equal(t.last().live, null);
-  assert.ok(!t.last().html.includes("no live"));
+  assert.ok(!String(t.last().html).includes("no live"));
 });
 
 test("no live call on /sites, and the timers stop there", async () => {
@@ -1054,9 +1055,9 @@ test("a range change keeps the report and flags loading", async () => {
   assert.equal(last.loading, true);
   assert.equal(last.range, "7d");
   assert.equal(last.stats, report.stats);
-  assert.equal(last.html, report.html);
+  assert.equal(String(last.html), String(report.html));
   assert.ok(report.stats);
-  assert.ok(t.renders.slice(before).every((r) => !r.html.includes("aria-busy")));
+  assert.ok(t.renders.slice(before).every((r) => !String(r.html).includes("aria-busy")));
 });
 
 test("the new report ends loading", async () => {
@@ -1067,7 +1068,7 @@ test("the new report ends loading", async () => {
   assert.equal(last.loading, false);
   assert.notEqual(last.stats, report.stats);
   assert.equal(last.stats.total.views, 5);
-  assert.notEqual(last.html, report.html);
+  assert.notEqual(String(last.html), String(report.html));
 });
 
 test("a failed load ends loading with the error", async () => {
@@ -1077,7 +1078,7 @@ test("a failed load ends loading with the error", async () => {
   const last = t.last();
   assert.equal(last.loading, false);
   assert.equal(last.stats, null);
-  assert.ok(last.html.includes("boom"));
+  assert.ok(String(last.html).includes("boom"));
 });
 
 test("a live count during the load keeps loading", async () => {
@@ -1096,7 +1097,7 @@ test("without a report, load still shows the Loading panel", async () => {
   const before = t.renders.length;
   await t.c.retry();
   const fresh = t.renders.slice(before);
-  assert.ok(fresh[0].html.includes("aria-busy"));
+  assert.ok(String(fresh[0].html).includes("aria-busy"));
   assert.equal(fresh[0].loading, false);
   assert.ok(fresh.every((r) => r.loading === false));
 });
@@ -1134,7 +1135,7 @@ test("a failing previous request still shows the report with previous null", asy
   await t.c.start();
   assert.ok(t.last().stats);
   assert.equal(t.last().previous, null);
-  assert.ok(!t.last().html.includes("prev down"));
+  assert.ok(!String(t.last().html).includes("prev down"));
 });
 
 test("previous is null while loading and on errors, and cleared by a new load", async () => {
@@ -1154,7 +1155,7 @@ test("previous is null while loading and on errors, and cleared by a new load", 
   assert.ok(t.last().previous);
   fail = true;
   await t.c.selectRange("7d");
-  assert.match(t.last().html, /boom/);
+  assert.match(String(t.last().html), /boom/);
   assert.equal(t.last().previous, null);
 });
 
@@ -1183,7 +1184,7 @@ test("a 30d load makes one baseline call after the report and renders baseline",
   const report = t.renders[i - 1];
   assert.ok(report.stats);
   assert.equal(report.baseline, null);
-  assert.equal(t.last().html, report.html);
+  assert.equal(String(t.last().html), String(report.html));
   assert.equal(t.last().stats, report.stats);
 });
 
@@ -1219,7 +1220,7 @@ test("a failing baseline call keeps the report and baseline null", async () => {
   await tick();
   assert.ok(t.last().stats);
   assert.equal(t.last().baseline, null);
-  assert.ok(!t.last().html.includes("nope"));
+  assert.ok(!String(t.last().html).includes("nope"));
 });
 
 test("a baseline call that resolves after a new start sets nothing", async () => {
@@ -1269,7 +1270,7 @@ test("dayTop resolves to null on failure, without a site or client", async () =>
 test("an owner on /sites sees the canister block after the grid", async () => {
   const t = setup({ signedIn: true, path: "/sites" });
   await t.c.start();
-  const html = t.last().html;
+  const html = String(t.last().html);
   assert.ok(html.includes("data-canister-status"));
   assert.ok(html.includes("1.23 T cycles") && html.includes("50.0 MiB") && html.includes("1.5 KiB"));
   assert.ok(html.indexOf("data-canister-status") > html.indexOf("data-site-grid"));
@@ -1278,7 +1279,7 @@ test("an owner on /sites sees the canister block after the grid", async () => {
 test("a signed-out visitor gets no canister block and no resources call", async () => {
   const t = setup({ path: "/sites" });
   await t.c.start();
-  assert.ok(!t.last().html.includes("data-canister-status"));
+  assert.ok(!String(t.last().html).includes("data-canister-status"));
   assert.ok(!names(t.calls).includes("resources"));
 });
 
@@ -1286,7 +1287,7 @@ test("a rejecting or missing resources leaves the grid and no block", async () =
   for (const resources of [async () => { throw new Error("not implemented"); }, null]) {
     const t = setup({ signedIn: true, path: "/sites", resources });
     await t.c.start();
-    const html = t.last().html;
+    const html = String(t.last().html);
     assert.ok(html.includes("data-site-grid"));
     assert.ok(!html.includes("data-canister-status"));
   }
@@ -1298,15 +1299,27 @@ test("setQuery and setSort keep the canister block", async () => {
   t.c.setQuery("a");
   t.c.setSort("name");
   const s = t.last();
-  assert.ok(s.html.includes("data-canister-status"));
-  assert.ok(!s.grid.includes("data-canister-status"));
+  assert.ok(String(s.html).includes("data-canister-status"));
+  assert.ok(!String(s.grid).includes("data-canister-status"));
 });
 
 test("the site page and the create-first-site screen have no canister block", async () => {
   const a = setup({ signedIn: true, path: "/sites/a" });
   await a.c.start();
-  assert.ok(!a.last().html.includes("data-canister-status"));
+  assert.ok(!String(a.last().html).includes("data-canister-status"));
   const b = setup({ signedIn: true, path: "/sites", sites: [] });
   await b.c.start();
-  assert.ok(!b.last().html.includes("data-canister-status"));
+  assert.ok(!String(b.last().html).includes("data-canister-status"));
+});
+
+test("every render carries an Html in html, including the first", async () => {
+  const t = setup({});
+  await t.c.start();
+  assert.ok(t.renders.length > 0);
+  assert.ok(t.renders.every((r) => isHtml(r.html)));
+  const sites = setup({ signedIn: true, path: "/sites", sites: ["alpha", "beta"] });
+  await sites.c.start();
+  sites.c.setQuery("al");
+  assert.ok(sites.renders.every((r) => isHtml(r.html)));
+  assert.ok(isHtml(sites.last().grid));
 });
