@@ -62,10 +62,43 @@ test("stats converts every BigInt to Number and gets BigInt arguments", async ()
 });
 
 test("listSites returns SiteInfo", async () => {
-  const actor = { list_sites: async () => [{ id: "a", origins: ["https://a.example"], isPublic: true }] };
+  const actor = {
+    list_sites: async () => [
+      { id: "a", origins: ["https://a.example"], isPublic: true, pathPatterns: ["/proposal/:id"] },
+      { id: "b", origins: [], isPublic: false },
+    ],
+  };
   assert.deepEqual(await createClient({ actor }).listSites(), [
-    { id: "a", origins: ["https://a.example"], isPublic: true },
+    { id: "a", origins: ["https://a.example"], isPublic: true, pathPatterns: ["/proposal/:id"] },
+    { id: "b", origins: [], isPublic: false, pathPatterns: [] },
   ]);
+});
+
+test("setPathPatterns passes its arguments and resolves to undefined", async () => {
+  const calls = [];
+  const actor = { set_path_patterns: async (...a) => void calls.push(a) };
+  assert.equal(await createClient({ actor }).setPathPatterns("s1", ["/a/:id"]), undefined);
+  assert.deepEqual(calls, [["s1", ["/a/:id"]]]);
+});
+
+test("setPathPatterns keeps the trap text as the Error message", async () => {
+  const actor = {
+    set_path_patterns: async () => {
+      throw new Error("Reject code: 5\n  Reject text: Canister aaaaa-aa trapped: invalid path pattern: /x\n");
+    },
+  };
+  await assert.rejects(
+    createClient({ actor }).setPathPatterns("s1", ["/x"]),
+    (e) => e instanceof Error && e.message === "invalid path pattern: /x",
+  );
+});
+
+test("idlFactory has set_path_patterns as an update and pathPatterns in SiteInfo", () => {
+  const f = idlFactory({ IDL })._fields.find(([name]) => name === "set_path_patterns")?.[1];
+  assert.ok(f);
+  assert.deepEqual(f.annotations, []);
+  assert.equal(f.argTypes.length, 2);
+  assert.equal(f.retTypes.length, 0);
 });
 
 test("listPublicSites passes IDs through", async () => {

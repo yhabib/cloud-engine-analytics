@@ -10,9 +10,11 @@ import Live "Live";
 import Migration "Migration";
 import Minutes "Minutes";
 import Owners "Owners";
+import PathPatterns "PathPatterns";
 import Nat "mo:core/Nat";
 import Option "mo:core/Option";
 import Principal "mo:core/Principal";
+import PureMap "mo:core/pure/Map";
 import Random "mo:core/Random";
 import RateLimit "RateLimit";
 import Rejects "Rejects";
@@ -21,10 +23,12 @@ import Runtime "mo:core/Runtime";
 import Sites "Sites";
 import Stats "Stats";
 import Store "Store";
+import Text "mo:core/Text";
 import Time "mo:core/Time";
 import Timer "mo:core/Timer";
 import Types "Types";
 import UserAgent "UserAgent";
+import Viewers "Viewers";
 import Visitor "Visitor";
 
 persistent actor Analytics {
@@ -63,6 +67,18 @@ persistent actor Analytics {
   // HTTP 429 counts per site and UTC day. Added after the first deploy, this starts empty on
   // the upgrade that adds it.
   var rejects : Rejects.State = Rejects.empty();
+
+  // Viewers per site, for the read-only viewer role. Added after the first deploy: it starts
+  // empty on the upgrade that adds it; the other vars are unchanged.
+  var siteViewers : Viewers.State = Viewers.empty();
+
+  // Path patterns per site ID. Added after the first deploy: it starts empty on the upgrade that
+  // adds it; the other vars are unchanged. A site without patterns has no entry.
+  var pathPatterns : PureMap.Map<Text, [Text]> = PureMap.empty();
+
+  func patternsOf(site : Text) : [Text] {
+    Option.get(PureMap.get(pathPatterns, Text.compare, site), []);
+  };
 
   // Timers do not survive an upgrade, so this is transient and `postupgrade` arms it again.
   transient var midnightTimer : ?Timer.TimerId = null;
@@ -151,7 +167,8 @@ persistent actor Analytics {
       visitorWindow := d.visitorWindow;
       siteWindow := d.siteWindow;
       if (d.response.status_code != 204) return d.response;
-      let ?payload = Event.parse(req.body, site) else return Http.badRequest();
+      let ?parsed = Event.parse(req.body, site) else return Http.badRequest();
+      let payload = { parsed with path = PathPatterns.apply(patternsOf(site.id), parsed.path) };
       let c = UserAgent.classify(ua);
       let hit : Types.Hit = { payload with device = c.device; browser = c.browser; os = c.os };
       monthStateV4 := Rollup.close(monthStateV4, dayStateV4, today);
@@ -174,10 +191,25 @@ persistent actor Analytics {
     };
   };
 
+  func requireOwner(caller : Principal) {
+    if (not Owners.isOwner(owners, caller)) Runtime.trap(Errors.notAnOwner);
+  };
+
+  func requireOwnerOrController(caller : Principal, msg : Text) {
+    if (not (Principal.isController(caller) or Owners.isOwner(owners, caller))) Runtime.trap(msg);
+  };
+
+  func deleteData(site : Text) {
+    dayStateV4 := Store.deleteSite(dayStateV4, site);
+    monthStateV4 := Rollup.deleteSite(monthStateV4, site);
+    liveState := Live.deleteSite(liveState, site);
+    minutes := Minutes.deleteSite(minutes, site);
+    hourlyState := Hourly.deleteSite(hourlyState, site);
+    rejects := Rejects.deleteSite(rejects, site);
+  };
+
   public shared query ({ caller }) func get_owners() : async [Principal] {
-    if (not (Principal.isController(caller) or Owners.isOwner(owners, caller))) {
-      Runtime.trap(Errors.notAuthorized);
-    };
+    requireOwnerOrController(caller, Errors.notAuthorized);
     owners;
   };
 
@@ -187,7 +219,7 @@ persistent actor Analytics {
   };
 
   public shared ({ caller }) func add_owner(p : Principal) : async () {
-    if (not (Principal.isController(caller) or Owners.isOwner(owners, caller))) Runtime.trap(Errors.notAnOwner);
+    requireOwnerOrController(caller, Errors.notAnOwner);
     switch (Owners.add(owners, p)) {
       case (#err msg) Runtime.trap(msg);
       case (#ok list) { owners := list };
@@ -195,7 +227,7 @@ persistent actor Analytics {
   };
 
   public shared ({ caller }) func remove_owner(p : Principal) : async () {
-    if (not (Principal.isController(caller) or Owners.isOwner(owners, caller))) Runtime.trap(Errors.notAnOwner);
+    requireOwnerOrController(caller, Errors.notAnOwner);
     switch (Owners.remove(owners, p)) {
       case (#err msg) Runtime.trap(msg);
       case (#ok list) { owners := list };
@@ -203,22 +235,26 @@ persistent actor Analytics {
   };
 
   public shared ({ caller }) func add_viewer(site : Text, p : Principal) : async () {
-    ignore (caller, site, p); // kept so that the Candid names stay `site` and `p`
-    Runtime.trap("not implemented");
+    requireOwner(caller);
+    if (Sites.find(sites, site) == null) Runtime.trap(Errors.unknownSite);
+    switch (Viewers.add(siteViewers, site, p)) {
+      case (#err msg) Runtime.trap(msg);
+      case (#ok s) { siteViewers := s };
+    };
   };
 
   public shared ({ caller }) func remove_viewer(site : Text, p : Principal) : async () {
-    ignore (caller, site, p); // kept so that the Candid names stay `site` and `p`
-    Runtime.trap("not implemented");
+    requireOwner(caller);
+    siteViewers := Viewers.remove(siteViewers, site, p);
   };
 
   public shared query ({ caller }) func list_viewers(site : Text) : async [Principal] {
-    ignore (caller, site); // kept so that the Candid name stays `site`
-    Runtime.trap("not implemented");
+    requireOwner(caller);
+    Viewers.list(siteViewers, site);
   };
 
   public shared ({ caller }) func add_site(id : Text, origins : [Text]) : async () {
-    if (not Owners.isOwner(owners, caller)) Runtime.trap(Errors.notAnOwner);
+    requireOwner(caller);
     switch (Sites.make(id, origins)) {
       case (#err msg) Runtime.trap(msg);
       case (#ok site) { sites := Sites.put(sites, site) };
@@ -226,10 +262,10 @@ persistent actor Analytics {
   };
 
   public shared query ({ caller }) func list_sites() : async [Types.SiteInfo] {
-    if (not Owners.isOwner(owners, caller)) Runtime.trap(Errors.notAnOwner);
+    requireOwner(caller);
     Array.map<Sites.Site, Types.SiteInfo>(
       sites,
-      func(s) { { id = s.id; origins = s.origins; isPublic = Sites.isPublic(publicSites, s.id) } },
+      func(s) { { id = s.id; origins = s.origins; isPublic = Sites.isPublic(publicSites, s.id); pathPatterns = patternsOf(s.id) } },
     );
   };
 
@@ -237,27 +273,35 @@ persistent actor Analytics {
     Sites.publicIds(sites, publicSites);
   };
 
+  public shared ({ caller }) func set_path_patterns(site : Text, patterns : [Text]) : async () {
+    requireOwner(caller);
+    if (Sites.find(sites, site) == null) Runtime.trap(Errors.unknownSite);
+    switch (PathPatterns.normalize(patterns)) {
+      case (#err msg) Runtime.trap(msg);
+      case (#ok list) {
+        pathPatterns := if (list.size() == 0) PureMap.remove(pathPatterns, Text.compare, site) else PureMap.add(pathPatterns, Text.compare, site, list);
+      };
+    };
+  };
+
   public shared ({ caller }) func remove_site(id : Text) : async () {
-    if (not Owners.isOwner(owners, caller)) Runtime.trap(Errors.notAnOwner);
+    requireOwner(caller);
     sites := Sites.remove(sites, id);
     publicSites := Sites.setPublic(publicSites, id, false);
-    dayStateV4 := Store.deleteSite(dayStateV4, id);
-    monthStateV4 := Rollup.deleteSite(monthStateV4, id);
-    liveState := Live.deleteSite(liveState, id);
-    minutes := Minutes.deleteSite(minutes, id);
-    hourlyState := Hourly.deleteSite(hourlyState, id);
-    rejects := Rejects.deleteSite(rejects, id);
+    deleteData(id);
+    siteViewers := Viewers.deleteSite(siteViewers, id);
+    pathPatterns := PureMap.remove(pathPatterns, Text.compare, id);
   };
 
   public shared ({ caller }) func set_site_public(id : Text, isPublic : Bool) : async () {
-    if (not Owners.isOwner(owners, caller)) Runtime.trap(Errors.notAnOwner);
+    requireOwner(caller);
     if (Sites.find(sites, id) == null) Runtime.trap(Errors.unknownSite);
     publicSites := Sites.setPublic(publicSites, id, isPublic);
   };
 
   public shared query ({ caller }) func stats(_site : Text, _from : Nat, _to : Nat) : async Types.Stats {
     let (site, from, to) = (_site, _from, _to);
-    if (not Sites.canRead(sites, publicSites, site, Owners.isOwner(owners, caller))) Runtime.trap(Errors.notAuthorized);
+    if (not Sites.canRead(sites, publicSites, site, Owners.isOwner(owners, caller) or Viewers.isViewer(siteViewers, site, caller))) Runtime.trap(Errors.notAuthorized);
     if (from > to) Runtime.trap(Errors.invalidRange);
     let oldest = Store.oldestDay(Visitor.dayOf(Time.now()));
     let f = Nat.max(from, oldest);
@@ -268,27 +312,28 @@ persistent actor Analytics {
   };
 
   public shared query ({ caller }) func hourly(site : Text, fromHour : Nat, toHour : Nat) : async [Types.HourRow] {
-    if (not Sites.canRead(sites, publicSites, site, Owners.isOwner(owners, caller))) Runtime.trap(Errors.notAuthorized);
+    if (not Sites.canRead(sites, publicSites, site, Owners.isOwner(owners, caller) or Viewers.isViewer(siteViewers, site, caller))) Runtime.trap(Errors.notAuthorized);
     if (fromHour > toHour) Runtime.trap(Errors.invalidRange);
     Hourly.rows(hourlyState, site, fromHour, toHour, Hourly.hourOf(Time.now()));
   };
 
   public shared query ({ caller }) func overview(fromHour : Nat, toHour : Nat) : async [Types.SiteHours] {
-    let ids = Sites.readableIds(sites, publicSites, Owners.isOwner(owners, caller));
+    let all = Array.map<Sites.Site, Text>(sites, func(s) { s.id });
+    let ids = Viewers.readableIds(all, Sites.publicIds(sites, publicSites), siteViewers, caller, Owners.isOwner(owners, caller));
     if (fromHour > toHour) Runtime.trap(Errors.invalidRange);
     Hourly.overview(hourlyState, ids, fromHour, toHour, Hourly.hourOf(Time.now()));
   };
 
   public shared query ({ caller }) func realtime(site : Text) : async Types.Realtime {
     let now = Time.now();
-    switch (Live.read(liveState, sites, publicSites, site, Owners.isOwner(owners, caller), now)) {
+    switch (Live.read(liveState, sites, publicSites, site, Owners.isOwner(owners, caller) or Viewers.isViewer(siteViewers, site, caller), now)) {
       case (?n) { { live = n; minutes = Minutes.rows(minutes, site, now) } };
       case null Runtime.trap(Errors.notAuthorized);
     };
   };
 
   public shared query ({ caller }) func live(site : Text) : async Nat {
-    switch (Live.read(liveState, sites, publicSites, site, Owners.isOwner(owners, caller), Time.now())) {
+    switch (Live.read(liveState, sites, publicSites, site, Owners.isOwner(owners, caller) or Viewers.isViewer(siteViewers, site, caller), Time.now())) {
       case (?n) n;
       case null Runtime.trap(Errors.notAuthorized);
     };
@@ -296,12 +341,7 @@ persistent actor Analytics {
 
   public shared ({ caller }) func delete_site_data(_site : Text) : async () {
     let site = _site;
-    if (not Owners.isOwner(owners, caller)) Runtime.trap(Errors.notAnOwner);
-    dayStateV4 := Store.deleteSite(dayStateV4, site);
-    monthStateV4 := Rollup.deleteSite(monthStateV4, site);
-    liveState := Live.deleteSite(liveState, site);
-    minutes := Minutes.deleteSite(minutes, site);
-    hourlyState := Hourly.deleteSite(hourlyState, site);
-    rejects := Rejects.deleteSite(rejects, site);
+    requireOwner(caller);
+    deleteData(site);
   };
 };

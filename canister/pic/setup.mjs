@@ -60,6 +60,7 @@ export const idlFactory = ({ IDL }) => {
     id: IDL.Text,
     isPublic: IDL.Bool,
     origins: IDL.Vec(IDL.Text),
+    pathPatterns: IDL.Vec(IDL.Text),
   });
   const HourRow = IDL.Record({
     bounces: IDL.Nat,
@@ -118,6 +119,7 @@ export const idlFactory = ({ IDL }) => {
     realtime: IDL.Func([IDL.Text], [Realtime], ['query']),
     remove_owner: IDL.Func([IDL.Principal], [], []),
     remove_site: IDL.Func([IDL.Text], [], []),
+    set_path_patterns: IDL.Func([IDL.Text, IDL.Vec(IDL.Text)], [], []),
     remove_viewer: IDL.Func([IDL.Text, IDL.Principal], [], []),
     resources: IDL.Func([], [Resources], ['query']),
     set_owners: IDL.Func([IDL.Vec(IDL.Principal)], [], []),

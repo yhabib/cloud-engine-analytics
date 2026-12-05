@@ -237,10 +237,32 @@ module {
     func dim(name : Text, m : PureMap.Map<Text, Types.KeyCount>, key : Text) : PureMap.Map<Text, Types.KeyCount> {
       bump(m, key, newSession, func(k) = mark(name, k)).0;
     };
+    let (path, k) = bump(day.path, hit.path, newSession, func(k) = mark("path", k));
+    let prev = PureMap.get(s.lastPath, Text.compare, vkey);
+    let zeroPage : Types.PageCount = { exits = 0; bounces = 0 };
+    func pageAdd(m : PureMap.Map<Text, Types.PageCount>, key : Text, exits : Nat, bounces : Nat) : PureMap.Map<Text, Types.PageCount> {
+      let c = switch (PureMap.get(m, Text.compare, key)) { case (?c) c; case null zeroPage };
+      PureMap.add(m, Text.compare, key, { exits = c.exits + exits; bounces = c.bounces + bounces });
+    };
+    func pageSub(m : PureMap.Map<Text, Types.PageCount>, key : Text, exits : Nat, bounces : Nat) : PureMap.Map<Text, Types.PageCount> {
+      let c = switch (PureMap.get(m, Text.compare, key)) { case (?c) c; case null zeroPage };
+      PureMap.add(m, Text.compare, key, { exits = if (c.exits >= exits) Nat.sub(c.exits, exits) else 0; bounces = if (c.bounces >= bounces) Nat.sub(c.bounces, bounces) else 0 });
+    };
+    var pages = day.pages;
+    if newSession {
+      pages := pageAdd(pages, k, 1, 1);
+    } else {
+      switch prev {
+        case (?p) pages := pageSub(pages, p, 1, if (bounceRemovedFrom == null) 0 else 1);
+        case null {};
+      };
+      pages := pageAdd(pages, k, 1, 0);
+    };
     let nd : Types.Day = {
       day with
       total;
-      path = dim("path", day.path, hit.path);
+      path;
+      pages;
       referrer = dim("referrer", day.referrer, hit.referrer);
       utmSource = dim("utmSource", day.utmSource, hit.utmSource);
       device = dim("device", day.device, hit.device);
@@ -250,8 +272,9 @@ module {
       timeZone = dim("timeZone", day.timeZone, hit.timeZone);
     };
     let last = PureMap.add(s.last, Text.compare, vkey, nowNs);
+    let lastPath = PureMap.add(s.lastPath, Text.compare, vkey, k);
     (
-      put({ s with last; seen; bouncing }, site, ds, today, nd),
+      put({ s with last; lastPath; seen; bouncing }, site, ds, today, nd),
       {
         views = 1;
         sessions = if newSession 1 else 0;

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Html } from "./ui/html.js";
-import { readStyle, tokenNames, usedVars, hasRawColor } from "./css-helpers.mjs";
+import { cssRules, readStyle, tokenNames, usedVars, hasRawColor } from "./css-helpers.mjs";
 
 const { menuHtml, nextItemIndex, init } = await import("./ui/menu.js");
 
@@ -49,10 +49,11 @@ test("importing the module in node does not throw", () => {
 });
 
 test("menu.css uses only tokens and no raw colour", () => {
-  const css = readStyle("menu");
+  const rules = cssRules(readStyle("menu"));
+  const declarations = rules.flatMap(({ decls }) => Object.values(decls)).join("\n");
   const tokens = tokenNames();
-  for (const name of usedVars(css)) assert.ok(tokens.has(name), `unknown token ${name}`);
-  assert.equal(hasRawColor(css), false);
+  for (const name of usedVars(declarations)) assert.ok(tokens.has(name), `unknown token ${name}`);
+  assert.equal(hasRawColor(declarations), false);
 });
 
 test("init adds its listeners only once per root", () => {

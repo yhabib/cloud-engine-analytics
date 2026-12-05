@@ -57,13 +57,6 @@ const all = { controller: OK, owner: OK, stranger: OK, anonymous: OK };
 const ownerOnly = (msg) => ({ controller: msg, owner: OK, stranger: msg, anonymous: msg });
 const ownerOrController = (msg) => ({ controller: OK, owner: OK, stranger: msg, anonymous: msg });
 
-const notImplemented = {
-  controller: 'not implemented',
-  owner: 'not implemented',
-  stranger: 'not implemented',
-  anonymous: 'not implemented',
-};
-
 // One entry per method: the rule of each caller, how to call it and (for methods that change
 // state) how to put the state back after an allowed call.
 const rules = {
@@ -78,10 +71,13 @@ const rules = {
     },
     call: (a) => a.resources(),
   },
-  // Stubs until the viewer methods are implemented; will become ownerOnly(trapText('notAnOwner')).
-  add_viewer: { rule: notImplemented, call: (a) => a.add_viewer(PRIVATE, extra) },
-  remove_viewer: { rule: notImplemented, call: (a) => a.remove_viewer(PRIVATE, extra) },
-  list_viewers: { rule: notImplemented, call: (a) => a.list_viewers(PRIVATE) },
+  add_viewer: {
+    rule: ownerOnly(trapText('notAnOwner')),
+    call: (a) => a.add_viewer(PRIVATE, extra),
+    restore: () => asCaller('owner').remove_viewer(PRIVATE, extra),
+  },
+  remove_viewer: { rule: ownerOnly(trapText('notAnOwner')), call: (a) => a.remove_viewer(PRIVATE, extra) },
+  list_viewers: { rule: ownerOnly(trapText('notAnOwner')), call: (a) => a.list_viewers(PRIVATE) },
   http_request: {
     rule: all,
     call: (a) => a.http_request({ method: 'GET', url: '/', headers: [], body: [], certificate_version: [] }),
@@ -138,6 +134,11 @@ const rules = {
     rule: ownerOnly(trapText('notAnOwner')),
     call: (a) => a.set_site_public(PRIVATE, true),
     restore: () => asCaller('owner').set_site_public(PRIVATE, false),
+  },
+  set_path_patterns: {
+    rule: ownerOnly(trapText('notAnOwner')),
+    call: (a) => a.set_path_patterns(PRIVATE, ['/a/:id']),
+    restore: () => asCaller('owner').set_path_patterns(PRIVATE, []),
   },
   delete_site_data: {
     rule: ownerOnly(trapText('notAnOwner')),
