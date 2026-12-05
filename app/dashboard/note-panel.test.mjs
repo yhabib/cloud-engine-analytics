@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { NOTES_LOCAL_TEXT, dayToDate, dateToDay, renderNotePanel } from "./note-panel.js";
+import { NOTES_LOCAL_TEXT, dayToDate, dateToDay, defaultNoteDay, renderNotePanel } from "./note-panel.js";
 import { NOTE_MAX_CHARS } from "./notes.js";
 import { isHtml } from "@cloud-engine-analytics/shared/ui/html.js";
 import { readStyle, tokenNames, usedVars, hasRawColor } from "../css-helpers.mjs";
@@ -92,4 +92,11 @@ test("notes.css uses only tokens", () => {
   const css = readStyle("notes");
   assert.ok(!hasRawColor(css));
   for (const v of usedVars(css)) assert.ok(tokenNames().has(v), v);
+});
+
+test("defaultNoteDay is the note day on the note view and today otherwise", () => {
+  assert.equal(defaultNoteDay({ range: "note", day: 5 }, 9), 5);
+  assert.equal(defaultNoteDay({ range: "30d", day: null }, 9), 9);
+  assert.equal(defaultNoteDay({ range: "note", day: null }, 9), 9);
+  assert.equal(defaultNoteDay({}, 9), 9);
 });

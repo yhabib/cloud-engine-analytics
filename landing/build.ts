@@ -89,7 +89,7 @@ export async function build(
   });
 
   await bundle({
-    entryPoints: [join(here, "preview", "main.js")],
+    entryPoints: [join(here, "preview", "main.ts")],
     outfile: join(outDir, "preview.js"),
     bundle: true,
     format: "esm",
