@@ -1,18 +1,36 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  SORTS, DEFAULT_SORT, overviewRange, summarize, changePercent, formatChange,
-  changeDirection, formatCompact, formatRatio, visitorsLabel, filterSites, sortSites, isTrackerSilent,
+  SORTS,
+  DEFAULT_SORT,
+  overviewRange,
+  summarize,
+  changePercent,
+  formatChange,
+  changeDirection,
+  formatCompact,
+  formatRatio,
+  visitorsLabel,
+  filterSites,
+  sortSites,
+  isTrackerSilent,
 } from "./overview.js";
 
 const T = 500000;
 const row = (hour, visitors, sessions = visitors, views = visitors, bounces = 0) => ({
-  hour, visitors, sessions, views, bounces,
+  hour,
+  visitors,
+  sessions,
+  views,
+  bounces,
 });
 
 test("constants", () => {
   assert.equal(DEFAULT_SORT, "visitors");
-  assert.deepEqual(SORTS.map((s) => s.label), ["Most visitors", "Name"]);
+  assert.deepEqual(
+    SORTS.map((s) => s.label),
+    ["Most visitors", "Name"],
+  );
 });
 
 test("overviewRange", () => {
@@ -21,10 +39,23 @@ test("overviewRange", () => {
 });
 
 test("summarize series and windows", () => {
-  const { sites } = summarize([{
-    site: "a",
-    hours: [row(T - 23, 1), row(T, 4), row(T - 5, 2), row(T - 24, 7), row(T - 47, 3), row(T - 48, 99), row(T + 1, 99)],
-  }], T);
+  const { sites } = summarize(
+    [
+      {
+        site: "a",
+        hours: [
+          row(T - 23, 1),
+          row(T, 4),
+          row(T - 5, 2),
+          row(T - 24, 7),
+          row(T - 47, 3),
+          row(T - 48, 99),
+          row(T + 1, 99),
+        ],
+      },
+    ],
+    T,
+  );
   const s = sites[0];
   assert.equal(s.series.length, 24);
   assert.equal(s.series[0], 1);
@@ -37,11 +68,14 @@ test("summarize series and windows", () => {
 });
 
 test("summarize empty site and all", () => {
-  const { sites, all } = summarize([
-    { site: "a", hours: [] },
-    { site: "b", hours: [row(T, 2, 1, 5), row(T - 30, 1, 1, 1)] },
-    { site: "c", hours: [row(T, 1, 1, 1)] },
-  ], T);
+  const { sites, all } = summarize(
+    [
+      { site: "a", hours: [] },
+      { site: "b", hours: [row(T, 2, 1, 5), row(T - 30, 1, 1, 1)] },
+      { site: "c", hours: [row(T, 1, 1, 1)] },
+    ],
+    T,
+  );
   assert.deepEqual(sites[0].series, new Array(24).fill(0));
   assert.equal(sites[0].visitors, 0);
   assert.equal(sites[0].change, 0);
@@ -59,10 +93,13 @@ test("summarize empty site and all", () => {
 });
 
 test("summarize marks sites and metrics with no previous data as new", () => {
-  const { sites, all } = summarize([
-    { site: "a", hours: [row(T, 2, 1, 5)] },
-    { site: "b", hours: [] },
-  ], T);
+  const { sites, all } = summarize(
+    [
+      { site: "a", hours: [row(T, 2, 1, 5)] },
+      { site: "b", hours: [] },
+    ],
+    T,
+  );
   assert.equal(sites[0].change, null);
   assert.equal(sites[1].change, 0);
   assert.equal(all.visitors.change, null);
@@ -86,8 +123,16 @@ test("change", () => {
 });
 
 test("compact numbers", () => {
-  const cases = [[0, "0"], [7, "7"], [999, "999"], [1000, "1k"], [1400, "1.4k"],
-    [12345, "12.3k"], [999999, "1M"], [1500000, "1.5M"]];
+  const cases = [
+    [0, "0"],
+    [7, "7"],
+    [999, "999"],
+    [1000, "1k"],
+    [1400, "1.4k"],
+    [12345, "12.3k"],
+    [999999, "1M"],
+    [1500000, "1.5M"],
+  ];
   for (const [n, s] of cases) assert.equal(formatCompact(n), s);
   assert.equal(formatRatio(1.8), "1.8");
   assert.equal(formatRatio(0), "0.0");
@@ -103,9 +148,18 @@ const mk = (site, visitors) => ({ site, visitors, series: [], previousVisitors: 
 
 test("filterSites", () => {
   const l = [mk("my-blog", 1), mk("shop", 2), mk("Blog-two", 3)];
-  assert.deepEqual(filterSites(l, "log").map((s) => s.site), ["my-blog", "Blog-two"]);
-  assert.deepEqual(filterSites(l, "SHOP").map((s) => s.site), ["shop"]);
-  assert.deepEqual(filterSites(l, "  shop  ").map((s) => s.site), ["shop"]);
+  assert.deepEqual(
+    filterSites(l, "log").map((s) => s.site),
+    ["my-blog", "Blog-two"],
+  );
+  assert.deepEqual(
+    filterSites(l, "SHOP").map((s) => s.site),
+    ["shop"],
+  );
+  assert.deepEqual(
+    filterSites(l, "  shop  ").map((s) => s.site),
+    ["shop"],
+  );
   assert.equal(filterSites(l, "").length, 3);
   assert.equal(filterSites(l, "   ").length, 3);
   assert.deepEqual(filterSites(l, "zzz"), []);
@@ -114,9 +168,18 @@ test("filterSites", () => {
 test("sortSites", () => {
   const l = [mk("b", 5), mk("c", 9), mk("a", 5)];
   const copy = [...l];
-  assert.deepEqual(sortSites(l, "visitors").map((s) => s.site), ["c", "a", "b"]);
-  assert.deepEqual(sortSites(l, "name").map((s) => s.site), ["a", "b", "c"]);
-  assert.deepEqual(sortSites(l, "bogus").map((s) => s.site), ["c", "a", "b"]);
+  assert.deepEqual(
+    sortSites(l, "visitors").map((s) => s.site),
+    ["c", "a", "b"],
+  );
+  assert.deepEqual(
+    sortSites(l, "name").map((s) => s.site),
+    ["a", "b", "c"],
+  );
+  assert.deepEqual(
+    sortSites(l, "bogus").map((s) => s.site),
+    ["c", "a", "b"],
+  );
   assert.deepEqual(l, copy);
 });
 
@@ -128,12 +191,15 @@ test("isTrackerSilent truth table", () => {
 });
 
 test("summarize flags a site silent when views stop", () => {
-  const { sites } = summarize([
-    { site: "gone", hours: [row(T - 30, 2, 2, 4), row(T - 24, 1, 1, 3)] },
-    { site: "live", hours: [row(T - 30, 2, 2, 4), row(T - 1, 1, 1, 1)] },
-    { site: "empty", hours: [] },
-    { site: "old", hours: [row(T - 24 - 24, 9, 9, 9)] },
-  ], T);
+  const { sites } = summarize(
+    [
+      { site: "gone", hours: [row(T - 30, 2, 2, 4), row(T - 24, 1, 1, 3)] },
+      { site: "live", hours: [row(T - 30, 2, 2, 4), row(T - 1, 1, 1, 1)] },
+      { site: "empty", hours: [] },
+      { site: "old", hours: [row(T - 24 - 24, 9, 9, 9)] },
+    ],
+    T,
+  );
   const by = Object.fromEntries(sites.map((s) => [s.site, s]));
   assert.equal(by.gone.silent, true);
   assert.equal(by.gone.views, 0);
