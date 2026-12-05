@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
-import { build } from "./build.mjs";
+import { build } from "./build.ts";
 
 const A = "aaaaa-bbbbb-ccccc-ddddd-cai";
 const APP = "bbbbb-ccccc-ddddd-eeeee-cai";

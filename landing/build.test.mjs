@@ -7,7 +7,7 @@ import { gzipSync } from "node:zlib";
 import { startTags } from "../app/html-helpers.mjs";
 import { uiDir } from "@cloud-engine-analytics/shared/paths.mjs";
 import { GITHUB_URL } from "@cloud-engine-analytics/shared/shell.mjs";
-import { build, formatKb, renderHtml, trackerFile, trackerKb } from "./build.mjs";
+import { build, formatKb, renderHtml, trackerFile, trackerKb } from "./build.ts";
 
 const A = "aaaaa-bbbbb-ccccc-ddddd-cai";
 const L = "rrkah-fqaaa-aaaaa-aaaaq-cai";
@@ -214,7 +214,7 @@ test("build passes plugins to every bundle", async () => {
   const dir = mkdtempSync(join(tmpdir(), "landing-build-"));
   try {
     const counter = { calls: 0 };
-    const plugin = markerPlugin(/redirect\.js$/, "plugin-marker-landing", counter);
+    const plugin = markerPlugin(/redirect\.ts$/, "plugin-marker-landing", counter);
     await build(dir, {}, { plugins: [plugin] });
     assert.ok(readFileSync(join(dir, "redirect.js"), "utf8").includes("plugin-marker-landing"));
     assert.equal(counter.calls, 3);
