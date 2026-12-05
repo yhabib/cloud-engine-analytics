@@ -1,7 +1,7 @@
 // The sentence at the top of the dashboard.
 // Pure: returns HTML strings. Every value that comes from outside goes through escape.
 
-import { escape } from "./chart.js";
+import { escape } from "../lib/escape.js";
 import { formatMetric, unitOf } from "./metrics.js";
 import { RANGES, DEFAULT_RANGE } from "./range.js";
 import { hourLabel, hourDay, zoneName } from "./zone.js";
