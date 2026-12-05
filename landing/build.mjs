@@ -33,7 +33,7 @@ export function renderHtml(html, env = process.env, { trackerKb = "" } = {}) {
   const analytics = canisterUrl(env.ANALYTICS_CANISTER_ID);
   const analyticsId = canisterId(env.ANALYTICS_CANISTER_ID);
   const landing = canisterUrl(env.LANDING_CANISTER_ID);
-  const links = { home: "/index.html", docs: "/docs/index.html", dashboard: "%APP_URL%/sites/landing" };
+  const links = { home: "/index.html", docs: "/docs/index.html", dashboard: "%APP_URL%/site/?id=landing" };
   return applyShell(html, links)
     .replaceAll("%APP_URL%", () => canisterUrl(env.APP_CANISTER_ID))
     .replaceAll("%ANALYTICS_ID%", () => analyticsId)
