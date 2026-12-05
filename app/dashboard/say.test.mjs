@@ -145,3 +145,13 @@ test("pageTitle names the site and the range", () => {
 test("pageTitle does not escape the site", () => {
   assert.equal(pageTitle({ site: "a&b", rangeId: "today" }), "a&b \u00b7 Today");
 });
+
+test("say.css hides the help button on touch devices and keeps the theme toggle", () => {
+  const css = readStyle("say").replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.match(css, /@media \(hover: none\) and \(pointer: coarse\) \{\s*\.dash \.keys-btn--help \{\s*display: none;/);
+  assert.doesNotMatch(css, /\.dash \.keys-btn \{[^}]*display: none/);
+  assert.match(css, /\.dash \.keys-switch \{[^}]*border-top: 1px solid var\(--dash-rule\)/);
+  assert.ok(!hasRawColor(css));
+  const tokens = tokenNames();
+  for (const name of usedVars(css)) assert.ok(tokens.has(name), name);
+});

@@ -217,6 +217,23 @@
   gap: 4px;
 }
 
+.dash .keys-switch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--dash-rule);
+  color: var(--dash-ink-2);
+  cursor: pointer;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .dash .keys-btn--help {
+    display: none;
+  }
+}
+
 @media (max-width: 899.98px) {
   .dash .say-br {
     display: none;
