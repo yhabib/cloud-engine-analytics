@@ -1,8 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  ownerCommand, renderNotOwner as renderNotOwnerHtml, renderCreateSite as renderCreateSiteHtml, installSnippet, canisterUrl,
-  renderWaiting as renderWaitingHtml, renderNotice as renderNoticeHtml, hasData, RETENTION_DAYS, POLL_MS,
+  ownerCommand,
+  renderNotOwner as renderNotOwnerHtml,
+  renderCreateSite as renderCreateSiteHtml,
+  installSnippet,
+  canisterUrl,
+  renderWaiting as renderWaitingHtml,
+  renderNotice as renderNoticeHtml,
+  hasData,
+  RETENTION_DAYS,
+  POLL_MS,
 } from "./onboarding.js";
 import { escape } from "../lib/escape.js";
 import { readStyle, tokenNames, usedVars, hasRawColor } from "../css-helpers.mjs";
@@ -26,7 +34,9 @@ test("renderNotOwner shows principal, command and retry, not an alert", () => {
   const html = renderNotOwner({ principal: "p-1", canisterId: "c-1" });
   assert.match(html, /<div class="dashboard__state onboarding">/);
   assert.match(html, /<code data-principal>p-1<\/code>/);
-  assert.ok(html.includes(`<pre class="snippet"><code data-command>${escape(ownerCommand("c-1", "p-1"))}</code></pre>`));
+  assert.ok(
+    html.includes(`<pre class="snippet"><code data-command>${escape(ownerCommand("c-1", "p-1"))}</code></pre>`),
+  );
   assert.match(html, /<button type="button" class="button" data-action="retry">Check again<\/button>/);
   assert.ok(!html.includes('role="alert"'));
 });
@@ -46,8 +56,16 @@ test("renderCreateSite renders the form", () => {
   assert.match(html, /<p class="settings__error" data-form-error role="alert">Bad id<\/p>/);
   assert.match(html, /<input[^>]*id="create-site-id"[^>]*aria-describedby="create-site-id-hint"/);
   assert.match(html, /<textarea[^>]*id="create-site-origins"[^>]*aria-describedby="create-site-origins-hint"/);
-  assert.ok(html.includes(`<span class="field__hint" id="create-site-id-hint">A short name for this site, used in the tracking snippet. Lowercase letters, digits and hyphens, up to 64 characters.</span>`));
-  assert.ok(html.includes(`<span class="field__hint" id="create-site-origins-hint">The addresses your site is served from, one per line, like https://example.com. Visits from other addresses are not counted.</span>`));
+  assert.ok(
+    html.includes(
+      `<span class="field__hint" id="create-site-id-hint">A short name for this site, used in the tracking snippet. Lowercase letters, digits and hyphens, up to 64 characters.</span>`,
+    ),
+  );
+  assert.ok(
+    html.includes(
+      `<span class="field__hint" id="create-site-origins-hint">The addresses your site is served from, one per line, like https://example.com. Visits from other addresses are not counted.</span>`,
+    ),
+  );
   assert.ok(!/<button[^>]*disabled/.test(html));
   assert.match(renderCreateSite(), /Create site/);
 });
@@ -144,5 +162,8 @@ test("canisterUrl falls back to icp.net without a usable location", () => {
   assert.equal(canisterUrl(undefined, AN), want);
   assert.equal(canisterUrl(null, AN), want);
   assert.equal(canisterUrl({ protocol: "http:", host: "localhost:8000" }, AN), want);
-  assert.equal(installSnippet({ site: "a", canisterId: AN, trackerUrl: "/t.js" }).includes(`data-canister-url="${want}"`), true);
+  assert.equal(
+    installSnippet({ site: "a", canisterId: AN, trackerUrl: "/t.js" }).includes(`data-canister-url="${want}"`),
+    true,
+  );
 });

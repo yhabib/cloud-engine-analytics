@@ -53,7 +53,11 @@ test("add success", async () => {
 });
 
 test("add error inline", async () => {
-  const { ctx, calls, state } = setup([], { addOwner: async () => { throw new Error("invalid principal"); } });
+  const { ctx, calls, state } = setup([], {
+    addOwner: async () => {
+      throw new Error("invalid principal");
+    },
+  });
   await addOwner(ctx, state, "x");
   assert.equal(state.formError, "invalid principal");
   assert.match(String(ownersHtml(state, "me")), /invalid principal/);
@@ -73,7 +77,11 @@ test("remove self", async () => {
 });
 
 test("load error and loading", async () => {
-  const { ctx, state } = setup([], { getOwners: async () => { throw new Error("boom"); } });
+  const { ctx, state } = setup([], {
+    getOwners: async () => {
+      throw new Error("boom");
+    },
+  });
   assert.match(String(ownersHtml(state, "me")), /Loading owners\.\.\./);
   await loadOwners(ctx, state);
   const html = String(ownersHtml(state, "me"));
@@ -93,22 +101,41 @@ test("mount attaches listeners to a wrapper that replaceChildren drops", async (
         el.listeners[t] ||= [];
         el.listeners[t].push(f);
       },
-      appendChild(c) { el.children.push(c); c.isConnected = true; },
-      replaceChildren() { el.children.forEach((c) => { c.isConnected = false; }); el.children = []; },
-      querySelector() { return null; },
+      appendChild(c) {
+        el.children.push(c);
+        c.isConnected = true;
+      },
+      replaceChildren() {
+        el.children.forEach((c) => {
+          c.isConnected = false;
+        });
+        el.children = [];
+      },
+      querySelector() {
+        return null;
+      },
     };
     return el;
   };
   const doc = { createElement: makeEl, activeElement: null };
   const root = makeEl();
   root.ownerDocument = doc;
-  doc.createElement = () => { const e = makeEl(); e.ownerDocument = doc; return e; };
+  doc.createElement = () => {
+    const e = makeEl();
+    e.ownerDocument = doc;
+    return e;
+  };
   const calls = [];
   const mk = (name) => ({
     principal: "aaa",
     notify() {},
     restart: async () => {},
-    client: { getOwners: async () => ["aaa", "bbb"], addOwner: async (p) => { calls.push([name, p]); } },
+    client: {
+      getOwners: async () => ["aaa", "bbb"],
+      addOwner: async (p) => {
+        calls.push([name, p]);
+      },
+    },
   });
   mount(root, mk("A"));
   root.replaceChildren();
