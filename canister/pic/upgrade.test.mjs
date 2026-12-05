@@ -189,7 +189,7 @@ for (const version of versions) {
           assert.deepEqual(a.days.map(strip), b.days.map(strip), `${label} ${site} march days`);
           assert.deepEqual(a.paths, b.paths, `${label} ${site} march paths`);
           assert.deepEqual(a.referrers, b.referrers, `${label} ${site} march referrers`);
-          assert.deepEqual(a.events, b.events, `${label} ${site} march events`);
+          assert.deepEqual(a.events.map(({ visitors, ...r }) => r), b.events, `${label} ${site} march events`);
           if (hasBounces) {
             const bb = marchBeforeB[site];
             assert.equal(a.total.bounces, bb.total.bounces, `${label} ${site} march total bounces`);
