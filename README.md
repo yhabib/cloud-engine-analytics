@@ -148,6 +148,14 @@ For each UTC day it counts page views, sessions and unique visitors, in total an
 
 A path that ends with `/index.html` is counted as the path of its folder (`/docs/index.html` counts as `/docs/`), for beacons received after this change; days stored before keep their paths.
 
+A site can have path patterns, so that IDs and principals stay out of the stored keys and out of the 1000-key cap of a day. A pattern is a path with at least one parameter, for example `/proposal/:id` or `/user/:principal/posts/:post`.
+
+- A pattern has 2 to 200 characters, starts with `/` and does not end with `/`. Its segments (the text between the `/`) are never empty. A segment is a parameter (`:` followed by 1 to 32 characters of `A-Z`, `a-z`, `0-9` and `_`) or a literal (any text that does not start with `:` and has none of `?`, `#`, `,`, space, tab or a line break). At least one segment is a parameter.
+- A path matches a pattern when it has the same number of segments, every literal is equal (case-sensitive, no decoding) and every parameter faces a non-empty segment. One trailing `/` of the path is ignored. The path is stored as the pattern text, so `/proposal/123` and `/proposal/456` both count as `/proposal/:id`.
+- The first pattern of the list that matches wins. A path that matches none is stored unchanged, and a grouped path such as `/proposal/:id` matches itself again.
+- The patterns are applied before storage, to the beacons received after they are set, after the path is normalized (query and hash cut, `/index.html` folded). Days stored before keep their raw paths.
+- A site has at most 50 patterns.
+
 Each day also counts bounces. A bounce is a session with exactly one page view, with the same session rule as sessions (below). The only extra state is, for the current day, which sessions have had one page view so far. It uses the same visitor hash as the session state and is dropped at the end of the day like it.
 
 Each day also counts, per path, the exits (sessions whose last page view was on that path) and the bounces whose single page view was on that path. The extra state is, for the current day, the last path of each visitor, keyed by the same visitor hash and dropped at 00:00 UTC like the session state. On the day of the upgrade that adds this, the per-page counts of sessions begun before the upgrade are approximate.
@@ -221,9 +229,11 @@ For this count only, the canister keeps the visitor hashes of the last minutes, 
 
 ## Sites
 
-An owner adds a site with an ID and its allowed origins using `add_site`. Calling it again with an existing ID replaces the origins of that site. `list_sites` lists the sites and `remove_site` removes one, together with its public flag and all its stored data. `add_owner(p)` and `remove_owner(p)` change the owner list. An owner or a controller can call them; anyone else gets "not an owner". `add_owner` rejects the anonymous principal ("invalid owner") and does nothing if the principal is already an owner. `remove_owner` does nothing if the principal is not an owner, and the last owner cannot be removed ("cannot remove the last owner"). An owner may remove themself. Only a controller can replace the whole list with `set_owners`.
+An owner adds a site with an ID and its allowed origins using `add_site`. Calling it again with an existing ID replaces the origins of that site. `list_sites` lists the sites and `remove_site` removes one, together with its public flag, its path patterns and all its stored data. `add_owner(p)` and `remove_owner(p)` change the owner list. An owner or a controller can call them; anyone else gets "not an owner". `add_owner` rejects the anonymous principal ("invalid owner") and does nothing if the principal is already an owner. `remove_owner` does nothing if the principal is not an owner, and the last owner cannot be removed ("cannot remove the last owner"). An owner may remove themself. Only a controller can replace the whole list with `set_owners`.
 
 An owner can mark a site public with `set_site_public`. `list_sites` shows the flag, and the stats of a public site are open to every caller.
+
+An owner sets the path patterns of a site with `set_path_patterns(site, patterns)`. It replaces the whole list (an empty list clears it) and `list_sites` shows the list as `pathPatterns`. It traps "not an owner" for a caller that is not an owner, "unknown site" for a missing site, "invalid path pattern: <pattern>" for the first invalid pattern, and "too many path patterns" when more than 50 remain after exact duplicates are dropped (the first one is kept). `add_site` on an existing site and `delete_site_data` keep the patterns; `remove_site` drops them. The rules are in "What the canister stores".
 
 - A site ID is 1–64 characters of `a-z`, `0-9` and `-`.
 - Origins are stored lowercase without a trailing slash, as `scheme://host[:port]`.
@@ -238,6 +248,9 @@ Add the script to every page of the app:
 
 - `data-site-id` is the site ID added with `add_site`.
 - `data-canister-url` is the canister URL. The script posts to that URL plus `/e?site=<site-id>`.
+- `data-path-patterns` (optional) is a list of path patterns separated by spaces and/or commas, for example `data-path-patterns="/proposal/:id /user/:principal"`. Invalid patterns are ignored.
+
+The tracker groups the path with these patterns before it sends the beacon, so the raw ID never leaves the browser. The canister applies its own list afterwards.
 
 The script sends one beacon on page load and one more on each route change to a new path (`pushState`, `replaceState` and back/forward). A change that keeps the path sends nothing. It does nothing on localhost.
 
@@ -245,7 +258,7 @@ A hash change to a route hash (`#/...`) sends a page view whose path is the path
 
 ### With the package
 
-`init({ siteId, canisterUrl })` starts the same tracker. Pass `hashRoutes: false` to turn off hash route page views, like `data-hash-routes="false"`.
+`init({ siteId, canisterUrl })` starts the same tracker. Pass `hashRoutes: false` to turn off hash route page views, like `data-hash-routes="false"`. Pass `pathPatterns: ["/proposal/:id"]` for the same list as `data-path-patterns`.
 
 The body of a beacon is URL-encoded text sent as `text/plain`, with the keys `n` (event name, empty for a page view), `p` (path), `r` (referrer origin), `u` (UTM source), `l` (language) and `z` (time zone), plus `v` (event value) as the last key, only when it is not empty. It uses no cookie, no `localStorage` and no `sessionStorage`.
 
@@ -304,7 +317,7 @@ Countries are approximate: they come from the visitor's time zone, not from an I
 
 Open `/settings` on the app (the dashboard header links to it). Only owners can use it: sign in with Internet Identity, and if the identity is not an owner the page shows the principal to add.
 
-It manages the canister's sites and their allowed origins, whether a site is public or private, deleting the stored data of a site, and the list of owners.
+It manages the canister's sites and their allowed origins, whether a site is public or private, deleting the stored data of a site, and the list of owners. The path patterns of a site are edited there too, in a textarea with one pattern per line.
 
 ### Signing in on the app's origin
 
