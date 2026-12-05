@@ -1,4 +1,4 @@
-import { build as bundle } from "esbuild";
+import { build as bundle, transform } from "esbuild";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -56,7 +56,8 @@ export async function build(outDir = defaultOutDir, env = process.env) {
     .filter((f) => f.endsWith(".css") && f !== "tokens.css" && f !== "base.css")
     .sort();
   const css = ["tokens.css", "base.css", ...rest].map((f) => readFileSync(join(stylesDir, f), "utf8"));
-  writeFileSync(join(outDir, "styles.css"), css.join("\n"));
+  const styles = await transform(css.join("\n"), { loader: "css", minify: true, logLevel: "silent" });
+  writeFileSync(join(outDir, "styles.css"), styles.code);
 
   mkdirSync(join(outDir, "fonts"), { recursive: true });
   for (const f of readdirSync(join(here, "fonts")).filter((f) => f.endsWith(".woff2"))) {
