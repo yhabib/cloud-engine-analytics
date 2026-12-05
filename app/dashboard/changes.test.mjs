@@ -1,7 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { changeHtml } from "./changes.js";
-import { Html } from "../ui/html.js";
 
 const row = (key, visitors, views = visitors, sessions = visitors) => ({ key, visitors, views, sessions });
 const mk = (visitors, extra = {}) => ({
@@ -9,12 +8,8 @@ const mk = (visitors, extra = {}) => ({
   paths: [], referrers: [], utmSources: [], devices: [], browsers: [], oses: [], timeZones: [],
   ...extra,
 });
-const text = (h) => String(h).replace(/<[^>]+>/g, "");
-const run = (stats, previous, metric = "visitors", rangeId = "7d") => {
-  const out = changeHtml({ stats, previous, metric, rangeId });
-  assert.ok(out instanceof Html);
-  return String(out);
-};
+const text = (h) => h.replace(/<[^>]+>/g, "");
+const run = (stats, previous, metric = "visitors", rangeId = "7d") => changeHtml({ stats, previous, metric, rangeId });
 
 test("example sentence", () => {
   const stats = mk(138, { referrers: [row("x.com", 250)], paths: [row("/blog/launch", 90), row("/", 40)] });

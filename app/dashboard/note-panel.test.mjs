@@ -1,29 +1,23 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { NOTES_LOCAL_TEXT, dayToDate, dateToDay, renderNotePanel } from "./note-panel.js";
-import { Html } from "../ui/html.js";
 import { NOTE_MAX_CHARS } from "./notes.js";
 import { readStyle, tokenNames, usedVars, hasRawColor } from "../css-helpers.mjs";
 
 const XSS = "<img src=x onerror=alert(1)>";
 const DAY = 20516; // 2026-03-04
-const render = (opts) => {
-  const out = renderNotePanel(opts);
-  assert.ok(out instanceof Html);
-  return String(out);
-};
 
 test("notice text is visible in a paragraph next to the form", () => {
   assert.equal(
     NOTES_LOCAL_TEXT,
     "Notes are stored in this browser only. Other devices and other viewers do not see them.",
   );
-  const html = render({});
+  const html = renderNotePanel({});
   assert.match(html, /<p class="notes__local">Notes are stored in this browser only\. Other devices and other viewers do not see them\.<\/p>/);
 });
 
 test("form fields and data attributes", () => {
-  const html = render({ day: DAY, text: "v2" });
+  const html = renderNotePanel({ day: DAY, text: "v2" });
   assert.match(html, /<section class="notes" data-notes>/);
   assert.match(html, />Notes<\/h2>/);
   assert.match(html, /data-form="note"/);
@@ -37,7 +31,7 @@ test("form fields and data attributes", () => {
 });
 
 test("escapes note texts and attribute values", () => {
-  const html = render({ notes: [{ day: DAY, text: XSS }], text: `"><b x="`, error: XSS });
+  const html = renderNotePanel({ notes: [{ day: DAY, text: XSS }], text: `"><b x="`, error: XSS });
   assert.ok(!html.includes(XSS));
   assert.ok(!html.includes("<img"));
   assert.ok(html.includes("&lt;img src=x onerror=alert(1)&gt;"));
@@ -46,7 +40,7 @@ test("escapes note texts and attribute values", () => {
 });
 
 test("lists newest day first with dates and accessible buttons", () => {
-  const html = render({ notes: [{ day: 20000, text: "old" }, { day: DAY, text: "new" }] });
+  const html = renderNotePanel({ notes: [{ day: 20000, text: "old" }, { day: DAY, text: "new" }] });
   assert.ok(html.indexOf(">new<") < html.indexOf(">old<"));
   assert.match(html, /Mar 4, 2026/);
   assert.match(html, /data-note-edit="20516" aria-label="Edit note of Mar 4, 2026">Edit</);
@@ -55,17 +49,17 @@ test("lists newest day first with dates and accessible buttons", () => {
 });
 
 test("empty list text", () => {
-  assert.match(render({}), /No notes yet\./);
+  assert.match(renderNotePanel({}), /No notes yet\./);
 });
 
 test("error has role alert only when not empty", () => {
-  assert.match(render({ error: "Bad." }), /role="alert">Bad\.</);
-  assert.ok(!render({}).includes("role="));
+  assert.match(renderNotePanel({ error: "Bad." }), /role="alert">Bad\.</);
+  assert.ok(!renderNotePanel({}).includes("role="));
 });
 
 test("busy disables the button", () => {
-  assert.match(render({ busy: true }), /<button type="submit"[^>]* disabled>Save note/);
-  assert.ok(!/ disabled>/.test(render({})));
+  assert.match(renderNotePanel({ busy: true }), /<button type="submit"[^>]* disabled>Save note/);
+  assert.ok(!/ disabled>/.test(renderNotePanel({})));
 });
 
 test("dayToDate and dateToDay round trip", () => {

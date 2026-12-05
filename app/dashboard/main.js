@@ -126,16 +126,16 @@ function showSpike(i, metric) {
   const bucket = i == null ? null : series[i];
   const info = bucket && !bucket.future ? spikes.get(bucket.start) : undefined;
   if (!info || !current?.stats) {
-    setHtml(spikeEl, html``);
+    spikeEl.innerHTML = "";
     return;
   }
   const day = bucket.start;
   const note = (top) => spikeNoteHtml({ day, value: info.value, median: info.median, metric, top });
-  setHtml(spikeEl, note(undefined));
+  spikeEl.innerHTML = note(undefined);
   const site = current.site;
   controller.dayTop(day).then((top) => {
     const b = scrubAt == null ? null : series[scrubAt];
-    if (current?.site === site && b && b.start === day && spikes.has(day)) setHtml(spikeEl, note(top));
+    if (current?.site === site && b && b.start === day && spikes.has(day)) spikeEl.innerHTML = note(top);
   });
 }
 
@@ -227,9 +227,9 @@ function render(state) {
   const focused = document.activeElement?.dataset?.pick;
   if (stats) {
     setHtml(say, totalHtml(state, kind));
-    const changeNote = changeHtml({ stats, previous: state.previous, metric: state.metric, rangeId: state.range });
-    setHtml(change, changeNote);
-    change.hidden = String(changeNote) === "";
+    const html = changeHtml({ stats, previous: state.previous, metric: state.metric, rangeId: state.range });
+    change.innerHTML = html;
+    change.hidden = html === "";
     series = seriesOf(state, kind);
     row.update({ total: stats.total, series: kind === "minute" ? [] : series, metric: state.metric });
     metrics.hidden = false;
@@ -243,9 +243,9 @@ function render(state) {
     chart.update(series, chartOptions(state, kind));
   } else {
     spikes = new Map();
-    setHtml(spikeEl, html``);
+    spikeEl.innerHTML = "";
     setHtml(say, siteOnlyHtml(state.site));
-    setHtml(change, html``);
+    change.innerHTML = "";
     change.hidden = true;
     series = [];
     metrics.hidden = true;
