@@ -144,6 +144,7 @@ function fakeEl() {
         },
         ...e,
       }),
+    contains: (n) => n === el || el.children.some((c) => c.contains?.(n)),
     getBoundingClientRect: () => ({ left: 100, width: 400 }),
   };
   return el;
@@ -166,8 +167,9 @@ test("mountChart draws bars, grid, axis and aria", () => {
   const { plot, axis, chart, bars } = setup();
   chart.update(mk([10, 20, 40, 0, 0, 0, 5]), { metric: "visitors", rangeId: "7d" });
   assert.equal(plot.attrs.tabindex, "0");
-  assert.equal(plot.attrs.role, "img");
-  assert.equal(plot.attrs["aria-label"], "Visitors for each day. Use the arrow keys to read a day.");
+  assert.equal(plot.attrs.role, undefined);
+  assert.equal(plot.children[2].attrs.role, "img");
+  assert.equal(plot.children[2].attrs["aria-label"], "Visitors for each day. Use the arrow keys to read a day.");
   assert.equal(bars().length, 7);
   assert.equal(bars()[1].style.height, "50%");
   assert.equal(plot.children[0].children[0].textContent, "40");
@@ -275,7 +277,7 @@ test("gridLines for bounce-rate reads as percents", () => {
 test("bounce rate chart: no bar for a day without sessions, class cleared on update", () => {
   const { plot, chart, bars } = setup();
   chart.update([bk(10, 5, 0), bk(0, 0, 1), bk(4, 1, 2)], { metric: "bounce-rate", rangeId: "7d" });
-  assert.equal(plot.attrs["aria-label"], "Bounce rate for each day. Use the arrow keys to read a day.");
+  assert.equal(plot.children[2].attrs["aria-label"], "Bounce rate for each day. Use the arrow keys to read a day.");
   assert.deepEqual(
     bars().map((b) => b.classList.has("plot-bar--none")),
     [false, true, false],
@@ -371,7 +373,10 @@ test("mounted chart labels the first hour axis span as 00:00 UTC", () => {
   chart.update(hourBuckets([], d, Date.UTC(2026, 11, 3, 10)), { metric: "visitors", rangeId: "today" });
   assert.equal(axis.children[0].textContent, "00:00 UTC");
   assert.equal(axis.children[6].textContent, "06:00");
-  assert.equal(plot.attrs["aria-label"], "Visitors for each hour (UTC). Use the arrow keys to read an hour.");
+  assert.equal(
+    plot.children[2].attrs["aria-label"],
+    "Visitors for each hour (UTC). Use the arrow keys to read an hour.",
+  );
 });
 
 test("update marks spike bars and clears them", () => {
@@ -389,9 +394,9 @@ test("aria-label gets the spike sentence only with a spike", () => {
   const { plot, chart } = setup();
   const base = "Visitors for each day. Use the arrow keys to read a day.";
   chart.update(mk([1, 2]), { metric: "visitors", rangeId: "7d", spikes: [false, true] });
-  assert.equal(plot.attrs["aria-label"], `${base} Marked bars are well above the usual for their weekday.`);
+  assert.equal(plot.children[2].attrs["aria-label"], `${base} Marked bars are well above the usual for their weekday.`);
   chart.update(mk([1, 2]), { metric: "visitors", rangeId: "7d", spikes: [false, false] });
-  assert.equal(plot.attrs["aria-label"], base);
+  assert.equal(plot.children[2].attrs["aria-label"], base);
 });
 
 test("touch tap scrubs, survives pointerleave, second tap closes", () => {
@@ -565,4 +570,127 @@ test("axisLabels for the note range label every 7th bar and have no end label", 
     ["Feb 25", "", "", "", "", "", "", "Mar 4", "", "", "", "", "", "", "Mar 11"],
   );
   assert.ok(labels.every((l) => !l.end));
+});
+
+// ---- note markers ----
+function noteSetup() {
+  const docListeners = {};
+  const doc = {
+    createElement: fakeEl,
+    defaultView: null,
+    activeElement: null,
+    addEventListener: (t, f) => (docListeners[t] = f),
+    removeEventListener: (t) => delete docListeners[t],
+    fire: (t, e = {}) => docListeners[t]?.(e),
+    listening: (t) => !!docListeners[t],
+  };
+  const plot = fakeEl();
+  plot.ownerDocument = doc;
+  const chart = mountChart(plot, null);
+  return { doc, plot, chart, notes: () => plot.children[3].children };
+}
+const hrefOf = (d) => `/sites/demo?range=note&day=${d}`;
+
+test("markers sit on the bar of the note for 7d and 30d", () => {
+  for (const [rangeId, n] of [
+    ["7d", 7],
+    ["30d", 30],
+  ]) {
+    const { plot, chart, notes } = noteSetup();
+    const series = mk(Array(n).fill(1));
+    chart.update(series, {
+      metric: "visitors",
+      rangeId,
+      notes: [
+        { day: series[2].start, text: "a" },
+        { day: series[n - 1].start + 50, text: "outside" },
+        { day: series[0].start - 1, text: "before" },
+      ],
+      noteHref: hrefOf,
+    });
+    assert.equal(notes().length, 1);
+    assert.equal(notes()[0].attrs["data-note-day"], String(series[2].start));
+    assert.equal(notes()[0].style.gridColumn, "3");
+    assert.equal(plot.children[3].style.gridTemplateColumns, `repeat(${n}, minmax(0, 1fr))`);
+    assert.match(notes()[0].attrs["aria-label"], /^Note on [A-Z][a-z]{2} \d+: a$/);
+  }
+});
+
+test("no markers for today, realtime, 12m or without notes", () => {
+  const { chart, notes } = noteSetup();
+  const series = mk([1, 2, 3]);
+  const list = [{ day: series[1].start, text: "a" }];
+  for (const rangeId of ["today", "realtime", "12m"]) {
+    chart.update(series, { metric: "visitors", rangeId, notes: list });
+    assert.equal(notes().length, 0);
+  }
+  chart.update(series, { metric: "visitors", rangeId: "7d" });
+  assert.equal(notes().length, 0);
+});
+
+test("update replaces the markers", () => {
+  const { chart, notes } = noteSetup();
+  const series = mk(Array(7).fill(1));
+  const all = series.map((b) => ({ day: b.start, text: "t" }));
+  chart.update(series, { metric: "visitors", rangeId: "7d", notes: all });
+  assert.equal(notes().length, 7);
+  chart.update(series, { metric: "visitors", rangeId: "7d", notes: all.slice(0, 2) });
+  assert.equal(notes().length, 2);
+});
+
+test("popover shows text as text and a link; click opens, Escape closes", () => {
+  const { doc, chart, notes } = noteSetup();
+  const series = mk(Array(7).fill(1));
+  const evil = "<img src=x onerror=alert(1)>";
+  chart.update(series, {
+    metric: "visitors",
+    rangeId: "7d",
+    notes: [{ day: series[3].start, text: evil }],
+    noteHref: hrefOf,
+  });
+  notes()[0].fire("click");
+  assert.equal(notes().length, 2);
+  const [date, text, link] = notes()[1].children;
+  assert.equal(text.textContent, evil);
+  assert.match(date.textContent, /^\d{4}-\d{2}-\d{2} UTC$/);
+  assert.equal(link.textContent, "Show 7 days before and after");
+  assert.equal(link.attrs.href, hrefOf(series[3].start));
+  assert.match(link.attrs.href, /^\/sites\/[a-z0-9-]{1,64}\?/);
+  doc.fire("keydown", { key: "Escape" });
+  assert.equal(notes().length, 1);
+  assert.equal(doc.listening("keydown"), false);
+});
+
+test("popover has no link without noteHref, closes on outside click, one at a time", () => {
+  const { doc, chart, notes } = noteSetup();
+  const series = mk(Array(7).fill(1));
+  chart.update(series, {
+    metric: "visitors",
+    rangeId: "7d",
+    notes: [
+      { day: series[1].start, text: "a" },
+      { day: series[4].start, text: "b" },
+    ],
+  });
+  notes()[0].fire("click");
+  assert.equal(notes()[1].children.length, 2);
+  notes()[2].fire("click");
+  assert.equal(notes().length, 3);
+  doc.fire("pointerdown", { target: notes()[1] });
+  assert.equal(notes().length, 3);
+  doc.fire("pointerdown", { target: {} });
+  assert.equal(notes().length, 2);
+});
+
+test("hover opens and pointer leave closes; pointer use on markers does not scrub", () => {
+  const { plot, chart, notes } = noteSetup();
+  const series = mk(Array(7).fill(1));
+  chart.update(series, { metric: "visitors", rangeId: "7d", notes: [{ day: series[1].start, text: "a" }] });
+  notes()[0].fire("pointerenter", {});
+  assert.equal(notes().length, 2);
+  notes()[0].fire("pointerleave", {});
+  assert.equal(notes().length, 1);
+  plot.fire("pointerdown", { target: notes()[0], clientX: 150 });
+  plot.fire("pointermove", { target: notes()[0], clientX: 150 });
+  assert.equal(chart.index(), null);
 });
