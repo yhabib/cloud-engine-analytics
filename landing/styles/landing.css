@@ -95,8 +95,12 @@ html {
 
 .land .land-note {
   margin: 20px 0 0;
-  max-width: 40ch;
+  max-width: 54ch;
   color: var(--dash-ink-2);
+}
+
+.land .land-two .land-note {
+  max-width: 40ch;
 }
 
 .land .land-ledger,
