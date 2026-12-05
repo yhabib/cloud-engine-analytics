@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isValidSiteId, normalizeOrigin, parseOrigins, isValidPathPattern, parsePathPatterns } from "./validate.js";
+import { isValidSiteId, normalizeOrigin, parseOrigins, isValidPathPattern, parsePathPatterns } from "./validate.ts";
 
 test("valid site ids", () => {
   for (const id of ["a", "my-site", "site-1", "0", "a".repeat(64), "-"]) assert.equal(isValidSiteId(id), true, id);

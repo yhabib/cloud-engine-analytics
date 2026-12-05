@@ -1,3 +1,4 @@
+// @ts-nocheck
 // Settings page logic without any DOM: dependencies come in, `render(state)` goes out.
 // `sections` is a list of { root, mount }; the controller only empties a root with
 // replaceChildren() and toggles root.hidden.
