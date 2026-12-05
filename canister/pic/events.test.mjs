@@ -9,6 +9,7 @@ import {
   installCanister,
   startPic,
   upgradeCanister,
+  okOf,
 } from './setup.mjs';
 
 const SITE = 'events-site';
@@ -29,8 +30,8 @@ before(async () => {
   await pic.setTime(START);
   await pic.tick();
   ({ actor, canisterId } = await installCanister(pic, wasm));
-  await actor.add_owner(identities().controller.getPrincipal());
-  await actor.add_site(SITE, [ORIGIN]);
+  okOf(await actor.add_owner(identities().controller.getPrincipal()));
+  okOf(await actor.add_site(SITE, [ORIGIN]));
 });
 
 after(async () => {
@@ -47,12 +48,12 @@ test('custom events count views and unique visitors and survive upgrade', async 
   assert.equal(await send('5.6.7.8', 'n=signup&p=%2F'), 204);
 
   const expected = [{ name: 'signup', count: 3n, visitors: 2n }];
-  const beforeUpgrade = await actor.stats(SITE, DAY, DAY);
+  const beforeUpgrade = okOf(await actor.stats(SITE, DAY, DAY));
   assert.deepEqual(beforeUpgrade.events, expected);
 
   await upgradeCanister(pic, canisterId, wasm);
   const upgraded = pic.createActor({ idlFactory, canisterId });
   upgraded.setIdentity(identities().controller);
-  const afterUpgrade = await upgraded.stats(SITE, DAY, DAY);
+  const afterUpgrade = okOf(await upgraded.stats(SITE, DAY, DAY));
   assert.deepEqual(afterUpgrade.events, expected);
 });

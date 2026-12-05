@@ -10,6 +10,7 @@ import {
   startPic,
   trapMessage,
   upgradeCanister,
+  okOf,
 } from './setup.mjs';
 
 const SITE = 'patterns-site';
@@ -32,9 +33,9 @@ before(async () => {
   ({ actor, canisterId } = await installCanister(pic, wasm));
   const { controller, owner } = identities();
   actor.setIdentity(controller);
-  await actor.add_owner(owner.getPrincipal());
+  okOf(await actor.add_owner(owner.getPrincipal()));
   actor.setIdentity(owner);
-  await actor.add_site(SITE, [ORIGIN]);
+  okOf(await actor.add_site(SITE, [ORIGIN]));
 });
 
 after(async () => {
@@ -42,7 +43,7 @@ after(async () => {
 });
 
 const send = (ip, body) => beacon(actor, { site: SITE, origin: ORIGIN, ip, userAgent: USER_AGENT, body });
-const patterns = async () => (await actor.list_sites()).find((s) => s.id === SITE)?.pathPatterns;
+const patterns = async () => (okOf(await actor.list_sites())).find((s) => s.id === SITE)?.pathPatterns;
 
 test('a site starts without patterns', async () => {
   assert.deepEqual(await patterns(), []);
@@ -52,7 +53,7 @@ test('beacons are grouped by the pattern', async () => {
   await actor.set_path_patterns(SITE, ['/proposal/:id']);
   assert.equal(await send('1.1.1.1', 'n=pageview&p=%2Fproposal%2F1'), 204);
   assert.equal(await send('2.2.2.2', 'n=pageview&p=%2Fproposal%2F2'), 204);
-  const stats = await actor.stats(SITE, DAY, DAY);
+  const stats = okOf(await actor.stats(SITE, DAY, DAY));
   const rows = stats.paths.filter((r) => r.key === '/proposal/:id');
   assert.equal(rows.length, 1);
   assert.equal(rows[0].views, 2n);
@@ -83,9 +84,9 @@ test('patterns survive an upgrade; remove_site drops them', async () => {
   await upgradeCanister(pic, canisterId, wasm);
   const upgraded = pic.createActor({ idlFactory, canisterId });
   upgraded.setIdentity(identities().owner);
-  assert.deepEqual((await upgraded.list_sites())[0].pathPatterns, ['/proposal/:id', '/a/:b']);
+  assert.deepEqual((okOf(await upgraded.list_sites()))[0].pathPatterns, ['/proposal/:id', '/a/:b']);
 
-  await upgraded.remove_site(SITE);
-  await upgraded.add_site(SITE, [ORIGIN]);
-  assert.deepEqual((await upgraded.list_sites())[0].pathPatterns, []);
+  okOf(await upgraded.remove_site(SITE));
+  okOf(await upgraded.add_site(SITE, [ORIGIN]));
+  assert.deepEqual((okOf(await upgraded.list_sites()))[0].pathPatterns, []);
 });

@@ -10,6 +10,10 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 - Dashboard app: a viewer opens `/sites/<site-id>` after signing in. `/settings` has a Viewers section to see, add and remove the viewers of a site.
 - The Candid of the analytics canister names the arguments of `stats` (`site`, `from`, `to`) and `delete_site_data` (`site`) without a leading underscore. Candid argument names are not part of the type, so clients need no change.
 
+### Breaking
+
+- Analytics canister: `get_owners`, `set_owners`, `add_owner`, `remove_owner`, `add_site`, `list_sites`, `remove_site`, `set_site_public`, `delete_site_data`, `stats`, `hourly`, `overview`, `realtime` and `live` return `variant { ok: ...; err: text }` (`variant { ok; err: text }` for the ones that returned nothing) instead of trapping. The `err` text is the text of the old trap. The dashboard is updated; other callers of the Candid API must read `ok` and `err`.
+
 ## 0.1.0
 
 The first tagged release.
