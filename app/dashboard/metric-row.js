@@ -66,7 +66,10 @@ export function mountMetricRow(el, { onPick } = {}) {
     },
     /** @param {number | null | undefined} i */
     scrub(i) {
-      at = Number.isInteger(i) && /** @type {number} */ (i) >= 0 && /** @type {number} */ (i) < series.length ? /** @type {number} */ (i) : null;
+      at =
+        Number.isInteger(i) && /** @type {number} */ (i) >= 0 && /** @type {number} */ (i) < series.length
+          ? /** @type {number} */ (i)
+          : null;
       show();
     },
   };
