@@ -31,9 +31,12 @@ persistent actor {
     m;
   };
 
-  func eventMap(d : Nat) : PureMap.Map<Text, Nat> {
-    var m = PureMap.empty<Text, Nat>();
-    for (i in Nat.range(0, keys)) { m := PureMap.add(m, Text.compare, "e" # Nat.toText(i), views(d, i)) };
+  func eventMap(d : Nat) : PureMap.Map<Text, Types.KeyCount> {
+    var m = PureMap.empty<Text, Types.KeyCount>();
+    for (i in Nat.range(0, keys)) {
+      let v = views(d, i);
+      m := PureMap.add(m, Text.compare, "e" # Nat.toText(i), { views = v; sessions = 0; visitors = v / 3 });
+    };
     m;
   };
 
@@ -49,6 +52,7 @@ persistent actor {
         total = dayTotal();
         path = c; referrer = c; utmSource = c; device = c; browser = c; os = c; language = c; timeZone = c;
         events = eventMap(v);
+        pages = PureMap.empty<Text, Types.PageCount>();
       };
     });
     var days = PureMap.empty<Nat, Types.Day>();
@@ -89,6 +93,13 @@ persistent actor {
     assert s.events.size() == Stats.maxRows;
     assert s.events[0].name == "e999";
     assert s.events[0].count == expectedViews;
+
+    // The series: the top maxSeriesEvents names on each of the stored days.
+    assert s.eventDays.size() == Stats.maxSeriesEvents * 396;
+    assert s.eventDays[0].day == oldest;
+    assert s.eventDays[0].name == "e990";
+    assert s.eventDays[0].count == views(oldest, 990);
+    assert s.eventDays[0].visitors == views(oldest, 990) / 3;
 
     assert n < 2_000_000_000;
   };

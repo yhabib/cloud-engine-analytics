@@ -11,8 +11,12 @@ import {
   minuteBuckets,
   buckets,
   parseParams,
-  toSearch,
   formatNumber,
+  isoOfDay,
+  dayOfIso,
+  CUSTOM_RANGE,
+  HOURLY_DAYS,
+  MAX_CUSTOM_DAYS,
 } from "./range.js";
 
 const day = (iso) => Date.parse(iso) / 86400000;
@@ -162,28 +166,24 @@ test("parseParams", () => {
     site: "my-site",
     range: "7d",
     metric: "visitors",
+    from: null,
+    to: null,
+    tz: "local",
   });
   assert.deepEqual(parseParams(`canister=${CANISTER}&site=a&range=12m`), {
     canister: CANISTER,
     site: "a",
     range: "12m",
     metric: "visitors",
+    from: null,
+    to: null,
+    tz: "local",
   });
   assert.equal(parseParams("?canister=NOT_VALID").canister, null);
-  assert.deepEqual(parseParams(""), { canister: null, site: null, range: "30d", metric: "visitors" });
+  assert.deepEqual(parseParams(""), { canister: null, site: null, range: "30d", metric: "visitors", from: null, to: null, tz: "local" });
   assert.equal(parseParams("?site=Bad_Site!").site, null);
   assert.equal(parseParams(`?site=${"a".repeat(65)}`).site, null);
   assert.equal(parseParams("?range=1y").range, DEFAULT_RANGE);
-});
-
-test("toSearch round-trips", () => {
-  const v = { canister: CANISTER, site: "my-site", range: "12m", metric: "views" };
-  const s = toSearch(v);
-  assert.ok(s.startsWith("?"));
-  assert.deepEqual(parseParams(s), v);
-  const partial = toSearch({ canister: null, site: "x", range: "7d" });
-  assert.ok(!partial.includes("canister"));
-  assert.deepEqual(parseParams(partial), { canister: null, site: "x", range: "7d", metric: "visitors" });
 });
 
 test("formatNumber", () => {
@@ -196,7 +196,54 @@ test("params contract fixture", () => {
   assert.ok(entries.length >= 6);
   for (const e of entries) {
     assert.deepEqual(parseParams(e.search), e.params, e.search);
-    if (!e.parseOnly) assert.equal(toSearch(e.params), e.search);
   }
 });
 
+
+test("custom range constants", () => {
+  assert.deepEqual(CUSTOM_RANGE, { id: "custom", label: "Custom range…", key: "U", group: 4 });
+  assert.equal(HOURLY_DAYS, 7);
+  assert.equal(MAX_CUSTOM_DAYS, 396);
+  assert.ok(!RANGES.some((r) => r.id === "custom"));
+});
+
+test("custom range contract fixture", () => {
+  const entries = JSON.parse(readFileSync(new URL("./fixtures/custom-range.json", import.meta.url), "utf8"));
+  assert.ok(entries.length >= 7);
+  for (const e of entries) {
+    assert.deepEqual(parseParams(new URL(e.path, "https://app.example").search), e.params, e.path);
+  }
+});
+
+test("isoOfDay and dayOfIso", () => {
+  assert.equal(isoOfDay(20513), "2026-03-01");
+  assert.equal(dayOfIso("2026-03-01"), 20513);
+  for (const d of [0, 20513, 20515, 19000]) assert.equal(dayOfIso(isoOfDay(d)), d);
+  assert.equal(dayOfIso("2028-02-29"), day("2028-02-29"));
+  assert.equal(dayOfIso("2026-02-30"), null);
+  assert.equal(dayOfIso("2026-3-1"), null);
+  assert.equal(dayOfIso(""), null);
+  assert.equal(dayOfIso(null), null);
+});
+
+test("rangeDays custom", () => {
+  assert.deepEqual(rangeDays("custom", 20600, { from: 20513, to: 20521 }), { from: 20513, to: 20521 });
+});
+
+test("seriesKind custom", () => {
+  const today = 20600;
+  assert.equal(seriesKind("custom"), "day");
+  assert.equal(seriesKind("custom", { from: today, to: today, today }), "hour");
+  assert.equal(seriesKind("custom", { from: today - 6, to: today - 6, today }), "hour");
+  assert.equal(seriesKind("custom", { from: today - 7, to: today - 7, today }), "day");
+  assert.equal(seriesKind("custom", { from: 20000, to: 20091, today }), "day");
+  assert.equal(seriesKind("custom", { from: 20000, to: 20092, today }), "month");
+  assert.equal(seriesKind("12m"), "month");
+});
+
+test("buckets month for a long custom range", () => {
+  const out = buckets([{ day: day("2026-01-15"), views: 2 }], "custom", day("2025-12-10"), day("2026-03-20"));
+  assert.equal(out.length, 4);
+  assert.equal(out[1].views, 2);
+  assert.equal(buckets([], "custom", day("2026-03-01"), day("2026-03-09")).length, 9);
+});

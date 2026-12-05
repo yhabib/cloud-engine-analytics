@@ -12,23 +12,12 @@
   <body class="dash">
     <div class="dash-sky">
       <div class="dash-wrap">
-        <header class="dash-top">
-          <a class="dash-brand" href="/sites" data-canister-link><img src="/icon.svg" width="28" height="28" alt="" />Analytics</a>
-          <nav class="dash-nav" aria-label="Main">
-            <a href="/sites" data-canister-link aria-current="page">Dashboard</a>
-            <a id="settings-link" href="/settings" data-canister-link>Settings</a>
-            <a href="%DOCS_URL%">Docs</a>
-          </nav>
-          <span class="dash-spacer"></span>
-          <button type="button" class="keys-btn" data-theme-toggle></button>
-          <button type="button" id="help-button" aria-label="Keyboard shortcuts">?</button>
-          <button type="button" class="dash-pill" id="auth-button" disabled>Sign in</button>
-          <div id="help-panel" hidden></div>
-        </header>
+        <!-- shell:app-header dashboard -->
         <p class="dash-message" id="message" role="status"></p>
         <div class="dash-say">
           <h1 class="say-h1" id="say">Dashboard</h1>
           <button type="button" id="live" class="dash-live" hidden></button>
+          <p class="say-change" id="change" hidden></p>
           <div id="metrics" hidden></div>
         </div>
         <div id="plot" class="dash-plot" hidden></div>
@@ -36,9 +25,11 @@
     </div>
     <div class="dash-wrap">
       <div id="axis" class="dash-axis" hidden></div>
+      <p id="chart-caption" class="dash-caption" hidden>Page views per minute in the last 30 minutes, whatever metric is chosen above.</p>
     </div>
     <main class="dash-wrap dash-main">
-      <div id="report" aria-live="polite"></div>
+      <p id="report-status" class="visually-hidden" role="status"></p>
+      <div id="report"></div>
     </main>
     <!-- shell:footer -->
     <script type="module" src="/dashboard.js"></script>

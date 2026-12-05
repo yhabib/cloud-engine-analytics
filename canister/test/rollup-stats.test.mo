@@ -13,6 +13,8 @@ func hit(name : Text, path : Text) : Types.Hit = {
   browser = "firefox"; os = "linux"; language = "en"; timeZone = "UTC";
 };
 
+func record(s : Store.State, site : Text, v : Text, t : Int, h : Types.Hit) : Store.State = Store.recordCounted(s, site, v, t, h, Store.maxVisitorsPerDay).0;
+
 // About 100 days over 4 months (2026-09-01 is day 20697), with keys that change between days.
 var store = Store.empty();
 for (d in Nat.range(20697, 20790)) {
@@ -20,9 +22,9 @@ for (d in Nat.range(20697, 20790)) {
     for (j in Nat.range(0, 1 + d % 4)) {
       let k = (d * 7 + j * 13) % 40; // 40 paths over the range, a different subset each day
       let t = d * dayNs + j * 1000 + 1;
-      store := Store.record(store, site, "v" # Nat.toText(k) # "-" # Nat.toText(d), t, hit(Types.pageview, "/p" # Nat.toText(k)));
+      store := record(store, site, "v" # Nat.toText(k) # "-" # Nat.toText(d), t, hit(Types.pageview, "/p" # Nat.toText(k)));
       if (j == 0) {
-        store := Store.record(store, site, "e", t + 1, hit("click" # Nat.toText(d % 5), "/"));
+        store := record(store, site, "e", t + 1, hit("click" # Nat.toText(d % 5), "/"));
       };
     };
   };
