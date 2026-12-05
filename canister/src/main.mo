@@ -1,4 +1,6 @@
 import Array "mo:core/Array";
+import Cycles "mo:core/Cycles";
+import Prim "mo:⛔";
 import Beacon "Beacon";
 import DailyReset "DailyReset";
 import Errors "Errors";
@@ -138,8 +140,13 @@ persistent actor Analytics {
     Health.status();
   };
 
-  public query func resources() : async Types.Resources {
-    Runtime.trap("not implemented");
+  public shared query ({ caller }) func resources() : async Types.Resources {
+    // Prim.rts_stable_memory_size() is the IC stable memory size in 64 KiB pages (Nat),
+    // Prim.rts_memory_size() the Wasm main memory size in bytes (Nat).
+    switch (Health.resources(Owners.isOwner(owners, caller), Cycles.balance(), Prim.rts_stable_memory_size(), Prim.rts_memory_size())) {
+      case (?r) r;
+      case null Runtime.trap(Errors.notAnOwner);
+    };
   };
 
   public query func http_request(req : Http.HttpRequest) : async Http.HttpResponse {
