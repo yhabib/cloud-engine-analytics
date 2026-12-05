@@ -24,7 +24,7 @@ export async function loadPreview(el: PreviewElement, { createClient, todayDay, 
   if (!canisterId || !site) return;
   try {
     const today = todayDay();
-    const stats = await createClient({ canisterId }).stats(site, today - 29, today);
+    const stats = await createClient({ canisterId }).stats(site, today - 6, today);
     if (!(Number(stats?.total?.visitors) > 0)) return;
     setHtml(el, renderPreview(stats));
     el.removeAttribute("hidden");
