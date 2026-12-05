@@ -25,6 +25,7 @@ import Time "mo:core/Time";
 import Timer "mo:core/Timer";
 import Types "Types";
 import UserAgent "UserAgent";
+import Viewers "Viewers";
 import Visitor "Visitor";
 
 persistent actor Analytics {
@@ -63,6 +64,10 @@ persistent actor Analytics {
   // HTTP 429 counts per site and UTC day. Added after the first deploy, this starts empty on
   // the upgrade that adds it.
   var rejects : Rejects.State = Rejects.empty();
+
+  // Viewers per site, for the read-only viewer role. Added after the first deploy: it starts
+  // empty on the upgrade that adds it; the other vars are unchanged.
+  var siteViewers : Viewers.State = Viewers.empty();
 
   // Timers do not survive an upgrade, so this is transient and `postupgrade` arms it again.
   transient var midnightTimer : ?Timer.TimerId = null;
@@ -203,18 +208,22 @@ persistent actor Analytics {
   };
 
   public shared ({ caller }) func add_viewer(site : Text, p : Principal) : async () {
-    ignore (caller, site, p); // kept so that the Candid names stay `site` and `p`
-    Runtime.trap("not implemented");
+    if (not Owners.isOwner(owners, caller)) Runtime.trap(Errors.notAnOwner);
+    if (Sites.find(sites, site) == null) Runtime.trap(Errors.unknownSite);
+    switch (Viewers.add(siteViewers, site, p)) {
+      case (#err msg) Runtime.trap(msg);
+      case (#ok s) { siteViewers := s };
+    };
   };
 
   public shared ({ caller }) func remove_viewer(site : Text, p : Principal) : async () {
-    ignore (caller, site, p); // kept so that the Candid names stay `site` and `p`
-    Runtime.trap("not implemented");
+    if (not Owners.isOwner(owners, caller)) Runtime.trap(Errors.notAnOwner);
+    siteViewers := Viewers.remove(siteViewers, site, p);
   };
 
   public shared query ({ caller }) func list_viewers(site : Text) : async [Principal] {
-    ignore (caller, site); // kept so that the Candid name stays `site`
-    Runtime.trap("not implemented");
+    if (not Owners.isOwner(owners, caller)) Runtime.trap(Errors.notAnOwner);
+    Viewers.list(siteViewers, site);
   };
 
   public shared ({ caller }) func add_site(id : Text, origins : [Text]) : async () {
@@ -247,6 +256,7 @@ persistent actor Analytics {
     minutes := Minutes.deleteSite(minutes, id);
     hourlyState := Hourly.deleteSite(hourlyState, id);
     rejects := Rejects.deleteSite(rejects, id);
+    siteViewers := Viewers.deleteSite(siteViewers, id);
   };
 
   public shared ({ caller }) func set_site_public(id : Text, isPublic : Bool) : async () {
@@ -257,7 +267,7 @@ persistent actor Analytics {
 
   public shared query ({ caller }) func stats(_site : Text, _from : Nat, _to : Nat) : async Types.Stats {
     let (site, from, to) = (_site, _from, _to);
-    if (not Sites.canRead(sites, publicSites, site, Owners.isOwner(owners, caller))) Runtime.trap(Errors.notAuthorized);
+    if (not Sites.canRead(sites, publicSites, site, Owners.isOwner(owners, caller) or Viewers.isViewer(siteViewers, site, caller))) Runtime.trap(Errors.notAuthorized);
     if (from > to) Runtime.trap(Errors.invalidRange);
     let oldest = Store.oldestDay(Visitor.dayOf(Time.now()));
     let f = Nat.max(from, oldest);
@@ -268,27 +278,28 @@ persistent actor Analytics {
   };
 
   public shared query ({ caller }) func hourly(site : Text, fromHour : Nat, toHour : Nat) : async [Types.HourRow] {
-    if (not Sites.canRead(sites, publicSites, site, Owners.isOwner(owners, caller))) Runtime.trap(Errors.notAuthorized);
+    if (not Sites.canRead(sites, publicSites, site, Owners.isOwner(owners, caller) or Viewers.isViewer(siteViewers, site, caller))) Runtime.trap(Errors.notAuthorized);
     if (fromHour > toHour) Runtime.trap(Errors.invalidRange);
     Hourly.rows(hourlyState, site, fromHour, toHour, Hourly.hourOf(Time.now()));
   };
 
   public shared query ({ caller }) func overview(fromHour : Nat, toHour : Nat) : async [Types.SiteHours] {
-    let ids = Sites.readableIds(sites, publicSites, Owners.isOwner(owners, caller));
+    let all = Array.map<Sites.Site, Text>(sites, func(s) { s.id });
+    let ids = Viewers.readableIds(all, Sites.publicIds(sites, publicSites), siteViewers, caller, Owners.isOwner(owners, caller));
     if (fromHour > toHour) Runtime.trap(Errors.invalidRange);
     Hourly.overview(hourlyState, ids, fromHour, toHour, Hourly.hourOf(Time.now()));
   };
 
   public shared query ({ caller }) func realtime(site : Text) : async Types.Realtime {
     let now = Time.now();
-    switch (Live.read(liveState, sites, publicSites, site, Owners.isOwner(owners, caller), now)) {
+    switch (Live.read(liveState, sites, publicSites, site, Owners.isOwner(owners, caller) or Viewers.isViewer(siteViewers, site, caller), now)) {
       case (?n) { { live = n; minutes = Minutes.rows(minutes, site, now) } };
       case null Runtime.trap(Errors.notAuthorized);
     };
   };
 
   public shared query ({ caller }) func live(site : Text) : async Nat {
-    switch (Live.read(liveState, sites, publicSites, site, Owners.isOwner(owners, caller), Time.now())) {
+    switch (Live.read(liveState, sites, publicSites, site, Owners.isOwner(owners, caller) or Viewers.isViewer(siteViewers, site, caller), Time.now())) {
       case (?n) n;
       case null Runtime.trap(Errors.notAuthorized);
     };
