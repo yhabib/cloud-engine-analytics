@@ -70,7 +70,11 @@ test("styles.css is minified and keeps the font urls", () =>
   built({}, (dir) => {
     const css = readFileSync(join(dir, "styles.css"), "utf8");
     const source = [stylesDir, fileURLToPath(new URL("./styles/", import.meta.url))]
-      .flatMap((dir) => readdirSync(dir).filter((f) => f.endsWith(".css")).map((f) => join(dir, f)))
+      .flatMap((dir) =>
+        readdirSync(dir)
+          .filter((f) => f.endsWith(".css"))
+          .map((f) => join(dir, f)),
+      )
       .map((f) => readFileSync(f, "utf8"))
       .join("\n");
     assert.ok(!css.includes("/*"));
