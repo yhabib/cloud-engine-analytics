@@ -1,5 +1,5 @@
 // @ts-nocheck
-import { html, setHtml, type Html } from "../ui/html.js";
+import { html, setHtml, type Html } from "@cloud-engine-analytics/shared/ui/html.js";
 
 export function createState() {
   return { sites: [], view: null, busy: false };
