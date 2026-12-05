@@ -9,7 +9,11 @@
     "lineWidth": 120,
     "lineEnding": "lf"
   },
-  "linter": { "enabled": false },
+  "linter": {
+    "enabled": true,
+    "includes": ["app/**", "landing/**", "tracker/**"],
+    "rules": { "recommended": true, "suspicious": { "noShadowRestrictedNames": "off" } }
+  },
   "assist": { "enabled": false },
   "javascript": {
     "formatter": {
@@ -22,5 +26,11 @@
   },
   "json": { "formatter": { "enabled": true } },
   "css": { "formatter": { "enabled": true } },
-  "html": { "formatter": { "enabled": false } }
+  "html": { "formatter": { "enabled": false } },
+  "overrides": [
+    {
+      "includes": ["**/*.svg"],
+      "linter": { "rules": { "a11y": { "noSvgWithoutTitle": "off" } } }
+    }
+  ]
 }
