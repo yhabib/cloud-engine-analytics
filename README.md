@@ -94,7 +94,7 @@ On newer engines the engine operator holds the app record, so after the deploy y
 
 Each page view is one update call to your backend canister. It is paid in cycles from the engine. There is no other bill.
 
-A page view costs about 43 million cycles. 1 million page views cost about 43 trillion cycles.
+A page view costs about 66 million cycles. 1 million page views cost about 66 trillion cycles.
 
 1 trillion cycles is 1 XDR, a fixed rate.
 
