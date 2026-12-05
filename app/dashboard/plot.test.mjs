@@ -568,7 +568,7 @@ function noteSetup() {
   const chart = mountChart(plot, null);
   return { doc, plot, chart, notes: () => plot.children[3].children };
 }
-const hrefOf = (d) => `/sites/demo?range=note&day=${d}`;
+const hrefOf = (d) => `/site/?id=demo&range=note&day=${d}`;
 
 test("markers sit on the bar of the note for 7d and 30d", () => {
   for (const [rangeId, n] of [
@@ -634,7 +634,7 @@ test("popover shows text as text and a link; click opens, Escape closes", () => 
   assert.match(date.textContent, /^\d{4}-\d{2}-\d{2} UTC$/);
   assert.equal(link.textContent, "Show 7 days before and after");
   assert.equal(link.attrs.href, hrefOf(series[3].start));
-  assert.match(link.attrs.href, /^\/sites\/[a-z0-9-]{1,64}\?/);
+  assert.match(link.attrs.href, /^\/site\/\?id=[a-z0-9-]{1,64}&/);
   doc.fire("keydown", { key: "Escape" });
   assert.equal(notes().length, 1);
   assert.equal(doc.listening("keydown"), false);

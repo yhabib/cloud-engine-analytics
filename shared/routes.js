@@ -2,18 +2,48 @@
 const SITE_ID = /^[a-z0-9-]{1,64}$/;
 
 /**
- * @typedef {{ name: "home" } | { name: "sites" } | { name: "site", site: string } | { name: "unknown" }} Route
+ * @typedef {{ name: "sites" } | { name: "site", site: string } | { name: "legacy", to: string } | { name: "unknown" }} Route
  */
+
+/** @param {string | null | undefined} v */
+const validId = (v) => (v != null && SITE_ID.test(v) ? v : null);
+
+/**
+ * Where an old `/sites...` address goes.
+ * @param {string} pathname
+ * @param {string} search
+ * @returns {string}
+ */
+export function legacySitesTarget(pathname, search) {
+  const q = new URLSearchParams(search);
+  const m = /^\/sites\/([^/]+)\/?$/.exec(pathname);
+  const site = (m && validId(m[1])) || validId(q.get("id")) || validId(q.get("site"));
+  q.delete("id");
+  q.delete("site");
+  const rest = q.toString();
+  if (site) return `/site/?id=${site}${rest ? `&${rest}` : ""}`;
+  return rest ? `/?${rest}` : "/";
+}
 
 /**
  * @param {string} pathname
+ * @param {string} [search]
  * @returns {Route}
  */
-export function parseRoute(pathname) {
-  if (pathname === "/" || pathname === "/index.html") return { name: "home" };
-  if (pathname === "/sites" || pathname === "/sites/") return { name: "sites" };
-  const m = /^\/sites\/([^/]+)\/?$/.exec(pathname);
-  if (m && SITE_ID.test(m[1])) return { name: "site", site: m[1] };
+export function parseRoute(pathname, search = "") {
+  if (pathname === "/" || pathname === "/index.html") return { name: "sites" };
+  if (pathname === "/site" || pathname === "/site/" || pathname === "/site/index.html") {
+    const id = validId(new URLSearchParams(search).get("id"));
+    return id ? { name: "site", site: id } : { name: "unknown" };
+  }
+  if (
+    pathname === "/sites" ||
+    pathname === "/sites/" ||
+    pathname === "/sites/index.html" ||
+    /^\/sites\/[^/]+\/?$/.test(pathname)
+  ) {
+    return { name: "legacy", to: legacySitesTarget(pathname, search) };
+  }
   return { name: "unknown" };
 }
 
@@ -22,8 +52,9 @@ export function parseRoute(pathname) {
  * @param {{ canister?: string, range?: string, from?: string, to?: string, metric?: string, tz?: string, day?: number | null }} [options]
  */
 export function sitePath(site, { canister, range, from, to, metric, tz, day } = {}) {
-  const base = site == null ? "/sites" : `/sites/${site}`;
+  const base = site == null ? "/" : "/site/";
   const q = new URLSearchParams();
+  if (site != null) q.set("id", site);
   if (canister) q.set("canister", canister);
   if (range) q.set("range", range);
   if (range === "custom" && from && to) {
@@ -35,6 +66,11 @@ export function sitePath(site, { canister, range, from, to, metric, tz, day } = 
   if (day != null) q.set("day", String(day));
   const s = q.toString();
   return s ? `${base}?${s}` : base;
+}
+
+/** @param {string | null | undefined} canister */
+export function settingsPath(canister) {
+  return canister ? `/settings/?canister=${encodeURIComponent(canister)}` : "/settings/";
 }
 
 /**

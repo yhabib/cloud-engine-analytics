@@ -357,7 +357,7 @@ test("clicking Custom range in the range menu leaves the date picker open", asyn
   t.after(customPicker.closeCustomPicker);
   runInNewContext(script.text, {
     document,
-    window: { location: new URL("https://example.test/sites/a") },
+    window: { location: new URL("https://example.test/site/?id=a") },
     URLSearchParams,
     setTimeout,
     require: (id) => modules[id],

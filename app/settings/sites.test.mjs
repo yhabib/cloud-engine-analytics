@@ -192,7 +192,7 @@ const addSiteLinks = JSON.parse(readFileSync(new URL("./fixtures/add-site-links.
 test("add-site links open the add form", () => {
   for (const { canister, href } of addSiteLinks) {
     const url = new URL(href, "https://x.icp.net");
-    assert.equal(url.pathname, "/settings");
+    assert.equal(url.pathname, "/settings/");
     assert.equal(opensAddSite(url.hash), true);
     assert.equal(url.searchParams.get("canister"), canister);
   }
@@ -237,7 +237,7 @@ test("shareLink matches every share-links fixture row", () => {
   }
   assert.equal(
     shareLink("landing", { origin: "https://abc.icp0.io", canister: "" }),
-    "https://abc.icp0.io/sites/landing",
+    "https://abc.icp0.io/site/?id=landing",
   );
 });
 
@@ -272,7 +272,7 @@ test("public site row renders share link and copy button, private row does not",
   const withoutCanister = String(renderTable(sites, { origin: "https://abc.icp0.io" }));
   assert.match(
     withoutCanister,
-    /<code class="sites__link" id="share-link-pub-site">https:\/\/abc\.icp0\.io\/sites\/pub-site<\/code><button type="button" class="button button--ghost button--sm" data-copy="share-link-pub-site" aria-describedby="share-link-pub-site">Copy<\/button>/,
+    /<code class="sites__link" id="share-link-pub-site">https:\/\/abc\.icp0\.io\/site\/\?id=pub-site<\/code><button type="button" class="button button--ghost button--sm" data-copy="share-link-pub-site" aria-describedby="share-link-pub-site">Copy<\/button>/,
   );
   assert.doesNotMatch(withoutCanister, /share-link-priv-site/);
   assert.equal(withoutCanister.match(/data-copy=/g).length, 1);
@@ -285,7 +285,7 @@ test("public site row renders share link and copy button, private row does not",
   );
   assert.match(
     withCanister,
-    /<code class="sites__link" id="share-link-pub-site">http:\/\/localhost:8000\/sites\/pub-site\?canister=rrkah-fqaaa-aaaaa-aaaaq-cai<\/code><button type="button" class="button button--ghost button--sm" data-copy="share-link-pub-site" aria-describedby="share-link-pub-site">Copy<\/button>/,
+    /<code class="sites__link" id="share-link-pub-site">http:\/\/localhost:8000\/site\/\?id=pub-site&amp;canister=rrkah-fqaaa-aaaaa-aaaaq-cai<\/code><button type="button" class="button button--ghost button--sm" data-copy="share-link-pub-site" aria-describedby="share-link-pub-site">Copy<\/button>/,
   );
 });
 
@@ -297,7 +297,7 @@ test("public site id needing escaping is escaped in id, data-copy and link", () 
   assert.ok(html.includes(`id="share-link-${escaped}"`));
   assert.ok(html.includes(`data-copy="share-link-${escaped}"`));
   assert.ok(html.includes(`aria-describedby="share-link-${escaped}"`));
-  assert.ok(html.includes(`>https://abc.icp0.io/sites/${escaped}</code>`));
+  assert.ok(html.includes(`>https://abc.icp0.io/site/?id=a%3C%22b</code>`));
   assert.doesNotMatch(html, /a<"b/);
 });
 
