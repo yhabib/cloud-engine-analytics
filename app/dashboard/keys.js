@@ -36,7 +36,7 @@ const STORE_KEY = "dash-shortcuts";
 let singleKeys = true;
 
 /**
- * @param {any} event
+ * @param {KeyboardEvent} event
  * @param {{ singleKeys?: boolean }} [options]
  */
 export function shortcutOf(event, { singleKeys: option } = {}) {
@@ -72,9 +72,9 @@ function helpHtml(on) {
 }
 
 /**
- * @param {any} button
- * @param {any} panel
- * @param {{ storage?: any }} [options]
+ * @param {HTMLElement} button
+ * @param {HTMLElement} panel
+ * @param {{ storage?: Pick<Storage, "getItem" | "setItem" | "removeItem"> | null }} [options]
  */
 export function mountHelp(button, panel, { storage } = {}) {
   const store = storage === undefined ? globalThis.localStorage : storage;
@@ -88,8 +88,8 @@ export function mountHelp(button, panel, { storage } = {}) {
   button.classList?.add("keys-btn");
   button.classList?.add("keys-btn--help");
   panel.addEventListener("change", (e) => {
-    if (typeof e.target?.checked !== "boolean") return;
-    singleKeys = e.target.checked;
+    if (typeof /** @type {HTMLInputElement | null} */ (e.target)?.checked !== "boolean") return;
+    singleKeys = /** @type {HTMLInputElement} */ (e.target).checked;
     try {
       if (singleKeys) store?.removeItem(STORE_KEY);
       else store?.setItem(STORE_KEY, "off");
@@ -111,7 +111,7 @@ export function mountHelp(button, panel, { storage } = {}) {
   const doc = button.ownerDocument ?? globalThis.document;
   doc?.addEventListener("click", (e) => {
     if (!isOpen()) return;
-    const t = e.target;
+    const t = /** @type {Node | null} */ (e.target);
     if (t && (t === button || t === panel || button.contains?.(t) || panel.contains?.(t))) return;
     toggle(false);
   });

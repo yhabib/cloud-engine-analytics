@@ -40,11 +40,15 @@ export function errorMessage(error) {
 // without a new page, `navigate` goes to another page.
 /**
  * @param {{
- *   createClient: any, createAuth: any,
+ *   createClient: (options: { canisterId: string, identity?: import("./types.js").Identity | null, host?: string, actor?: any }) => import("./types.js").Client, // any: test fakes pass an actor
+ *   createAuth: () => Promise<import("./types.js").Auth>,
  *   search?: string | (() => string),
  *   pathname?: string | (() => string),
- *   canisterId?: any, setUrl: any, navigate: any, todayDay: any, render: any,
- *   trackerUrl?: string, location?: any, setTimer?: any, clearTimer?: any,
+ *   canisterId?: string | null, setUrl: (url: string) => void, navigate: (url: string) => void,
+ *   todayDay: () => number, render: (state: any) => void, // any: State is typed in a later task
+ *   trackerUrl?: string, location?: { protocol: string, host: string } | null,
+ *   setTimer?: (fn: () => void, ms: number) => any, // any: a number in browsers, an object in node
+ *   clearTimer?: (id: any) => void, // any: same as setTimer
  *   isVisible?: () => boolean, now?: () => number
  * }} options
  */

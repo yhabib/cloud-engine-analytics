@@ -49,7 +49,7 @@ export function mountMetricRow(el, { onPick } = {}) {
   }
 
   return {
-    /** @param {{ total?: any, series?: any, metric?: string }} [options] */
+    /** @param {{ total?: import("./types.js").Count | {}, series?: import("./types.js").Count[], metric?: string }} [options] */
     update({ total: t, series: s, metric } = {}) {
       total = t ?? {};
       series = Array.isArray(s) ? s : [];

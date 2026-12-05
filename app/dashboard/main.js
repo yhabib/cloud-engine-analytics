@@ -420,8 +420,10 @@ report.addEventListener("submit", (e) => {
   const form = /** @type {HTMLFormElement | null} */ (/** @type {Element} */ (e.target).closest('form[data-form="create-site"]'));
   if (!form) return;
   e.preventDefault();
-  const fields = /** @type {{ id: HTMLInputElement, origins: HTMLInputElement }} */ (/** @type {unknown} */ (form.elements));
-  controller.createSite(fields.id.value, fields.origins.value);
+  controller.createSite(
+    /** @type {{ id: HTMLInputElement, origins: HTMLInputElement }} */ (/** @type {unknown} */ (form.elements)).id.value,
+    /** @type {{ id: HTMLInputElement, origins: HTMLInputElement }} */ (/** @type {unknown} */ (form.elements)).origins.value,
+  );
 });
 
 document.addEventListener("visibilitychange", () => {

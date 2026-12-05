@@ -46,7 +46,7 @@ export function pageTitle({ site, rangeId } = {}) {
 }
 
 /**
- * @param {{ site?: string, metric?: string, value?: number | null, rangeId?: string, bucket?: any, kind?: string, from?: any, to?: any, zone?: string, timeZone?: string }} [options]
+ * @param {{ site?: string, metric?: string, value?: number | null, rangeId?: string, bucket?: { start: number, hour?: number, minute?: number, label?: string } | null, kind?: string, from?: string, to?: string, zone?: string, timeZone?: string }} [options]
  */
 export function sayHtml({ site, metric, value, rangeId, bucket, kind, from, to, zone, timeZone } = {}) {
   const siteChip = chip("site", html`${site}`);

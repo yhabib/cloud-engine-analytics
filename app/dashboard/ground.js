@@ -45,7 +45,7 @@ function shares(items) {
 }
 
 /**
- * @param {any[]} items
+ * @param {any[]} items any: rows spread into row(), whose fields vary by list
  * @param {number} limit
  * @param {{ shared?: boolean, fixedMax?: number, rates?: boolean }} [options]
  */
@@ -191,8 +191,8 @@ function pagesSection(s) {
 }
 
 /**
- * @param {any} stats
- * @param {{ note?: any }} [options]
+ * @param {any} stats any: the report also carries `rejected`, which Stats does not list
+ * @param {{ note?: unknown }} [options]
  */
 export function renderGround(stats, { note } = {}) {
   const s = stats || {};

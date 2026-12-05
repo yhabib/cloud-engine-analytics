@@ -46,9 +46,9 @@ export function gridLines(top, metric) {
   ];
 }
 
-/** One label per bar: {text, end}. The last one is "Today" or "This month". */
 /**
- * @param {any} series
+ * One label per bar: {text, end}. The last one is "Today" or "This month".
+ * @param {any[]} series any: bars are day, hour or minute rows, typed in a later task
  * @param {string} rangeId
  * @param {{ kind?: string, zone?: string, timeZone?: string }} [options]
  */
@@ -193,8 +193,8 @@ export function mountChart(plotEl, axisEl, { onScrub } = {}) {
   }
 
   /**
-   * @param {any} series
-   * @param {{ metric?: string, rangeId?: string, kind?: string, zone?: string, timeZone?: string, spikes?: any }} [options]
+   * @param {any[]} series any: bars are day, hour or minute rows, typed in a later task
+   * @param {{ metric?: string, rangeId?: string, kind?: string, zone?: string, timeZone?: string, spikes?: any[] }} [options] any: spikes are marks with a boolean flag, typed in a later task
    */
   function update(series, { metric, rangeId, kind, zone, timeZone, spikes } = {}) {
     const list = Array.isArray(series) ? series : [];
