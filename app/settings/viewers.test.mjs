@@ -1,8 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  createState, viewersListHtml, viewersBodyHtml, loadViewers,
-  selectSite, updateSites, addViewer, removeViewer,
+  createState,
+  viewersListHtml,
+  viewersBodyHtml,
+  loadViewers,
+  selectSite,
+  updateSites,
+  addViewer,
+  removeViewer,
 } from "./viewers.ts";
 
 function setup(ids = ["first", "second"], client = {}) {
@@ -53,11 +59,14 @@ test("the select escapes site IDs and keeps their order", async () => {
   await ready;
   const html = viewersBodyHtml(state);
   assert.match(html, /<label[^>]* for="viewer-site">Site<\/label>/);
-  assert.deepEqual([...html.matchAll(/<option ([^>]+)>([^<]+)<\/option>/g)].map((m) => m.slice(1)), [
-    ['value="z&lt;&quot;" selected', "z&lt;&quot;"],
-    ['value="a"', "a"],
-    ['value="b"', "b"],
-  ]);
+  assert.deepEqual(
+    [...html.matchAll(/<option ([^>]+)>([^<]+)<\/option>/g)].map((m) => m.slice(1)),
+    [
+      ['value="z&lt;&quot;" selected', "z&lt;&quot;"],
+      ['value="a"', "a"],
+      ['value="b"', "b"],
+    ],
+  );
 });
 
 test("add trims the principal, uses the selected site, and reloads", async () => {
@@ -65,7 +74,12 @@ test("add trims the principal, uses the selected site, and reloads", async () =>
   await ready;
   await selectSite(ctx, state, "second");
   await addViewer(ctx, state, "  viewer-1  ");
-  assert.deepEqual(calls, [["list", "first"], ["list", "second"], ["add", "second", "viewer-1"], ["list", "second"]]);
+  assert.deepEqual(calls, [
+    ["list", "first"],
+    ["list", "second"],
+    ["add", "second", "viewer-1"],
+    ["list", "second"],
+  ]);
   assert.equal(state.view.input, "");
 });
 
@@ -79,7 +93,9 @@ test("empty input shows an error without making a call", async () => {
 
 test("an add error is shown and keeps the input", async () => {
   const { ctx, state, calls, ready } = setup(undefined, {
-    addViewer: async () => { throw new Error("invalid viewer"); },
+    addViewer: async () => {
+      throw new Error("invalid viewer");
+    },
   });
   await ready;
   const adding = addViewer(ctx, state, '  <viewer>"  ');
@@ -98,7 +114,11 @@ test("remove uses the selected site and principal and reloads", async () => {
   assert.match(viewersBodyHtml(state), /disabled>Add<\/button>/);
   assert.match(viewersListHtml(["viewer-1"], state.busy), /disabled>Remove<\/button>/);
   await removing;
-  assert.deepEqual(calls, [["list", "first"], ["remove", "first", "viewer-1"], ["list", "first"]]);
+  assert.deepEqual(calls, [
+    ["list", "first"],
+    ["remove", "first", "viewer-1"],
+    ["list", "first"],
+  ]);
 });
 
 test("a list error shows Retry and a new request can recover", async () => {
@@ -121,10 +141,12 @@ test("a list error shows Retry and a new request can recover", async () => {
 test("changing the selected site loads its viewers and ignores a late answer for the previous site", async () => {
   const first = Promise.withResolvers();
   const { ctx, state, ready } = setup(undefined, {
-    listViewers: (site) => site === "first" ? first.promise : Promise.resolve(["current-viewer"]),
+    listViewers: (site) => (site === "first" ? first.promise : Promise.resolve(["current-viewer"])),
   });
   let rendered = "";
-  const render = () => { rendered = viewersBodyHtml(state); };
+  const render = () => {
+    rendered = viewersBodyHtml(state);
+  };
   await selectSite(ctx, state, "second", render);
   assert.match(rendered, /<code>current-viewer<\/code>/);
   first.resolve(["late-viewer"]);
@@ -141,5 +163,9 @@ test("a refreshed site list preserves the selection or falls back to the first s
   assert.match(viewersBodyHtml(state), /value="second" selected/);
   await updateSites(ctx, state, [{ id: "new" }, { id: "first" }]);
   assert.match(viewersBodyHtml(state), /value="new" selected/);
-  assert.deepEqual(calls, [["list", "first"], ["list", "second"], ["list", "new"]]);
+  assert.deepEqual(calls, [
+    ["list", "first"],
+    ["list", "second"],
+    ["list", "new"],
+  ]);
 });

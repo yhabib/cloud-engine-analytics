@@ -132,7 +132,10 @@ test("built pages link to the app, never to the old dashboard or settings pages"
         const docs = hrefs(readFileSync(join(dir, "docs", "index.html"), "utf8"));
         assert.ok(docs.includes("/index.html"), "docs header brand goes to /index.html");
         assert.ok(docs.includes("/docs/index.html"), "docs header links to /docs/index.html");
-        assert.ok(docs.includes(`https://${APP}.icp.net/site/?id=landing`), "docs header dashboard link goes to the app");
+        assert.ok(
+          docs.includes(`https://${APP}.icp.net/site/?id=landing`),
+          "docs header dashboard link goes to the app",
+        );
       } finally {
         rmSync(dir, { recursive: true, force: true });
       }

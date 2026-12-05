@@ -8,21 +8,26 @@ export function createState() {
 export function viewersListHtml(viewers, busy = false) {
   if (viewers.length === 0) return "<p>No viewers yet.</p>";
   const disabled = busy ? " disabled" : "";
-  const rows = viewers.map((principal) => {
-    const p = escape(principal);
-    return `<tr><td><code>${p}</code></td><td><button type="button" class="button button--danger button--sm" data-action="remove" data-principal="${p}"${disabled}>Remove</button></td></tr>`;
-  }).join("");
+  const rows = viewers
+    .map((principal) => {
+      const p = escape(principal);
+      return `<tr><td><code>${p}</code></td><td><button type="button" class="button button--danger button--sm" data-action="remove" data-principal="${p}"${disabled}>Remove</button></td></tr>`;
+    })
+    .join("");
   return `<div class="table-wrap"><table class="table"><tbody>${rows}</tbody></table></div>`;
 }
 
 export function viewersBodyHtml({ sites, view, busy }) {
-  const help = "<p>Viewers can read a site's stats but cannot change settings. They open the site's dashboard at /site/?id=&lt;site-id&gt;.</p>";
+  const help =
+    "<p>Viewers can read a site's stats but cannot change settings. They open the site's dashboard at /site/?id=&lt;site-id&gt;.</p>";
   if (!view) return `${help}<p>No sites yet.</p>`;
 
-  const options = sites.map(({ id }) => {
-    const label = escape(id);
-    return `<option value="${label}"${id === view.site ? " selected" : ""}>${label}</option>`;
-  }).join("");
+  const options = sites
+    .map(({ id }) => {
+      const label = escape(id);
+      return `<option value="${label}"${id === view.site ? " selected" : ""}>${label}</option>`;
+    })
+    .join("");
   const { loading, error, viewers } = view.list;
   const disabled = busy || loading ? " disabled" : "";
   let listHtml: string;
@@ -70,9 +75,15 @@ export async function loadViewers(ctx, state, render = () => {}) {
 
 export function selectSite(ctx, state, site, render = () => {}) {
   if (site === (state.view?.site ?? null)) return render();
-  state.view = site === null ? null : {
-    site, list: null, formError: "", input: "",
-  };
+  state.view =
+    site === null
+      ? null
+      : {
+          site,
+          list: null,
+          formError: "",
+          input: "",
+        };
   return state.view ? loadViewers(ctx, state, render) : render();
 }
 
