@@ -60,6 +60,8 @@ A new install has no owners. The dashboard says you are not an owner and shows y
 icp canister call -e ic analytics add_owner '(principal "<your-principal>")'
 ```
 
+It prints `(variant { ok })`.
+
 Then add a site and its allowed origins.
 
 ### Add the script tag
@@ -185,7 +187,7 @@ A page view over the visitor cap counts as a view only. Custom events are not co
 
 ## Stats
 
-`stats(site, from, to)` returns the aggregates of a site for the days `from` to `to`, both included. Days are UTC day numbers: the Unix time in days. A caller who is not an owner and not a viewer of the site gets "not authorized" for a private site, and every caller gets the same "not authorized" for a site that does not exist, so the answer does not reveal which site IDs exist. This check runs before the range check. It then traps with "invalid range" if `from` is greater than `to`. Days older than the retention are not returned.
+`stats(site, from, to)` returns the aggregates of a site for the days `from` to `to`, both included. Days are UTC day numbers: the Unix time in days. A caller who is not an owner and not a viewer of the site gets `err` with "not authorized" for a private site, and every caller gets the same `err` for a site that does not exist, so the answer does not reveal which site IDs exist. This check runs before the range check. It then returns `err` with "invalid range" if `from` is greater than `to`. Days older than the retention are not returned. Every method that can fail returns `variant { ok: ...; err: text }` (`variant { ok; err: text }` for a method that returns nothing), so a caller reads `ok` or `err` and the call does not trap.
 
 `total` and each row of `days` have `bounces`. The bounce rate is bounces divided by sessions. The rows of `paths`, `referrers` and the other lists still have no bounces; only `pages` and `exitPages` do.
 
@@ -211,25 +213,25 @@ An owner can always call it. A viewer of the site can call it. Anyone can call i
 
 ## Hourly
 
-`hourly(site, fromHour, toHour)` returns one row (`hour`, `views`, `sessions`, `visitors`, `bounces`) for each stored hour from `fromHour` to `toHour`, both included, ascending by hour. Hour numbers are the Unix time in hours (`floor(unix ms / 3600000)`). It has the same access rule and the same "not authorized" trap as `stats`, checked first. It then traps with "invalid range" if `fromHour` is greater than `toHour`. Hours without a page view are absent, not returned as zero rows, and so are hours older than the last 192.
+`hourly(site, fromHour, toHour)` returns one row (`hour`, `views`, `sessions`, `visitors`, `bounces`) for each stored hour from `fromHour` to `toHour`, both included, ascending by hour. Hour numbers are the Unix time in hours (`floor(unix ms / 3600000)`). It has the same access rule and the same `err` with "not authorized" as `stats`, checked first. It then returns `err` with "invalid range" if `fromHour` is greater than `toHour`. Hours without a page view are absent, not returned as zero rows, and so are hours older than the last 192.
 
 ## Overview
 
-`overview(fromHour, toHour)` returns the hourly totals of every site the caller may read in one call: an entry `{ site, hours }` per site, in the order of the stored site list. An owner gets all sites. A caller who is not an owner gets the public sites (the same sites as `list_public_sites`) plus the sites they view, without duplicates; the anonymous caller gets only the public sites. It never fails with "not authorized". `hours` holds the same rows `hourly` returns for that site, ascending, without hours that had no page view and without hours older than the last 192. A readable site without data in the range is still returned, with `hours = []`. It traps with "invalid range" if `fromHour` is greater than `toHour`. The dashboard uses it to show all sites with one call.
+`overview(fromHour, toHour)` returns the hourly totals of every site the caller may read in one call: an entry `{ site, hours }` per site, in the order of the stored site list. An owner gets all sites. A caller who is not an owner gets the public sites (the same sites as `list_public_sites`) plus the sites they view, without duplicates; the anonymous caller gets only the public sites. It never returns `err` with "not authorized". `hours` holds the same rows `hourly` returns for that site, ascending, without hours that had no page view and without hours older than the last 192. A readable site without data in the range is still returned, with `hours = []`. It returns `err` with "invalid range" if `fromHour` is greater than `toHour`. The dashboard uses it to show all sites with one call.
 
 ## Live visitors
 
-`live(site)` returns how many different visitors sent a page view in the last 5 minutes, counted by the daily visitor hash. Custom events do not count. The count starts again from 0 at 00:00 UTC. It has the same access rule and the same "not authorized" trap as `stats`.
+`live(site)` returns how many different visitors sent a page view in the last 5 minutes, counted by the daily visitor hash. Custom events do not count. The count starts again from 0 at 00:00 UTC. It has the same access rule and the same `err` with "not authorized" as `stats`.
 
 The canister also keeps page views and visitors for each minute of the last 30 minutes, per site. Only counts are stored (no visitor hashes), minutes older than 30 are dropped, and the totals are empty after the upgrade that adds them. A visitor counts once in a minute, however many pages they view in it. Custom events do not count.
 
-`realtime(site)` returns `{ live; minutes }`. `live` is the same number as `live(site)`. `minutes` has exactly 30 rows `{ minute; views; visitors }`, ascending, for the minutes now-29 to now (`minute` = floor(unix ms / 60000); the last row is the current, unfinished minute), with zero rows for minutes without page views. It has the same access rule and the same "not authorized" trap as `stats`.
+`realtime(site)` returns `{ live; minutes }`. `live` is the same number as `live(site)`. `minutes` has exactly 30 rows `{ minute; views; visitors }`, ascending, for the minutes now-29 to now (`minute` = floor(unix ms / 60000); the last row is the current, unfinished minute), with zero rows for minutes without page views. It has the same access rule and the same `err` with "not authorized" as `stats`.
 
 For this count only, the canister keeps the visitor hashes of the last minutes, at most 20000 per site, and drops them at the end of the UTC day.
 
 ## Sites
 
-An owner adds a site with an ID and its allowed origins using `add_site`. Calling it again with an existing ID replaces the origins of that site. `list_sites` lists the sites and `remove_site` removes one, together with its public flag, its path patterns, its viewers and all its stored data. `add_owner(p)` and `remove_owner(p)` change the owner list. An owner or a controller can call them; anyone else gets "not an owner". `add_owner` rejects the anonymous principal ("invalid owner") and does nothing if the principal is already an owner. `remove_owner` does nothing if the principal is not an owner, and the last owner cannot be removed ("cannot remove the last owner"). An owner may remove themself. Only a controller can replace the whole list with `set_owners`.
+An owner adds a site with an ID and its allowed origins using `add_site`. Calling it again with an existing ID replaces the origins of that site. `list_sites` lists the sites and `remove_site` removes one, together with its public flag, its path patterns, its viewers and all its stored data. `add_owner(p)` and `remove_owner(p)` change the owner list. An owner or a controller can call them; anyone else gets `err` with "not an owner". `add_owner` rejects the anonymous principal (`err` "invalid owner") and does nothing if the principal is already an owner. `remove_owner` does nothing if the principal is not an owner, and the last owner cannot be removed (`err` "cannot remove the last owner"). An owner may remove themself. Only a controller can replace the whole list with `set_owners`; anyone else gets `err` with "only a controller can set owners". `add_site` returns `err` for an invalid ID or origin, and `list_sites`, `remove_site`, `set_site_public` ("unknown site" for a missing site) and `delete_site_data` return `err` with "not an owner" for a caller that is not an owner.
 
 An owner can mark a site public with `set_site_public`. `list_sites` shows the flag, and the stats of a public site are open to every caller.
 
@@ -237,7 +239,7 @@ An owner sets the path patterns of a site with `set_path_patterns(site, patterns
 
 ## Viewers
 
-An owner can add viewers to a site. A viewer is an Internet Identity principal that may read that site only: `stats`, `hourly`, `live`, `realtime`, and that site in `overview`. A viewer cannot call `list_sites` or change anything; those calls trap with "not an owner". For any other site, a viewer is treated like any other caller.
+An owner can add viewers to a site. A viewer is an Internet Identity principal that may read that site only: `stats`, `hourly`, `live`, `realtime`, and that site in `overview`. A viewer cannot call `list_sites` or change anything; those calls return `err` with "not an owner". For any other site, a viewer is treated like any other caller.
 
 - `add_viewer(site, p)` adds `p` as a viewer of `site`. It traps with "unknown site" if the site does not exist and with "invalid viewer" if `p` is the anonymous principal. It does nothing if `p` is already a viewer.
 - `remove_viewer(site, p)` removes `p`. It does nothing if `p` is not a viewer.

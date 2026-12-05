@@ -1,7 +1,7 @@
 // delete_site_data and remove_site wipe the data of one site and leave the other sites alone.
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { beacon, headWasm, identities, installCanister, startPic } from './setup.mjs';
+import { beacon, headWasm, identities, installCanister, startPic, okOf } from './setup.mjs';
 
 // @dfinity/pic names the PocketIC port file after process.ppid, and every test file is a child of
 // the same `node --test` process, so all files would share one server and the first tearDown would
@@ -45,11 +45,11 @@ async function sendView(site, origin, ip) {
 // The views of one site as every read method reports them.
 async function views(site) {
   const a = asCaller('owner');
-  const rt = await a.realtime(site);
+  const rt = okOf(await a.realtime(site));
   return {
-    stats: Number((await a.stats(site, day - 1n, day + 1n)).total.views),
-    hourly: (await a.hourly(site, hour - 1n, hour + 1n)).map((r) => Number(r.views)),
-    live: Number(await a.live(site)),
+    stats: Number((okOf(await a.stats(site, day - 1n, day + 1n))).total.views),
+    hourly: (okOf(await a.hourly(site, hour - 1n, hour + 1n))).map((r) => Number(r.views)),
+    live: Number(okOf(await a.live(site))),
     realtimeLive: Number(rt.live),
     minutes: rt.minutes.map((m) => Number(m.views)),
   };
@@ -75,10 +75,10 @@ before(async () => {
   hour = ms / 3_600_000n;
 
   asCaller('controller');
-  await actor.add_owner(ids.owner.getPrincipal());
+  okOf(await actor.add_owner(ids.owner.getPrincipal()));
   asCaller('owner');
-  await actor.add_site(A, ORIGIN_A);
-  await actor.add_site(B, ORIGIN_B);
+  okOf(await actor.add_site(A, ORIGIN_A));
+  okOf(await actor.add_site(B, ORIGIN_B));
   await sendView(A, ORIGIN_A[0], '203.0.113.10');
   await sendView(B, ORIGIN_B[0], '203.0.113.11');
 });
@@ -90,10 +90,10 @@ test('delete_site_data empties site A, keeps the site and leaves site B alone', 
   assertOneView(await views(A), 'A before');
   assertOneView(await views(B), 'B before');
 
-  await asCaller('owner').delete_site_data(A);
+  okOf(await asCaller('owner').delete_site_data(A));
 
   assertEmpty(await views(A), 'A after delete_site_data');
-  const list = await asCaller('owner').list_sites();
+  const list = okOf(await asCaller('owner').list_sites());
   assert.ok(list.some((s) => s.id === A), 'A is still listed');
   assertOneView(await views(B), 'B after');
 });
@@ -102,8 +102,8 @@ test('remove_site then add_site again starts site A from zero', async () => {
   await sendView(A, ORIGIN_A[0], '203.0.113.12');
   assert.equal((await views(A)).stats, 1, 'A has the new view');
 
-  await asCaller('owner').remove_site(A);
-  await asCaller('owner').add_site(A, ORIGIN_A);
+  okOf(await asCaller('owner').remove_site(A));
+  okOf(await asCaller('owner').add_site(A, ORIGIN_A));
 
   assertEmpty(await views(A), 'A after remove_site and add_site');
   assertOneView(await views(B), 'B after');
