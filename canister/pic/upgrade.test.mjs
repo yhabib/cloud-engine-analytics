@@ -81,6 +81,16 @@ const START = Date.UTC(2026, 2, 10, 12, 0, 0);
 const DAY_MS = 86_400_000;
 const DAY1 = Math.floor(START / DAY_MS);
 const DAY2 = DAY1 + 1;
+// March 2026 is the month rolled up before the upgrade (see the month check below).
+const MARCH_FIRST = Math.floor(Date.UTC(2026, 2, 1) / DAY_MS);
+const MARCH_LAST = Math.floor(Date.UTC(2026, 3, 1) / DAY_MS) - 1;
+const APRIL_NOW = Date.UTC(2026, 3, 2, 12, 0, 0);
+const APRIL_DAY = Math.floor(APRIL_NOW / DAY_MS);
+// Rollup.close rolls at most 3 closed days per accepted beacon, from max(upTo, oldestDay(today)),
+// where oldestDay(today) = today + 1 - 396. Enough beacons to pass the end of March, plus a margin.
+const MAX_DAYS_PER_CLOSE = 3;
+const OLDEST_APRIL = APRIL_DAY + 1 - 396;
+const ROLL_BEACONS = Math.ceil((MARCH_LAST - OLDEST_APRIL + 1) / MAX_DAYS_PER_CLOSE) + 10;
 const SITES = ['alpha', 'beta'];
 const origin = (s) => `https://${s}.example`;
 const form = (o) => new URLSearchParams(o).toString();
@@ -125,6 +135,15 @@ for (const version of versions) {
         }
       }
 
+      // Roll up March 2026 on the old version: move into April and send accepted beacons, one
+      // visitor (IP) each so no rate limit applies. They land on the April day only.
+      await pic.setTime(APRIL_NOW);
+      await pic.tick();
+      await pic.tick();
+      for (let i = 0; i < ROLL_BEACONS; i++) {
+        await send(SITES[i % 2], `10.1.${i >> 8}.${i & 255}`, ua, { p: '/roll' });
+      }
+
       const read = async (a, extra = {}) => {
         const stats = {};
         for (const site of SITES) stats[site] = await a.stats(site, BigInt(DAY1), BigInt(DAY2));
@@ -143,6 +162,44 @@ for (const version of versions) {
         assert.ok(statsBefore[site].paths.length >= 3);
         assert.ok(statsBefore[site].events.length >= 1);
       }
+
+      // Month check. Limit: the public API cannot see `upTo`, and a dropped rollup would be rebuilt
+      // from `days`, so this proves that the rolled-up data reads back unchanged, not that the
+      // `months` variable itself was kept.
+      const readMarch = async (a) => {
+        const m = {};
+        for (const site of SITES) m[site] = await a.stats(site, BigInt(MARCH_FIRST), BigInt(MARCH_LAST));
+        return m;
+      };
+      const marchBefore = await readMarch(old);
+      const marchBeforeB = hasBounces ? await readMarch(oldB) : null;
+      for (const site of SITES) {
+        // With the rollup in place the dimension lists come from it: they hold the DAY1..DAY2 data.
+        assert.deepEqual(marchBefore[site].paths, statsBefore[site].paths, `${site} march paths`);
+        assert.deepEqual(marchBefore[site].referrers, statsBefore[site].referrers, `${site} march referrers`);
+        assert.deepEqual(marchBefore[site].events, statsBefore[site].events, `${site} march events`);
+      }
+      const checkMonths = async (actor, label) => {
+        const now = await readMarch(actor);
+        for (const site of SITES) {
+          const a = now[site];
+          const b = marchBefore[site];
+          const strip = ({ bounces, ...r }) => r;
+          assert.deepEqual(strip(a.total), strip(b.total), `${label} ${site} march total`);
+          assert.deepEqual(a.days.map(strip), b.days.map(strip), `${label} ${site} march days`);
+          assert.deepEqual(a.paths, b.paths, `${label} ${site} march paths`);
+          assert.deepEqual(a.referrers, b.referrers, `${label} ${site} march referrers`);
+          assert.deepEqual(a.events.map(({ visitors, ...r }) => r), b.events, `${label} ${site} march events`);
+          if (hasBounces) {
+            const bb = marchBeforeB[site];
+            assert.equal(a.total.bounces, bb.total.bounces, `${label} ${site} march total bounces`);
+            assert.deepEqual(a.days.map((d) => d.bounces), bb.days.map((d) => d.bounces), `${label} ${site} march day bounces`);
+          } else {
+            assert.equal(a.total.bounces, 0n, `${label} ${site} march total bounces`);
+            for (const d of a.days) assert.equal(d.bounces, 0n, `${label} ${site} march day bounces`);
+          }
+        }
+      };
 
       const check = async (actor, label) => {
         const now = (await read(actor)).stats;
@@ -175,8 +232,11 @@ for (const version of versions) {
       assert.deepEqual(await actor.list_sites(), expectedSites);
       assert.deepEqual(await actor.list_public_sites(), before.pub);
       await check(actor, 'after upgrade');
+      await checkMonths(actor, 'after upgrade');
 
-      // Still works.
+      // Still works. The time is in April now, so the new view lands on the April day.
+      const aprilViews = async (a) => (await a.stats('alpha', BigInt(APRIL_DAY), BigInt(APRIL_DAY))).total.views;
+      const aprilBefore = await aprilViews(actor);
       const status = await beacon(actor, {
         site: 'alpha',
         origin: origin('alpha'),
@@ -186,12 +246,13 @@ for (const version of versions) {
       });
       assert.equal(status, 204);
       const grown = await actor.stats('alpha', BigInt(DAY1), BigInt(DAY2));
-      assert.equal(grown.total.views, statsBefore.alpha.total.views + 1n);
-      const hour = BigInt(Math.floor((START + DAY_MS) / 3_600_000));
+      assert.equal(await aprilViews(actor), aprilBefore + 1n);
+      assert.equal(grown.total.views, statsBefore.alpha.total.views);
+      const hour = BigInt(Math.floor(APRIL_NOW / 3_600_000));
       await actor.hourly('alpha', hour - 24n, hour + 1n);
       await actor.overview(hour - 24n, hour + 1n);
 
-      // Second upgrade: nothing is lost. The extra view is on day 2, so compare day 1 and totals.
+      // Second upgrade: nothing is lost.
       await upgradeCanister(pic, canisterId, head);
       const again = pic.createActor({ idlFactory, canisterId });
       again.setIdentity(owner);
@@ -203,6 +264,9 @@ for (const version of versions) {
       assert.deepEqual(sb.days, (await actor.stats('beta', BigInt(DAY1), BigInt(DAY2))).days);
       assert.deepEqual(await again.list_sites(), expectedSites);
       assert.deepEqual(await again.get_owners(), before.owners);
+      assert.equal(await aprilViews(again), aprilBefore + 1n);
+      await check(again, 'after second upgrade');
+      await checkMonths(again, 'after second upgrade');
     } finally {
       await pic.tearDown();
     }
