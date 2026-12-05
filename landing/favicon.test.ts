@@ -3,14 +3,14 @@ import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { build } from "./build.mjs";
+import { build } from "./build.ts";
 
 const A = "aaaaa-bbbbb-ccccc-ddddd-cai";
 const L = "rrkah-fqaaa-aaaaa-aaaaq-cai";
 const design = readFileSync(new URL("../design/icon.svg", import.meta.url));
 
-function htmlFiles(dir, base = dir) {
-  const out = [];
+function htmlFiles(dir: string, base: string = dir): string[] {
+  const out: string[] = [];
   for (const e of readdirSync(dir, { withFileTypes: true })) {
     const p = join(dir, e.name);
     if (e.isDirectory()) out.push(...htmlFiles(p, base));

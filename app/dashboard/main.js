@@ -15,6 +15,8 @@ import {
   dayOfIso,
 } from "@cloud-engine-analytics/shared/range.js";
 import { createController } from "./controller.js";
+import { createNoteStore } from "./notes.js";
+import { renderNotePanel, dateToDay, defaultNoteDay } from "./note-panel.js";
 import { resolveCanisterId, readCanisterEnv } from "../lib/canister-id.js";
 import { METRICS, metricValue, formatMetric } from "@cloud-engine-analytics/shared/metrics.js";
 import { sayHtml, pageTitle } from "./say.js";
@@ -36,7 +38,7 @@ import { initMap } from "./map.js";
 import { html, raw, replaceHtml, setHtml } from "@cloud-engine-analytics/shared/ui/html.js";
 import { init as initTabs } from "@cloud-engine-analytics/shared/ui/tabs.ts";
 import { carryCanister } from "@cloud-engine-analytics/shared/ui/shell.ts";
-import { settingsPath } from "@cloud-engine-analytics/shared/routes.js";
+import { settingsPath, noteHref } from "@cloud-engine-analytics/shared/routes.js";
 
 /** @typedef {import("./controller.js").State} State */
 /** @typedef {import("@cloud-engine-analytics/shared/range.js").Bucket} Bucket */
@@ -74,6 +76,37 @@ const canisterId = resolveCanisterId({ search: window.location.search, built, en
 
 const canister = new URLSearchParams(window.location.search).get("canister")?.trim();
 if (canister) /** @type {HTMLAnchorElement} */ ($("settings-link")).href = settingsPath(canister);
+
+// Notes live in this browser only; storage is null when access throws.
+function openStorage() {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+const notesEl = $("notes");
+let noteDay = /** @type {number | undefined} */ (undefined); // the date typed in the form
+let noteText = "";
+let noteBusy = false;
+
+function renderNotes() {
+  const state = current;
+  if (!state || !state.owner || !state.site) {
+    notesEl.hidden = true;
+    setHtml(notesEl, html``);
+    return;
+  }
+  const day = noteDay ?? defaultNoteDay(state, todayDay());
+  setHtml(
+    notesEl,
+    renderNotePanel(
+      /** @type {any} */ ({ notes: state.notes, day, text: noteText, error: state.noteError, busy: noteBusy }),
+    ),
+  );
+  notesEl.hidden = false;
+}
 
 const CHEVRON = raw(
   '<svg class="say-chev" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -176,6 +209,8 @@ function chartOptions(state, kind) {
   /** @type {import("./plot.js").ChartOptions} */
   const options = { metric, rangeId: state.range, kind: /** @type {string} */ (kind), zone: state.zone };
   if (flags) options.spikes = flags;
+  options.notes = state.notes;
+  options.noteHref = (day) => noteHref(/** @type {string} */ (state.site), day, { canister });
   return options;
 }
 
@@ -255,6 +290,10 @@ const STABLE = [
   "zone",
   "from",
   "to",
+  "notes",
+  "owner",
+  "day",
+  "noteError",
 ];
 /**
  * @param {string[] | undefined} a
@@ -357,6 +396,7 @@ function render(state) {
     const grid = report.querySelector("[data-site-grid]");
     if (grid) replaceHtml(grid, state.grid);
   }
+  renderNotes();
   updateStatus(state);
   signedIn = state.signedIn;
   authButton.textContent = signedIn ? "Sign out" : "Sign in";
@@ -376,6 +416,7 @@ const controller = createController({
   isVisible: () => document.visibilityState === "visible",
   render,
   trackerUrl: window.location.origin + "/tracker.js",
+  notes: /** @type {any} */ (createNoteStore(openStorage())),
   location: { protocol: window.location.protocol, host: window.location.host },
 });
 
@@ -537,3 +578,51 @@ document.addEventListener("visibilitychange", () => {
 });
 
 controller.start();
+
+notesEl.addEventListener("input", (e) => {
+  const t = /** @type {HTMLInputElement} */ (e.target);
+  if (t.name === "text") noteText = t.value;
+  else if (t.name === "date") noteDay = dateToDay(t.value) ?? undefined;
+});
+
+notesEl.addEventListener("submit", async (e) => {
+  const form = /** @type {HTMLFormElement | null} */ (
+    /** @type {Element} */ (e.target).closest('form[data-form="note"]')
+  );
+  if (!form) return;
+  e.preventDefault();
+  if (noteBusy) return;
+  const date = /** @type {HTMLInputElement} */ (form.elements.namedItem("date")).value;
+  const text = /** @type {HTMLInputElement} */ (form.elements.namedItem("text")).value;
+  const day = dateToDay(date);
+  noteText = text;
+  noteDay = day ?? undefined;
+  if (day == null) {
+    if (current) current = { ...current, noteError: "The date is not valid." };
+    renderNotes();
+    return;
+  }
+  noteBusy = true;
+  renderNotes();
+  const result = await controller.saveNote(day, text);
+  noteBusy = false;
+  if (!result?.error) noteText = "";
+  renderNotes();
+});
+
+notesEl.addEventListener("click", async (e) => {
+  const target = /** @type {Element} */ (e.target);
+  const edit = /** @type {HTMLElement | null} */ (target.closest("[data-note-edit]"));
+  const del = /** @type {HTMLElement | null} */ (target.closest("[data-note-delete]"));
+  if (edit && current) {
+    const day = Number(edit.dataset.noteEdit);
+    const note = current.notes.find((n) => n.day === day);
+    if (!note) return;
+    noteDay = day;
+    noteText = note.text;
+    renderNotes();
+    /** @type {HTMLInputElement | null} */ (notesEl.querySelector('input[name="text"]'))?.focus();
+  } else if (del) {
+    await controller.saveNote(Number(del.dataset.noteDelete), "");
+  }
+});

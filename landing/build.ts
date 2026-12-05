@@ -1,4 +1,4 @@
-import { build as bundle } from "esbuild";
+import { build as bundle, type Plugin } from "esbuild";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,25 +12,29 @@ export const defaultOutDir = join(here, "dist");
 
 const canisterIdPattern = /^[a-z2-7]{5}(-[a-z2-7]{1,5}){1,10}$/;
 
-function canisterId(value) {
+function canisterId(value: unknown): string {
   const id = typeof value === "string" ? value.trim() : "";
   return canisterIdPattern.test(id) ? id : "";
 }
 
-function canisterUrl(value) {
+function canisterUrl(value: unknown): string {
   const id = canisterId(value);
   return id ? `https://${id}.icp.net` : "";
 }
 
-export function formatKb(bytes) {
+export function formatKb(bytes: number): string {
   return (Math.ceil(bytes / 100) / 10).toFixed(1);
 }
 
-export function trackerKb(file = trackerFile) {
+export function trackerKb(file: string = trackerFile): string {
   return formatKb(gzipSync(readFileSync(file)).length);
 }
 
-export function renderHtml(html, env = process.env, { trackerKb = "" } = {}) {
+export function renderHtml(
+  html: string,
+  env: NodeJS.ProcessEnv = process.env,
+  { trackerKb = "" }: { trackerKb?: string } = {},
+): string {
   const analytics = canisterUrl(env.ANALYTICS_CANISTER_ID);
   const analyticsId = canisterId(env.ANALYTICS_CANISTER_ID);
   const landing = canisterUrl(env.LANDING_CANISTER_ID);
@@ -44,7 +48,11 @@ export function renderHtml(html, env = process.env, { trackerKb = "" } = {}) {
     .replaceAll("%GITHUB_URL%", () => GITHUB_URL);
 }
 
-export async function build(outDir = defaultOutDir, env = process.env, { plugins = [] } = {}) {
+export async function build(
+  outDir: string = defaultOutDir,
+  env: NodeJS.ProcessEnv = process.env,
+  { plugins = [] }: { plugins?: Plugin[] } = {},
+): Promise<void> {
   if (!existsSync(trackerFile)) {
     throw new Error(
       "tracker/dist/tracker.js not found: run `npm ci && npm run build -w tracker` in the repo root first.",
@@ -69,7 +77,7 @@ export async function build(outDir = defaultOutDir, env = process.env, { plugins
   cpSync(trackerFile, join(outDir, "tracker.js"));
 
   await bundle({
-    entryPoints: [join(here, "redirect.js")],
+    entryPoints: [join(here, "redirect.ts")],
     outfile: join(outDir, "redirect.js"),
     bundle: true,
     format: "esm",
@@ -81,7 +89,7 @@ export async function build(outDir = defaultOutDir, env = process.env, { plugins
   });
 
   await bundle({
-    entryPoints: [join(here, "preview", "main.js")],
+    entryPoints: [join(here, "preview", "main.ts")],
     outfile: join(outDir, "preview.js"),
     bundle: true,
     format: "esm",
@@ -127,8 +135,8 @@ export async function build(outDir = defaultOutDir, env = process.env, { plugins
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  build().catch((e) => {
-    console.error(e.message);
+  build().catch((e: unknown) => {
+    console.error(e instanceof Error ? e.message : String(e));
     process.exit(1);
   });
 }

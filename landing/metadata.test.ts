@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
+const read = (path: string): string => readFileSync(new URL(path, import.meta.url), "utf8");
 
 test("landing/canister.yaml has the console variables", () => {
-  const vars = {};
+  const vars: Record<string, string> = {};
   let inside = false;
   for (const line of read("./canister.yaml").split("\n")) {
     if (/^\s*environment_variables:\s*$/.test(line)) {
@@ -13,7 +13,7 @@ test("landing/canister.yaml has the console variables", () => {
       continue;
     }
     if (inside && /^\S/.test(line)) inside = false;
-    const m = inside && line.match(/^\s+(\w+):\s*"([^"]*)"\s*$/);
+    const m = inside ? line.match(/^\s+(\w+):\s*"([^"]*)"\s*$/) : null;
     if (m) vars[m[1]] = m[2];
   }
   assert.deepEqual(vars, {

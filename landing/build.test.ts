@@ -4,10 +4,15 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node
 import { tmpdir } from "node:os";
 import { basename, extname, join } from "node:path";
 import { gzipSync } from "node:zlib";
-import { startTags } from "../app/html-helpers.mjs";
+import type { Plugin, PluginBuild } from "esbuild";
+import { startTags as rawStartTags } from "../app/html-helpers.mjs";
 import { uiDir } from "@cloud-engine-analytics/shared/paths.mjs";
 import { GITHUB_URL } from "@cloud-engine-analytics/shared/shell.mjs";
-import { build, formatKb, renderHtml, trackerFile, trackerKb } from "./build.mjs";
+import { build, formatKb, renderHtml, trackerFile, trackerKb } from "./build.ts";
+
+// startTags comes from an untyped .mjs file, so its attrs are inferred as {}; give them their real shape.
+type Tag = { name: string; attrs: Record<string, string | true | undefined> };
+const startTags = (html: string): Tag[] => rawStartTags(html) as Tag[];
 
 const A = "aaaaa-bbbbb-ccccc-ddddd-cai";
 const L = "rrkah-fqaaa-aaaaa-aaaaq-cai";
@@ -117,7 +122,9 @@ test("build copies fonts and icon and emits Switzer @font-face rules", async () 
     }
     assert.deepEqual(readFileSync(join(dir, "icon.svg")), readFileSync(new URL("../design/icon.svg", import.meta.url)));
     const css = readFileSync(join(dir, "styles.css"), "utf8");
-    const rules = css.match(/@font-face\s*{[^}]*}/g).filter((r) => /font-family:\s*"Switzer"/.test(r));
+    const fontFaces = css.match(/@font-face\s*{[^}]*}/g);
+    assert.ok(fontFaces);
+    const rules = fontFaces.filter((r) => /font-family:\s*"Switzer"/.test(r));
     assert.equal(rules.length, 3);
     for (const r of rules) {
       assert.match(r, /font-display:\s*swap/);
@@ -192,18 +199,18 @@ test("dist/ui holds one .js per source in shared/ui and no .ts", async () => {
   }
 });
 
-function markerPlugin(pattern, marker, counter) {
+function markerPlugin(pattern: RegExp, marker: string, counter: { calls: number }): Plugin {
   return {
     name: "marker",
-    setup(b) {
+    setup(b: PluginBuild) {
       counter.calls++;
       b.onLoad({ filter: pattern }, () => ({ contents: `console.log("${marker}")`, loader: "js" }));
     },
   };
 }
 
-function snapshot(dir) {
-  const out = new Map();
+function snapshot(dir: string): Map<string, string> {
+  const out = new Map<string, string>();
   for (const f of ["redirect.js", "preview.js"].map((n) => join(dir, n)))
     out.set(f.slice(dir.length), readFileSync(f, "utf8"));
   for (const f of readdirSync(join(dir, "ui")).sort()) out.set(`/ui/${f}`, readFileSync(join(dir, "ui", f), "utf8"));
@@ -214,7 +221,7 @@ test("build passes plugins to every bundle", async () => {
   const dir = mkdtempSync(join(tmpdir(), "landing-build-"));
   try {
     const counter = { calls: 0 };
-    const plugin = markerPlugin(/redirect\.js$/, "plugin-marker-landing", counter);
+    const plugin = markerPlugin(/redirect\.ts$/, "plugin-marker-landing", counter);
     await build(dir, {}, { plugins: [plugin] });
     assert.ok(readFileSync(join(dir, "redirect.js"), "utf8").includes("plugin-marker-landing"));
     assert.equal(counter.calls, 3);
