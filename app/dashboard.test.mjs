@@ -223,3 +223,31 @@ test("one #spike paragraph sits after #metrics", () => {
   assert.ok(!("style" in spike.attrs));
   assert.ok(indexOfId(tags, "metrics") < indexOfId(tags, "spike"));
 });
+
+test("the hidden #zone block sits after #axis with the switch and the note inside", () => {
+  const zone = find(tags, "zone");
+  assert.equal(zone.name, "div");
+  assert.equal(zone.attrs.class, "dash-zone");
+  assert.ok(zone.attrs.hidden);
+  assert.ok(!("style" in zone.attrs));
+  assert.ok(indexOfId(tags, "axis") < indexOfId(tags, "zone"));
+  assert.ok(indexOfId(tags, "zone") < indexOfId(tags, "zone-switch-label"));
+  assert.ok(indexOfId(tags, "zone-switch-label") < indexOfId(tags, "zone-switch"));
+  assert.ok(indexOfId(tags, "zone-switch") < indexOfId(tags, "zone-note"));
+  assert.ok(find(tags, "zone-switch-label").attrs.hidden);
+  assert.equal(find(tags, "zone-switch-label").name, "label");
+  assert.equal(find(tags, "zone-switch").attrs.type, "checkbox");
+  assert.equal(find(tags, "zone-switch").attrs.class, "switch");
+  assert.equal(find(tags, "zone-note").name, "p");
+  assert.ok(html.indexOf('class="dash-wrap">\n      <div id="axis"') > 0);
+});
+
+test("zone.css uses only declared tokens and no raw colour", () => {
+  const css = readStyle("zone");
+  const names = tokenNames();
+  for (const v of usedVars(css)) assert.ok(names.has(v), `undeclared ${v}`);
+  assert.equal(hasRawColor(css), false);
+  assert.match(css, /var\(--color-text-muted\)/);
+  const rules = cssRules(css);
+  for (const sel of [".dash-zone", ".dash-zone-switch", ".dash-zone-note"]) assert.ok(rules.some((r) => r.selectors.includes(sel)), sel);
+});
