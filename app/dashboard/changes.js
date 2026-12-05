@@ -1,5 +1,5 @@
 // The "what changed" sentence of the site page. Pure: no DOM, no network.
-import { escape } from "../lib/escape.js";
+import { html } from "../ui/html.js";
 import { countries } from "./countries.js";
 
 const NAMES = { visitors: "Visitors", views: "Page views", sessions: "Sessions" };
@@ -44,15 +44,15 @@ function best(dim, stats, previous, m, sign) {
 }
 
 export function changeHtml({ stats, previous, metric, rangeId } = {}) {
-  if (rangeId === "realtime" || !stats || !previous) return "";
+  if (rangeId === "realtime" || !stats || !previous) return html``;
   const m = metric === "views" || metric === "sessions" ? metric : "visitors";
   const base = val(previous.total, m);
-  if (!base) return "";
+  if (!base) return html``;
   const cur = val(stats.total, m);
   const pct = Math.round((100 * (cur - base)) / base);
   const name = NAMES[m];
-  if (pct === 0) return `${name} are about the same as in the previous period.`;
-  let html = `${name} are ${pct > 0 ? "up" : "down"} ${num(Math.abs(pct))}%.`;
+  if (pct === 0) return html`${name} are about the same as in the previous period.`;
+  const lead = html`${name} are ${pct > 0 ? "up" : "down"} ${num(Math.abs(pct))}%.`;
 
   const sign = Math.sign(cur - base);
   const found = [];
@@ -64,9 +64,9 @@ export function changeHtml({ stats, previous, metric, rangeId } = {}) {
   const top = found.slice(0, 2).map((f) => {
     const n = Math.abs(f.delta);
     const amount = `${f.delta > 0 ? "+" : MINUS}${num(n)} ${UNITS[m][n === 1 ? 1 : 0]}`;
-    return { key: `<span class="say-change-key">${escape(f.label)}</span>`, amount: `<span class="say-change-num">${escape(amount)}</span>` };
+    return { key: html`<span class="say-change-key">${f.label}</span>`, amount: html`<span class="say-change-num">${amount}</span>` };
   });
-  if (top.length === 1) html += ` Most of it comes from ${top[0].key} (${top[0].amount}).`;
-  else if (top.length === 2) html += ` Most of it comes from ${top[0].key} (${top[0].amount}) and ${top[1].key}.`;
-  return html;
+  if (top.length === 1) return html`${lead} Most of it comes from ${top[0].key} (${top[0].amount}).`;
+  if (top.length === 2) return html`${lead} Most of it comes from ${top[0].key} (${top[0].amount}) and ${top[1].key}.`;
+  return lead;
 }

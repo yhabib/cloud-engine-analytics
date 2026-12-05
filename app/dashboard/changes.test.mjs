@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { changeHtml } from "./changes.js";
+import { isHtml } from "../ui/html.js";
 
 const row = (key, visitors, views = visitors, sessions = visitors) => ({ key, visitors, views, sessions });
 const mk = (visitors, extra = {}) => ({
@@ -9,7 +10,7 @@ const mk = (visitors, extra = {}) => ({
   ...extra,
 });
 const text = (h) => h.replace(/<[^>]+>/g, "");
-const run = (stats, previous, metric = "visitors", rangeId = "7d") => changeHtml({ stats, previous, metric, rangeId });
+const run = (stats, previous, metric = "visitors", rangeId = "7d") => String(changeHtml({ stats, previous, metric, rangeId }));
 
 test("example sentence", () => {
   const stats = mk(138, { referrers: [row("x.com", 250)], paths: [row("/blog/launch", 90), row("/", 40)] });
@@ -92,4 +93,15 @@ test("escaping", () => {
 test("singular unit and grouping", () => {
   assert.match(text(run(mk(101, { paths: [row("/a", 1)] }), mk(100))), /\(\+1 visitor\)/);
   assert.match(run(mk(12600), mk(1000)), /up 1,160%/);
+});
+
+test("returns Html, also when empty", () => {
+  assert.ok(isHtml(changeHtml({ stats: mk(150), previous: mk(100), metric: "visitors", rangeId: "7d" })));
+  assert.ok(isHtml(changeHtml({ stats: mk(5), previous: null, metric: "visitors", rangeId: "7d" })));
+});
+
+test("a script-like referrer is escaped", () => {
+  const out = run(mk(150, { referrers: [row("<img src=x onerror=alert(1)>", 50)] }), mk(100));
+  assert.doesNotMatch(out, /<img/);
+  assert.match(out, /&lt;img src=x onerror=alert\(1\)&gt;/);
 });
