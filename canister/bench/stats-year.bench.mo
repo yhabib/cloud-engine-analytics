@@ -41,8 +41,9 @@ module {
           for (i in Nat.range(0, 1000)) pg := PureMap.add(pg, Text.compare, "/p" # Nat.toText(i), { exits = i + 1; bounces = (i % 3) + 1 });
           let day : Types.Day = {
             total = { views = 1000; sessions = 1000; visitors = 1000; bounces = 0 };
-            path = dim("/p"); referrer = dim("r"); utmSource = dim("u"); device = dim("d");
-            browser = dim("b"); os = dim("o"); language = dim("l"); timeZone = dim("t"); events = ev;
+            path = dim("/p"); referrer = dim("r"); utmSource = dim("u");
+            utmMedium = dim("m"); utmCampaign = dim("c"); ref = dim("f");
+            device = dim("d"); browser = dim("b"); os = dim("o"); language = dim("l"); timeZone = dim("t"); events = ev;
             pages = pg;
           };
           var ds = PureMap.empty<Nat, Types.Day>();
