@@ -11,17 +11,34 @@ class El {
     this.parent = null;
     this.listeners = {};
   }
-  setAttribute(k, v) { this.attrs[k] = String(v); }
-  getAttribute(k) { return this.attrs[k] ?? null; }
-  appendChild(c) { c.parent = this; this.children.push(c); return c; }
-  contains(n) { for (let x = n; x; x = x.parent) if (x === this) return true; return false; }
-  querySelector(tag) { return this.children.find((c) => c.tagName === tag.toUpperCase()) ?? null; }
+  setAttribute(k, v) {
+    this.attrs[k] = String(v);
+  }
+  getAttribute(k) {
+    return this.attrs[k] ?? null;
+  }
+  appendChild(c) {
+    c.parent = this;
+    this.children.push(c);
+    return c;
+  }
+  contains(n) {
+    for (let x = n; x; x = x.parent) if (x === this) return true;
+    return false;
+  }
+  querySelector(tag) {
+    return this.children.find((c) => c.tagName === tag.toUpperCase()) ?? null;
+  }
   addEventListener(t, f) {
     this.listeners[t] ??= [];
     this.listeners[t].push(f);
   }
-  removeEventListener(t, f) { this.listeners[t] = (this.listeners[t] ?? []).filter((x) => x !== f); }
-  focus() { this.ownerDocument.activeElement = this; }
+  removeEventListener(t, f) {
+    this.listeners[t] = (this.listeners[t] ?? []).filter((x) => x !== f);
+  }
+  focus() {
+    this.ownerDocument.activeElement = this;
+  }
 }
 function setup() {
   const doc = { activeElement: null, listeners: {} };
@@ -39,7 +56,15 @@ function setup() {
   const outside = body.appendChild(new El(doc, "p"));
   mountNav(toggle, nav);
   const fire = (el, type, extra = {}) => {
-    const e = { type, target: el, key: extra.key, stopped: false, stopPropagation() { this.stopped = true; } };
+    const e = {
+      type,
+      target: el,
+      key: extra.key,
+      stopped: false,
+      stopPropagation() {
+        this.stopped = true;
+      },
+    };
     for (let n = el; n && !e.stopped; n = n.parent) for (const f of [...(n.listeners[type] ?? [])]) f(e);
     for (const f of [...(doc.listeners[type] ?? [])]) f(e);
   };

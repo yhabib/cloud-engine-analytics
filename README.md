@@ -366,6 +366,8 @@ icp canister call analytics add_owner '(principal "<principal shown by the app>"
 
 ## Development
 
+JS, TS, CSS and JSON files are formatted with Biome (`biome.json` in the repo root). Run `npm ci && npm run format` in the repo root before a commit. CI (`scripts/ci/format.sh`) fails on unformatted files. HTML and Motoko are not formatted.
+
 Run `npm ci` once in the repo root, then `npm run check` builds and tests the tracker, shared, app and landing.
 
 Run `npm ci && npm run lint` from the repo root to run Biome lint on `app/`, `landing/` and `tracker/`. CI runs the same check with `scripts/ci/lint.sh`.

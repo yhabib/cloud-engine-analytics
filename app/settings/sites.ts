@@ -1,8 +1,8 @@
 // Settings section: list sites and do everything with them: create, edit origins, switch public, delete data, remove.
 import { sitePath } from "../dashboard/routes.js";
-import { copyFrom } from "../ui/copy.js";
-import { html, setHtml } from "../ui/html.js";
-import { menuHtml } from "../ui/menu.js";
+import { copyFrom } from "@cloud-engine-analytics/shared/ui/copy.js";
+import { html, setHtml } from "@cloud-engine-analytics/shared/ui/html.js";
+import { menuHtml } from "@cloud-engine-analytics/shared/ui/menu.js";
 import type { SectionContext, Site } from "./types.ts";
 import { parseOrigins, parsePathPatterns, validateCreate } from "../lib/validate.ts";
 
@@ -249,7 +249,12 @@ function errorText(e: unknown): string {
 // The settings client of the app also has setPathPatterns; the shared SettingsClient type does not list it.
 function patternsClient(ctx: SectionContext): PatternsClient {
   const client: unknown = ctx.client;
-  if (typeof client === "object" && client !== null && "setPathPatterns" in client && typeof client.setPathPatterns === "function") {
+  if (
+    typeof client === "object" &&
+    client !== null &&
+    "setPathPatterns" in client &&
+    typeof client.setPathPatterns === "function"
+  ) {
     const setPathPatterns = client.setPathPatterns.bind(client);
     return { setPathPatterns: (id, patterns) => setPathPatterns(id, patterns) };
   }

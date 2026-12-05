@@ -1,16 +1,23 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { changeHtml } from "./changes.js";
-import { isHtml } from "../ui/html.js";
+import { isHtml } from "@cloud-engine-analytics/shared/ui/html.js";
 
 const row = (key, visitors, views = visitors, sessions = visitors) => ({ key, visitors, views, sessions });
 const mk = (visitors, extra = {}) => ({
   total: { visitors, views: visitors * 2, sessions: visitors, bounces: 0 },
-  paths: [], referrers: [], utmSources: [], devices: [], browsers: [], oses: [], timeZones: [],
+  paths: [],
+  referrers: [],
+  utmSources: [],
+  devices: [],
+  browsers: [],
+  oses: [],
+  timeZones: [],
   ...extra,
 });
 const text = (h) => h.replace(/<[^>]+>/g, "");
-const run = (stats, previous, metric = "visitors", rangeId = "7d") => String(changeHtml({ stats, previous, metric, rangeId }));
+const run = (stats, previous, metric = "visitors", rangeId = "7d") =>
+  String(changeHtml({ stats, previous, metric, rangeId }));
 
 test("example sentence", () => {
   const stats = mk(138, { referrers: [row("x.com", 250)], paths: [row("/blog/launch", 90), row("/", 40)] });
@@ -51,7 +58,10 @@ test("one contributor and none", () => {
     "Visitors are up 50%. Most of it comes from x.com (+50 visitors).",
   );
   assert.equal(text(run(mk(150), mk(100))), "Visitors are up 50%.");
-  assert.equal(text(run(mk(150, { paths: [row("/a", 1)] }), mk(100, { paths: [row("/a", 9)] }))), "Visitors are up 50%.");
+  assert.equal(
+    text(run(mk(150, { paths: [row("/a", 1)] }), mk(100, { paths: [row("/a", 9)] }))),
+    "Visitors are up 50%.",
+  );
 });
 
 test("labels: Direct, no-campaign skipped, devices, country", () => {
@@ -64,7 +74,10 @@ test("labels: Direct, no-campaign skipped, devices, country", () => {
   assert.match(out, /Direct \(\+80 visitors\) and France\./);
   assert.doesNotMatch(out, /none/);
   assert.match(text(run(mk(200, { devices: [row("mobile", 60)] }), mk(100))), /Mobile \(\+60 visitors\)/);
-  assert.match(text(run(mk(200, { devices: [row("constructor", 60)] }), mk(100))), /from constructor \(\+60 visitors\)/);
+  assert.match(
+    text(run(mk(200, { devices: [row("constructor", 60)] }), mk(100))),
+    /from constructor \(\+60 visitors\)/,
+  );
 });
 
 test("rows only in one period", () => {
@@ -75,7 +88,11 @@ test("rows only in one period", () => {
 });
 
 test("tie order: dimension order, then list order", () => {
-  const stats = mk(200, { paths: [row("/p", 10)], browsers: [row("Firefox", 10)], referrers: [row("a.com", 10), row("b.com", 10)] });
+  const stats = mk(200, {
+    paths: [row("/p", 10)],
+    browsers: [row("Firefox", 10)],
+    referrers: [row("a.com", 10), row("b.com", 10)],
+  });
   assert.match(text(run(stats, mk(100))), /from a\.com \(\+10 visitors\) and \/p\./);
 
   const previous = mk(200, { paths: [row("/gone-first", 10), row("/gone-second", 10), row("/still-here", 20)] });

@@ -2,8 +2,8 @@ import { build as bundle, transform } from "esbuild";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { fontsDir, stylesDir as sharedStylesDir } from "@cloud-engine-analytics/shared/paths.mjs";
-import { GITHUB_URL, applyShell } from "./shell.mjs";
+import { fontsDir, stylesDir as sharedStylesDir, uiDir } from "@cloud-engine-analytics/shared/paths.mjs";
+import { GITHUB_URL, applyShell } from "@cloud-engine-analytics/shared/shell.mjs";
 import { CANISTER_ID_PATTERN } from "./dashboard/canister-id-pattern.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -46,7 +46,9 @@ const bundleOptions = {
 
 export async function build(outDir = defaultOutDir, env = process.env) {
   if (!existsSync(trackerFile)) {
-    throw new Error("tracker/dist/tracker.js not found: run `npm ci && npm run build -w tracker` in the repo root first.");
+    throw new Error(
+      "tracker/dist/tracker.js not found: run `npm ci && npm run build -w tracker` in the repo root first.",
+    );
   }
   rmSync(outDir, { recursive: true, force: true });
   mkdirSync(join(outDir, "settings"), { recursive: true });
@@ -82,8 +84,8 @@ export async function build(outDir = defaultOutDir, env = process.env) {
     cpSync(join(fontsDir, f), join(outDir, "fonts", f));
   }
   mkdirSync(join(outDir, "ui"), { recursive: true });
-  for (const f of readdirSync(join(here, "ui")).filter((f) => f.endsWith(".js"))) {
-    cpSync(join(here, "ui", f), join(outDir, "ui", f));
+  for (const f of readdirSync(uiDir).filter((f) => f.endsWith(".js"))) {
+    cpSync(join(uiDir, f), join(outDir, "ui", f));
   }
   cpSync(iconFile, join(outDir, "icon.svg"));
   cpSync(trackerFile, join(outDir, "tracker.js"));

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Html } from "../ui/html.js";
+import { Html } from "@cloud-engine-analytics/shared/ui/html.js";
 import { createState, ownersListHtml, ownersHtml, loadOwners, addOwner, removeOwner } from "./owners.ts";
 
 function setup(owners, over = {}) {

@@ -9,7 +9,7 @@ export const SPIKE_METRICS = ["visitors", "views", "sessions"];
 
 // UTC weekday of a UTC day number: 0 = Sunday ... 6 = Saturday.
 export function weekdayOf(day) {
-  return ((((day + 4) % 7) + 7) % 7);
+  return (((day + 4) % 7) + 7) % 7;
 }
 
 export function median(values) {

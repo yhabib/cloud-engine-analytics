@@ -11,14 +11,26 @@ describe("parsePatterns", () => {
     expect(parsePatterns("/b/:x, /a/:y\n\t/c/:z,,")).toEqual(["/b/:x", "/a/:y", "/c/:z"]);
   });
   it.each([
-    "/proposal/123", "/proposal/:id/", "proposal/:id", "/a//:id", "/:", "/a/:id-x", "/", ":id",
-    "/a/:" + "x".repeat(33), "/a/b?:id", "/a/b#/:id", "/" + "a".repeat(200) + "/:id",
+    "/proposal/123",
+    "/proposal/:id/",
+    "proposal/:id",
+    "/a//:id",
+    "/:",
+    "/a/:id-x",
+    "/",
+    ":id",
+    "/a/:" + "x".repeat(33),
+    "/a/b?:id",
+    "/a/b#/:id",
+    "/" + "a".repeat(200) + "/:id",
   ])("drops invalid %s", (p) => {
     expect(parsePatterns(p)).toEqual([]);
   });
   it("accepts valid ones", () => {
     expect(parsePatterns("/user/:principal/posts/:post /:a /a:b/:c")).toEqual([
-      "/user/:principal/posts/:post", "/:a", "/a:b/:c",
+      "/user/:principal/posts/:post",
+      "/:a",
+      "/a:b/:c",
     ]);
     expect(parsePatterns("/a/:" + "x".repeat(32))).toHaveLength(1);
   });

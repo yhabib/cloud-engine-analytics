@@ -1,6 +1,6 @@
 // @ts-check
 // Neutral states of the dashboard. Pure functions that return Html; no DOM access.
-import { html } from "../ui/html.js";
+import { html } from "@cloud-engine-analytics/shared/ui/html.js";
 
 export function renderLoading() {
   return html`<div class="dashboard__state" aria-busy="true"><p>Loading…</p></div>`;

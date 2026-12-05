@@ -5,8 +5,14 @@ import { reportStatus } from "./status.js";
 test("loading", () => assert.equal(reportStatus({ kind: "loading" }), "Loading."));
 
 test("report uses the range phrase", () => {
-  assert.equal(reportStatus({ kind: "report", site: "example.com", rangeId: "7d" }), "Report for example.com, last 7 days.");
-  assert.equal(reportStatus({ kind: "report", site: "example.com", rangeId: "mtd" }), "Report for example.com, this month.");
+  assert.equal(
+    reportStatus({ kind: "report", site: "example.com", rangeId: "7d" }),
+    "Report for example.com, last 7 days.",
+  );
+  assert.equal(
+    reportStatus({ kind: "report", site: "example.com", rangeId: "mtd" }),
+    "Report for example.com, this month.",
+  );
 });
 
 test("report falls back to the default range", () => {

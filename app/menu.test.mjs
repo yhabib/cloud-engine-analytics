@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Html } from "./ui/html.js";
+import { Html } from "@cloud-engine-analytics/shared/ui/html.js";
 import { cssRules, readStyle, tokenNames, usedVars, hasRawColor } from "./css-helpers.mjs";
 
-const { menuHtml, nextItemIndex, init } = await import("./ui/menu.js");
+const { menuHtml, nextItemIndex, init } = await import("@cloud-engine-analytics/shared/ui/menu.js");
 
 test("menuHtml returns the agreed structure", () => {
   const html = String(
