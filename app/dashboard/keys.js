@@ -23,6 +23,7 @@ const KEYS = {
   "/": "search",
 };
 
+/** @param {any} target a DOM element, or a plain object in tests (any: duck-typed) */
 function isTextTarget(target) {
   if (!target) return false;
   const tag = String(target.tagName ?? "").toUpperCase();
@@ -45,7 +46,7 @@ export function shortcutOf(event, { singleKeys: option } = {}) {
   if (isTextTarget(event.target)) return null;
   const key = String(event.key ?? "").toLowerCase();
   if (!(option ?? singleKeys) && [...String(event.key ?? "")].length === 1) return null;
-  return Object.hasOwn(KEYS, key) ? KEYS[key] : null;
+  return Object.hasOwn(KEYS, key) ? /** @type {Record<string, string>} */ (KEYS)[key] : null;
 }
 
 /** @type {[string, string[]][]} */
@@ -63,6 +64,7 @@ const ROWS = [
   ["Show this list", ["?"]],
 ];
 
+/** @param {boolean} on */
 function helpHtml(on) {
   const rows = ROWS.map(
     ([label, keys]) =>
@@ -101,6 +103,7 @@ export function mountHelp(button, panel, { storage } = {}) {
   button.setAttribute("aria-expanded", "false");
 
   const isOpen = () => panel.hidden === false;
+  /** @param {boolean} [open] */
   function toggle(open) {
     const next = open === undefined ? !isOpen() : Boolean(open);
     panel.hidden = !next;
