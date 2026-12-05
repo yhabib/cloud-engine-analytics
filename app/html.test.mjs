@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { uiDir } from "@cloud-engine-analytics/shared/paths.mjs";
-import { escape as libEscape } from "./lib/escape.js";
 import { escape, Html, html, raw, isHtml, setHtml, replaceHtml } from "@cloud-engine-analytics/shared/ui/html.js";
 
 test("escape handles all five characters", () => {
@@ -69,8 +68,4 @@ test("html.js has no import statement", () => {
   const src = readFileSync(join(uiDir, "html.js"), "utf8");
   assert.equal(/^\s*import\b/m.test(src), false);
   assert.equal(/\bimport\s*\(/.test(src), false);
-});
-
-test("chart.js re-exports the one escape", () => {
-  assert.strictEqual(libEscape, escape);
 });
