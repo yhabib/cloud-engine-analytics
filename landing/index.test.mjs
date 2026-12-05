@@ -5,6 +5,7 @@ import { mkdtempSync, readFileSync, rmSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { stylesDir } from "@cloud-engine-analytics/shared/paths.mjs";
 import { build, trackerFile, formatKb } from "./build.mjs";
 import { GITHUB_URL } from "../app/shell.mjs";
 import { readStyle, tokenNames, usedVars, hasRawColor, cssRules } from "./css-helpers.mjs";
@@ -316,8 +317,8 @@ test("build writes styles.css starting with tokens.css and containing base.css",
   try {
     await build(out);
     const css = readFileSync(join(out, "styles.css"), "utf8");
-    assert.ok(css.startsWith(readFileSync(join(here, "../app/styles/tokens.css"), "utf8")));
-    assert.ok(css.includes(readFileSync(join(here, "../app/styles/base.css"), "utf8")));
+    assert.ok(css.startsWith(readFileSync(join(stylesDir, "tokens.css"), "utf8")));
+    assert.ok(css.includes(readFileSync(join(stylesDir, "base.css"), "utf8")));
     assert.ok(css.indexOf("box-sizing") > css.indexOf("--control-height"));
   } finally {
     rmSync(out, { recursive: true, force: true });
