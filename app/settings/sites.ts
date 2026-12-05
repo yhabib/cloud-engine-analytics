@@ -249,7 +249,12 @@ function errorText(e: unknown): string {
 // The settings client of the app also has setPathPatterns; the shared SettingsClient type does not list it.
 function patternsClient(ctx: SectionContext): PatternsClient {
   const client: unknown = ctx.client;
-  if (typeof client === "object" && client !== null && "setPathPatterns" in client && typeof client.setPathPatterns === "function") {
+  if (
+    typeof client === "object" &&
+    client !== null &&
+    "setPathPatterns" in client &&
+    typeof client.setPathPatterns === "function"
+  ) {
     const setPathPatterns = client.setPathPatterns.bind(client);
     return { setPathPatterns: (id, patterns) => setPathPatterns(id, patterns) };
   }

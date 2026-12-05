@@ -64,7 +64,10 @@ export function changeHtml({ stats, previous, metric, rangeId } = {}) {
   const top = found.slice(0, 2).map((f) => {
     const n = Math.abs(f.delta);
     const amount = `${f.delta > 0 ? "+" : MINUS}${num(n)} ${UNITS[m][n === 1 ? 1 : 0]}`;
-    return { key: html`<span class="say-change-key">${f.label}</span>`, amount: html`<span class="say-change-num">${amount}</span>` };
+    return {
+      key: html`<span class="say-change-key">${f.label}</span>`,
+      amount: html`<span class="say-change-num">${amount}</span>`,
+    };
   });
   if (top.length === 1) return html`${lead} Most of it comes from ${top[0].key} (${top[0].amount}).`;
   if (top.length === 2) return html`${lead} Most of it comes from ${top[0].key} (${top[0].amount}) and ${top[1].key}.`;

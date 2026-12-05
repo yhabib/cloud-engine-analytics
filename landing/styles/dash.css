@@ -155,47 +155,47 @@
 
 @media (max-width: 900px) {
   .dash .dash-wrap {
-      padding: 0 20px;
-    }
+    padding: 0 20px;
+  }
 
   .dash .dash-top {
-      gap: 12px;
-    }
+    gap: 12px;
+  }
 
   .dash .dash-nav-toggle {
-      display: inline-flex;
-    }
+    display: inline-flex;
+  }
 
   .dash .dash-nav {
-      display: none;
-    }
+    display: none;
+  }
 
   .dash .dash-nav-toggle[aria-expanded="true"] + .dash-nav {
-      position: absolute;
-      top: 100%;
-      left: 0;
-      z-index: 20;
-      display: flex;
-      flex-direction: column;
-      gap: 0;
-      min-width: 200px;
-      padding: 6px;
-      border-radius: 10px;
-      background: var(--dash-menu);
-      box-shadow: var(--dash-menu-shadow);
-    }
+    position: absolute;
+    top: 100%;
+    left: 0;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    min-width: 200px;
+    padding: 6px;
+    border-radius: 10px;
+    background: var(--dash-menu);
+    box-shadow: var(--dash-menu-shadow);
+  }
 
   .dash .dash-nav a {
-      display: flex;
-      align-items: center;
-      min-height: 40px;
-      padding: 0 12px;
-      border-radius: 6px;
-    }
+    display: flex;
+    align-items: center;
+    min-height: 40px;
+    padding: 0 12px;
+    border-radius: 6px;
+  }
 
   .dash .shell-footer {
-      padding-inline: 20px;
-    }
+    padding-inline: 20px;
+  }
 }
 
 /* The theme button in the header */

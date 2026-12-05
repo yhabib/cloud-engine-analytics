@@ -65,7 +65,15 @@ test("settings and static files resolve to themselves", () =>
     assert.deepEqual(resolve(dir, rules, "/settings"), { file: "settings/index.html", status: 307 });
     assert.deepEqual(resolve(dir, rules, "/"), { file: "index.html", status: 200 });
     const font = readdirSync(join(dir, "fonts"))[0];
-    for (const p of ["/icon.svg", "/styles.css", "/dashboard.js", "/settings.js", "/tracker.js", "/ui/theme.js", `/fonts/${font}`]) {
+    for (const p of [
+      "/icon.svg",
+      "/styles.css",
+      "/dashboard.js",
+      "/settings.js",
+      "/tracker.js",
+      "/ui/theme.js",
+      `/fonts/${font}`,
+    ]) {
       assert.deepEqual(resolve(dir, rules, p), { file: p.slice(1), status: 200 }, p);
     }
   }));
