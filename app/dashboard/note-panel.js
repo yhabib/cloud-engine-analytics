@@ -1,4 +1,4 @@
-import { escape } from "./chart.js";
+import { escape } from "../lib/escape.js";
 import { NOTE_MAX_CHARS } from "./notes.js";
 
 export const NOTES_LOCAL_TEXT =

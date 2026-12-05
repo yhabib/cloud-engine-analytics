@@ -4,7 +4,7 @@ import {
   ownerCommand, renderNotOwner as renderNotOwnerHtml, renderCreateSite as renderCreateSiteHtml, installSnippet, canisterUrl,
   renderWaiting as renderWaitingHtml, renderNotice as renderNoticeHtml, hasData, RETENTION_DAYS, POLL_MS,
 } from "./onboarding.js";
-import { escape } from "../ui/html.js";
+import { escape } from "../lib/escape.js";
 import { readStyle, tokenNames, usedVars, hasRawColor } from "../css-helpers.mjs";
 
 const renderNotOwner = (...a) => String(renderNotOwnerHtml(...a));
