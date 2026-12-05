@@ -94,7 +94,7 @@ On newer engines the engine operator holds the app record, so after the deploy y
 
 Each page view is one update call to your backend canister. It is paid in cycles from the engine. There is no other bill.
 
-A page view costs about 43 million cycles. 1 million page views cost about 43 trillion cycles.
+A page view costs about 66 million cycles. 1 million page views cost about 66 trillion cycles.
 
 1 trillion cycles is 1 XDR, a fixed rate.
 
@@ -102,7 +102,7 @@ The figure was measured with PocketIC on an application subnet, with `canister/p
 
 ## Beacons
 
-The beacon is `POST /e?site=<id>`. The `Origin` header must be one of the origins of that site, otherwise the canister answers 403. The visitor hash is the SHA-256 of `X-Real-IP`, `User-Agent`, the site ID and a random salt that changes each UTC day. Only the current day's salt is kept, and the IP is never stored in analytics state. The rate limit of a visitor uses the visitor hash (IP, User-Agent, site and the daily salt), so people behind one shared IP (an office, a VPN, a carrier NAT) with different browsers each get their own limit, and a limit on one site does not affect another site. A client that changes its User-Agent gets a new visitor limit, and the per-site limit of 3000 per minute still caps every site. A visitor may send 30 beacons per minute and a site 3000 per minute, otherwise the canister answers 429. The canister counts these 429 answers per site and UTC day. It stores only counts, without visitor hashes, and applies the same 396-day retention as the other stats. A beacon without `X-Real-IP`, or with an empty one, gets 400.
+The beacon is `POST /e?site=<id>`. The `Origin` header must be one of the origins of that site, otherwise the canister answers 403. The visitor hash is the SHA-256 of `X-Real-IP`, `User-Agent`, the site ID and a random salt that changes each UTC day. Only the current day's salt is kept, and the IP is never stored in analytics state. The rate limit of a visitor uses the visitor hash (IP, User-Agent, site and the daily salt), so people behind one shared IP (an office, a VPN, a carrier NAT) with different browsers each get their own limit, and a limit on one site does not affect another site. A client that changes its User-Agent gets a new visitor limit, and the per-site limit of 3000 per minute still caps every site. A visitor may send 30 beacons per minute and a site 3000 per minute, otherwise the canister answers 429. The canister counts these 429 answers per site and UTC day. It stores only counts, without visitor hashes, and applies the same 396-day retention as the other stats. A beacon without `X-Real-IP`, or with an empty one, gets 400. A beacon whose `User-Agent` matches a known bot, crawler, headless browser or uptime monitor (matched case-insensitively on substrings such as `bot`, `crawler`, `spider`, `headless` and the monitor names) gets 204 and is not counted. It does not use the rate limit.
 
 ## Limits and abuse
 

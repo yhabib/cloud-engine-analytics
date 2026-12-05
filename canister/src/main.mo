@@ -160,13 +160,14 @@ persistent actor Analytics {
         case (null or ?"") return Http.badRequest();
         case (?_) {};
       };
+      let ua = Option.get(Http.header(req.headers, "user-agent"), "");
+      if (UserAgent.isBot(ua)) return Http.noContent();
       let today = Visitor.dayOf(Time.now());
       let saltBytes = switch (salt) {
         case (?s) if (s.day == today) { s.bytes } else { await* freshSalt(today) };
         case null { await* freshSalt(today) };
       };
       let ?keys = Beacon.keys(saltBytes, req.headers, site.id) else return Http.badRequest();
-      let ua = Option.get(Http.header(req.headers, "user-agent"), "");
       let d = Beacon.limit(visitorWindow, siteWindow, RateLimit.minuteOf(Time.now()), keys.limitKey, site.id, visitorLimitPerMinute, siteLimitPerMinute);
       if (d.response.status_code == 429) {
         rejects := Rejects.record(rejects, site.id, Visitor.dayOf(Time.now()));
