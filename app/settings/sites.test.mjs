@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { Html } from "../ui/html.js";
 import { readFileSync } from "node:fs";
-import { opensAddSite, renderSection, renderTable, validateCreate, createSite, removeSite, setPublic, saveOrigins, deleteData, canConfirm, renderDialogContent } from "./sites.js";
+import { opensAddSite, renderSection, renderTable, validateCreate, createSite, removeSite, setPublic, saveOrigins, deleteData, canConfirm, renderEditDialog, renderDeleteDataDialog, renderDialogContent } from "./sites.js";
 
 function mockCtx(sites = [], failOn = null) {
   const calls = [];
@@ -19,16 +20,16 @@ function mockCtx(sites = [], failOn = null) {
 }
 
 test("section starts with the Sites heading", () => {
-  assert.ok(renderSection().startsWith('<h2 class="settings__heading">Sites</h2>'));
-  assert.match(renderSection(), /<h3 class="card__title">Add a site<\/h3>/);
-  assert.match(renderSection(), /data-list-error/);
+  assert.ok(String(renderSection()).startsWith('<h2 class="settings__heading">Sites</h2>'));
+  assert.match(String(renderSection()), /<h3 class="card__title">Add a site<\/h3>/);
+  assert.match(String(renderSection()), /data-list-error/);
 });
 
 test("table has one row per site with switch, edit button and menu", () => {
-  const html = renderTable([
+  const html = String(renderTable([
     { id: "a<b", origins: ["https://x.com", "http://y.com"], isPublic: true },
     { id: "c", origins: ["https://z.com"], isPublic: false },
-  ], { busy: new Set(["c"]) });
+  ], { busy: new Set(["c"]) }));
   assert.equal(html.match(/<tr data-site=/g).length, 2);
   assert.match(html, /<code>a&lt;b<\/code>/);
   assert.doesNotMatch(html, /a<b/);
@@ -93,7 +94,7 @@ test("canConfirm needs an exact untrimmed match", () => {
 });
 
 test("table empty state", () => {
-  assert.match(renderTable([]), /No sites yet\./);
+  assert.match(String(renderTable([])), /No sites yet\./);
 });
 
 test("create validation errors", () => {
@@ -143,7 +144,7 @@ test("remove error is returned and stops the sequence", async () => {
 });
 
 test("remove dialog says the data is deleted and asks for the typed id", () => {
-  const html = renderDialogContent("a<b");
+  const html = String(renderDialogContent("a<b"));
   assert.ok(html.includes("This also deletes all data of this site"));
   assert.ok(html.includes("data-typed"));
   assert.ok(html.includes("a&lt;b"));
@@ -169,10 +170,28 @@ test("opensAddSite only accepts exactly #add-site", () => {
 });
 
 test("the add form card has id add-site and holds the site id input", () => {
-  const html = renderSection();
+  const html = String(renderSection());
   const start = html.indexOf('<div class="card" id="add-site">');
   assert.ok(start >= 0);
   const card = html.slice(start, html.indexOf("<dialog"));
   assert.ok(card.includes("Add a site"));
   assert.ok(card.includes('id="site-id-input"'));
+});
+
+test("site renderers return Html and escape site ids and origins", () => {
+  const value = "<img src=x onerror=alert(1)>";
+  const escaped = "&lt;img src=x onerror=alert(1)&gt;";
+  const site = { id: value, origins: ["https://example.com", value] };
+  assert.ok(renderSection() instanceof Html);
+  assert.ok(renderTable([]) instanceof Html);
+  const table = renderTable([site]);
+  const edit = renderEditDialog(site);
+  for (const result of [table, edit, renderDeleteDataDialog(value), renderDialogContent(value)]) {
+    assert.ok(result instanceof Html);
+    assert.ok(String(result).includes(escaped));
+    assert.doesNotMatch(String(result), /<img/);
+  }
+  assert.ok(String(table).includes(`data-site="${escaped}"`));
+  assert.ok(String(table).includes(`<td>https://example.com<br>${escaped}</td>`));
+  assert.ok(String(edit).includes(`https://example.com\n${escaped}</textarea>`));
 });
