@@ -54,14 +54,19 @@ async function served(fn) {
 test("dashboard paths are served index.html with status 200", () =>
   served((dir, rules) => {
     const fixtures = JSON.parse(readFileSync(join(sharedDir, "fixtures/routes.json"), "utf8"));
-    // /site/ has no file until the build writes dist/site/index.html (a separate change).
     const paths = fixtures
       .filter((f) => f.route !== null)
       .map((f) => f.path.split("?")[0])
-      .filter((p) => p !== "/site/");
-    for (const p of [...paths, "/sites", "/sites/", "/sites/landing/"]) {
+      .filter((p) => p === "/");
+    for (const p of [...paths, "/sites/landing/"]) {
       assert.deepEqual(resolve(dir, rules, p), { file: "index.html", status: 200 }, p);
     }
+  }));
+
+test("/site/ and /sites/ are files of their own", () =>
+  served((dir, rules) => {
+    assert.deepEqual(resolve(dir, rules, "/site/"), { file: "site/index.html", status: 200 });
+    assert.deepEqual(resolve(dir, rules, "/sites/"), { file: "sites/index.html", status: 200 });
   }));
 
 test("settings and static files resolve to themselves", () =>
@@ -90,10 +95,10 @@ test("unknown paths get 404.html", () =>
     }
   }));
 
-test("404.html links to /sites and uses absolute paths only", () =>
+test("404.html links to / and uses absolute paths only", () =>
   served((dir) => {
     const html = readFileSync(join(dir, "404.html"), "utf8");
-    assert.ok(html.includes('href="/sites"'));
+    assert.ok(html.includes('href="/"'));
     assert.ok(!html.includes("%"));
     assert.ok(!html.includes("dashboard.js"));
     for (const m of html.matchAll(/\s(?:href|src)\s*=\s*"([^"]*)"/gi)) {

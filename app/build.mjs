@@ -29,7 +29,7 @@ export function docsUrl(env = process.env) {
 }
 
 export function renderHtml(html, env = process.env) {
-  const links = { home: "/sites", docs: docsUrl(env), dashboard: "/sites", settings: "/settings" };
+  const links = { home: "/", dashboard: "/", settings: "/settings/", docs: docsUrl(env) };
   return applyShell(html, links)
     .replaceAll("%ANALYTICS_ID%", () => canisterId(env.ANALYTICS_CANISTER_ID))
     .replaceAll("%DOCS_URL%", () => links.docs);
@@ -69,10 +69,13 @@ export async function build(outDir = defaultOutDir, env = process.env, { plugins
     );
   }
   rmSync(outDir, { recursive: true, force: true });
-  mkdirSync(join(outDir, "settings"), { recursive: true });
+  for (const d of ["settings", "site", "sites"]) mkdirSync(join(outDir, d), { recursive: true });
 
   const page = (name) => renderHtml(readFileSync(join(here, name), "utf8"), env);
-  writeFileSync(join(outDir, "index.html"), page("index.html"));
+  const dashboard = page("index.html");
+  writeFileSync(join(outDir, "index.html"), dashboard);
+  writeFileSync(join(outDir, "site", "index.html"), dashboard);
+  writeFileSync(join(outDir, "sites", "index.html"), page("sites.html"));
   writeFileSync(join(outDir, "404.html"), page("404.html"));
   writeFileSync(join(outDir, "_redirects"), redirects);
   writeFileSync(join(outDir, "settings", "index.html"), page("settings.html"));
@@ -87,6 +90,13 @@ export async function build(outDir = defaultOutDir, env = process.env, { plugins
     ...bundleOptions,
     entryPoints: [join(here, "settings/main.ts")],
     outfile: join(outDir, "settings.js"),
+    plugins,
+  });
+
+  await bundle({
+    ...bundleOptions,
+    entryPoints: [join(here, "dashboard/sites-redirect.js")],
+    outfile: join(outDir, "sites-redirect.js"),
     plugins,
   });
 

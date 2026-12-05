@@ -26,7 +26,10 @@ test("build writes every output file", () =>
   built({ ANALYTICS_CANISTER_ID: A }, (dir) => {
     for (const f of [
       "index.html",
+      "site/index.html",
       "settings/index.html",
+      "sites/index.html",
+      "sites-redirect.js",
       "404.html",
       "_redirects",
       "dashboard.js",
@@ -106,10 +109,15 @@ test("invalid ids are dropped", () => {
   }
 });
 
-test("the header links home and dashboard to /sites", () => {
+test("dist/site/index.html equals dist/index.html", () =>
+  built({ ANALYTICS_CANISTER_ID: A }, (dir) => {
+    assert.ok(readFileSync(join(dir, "site/index.html")).equals(readFileSync(join(dir, "index.html"))));
+  }));
+
+test("the header links home and dashboard to /", () => {
   const out = renderHtml("<!-- shell:header settings -->", {});
-  assert.match(out, /class="shell-header__brand" href="\/sites"/);
-  assert.match(out, /href="\/sites" data-canister-link>Dashboard</);
+  assert.match(out, /class="shell-header__brand" href="\/"/);
+  assert.match(out, /href="\/" data-canister-link>Dashboard</);
 });
 
 test("dist/ui holds one .js per source in shared/ui and no .ts", () =>
@@ -152,7 +160,7 @@ test("build passes plugins to every bundle", async () => {
     const plugin = markerPlugin(/dashboard[\\/]main\.js$/, "plugin-marker-app", counter);
     await build(dir, {}, { plugins: [plugin] });
     assert.ok(readFileSync(join(dir, "dashboard.js"), "utf8").includes("plugin-marker-app"));
-    assert.equal(counter.calls, 3);
+    assert.equal(counter.calls, 4);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

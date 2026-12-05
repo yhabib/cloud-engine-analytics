@@ -114,7 +114,7 @@ test("built page has one auth button, no shell header, the footer and the settin
   assert.ok(!bt.some((t) => t.attrs.class === "shell-header"));
   assert.ok(bt.some((t) => t.name === "footer" && t.attrs.class === "shell-footer"));
   const settings = find(bt, "settings-link");
-  assert.equal(settings.attrs.href, "/settings");
+  assert.equal(settings.attrs.href, "/settings/");
   assert.ok(settings.attrs["data-canister-link"]);
   assert.equal(bt.find((t) => t.name === "body").attrs.class, "dash");
   assert.ok(find(bt, "metrics").attrs.hidden);
@@ -127,12 +127,12 @@ test("built page has the header: brand, nav, docs link, theme toggle before the 
   assert.ok(header >= 0);
   const brand = bt.findIndex((t) => t.name === "a" && t.attrs.class === "dash-brand");
   assert.ok(brand > header);
-  assert.equal(bt[brand].attrs.href, "/sites");
+  assert.equal(bt[brand].attrs.href, "/");
   assert.equal(bt[brand + 1].name, "img");
   assert.equal(bt[brand + 1].attrs.src, "/icon.svg");
   const current = bt.filter((t) => t.name === "a" && t.attrs["aria-current"] === "page");
   assert.equal(current.length, 1);
-  assert.equal(current[0].attrs.href, "/sites");
+  assert.equal(current[0].attrs.href, "/");
   const docs = bt.find((t) => t.name === "a" && /\/docs\/|#readme$/.test(t.attrs.href ?? ""));
   assert.ok(docs && !docs.attrs["data-canister-link"]);
   assert.equal(find(bt, "help-button").attrs["aria-label"], "Keyboard shortcuts");
