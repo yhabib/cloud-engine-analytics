@@ -25,7 +25,7 @@ suite("Beacon fixtures", func() {
         case (?e) {
           assert e.name == ex.name and e.path == ex.path and e.referrer == ex.referrer;
           assert e.utmSource == ex.utmSource and e.language == ex.language and e.timeZone == ex.timeZone;
-          assert e.utmMedium == "(none)" and e.utmCampaign == "(none)" and e.ref == "(none)";
+          assert e.utmMedium == ex.utmMedium and e.utmCampaign == ex.utmCampaign and e.ref == ex.ref;
         };
         case null assert false;
       };
