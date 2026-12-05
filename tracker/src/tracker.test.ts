@@ -1,7 +1,18 @@
 import { describe, expect, it, vi } from "vitest";
 import { start } from "./tracker";
 
-function setup(opts: { hostname?: string; attrs?: boolean; webdriver?: boolean; hash?: string; pathname?: string; hashRoutes?: string; patterns?: string; search?: string } = {}) {
+function setup(
+  opts: {
+    hostname?: string;
+    attrs?: boolean;
+    webdriver?: boolean;
+    hash?: string;
+    pathname?: string;
+    hashRoutes?: string;
+    patterns?: string;
+    search?: string;
+  } = {},
+) {
   const sent: any[] = [];
   const listeners: Record<string, () => void> = {};
   const location = {

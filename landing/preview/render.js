@@ -3,7 +3,12 @@ import { html } from "../../app/ui/html.js";
 import { buckets, formatNumber } from "../../app/dashboard/range.js";
 
 const DAY_MS = 86400000;
-const dayFormat = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" });
+const dayFormat = new Intl.DateTimeFormat("en-US", {
+  weekday: "long",
+  month: "short",
+  day: "numeric",
+  timeZone: "UTC",
+});
 
 const count = (v) => {
   const n = Number(v);
@@ -39,7 +44,9 @@ export function barPercents(values) {
 }
 
 export function renderChart(values) {
-  const bars = barPercents(values).map((p) => html`<div class="land-traffic-bar" style="height:${Number(p.toFixed(2))}%"></div>`);
+  const bars = barPercents(values).map(
+    (p) => html`<div class="land-traffic-bar" style="height:${Number(p.toFixed(2))}%"></div>`,
+  );
   return html`<div class="land-traffic-chart" tabindex="0" role="img" aria-label="Visitors of this page for each day. Use the arrow keys to read a day."><div class="land-traffic-bars">${bars}</div></div>`;
 }
 

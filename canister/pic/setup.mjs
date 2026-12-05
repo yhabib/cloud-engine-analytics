@@ -1,17 +1,17 @@
 // Shared helpers of the PocketIC tests of the analytics canister.
-import { execFile } from 'node:child_process';
-import { mkdirSync, readFileSync, renameSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { promisify } from 'node:util';
-import assert from 'node:assert/strict';
-import { PocketIc, PocketIcServer, createIdentity } from '@dfinity/pic';
-import { AnonymousIdentity } from '@icp-sdk/core/agent';
+import { execFile } from "node:child_process";
+import { mkdirSync, readFileSync, renameSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+import assert from "node:assert/strict";
+import { PocketIc, PocketIcServer, createIdentity } from "@dfinity/pic";
+import { AnonymousIdentity } from "@icp-sdk/core/agent";
 
 const run = promisify(execFile);
 const here = dirname(fileURLToPath(import.meta.url));
-const canisterDir = resolve(here, '..');
-const distDir = join(here, 'dist');
+const canisterDir = resolve(here, "..");
+const distDir = join(here, "dist");
 
 /** The Candid IDL factory of canister/analytics.did. */
 export const idlFactory = ({ IDL }) => {
@@ -107,34 +107,34 @@ export const idlFactory = ({ IDL }) => {
     add_viewer: IDL.Func([IDL.Text, IDL.Principal], [], []),
     add_site: IDL.Func([IDL.Text, IDL.Vec(IDL.Text)], [Result(IDL.Null)], []),
     delete_site_data: IDL.Func([IDL.Text], [Result(IDL.Null)], []),
-    get_owners: IDL.Func([], [Result(IDL.Vec(IDL.Principal))], ['query']),
-    health: IDL.Func([], [IDL.Text], ['query']),
-    hourly: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat], [Result(IDL.Vec(HourRow))], ['query']),
-    http_request: IDL.Func([HttpRequest], [HttpResponse], ['query']),
+    get_owners: IDL.Func([], [Result(IDL.Vec(IDL.Principal))], ["query"]),
+    health: IDL.Func([], [IDL.Text], ["query"]),
+    hourly: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat], [Result(IDL.Vec(HourRow))], ["query"]),
+    http_request: IDL.Func([HttpRequest], [HttpResponse], ["query"]),
     http_request_update: IDL.Func([HttpUpdateRequest], [HttpResponse], []),
-    list_public_sites: IDL.Func([], [IDL.Vec(IDL.Text)], ['query']),
-    list_sites: IDL.Func([], [Result(IDL.Vec(SiteInfo))], ['query']),
-    list_viewers: IDL.Func([IDL.Text], [IDL.Vec(IDL.Principal)], ['query']),
-    live: IDL.Func([IDL.Text], [Result(IDL.Nat)], ['query']),
-    overview: IDL.Func([IDL.Nat, IDL.Nat], [Result(IDL.Vec(SiteHours))], ['query']),
-    realtime: IDL.Func([IDL.Text], [Result(Realtime)], ['query']),
+    list_public_sites: IDL.Func([], [IDL.Vec(IDL.Text)], ["query"]),
+    list_sites: IDL.Func([], [Result(IDL.Vec(SiteInfo))], ["query"]),
+    list_viewers: IDL.Func([IDL.Text], [IDL.Vec(IDL.Principal)], ["query"]),
+    live: IDL.Func([IDL.Text], [Result(IDL.Nat)], ["query"]),
+    overview: IDL.Func([IDL.Nat, IDL.Nat], [Result(IDL.Vec(SiteHours))], ["query"]),
+    realtime: IDL.Func([IDL.Text], [Result(Realtime)], ["query"]),
     remove_owner: IDL.Func([IDL.Principal], [Result(IDL.Null)], []),
     remove_site: IDL.Func([IDL.Text], [Result(IDL.Null)], []),
     set_path_patterns: IDL.Func([IDL.Text, IDL.Vec(IDL.Text)], [], []),
     remove_viewer: IDL.Func([IDL.Text, IDL.Principal], [], []),
-    resources: IDL.Func([], [Resources], ['query']),
+    resources: IDL.Func([], [Resources], ["query"]),
     set_owners: IDL.Func([IDL.Vec(IDL.Principal)], [Result(IDL.Null)], []),
     set_site_public: IDL.Func([IDL.Text, IDL.Bool], [Result(IDL.Null)], []),
-    stats: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat], [Result(Stats)], ['query']),
+    stats: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat], [Result(Stats)], ["query"]),
   });
 };
 
 /** The sorted method names of the `service : { ... }` block of a .did file. */
-export function didMethods(didPath = join(canisterDir, 'analytics.did')) {
-  const text = readFileSync(didPath, 'utf8');
+export function didMethods(didPath = join(canisterDir, "analytics.did")) {
+  const text = readFileSync(didPath, "utf8");
   const start = text.search(/^service\s*:/m);
   assert.ok(start >= 0, `no service block in ${didPath}`);
-  const body = text.slice(text.indexOf('{', start) + 1);
+  const body = text.slice(text.indexOf("{", start) + 1);
   const names = [];
   for (const m of body.matchAll(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*:\s*\(/gm)) {
     names.push(m[1]);
@@ -149,27 +149,27 @@ export function didMethods(didPath = join(canisterDir, 'analytics.did')) {
  */
 export async function buildWasm(canisterDir, outFile) {
   const opts = { cwd: canisterDir, maxBuffer: 64 * 1024 * 1024 };
-  await run('mops', ['install'], opts);
-  const { stdout: mocOut } = await run('mops', ['toolchain', 'bin', 'moc'], opts);
-  const moc = mocOut.trim().split('\n').pop().trim();
-  const { stdout: sources } = await run('mops', ['sources'], opts);
+  await run("mops", ["install"], opts);
+  const { stdout: mocOut } = await run("mops", ["toolchain", "bin", "moc"], opts);
+  const moc = mocOut.trim().split("\n").pop().trim();
+  const { stdout: sources } = await run("mops", ["sources"], opts);
   mkdirSync(dirname(resolve(outFile)), { recursive: true });
   // compile to a private file and rename it, so test files running in parallel never read a half-written wasm
   const tmpFile = resolve(outFile).replace(/\.wasm$/, `.${process.pid}.wasm`);
   await run(
     moc,
     [
-      '-c',
-      '--idl',
-      '--stable-types',
-      '-o',
+      "-c",
+      "--idl",
+      "--stable-types",
+      "-o",
       tmpFile,
-      'src/main.mo',
+      "src/main.mo",
       ...sources.trim().split(/\s+/).filter(Boolean),
-      '--public-metadata',
-      'candid:service',
-      '--public-metadata',
-      'candid:args',
+      "--public-metadata",
+      "candid:service",
+      "--public-metadata",
+      "candid:args",
     ],
     opts,
   );
@@ -180,7 +180,7 @@ export async function buildWasm(canisterDir, outFile) {
 let head;
 /** Builds canister/ of this checkout once per process to canister/pic/dist/head.wasm. */
 export function headWasm() {
-  head ??= buildWasm(canisterDir, join(distDir, 'head.wasm'));
+  head ??= buildWasm(canisterDir, join(distDir, "head.wasm"));
   return head;
 }
 
@@ -200,9 +200,9 @@ export async function startPic() {
 }
 
 const ids = {
-  controller: createIdentity('analytics-pic-controller'),
-  owner: createIdentity('analytics-pic-owner'),
-  stranger: createIdentity('analytics-pic-stranger'),
+  controller: createIdentity("analytics-pic-controller"),
+  owner: createIdentity("analytics-pic-owner"),
+  stranger: createIdentity("analytics-pic-stranger"),
   anonymous: new AnonymousIdentity(),
 };
 export function identities() {
@@ -238,13 +238,13 @@ export async function upgradeCanister(pic, canisterId, wasmPath) {
 /** Sends one beacon to /e?site=<site>; returns the HTTP status code. */
 export async function beacon(actor, { site, origin, ip, userAgent, body }) {
   const res = await actor.http_request_update({
-    method: 'POST',
+    method: "POST",
     url: `/e?site=${site}`,
     headers: [
-      ['origin', origin],
-      ['x-real-ip', ip],
-      ['user-agent', userAgent],
-      ['content-type', 'text/plain'],
+      ["origin", origin],
+      ["x-real-ip", ip],
+      ["user-agent", userAgent],
+      ["content-type", "text/plain"],
     ],
     body: new TextEncoder().encode(body),
     certificate_version: [],
@@ -254,13 +254,13 @@ export async function beacon(actor, { site, origin, ip, userAgent, body }) {
 
 /** The value of `{ ok }`; fails the test with the err text of `{ err }`. */
 export function okOf(result) {
-  if ('err' in result) assert.fail(`unexpected err: ${result.err}`);
+  if ("err" in result) assert.fail(`unexpected err: ${result.err}`);
   return result.ok;
 }
 
 /** The err text of `{ err }`; fails the test if the result is `{ ok }`. */
 export function errOf(result) {
-  assert.ok('err' in result, 'expected err, got ok');
+  assert.ok("err" in result, "expected err, got ok");
   return result.err;
 }
 
@@ -271,5 +271,5 @@ export async function trapMessage(promise) {
   } catch (e) {
     return String(e?.message ?? e);
   }
-  assert.fail('expected the call to trap, but it succeeded');
+  assert.fail("expected the call to trap, but it succeeded");
 }
