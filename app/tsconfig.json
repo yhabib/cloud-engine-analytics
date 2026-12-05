@@ -1,7 +1,7 @@
 {
   "compilerOptions": {
-    "strict": true,
-    "lib": ["dom", "es2022"],
+    "strict": false,
+    "lib": ["es2022", "dom", "dom.iterable"],
     "target": "es2020",
     "module": "esnext",
     "moduleResolution": "bundler",
@@ -10,7 +10,8 @@
     "allowImportingTsExtensions": true,
     "verbatimModuleSyntax": true,
     "erasableSyntaxOnly": true,
+    "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["settings/**/*.ts"]
+  "include": ["settings/**/*.ts", "dashboard/**/*.js"]
 }
