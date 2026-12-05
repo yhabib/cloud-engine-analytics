@@ -481,6 +481,24 @@ test("landing.css uses only declared tokens and no raw colour", () => {
   assert.ok(rules.some((r) => r.media?.includes("prefers-reduced-motion")));
 });
 
+test("landing.css widens .land-note outside .land-two and keeps 40ch inside it", () => {
+  const rules = cssRules(readStyle("landing"));
+  assert.ok(
+    rules.some(
+      (r) =>
+        r.media === null &&
+        r.selectors.some((s: string) => /\.land-two\b.*\.land-note\b/.test(s)) &&
+        r.decls["max-width"] === "40ch",
+    ),
+  );
+  const base = rules.find((r) => r.media === null && r.selectors.includes(".land .land-note"));
+  assert.ok(base);
+  const match = /^(\d+(?:\.\d+)?)ch$/.exec(base.decls["max-width"] ?? "");
+  assert.ok(match, base.decls["max-width"]);
+  const ch = Number(match[1]);
+  assert.ok(ch > 40 && ch <= 60, `expected 40 < max-width <= 60ch, got ${ch}ch`);
+});
+
 test("build fills the gzipped tracker size and keeps the dashboard tracker URL in the snippet", async () => {
   const built = await builtIndex();
   const kb = formatKb(gzipSync(readFileSync(trackerFile)).length);
