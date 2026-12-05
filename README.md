@@ -102,7 +102,7 @@ The figure was measured with PocketIC on an application subnet, with `canister/p
 
 ## Beacons
 
-The beacon is `POST /e?site=<id>`. The `Origin` header must be one of the origins of that site, otherwise the canister answers 403. The visitor hash is the SHA-256 of `X-Real-IP`, `User-Agent`, the site ID and a random salt that changes each UTC day. Only the current day's salt is kept, and the IP is never stored in analytics state. The rate limit of a visitor uses the visitor hash (IP, User-Agent, site and the daily salt), so people behind one shared IP (an office, a VPN, a carrier NAT) with different browsers each get their own limit, and a limit on one site does not affect another site. A client that changes its User-Agent gets a new visitor limit, and the per-site limit of 3000 per minute still caps every site. A visitor may send 30 beacons per minute and a site 3000 per minute, otherwise the canister answers 429. A beacon without `X-Real-IP`, or with an empty one, gets 400.
+The beacon is `POST /e?site=<id>`. The `Origin` header must be one of the origins of that site, otherwise the canister answers 403. The visitor hash is the SHA-256 of `X-Real-IP`, `User-Agent`, the site ID and a random salt that changes each UTC day. Only the current day's salt is kept, and the IP is never stored in analytics state. The rate limit of a visitor uses the visitor hash (IP, User-Agent, site and the daily salt), so people behind one shared IP (an office, a VPN, a carrier NAT) with different browsers each get their own limit, and a limit on one site does not affect another site. A client that changes its User-Agent gets a new visitor limit, and the per-site limit of 3000 per minute still caps every site. A visitor may send 30 beacons per minute and a site 3000 per minute, otherwise the canister answers 429. The canister counts these 429 answers per site and UTC day. It stores only counts, without visitor hashes, and applies the same 396-day retention as the other stats. A beacon without `X-Real-IP`, or with an empty one, gets 400.
 
 ## Limits and abuse
 
@@ -180,6 +180,8 @@ A page view over the visitor cap counts as a view only. Custom events are not co
 `total` and each row of `days` have `bounces`. The bounce rate is bounces divided by sessions. The rows of the lists (paths, referrers and so on) have no bounces.
 
 The bounce count is correct from the first full UTC day after the canister was upgraded to the version that counts bounces. Days before that give 0 bounces. The day of that upgrade gives too few, because sessions that began before the upgrade are not counted as bounces.
+
+`rejected` is the number of beacons for the site that received HTTP 429 on the UTC days in the requested range, within the retention window. Days before the upgrade that starts counting 429 answers contribute 0.
 
 The stats of a range read the rollup of each month whose closed days are all in the range, and the stored days for the rest.
 

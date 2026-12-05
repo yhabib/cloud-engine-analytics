@@ -15,6 +15,7 @@ import Option "mo:core/Option";
 import Principal "mo:core/Principal";
 import Random "mo:core/Random";
 import RateLimit "RateLimit";
+import Rejects "Rejects";
 import Rollup "Rollup";
 import Runtime "mo:core/Runtime";
 import Sites "Sites";
@@ -51,6 +52,10 @@ persistent actor Analytics {
   // Page views and visitors per minute of the last 30 minutes, for `realtime`. Added after the
   // first deploy: it starts empty on the upgrade that adds it; the other vars are unchanged.
   var minutes : Minutes.State = Minutes.empty();
+
+  // HTTP 429 counts per site and UTC day. Added after the first deploy, this starts empty on
+  // the upgrade that adds it.
+  var rejects : Rejects.State = Rejects.empty();
 
   // Timers do not survive an upgrade, so this is transient and `postupgrade` arms it again.
   transient var midnightTimer : ?Timer.TimerId = null;
@@ -129,6 +134,9 @@ persistent actor Analytics {
       let ?keys = Beacon.keys(saltBytes, req.headers, site.id) else return Http.badRequest();
       let ua = Option.get(Http.header(req.headers, "user-agent"), "");
       let d = Beacon.limit(visitorWindow, siteWindow, RateLimit.minuteOf(Time.now()), keys.limitKey, site.id, visitorLimitPerMinute, siteLimitPerMinute);
+      if (d.response.status_code == 429) {
+        rejects := Rejects.record(rejects, site.id, Visitor.dayOf(Time.now()));
+      };
       visitorWindow := d.visitorWindow;
       siteWindow := d.siteWindow;
       if (d.response.status_code != 204) return d.response;
@@ -212,6 +220,7 @@ persistent actor Analytics {
     liveState := Live.deleteSite(liveState, id);
     minutes := Minutes.deleteSite(minutes, id);
     hourlyState := Hourly.deleteSite(hourlyState, id);
+    rejects := Rejects.deleteSite(rejects, id);
   };
 
   public shared ({ caller }) func set_site_public(id : Text, isPublic : Bool) : async () {
@@ -227,7 +236,9 @@ persistent actor Analytics {
     let oldest = Store.oldestDay(Visitor.dayOf(Time.now()));
     let f = Nat.max(from, oldest);
     let ds = Store.days(days, site, f, to);
-    Stats.computeParts(site, from, to, ds, Rollup.parts(months, site, f, to, ds));
+    { Stats.computeParts(site, from, to, ds, Rollup.parts(months, site, f, to, ds)) with
+      rejected = Rejects.total(rejects, site, f, to)
+    };
   };
 
   public shared query ({ caller }) func hourly(site : Text, fromHour : Nat, toHour : Nat) : async [Types.HourRow] {
@@ -265,5 +276,6 @@ persistent actor Analytics {
     liveState := Live.deleteSite(liveState, site);
     minutes := Minutes.deleteSite(minutes, site);
     hourlyState := Hourly.deleteSite(hourlyState, site);
+    rejects := Rejects.deleteSite(rejects, site);
   };
 };
