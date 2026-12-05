@@ -1,3 +1,4 @@
+import { suite; test } "mo:test";
 import Event "../src/Event";
 import Blob "mo:core/Blob";
 import Text "mo:core/Text";
@@ -17,117 +18,130 @@ func rep(c : Text, n : Nat) : Text {
   s;
 };
 
-// Empty body
-let e = get("");
-assert e.name == "pageview" and e.path == "/" and e.referrer == "(none)";
-assert e.utmSource == "(none)" and e.language == "(none)" and e.timeZone == "(none)";
+suite("Event.parse", func() {
+  test("an empty body gives a pageview of the root path with no referrer, source, language or time zone", func() {
+    let e = get("");
+    assert e.name == "pageview" and e.path == "/" and e.referrer == "(none)";
+    assert e.utmSource == "(none)" and e.language == "(none)" and e.timeZone == "(none)";
+  });
 
-// Name
-assert get("n=pageview").name == "pageview";
-assert get("n=").name == "pageview";
-assert get("n=signup").name == "signup";
-assert get("n=%20signup%20").name == "signup";
-assert get("n=" # rep("é", 70)).name == rep("é", 64);
+  test("the name is trimmed, defaults to pageview and is cut at 64 characters", func() {
+    assert get("n=pageview").name == "pageview";
+    assert get("n=").name == "pageview";
+    assert get("n=signup").name == "signup";
+    assert get("n=%20signup%20").name == "signup";
+    assert get("n=" # rep("é", 70)).name == rep("é", 64);
+  });
 
-// Value
-assert get("n=wallet_connect&v=plug").name == "wallet_connect:plug";
-assert get("n=canister_call_ok&v=transfer").name == "canister_call_ok:transfer";
-assert get("n=x&v=a+b%21").name == "x:a b!";
-assert get("n=x&v=%20plug%20").name == "x:plug";
-assert get("n=x&v=%20%20").name == "x";
-assert get("n=x&v=").name == "x";
-assert get("v=plug").name == "pageview";
-assert get("n=&v=plug").name == "pageview";
-assert get("n=pageview&v=plug").name == "pageview";
-assert get("n=" # rep("a", 70) # "&v=" # rep("é", 70)).name == rep("a", 64) # ":" # rep("é", 64);
-assert get("n=x&v=one&v=two").name == "x:one";
-assert get("n=x&v=&v=two").name == "x";
-let noV = get("n=signup&p=%2Fdocs&r=https%3A%2F%2Ffoo.com&u=Blog&l=en-US&z=UTC");
-assert noV.name == "signup" and noV.path == "/docs" and noV.referrer == "foo.com";
-assert noV.utmSource == "blog" and noV.language == "en-US" and noV.timeZone == "UTC";
+  test("the value is appended to the name after a colon, and every part is trimmed and cut", func() {
+    assert get("n=wallet_connect&v=plug").name == "wallet_connect:plug";
+    assert get("n=canister_call_ok&v=transfer").name == "canister_call_ok:transfer";
+    assert get("n=x&v=a+b%21").name == "x:a b!";
+    assert get("n=x&v=%20plug%20").name == "x:plug";
+    assert get("n=x&v=%20%20").name == "x";
+    assert get("n=x&v=").name == "x";
+    assert get("v=plug").name == "pageview";
+    assert get("n=&v=plug").name == "pageview";
+    assert get("n=pageview&v=plug").name == "pageview";
+    assert get("n=" # rep("a", 70) # "&v=" # rep("é", 70)).name == rep("a", 64) # ":" # rep("é", 64);
+    assert get("n=x&v=one&v=two").name == "x:one";
+    assert get("n=x&v=&v=two").name == "x";
+    let noV = get("n=signup&p=%2Fdocs&r=https%3A%2F%2Ffoo.com&u=Blog&l=en-US&z=UTC");
+    assert noV.name == "signup" and noV.path == "/docs" and noV.referrer == "foo.com";
+    assert noV.utmSource == "blog" and noV.language == "en-US" and noV.timeZone == "UTC";
+  });
 
-// Path
-assert get("p=/a/b?x=1").path == "/a/b";
-assert get("p=/a%23b").path == "/a";
-assert get("p=a/b").path == "/a/b";
-assert get("p=%3Fq").path == "/";
-assert get("p=").path == "/";
-assert get("p=/" # rep("é", 300)).path == "/" # rep("é", 199);
-assert get("p=/index.html").path == "/";
-assert get("p=/docs/index.html").path == "/docs/";
-assert get("p=docs/index.html").path == "/docs/";
-assert get("p=index.html").path == "/";
-assert get("p=/a/index.html?x=1%23y").path == "/a/";
-assert get("p=/a/index.html%3Fx=1").path == "/a/";
-assert get("p=/a/index.html%23y").path == "/a/";
-assert get("p=/index.htm").path == "/index.htm";
-assert get("p=/myindex.html").path == "/myindex.html";
-assert get("p=/index.html/x").path == "/index.html/x";
-assert get("p=/docs/index.html.bak").path == "/docs/index.html.bak";
-assert get("p=/index.HTML").path == "/index.HTML";
-assert get("p=/" # rep("a", 300) # "/index.html").path == "/" # rep("a", 199);
-assert get("p=/" # rep("a", 100) # "/index.html").path == "/" # rep("a", 100) # "/";
+  test("the path is normalised, cut at 199 characters and loses a trailing index.html segment", func() {
+    assert get("p=/a/b?x=1").path == "/a/b";
+    assert get("p=/a%23b").path == "/a";
+    assert get("p=a/b").path == "/a/b";
+    assert get("p=%3Fq").path == "/";
+    assert get("p=").path == "/";
+    assert get("p=/" # rep("é", 300)).path == "/" # rep("é", 199);
+    assert get("p=/index.html").path == "/";
+    assert get("p=/docs/index.html").path == "/docs/";
+    assert get("p=docs/index.html").path == "/docs/";
+    assert get("p=index.html").path == "/";
+    assert get("p=/a/index.html?x=1%23y").path == "/a/";
+    assert get("p=/a/index.html%3Fx=1").path == "/a/";
+    assert get("p=/a/index.html%23y").path == "/a/";
+    assert get("p=/index.htm").path == "/index.htm";
+    assert get("p=/myindex.html").path == "/myindex.html";
+    assert get("p=/index.html/x").path == "/index.html/x";
+    assert get("p=/docs/index.html.bak").path == "/docs/index.html.bak";
+    assert get("p=/index.HTML").path == "/index.HTML";
+    assert get("p=/" # rep("a", 300) # "/index.html").path == "/" # rep("a", 199);
+    assert get("p=/" # rep("a", 100) # "/index.html").path == "/" # rep("a", 100) # "/";
+  });
 
-// Decoding
-assert get("n=a+b%21&p=%2Fx%20y").name == "a b!";
-assert get("p=%2Fx%20y").path == "/x y";
-assert get("n=%C3%A9").name == "é";
-assert get("n=a=b").name == "a=b";
+  test("plus signs and percent escapes are decoded as UTF-8", func() {
+    assert get("n=a+b%21&p=%2Fx%20y").name == "a b!";
+    assert get("p=%2Fx%20y").path == "/x y";
+    assert get("n=%C3%A9").name == "é";
+    assert get("n=a=b").name == "a=b";
+  });
 
-// Repeated and unknown keys
-assert get("n=one&n=two").name == "one";
-assert get("zz=1&n=x&q").name == "x";
+  test("the first of repeated keys wins and unknown keys are ignored", func() {
+    assert get("n=one&n=two").name == "one";
+    assert get("zz=1&n=x&q").name == "x";
+  });
 
-// Referrer
-assert get("r=https://news.ycombinator.com/item?id=1").referrer == "news.ycombinator.com";
-assert get("r=https://example.com/a").referrer == "(none)";
-assert get("r=https://www.example.com").referrer == "(none)";
-assert get("r=https://example.com:8080/a").referrer == "(none)";
-assert get("r=https://user:pw@WWW.Foo.com:81/x%3Fy").referrer == "foo.com";
-assert get("r=http://foo.com#x").referrer == "foo.com";
-assert get("r=ftp://foo.com").referrer == "(none)";
-assert get("r=foo.com").referrer == "(none)";
-assert get("r=https:///x").referrer == "(none)";
-assert get("r=").referrer == "(none)";
-assert get("r=https://" # rep("a", 150) # ".com/x").referrer == rep("a", 100);
-assert get("r=https://" # rep("a", 100)).referrer == rep("a", 100);
-assert get("r=https://" # rep("a", 101)).referrer == rep("a", 100);
-assert get("r=https://" # rep("é", 120)).referrer == rep("é", 100);
-assert get("r=https://news.ycombinator.com").referrer == "news.ycombinator.com";
-assert get("r=https://blog.example.org:8080").referrer == "blog.example.org";
-assert get("r=https://example.com").referrer == "(none)";
+  test("the referrer is reduced to its host, cut at 100 characters, and the own site is dropped", func() {
+    assert get("r=https://news.ycombinator.com/item?id=1").referrer == "news.ycombinator.com";
+    assert get("r=https://example.com/a").referrer == "(none)";
+    assert get("r=https://www.example.com").referrer == "(none)";
+    assert get("r=https://example.com:8080/a").referrer == "(none)";
+    assert get("r=https://user:pw@WWW.Foo.com:81/x%3Fy").referrer == "foo.com";
+    assert get("r=http://foo.com#x").referrer == "foo.com";
+    assert get("r=ftp://foo.com").referrer == "(none)";
+    assert get("r=foo.com").referrer == "(none)";
+    assert get("r=https:///x").referrer == "(none)";
+    assert get("r=").referrer == "(none)";
+    assert get("r=https://" # rep("a", 150) # ".com/x").referrer == rep("a", 100);
+    assert get("r=https://" # rep("a", 100)).referrer == rep("a", 100);
+    assert get("r=https://" # rep("a", 101)).referrer == rep("a", 100);
+    assert get("r=https://" # rep("é", 120)).referrer == rep("é", 100);
+    assert get("r=https://news.ycombinator.com").referrer == "news.ycombinator.com";
+    assert get("r=https://blog.example.org:8080").referrer == "blog.example.org";
+    assert get("r=https://example.com").referrer == "(none)";
+  });
 
-// Internal matching uses the entire host, even when two hosts share the stored prefix.
-let referrerPrefix = rep("a", 100);
-let longOrigin = "https://" # referrerPrefix # "b.com";
-let longOriginSite = { id = "s"; origins = [longOrigin] };
-assert (switch (Event.parse(Text.encodeUtf8("r=" # longOrigin # "/x"), longOriginSite)) {
-  case (?event) event.referrer == "(none)";
-  case null false;
+  test("internal matching uses the entire host, even when two hosts share the stored prefix", func() {
+    // Internal matching uses the entire host, even when two hosts share the stored prefix.
+    let referrerPrefix = rep("a", 100);
+    let longOrigin = "https://" # referrerPrefix # "b.com";
+    let longOriginSite = { id = "s"; origins = [longOrigin] };
+    assert (switch (Event.parse(Text.encodeUtf8("r=" # longOrigin # "/x"), longOriginSite)) {
+      case (?event) event.referrer == "(none)";
+      case null false;
+    });
+    assert (switch (Event.parse(Text.encodeUtf8("r=https://" # referrerPrefix # "c.com/x"), longOriginSite)) {
+      case (?event) event.referrer == referrerPrefix;
+      case null false;
+    });
+  });
+
+  test("utm source, language and time zone are lowercased, cut or defaulted", func() {
+    assert get("u=Newsletter").utmSource == "newsletter";
+    assert get("u=" # rep("A", 150)).utmSource == rep("a", 100);
+    assert get("u=").utmSource == "(none)";
+    assert get("l=en-US&z=Europe%2FParis").language == "en-US";
+    assert get("l=en-US&z=Europe%2FParis").timeZone == "Europe/Paris";
+    assert get("l=" # rep("x", 70)).language == rep("x", 64);
+    assert get("z=+").timeZone == "(none)";
+  });
+
+  test("undecodable or oversized bodies are rejected", func() {
+    assert p("n=%zz") == null;
+    assert p("n=x&v=%zz") == null;
+    assert p("v=%zz") == null;
+    assert p("n=%4") == null;
+    assert p("n=%") == null;
+    assert p("n=%FF") == null;
+    assert p("zz=%G0") == null;
+    assert Event.parse(Blob.fromArray([110, 61, 0xFF]), site) == null;
+    assert p(rep("a", 2049)) == null;
+    assert p("n=" # rep("a", 2045)) != null;
+    assert Nat.toText(Text.encodeUtf8("n=" # rep("a", 2045)).size()) == "2047";
+  });
 });
-assert (switch (Event.parse(Text.encodeUtf8("r=https://" # referrerPrefix # "c.com/x"), longOriginSite)) {
-  case (?event) event.referrer == referrerPrefix;
-  case null false;
-});
-
-// utm, language, time zone
-assert get("u=Newsletter").utmSource == "newsletter";
-assert get("u=" # rep("A", 150)).utmSource == rep("a", 100);
-assert get("u=").utmSource == "(none)";
-assert get("l=en-US&z=Europe%2FParis").language == "en-US";
-assert get("l=en-US&z=Europe%2FParis").timeZone == "Europe/Paris";
-assert get("l=" # rep("x", 70)).language == rep("x", 64);
-assert get("z=+").timeZone == "(none)";
-
-// Bad bodies
-assert p("n=%zz") == null;
-assert p("n=x&v=%zz") == null;
-assert p("v=%zz") == null;
-assert p("n=%4") == null;
-assert p("n=%") == null;
-assert p("n=%FF") == null;
-assert p("zz=%G0") == null;
-assert Event.parse(Blob.fromArray([110, 61, 0xFF]), site) == null;
-assert p(rep("a", 2049)) == null;
-assert p("n=" # rep("a", 2045)) != null;
-assert Nat.toText(Text.encodeUtf8("n=" # rep("a", 2045)).size()) == "2047";
