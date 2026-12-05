@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { renderGround } from "./ground.js";
+import { renderGround as renderGroundHtml } from "./ground.js";
+const renderGround = (...args) => String(renderGroundHtml(...args));
+import { escape } from "../ui/html.js";
 import { readStyle, tokenNames, usedVars, hasRawColor } from "../css-helpers.mjs";
 
 const r = (key, visitors) => ({ key, views: visitors * 2, sessions: visitors, visitors });
@@ -442,5 +444,23 @@ test("page keys are escaped in the new panels", () => {
   for (const p of [exitPanel(html), bouncePanel(html)]) {
     assert.doesNotMatch(p, /<img/);
     assert.match(p, /&lt;img src=x&gt;/);
+  }
+});
+
+test("a hostile beacon key never appears unescaped in any list", () => {
+  const bad = "<img src=x onerror=alert(1)>";
+  const cases = {
+    paths: { paths: [r(bad, 3)] },
+    referrers: { referrers: [r(bad, 3)] },
+    utmSources: { utmSources: [r(bad, 3)] },
+    browsers: { browsers: [r(bad, 3)] },
+    oses: { oses: [r(bad, 3)] },
+    devices: { devices: [r(bad, 3)] },
+    event: { events: [{ name: bad, count: 2, visitors: 1 }] },
+  };
+  for (const [name, over] of Object.entries(cases)) {
+    const out = renderGround(stats(over));
+    assert.ok(!out.includes(bad), name);
+    assert.ok(out.includes(escape(bad)), name);
   }
 });

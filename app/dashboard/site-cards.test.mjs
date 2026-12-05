@@ -2,7 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { parseRoute } from "./routes.js";
-import { addSiteHref, renderSitesHeader, renderSiteGrid, renderSitesLoading } from "./site-cards.js";
+import { addSiteHref, renderSitesHeader as renderSitesHeaderHtml, renderSiteGrid as renderSiteGridHtml, renderSitesLoading as renderSitesLoadingHtml } from "./site-cards.js";
+const renderSitesHeader = (...args) => String(renderSitesHeaderHtml(...args));
+const renderSiteGrid = (...args) => String(renderSiteGridHtml(...args));
+const renderSitesLoading = (...args) => String(renderSitesLoadingHtml(...args));
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
 const metric = (v, p = 0) => ({ value: v, previous: p, change: 0 });

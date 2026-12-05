@@ -1,4 +1,4 @@
-import { escape } from "./chart.js";
+import { html } from "../ui/html.js";
 import { isCanisterId } from "./canister-id.js";
 
 export const RETENTION_DAYS = 396;
@@ -9,41 +9,41 @@ export function ownerCommand(canisterId, principal) {
 }
 
 export function renderNotOwner({ principal, canisterId }) {
-  return `<div class="dashboard__state onboarding">
+  return html`<div class="dashboard__state onboarding">
 <p>This Internet Identity is not an owner yet.</p>
-<p>Your principal: <code data-principal>${escape(principal)}</code></p>
+<p>Your principal: <code data-principal>${principal}</code></p>
 <p>An owner or a controller of the canister can add it with this command:</p>
-<pre class="snippet"><code data-command>${escape(ownerCommand(canisterId, principal))}</code></pre>
+<pre class="snippet"><code data-command>${ownerCommand(canisterId, principal)}</code></pre>
 <button type="button" class="button" data-action="retry">Check again</button>
 </div>`;
 }
 
 export function renderNotice({ text, action }) {
   const button = action.href !== undefined
-    ? `<a class="button button--primary" href="${escape(action.href)}">${escape(action.label)}</a>`
-    : `<button type="button" class="button button--primary" data-action="${escape(action.action)}">${escape(action.label)}</button>`;
-  return `<div class="dashboard__state" data-notice>
-<p>${escape(text)}</p>
+    ? html`<a class="button button--primary" href="${action.href}">${action.label}</a>`
+    : html`<button type="button" class="button button--primary" data-action="${action.action}">${action.label}</button>`;
+  return html`<div class="dashboard__state" data-notice>
+<p>${text}</p>
 ${button}
 </div>`;
 }
 
 export function renderCreateSite({ error = "", busy = false, id = "", origins = "" } = {}) {
-  return `<div class="card onboarding">
+  return html`<div class="card onboarding">
 <div class="card__header"><h2 class="card__title">Create your first site</h2></div>
 <div class="card__body">
 <form class="settings__form" data-form="create-site" novalidate>
 <div class="field">
 <label class="field__label" for="create-site-id">Site ID</label>
-<input class="input" id="create-site-id" name="id" type="text" autocomplete="off" spellcheck="false" aria-describedby="create-site-id-hint" value="${escape(id)}">
+<input class="input" id="create-site-id" name="id" type="text" autocomplete="off" spellcheck="false" aria-describedby="create-site-id-hint" value="${id}">
 <span class="field__hint" id="create-site-id-hint">A short name for this site, used in the tracking snippet. Lowercase letters, digits and hyphens, up to 64 characters.</span>
 </div>
 <div class="field">
 <label class="field__label" for="create-site-origins">Origins</label>
-<textarea class="input" id="create-site-origins" name="origins" rows="3" aria-describedby="create-site-origins-hint">${escape(origins)}</textarea>
+<textarea class="input" id="create-site-origins" name="origins" rows="3" aria-describedby="create-site-origins-hint">${origins}</textarea>
 <span class="field__hint" id="create-site-origins-hint">The addresses your site is served from, one per line, like https://example.com. Visits from other addresses are not counted.</span>
 </div>
-<p class="settings__error" data-form-error role="alert">${escape(error)}</p>
+<p class="settings__error" data-form-error role="alert">${error}</p>
 <button type="submit" class="button button--primary"${busy ? " disabled" : ""}>Create site</button>
 </form>
 </div>
@@ -68,9 +68,9 @@ export function installSnippet({ site, canisterId, trackerUrl, location }) {
 }
 
 export function renderWaiting({ site, canisterId, trackerUrl, location }) {
-  return `<div class="dashboard__state onboarding" data-waiting>
-<p>Site <strong>${escape(site)}</strong> has no data yet.</p>
-<pre class="snippet"><code data-snippet>${escape(installSnippet({ site, canisterId, trackerUrl, location }))}</code></pre>
+  return html`<div class="dashboard__state onboarding" data-waiting>
+<p>Site <strong>${site}</strong> has no data yet.</p>
+<pre class="snippet"><code data-snippet>${installSnippet({ site, canisterId, trackerUrl, location })}</code></pre>
 <p>Add this snippet to every page of the app.</p>
 <p role="status">Waiting for the first visit…</p>
 </div>`;
