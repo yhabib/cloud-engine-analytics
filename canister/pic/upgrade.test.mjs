@@ -22,7 +22,7 @@ import { baseVersions, baseWasm } from './base.mjs';
 process.env.TMPDIR = mkdtempSync(join(tmpdir(), 'cea-upgrade-'));
 
 // Reduced IDLs: only the methods every base version has, with the older record types.
-function reducedIdl(withBounces) {
+function reducedIdl(withBounces, withResult = false) {
   return ({ IDL }) => {
     const b = withBounces ? { bounces: IDL.Nat } : {};
     const Count = IDL.Record({ ...b, sessions: IDL.Nat, views: IDL.Nat, visitors: IDL.Nat });
@@ -65,15 +65,17 @@ function reducedIdl(withBounces) {
       status_code: IDL.Nat16,
       upgrade: IDL.Opt(IDL.Bool),
     });
+    // Versions after #319 return `variant { ok; err }` from these two queries.
+    const res = (t) => (withResult ? IDL.Variant({ ok: t, err: IDL.Text }) : t);
     return IDL.Service({
       add_owner: IDL.Func([IDL.Principal], [], []),
       add_site: IDL.Func([IDL.Text, IDL.Vec(IDL.Text)], [], []),
       set_site_public: IDL.Func([IDL.Text, IDL.Bool], [], []),
-      get_owners: IDL.Func([], [IDL.Vec(IDL.Principal)], ['query']),
-      list_sites: IDL.Func([], [IDL.Vec(SiteInfo)], ['query']),
+      get_owners: IDL.Func([], [res(IDL.Vec(IDL.Principal))], ['query']),
+      list_sites: IDL.Func([], [res(IDL.Vec(SiteInfo))], ['query']),
       list_public_sites: IDL.Func([], [IDL.Vec(IDL.Text)], ['query']),
       http_request_update: IDL.Func([HttpUpdateRequest], [HttpResponse], []),
-      stats: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat], [Stats], ['query']),
+      stats: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat], [res(Stats)], ['query']),
     });
   };
 }
@@ -102,6 +104,7 @@ for (const version of versions) {
     const wasm = await baseWasm(version);
     const did = readFileSync(join(import.meta.dirname, 'dist', 'base', version.name, 'canister', 'analytics.did'), 'utf8');
     const hasBounces = /\bbounces\b/.test(did);
+    const hasResult = /\bget_owners\s*:\s*\(\)\s*->\s*\(Result/.test(did);
     const head = await headWasm();
     const { controller, owner } = identities();
     const pic = await startPic();
@@ -109,8 +112,8 @@ for (const version of versions) {
       await pic.setTime(START);
       await pic.tick();
 
-      const { actor: old, canisterId } = await installCanister(pic, wasm, reducedIdl(false));
-      const oldB = pic.createActor({ idlFactory: reducedIdl(true), canisterId });
+      const { actor: old, canisterId } = await installCanister(pic, wasm, reducedIdl(false, hasResult));
+      const oldB = pic.createActor({ idlFactory: reducedIdl(true, hasResult), canisterId });
       const asOwner = (a) => a.setIdentity(owner);
       asOwner(oldB);
       old.setIdentity(controller);
@@ -153,8 +156,8 @@ for (const version of versions) {
         return { stats, ...extra };
       };
       const before = {
-        owners: await old.get_owners(),
-        sites: await old.list_sites(),
+        owners: val(await old.get_owners()),
+        sites: val(await old.list_sites()),
         pub: await old.list_public_sites(),
       };
       const statsBefore = (await read(old)).stats;
