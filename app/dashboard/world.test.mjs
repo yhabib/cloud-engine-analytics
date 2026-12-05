@@ -34,18 +34,52 @@ test("SHAPES values are path data", () => {
 });
 
 test("convert handles fallback codes, merging and skipping", () => {
-  const square = (x, y) => [[[x, y], [x + 10, y], [x + 10, y + 10], [x, y + 10], [x, y]]];
+  const square = (x, y) => [
+    [
+      [x, y],
+      [x + 10, y],
+      [x + 10, y + 10],
+      [x, y + 10],
+      [x, y],
+    ],
+  ];
   const geojson = {
     type: "FeatureCollection",
     features: [
-      { type: "Feature", properties: { ISO_A2: "-99", ISO_A2_EH: "FR" }, geometry: { type: "Polygon", coordinates: square(0, 40) } },
+      {
+        type: "Feature",
+        properties: { ISO_A2: "-99", ISO_A2_EH: "FR" },
+        geometry: { type: "Polygon", coordinates: square(0, 40) },
+      },
       {
         type: "Feature",
         properties: { ISO_A2: "FR", ISO_A2_EH: "FR" },
-        geometry: { type: "MultiPolygon", coordinates: [square(20, 40), [[[30, 40], [30, 40], [35, 40], [35, 45], [30, 40]]]] },
+        geometry: {
+          type: "MultiPolygon",
+          coordinates: [
+            square(20, 40),
+            [
+              [
+                [30, 40],
+                [30, 40],
+                [35, 40],
+                [35, 45],
+                [30, 40],
+              ],
+            ],
+          ],
+        },
       },
-      { type: "Feature", properties: { ISO_A2: "-99", ISO_A2_EH: "-99" }, geometry: { type: "Polygon", coordinates: square(50, 0) } },
-      { type: "Feature", properties: { ISO_A2: "AQ", ISO_A2_EH: "AQ" }, geometry: { type: "Polygon", coordinates: square(0, -80) } },
+      {
+        type: "Feature",
+        properties: { ISO_A2: "-99", ISO_A2_EH: "-99" },
+        geometry: { type: "Polygon", coordinates: square(50, 0) },
+      },
+      {
+        type: "Feature",
+        properties: { ISO_A2: "AQ", ISO_A2_EH: "AQ" },
+        geometry: { type: "Polygon", coordinates: square(0, -80) },
+      },
     ],
   };
   const { viewBox, shapes } = convert(geojson);
