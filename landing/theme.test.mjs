@@ -8,7 +8,7 @@ import { build } from "./build.mjs";
 import { hasRawColor, readStyle, tokenNames, usedVars } from "./css-helpers.mjs";
 import { startTags } from "../app/html-helpers.mjs";
 import { renderTheme } from "@cloud-engine-analytics/shared/shell.mjs";
-import { mountTheme, nextTheme, readTheme, resolveTheme } from "@cloud-engine-analytics/shared/ui/theme.js";
+import { mountTheme, nextTheme, readTheme, resolveTheme } from "@cloud-engine-analytics/shared/ui/theme.ts";
 
 test("readTheme defaults to light", () => {
   for (const v of [undefined, null, "", "Dark", "auto", 3]) assert.equal(readTheme(v), "light");
