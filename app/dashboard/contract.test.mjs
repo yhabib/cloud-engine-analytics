@@ -25,7 +25,10 @@ function didRecords(text) {
 function didResultTypes(text) {
   const out = new Set();
   for (const m of text.matchAll(/type\s+(\w+)\s*=\s*variant\s*\{([^}]*)\}/g)) {
-    const fields = m[2].split(";").map((f) => f.trim()).filter(Boolean);
+    const fields = m[2]
+      .split(";")
+      .map((f) => f.trim())
+      .filter(Boolean);
     const names = fields.map((f) => f.split(":")[0].trim()).sort();
     if (names.join() === "err,ok" && fields.some((f) => /^err\s*:\s*text$/.test(f))) out.add(m[1]);
   }
