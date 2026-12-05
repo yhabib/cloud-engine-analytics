@@ -5,6 +5,7 @@ import { mkdtempSync, readFileSync, rmSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { stylesDir } from "@cloud-engine-analytics/shared/paths.mjs";
 import { build, trackerFile, formatKb } from "./build.mjs";
 import { GITHUB_URL } from "../app/shell.mjs";
 import { readStyle, tokenNames, usedVars, hasRawColor, cssRules } from "./css-helpers.mjs";
@@ -316,8 +317,8 @@ test("build writes styles.css starting with tokens.css and containing base.css",
   try {
     await build(out);
     const css = readFileSync(join(out, "styles.css"), "utf8");
-    assert.ok(css.startsWith(readFileSync(join(here, "../app/styles/tokens.css"), "utf8")));
-    assert.ok(css.includes(readFileSync(join(here, "../app/styles/base.css"), "utf8")));
+    assert.ok(css.startsWith(readFileSync(join(stylesDir, "tokens.css"), "utf8")));
+    assert.ok(css.includes(readFileSync(join(stylesDir, "base.css"), "utf8")));
     assert.ok(css.indexOf("box-sizing") > css.indexOf("--control-height"));
   } finally {
     rmSync(out, { recursive: true, force: true });
@@ -366,7 +367,7 @@ test("built index.html has one header, one footer, the nav and the theme button"
     [GITHUB_URL, "GitHub"],
   ]);
   const headerLinks = links(header.content);
-  assert.ok(headerLinks.some(([href, label]) => href?.endsWith("/sites/landing") && label === "See the live demo"));
+  assert.ok(headerLinks.some(([href, label]) => href?.endsWith("/site/?id=landing") && label === "See the live demo"));
   assert.ok(!visibleText(built).includes("Open the dashboard"));
   assert.ok(!tags.some(({ attrs }) => attrs.id === "auth-button"));
   assert.ok(!tags.some(({ attrs }) => attrs["aria-current"] !== undefined));
@@ -423,7 +424,7 @@ test("built links go to the app and carry no canister", async () => {
       .filter((t) => t.name === "a")
       .map((t) => t.attrs.href);
     const hrefCount = (h) => hrefs.filter((x) => x === h).length;
-    assert.equal(hrefCount("https://ccccc-cc.icp.net/sites/landing"), 2);
+    assert.equal(hrefCount("https://ccccc-cc.icp.net/site/?id=landing"), 2);
     assert.ok(!built.includes("?canister="));
     assert.ok(hrefs.includes("/index.html"));
     assert.equal(hrefCount("/docs/index.html"), 3);

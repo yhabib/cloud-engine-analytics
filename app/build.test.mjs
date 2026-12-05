@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { stylesDir } from "@cloud-engine-analytics/shared/paths.mjs";
 import { build, renderHtml } from "./build.mjs";
 import { GITHUB_URL } from "./shell.mjs";
 
@@ -25,6 +27,8 @@ test("build writes every output file", () =>
     for (const f of [
       "index.html",
       "settings/index.html",
+      "404.html",
+      "_redirects",
       "dashboard.js",
       "settings.js",
       "styles.css",
@@ -65,10 +69,13 @@ test("styles.css starts with tokens, then base, then the rest sorted", () =>
 test("styles.css is minified and keeps the font urls", () =>
   built({}, (dir) => {
     const css = readFileSync(join(dir, "styles.css"), "utf8");
-    const dirSrc = new URL("./styles/", import.meta.url);
-    const source = readdirSync(dirSrc)
-      .filter((f) => f.endsWith(".css"))
-      .map((f) => readFileSync(new URL(f, dirSrc), "utf8"))
+    const source = [stylesDir, fileURLToPath(new URL("./styles/", import.meta.url))]
+      .flatMap((dir) =>
+        readdirSync(dir)
+          .filter((f) => f.endsWith(".css"))
+          .map((f) => join(dir, f)),
+      )
+      .map((f) => readFileSync(f, "utf8"))
       .join("\n");
     assert.ok(!css.includes("/*"));
     assert.ok(css.length < source.length);

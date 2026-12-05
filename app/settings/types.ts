@@ -1,4 +1,8 @@
-export interface Site { id: string; origins: string[]; isPublic: boolean }
+export interface Site {
+  id: string;
+  origins: string[];
+  isPublic: boolean;
+}
 export interface SettingsClient {
   listSites(): Promise<Site[]>;
   addSite(id: string, origins: string[]): Promise<void>;
@@ -25,8 +29,14 @@ export interface SectionContext {
   notify(text: string): void;
   restart(): Promise<void>;
 }
-export interface Section { root: HTMLElement; mount(root: HTMLElement, ctx: SectionContext): void }
-export interface NotOwner { principal: string | null; canisterId: string }
+export interface Section {
+  root: HTMLElement;
+  mount(root: HTMLElement, ctx: SectionContext): void;
+}
+export interface NotOwner {
+  principal: string | null;
+  canisterId: string;
+}
 export interface ControllerState {
   gate: string;
   retry: boolean;

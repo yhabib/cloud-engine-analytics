@@ -556,3 +556,13 @@ test("chartLabel uses kind when given", () => {
   assert.match(chartLabel("Visitors", "custom"), /each day\./);
   assert.match(chartLabel("Visitors", "30d", "month"), /each month\./);
 });
+
+test("axisLabels for the note range label every 7th bar and have no end label", () => {
+  const series = mk(Array(15).fill(1), (i) => Math.floor(Date.UTC(2026, 2, 4) / D) - 7 + i);
+  const labels = axisLabels(series, "note");
+  assert.deepEqual(
+    labels.map((l) => l.text),
+    ["Feb 25", "", "", "", "", "", "", "Mar 4", "", "", "", "", "", "", "Mar 11"],
+  );
+  assert.ok(labels.every((l) => !l.end));
+});

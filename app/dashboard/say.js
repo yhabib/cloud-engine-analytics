@@ -4,7 +4,7 @@
 
 import { html, raw } from "../ui/html.js";
 import { formatMetric, unitOf } from "./metrics.js";
-import { RANGES, DEFAULT_RANGE } from "./range.js";
+import { RANGES, DEFAULT_RANGE, NOTE_RANGE } from "./range.js";
 import { hourLabel, hourDay, zoneName } from "./zone.js";
 
 /** @typedef {import("./range.js").Bucket} Bucket */
@@ -17,9 +17,15 @@ const dayFormat = new Intl.DateTimeFormat("en-US", {
   month: "short",
   day: "numeric",
 });
-const isoFormat = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" });
+const isoFormat = new Intl.DateTimeFormat("en-US", {
+  timeZone: "UTC",
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+});
 /** @param {number} day */
 const fmtIso = (day) => isoFormat.format(new Date(day * DAY_MS));
+const shortDay = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric" });
 const monthFormat = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "long" });
 
 const CHEVRON = raw(
@@ -52,14 +58,16 @@ function articleFor(value, metric) {
  */
 export function pageTitle({ site, rangeId } = {}) {
   if (!site) return "Dashboard";
-  const range = /** @type {(typeof RANGES)[number]} */ (RANGES.find((r) => r.id === rangeId) ?? RANGES.find((r) => r.id === DEFAULT_RANGE));
+  const range = /** @type {(typeof RANGES)[number]} */ (
+    RANGES.find((r) => r.id === rangeId) ?? RANGES.find((r) => r.id === DEFAULT_RANGE)
+  );
   return `${site} \u00b7 ${range.label}`;
 }
 
 /**
- * @param {{ site?: string | null, metric?: string, value?: number | null, rangeId?: string, bucket?: Bucket | null, kind?: string | null, from?: number | null, to?: number | null, zone?: string, timeZone?: string }} [options]
+ * @param {{ site?: string | null, metric?: string, value?: number | null, rangeId?: string, bucket?: Bucket | null, kind?: string | null, from?: number | null, to?: number | null, days?: { from: number, to: number }, zone?: string, timeZone?: string }} [options]
  */
-export function sayHtml({ site, metric, value, rangeId, bucket, kind, from, to, zone, timeZone } = {}) {
+export function sayHtml({ site, metric, value, rangeId, bucket, kind, from, to, days, zone, timeZone } = {}) {
   const siteChip = chip("site", html`${site}`);
   const noRate = metric === "bounce-rate" && (value === null || value === undefined);
   const metricChip = chip(
@@ -84,9 +92,17 @@ export function sayHtml({ site, metric, value, rangeId, bucket, kind, from, to, 
   }
   if (rangeId === "custom") {
     const phrase =
-      from === to ? `on ${fmtIso(/** @type {number} */ (from))}` : `from ${fmtIso(/** @type {number} */ (from))} to ${fmtIso(/** @type {number} */ (to))}`;
+      from === to
+        ? `on ${fmtIso(/** @type {number} */ (from))}`
+        : `from ${fmtIso(/** @type {number} */ (from))} to ${fmtIso(/** @type {number} */ (to))}`;
     return html`${siteChip} had ${articleFor(value, metric)}${metricChip}${BREAK}${chip("range", html`${phrase}`)}.`;
   }
-  const range = /** @type {(typeof RANGES)[number]} */ (RANGES.find((r) => r.id === rangeId) ?? RANGES.find((r) => r.id === DEFAULT_RANGE));
+  if (rangeId === NOTE_RANGE && days) {
+    const phrase = `${shortDay.format(new Date(days.from * DAY_MS))} to ${shortDay.format(new Date(days.to * DAY_MS))}`;
+    return html`${siteChip} had ${articleFor(value, metric)}${metricChip}${BREAK}from ${chip("range", html`${phrase}`)}.`;
+  }
+  const range = /** @type {(typeof RANGES)[number]} */ (
+    RANGES.find((r) => r.id === rangeId) ?? RANGES.find((r) => r.id === DEFAULT_RANGE)
+  );
   return html`${siteChip} had ${articleFor(value, metric)}${metricChip}${BREAK}${IN_THE.has(range.id) ? "in the " : ""}${chip("range", html`${range.phrase}`)}.`;
 }

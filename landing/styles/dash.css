@@ -1,0 +1,239 @@
+/* The page shell the landing shares with the dashboard: .dash body, header, wrap, pill, footer. */
+.dash {
+  margin: 0;
+  background: var(--dash-paper);
+  color: var(--dash-ink);
+  font-family: var(--font-dash);
+  font-size: 15px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+.dash ::selection {
+  background: var(--dash-accent);
+  color: var(--dash-on-accent);
+}
+
+.dash :focus-visible {
+  outline: 2px solid var(--dash-accent);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+.dash a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.dash .dash-wrap {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 32px;
+}
+
+/* The upper part: the header, the sentence and the chart. Its bottom edge is the horizon. */
+.dash .dash-sky {
+  background: linear-gradient(180deg, var(--dash-sky-0) 0%, var(--dash-sky-1) 100%);
+  border-bottom: 1px solid var(--dash-horizon);
+}
+
+.dash .dash-top {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 30px;
+  height: 68px;
+}
+
+.dash .dash-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.dash .dash-brand img {
+  display: block;
+}
+
+.dash .dash-nav {
+  display: flex;
+  gap: 22px;
+  font-weight: 500;
+  color: var(--dash-ink-2);
+}
+
+.dash .dash-nav a {
+  padding: 4px 0;
+}
+
+.dash .dash-nav a:hover,
+.dash .dash-nav a[aria-current] {
+  color: var(--dash-ink);
+}
+
+.dash .dash-nav-toggle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.dash .dash-spacer {
+  flex: 1;
+}
+
+.dash .dash-top .keys-btn {
+  margin-right: -18px;
+}
+
+.dash .dash-top .keys-btn[data-theme-toggle] {
+  margin-right: -10px;
+}
+
+.dash .dash-pill {
+  height: 36px;
+  padding: 0 17px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--dash-pill);
+  color: var(--dash-pill-ink);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  transition: transform 150ms var(--ease-out);
+}
+
+.dash .dash-pill:active {
+  transform: scale(0.97);
+}
+
+.dash .dash-pill:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.dash .shell-footer {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1120px;
+  margin: 64px auto 0;
+  padding: 22px 32px 48px;
+  border-top: 1px solid var(--dash-rule);
+  color: var(--dash-ink-2);
+  font-size: 13px;
+}
+
+.dash .shell-footer__inner {
+  display: flex;
+  gap: 16px;
+  padding: 0;
+}
+
+.dash .shell-footer__note {
+  color: var(--dash-ink-2);
+}
+
+.dash .shell-footer__link {
+  color: var(--dash-ink-2);
+}
+
+.dash .shell-footer__link:hover {
+  color: var(--dash-ink);
+}
+
+@media (max-width: 900px) {
+  .dash .dash-wrap {
+    padding: 0 20px;
+  }
+
+  .dash .dash-top {
+    gap: 12px;
+  }
+
+  .dash .dash-nav-toggle {
+    display: inline-flex;
+  }
+
+  .dash .dash-nav {
+    display: none;
+  }
+
+  .dash .dash-nav-toggle[aria-expanded="true"] + .dash-nav {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    min-width: 200px;
+    padding: 6px;
+    border-radius: 10px;
+    background: var(--dash-menu);
+    box-shadow: var(--dash-menu-shadow);
+  }
+
+  .dash .dash-nav a {
+    display: flex;
+    align-items: center;
+    min-height: 40px;
+    padding: 0 12px;
+    border-radius: 6px;
+  }
+
+  .dash .shell-footer {
+    padding-inline: 20px;
+  }
+}
+
+/* The theme button in the header */
+.dash .keys-btn {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--dash-chip);
+  color: var(--dash-ink-2);
+  font-family: var(--font-dash);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s var(--ease-out);
+}
+
+.dash .keys-btn:hover,
+.dash .keys-btn[aria-expanded="true"] {
+  background: var(--dash-chip-hover);
+  color: var(--dash-ink);
+}
+
+@media (max-width: 900px) {
+  .dash .dash-top:not(:has(.dash-nav-toggle)) {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 68px;
+    padding-block: var(--space-2);
+  }
+
+  .dash .dash-top:not(:has(.dash-nav-toggle)) .dash-nav {
+    display: flex;
+    gap: var(--space-4);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dash .keys-btn {
+    transition: none;
+  }
+}

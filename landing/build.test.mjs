@@ -160,9 +160,9 @@ test("build computes the tracker size from the built file and leaves no placehol
 test("renderHtml fills placeholders in the header", () => {
   const id = "aaaaa-bbbbb-ccccc-ddddd-cai";
   const out = renderHtml("<!-- shell:header docs -->", { APP_CANISTER_ID: id });
-  assert.ok(out.includes(`href="https://${id}.icp.net/sites/landing"`));
+  assert.ok(out.includes(`href="https://${id}.icp.net/site/?id=landing"`));
   assert.ok(!out.includes("%"));
-  assert.ok(renderHtml("<!-- shell:header docs -->", {}).includes('href="/sites/landing"'));
+  assert.ok(renderHtml("<!-- shell:header docs -->", {}).includes('href="/site/?id=landing"'));
 });
 
 test("%APP_URL% comes from APP_CANISTER_ID, empty when unset or invalid", () => {

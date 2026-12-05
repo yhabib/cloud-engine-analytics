@@ -3,6 +3,7 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, write
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
+import { fontsDir, stylesDir as sharedStylesDir } from "@cloud-engine-analytics/shared/paths.mjs";
 import { applyShell, GITHUB_URL } from "../app/shell.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -33,7 +34,7 @@ export function renderHtml(html, env = process.env, { trackerKb = "" } = {}) {
   const analytics = canisterUrl(env.ANALYTICS_CANISTER_ID);
   const analyticsId = canisterId(env.ANALYTICS_CANISTER_ID);
   const landing = canisterUrl(env.LANDING_CANISTER_ID);
-  const links = { home: "/index.html", docs: "/docs/index.html", dashboard: "%APP_URL%/sites/landing" };
+  const links = { home: "/index.html", docs: "/docs/index.html", dashboard: "%APP_URL%/site/?id=landing" };
   return applyShell(html, links)
     .replaceAll("%APP_URL%", () => canisterUrl(env.APP_CANISTER_ID))
     .replaceAll("%ANALYTICS_ID%", () => analyticsId)
@@ -45,7 +46,9 @@ export function renderHtml(html, env = process.env, { trackerKb = "" } = {}) {
 
 export async function build(outDir = defaultOutDir, env = process.env) {
   if (!existsSync(trackerFile)) {
-    throw new Error("tracker/dist/tracker.js not found: run `npm ci && npm run build` in tracker/ first.");
+    throw new Error(
+      "tracker/dist/tracker.js not found: run `npm ci && npm run build -w tracker` in the repo root first.",
+    );
   }
   const kb = trackerKb();
   rmSync(outDir, { recursive: true, force: true });
@@ -74,7 +77,6 @@ export async function build(outDir = defaultOutDir, env = process.env) {
     target: "es2020",
     platform: "browser",
     logLevel: "silent",
-    nodePaths: [join(here, "node_modules")],
   });
 
   await bundle({
@@ -86,10 +88,9 @@ export async function build(outDir = defaultOutDir, env = process.env) {
     target: "es2020",
     platform: "browser",
     logLevel: "silent",
-    nodePaths: [join(here, "node_modules")],
   });
 
-  const styleDirs = [join(here, "../app/styles"), join(here, "styles")];
+  const styleDirs = [sharedStylesDir, join(here, "styles")];
   const sheets = new Map();
   for (const dir of styleDirs) {
     for (const f of readdirSync(dir).filter((f) => f.endsWith(".css"))) sheets.set(f, join(dir, f));
@@ -98,7 +99,6 @@ export async function build(outDir = defaultOutDir, env = process.env) {
   const css = ["tokens.css", "base.css", ...rest].map((f) => readFileSync(sheets.get(f), "utf8"));
   writeFileSync(join(outDir, "styles.css"), css.join("\n"));
 
-  const fontsDir = join(here, "../app/fonts");
   mkdirSync(join(outDir, "fonts"), { recursive: true });
   for (const f of readdirSync(fontsDir).filter((f) => f.endsWith(".woff2"))) {
     cpSync(join(fontsDir, f), join(outDir, "fonts", f));

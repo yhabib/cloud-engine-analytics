@@ -26,9 +26,10 @@ export function renderNotOwner({ principal, canisterId }) {
 
 /** @param {{ text: string, action: { label: string, href?: string, action?: string } }} options */
 export function renderNotice({ text, action }) {
-  const button = action.href !== undefined
-    ? html`<a class="button button--primary" href="${action.href}">${action.label}</a>`
-    : html`<button type="button" class="button button--primary" data-action="${action.action}">${action.label}</button>`;
+  const button =
+    action.href !== undefined
+      ? html`<a class="button button--primary" href="${action.href}">${action.label}</a>`
+      : html`<button type="button" class="button button--primary" data-action="${action.action}">${action.label}</button>`;
   return html`<div class="dashboard__state" data-notice>
 <p>${text}</p>
 ${button}
@@ -93,9 +94,5 @@ export function renderWaiting({ site, canisterId, trackerUrl, location }) {
 /** @param {{ total?: { views?: number }, days?: readonly unknown[], events?: readonly unknown[] } | null | undefined} stats */
 export function hasData(stats) {
   if (!stats) return false;
-  return (
-    (stats.total?.views ?? 0) > 0 ||
-    (stats.days?.length ?? 0) > 0 ||
-    (stats.events?.length ?? 0) > 0
-  );
+  return (stats.total?.views ?? 0) > 0 || (stats.days?.length ?? 0) > 0 || (stats.events?.length ?? 0) > 0;
 }

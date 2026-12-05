@@ -1,13 +1,18 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { cssRules, hasRawColor, readStyle as readAppStyle, usedVars } from "../app/css-helpers.mjs";
+import {
+  cssRules,
+  hasRawColor,
+  readStyle as readSharedStyle,
+  usedVars,
+} from "@cloud-engine-analytics/shared/css-helpers.mjs";
 
 const stylesDir = join(dirname(fileURLToPath(import.meta.url)), "styles");
 
 export function readStyle(name) {
   const own = join(stylesDir, `${name}.css`);
-  return existsSync(own) ? readFileSync(own, "utf8") : readAppStyle(name);
+  return existsSync(own) ? readFileSync(own, "utf8") : readSharedStyle(name);
 }
 
 export function tokenNames() {

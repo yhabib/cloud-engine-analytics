@@ -52,6 +52,7 @@ export function renderMap(places) {
   const paths = Object.keys(SHAPES).map((code) => {
     const row = rows.get(code);
     const visitors = row && row.visitors > 0 ? row.visitors : 0;
+    // biome-ignore format: preserve JSDoc @type cast parentheses for tsc
     const name = visitors > 0 ? (/** @type {Place} */ (row).name ?? code) : regionName(code);
     const text = readoutText(name, visitors);
     if (visitors > 0) {
