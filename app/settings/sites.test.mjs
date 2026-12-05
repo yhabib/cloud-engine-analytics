@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Html } from "../ui/html.js";
 import { readFileSync } from "node:fs";
-import { opensAddSite, renderSection, renderTable, validateCreate, createSite, removeSite, setPublic, saveOrigins, deleteData, canConfirm, renderEditDialog, renderDeleteDataDialog, renderDialogContent } from "./sites.js";
+import { opensAddSite, renderSection, renderTable, shareLink, validateCreate, createSite, removeSite, setPublic, saveOrigins, deleteData, canConfirm, renderEditDialog, renderDeleteDataDialog, renderDialogContent } from "./sites.js";
 
 function mockCtx(sites = [], failOn = null) {
   const calls = [];
@@ -194,4 +194,63 @@ test("site renderers return Html and escape site ids and origins", () => {
   assert.ok(String(table).includes(`data-site="${escaped}"`));
   assert.ok(String(table).includes(`<td>https://example.com<br>${escaped}</td>`));
   assert.ok(String(edit).includes(`https://example.com\n${escaped}</textarea>`));
+});
+
+const shareLinks = JSON.parse(readFileSync(new URL("./fixtures/share-links.json", import.meta.url), "utf8"));
+
+test("shareLink matches every share-links fixture row", () => {
+  for (const row of shareLinks) {
+    assert.equal(shareLink(row.site, { origin: row.origin, canister: row.canister ?? undefined }), row.url);
+  }
+  assert.equal(shareLink("landing", { origin: "https://abc.icp0.io", canister: "" }), "https://abc.icp0.io/sites/landing");
+});
+
+test("public hint appears once when there are sites and not when empty", () => {
+  const empty = String(renderTable([]));
+  assert.doesNotMatch(empty, /public-hint/);
+  assert.doesNotMatch(empty, /Anyone with the link can read the stats\./);
+
+  const html = String(renderTable([
+    { id: "one", origins: ["https://one.example"], isPublic: true },
+    { id: "two", origins: ["https://two.example"], isPublic: false },
+  ], { origin: "https://abc.icp0.io" }));
+  assert.equal(html.match(/<p class="field__hint" id="public-hint">Anyone with the link can read the stats\.<\/p>/g).length, 1);
+  assert.ok(html.indexOf('id="public-hint"') < html.indexOf('<div class="table-wrap">'));
+  assert.equal(html.match(/aria-describedby="public-hint"/g).length, 2);
+});
+
+test("public site row renders share link and copy button, private row does not", () => {
+  const sites = [
+    { id: "pub-site", origins: ["https://pub.example"], isPublic: true },
+    { id: "priv-site", origins: ["https://priv.example"], isPublic: false },
+  ];
+
+  const withoutCanister = String(renderTable(sites, { origin: "https://abc.icp0.io" }));
+  assert.match(
+    withoutCanister,
+    /<code class="sites__link" id="share-link-pub-site">https:\/\/abc\.icp0\.io\/sites\/pub-site<\/code><button type="button" class="button button--ghost button--sm" data-copy="share-link-pub-site" aria-describedby="share-link-pub-site">Copy<\/button>/,
+  );
+  assert.doesNotMatch(withoutCanister, /share-link-priv-site/);
+  assert.equal(withoutCanister.match(/data-copy=/g).length, 1);
+
+  const withCanister = String(renderTable(sites, {
+    origin: "http://localhost:8000",
+    canister: "rrkah-fqaaa-aaaaa-aaaaq-cai",
+  }));
+  assert.match(
+    withCanister,
+    /<code class="sites__link" id="share-link-pub-site">http:\/\/localhost:8000\/sites\/pub-site\?canister=rrkah-fqaaa-aaaaa-aaaaq-cai<\/code><button type="button" class="button button--ghost button--sm" data-copy="share-link-pub-site" aria-describedby="share-link-pub-site">Copy<\/button>/,
+  );
+});
+
+test("public site id needing escaping is escaped in id, data-copy and link", () => {
+  const html = String(renderTable([
+    { id: 'a<"b', origins: ["https://x.com"], isPublic: true },
+  ], { origin: "https://abc.icp0.io" }));
+  const escaped = "a&lt;&quot;b";
+  assert.ok(html.includes(`id="share-link-${escaped}"`));
+  assert.ok(html.includes(`data-copy="share-link-${escaped}"`));
+  assert.ok(html.includes(`aria-describedby="share-link-${escaped}"`));
+  assert.ok(html.includes(`>https://abc.icp0.io/sites/${escaped}</code>`));
+  assert.doesNotMatch(html, /a<"b/);
 });
