@@ -74,6 +74,77 @@
   background: var(--dash-accent);
 }
 
+.dash .plot-notes {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 4px;
+  padding-left: 44px;
+  pointer-events: none;
+}
+
+.dash .plot-note {
+  grid-row: 1;
+  justify-self: center;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0;
+  padding: 0;
+  border: 2px solid var(--dash-ink);
+  border-radius: 50%;
+  background: var(--dash-accent);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.dash .plot-note:focus-visible,
+.dash .plot-note:hover {
+  outline: 2px solid var(--dash-ink);
+  outline-offset: 2px;
+}
+
+.dash .plot-note-pop {
+  grid-row: 1;
+  align-self: start;
+  justify-self: start;
+  margin-top: 14px;
+  z-index: 2;
+  width: max-content;
+  max-width: min(260px, 70vw);
+  padding: 8px 10px;
+  border: 1px solid var(--dash-rule);
+  border-radius: 6px;
+  background: var(--dash-sky-1);
+  color: var(--dash-ink);
+  font-family: var(--font-dash);
+  font-size: 13px;
+  pointer-events: auto;
+}
+
+.dash .plot-note-pop--left {
+  justify-self: end;
+}
+
+.dash .plot-note-pop p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.dash .plot-note-date {
+  color: var(--dash-ink-2);
+  font-size: 12px;
+}
+
+.dash .plot-note-link {
+  display: inline-block;
+  margin-top: 6px;
+  color: var(--dash-ink);
+  text-decoration: underline;
+}
+
 .dash .plot-axis {
   display: grid;
   grid-auto-flow: column;
@@ -103,6 +174,11 @@
   }
 
   .dash .plot-bars {
+    gap: 2px;
+    padding-left: 0;
+  }
+
+  .dash .plot-notes {
     gap: 2px;
     padding-left: 0;
   }
