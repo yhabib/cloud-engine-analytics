@@ -130,16 +130,21 @@ test("install section: commands, snippet and Copy buttons", () => {
     `git checkout "$(git tag --list 'v*' --sort=-v:refname | head -n 1)"`,
     "icp identity link web <name> --app <engine-console-host>",
     "icp identity default <name>",
-    "icp deploy -e ic --subnet <subnet-id>",
+    "bash scripts/install.sh <subnet-id>",
   ])
     assert.ok(cmds.includes(line), line);
+  assert.ok(!cmds.some((l) => l.includes("--subnet")));
+  assert.equal(
+    visibleText(codeText(html, "install-tools")),
+    "npm install --global @icp-sdk/icp-cli @icp-sdk/ic-wasm ic-mops",
+  );
   const owner = visibleText(codeText(html, "install-owner").replace(/<\/?em>/g, ""));
   assert.equal(owner, `icp canister call -e ic analytics add_owner '(principal "<your-principal>")'`);
   const snippet = visibleText(codeText(html, "install-snippet").replace(/<\/?em>/g, ""));
   assert.ok(snippet.includes('src="https://<your-dashboard-id>.icp.net/tracker.js"'));
   assert.ok(snippet.includes('data-canister-url="https://<your-backend-id>.icp.net"'));
   assert.ok(snippet.includes('data-site-id="<your-site-id>"'));
-  for (const id of ["install-commands", "install-owner", "install-snippet"]) {
+  for (const id of ["install-commands", "install-tools", "install-owner", "install-snippet"]) {
     assert.ok(
       tags.some((t) => t.name === "code" && t.attrs.id === id),
       id,
@@ -168,6 +173,8 @@ test("install section: heading, intro, prerequisites, four steps and guidance", 
     "git",
     "Node.js",
     "the icp CLI",
+    "mops",
+    "ic-wasm",
     "the subnet ID",
     "Install the app on your engine",
     "Make yourself an owner",
@@ -179,6 +186,15 @@ test("install section: heading, intro, prerequisites, four steps and guidance", 
     '"Check again"',
   ])
     assert.ok(text.includes(s), s);
+});
+
+test("install steps match the docs page", () => {
+  const docs = readFileSync(join(here, "docs", "index.html"), "utf8");
+  const plain = (h: string, id: string) => visibleText(codeText(h, id).replace(/<\/?em>/g, ""));
+  assert.equal(plain(docs, "docs-tools"), plain(html, "install-tools"));
+  const last = (h: string, id: string) => codeLines(h, id).at(-1);
+  assert.equal(last(docs, "docs-install"), "bash scripts/install.sh <subnet-id>");
+  assert.equal(last(html, "install-commands"), "bash scripts/install.sh <subnet-id>");
 });
 
 test("the snippet never names the landing canister or %LANDING_URL%", async () => {
