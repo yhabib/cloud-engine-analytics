@@ -1,10 +1,10 @@
 // @ts-nocheck
 import { carryCanister } from "../ui/shell.js";
-import { createClient, createAuth } from "../dashboard/api.js";
+import { createClient, createAuth } from "../lib/api.js";
 import { setHtml } from "../ui/html.js";
 import { gateMarkup as gateHtml } from "./gate.ts";
 import { createController } from "./controller.ts";
-import { resolveCanisterId, readCanisterEnv } from "../dashboard/canister-id.js";
+import { resolveCanisterId, readCanisterEnv } from "../lib/canister-id.js";
 import { mount as mountSites } from "./sites.ts";
 import { mount as mountViewers } from "./viewers.ts";
 import { mount as mountOwners } from "./owners.ts";

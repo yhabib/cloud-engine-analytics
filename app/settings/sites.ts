@@ -4,7 +4,7 @@ import { copyFrom } from "../ui/copy.js";
 import { html, setHtml } from "../ui/html.js";
 import { menuHtml } from "../ui/menu.js";
 import type { SectionContext, Site } from "./types.ts";
-import { isValidSiteId, parseOrigins, parsePathPatterns } from "./validate.ts";
+import { parseOrigins, parsePathPatterns, validateCreate } from "../lib/validate.ts";
 
 type Result = { error: string } | { id: string };
 type PathSite = Site & { pathPatterns?: string[] };
@@ -160,21 +160,6 @@ export function renderSection() {
 </div>
 </div>
 <dialog class="dialog" data-dialog></dialog>`;
-}
-
-// Returns { error } or { id, origins }.
-export function validateCreate(
-  idText: unknown,
-  originsText: unknown,
-  sites: Site[] | null | undefined,
-): { error: string } | { id: string; origins: string[] } {
-  const id = String(idText ?? "").trim();
-  if (!isValidSiteId(id)) return { error: "A site ID is 1-64 characters of a-z, 0-9 and -." };
-  if ((sites || []).some((s) => s.id === id)) return { error: "A site with this ID already exists." };
-  const { origins, invalid } = parseOrigins(originsText);
-  if (invalid.length > 0) return { error: `Invalid origins: ${invalid.join(", ")}` };
-  if (origins.length === 0) return { error: "A site needs at least one origin." };
-  return { id, origins };
 }
 
 // Resolves to { error } or { id }; never rejects.

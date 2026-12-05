@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { resolveCanisterId, readCanisterEnv, isCanisterId } from "./canister-id.js";
-import { CANISTER_ID_PATTERN } from "./canister-id-pattern.js";
+import { CANISTER_ID_PATTERN } from "../dashboard/canister-id-pattern.js";
 
 const Q = "rrkah-fqaaa-aaaaa-aaaaq-cai";
 const B = "ryjl3-tyaaa-aaaaa-aaaba-cai";
