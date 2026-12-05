@@ -1,4 +1,5 @@
 // Keyboard shortcuts of the dashboard and the help panel that lists them.
+import { html, raw, setHtml } from "../ui/html.js";
 
 const KEYS = {
   s: "site",
@@ -29,11 +30,15 @@ function isTextTarget(target) {
   return attr !== null && attr !== undefined && attr !== "false";
 }
 
-export function shortcutOf(event) {
+const STORE_KEY = "dash-shortcuts";
+let singleKeys = true;
+
+export function shortcutOf(event, { singleKeys: option } = {}) {
   if (!event || event.defaultPrevented) return null;
   if (event.metaKey || event.ctrlKey || event.altKey) return null;
   if (isTextTarget(event.target)) return null;
   const key = String(event.key ?? "").toLowerCase();
+  if (!(option ?? singleKeys) && [...String(event.key ?? "")].length === 1) return null;
   return Object.hasOwn(KEYS, key) ? KEYS[key] : null;
 }
 
@@ -50,18 +55,35 @@ const ROWS = [
   ["Show this list", ["?"]],
 ];
 
-function helpHtml() {
+function helpHtml(on) {
   const rows = ROWS.map(
     ([label, keys]) =>
-      `<dt>${label}</dt><dd>${keys.map((k) => `<kbd class="keys-key">${k}</kbd>`).join("")}</dd>`,
-  ).join("");
-  return `<h3 class="keys-title">Keyboard shortcuts</h3><dl class="keys-list">${rows}</dl>`;
+      html`<dt>${label}</dt><dd>${keys.map((k) => html`<kbd class="keys-key">${k}</kbd>`)}</dd>`,
+  );
+  return html`<h3 class="keys-title">Keyboard shortcuts</h3><dl class="keys-list">${rows}</dl><label class="keys-switch"><input type="checkbox" role="switch" class="switch" data-keys-switch${on ? raw(" checked") : ""}> Single-key shortcuts</label>`;
 }
 
-export function mountHelp(button, panel) {
-  panel.innerHTML = helpHtml();
+export function mountHelp(button, panel, { storage } = {}) {
+  const store = storage === undefined ? globalThis.localStorage : storage;
+  try {
+    singleKeys = store?.getItem(STORE_KEY) !== "off";
+  } catch {
+    singleKeys = true;
+  }
+  setHtml(panel, helpHtml(singleKeys));
   panel.classList?.add("keys-panel");
   button.classList?.add("keys-btn");
+  button.classList?.add("keys-btn--help");
+  panel.addEventListener("change", (e) => {
+    if (typeof e.target?.checked !== "boolean") return;
+    singleKeys = e.target.checked;
+    try {
+      if (singleKeys) store?.removeItem(STORE_KEY);
+      else store?.setItem(STORE_KEY, "off");
+    } catch {
+      // storage unavailable: the choice lasts for this page only
+    }
+  });
   panel.hidden = true;
   button.setAttribute("aria-expanded", "false");
 

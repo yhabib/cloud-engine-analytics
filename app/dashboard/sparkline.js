@@ -1,3 +1,5 @@
+import { html } from "../ui/html.js";
+
 const WIDTH = 240;
 const HEIGHT = 48;
 const INSET = 2;
@@ -26,10 +28,5 @@ export function renderSparkline(values) {
   const line = points.map(([px, py], i) => `${i === 0 ? "M" : "L"}${px} ${py}`).join(" ");
   const last = points[points.length - 1][0];
   const area = `${line} L${last} ${HEIGHT} L${points[0][0]} ${HEIGHT} Z`;
-  return (
-    `<svg class="sparkline" viewBox="0 0 ${WIDTH} ${HEIGHT}" preserveAspectRatio="none" aria-hidden="true" focusable="false">` +
-    `<path class="sparkline__area" d="${area}"/>` +
-    `<path class="sparkline__line" d="${line}"/>` +
-    `</svg>`
-  );
+  return html`<svg class="sparkline" viewBox="0 0 ${WIDTH} ${HEIGHT}" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path class="sparkline__area" d="${area}"/><path class="sparkline__line" d="${line}"/></svg>`;
 }

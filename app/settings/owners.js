@@ -1,4 +1,4 @@
-import { escape } from "../dashboard/chart.js";
+import { html, setHtml } from "../ui/html.js";
 
 export function createState() {
   return { owners: null, loading: true, error: "", busy: false, confirming: null, formError: "", input: "" };
@@ -8,30 +8,28 @@ const msg = (e) => (e && e.message) || String(e);
 
 export function ownersListHtml(owners, principal, state = {}) {
   const only = owners.length <= 1;
-  const rows = owners
-    .map((p) => {
-      const you = p === principal;
-      const confirming = state.confirming === p;
-      const label = confirming ? (you ? "Remove yourself" : "Confirm remove") : "Remove";
-      const action = confirming ? "confirm" : "remove";
-      const disabled = only || state.busy ? " disabled" : "";
-      return `<tr><td><code>${escape(p)}</code>${you ? " (you)" : ""}</td><td><button type="button" class="button button--danger button--sm" data-action="${action}" data-principal="${escape(p)}"${disabled}>${label}</button></td></tr>`;
-    })
-    .join("");
-  return `<div class="table-wrap"><table class="table"><tbody>${rows}</tbody></table></div>`;
+  const rows = owners.map((p) => {
+    const you = p === principal;
+    const confirming = state.confirming === p;
+    const label = confirming ? (you ? "Remove yourself" : "Confirm remove") : "Remove";
+    const action = confirming ? "confirm" : "remove";
+    const disabled = only || state.busy ? html` disabled` : "";
+    return html`<tr><td><code>${p}</code>${you ? " (you)" : ""}</td><td><button type="button" class="button button--danger button--sm" data-action="${action}" data-principal="${p}"${disabled}>${label}</button></td></tr>`;
+  });
+  return html`<div class="table-wrap"><table class="table"><tbody>${rows}</tbody></table></div>`;
 }
 
 export function ownersHtml(state, principal) {
   let body;
   if (state.error) {
-    body = `<p class="settings__error">${escape(state.error)}</p><button type="button" class="button button--secondary" data-action="retry">Retry</button>`;
+    body = html`<p class="settings__error">${state.error}</p><button type="button" class="button button--secondary" data-action="retry">Retry</button>`;
   } else if (state.loading || !state.owners) {
-    body = "<p>Loading owners...</p>";
+    body = html`<p>Loading owners...</p>`;
   } else {
     body = ownersListHtml(state.owners, principal, state);
   }
-  const dis = state.busy ? " disabled" : "";
-  return `<h2 class="settings__heading">Owners</h2><div class="card"><div class="card__body">${body}<form class="settings__form" data-form="add"><div class="field"><label class="field__label" for="owner-input">Principal</label><input class="input" id="owner-input" type="text" autocomplete="off" value="${escape(state.input)}"></div>${state.formError ? `<p class="settings__error">${escape(state.formError)}</p>` : ""}<div class="settings__actions"><button type="submit" class="button button--primary"${dis}>Add</button></div></form></div></div>`;
+  const dis = state.busy ? html` disabled` : "";
+  return html`<h2 class="settings__heading">Owners</h2><div class="card"><div class="card__body">${body}<form class="settings__form" data-form="add"><div class="field"><label class="field__label" for="owner-input">Principal</label><input class="input" id="owner-input" type="text" autocomplete="off" value="${state.input}"></div>${state.formError ? html`<p class="settings__error">${state.formError}</p>` : ""}<div class="settings__actions"><button type="submit" class="button button--primary"${dis}>Add</button></div></form></div></div>`;
 }
 
 export async function loadOwners(ctx, state, render = () => {}) {
@@ -107,7 +105,7 @@ export function mount(root, ctx) {
     if (wrap.isConnected === false) return;
     const doc = wrap.ownerDocument;
     const hadFocus = doc && doc.activeElement && doc.activeElement.id === "owner-input";
-    wrap.innerHTML = ownersHtml(state, ctx.principal);
+    setHtml(wrap, ownersHtml(state, ctx.principal));
     if (hadFocus) {
       const input = wrap.querySelector("#owner-input");
       if (input) input.focus();

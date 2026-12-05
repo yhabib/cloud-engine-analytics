@@ -349,6 +349,18 @@ test("mouse pointerleave still clears and mouse down scrubs", () => {
   assert.equal(chart.index(), null);
 });
 
+test("pointerdown picks a bar, a tap outside clears it, touch leave keeps it", () => {
+  const { plot, chart, calls } = setup();
+  chart.update(mk([1, 2, 3, 4]), { metric: "visitors", rangeId: "7d" });
+  plot.fire("pointerdown", { clientX: 320 });
+  assert.equal(chart.index(), 2);
+  plot.fire("pointerleave", { pointerType: "touch" });
+  assert.equal(chart.index(), 2);
+  plot.fire("pointerdown", { clientX: 700 });
+  assert.equal(chart.index(), null);
+  assert.deepEqual(calls, [2, null]);
+});
+
 test("barText for a day, an hour, a minute, a month, a future bucket and null", () => {
   assert.equal(barText({ start: Math.floor(Date.UTC(2026, 11, 1) / D), visitors: 42 }, "visitors", "30d"), "Tuesday, Dec 1: 42 visitors.");
   assert.equal(barText({ start: Math.floor(Date.UTC(2026, 11, 1) / D), visitors: 1 }, "visitors", "7d"), "Tuesday, Dec 1: 1 visitor.");
@@ -401,4 +413,32 @@ test("mountChart without a parent keeps the live element unattached", () => {
   chart.update(mk([1, 2]), { metric: "visitors", rangeId: "7d" });
   chart.step(1);
   assert.equal(chart.index(), 0);
+});
+
+test("hour axis labels follow the zone", () => {
+  const d = Math.floor(Date.UTC(2026, 11, 3) / D);
+  const hb = hourBuckets([], d, Date.UTC(2026, 11, 3, 10));
+  const texts = (o) => axisLabels(hb, "custom", { kind: "hour", ...o }).map((l) => l.text).filter(Boolean);
+  assert.deepEqual(texts({ zone: "utc" }), ["00:00", "06:00", "12:00", "18:00"]);
+  assert.deepEqual(texts({ zone: "local", timeZone: "America/New_York" }), ["19:00", "01:00", "07:00", "13:00"]);
+  assert.equal(axisLabels(hb, "custom", { kind: "hour", zone: "utc" }).every((l) => !l.end), true);
+});
+
+test("custom range axis labels", () => {
+  const five = axisLabels(mk([1, 2, 3, 4, 5]), "custom", { kind: "day" });
+  assert.equal(five.every((l) => l.text && !l.end), true);
+  assert.equal(five.some((l) => l.text === "Today"), false);
+  const thirty = axisLabels(mk(Array(30).fill(1)), "custom", { kind: "day" });
+  assert.deepEqual(thirty.map((l, i) => [i, !!l.text]).filter((x) => x[1]).map((x) => x[0]), [0, 7, 14, 21, 28]);
+  assert.equal(thirty.some((l) => l.text === "Today"), false);
+  const months = axisLabels(mk([1, 2], (i) => Math.floor(Date.UTC(2026, 1 + i, 1) / D)), "custom", { kind: "month" });
+  assert.deepEqual(months.map((l) => l.text), ["Feb", "Mar"]);
+  assert.equal(months.some((l) => l.end), false);
+});
+
+test("chartLabel uses kind when given", () => {
+  assert.match(chartLabel("Visitors", "custom", "month"), /each month\./);
+  assert.match(chartLabel("Visitors", "custom", "hour"), /each hour \(UTC\)/);
+  assert.match(chartLabel("Visitors", "custom"), /each day\./);
+  assert.match(chartLabel("Visitors", "30d", "month"), /each month\./);
 });

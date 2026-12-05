@@ -145,3 +145,35 @@ test("pageTitle names the site and the range", () => {
 test("pageTitle does not escape the site", () => {
   assert.equal(pageTitle({ site: "a&b", rangeId: "today" }), "a&b \u00b7 Today");
 });
+
+test("say.css hides the help button on touch devices and keeps the theme toggle", () => {
+  const css = readStyle("say").replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.match(css, /@media \(hover: none\) and \(pointer: coarse\) \{\s*\.dash \.keys-btn--help \{\s*display: none;/);
+  assert.doesNotMatch(css, /\.dash \.keys-btn \{[^}]*display: none/);
+  assert.match(css, /\.dash \.keys-switch \{[^}]*border-top: 1px solid var\(--dash-rule\)/);
+  assert.ok(!hasRawColor(css));
+  const tokens = tokenNames();
+  for (const name of usedVars(css)) assert.ok(tokens.has(name), name);
+});
+
+test("custom range chip for one day and for several days", () => {
+  const say = (from, to) => sayHtml({ site: "a", metric: "views", value: 5, rangeId: "custom", bucket: null, from, to });
+  assert.equal(text(say(DAY(2026, 3, 3), DAY(2026, 3, 3))), "a had 5 page views on Mar 3, 2026.");
+  assert.equal(text(say(DAY(2026, 3, 1), DAY(2026, 3, 9))), "a had 5 page views from Mar 1, 2026 to Mar 9, 2026.");
+  assert.match(say(DAY(2026, 3, 1), DAY(2026, 3, 9)), /data-pick="range"/);
+});
+
+test("hour bucket in utc and in the local zone", () => {
+  const h = (d, hh) => DAY(...d) * 24 + hh;
+  const say = (hour, zone) => text(sayHtml({ site: "a", metric: "views", value: 5, rangeId: "today", zone, timeZone: "America/New_York", bucket: { hour } }));
+  assert.equal(say(h([2026, 3, 3], 9)), "a had 5 page views from 09:00 to 10:00 UTC.");
+  assert.equal(say(h([2026, 3, 3], 9), "utc"), "a had 5 page views from 09:00 to 10:00 UTC.");
+  assert.equal(say(h([2026, 3, 3], 15), "local"), "a had 5 page views from 10:00 to 11:00 on Tue, Mar 3 (America/New_York).");
+  assert.equal(say(h([2026, 3, 3], 2), "local"), "a had 5 page views from 21:00 to 22:00 on Mon, Mar 2 (America/New_York).");
+});
+
+test("month text for a custom month bucket", () => {
+  const b = { start: DAY(2026, 3, 1) };
+  assert.equal(text(sayHtml({ site: "a", metric: "views", value: 5, rangeId: "custom", kind: "month", bucket: b })), "a had 5 page views in March.");
+  assert.match(text(sayHtml({ site: "a", metric: "views", value: 5, rangeId: "custom", kind: "day", bucket: b })), /on Sunday, Mar 1\.$/);
+});

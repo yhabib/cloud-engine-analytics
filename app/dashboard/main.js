@@ -12,8 +12,11 @@ import { shortcutOf, mountHelp } from "./keys.js";
 import { mountNav } from "./nav.js";
 import { mountMetricRow } from "./metric-row.js";
 import { mountChart } from "./plot.js";
+import { findSpikes, SPIKE_METRICS } from "./spikes.js";
+import { spikeNoteHtml } from "./spike-note.js";
 import { mountLive } from "./live.js";
 import { reportStatus } from "./status.js";
+import { isStale, STALE_CLASS, STALE_IDS } from "./stale.js";
 import { initMap } from "./map.js";
 import { init as initTabs } from "../ui/tabs.js";
 import { carryCanister } from "../ui/shell.js";
@@ -29,7 +32,8 @@ const authButton = $("auth-button");
 const message = $("message");
 const statusLine = $("report-status");
 let signedIn = false;
-let current = null; // the last state given to render
+let current = null; // the last drawn state
+let stale = false;
 let series = [];
 let sortId = DEFAULT_SORT; // the sort chosen on the sites page
 
@@ -73,8 +77,46 @@ function seriesOf(state) {
   return buckets(stats.days, state.range, stats.from, stats.to);
 }
 
+const spikeEl = $("spike");
+let spikes = new Map(); // day -> { value, median } of the last drawn chart
+
+// The flags for the chart: only on day ranges, with a baseline and a spike metric.
+function spikeFlags(state) {
+  spikes = new Map();
+  const metric = chartMetric(state);
+  if (seriesKind(state.range) !== "day" || !Array.isArray(state.baseline) || !SPIKE_METRICS.includes(metric)) return undefined;
+  spikes = findSpikes(state.baseline, series.map((b) => b.start), metric);
+  return spikes.size ? series.map((b) => spikes.has(b.start)) : undefined;
+}
+
+function chartOptions(state) {
+  const flags = spikeFlags(state);
+  const options = { metric: chartMetric(state), rangeId: state.range };
+  if (flags) options.spikes = flags;
+  return options;
+}
+
+function showSpike(i) {
+  const bucket = i == null ? null : series[i];
+  const info = bucket && !bucket.future ? spikes.get(bucket.start) : undefined;
+  if (!info || !current?.stats) {
+    spikeEl.innerHTML = "";
+    return;
+  }
+  const day = bucket.start;
+  const metric = chartMetric(current);
+  const note = (top) => spikeNoteHtml({ day, value: info.value, median: info.median, metric, top });
+  spikeEl.innerHTML = note(undefined);
+  const site = current.site;
+  controller.dayTop(day).then((top) => {
+    const b = scrubAt == null ? null : series[scrubAt];
+    if (current?.site === site && b && b.start === day && spikes.has(day)) spikeEl.innerHTML = note(top);
+  });
+}
+
 let scrubAt = null; // the bar under the pointer or keyboard, or null
 function onScrub(i) {
+  if (stale) return;
   scrubAt = i;
   if (!current || !current.stats || isMenuOpen()) return;
   const bucket = i == null ? null : series[i];
@@ -82,6 +124,7 @@ function onScrub(i) {
   const shown = bucket && !bucket.future ? bucket : null;
   // A minute bar leaves the metric row on the totals.
   row.scrub(shown && bucket.minute == null ? i : null);
+  showSpike(shown ? i : null);
   say.innerHTML = shown
     ? sayHtml({
         site: current.site,
@@ -122,6 +165,17 @@ function updateStatus(state) {
 
 function render(state) {
   document.title = pageTitle({ site: state.site, rangeId: state.range });
+  stale = isStale(current, state);
+  if (stale) {
+    live.update(state.site ? state.live : null);
+    for (const id of STALE_IDS) $(id).classList.add(STALE_CLASS);
+    report.setAttribute("aria-busy", "true");
+    const text = reportStatus({ kind: "loading" });
+    if (statusLine.textContent !== text) statusLine.textContent = text;
+    return;
+  }
+  for (const id of STALE_IDS) $(id).classList.remove(STALE_CLASS);
+  report.removeAttribute("aria-busy");
   const prev = current;
   const liveOnly = !!prev && state.stats && STABLE.every((k) => prev[k] === state[k]) && sameSites(prev.sites, state.sites);
   current = state;
@@ -131,7 +185,7 @@ function render(state) {
     // A 30 s refresh: only the chart and the live element change.
     series = seriesOf(state);
     const keep = scrubAt;
-    chart.update(series, { metric: chartMetric(state), rangeId: state.range });
+    chart.update(series, chartOptions(state));
     if (keep != null) chart.scrub(keep); // update() clears a scrub; put it back
     return;
   }
@@ -148,8 +202,10 @@ function render(state) {
     plot.hidden = false;
     axis.hidden = false;
     caption.hidden = !(state.stats && seriesKind(state.range) === "minute");
-    chart.update(series, { metric: chartMetric(state), rangeId: state.range });
+    chart.update(series, chartOptions(state));
   } else {
+    spikes = new Map();
+    spikeEl.innerHTML = "";
     say.innerHTML = siteOnlyHtml(state.site);
     change.innerHTML = "";
     change.hidden = true;
@@ -246,8 +302,10 @@ document.addEventListener("keydown", (e) => {
   } else if (RANGES.some((r) => r.id === action)) {
     controller.selectRange(action);
   } else if (action === "prev") {
+    if (stale) return;
     if (current?.stats) chart.step(-1);
   } else if (action === "next") {
+    if (stale) return;
     if (current?.stats) chart.step(1);
   } else if (action === "escape") {
     help.toggle(false);
