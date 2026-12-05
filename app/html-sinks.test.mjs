@@ -7,6 +7,8 @@ import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("../", import.meta.url));
 const htmlModule = "app/ui/html.js";
 const sourceDirs = ["app/dashboard", "app/settings", "app/ui", "landing/preview"];
+const comment = String.raw`\/\*[\s\S]*?\*\/|\/\/[^\r\n]*`;
+const trivia = String.raw`(?:\s|${comment})*`;
 
 function* sourceFiles(dir) {
   for (const entry of readdirSync(join(root, dir), { withFileTypes: true })) {
@@ -24,9 +26,12 @@ function hasMarkupSink(source) {
 }
 
 function importsEscape(source) {
-  const imports = /\bimport\b((?:\s|[\w${},*]|"[^"\n]*"|'[^'\n]*'|\/\*[\s\S]*?\*\/|\/\/[^\n]*)+?)\bfrom\s*["']/g;
+  const imports = new RegExp(
+    String.raw`\bimport\b((?:\s|[\w{}$,*]|"[^"\n]*"|'[^'\n]*'|${comment})+?)\bfrom\b${trivia}["']`,
+    "g",
+  );
   for (const [, clause] of source.matchAll(imports)) {
-    const bindings = clause.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, "");
+    const bindings = clause.replace(new RegExp(comment, "g"), " ");
     if (/(?<![\w$])escape(?![\w$])/.test(bindings)) return true;
   }
   return false;
@@ -35,7 +40,8 @@ function importsEscape(source) {
 function hasDynamicRaw(source) {
   const literalArgument =
     /^\s*("(?:\\[\s\S]|[^"\\\r\n])*"|'(?:\\[\s\S]|[^'\\\r\n])*'|`(?:\\[\s\S]|[^`\\])*`)\s*,?\s*\)/;
-  for (const call of source.matchAll(/(?<![\w$])raw\s*\(/g)) {
+  const calls = new RegExp(String.raw`(?<![\w$])raw\b${trivia}\(`, "g");
+  for (const call of source.matchAll(calls)) {
     const argument = source.slice(call.index + call[0].length).match(literalArgument)?.[1];
     if (!argument || (argument.startsWith("`") && argument.includes("${"))) return true;
   }
@@ -50,12 +56,12 @@ function hasLocalEscaping(source) {
     const quoted = (value) => `["'\x60]${value}["'\x60]`;
     const pattern = String.raw`\/(?:\\.|[^/\\\r\n])*${character}(?:\\.|[^/\\\r\n])*\/[a-z]*`;
     const arrow = String.raw`(?:\([^)]*\)|[\w$]+)\s*=>\s*`;
-    const replace = String.raw`\.replace(?:All)?\s*\(\s*`;
+    const replace = String.raw`\.replace(?:All)?${trivia}\(${trivia}`;
     const direct = new RegExp(
-      String.raw`${replace}(?:${quoted(character)}|${pattern})\s*,\s*(?:${arrow})?${quoted(entity)}`,
+      `${replace}(?:${quoted(character)}|${pattern})${trivia},${trivia}(?:${arrow})?${quoted(entity)}`,
     );
     const mapping = new RegExp(String.raw`${quoted(character)}\s*(?::|\?)\s*${quoted(entity)}`);
-    return direct.test(source) || (mapping.test(source) && /\.replace(?:All)?\s*\(/.test(source));
+    return direct.test(source) || (mapping.test(source) && new RegExp(replace).test(source));
   });
 }
 
@@ -76,6 +82,7 @@ test("escape import guard catches named and aliased bindings", () => {
     'import { escape } from "./chart.js"',
     'import { html,\n escape as encode } from "./html.js"',
     'import { encode as /* local name */ escape } from "./html.js"',
+    'import { escape } from /* shared module */ "./html.js"',
     'import escape from "./html.js"',
     'import * as escape from "./html.js"',
   ]) {
@@ -85,10 +92,21 @@ test("escape import guard catches named and aliased bindings", () => {
 });
 
 test("raw argument guard accepts only static literals", () => {
-  for (const source of ["raw(label)", "raw(`<b>${x}</b>`)", "raw('<b>' + label)", "raw(makeMarkup())"]) {
+  for (const source of [
+    "raw(label)",
+    `raw(\`<b>\${x}</b>\`)`,
+    "raw('<b>' + label)",
+    "raw(makeMarkup())",
+    "raw /* markup */ (label)",
+  ]) {
     assert.ok(hasDynamicRaw(source), source);
   }
-  for (const source of ["raw(\n '<b>example</b>',\n)", 'raw("<b>example</b>")', "raw(`<b>\\`</b>`)"]) {
+  for (const source of [
+    "raw(\n '<b>example</b>',\n)",
+    'raw("<b>example</b>")',
+    "raw(`<b>\\`</b>`)",
+    "raw /* markup */ ('<b>example</b>')",
+  ]) {
     assert.equal(hasDynamicRaw(source), false, source);
   }
 });
@@ -97,13 +115,14 @@ test("local escaping guard catches replace chains and entity maps", () => {
   for (const source of [
     `text.replace(/&/g, "&amp;").replace(/</g, "&lt;")`,
     `text.replaceAll('<', '&lt;')`,
+    `text.replace(/&/g, /* entity */ '&amp;')`,
     `text.replace(/</g, () => '&lt;')`,
     `text.replace(/[&<]/g, (c) => c === "&" ? "&amp;" : "&lt;")`,
     `const entities = { "&": "&amp;" }; text.replace(/[&<>]/g, (c) => entities[c]);`,
   ]) {
     assert.ok(hasLocalEscaping(source), source);
   }
-  assert.equal(hasLocalEscaping('html`<p>&amp; ${text.replace(/_/g, " ")}</p>`'), false);
+  assert.equal(hasLocalEscaping(`html\`<p>&amp; \${text.replace(/_/g, " ")}</p>\``), false);
 });
 
 test("the trusted markup module exists", () => {
