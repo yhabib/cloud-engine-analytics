@@ -4,6 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
+import { startTags } from "../app/html-helpers.mjs";
 import { GITHUB_URL } from "../app/shell.mjs";
 import { build, formatKb, renderHtml, trackerFile, trackerKb } from "./build.mjs";
 
@@ -59,11 +60,14 @@ test("build writes docs/index.html with both URLs filled", async () => {
   try {
     await build(dir, { ANALYTICS_CANISTER_ID: A, LANDING_CANISTER_ID: L });
     const out = readFileSync(join(dir, "docs", "index.html"), "utf8");
-    assert.ok(out.includes(`data-canister-url="https://${A}.icp.net"`));
+    const tags = startTags(out);
+    const tracker = tags.find((t) => t.name === "script" && t.attrs.src === "/tracker.js");
+    assert.equal(tracker?.attrs["data-canister-url"], `https://${A}.icp.net`);
     assert.ok(!out.includes(`https://${L}.icp.net`));
     assert.ok(!out.includes("%"));
-    assert.ok(out.includes('href="/index.html"'));
-    assert.ok(out.includes('href="/docs/index.html"'));
+    const hrefs = tags.filter((t) => t.name === "a").map((t) => t.attrs.href);
+    assert.ok(hrefs.includes("/index.html"));
+    assert.ok(hrefs.includes("/docs/index.html"));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -74,7 +78,8 @@ test("with an empty env the docs tracker tag has an empty canister url", async (
   try {
     await build(dir, {});
     const out = readFileSync(join(dir, "docs", "index.html"), "utf8");
-    assert.ok(out.includes('data-canister-url=""'));
+    const tracker = startTags(out).find((t) => t.name === "script" && t.attrs.src === "/tracker.js");
+    assert.equal(tracker?.attrs["data-canister-url"], "");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
