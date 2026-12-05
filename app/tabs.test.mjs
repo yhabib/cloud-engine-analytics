@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readStyle, tokenNames, usedVars, hasRawColor } from "./css-helpers.mjs";
+import { cssRules, readStyle, tokenNames, usedVars, hasRawColor } from "./css-helpers.mjs";
 
 const { nextTabIndex } = await import("./ui/tabs.js");
 
@@ -23,8 +23,9 @@ test("nextTabIndex returns null for other keys", () => {
 });
 
 test("tabs.css uses only tokens and no raw colour", () => {
-  const css = readStyle("tabs");
+  const rules = cssRules(readStyle("tabs"));
+  const declarations = rules.flatMap(({ decls }) => Object.values(decls)).join("\n");
   const tokens = tokenNames();
-  for (const name of usedVars(css)) assert.ok(tokens.has(name), name);
-  assert.equal(hasRawColor(css), false);
+  for (const name of usedVars(declarations)) assert.ok(tokens.has(name), name);
+  assert.equal(hasRawColor(declarations), false);
 });

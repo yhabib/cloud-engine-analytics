@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readStyle, tokenNames, usedVars, hasRawColor } from "./css-helpers.mjs";
+import { cssRules, readStyle, tokenNames, usedVars, hasRawColor } from "./css-helpers.mjs";
 
 const rect = { left: 10, top: 20, right: 110, bottom: 220 };
 
@@ -21,8 +21,9 @@ test("importing the module in node does not throw", async () => {
 });
 
 test("dialog.css uses only tokens and no raw colour", () => {
-  const css = readStyle("dialog");
+  const rules = cssRules(readStyle("dialog"));
+  const declarations = rules.flatMap(({ decls }) => Object.values(decls)).join("\n");
   const tokens = tokenNames();
-  for (const name of usedVars(css)) assert.ok(tokens.has(name), `unknown token ${name}`);
-  assert.equal(hasRawColor(css), false);
+  for (const name of usedVars(declarations)) assert.ok(tokens.has(name), `unknown token ${name}`);
+  assert.equal(hasRawColor(declarations), false);
 });

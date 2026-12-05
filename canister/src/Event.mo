@@ -1,10 +1,9 @@
 import Array "mo:core/Array";
-import Blob "mo:core/Blob";
 import Char "mo:core/Char";
 import Nat32 "mo:core/Nat32";
 import Iter "mo:core/Iter";
 import List "mo:core/List";
-import Nat8 "mo:core/Nat8";
+import Nat "mo:core/Nat";
 import Text "mo:core/Text";
 import Sites "Sites";
 import Types "Types";
@@ -29,25 +28,25 @@ module {
       switch (it.next()) {
         case null { break l };
         case (?c) {
-          if (c == '+') { out.add(Nat8.fromNat(32)) } else if (c == '%') {
+          if (c == '+') { out.add(Nat.toNat8(32)) } else if (c == '%') {
             let a = it.next();
             let b = it.next();
             switch (a, b) {
               case (?x, ?y) {
                 switch (hexVal(x), hexVal(y)) {
-                  case (?h, ?l) { out.add(Nat8.fromNat(h * 16 + l)) };
+                  case (?h, ?l) { out.add(Nat.toNat8(h * 16 + l)) };
                   case _ { return null };
                 };
               };
               case _ { return null };
             };
           } else {
-            for (b in Text.encodeUtf8(Text.fromChar(c)).vals()) { out.add(b) };
+            for (b in Text.encodeUtf8(Char.toText(c)).vals()) { out.add(b) };
           };
         };
       };
     };
-    Text.decodeUtf8(Blob.fromArray(out.toArray()));
+    Text.decodeUtf8(Array.toBlob(out.toArray()));
   };
 
   func cut(t : Text, n : Nat) : Text {
@@ -163,6 +162,9 @@ module {
       path;
       referrer;
       utmSource = orNone(cut(Text.toLower(get("u")), 100));
+      utmMedium = orNone(cut(Text.toLower(get("m")), 100));
+      utmCampaign = orNone(cut(Text.toLower(get("c")), 100));
+      ref = orNone(cut(Text.toLower(get("f")), 100));
       language = orNone(cut(get("l"), 64));
       timeZone = orNone(cut(get("z"), 64));
     };
