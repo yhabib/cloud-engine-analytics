@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isValidSiteId, normalizeOrigin, parseOrigins, isValidPathPattern, parsePathPatterns } from "./validate.ts";
+import { isValidSiteId, normalizeOrigin, parseOrigins, isValidPathPattern, parsePathPatterns, validateCreate } from "./validate.ts";
 
 test("valid site ids", () => {
   for (const id of ["a", "my-site", "site-1", "0", "a".repeat(64), "-"]) assert.equal(isValidSiteId(id), true, id);
@@ -46,4 +46,16 @@ test("parsePathPatterns splits, dedupes, keeps order and reports invalid parts",
   assert.deepEqual(parsePathPatterns("/a/:id, /b/:x\n/a/:id\t/bad  nope,,"), { patterns: ["/a/:id", "/b/:x"], invalid: ["/bad", "nope"] });
   assert.deepEqual(parsePathPatterns(" \n"), { patterns: [], invalid: [] });
   assert.deepEqual(parsePathPatterns(undefined), { patterns: [], invalid: [] });
+});
+
+test("create validation errors", () => {
+  const sites = [{ id: "taken", origins: [], isPublic: false }];
+  const idMsg = "A site ID is 1-64 characters of a-z, 0-9 and -.";
+  assert.equal(validateCreate("Bad ID", "https://a.com", sites).error, idMsg);
+  assert.equal(validateCreate("", "https://a.com", sites).error, idMsg);
+  assert.equal(validateCreate("taken", "https://a.com", sites).error, "A site with this ID already exists.");
+  const bad = validateCreate("ok", "https://a.com ftp://b.com nope", sites).error;
+  assert.match(bad, /ftp:\/\/b\.com/);
+  assert.match(bad, /nope/);
+  assert.equal(validateCreate("ok", "  \n ", sites).error, "A site needs at least one origin.");
 });

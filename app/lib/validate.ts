@@ -1,4 +1,4 @@
-// Shared input helpers for the settings sections.
+// Shared input validation for the dashboard and the settings sections.
 
 export function isValidSiteId(id: unknown): id is string {
   return typeof id === "string" && /^[a-z0-9-]{1,64}$/.test(id);
@@ -56,4 +56,19 @@ export function parsePathPatterns(text: unknown): { patterns: string[]; invalid:
     else if (!patterns.includes(part)) patterns.push(part);
   }
   return { patterns, invalid };
+}
+
+// Returns { error } or { id, origins }.
+export function validateCreate(
+  idText: unknown,
+  originsText: unknown,
+  sites?: ReadonlyArray<{ id: string }> | null,
+): { error: string } | { id: string; origins: string[] } {
+  const id = String(idText ?? "").trim();
+  if (!isValidSiteId(id)) return { error: "A site ID is 1-64 characters of a-z, 0-9 and -." };
+  if ((sites || []).some((s) => s.id === id)) return { error: "A site with this ID already exists." };
+  const { origins, invalid } = parseOrigins(originsText);
+  if (invalid.length > 0) return { error: `Invalid origins: ${invalid.join(", ")}` };
+  if (origins.length === 0) return { error: "A site needs at least one origin." };
+  return { id, origins };
 }

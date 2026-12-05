@@ -1,5 +1,5 @@
 import { html } from "../ui/html.js";
-import { isCanisterId } from "./canister-id.js";
+import { isCanisterId } from "../lib/canister-id.js";
 
 export const RETENTION_DAYS = 396;
 export const POLL_MS = 5000;
