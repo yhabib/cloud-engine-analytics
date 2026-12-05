@@ -1,46 +1,40 @@
 // @ts-nocheck
-import { escape } from "../lib/escape.js";
+import { html, setHtml, type Html } from "@cloud-engine-analytics/shared/ui/html.js";
 
 export function createState() {
   return { sites: [], view: null, busy: false };
 }
 
-export function viewersListHtml(viewers, busy = false) {
-  if (viewers.length === 0) return "<p>No viewers yet.</p>";
-  const disabled = busy ? " disabled" : "";
-  const rows = viewers
-    .map((principal) => {
-      const p = escape(principal);
-      return `<tr><td><code>${p}</code></td><td><button type="button" class="button button--danger button--sm" data-action="remove" data-principal="${p}"${disabled}>Remove</button></td></tr>`;
-    })
-    .join("");
-  return `<div class="table-wrap"><table class="table"><tbody>${rows}</tbody></table></div>`;
+export function viewersListHtml(viewers, busy = false): Html {
+  if (viewers.length === 0) return html`<p>No viewers yet.</p>`;
+  const disabled = busy ? html` disabled` : "";
+  const rows = viewers.map(
+    (principal) =>
+      html`<tr><td><code>${principal}</code></td><td><button type="button" class="button button--danger button--sm" data-action="remove" data-principal="${principal}"${disabled}>Remove</button></td></tr>`,
+  );
+  return html`<div class="table-wrap"><table class="table"><tbody>${rows}</tbody></table></div>`;
 }
 
-export function viewersBodyHtml({ sites, view, busy }) {
-  const help =
-    "<p>Viewers can read a site's stats but cannot change settings. They open the site's dashboard at /site/?id=&lt;site-id&gt;.</p>";
-  if (!view) return `${help}<p>No sites yet.</p>`;
+export function viewersBodyHtml({ sites, view, busy }): Html {
+  const help = html`<p>Viewers can read a site's stats but cannot change settings. They open the site's dashboard at /site/?id=&lt;site-id&gt;.</p>`;
+  if (!view) return html`${help}<p>No sites yet.</p>`;
 
-  const options = sites
-    .map(({ id }) => {
-      const label = escape(id);
-      return `<option value="${label}"${id === view.site ? " selected" : ""}>${label}</option>`;
-    })
-    .join("");
+  const options = sites.map(
+    ({ id }) => html`<option value="${id}"${id === view.site ? html` selected` : ""}>${id}</option>`,
+  );
   const { loading, error, viewers } = view.list;
-  const disabled = busy || loading ? " disabled" : "";
-  let listHtml: string;
+  const disabled = busy || loading ? html` disabled` : "";
+  let listHtml: Html;
   if (loading) {
-    listHtml = '<p role="status">Loading viewers...</p>';
+    listHtml = html`<p role="status">Loading viewers...</p>`;
   } else if (error) {
-    listHtml = `<p class="settings__error" role="alert">${escape(error)}</p>
+    listHtml = html`<p class="settings__error" role="alert">${error}</p>
 <button type="button" class="button button--secondary" data-action="retry"${disabled}>Retry</button>`;
   } else {
     listHtml = viewersListHtml(viewers, busy);
   }
 
-  return `${help}
+  return html`${help}
 <div class="field">
   <div class="field">
     <label class="field__label" for="viewer-site">Site</label>
@@ -51,11 +45,11 @@ export function viewersBodyHtml({ sites, view, busy }) {
 <form class="settings__form">
   <div class="field">
     <label class="field__label" for="viewer-input">Principal</label>
-    <input class="input" id="viewer-input" type="text" autocomplete="off" spellcheck="false" value="${escape(view.input)}"${busy ? " readonly" : ""}>
+    <input class="input" id="viewer-input" type="text" autocomplete="off" spellcheck="false" value="${view.input}"${busy ? html` readonly` : ""}>
   </div>
   <div class="settings__actions"><button type="submit" class="button button--primary"${disabled}>Add</button></div>
 </form>
-<p class="settings__error" role="alert">${escape(view.formError)}</p>`;
+<p class="settings__error" role="alert">${view.formError}</p>`;
 }
 
 export async function loadViewers(ctx, state, render = () => {}) {
@@ -131,12 +125,12 @@ export function removeViewer(ctx, state, principal, render = () => {}) {
 
 export function mount(root, ctx) {
   const state = createState();
-  root.innerHTML = '<h2 class="settings__heading">Viewers</h2><div class="card"><div class="card__body"></div></div>';
+  setHtml(root, html`<h2 class="settings__heading">Viewers</h2><div class="card"><div class="card__body"></div></div>`);
   const body = root.querySelector(".card__body");
   const render = () => {
     if (!body.isConnected) return;
     const focused = root.ownerDocument.activeElement?.id;
-    body.innerHTML = viewersBodyHtml(state);
+    setHtml(body, viewersBodyHtml(state));
     if (focused === "viewer-site" || focused === "viewer-input") {
       body.querySelector(`#${focused}`)?.focus();
     }

@@ -11,7 +11,7 @@ let dayNs : Int = 86_400_000_000_000;
 let minNs : Int = 60_000_000_000;
 
 func hit(path : Text) : Types.Hit = {
-  name = Types.pageview; path; referrer = "(none)"; utmSource = "(none)"; device = "desktop";
+  name = Types.pageview; path; referrer = "(none)"; utmSource = "(none)"; utmMedium = "(none)"; utmCampaign = "(none)"; ref = "(none)"; device = "desktop";
   browser = "firefox"; os = "linux"; language = "en"; timeZone = "UTC";
 };
 func event(name : Text) : Types.Hit = { hit("/") with name };
@@ -104,6 +104,28 @@ suite("Store", func() {
     s := record(s, "a", "v9", 84 * minNs, event("buy"));
     s := record(s, "a", "v9", 85 * minNs, event("buy"));
     assert eq(cnt(day(s, "a", 0).events, "buy"), 3, 0, 1);
+  });
+
+  test("utm medium, utm campaign and ref count views, sessions and visitors like the other dimensions", func() {
+    var u = Store.empty();
+    let h = { hit("/") with utmMedium = "email"; utmCampaign = "launch"; ref = "hn" };
+    u := record(u, "a", "v", 0, h);
+    u := record(u, "a", "v", minNs, h);
+    let d = day(u, "a", 0);
+    assert eq(cnt(d.utmMedium, "email"), 2, 1, 1);
+    assert eq(cnt(d.utmCampaign, "launch"), 2, 1, 1);
+    assert eq(cnt(d.ref, "hn"), 2, 1, 1);
+  });
+
+  test("1001 distinct ref values leave 1000 keys with the last one under (other)", func() {
+    var u = Store.empty();
+    for (i in Nat.range(0, Store.maxKeys + 1)) {
+      u := record(u, "a", "v", 0, { hit("/") with ref = "r" # Nat.toText(i) });
+    };
+    let d = day(u, "a", 0);
+    assert PureMap.size(d.ref) == Store.maxKeys + 1;
+    assert eq(cnt(d.ref, "(other)"), 1, 0, 1);
+    assert PureMap.get(d.ref, Text.compare, "r" # Nat.toText(Store.maxKeys)) == null;
   });
 
   suite("(other) cap", func() {

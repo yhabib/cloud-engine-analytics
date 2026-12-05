@@ -267,10 +267,9 @@ module {
       paths = tableRows(pathTable);
       referrers = rows(Array.map<Types.Day, CountMap>(ds, func d = d.referrer));
       utmSources = rows(Array.map<Types.Day, CountMap>(ds, func d = d.utmSource));
-      // These are intentionally empty until storage for these dimensions is added.
-      utmMediums = [];
-      utmCampaigns = [];
-      refs = [];
+      utmMediums = rows(Array.map<Types.Day, CountMap>(ds, func d = d.utmMedium));
+      utmCampaigns = rows(Array.map<Types.Day, CountMap>(ds, func d = d.utmCampaign));
+      refs = rows(Array.map<Types.Day, CountMap>(ds, func d = d.ref));
       devices = rows(Array.map<Types.Day, CountMap>(ds, func d = d.device));
       browsers = rows(Array.map<Types.Day, CountMap>(ds, func d = d.browser));
       oses = rows(Array.map<Types.Day, CountMap>(ds, func d = d.os));
