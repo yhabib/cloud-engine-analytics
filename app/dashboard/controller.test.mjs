@@ -310,6 +310,47 @@ test("a URL site that is not listed is still tried", async () => {
   assert.ok(t.last().sites.includes("hidden"));
 });
 
+const DATA_CALLS = ["stats", "hourly", "realtime", "live"];
+
+test("a signed-in owner on a missing site sees the no-site notice and no data calls", async () => {
+  const t = setup({ signedIn: true, sites: ["a", "b"], path: "/sites/missing" });
+  await t.c.start();
+  const { html, busy } = t.last();
+  assert.match(html, /There is no site with this ID\./);
+  assertNotice(html, "link");
+  const href = html.match(/href="([^"]*)"/)[1];
+  assert.match(href, /^\/sites\?/);
+  assert.ok(href.includes(CANISTER));
+  assert.doesNotMatch(href, /site=/);
+  assert.equal(busy, false);
+  assert.deepEqual(t.calls.filter((x) => DATA_CALLS.includes(x[0])), []);
+  assert.deepEqual(t.timers, []);
+  const callsBeforeRetry = t.calls.length;
+  await t.c.retry();
+  assert.deepEqual(names(t.calls.slice(callsBeforeRetry)), ["createClient", "listSites"]);
+  assert.deepEqual(t.timers, []);
+});
+
+test("the no-site notice link has no canister parameter when the address has none", async () => {
+  const t = setup({ signedIn: true, sites: ["a", "b"], path: "/sites/missing", search: "", canisterId: CANISTER });
+  await t.c.start();
+  assert.match(t.last().html, /There is no site with this ID\./);
+  assertNotice(t.last().html, "link");
+  assert.equal(t.last().html.match(/href="([^"]*)"/)[1], "/sites");
+});
+
+test("signed out on an unlisted site still calls stats", async () => {
+  const t = setup({ path: "/sites/hidden" });
+  await t.c.start();
+  assert.ok(t.calls.some((x) => x[0] === "stats" && x[1] === "hidden"));
+});
+
+test("a signed-in owner on a listed site loads stats", async () => {
+  const t = setup({ signedIn: true, sites: ["a", "b"], path: "/sites/a" });
+  await t.c.start();
+  assert.ok(t.calls.some((x) => x[0] === "stats" && x[1] === "a"));
+});
+
 test("from/to for each range", async () => {
   for (const [range, span] of [["7d", 6], ["30d", 29], ["12m", 364]]) {
     const t = setup({ search: `${base}&range=${range}` });
