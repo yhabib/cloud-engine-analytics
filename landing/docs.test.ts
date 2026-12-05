@@ -22,11 +22,12 @@ const text = visibleText(html);
 const sectionOf = (id: string): string =>
   html.match(new RegExp(`<section\\b[^>]*\\baria-labelledby="${id}"[^>]*>[\\s\\S]*?</section>`))?.[0] ?? "";
 
-test("links the stylesheet and has the shell markers once", () => {
+test("links the stylesheet and has the landing markers once", () => {
   assert.ok(tags.some((t) => t.name === "link" && t.attrs.rel === "stylesheet" && t.attrs.href === "/styles.css"));
   const count = (re: RegExp): number => html.match(re)?.length ?? 0;
-  assert.equal(count(/<!--\s*shell:header docs\s*-->/g), 1);
-  assert.equal(count(/<!--\s*shell:footer\s*-->/g), 1);
+  assert.equal(count(/<!--\s*land:header docs\s*-->/g), 1);
+  assert.equal(count(/<!--\s*land:footer\s*-->/g), 1);
+  assert.equal(count(/<!--\s*shell:(header|footer)\b/g), 0);
   assert.equal(count(/<!--\s*shell:theme\s*-->/g), 1);
 });
 
@@ -43,16 +44,21 @@ test("the built docs page has the shared header and footer", async () => {
       String(t.attrs.class ?? "")
         .split(/\s+/)
         .includes(c);
-    assert.equal(built.filter((t) => hasClass(t, "shell-header")).length, 1);
-    assert.equal(built.filter((t) => hasClass(t, "shell-footer")).length, 1);
+    assert.equal(built.filter((t) => t.name === "header" && hasClass(t, "dash-top")).length, 1);
+    assert.equal(built.filter((t) => t.name === "footer" && hasClass(t, "land-footer")).length, 1);
+    const body = built.find((t) => t.name === "body");
+    assert.ok(body && hasClass(body, "dash") && hasClass(body, "land"));
     const hrefs = built.filter((t) => t.name === "a").map((t) => t.attrs.href);
     assert.ok(hrefs.includes("/index.html"));
+    assert.ok(hrefs.includes("/index.html#install"));
     assert.ok(hrefs.includes("https://rrkah-fqaaa-aaaaa-aaaaq-cai.icp.net/site/?id=landing"));
-    const current = built.find((t) => t.name === "a" && t.attrs["aria-current"] === "page");
-    assert.ok(current && String(current.attrs.href).startsWith("/docs/index.html"));
+    const current = built.filter((t) => t.attrs["aria-current"] === "page");
+    assert.equal(current.length, 1);
+    assert.equal(current[0].name, "a");
+    assert.equal(current[0].attrs.href, "/docs/index.html");
     assert.ok(visibleText(out).includes("Docs"));
     assert.ok(!built.some((t) => t.attrs.id === "auth-button"));
-    assert.ok(!out.includes("shell:"));
+    assert.ok(!out.includes("shell:") && !out.includes("land:"));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
