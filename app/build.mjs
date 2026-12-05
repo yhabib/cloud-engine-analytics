@@ -41,12 +41,11 @@ const bundleOptions = {
   target: "es2020",
   platform: "browser",
   logLevel: "silent",
-  nodePaths: [join(here, "node_modules")],
 };
 
 export async function build(outDir = defaultOutDir, env = process.env) {
   if (!existsSync(trackerFile)) {
-    throw new Error("tracker/dist/tracker.js not found: run `npm ci && npm run build` in tracker/ first.");
+    throw new Error("tracker/dist/tracker.js not found: run `npm ci && npm run build -w tracker` in the repo root first.");
   }
   rmSync(outDir, { recursive: true, force: true });
   mkdirSync(join(outDir, "settings"), { recursive: true });

@@ -1,0 +1,14 @@
+{
+  "name": "@cloud-engine-analytics/shared",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "check": "node --test"
+  },
+  "dependencies": {
+    "@icp-sdk/auth": "11.2.1",
+    "@icp-sdk/core": "6.1.3"
+  }
+}

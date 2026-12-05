@@ -4,8 +4,7 @@ recipe:
   configuration:
     # The site serves the tracker at /tracker.js, so the tracker builds first.
     build:
-      - cd ../tracker && npm ci --no-audit --no-fund --loglevel=error && npm run build
-      - npm ci --no-audit --no-fund --loglevel=error
+      - cd .. && npm ci --no-audit --no-fund --loglevel=error && npm run build -w tracker
       - npm run build
     dir: dist
 # This canister needs cycles. See Cycles in README.md for the freezing threshold and top-ups.

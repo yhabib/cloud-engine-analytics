@@ -1,9 +1,17 @@
 {
+  "name": "cloud-engine-analytics-repo",
   "private": true,
+  "workspaces": [
+    "shared",
+    "tracker",
+    "app",
+    "landing"
+  ],
   "scripts": {
     "format": "biome format --write .",
     "format:check": "biome format .",
-    "lint": "biome lint app landing tracker"
+    "lint": "biome lint app landing tracker",
+    "check": "npm run check -w tracker && npm run check -w shared && npm run check -w app && npm run check -w landing"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10"
