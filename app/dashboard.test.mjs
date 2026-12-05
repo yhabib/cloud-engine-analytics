@@ -9,6 +9,7 @@ import { readStyle, tokenNames, usedVars, hasRawColor, cssRules } from "./css-he
 import { startTags } from "./html-helpers.mjs";
 import { build } from "./build.mjs";
 import * as customPicker from "./dashboard/custom-picker.js";
+import * as markup from "./ui/html.js";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -261,7 +262,8 @@ test("the hidden #zone block sits after #axis with the switch and the note insid
 
 test("clicking Custom range in the range menu leaves the date picker open", async (t) => {
   const modules = {
-    "./api.js": {},
+    "../ui/html.js": markup,
+    "../lib/api.js": {},
     "./controller.js": {
       createController: ({ render, todayDay }) => ({
         start() {
@@ -269,7 +271,7 @@ test("clicking Custom range in the range menu leaves the date picker open", asyn
           const from = to - 6;
           render({
             site: "a", range: "7d", metric: "visitors", from, to, zone: "local",
-            stats: { from, to, total: {}, days: [] }, html: "",
+            stats: { from, to, total: {}, days: [] }, html: markup.html``,
           });
         },
       }),

@@ -4,9 +4,7 @@ import { readFileSync } from "node:fs";
 import { isoOfDay } from "./range.js";
 import { parseRoute, sitePath } from "./routes.js";
 
-const fixture = JSON.parse(
-  readFileSync(new URL("./fixtures/routes.json", import.meta.url), "utf8"),
-);
+const fixture = JSON.parse(readFileSync(new URL("./fixtures/routes.json", import.meta.url), "utf8"));
 
 for (const { path, route } of fixture) {
   if (route === null) continue;
@@ -46,9 +44,7 @@ test("sitePath", () => {
   );
 });
 
-const custom = JSON.parse(
-  readFileSync(new URL("./fixtures/custom-range.json", import.meta.url), "utf8"),
-);
+const custom = JSON.parse(readFileSync(new URL("./fixtures/custom-range.json", import.meta.url), "utf8"));
 
 test("sitePath writes every custom-range fixture entry", () => {
   for (const { path, site, params, parseOnly } of custom) {
@@ -67,9 +63,7 @@ test("sitePath writes every custom-range fixture entry", () => {
   }
 });
 
-const shareLinks = JSON.parse(
-  readFileSync(new URL("../settings/fixtures/share-links.json", import.meta.url), "utf8"),
-);
+const shareLinks = JSON.parse(readFileSync(new URL("../settings/fixtures/share-links.json", import.meta.url), "utf8"));
 
 test("parseRoute reads every share-links fixture entry", () => {
   for (const row of shareLinks) {
