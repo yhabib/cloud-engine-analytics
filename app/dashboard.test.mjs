@@ -36,14 +36,17 @@ test("body class is dash", () => {
   assert.equal(tags.find((t) => t.name === "body").attrs.class, "dash");
 });
 
-test("one theme marker and one theme toggle, the toggle before the help button", () => {
+test("one theme marker, before the stylesheet", () => {
   assert.equal(html.match(/<!-- shell:theme -->/g).length, 1);
   const sheetAt = html.search(/<link\b[^>]*rel="stylesheet"/);
   assert.ok(sheetAt > 0 && html.indexOf("<!-- shell:theme -->") < sheetAt);
-  const toggles = tags.filter((t) => t.attrs["data-theme-toggle"]);
-  assert.equal(toggles.length, 1);
-  assert.equal(toggles[0].name, "button");
-  assert.ok(tags.indexOf(toggles[0]) < indexOfId(tags, "help-button"));
+});
+
+test("source has the app-header marker before the message and no inline header", () => {
+  assert.equal(html.match(/<!-- shell:app-header dashboard -->/g).length, 1);
+  assert.ok(!tags.some((t) => t.name === "header"));
+  assert.ok(html.indexOf("<!-- shell:app-header dashboard -->") < html.indexOf('id="message"'));
+  assert.ok(html.indexOf('class="dash-wrap"') < html.indexOf("<!-- shell:app-header dashboard -->"));
 });
 
 test("has no tracker script, no inline style and no shell header marker", () => {
@@ -53,31 +56,9 @@ test("has no tracker script, no inline style and no shell header marker", () => 
   assert.doesNotMatch(html, /shell:header/);
 });
 
-test("has the canister meta, the settings link and the help button", () => {
+test("has the canister meta", () => {
   const meta = tags.find((t) => t.name === "meta" && t.attrs.name === "analytics-canister-id");
   assert.equal(meta?.attrs.content, "%ANALYTICS_ID%");
-  const settings = find(tags, "settings-link");
-  assert.equal(settings.attrs.href, "/settings");
-  assert.ok(settings.attrs["data-canister-link"]);
-  assert.equal(find(tags, "help-button").attrs["aria-label"], "Keyboard shortcuts");
-  const current = tags.filter((t) => t.name === "a" && t.attrs["aria-current"] === "page");
-  assert.equal(current.length, 1);
-  assert.equal(current[0].attrs.href, "/sites");
-  const brand = tags.findIndex((t) => t.name === "a" && t.attrs.class === "dash-brand");
-  assert.ok(brand >= 0);
-  assert.equal(tags[brand].attrs.href, "/sites");
-  assert.equal(tags[brand + 1].name, "img");
-  assert.equal(tags[brand + 1].attrs.src, "/icon.svg");
-});
-
-test("nav toggle controls the nav and comes before it", () => {
-  const toggle = find(tags, "nav-toggle");
-  assert.equal(toggle.attrs["aria-controls"], "dash-nav");
-  assert.equal(toggle.attrs["aria-expanded"], "false");
-  const nav = find(tags, "dash-nav");
-  assert.equal(nav.name, "nav");
-  assert.ok(idsIn(tags).has(toggle.attrs["aria-controls"]));
-  assert.ok(indexOfId(tags, "nav-toggle") < indexOfId(tags, "dash-nav"));
 });
 
 test("900px media block shows the nav behind the toggle", () => {
@@ -105,24 +86,59 @@ test("has the hidden metric row between the sentence and the plot, and no legend
   assertDropped(html);
 });
 
-test("built page has one auth button, no shell header, the footer and the settings link", async () => {
+async function buildIndex() {
   const dir = mkdtempSync(join(tmpdir(), "dashboard-build-"));
   try {
     await build(dir, { ANALYTICS_CANISTER_ID: "aaaaa-bbbbb-ccccc-ddddd-cai" });
-    const built = readFileSync(join(dir, "index.html"), "utf8");
-    const bt = startTags(built);
-    assert.equal(bt.filter((t) => t.attrs.id === "auth-button").length, 1);
-    assert.ok(!bt.some((t) => t.attrs.class === "shell-header"));
-    assert.ok(bt.some((t) => t.name === "footer" && t.attrs.class === "shell-footer"));
-    const settings = find(bt, "settings-link");
-    assert.equal(settings.attrs.href, "/settings");
-    assert.ok(settings.attrs["data-canister-link"]);
-    assert.equal(bt.find((t) => t.name === "body").attrs.class, "dash");
-    assert.ok(find(bt, "metrics").attrs.hidden);
-    assertDropped(built);
+    return readFileSync(join(dir, "index.html"), "utf8");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+}
+const built = await buildIndex();
+const bt = startTags(built);
+
+test("built page has one auth button, no shell header, the footer and the settings link", () => {
+  assert.equal(bt.filter((t) => t.attrs.id === "auth-button").length, 1);
+  assert.ok(!bt.some((t) => t.attrs.class === "shell-header"));
+  assert.ok(bt.some((t) => t.name === "footer" && t.attrs.class === "shell-footer"));
+  const settings = find(bt, "settings-link");
+  assert.equal(settings.attrs.href, "/settings");
+  assert.ok(settings.attrs["data-canister-link"]);
+  assert.equal(bt.find((t) => t.name === "body").attrs.class, "dash");
+  assert.ok(find(bt, "metrics").attrs.hidden);
+  assert.doesNotMatch(built, /shell:/);
+  assertDropped(built);
+});
+
+test("built page has the header: brand, nav, docs link, theme toggle before the help button", () => {
+  const header = bt.findIndex((t) => t.name === "header" && t.attrs.class === "dash-top");
+  assert.ok(header >= 0);
+  const brand = bt.findIndex((t) => t.name === "a" && t.attrs.class === "dash-brand");
+  assert.ok(brand > header);
+  assert.equal(bt[brand].attrs.href, "/sites");
+  assert.equal(bt[brand + 1].name, "img");
+  assert.equal(bt[brand + 1].attrs.src, "/icon.svg");
+  const current = bt.filter((t) => t.name === "a" && t.attrs["aria-current"] === "page");
+  assert.equal(current.length, 1);
+  assert.equal(current[0].attrs.href, "/sites");
+  const docs = bt.find((t) => t.name === "a" && /\/docs\/|#readme$/.test(t.attrs.href ?? ""));
+  assert.ok(docs && !docs.attrs["data-canister-link"]);
+  assert.equal(find(bt, "help-button").attrs["aria-label"], "Keyboard shortcuts");
+  assert.equal(find(bt, "help-panel").name, "div");
+  const toggles = bt.filter((t) => t.attrs["data-theme-toggle"]);
+  assert.equal(toggles.length, 1);
+  assert.equal(toggles[0].name, "button");
+  assert.ok(bt.indexOf(toggles[0]) < indexOfId(bt, "help-button"));
+  assert.ok(indexOfId(bt, "help-button") < indexOfId(bt, "auth-button"));
+});
+
+test("nav toggle controls the nav and comes before it", () => {
+  const toggle = find(bt, "nav-toggle");
+  assert.equal(toggle.attrs["aria-controls"], "dash-nav");
+  assert.equal(toggle.attrs["aria-expanded"], "false");
+  assert.equal(find(bt, "dash-nav").name, "nav");
+  assert.ok(indexOfId(bt, "nav-toggle") < indexOfId(bt, "dash-nav"));
 });
 
 test("dashboard.css uses only declared tokens and no raw colour", () => {
@@ -146,7 +162,7 @@ test("has every element main.js looks up by id", () => {
   const main = readFileSync(join(here, "dashboard", "main.js"), "utf8");
   const wanted = new Set([...main.matchAll(/\$\("([a-z-]+)"\)/g)].map((m) => m[1]));
   assert.ok(wanted.size >= 8);
-  const present = idsIn(tags);
+  const present = idsIn(bt);
   for (const id of wanted) assert.ok(present.has(id), id);
 });
 

@@ -24,6 +24,13 @@ const panel = (html, id) => html.match(new RegExp(`<div role="tabpanel" id="ledg
 const topPages = (html) => panel(section(html, "pages"), "top-pages");
 const rowCount = (html) => (html.match(/class="ledger-row"/g) || []).length;
 
+const sourceTabs = [
+  ["utm-sources", "Source", "utmSources", "No source"],
+  ["utm-mediums", "Medium", "utmMediums", "No medium"],
+  ["utm-campaigns", "Campaign", "utmCampaigns", "No campaign"],
+  ["refs", "Ref", "refs", "No ref"],
+];
+
 test("sections and their order", () => {
   const html = renderGround(stats());
   const heads = [...html.matchAll(/<h2 class="ledger-title">([^<]*)<\/h2>/g)].map((m) => m[1]);
@@ -36,7 +43,7 @@ test("row limits", () => {
   const html = renderGround(stats({ paths: many(15), browsers: many(9), referrers: many(14, "h") }));
   assert.equal(rowCount(topPages(html)), 10);
   assert.equal(rowCount(panel(section(html, "devices"), "browsers")), 5);
-  assert.equal(rowCount(section(html, "sources").split(`id="ledger-panel-campaigns"`)[0]), 10);
+  assert.equal(rowCount(panel(section(html, "sources"), "referrers")), 10);
 });
 
 test("sort, share and bar width", () => {
@@ -68,15 +75,15 @@ test("share uses all rows, including those cut by the limit", () => {
   assert.match(html, /ledger-share">8%/);
 });
 
-test("(none) is Direct and No campaign; devices are named", () => {
-  const html = renderGround(stats({ referrers: [r("(none)", 5)], utmSources: [r("(none)", 3)], devices: [r("desktop", 1), r("mobile", 1), r("tablet", 1), r("unknown", 1), r("<b>", 1)] }));
-  const src = section(html, "sources");
-  const refs = src.split(`id="ledger-panel-campaigns"`)[0];
-  const camps = src.split(`id="ledger-panel-campaigns"`)[1];
+test("(none) is Direct with a source icon", () => {
+  const html = renderGround(stats({ referrers: [r("(none)", 5)] }));
+  const refs = panel(section(html, "sources"), "referrers");
   assert.match(refs, /aria-hidden="true"[^>]*data-icon="link"[\s\S]*?<\/svg><span>Direct<\/span>/);
-  assert.doesNotMatch(src, /\(none\)/);
-  assert.match(camps, /<span>No campaign<\/span>/);
-  assert.doesNotMatch(camps, /ledger-icon/);
+  assert.doesNotMatch(refs, /\(none\)/);
+});
+
+test("devices are named and escaped", () => {
+  const html = renderGround(stats({ devices: [r("desktop", 1), r("mobile", 1), r("tablet", 1), r("unknown", 1), r("<b>", 1)] }));
   const scr = panel(section(html, "devices"), "screens");
   for (const n of ["Desktop", "Mobile", "Tablet", "Unknown"]) assert.match(scr, new RegExp(`<span>${n}</span>`));
   assert.match(scr, /<span>&lt;b&gt;<\/span>/);
@@ -140,14 +147,49 @@ test("path rows use the mono class, others do not", () => {
 
 test("tabs markup", () => {
   const html = section(renderGround(stats()), "sources");
-  assert.match(html, /data-tabs role="tablist"/);
-  assert.equal((html.match(/role="tab"/g) || []).length, 2);
-  assert.match(html, /aria-selected="true" aria-controls="ledger-panel-referrers"/);
-  assert.match(html, /aria-controls="ledger-panel-campaigns"/);
-  assert.equal((html.match(/role="tabpanel"/g) || []).length, 2);
-  assert.match(html, /id="ledger-panel-campaigns"[^>]* hidden>/);
-  assert.doesNotMatch(html, /id="ledger-panel-referrers"[^>]* hidden/);
-  assert.match(html, /news/);
+  assert.match(html, /data-tabs role="tablist" aria-label="Sources"/);
+  const tabs = [["referrers", "Referrers"], ...sourceTabs];
+  assert.deepEqual([...html.matchAll(/role="tab" id="ledger-tab-([^"]+)"/g)].map((m) => m[1]), tabs.map(([id]) => id));
+  assert.deepEqual([...html.matchAll(/role="tabpanel" id="ledger-panel-([^"]+)"/g)].map((m) => m[1]), tabs.map(([id]) => id));
+  for (const [id, title] of tabs) {
+    const selected = id === "referrers";
+    const tabState = selected ? 'aria-selected="true"' : 'aria-selected="false" tabindex="-1"';
+    assert.ok(html.includes(`id="ledger-tab-${id}" ${tabState} aria-controls="ledger-panel-${id}">${title}</button>`));
+    assert.ok(panel(html, id).startsWith(`<div role="tabpanel" id="ledger-panel-${id}" aria-labelledby="ledger-tab-${id}"${selected ? "" : " hidden"}>`));
+  }
+});
+
+for (const [id, title, field, none] of sourceTabs) {
+  test(`${title} sorts by visitors and shows only the first ten rows`, () => {
+    const rows = many(12, id).map((row) => ({ ...row, views: 100 - row.visitors, sessions: 100 - row.visitors }));
+    const html = panel(section(renderGround(stats({ [field]: rows })), "sources"), id);
+    const keys = [...html.matchAll(/class="ledger-key"><span>([^<]*)<\/span>/g)].map((m) => m[1]);
+    assert.deepEqual(keys, rows.slice(2).reverse().map((row) => row.key));
+    assert.equal(rowCount(html), 10);
+  });
+
+  test(`${title} labels absent values and escapes keys`, () => {
+    const html = panel(section(renderGround(stats({ [field]: [r("(none)", 5), r("<b>", 3)] })), "sources"), id);
+    assert.ok(html.includes(`<span>${none}</span>`));
+    assert.match(html, /<span>&lt;b&gt;<\/span>/);
+    assert.doesNotMatch(html, /\(none\)|<b>|ledger-icon/);
+  });
+}
+
+test("older stats still render the Sources panel", () => {
+  const html = section(renderGround(stats()), "sources");
+  assert.match(panel(html, "referrers"), /Direct/);
+  assert.match(panel(html, "utm-sources"), /news/);
+  for (const id of ["utm-mediums", "utm-campaigns", "refs"]) {
+    assert.match(panel(html, id), /No data for this period\./);
+  }
+});
+
+test("non-array Sources lists render as empty", () => {
+  const html = section(renderGround(stats({ referrers: null, utmSources: "news", utmMediums: {}, utmCampaigns: 1, refs: false })), "sources");
+  for (const id of ["referrers", ...sourceTabs.map(([id]) => id)]) {
+    assert.match(panel(html, id), /No data for this period\./);
+  }
 });
 
 test("devices tabs markup", () => {
@@ -164,14 +206,49 @@ test("devices tabs markup", () => {
 });
 
 test("empty lists", () => {
-  const html = renderGround(stats({ paths: [], referrers: [], utmSources: [], devices: [], browsers: [], oses: [], timeZones: [] }));
+  const html = renderGround(stats({ paths: [], referrers: [], utmSources: [], utmMediums: [], utmCampaigns: [], refs: [], devices: [], browsers: [], oses: [], timeZones: [] }));
   for (const n of ["pages", "countries"]) {
     assert.match(section(html, n), /<h2 class="ledger-title">/);
     assert.match(section(html, n), /No data for this period\./);
   }
   assert.equal((section(html, "devices").match(/No data for this period\./g) || []).length, 3);
-  assert.equal((section(html, "sources").match(/No data for this period\./g) || []).length, 2);
+  assert.equal((section(html, "sources").match(/No data for this period\./g) || []).length, 5);
   assert.doesNotMatch(section(html, "countries"), /Approximate/);
+});
+
+const evHtml = (events, total = { views: 200, sessions: 100, visitors: 100 }) => {
+  const html = renderGround(stats({ events, total }));
+  return html.slice(html.indexOf('<section class="ledger-events">'));
+};
+const shareOf = (html) => [...html.matchAll(/<span class="ledger-share"[^>]*>([^<]*)<\/span>/g)].map((m) => m[1]);
+
+test("events show the rate against visitors", () => {
+  const ev = evHtml([{ name: "signup", count: 8, visitors: 25 }]);
+  assert.deepEqual(shareOf(ev), ["25%"]);
+  assert.match(ev, /title="25% of visitors"/);
+  assert.match(ev, /aria-label="25% of visitors"/);
+  assert.match(ev, /<span class="ledger-value">8 times<\/span>/);
+  assert.match(ev, /ledger-of">percent of visitors who sent the event</);
+});
+
+test("event rate is absent without visitors or a denominator", () => {
+  const none = evHtml([{ name: "a", count: 3, visitors: 0 }, { name: "b", count: 2 }]);
+  assert.deepEqual(shareOf(none), []);
+  const zero = evHtml([{ name: "a", count: 3, visitors: 5 }], { views: 0, sessions: 0, visitors: 0 });
+  assert.deepEqual(shareOf(zero), []);
+  for (const h of [none, zero]) assert.doesNotMatch(h, /NaN|Infinity|of visitors"/);
+});
+
+test("event rate rounds and is not clamped", () => {
+  assert.deepEqual(shareOf(evHtml([{ name: "a", count: 1, visitors: 1 }], { visitors: 3 })), ["33%"]);
+  assert.deepEqual(shareOf(evHtml([{ name: "a", count: 1, visitors: 150 }])), ["150%"]);
+});
+
+test("events keep the count order and escape names", () => {
+  const ev = evHtml([{ name: "x<b>", count: 1, visitors: 1 }, { name: "big", count: 9, visitors: 2 }, { name: "tie", count: 1, visitors: 3 }]);
+  assert.ok(ev.indexOf("big") < ev.indexOf("x&lt;b&gt;"));
+  assert.ok(ev.indexOf("x&lt;b&gt;") < ev.indexOf(">tie<"));
+  assert.doesNotMatch(ev, /x<b>/);
 });
 
 test("events, empty and filled", () => {

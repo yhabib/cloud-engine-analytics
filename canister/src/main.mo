@@ -106,7 +106,7 @@ persistent actor Analytics {
     Health.status();
   };
 
-  public shared query ({ caller }) func resources() : async Types.Resources {
+  public query func resources() : async Types.Resources {
     Runtime.trap("not implemented");
   };
 

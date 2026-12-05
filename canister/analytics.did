@@ -3,6 +3,7 @@ type Stats =
    browsers: vec Row;
    days: vec DayRow;
    devices: vec Row;
+   eventDays: vec EventDayRow;
    events: vec EventRow;
    exitPages: vec PageRow;
    from: nat;
@@ -11,11 +12,14 @@ type Stats =
    pages: vec PageRow;
    paths: vec Row;
    referrers: vec Row;
+   refs: vec Row;
    rejected: nat;
    site: text;
    timeZones: vec Row;
    to: nat;
    total: Count;
+   utmCampaigns: vec Row;
+   utmMediums: vec Row;
    utmSources: vec Row;
  };
 type SiteInfo = 
@@ -100,6 +104,14 @@ type EventRow =
  record {
    count: nat;
    name: text;
+   visitors: nat;
+ };
+type EventDayRow = 
+ record {
+   count: nat;
+   day: nat;
+   name: text;
+   visitors: nat;
  };
 type DayRow = 
  record {
