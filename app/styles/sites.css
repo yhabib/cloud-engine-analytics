@@ -6,6 +6,12 @@
   margin-block-end: var(--space-4);
 }
 
+.sites-head__label {
+  flex: 0 0 auto;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
 .sites-head__search {
   flex: 1 1 14rem;
   min-width: 0;
@@ -215,4 +221,13 @@ a.site-card:focus-visible {
   .site-card.is-placeholder {
     animation: none;
   }
+}
+
+.sites__patterns code {
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.sites__none {
+  color: var(--color-text-muted);
 }

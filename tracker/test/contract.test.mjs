@@ -6,7 +6,7 @@ import { start } from "../src/tracker.ts";
 const fixturePath = fileURLToPath(new URL("../../canister/test/fixtures/beacons.mo", import.meta.url));
 const FIELDS = [
   "title", "origin", "pathname", "search", "referrerUrl", "browserLanguage", "browserTimeZone",
-  "event", "url", "body", "name", "path", "referrer", "utmSource", "language", "timeZone",
+  "event", "value", "url", "body", "name", "path", "referrer", "utmSource", "language", "timeZone",
 ];
 
 function parseFixture() {
@@ -32,7 +32,7 @@ describe("beacon contract fixture", () => {
     vi.restoreAllMocks();
   });
 
-  it("has at least 5 examples with all 16 fields", () => {
+  it("has at least 5 examples with all 17 fields", () => {
     expect(examples.length).toBeGreaterThanOrEqual(5);
     for (const ex of examples) {
       expect(Object.keys(ex).sort(), ex.title).toEqual([...FIELDS].sort());
@@ -66,7 +66,10 @@ describe("beacon contract fixture", () => {
       const script = { getAttribute: (name) => attrs[name] ?? null };
 
       const tracker = start(win, script);
-      if (ex.event !== "") tracker.track(ex.event);
+      if (ex.event !== "") {
+        if (ex.value !== "") tracker.track(ex.event, ex.value);
+        else tracker.track(ex.event);
+      }
 
       const beacon = ex.event === "" ? sent[0] : sent[1];
       expect(beacon, "beacon was sent").toBeDefined();

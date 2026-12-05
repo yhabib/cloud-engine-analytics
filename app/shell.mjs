@@ -34,6 +34,41 @@ export function renderHeader(page, links) {
   );
 }
 
+const APP_PAGES = ["dashboard", "settings"];
+
+const NAV_TOGGLE =
+  '<button type="button" class="dash-nav-toggle" id="nav-toggle" aria-controls="dash-nav" aria-expanded="false" aria-label="Menu">' +
+  '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16" /></svg>' +
+  "</button>";
+
+export function renderAppHeader(page, links) {
+  if (!APP_PAGES.includes(page)) {
+    throw new Error(`Unknown app header page: ${String(page)}`);
+  }
+  if (!links || ["home", "docs", "dashboard", "settings"].some((k) => typeof links[k] !== "string")) {
+    throw new Error("App header links need home, docs, dashboard and settings");
+  }
+  const href = (k) => escapeAttr(links[k]);
+  const current = (name) => (page === name ? ' aria-current="page"' : "");
+  const dash = page === "dashboard";
+  return (
+    '<header class="dash-top">' +
+    `<a class="dash-brand" href="${href("home")}" data-canister-link><img src="/icon.svg" width="28" height="28" alt="" />Analytics</a>` +
+    (dash ? NAV_TOGGLE : "") +
+    `<nav class="dash-nav"${dash ? ' id="dash-nav"' : ""} aria-label="Main">` +
+    `<a href="${href("dashboard")}" data-canister-link${current("dashboard")}>Dashboard</a>` +
+    `<a id="settings-link" href="${href("settings")}" data-canister-link${current("settings")}>Settings</a>` +
+    `<a href="${href("docs")}">Docs</a>` +
+    "</nav>" +
+    '<span class="dash-spacer"></span>' +
+    '<button type="button" class="keys-btn" data-theme-toggle></button>' +
+    (dash ? '<button type="button" id="help-button" aria-label="Keyboard shortcuts">?</button>' : "") +
+    '<button type="button" class="dash-pill" id="auth-button" disabled>Sign in</button>' +
+    (dash ? '<div id="help-panel" hidden></div>' : "") +
+    "</header>"
+  );
+}
+
 export function renderFooter() {
   return `<footer class="shell-footer"><div class="shell__inner shell-footer__inner"><span class="shell-footer__note">No cookies. The IP is never stored. The data lives on your engine.</span><a class="shell-footer__link" href="${GITHUB_URL}" rel="noopener">GitHub</a></div></footer>`;
 }
@@ -48,7 +83,8 @@ export function renderTheme() {
 }
 
 export function applyShell(html, links) {
-  return html.replace(/<!-- shell:(header(?: +([^\s>]*))?|footer|theme) *-->/g, (marker, body, page) => {
+  return html.replace(/<!-- shell:(app-header +[^\s>]*|header(?: +([^\s>]*))?|footer|theme) *-->/g, (marker, body, page) => {
+    if (body.startsWith("app-header")) return renderAppHeader(body.split(/ +/)[1], links);
     if (body === "footer") return renderFooter();
     if (body === "theme") return renderTheme();
     return renderHeader(page, links);

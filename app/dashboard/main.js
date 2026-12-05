@@ -189,6 +189,7 @@ const controller = createController({
   isVisible: () => document.visibilityState === "visible",
   render,
   trackerUrl: window.location.origin + "/tracker.js",
+  location: { protocol: window.location.protocol, host: window.location.host },
 });
 
 function menuItems(kind) {

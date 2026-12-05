@@ -10,6 +10,8 @@ const run = promisify(execFile);
 const here = dirname(fileURLToPath(import.meta.url));
 const baseDir = join(here, 'dist', 'base');
 const REPO = 'https://github.com/yhabib/cloud-engine-analytics';
+// PR #108, the first commit that stores `days` and `months` with `bounces` (no release tag).
+const BOUNCES = '3bc7d65b6f5ca2cfb48e41bd436bb1ed1b826399';
 const PRE_BOUNCES = '0cf43684f1bc6b80c1b12322d008da3e2f1c7abf';
 
 const semver = (tag) => tag.slice(1).split(/[.-]/).slice(0, 3).map((n) => Number(n) || 0);
@@ -38,6 +40,7 @@ export async function baseVersions() {
   const versions = [{ name: 'main', ref: 'main' }];
   const tag = await lastTag();
   if (tag) versions.push({ name: 'last-tag', ref: tag });
+  versions.push({ name: 'bounces', ref: BOUNCES });
   versions.push({ name: 'pre-bounces', ref: PRE_BOUNCES });
   return versions;
 }

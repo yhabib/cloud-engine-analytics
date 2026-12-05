@@ -1,9 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { renderSparkline } from "./sparkline.js";
+import { isHtml } from "../ui/html.js";
 import { readStyle, hasRawColor } from "../css-helpers.mjs";
 
-const pathD = (svg, cls) => svg.match(new RegExp(`class="sparkline__${cls}" d="([^"]*)"`))[1];
+const pathD = (svg, cls) => String(svg).match(new RegExp(`class="sparkline__${cls}" d="([^"]*)"`))[1];
 const points = (d) =>
   [...d.matchAll(/[ML]([\d.]+) ([\d.]+)/g)].map((m) => [Number(m[1]), Number(m[2])]);
 
@@ -49,12 +50,12 @@ test("negative, NaN and missing values count as 0", () => {
 });
 
 test("coordinates have at most 2 decimals", () => {
-  const svg = renderSparkline([1, 2, 3, 7, 1, 1, 1]);
+  const svg = String(renderSparkline([1, 2, 3, 7, 1, 1, 1]));
   assert.ok(!/\d\.\d{3}/.test(svg));
 });
 
 test("svg markup", () => {
-  const svg = renderSparkline(series);
+  const svg = String(renderSparkline(series));
   assert.ok(svg.startsWith('<svg class="sparkline" viewBox="0 0 240 48" preserveAspectRatio="none" aria-hidden="true" focusable="false">'));
   assert.ok(svg.indexOf("sparkline__area") < svg.indexOf("sparkline__line"));
   for (const bad of ["<text", "<line", "<circle"]) assert.ok(!svg.includes(bad));
@@ -64,4 +65,14 @@ test("css uses the bar token and no raw colour", () => {
   const css = readStyle("sparkline");
   assert.ok(css.includes("var(--dash-bar)"));
   assert.ok(!hasRawColor(css));
+});
+
+test("renderSparkline returns Html", () => {
+  assert.ok(isHtml(renderSparkline(series)));
+  assert.ok(isHtml(renderSparkline([])));
+});
+
+test("hostile input is not reflected, values are numbers", () => {
+  const svg = String(renderSparkline(["<img src=x onerror=alert(1)>", 3]));
+  assert.ok(!svg.includes("<img"));
 });
