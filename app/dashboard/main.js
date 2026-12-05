@@ -1,19 +1,35 @@
 import { createClient, createAuth } from "./api.js";
-import { todayDay, buckets, hourBuckets, minuteBuckets, seriesKind, RANGES } from "./range.js";
+import {
+  todayDay,
+  buckets,
+  hourBuckets,
+  minuteBuckets,
+  seriesKind,
+  RANGES,
+  CUSTOM_RANGE,
+  MAX_CUSTOM_DAYS,
+  isoOfDay,
+  dayOfIso,
+} from "./range.js";
 import { createController } from "./controller.js";
 import { resolveCanisterId, readCanisterEnv } from "./canister-id.js";
-import { escape } from "./chart.js";
+import { escape } from "../lib/escape.js";
 import { METRICS, metricValue, formatMetric } from "./metrics.js";
 import { sayHtml, pageTitle } from "./say.js";
 import { changeHtml } from "./changes.js";
 import { SORTS, DEFAULT_SORT } from "./overview.js";
 import { openMenu, closeMenu, isMenuOpen } from "./picker.js";
+import { openCustomPicker, closeCustomPicker, isCustomPickerOpen } from "./custom-picker.js";
+import { zoneNote } from "./zone.js";
 import { shortcutOf, mountHelp } from "./keys.js";
 import { mountNav } from "./nav.js";
 import { mountMetricRow } from "./metric-row.js";
 import { mountChart } from "./plot.js";
+import { findSpikes, SPIKE_METRICS } from "./spikes.js";
+import { spikeNoteHtml } from "./spike-note.js";
 import { mountLive } from "./live.js";
 import { reportStatus } from "./status.js";
+import { isStale, STALE_CLASS, STALE_IDS } from "./stale.js";
 import { initMap } from "./map.js";
 import { init as initTabs } from "../ui/tabs.js";
 import { carryCanister } from "../ui/shell.js";
@@ -23,13 +39,18 @@ const say = $("say");
 const change = $("change");
 const plot = $("plot");
 const axis = $("axis");
+const zoneBox = $("zone");
+const zoneSwitchLabel = $("zone-switch-label");
+const zoneSwitch = $("zone-switch");
+const zoneNoteEl = $("zone-note");
 const caption = $("chart-caption");
 const report = $("report");
 const authButton = $("auth-button");
 const message = $("message");
 const statusLine = $("report-status");
 let signedIn = false;
-let current = null; // the last state given to render
+let current = null; // the last drawn state
+let stale = false;
 let series = [];
 let sortId = DEFAULT_SORT; // the sort chosen on the sites page
 
@@ -50,47 +71,99 @@ function siteOnlyHtml(site) {
   return `<button type="button" class="say-tok" data-pick="site" aria-haspopup="menu" aria-expanded="false">${escape(site)}${CHEVRON}</button>`;
 }
 
-function totalHtml(state) {
+// The series kind of a state: custom ranges depend on their days.
+function kindOf(state) {
+  return seriesKind(state.range, { from: state.from, to: state.to, today: todayDay() });
+}
+
+function totalHtml(state, kind) {
   return sayHtml({
     site: state.site,
     metric: state.metric,
     value: metricValue(state.stats.total, state.metric),
     rangeId: state.range,
     bucket: null,
+    kind,
+    from: state.from,
+    to: state.to,
+    zone: state.zone,
   });
 }
 
 // Realtime draws page views per minute, whatever metric is chosen.
-function chartMetric(state) {
-  return seriesKind(state.range) === "minute" ? "views" : state.metric;
+function chartMetric(state, kind) {
+  return kind === "minute" ? "views" : state.metric;
 }
 
-function seriesOf(state) {
+function seriesOf(state, kind) {
   const { stats } = state;
-  const kind = seriesKind(state.range);
-  if (kind === "hour") return hourBuckets(state.hours ?? [], stats.from, Date.now());
+  if (kind === "hour") return hourBuckets(state.hours ?? [], state.from, Date.now());
   if (kind === "minute") return minuteBuckets(state.realtime?.minutes ?? []);
   return buckets(stats.days, state.range, stats.from, stats.to);
 }
 
+const spikeEl = $("spike");
+let spikes = new Map(); // day -> { value, median } of the last drawn chart
+
+// The flags for the chart: only on day ranges, with a baseline and a spike metric.
+function spikeFlags(state, kind, metric) {
+  spikes = new Map();
+  if (kind !== "day" || !Array.isArray(state.baseline) || !SPIKE_METRICS.includes(metric)) return undefined;
+  spikes = findSpikes(state.baseline, series.map((b) => b.start), metric);
+  return spikes.size ? series.map((b) => spikes.has(b.start)) : undefined;
+}
+
+function chartOptions(state, kind) {
+  const metric = chartMetric(state, kind);
+  const flags = spikeFlags(state, kind, metric);
+  const options = { metric, rangeId: state.range, kind, zone: state.zone };
+  if (flags) options.spikes = flags;
+  return options;
+}
+
+function showSpike(i, metric) {
+  const bucket = i == null ? null : series[i];
+  const info = bucket && !bucket.future ? spikes.get(bucket.start) : undefined;
+  if (!info || !current?.stats) {
+    spikeEl.innerHTML = "";
+    return;
+  }
+  const day = bucket.start;
+  const note = (top) => spikeNoteHtml({ day, value: info.value, median: info.median, metric, top });
+  spikeEl.innerHTML = note(undefined);
+  const site = current.site;
+  controller.dayTop(day).then((top) => {
+    const b = scrubAt == null ? null : series[scrubAt];
+    if (current?.site === site && b && b.start === day && spikes.has(day)) spikeEl.innerHTML = note(top);
+  });
+}
+
 let scrubAt = null; // the bar under the pointer or keyboard, or null
 function onScrub(i) {
+  if (stale) return;
   scrubAt = i;
-  if (!current || !current.stats || isMenuOpen()) return;
+  if (!current || !current.stats || isMenuOpen() || isCustomPickerOpen()) return;
   const bucket = i == null ? null : series[i];
   if (i != null && !bucket) return;
   const shown = bucket && !bucket.future ? bucket : null;
+  const kind = kindOf(current);
+  const metric = chartMetric(current, kind);
   // A minute bar leaves the metric row on the totals.
   row.scrub(shown && bucket.minute == null ? i : null);
+  showSpike(shown ? i : null, metric);
   say.innerHTML = shown
     ? sayHtml({
         site: current.site,
-        metric: chartMetric(current),
-        value: metricValue(shown, chartMetric(current)),
+        metric,
+        value: metricValue(shown, metric),
         rangeId: current.range,
         bucket: shown,
+        kind,
+        from: current.from,
+        to: current.to,
+        zone: current.zone,
       })
-    : totalHtml(current);
+    : totalHtml(current, kind);
 }
 
 const metrics = $("metrics");
@@ -101,7 +174,7 @@ if ($("nav-toggle") && $("dash-nav")) mountNav($("nav-toggle"), $("dash-nav"));
 
 const live = mountLive($("live"), { onOpen: () => controller.selectRange("realtime") });
 // "sites" is left out: the controller hands out a new array on every render.
-const STABLE = ["site", "range", "metric", "stats", "previous", "html", "signedIn", "busy", "message"];
+const STABLE = ["site", "range", "metric", "stats", "previous", "html", "signedIn", "busy", "message", "zone", "from", "to"];
 const sameSites = (a, b) =>
   a === b || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((s, i) => s === b[i] || JSON.stringify(s) === JSON.stringify(b[i])));
 
@@ -122,34 +195,53 @@ function updateStatus(state) {
 
 function render(state) {
   document.title = pageTitle({ site: state.site, rangeId: state.range });
+  stale = isStale(current, state);
+  if (stale) {
+    live.update(state.site ? state.live : null);
+    for (const id of STALE_IDS) $(id).classList.add(STALE_CLASS);
+    report.setAttribute("aria-busy", "true");
+    const text = reportStatus({ kind: "loading" });
+    if (statusLine.textContent !== text) statusLine.textContent = text;
+    return;
+  }
+  for (const id of STALE_IDS) $(id).classList.remove(STALE_CLASS);
+  report.removeAttribute("aria-busy");
   const prev = current;
   const liveOnly = !!prev && state.stats && STABLE.every((k) => prev[k] === state[k]) && sameSites(prev.sites, state.sites);
   current = state;
   const { stats } = state;
+  const kind = stats ? kindOf(state) : null;
   live.update(state.site ? state.live : null);
   if (liveOnly) {
     // A 30 s refresh: only the chart and the live element change.
-    series = seriesOf(state);
+    series = seriesOf(state, kind);
     const keep = scrubAt;
-    chart.update(series, { metric: chartMetric(state), rangeId: state.range });
+    chart.update(series, chartOptions(state, kind));
     if (keep != null) chart.scrub(keep); // update() clears a scrub; put it back
     return;
   }
   closeMenu();
+  closeCustomPicker();
   const focused = document.activeElement?.dataset?.pick;
   if (stats) {
-    say.innerHTML = totalHtml(state);
+    say.innerHTML = totalHtml(state, kind);
     const html = changeHtml({ stats, previous: state.previous, metric: state.metric, rangeId: state.range });
     change.innerHTML = html;
     change.hidden = html === "";
-    series = seriesOf(state);
-    row.update({ total: stats.total, series: seriesKind(state.range) === "minute" ? [] : series, metric: state.metric });
+    series = seriesOf(state, kind);
+    row.update({ total: stats.total, series: kind === "minute" ? [] : series, metric: state.metric });
     metrics.hidden = false;
     plot.hidden = false;
     axis.hidden = false;
-    caption.hidden = !(state.stats && seriesKind(state.range) === "minute");
-    chart.update(series, { metric: chartMetric(state), rangeId: state.range });
+    caption.hidden = kind !== "minute";
+    zoneBox.hidden = kind === "minute";
+    zoneSwitchLabel.hidden = kind !== "hour";
+    zoneSwitch.checked = state.zone === "utc";
+    zoneNoteEl.textContent = zoneNote({ kind, zone: state.zone }) ?? "";
+    chart.update(series, chartOptions(state, kind));
   } else {
+    spikes = new Map();
+    spikeEl.innerHTML = "";
     say.innerHTML = siteOnlyHtml(state.site);
     change.innerHTML = "";
     change.hidden = true;
@@ -158,6 +250,7 @@ function render(state) {
     plot.hidden = true;
     axis.hidden = true;
     caption.hidden = true;
+    zoneBox.hidden = true;
   }
   if (focused) say.querySelector(`[data-pick="${focused}"]`)?.focus();
   if (!prev || prev.html !== state.html || !prev.stats !== !stats) {
@@ -212,15 +305,39 @@ function menuItems(kind) {
     };
   }
   return {
-    items: RANGES.map((r) => ({
+    items: [...RANGES, CUSTOM_RANGE].map((r) => ({
       value: r.id,
       label: r.label,
       key: r.key,
       group: r.group,
       checked: r.id === state.range,
     })),
-    pick: (v) => controller.selectRange(v),
+    pick: (v) => {
+      if (v === CUSTOM_RANGE.id) {
+        // Let the menu click finish bubbling before the picker listens for outside clicks.
+        setTimeout(openCustom, 0);
+      } else {
+        controller.selectRange(v);
+      }
+    },
   };
+}
+
+function openCustom() {
+  const button = say.querySelector('[data-pick="range"]');
+  if (!button || !current?.stats || current.from == null || current.to == null) return false;
+  const today = todayDay();
+  openCustomPicker(
+    button,
+    {
+      from: isoOfDay(current.from),
+      to: isoOfDay(current.to),
+      min: isoOfDay(today - (MAX_CUSTOM_DAYS - 1)),
+      max: isoOfDay(today),
+    },
+    (from, to) => controller.selectCustomRange(dayOfIso(from), dayOfIso(to)),
+  );
+  return true;
 }
 
 function open(kind) {
@@ -238,16 +355,20 @@ say.addEventListener("click", (e) => {
 });
 
 document.addEventListener("keydown", (e) => {
-  if (isMenuOpen()) return;
+  if (isMenuOpen() || isCustomPickerOpen()) return;
   const action = shortcutOf(e);
   if (!action) return;
   if (action === "site" || action === "metric") {
     if (open(action)) e.preventDefault();
+  } else if (action === "custom") {
+    if (!stale && openCustom()) e.preventDefault();
   } else if (RANGES.some((r) => r.id === action)) {
     controller.selectRange(action);
   } else if (action === "prev") {
+    if (stale) return;
     if (current?.stats) chart.step(-1);
   } else if (action === "next") {
+    if (stale) return;
     if (current?.stats) chart.step(1);
   } else if (action === "escape") {
     help.toggle(false);
@@ -262,6 +383,8 @@ document.addEventListener("keydown", (e) => {
     }
   }
 });
+
+zoneSwitch.addEventListener("change", () => controller.selectZone(zoneSwitch.checked ? "utc" : "local"));
 
 authButton.addEventListener("click", () => (signedIn ? controller.signOut() : controller.signIn()));
 report.addEventListener("click", (e) => {

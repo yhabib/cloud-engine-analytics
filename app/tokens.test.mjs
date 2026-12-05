@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readStyle, tokenNames, usedVars, hasRawColor } from "./css-helpers.mjs";
+import { cssRules, readStyle, tokenNames, usedVars, hasRawColor } from "./css-helpers.mjs";
 
 const COLORS = ["bg", "surface", "surface-2", "text", "text-muted", "border", "accent", "accent-hover",
   "on-accent", "danger", "danger-hover", "on-danger", "focus", "overlay"].map((n) => `--color-${n}`);
@@ -12,18 +12,14 @@ const AGREED = [
   "--radius-sm", "--radius-md", "--radius-lg", "--radius-full", "--control-height",
 ];
 
-const tokens = readStyle("tokens");
-const darkStart = tokens.indexOf(':root[data-theme="dark"]');
-const lightCss = tokens.slice(0, darkStart);
-const darkCss = tokens.slice(darkStart);
-
-function values(css) {
-  const out = {};
-  for (const m of css.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)) out[m[1]] = m[2].trim();
-  return out;
-}
-const light = values(lightCss);
-const dark = { ...light, ...values(darkCss) };
+const rules = cssRules(readStyle("tokens"));
+const lightRules = rules.filter(({ media, selectors }) => media === null && selectors.includes(":root"));
+const darkRules = rules.filter(({ media, selectors }) => media === null && selectors.some(
+  (selector) => /^:root\[data-theme\s*=\s*(?:"dark"|'dark'|dark)\s*\]$/.test(selector),
+));
+const light = Object.assign({}, ...lightRules.map(({ decls }) => decls));
+const overrides = Object.assign({}, ...darkRules.map(({ decls }) => decls));
+const dark = { ...light, ...overrides };
 
 function lum(hex) {
   const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
@@ -38,15 +34,15 @@ function ratio(a, b) {
 test("every agreed token is declared", () => {
   const names = tokenNames();
   for (const n of AGREED) assert.ok(names.has(n), `missing ${n}`);
-  assert.match(lightCss, /color-scheme:\s*light;/);
-  assert.doesNotMatch(tokens, /prefers-color-scheme/);
-  assert.match(darkCss, /color-scheme:\s*dark;/);
+  assert.equal(light["color-scheme"], "light");
+  assert.ok(!rules.some(({ media }) => media?.includes("prefers-color-scheme")));
+  assert.equal(overrides["color-scheme"], "dark");
 });
 
 test("dark block redefines every colour and shadow token", () => {
-  assert.ok(darkStart > 0);
-  const d = values(darkCss);
-  for (const n of [...COLORS, "--shadow-md", "--shadow-lg"]) assert.ok(n in d, `dark lacks ${n}`);
+  const lightIndex = rules.indexOf(lightRules[0]);
+  assert.ok(lightIndex >= 0 && rules.indexOf(darkRules[0]) > lightIndex, "expected dark rules after :root");
+  for (const n of [...COLORS, "--shadow-md", "--shadow-lg"]) assert.ok(n in overrides, `dark lacks ${n}`);
 });
 
 test("colours are hex except the overlay", () => {
@@ -70,7 +66,7 @@ for (const [name, theme] of [["light", light], ["dark", dark]]) {
 }
 
 test("base.css uses only declared tokens and no raw colour", () => {
-  const base = readStyle("base");
+  const base = cssRules(readStyle("base")).flatMap(({ decls }) => Object.values(decls)).join("\n");
   const names = tokenNames();
   for (const v of usedVars(base)) assert.ok(names.has(v), `undeclared ${v}`);
   assert.equal(hasRawColor(base), false);
@@ -94,17 +90,16 @@ function blend(fg, bg) {
 }
 
 test("new dashboard tokens are declared in both blocks with the agreed values", () => {
-  const l = values(lightCss), d = values(darkCss);
   for (const n of NEW_DASH) {
-    assert.ok(n in l, `light lacks ${n}`);
-    assert.ok(n in d, `dark lacks ${n}`);
+    assert.ok(n in light, `light lacks ${n}`);
+    assert.ok(n in overrides, `dark lacks ${n}`);
   }
-  for (const n of ["--dash-bar", "--dash-horizon", "--dash-head"]) assert.equal(l[n], l["--dash-ink"], n);
-  assert.equal(l["--dash-chip-edge"], "transparent");
-  assert.equal(d["--dash-bar"], "#bdb8ac");
-  assert.equal(d["--dash-horizon"], "rgba(242, 239, 232, 0.42)");
-  assert.equal(d["--dash-head"], "rgba(242, 239, 232, 0.34)");
-  assert.equal(d["--dash-chip-edge"], "rgba(242, 239, 232, 0.13)");
+  for (const n of ["--dash-bar", "--dash-horizon", "--dash-head"]) assert.equal(light[n], light["--dash-ink"], n);
+  assert.equal(light["--dash-chip-edge"], "transparent");
+  assert.equal(overrides["--dash-bar"], "#bdb8ac");
+  assert.equal(overrides["--dash-horizon"], "rgba(242, 239, 232, 0.42)");
+  assert.equal(overrides["--dash-head"], "rgba(242, 239, 232, 0.34)");
+  assert.equal(overrides["--dash-chip-edge"], "rgba(242, 239, 232, 0.13)");
 });
 
 test("dark sky ends in the paper colour", () => {
@@ -123,8 +118,7 @@ test("every dashboard token is declared", () => {
 });
 
 test("dark block redefines every --dash colour and the menu shadow", () => {
-  const d = values(darkCss);
-  for (const n of [...DASH_COLORS, "--dash-menu-shadow"]) assert.ok(n in d, `dark lacks ${n}`);
+  for (const n of [...DASH_COLORS, "--dash-menu-shadow"]) assert.ok(n in overrides, `dark lacks ${n}`);
 });
 
 test("accent values", () => {
@@ -154,7 +148,7 @@ for (const [name, theme] of [["light", light], ["dark", dark]]) {
 }
 
 test("the live token is no longer declared", () => {
-  for (const n of ["live"]) assert.ok(!tokens.includes(`--dash-${n}:`), `--dash-${n}`);
+  assert.ok(!rules.some(({ decls }) => Object.hasOwn(decls, "--dash-live")));
 });
 
 test("fonts.css has no raw colour", () => {
@@ -166,11 +160,10 @@ const CODE = ["--dash-code", "--dash-code-ink", "--dash-code-dim", "--dash-code-
 
 test("code block tokens are declared, redefined in dark, and readable", () => {
   const names = tokenNames();
-  const d = values(darkCss);
   for (const n of CODE) {
     assert.ok(names.has(n), `missing ${n}`);
-    assert.ok(n in values(lightCss), `light lacks ${n}`);
-    assert.ok(n in d, `dark lacks ${n}`);
+    assert.ok(n in light, `light lacks ${n}`);
+    assert.ok(n in overrides, `dark lacks ${n}`);
   }
   for (const n of CODE.slice(0, 4)) {
     assert.match(light[n], /^#[0-9a-f]{6}$/i, n);
@@ -193,11 +186,9 @@ for (const [name, theme] of [["light", light], ["dark", dark]]) {
 }
 
 test("message and error text use --dash-alert", () => {
-  const css = readStyle("dashboard");
+  const rules = cssRules(readStyle("dashboard"));
   for (const sel of [".dash .dash-message", ".dash .dashboard__state--error"]) {
-    const start = css.indexOf(`${sel} {`);
-    assert.ok(start >= 0, `missing ${sel}`);
-    const rule = css.slice(start, css.indexOf("}", start));
-    assert.match(rule, /color:\s*var\(--dash-alert\)/, sel);
+    const rule = rules.find(({ selectors }) => selectors.includes(sel));
+    assert.equal(rule?.decls.color, "var(--dash-alert)", sel);
   }
 });

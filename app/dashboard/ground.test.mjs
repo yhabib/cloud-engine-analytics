@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { renderGround } from "./ground.js";
-import { readStyle, tokenNames, usedVars, hasRawColor } from "../css-helpers.mjs";
+import { renderGround as renderGroundHtml } from "./ground.js";
+const renderGround = (...args) => String(renderGroundHtml(...args));
+import { escape } from "../ui/html.js";
+import { cssRules, readStyle, tokenNames, usedVars, hasRawColor } from "../css-helpers.mjs";
 
 const r = (key, visitors) => ({ key, views: visitors * 2, sessions: visitors, visitors });
 const many = (n, prefix = "k") => Array.from({ length: n }, (_, i) => r(`${prefix}${i}`, i + 1));
@@ -24,6 +26,13 @@ const panel = (html, id) => html.match(new RegExp(`<div role="tabpanel" id="ledg
 const topPages = (html) => panel(section(html, "pages"), "top-pages");
 const rowCount = (html) => (html.match(/class="ledger-row"/g) || []).length;
 
+const sourceTabs = [
+  ["utm-sources", "Source", "utmSources", "No source"],
+  ["utm-mediums", "Medium", "utmMediums", "No medium"],
+  ["utm-campaigns", "Campaign", "utmCampaigns", "No campaign"],
+  ["refs", "Ref", "refs", "No ref"],
+];
+
 test("sections and their order", () => {
   const html = renderGround(stats());
   const heads = [...html.matchAll(/<h2 class="ledger-title">([^<]*)<\/h2>/g)].map((m) => m[1]);
@@ -36,7 +45,7 @@ test("row limits", () => {
   const html = renderGround(stats({ paths: many(15), browsers: many(9), referrers: many(14, "h") }));
   assert.equal(rowCount(topPages(html)), 10);
   assert.equal(rowCount(panel(section(html, "devices"), "browsers")), 5);
-  assert.equal(rowCount(section(html, "sources").split(`id="ledger-panel-campaigns"`)[0]), 10);
+  assert.equal(rowCount(panel(section(html, "sources"), "referrers")), 10);
 });
 
 test("sort, share and bar width", () => {
@@ -68,15 +77,15 @@ test("share uses all rows, including those cut by the limit", () => {
   assert.match(html, /ledger-share">8%/);
 });
 
-test("(none) is Direct and No campaign; devices are named", () => {
-  const html = renderGround(stats({ referrers: [r("(none)", 5)], utmSources: [r("(none)", 3)], devices: [r("desktop", 1), r("mobile", 1), r("tablet", 1), r("unknown", 1), r("<b>", 1)] }));
-  const src = section(html, "sources");
-  const refs = src.split(`id="ledger-panel-campaigns"`)[0];
-  const camps = src.split(`id="ledger-panel-campaigns"`)[1];
+test("(none) is Direct with a source icon", () => {
+  const html = renderGround(stats({ referrers: [r("(none)", 5)] }));
+  const refs = panel(section(html, "sources"), "referrers");
   assert.match(refs, /aria-hidden="true"[^>]*data-icon="link"[\s\S]*?<\/svg><span>Direct<\/span>/);
-  assert.doesNotMatch(src, /\(none\)/);
-  assert.match(camps, /<span>No campaign<\/span>/);
-  assert.doesNotMatch(camps, /ledger-icon/);
+  assert.doesNotMatch(refs, /\(none\)/);
+});
+
+test("devices are named and escaped", () => {
+  const html = renderGround(stats({ devices: [r("desktop", 1), r("mobile", 1), r("tablet", 1), r("unknown", 1), r("<b>", 1)] }));
   const scr = panel(section(html, "devices"), "screens");
   for (const n of ["Desktop", "Mobile", "Tablet", "Unknown"]) assert.match(scr, new RegExp(`<span>${n}</span>`));
   assert.match(scr, /<span>&lt;b&gt;<\/span>/);
@@ -140,14 +149,49 @@ test("path rows use the mono class, others do not", () => {
 
 test("tabs markup", () => {
   const html = section(renderGround(stats()), "sources");
-  assert.match(html, /data-tabs role="tablist"/);
-  assert.equal((html.match(/role="tab"/g) || []).length, 2);
-  assert.match(html, /aria-selected="true" aria-controls="ledger-panel-referrers"/);
-  assert.match(html, /aria-controls="ledger-panel-campaigns"/);
-  assert.equal((html.match(/role="tabpanel"/g) || []).length, 2);
-  assert.match(html, /id="ledger-panel-campaigns"[^>]* hidden>/);
-  assert.doesNotMatch(html, /id="ledger-panel-referrers"[^>]* hidden/);
-  assert.match(html, /news/);
+  assert.match(html, /data-tabs role="tablist" aria-label="Sources"/);
+  const tabs = [["referrers", "Referrers"], ...sourceTabs];
+  assert.deepEqual([...html.matchAll(/role="tab" id="ledger-tab-([^"]+)"/g)].map((m) => m[1]), tabs.map(([id]) => id));
+  assert.deepEqual([...html.matchAll(/role="tabpanel" id="ledger-panel-([^"]+)"/g)].map((m) => m[1]), tabs.map(([id]) => id));
+  for (const [id, title] of tabs) {
+    const selected = id === "referrers";
+    const tabState = selected ? 'aria-selected="true"' : 'aria-selected="false" tabindex="-1"';
+    assert.ok(html.includes(`id="ledger-tab-${id}" ${tabState} aria-controls="ledger-panel-${id}">${title}</button>`));
+    assert.ok(panel(html, id).startsWith(`<div role="tabpanel" id="ledger-panel-${id}" aria-labelledby="ledger-tab-${id}"${selected ? "" : " hidden"}>`));
+  }
+});
+
+for (const [id, title, field, none] of sourceTabs) {
+  test(`${title} sorts by visitors and shows only the first ten rows`, () => {
+    const rows = many(12, id).map((row) => ({ ...row, views: 100 - row.visitors, sessions: 100 - row.visitors }));
+    const html = panel(section(renderGround(stats({ [field]: rows })), "sources"), id);
+    const keys = [...html.matchAll(/class="ledger-key"><span>([^<]*)<\/span>/g)].map((m) => m[1]);
+    assert.deepEqual(keys, rows.slice(2).reverse().map((row) => row.key));
+    assert.equal(rowCount(html), 10);
+  });
+
+  test(`${title} labels absent values and escapes keys`, () => {
+    const html = panel(section(renderGround(stats({ [field]: [r("(none)", 5), r("<b>", 3)] })), "sources"), id);
+    assert.ok(html.includes(`<span>${none}</span>`));
+    assert.match(html, /<span>&lt;b&gt;<\/span>/);
+    assert.doesNotMatch(html, /\(none\)|<b>|ledger-icon/);
+  });
+}
+
+test("older stats still render the Sources panel", () => {
+  const html = section(renderGround(stats()), "sources");
+  assert.match(panel(html, "referrers"), /Direct/);
+  assert.match(panel(html, "utm-sources"), /news/);
+  for (const id of ["utm-mediums", "utm-campaigns", "refs"]) {
+    assert.match(panel(html, id), /No data for this period\./);
+  }
+});
+
+test("non-array Sources lists render as empty", () => {
+  const html = section(renderGround(stats({ referrers: null, utmSources: "news", utmMediums: {}, utmCampaigns: 1, refs: false })), "sources");
+  for (const id of ["referrers", ...sourceTabs.map(([id]) => id)]) {
+    assert.match(panel(html, id), /No data for this period\./);
+  }
 });
 
 test("devices tabs markup", () => {
@@ -164,14 +208,49 @@ test("devices tabs markup", () => {
 });
 
 test("empty lists", () => {
-  const html = renderGround(stats({ paths: [], referrers: [], utmSources: [], devices: [], browsers: [], oses: [], timeZones: [] }));
+  const html = renderGround(stats({ paths: [], referrers: [], utmSources: [], utmMediums: [], utmCampaigns: [], refs: [], devices: [], browsers: [], oses: [], timeZones: [] }));
   for (const n of ["pages", "countries"]) {
     assert.match(section(html, n), /<h2 class="ledger-title">/);
     assert.match(section(html, n), /No data for this period\./);
   }
   assert.equal((section(html, "devices").match(/No data for this period\./g) || []).length, 3);
-  assert.equal((section(html, "sources").match(/No data for this period\./g) || []).length, 2);
+  assert.equal((section(html, "sources").match(/No data for this period\./g) || []).length, 5);
   assert.doesNotMatch(section(html, "countries"), /Approximate/);
+});
+
+const evHtml = (events, total = { views: 200, sessions: 100, visitors: 100 }) => {
+  const html = renderGround(stats({ events, total }));
+  return html.slice(html.indexOf('<section class="ledger-events">'));
+};
+const shareOf = (html) => [...html.matchAll(/<span class="ledger-share"[^>]*>([^<]*)<\/span>/g)].map((m) => m[1]);
+
+test("events show the rate against visitors", () => {
+  const ev = evHtml([{ name: "signup", count: 8, visitors: 25 }]);
+  assert.deepEqual(shareOf(ev), ["25%"]);
+  assert.match(ev, /title="25% of visitors"/);
+  assert.match(ev, /aria-label="25% of visitors"/);
+  assert.match(ev, /<span class="ledger-value">8 times<\/span>/);
+  assert.match(ev, /ledger-of">percent of visitors who sent the event</);
+});
+
+test("event rate is absent without visitors or a denominator", () => {
+  const none = evHtml([{ name: "a", count: 3, visitors: 0 }, { name: "b", count: 2 }]);
+  assert.deepEqual(shareOf(none), []);
+  const zero = evHtml([{ name: "a", count: 3, visitors: 5 }], { views: 0, sessions: 0, visitors: 0 });
+  assert.deepEqual(shareOf(zero), []);
+  for (const h of [none, zero]) assert.doesNotMatch(h, /NaN|Infinity|of visitors"/);
+});
+
+test("event rate rounds and is not clamped", () => {
+  assert.deepEqual(shareOf(evHtml([{ name: "a", count: 1, visitors: 1 }], { visitors: 3 })), ["33%"]);
+  assert.deepEqual(shareOf(evHtml([{ name: "a", count: 1, visitors: 150 }])), ["150%"]);
+});
+
+test("events keep the count order and escape names", () => {
+  const ev = evHtml([{ name: "x<b>", count: 1, visitors: 1 }, { name: "big", count: 9, visitors: 2 }, { name: "tie", count: 1, visitors: 3 }]);
+  assert.ok(ev.indexOf("big") < ev.indexOf("x&lt;b&gt;"));
+  assert.ok(ev.indexOf("x&lt;b&gt;") < ev.indexOf(">tie<"));
+  assert.doesNotMatch(ev, /x<b>/);
 });
 
 test("events, empty and filled", () => {
@@ -217,12 +296,10 @@ test("ledger.css uses declared tokens, no raw colour, has the 900px query", () =
   const names = tokenNames();
   for (const v of usedVars(css)) assert.ok(names.has(v), `undeclared ${v}`);
   assert.equal(hasRawColor(css), false);
-  assert.match(css, /@media \(max-width: 900px\)/);
-  const media = css.match(/@media \(max-width: 900px\) \{([\s\S]*?)\n\}/)[1];
-  assert.match(media, /\.dash \.ledger-strip \{[^}]*grid-template-columns:\s*1fr;/);
-  for (const sel of css.replace(/\/\*[\s\S]*?\*\//g, "").match(/^[^@\s}][^{]*(?=\{)/gm) ?? []) {
-    for (const s of sel.split(",")) assert.match(s.trim(), /^\.dash /);
-  }
+  const rules = cssRules(css);
+  const strip = rules.find((r) => r.media === "(max-width: 900px)" && r.selectors.includes(".dash .ledger-strip"));
+  assert.equal(strip?.decls["grid-template-columns"], "1fr");
+  for (const { selectors } of rules) for (const s of selectors) assert.match(s, /^\.dash /);
 });
 
 const shareList = (html) => [...html.matchAll(/ledger-share">(\d+)%/g)].map((m) => Number(m[1]));
@@ -247,20 +324,19 @@ test("shown shares sum to at most 100 when rows are cut", () => {
 });
 
 test("ledger.css uses --dash-bar and --dash-head in the right rules", () => {
-  const css = readStyle("ledger").replace(/\/\*[\s\S]*?\*\//g, "");
-  const body = (sel) => css.match(new RegExp(`${sel.replace(/\./g, "\\.")}\\s*\\{([^}]*)\\}`))[1];
-  assert.match(body(".dash .ledger-bar"), /background:\s*var\(--dash-bar\)/);
-  assert.match(body(".dash .ledger-head"), /border-bottom:[^;]*var\(--dash-head\)/);
-  assert.match(body(".dash .ledger-events--empty"), /border-top:[^;]*var\(--dash-head\)/);
+  const rules = cssRules(readStyle("ledger"));
+  const decl = (sel, prop) => rules.find((r) => r.selectors.includes(sel) && r.decls[prop])?.decls[prop];
+  assert.match(decl(".dash .ledger-bar", "background"), /var\(--dash-bar\)/);
+  assert.match(decl(".dash .ledger-head", "border-bottom"), /var\(--dash-head\)/);
+  assert.match(decl(".dash .ledger-events--empty", "border-top"), /var\(--dash-head\)/);
 });
 
 test("ledger.css gives .dash .ledger-tab a box at least 24px high", () => {
-  const css = readStyle("ledger").replace(/\/\*[\s\S]*?\*\//g, "");
-  const m = css.match(/\.dash \.ledger-tab\s*\{([^}]*)\}/);
-  assert.ok(m);
-  const h = m[1].match(/min-height:\s*(\d+(?:\.\d+)?)px/);
-  assert.ok(h && Number(h[1]) >= 24);
-  assert.match(m[1], /box-sizing:\s*border-box/);
+  const rule = cssRules(readStyle("ledger")).find((r) => r.selectors.includes(".dash .ledger-tab") && r.decls["min-height"]);
+  assert.ok(rule);
+  assert.ok(parseFloat(rule.decls["min-height"]) >= 24);
+  assert.match(rule.decls["min-height"], /px$/);
+  assert.equal(rule.decls["box-sizing"], "border-box");
 });
 
 test("a note is printed before the lists and escaped", () => {
@@ -273,8 +349,8 @@ test("a note is printed before the lists and escaped", () => {
 });
 
 test("ledger.css has a .dash .ledger-range-note rule", () => {
-  const css = readStyle("ledger").replace(/\/\*[\s\S]*?\*\//g, "");
-  assert.match(css, /\.dash \.ledger-range-note\s*\{[^}]*margin:\s*0 0 24px/);
+  const rule = cssRules(readStyle("ledger")).find((r) => r.selectors.includes(".dash .ledger-range-note"));
+  assert.equal(rule?.decls.margin, "0 0 24px");
 });
 
 test("no rejected note when rejected is 0, missing or not a number", () => {
@@ -365,5 +441,23 @@ test("page keys are escaped in the new panels", () => {
   for (const p of [exitPanel(html), bouncePanel(html)]) {
     assert.doesNotMatch(p, /<img/);
     assert.match(p, /&lt;img src=x&gt;/);
+  }
+});
+
+test("a hostile beacon key never appears unescaped in any list", () => {
+  const bad = "<img src=x onerror=alert(1)>";
+  const cases = {
+    paths: { paths: [r(bad, 3)] },
+    referrers: { referrers: [r(bad, 3)] },
+    utmSources: { utmSources: [r(bad, 3)] },
+    browsers: { browsers: [r(bad, 3)] },
+    oses: { oses: [r(bad, 3)] },
+    devices: { devices: [r(bad, 3)] },
+    event: { events: [{ name: bad, count: 2, visitors: 1 }] },
+  };
+  for (const [name, over] of Object.entries(cases)) {
+    const out = renderGround(stats(over));
+    assert.ok(!out.includes(bad), name);
+    assert.ok(out.includes(escape(bad)), name);
   }
 });

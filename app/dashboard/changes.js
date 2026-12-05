@@ -1,5 +1,5 @@
 // The "what changed" sentence of the site page. Pure: no DOM, no network.
-import { escape } from "./chart.js";
+import { escape } from "../lib/escape.js";
 import { countries } from "./countries.js";
 
 const NAMES = { visitors: "Visitors", views: "Page views", sessions: "Sessions" };

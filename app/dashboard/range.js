@@ -1,5 +1,8 @@
 // Date ranges, time buckets and URL parameters for the dashboard.
-// Pure module: no dependencies, no DOM. Day numbers are UTC days since the Unix epoch.
+// Pure module: no DOM; depends only on ./metrics.js. Day numbers are UTC days since the Unix epoch.
+
+import { METRICS, DEFAULT_METRIC } from "./metrics.js";
+import { CANISTER_ID_PATTERN } from "./canister-id-pattern.js";
 
 const DAY_MS = 86400000;
 
@@ -12,8 +15,6 @@ export const RANGES = [
   { id: "mtd", label: "Month to date", key: "M", group: 3, phrase: "this month" },
   { id: "12m", label: "Last 12 months", key: "L", group: 3, phrase: "last 12 months" },
 ];
-
-import { METRICS, DEFAULT_METRIC } from "./metrics.js";
 
 export const DEFAULT_RANGE = "30d";
 
@@ -41,7 +42,6 @@ export function dayOfIso(text) {
 
 const SPAN = { realtime: 1, today: 1, "7d": 7, "30d": 30, "12m": 365 };
 
-const CANISTER_RE = /^[a-z2-7]{5}(-[a-z2-7]{1,5}){1,10}$/;
 const SITE_RE = /^[a-z0-9-]{1,64}$/;
 
 const dayFormat = new Intl.DateTimeFormat("en-US", {
@@ -183,7 +183,7 @@ export function parseParams(search) {
     }
   }
   return {
-    canister: canister !== null && CANISTER_RE.test(canister) ? canister : null,
+    canister: canister !== null && CANISTER_ID_PATTERN.test(canister) ? canister : null,
     site: site !== null && SITE_RE.test(site) ? site : null,
     range: rangeId,
     metric: METRICS.some((m) => m.id === metric) ? metric : DEFAULT_METRIC,
@@ -191,21 +191,6 @@ export function parseParams(search) {
     to,
     tz: params.get("tz") === "utc" ? "utc" : "local",
   };
-}
-
-export function toSearch({ canister, site, range, from, to, metric, tz } = {}) {
-  const params = new URLSearchParams();
-  if (canister != null) params.set("canister", canister);
-  if (site != null) params.set("site", site);
-  if (range != null) params.set("range", range);
-  if (range === "custom" && from != null && to != null) {
-    params.set("from", isoOfDay(from));
-    params.set("to", isoOfDay(to));
-  }
-  if (metric != null) params.set("metric", metric);
-  if (tz === "utc") params.set("tz", "utc");
-  const s = params.toString();
-  return s ? `?${s}` : "?";
 }
 
 export function formatNumber(n) {

@@ -10,6 +10,7 @@ import {
   installCanister,
   upgradeCanister,
   beacon,
+  okOf,
 } from './setup.mjs';
 
 test('idlFactory has the methods of analytics.did', () => {
@@ -35,9 +36,9 @@ test('install, add a site, count a page view, upgrade', async () => {
   assert.deepEqual(await actor.list_public_sites(), []);
 
   actor.setIdentity(controller);
-  await actor.add_owner(owner.getPrincipal());
+  okOf(await actor.add_owner(owner.getPrincipal()));
   actor.setIdentity(owner);
-  await actor.add_site('demo', ['https://demo.example']);
+  okOf(await actor.add_site('demo', ['https://demo.example']));
   const status = await beacon(actor, {
     site: 'demo',
     origin: 'https://demo.example',
@@ -48,10 +49,10 @@ test('install, add a site, count a page view, upgrade', async () => {
   });
   assert.equal(status, 204);
 
-  const owners = await actor.get_owners();
-  const sites = await actor.list_sites();
+  const owners = okOf(await actor.get_owners());
+  const sites = okOf(await actor.list_sites());
   await upgradeCanister(pic, canisterId, wasm);
-  assert.deepEqual(await actor.get_owners(), owners);
-  assert.deepEqual(await actor.list_sites(), sites);
+  assert.deepEqual(okOf(await actor.get_owners()), owners);
+  assert.deepEqual(okOf(await actor.list_sites()), sites);
   assert.equal(sites.length, 1);
 });

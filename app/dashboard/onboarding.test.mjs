@@ -1,11 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  ownerCommand, renderNotOwner, renderCreateSite, installSnippet, canisterUrl,
-  renderWaiting, renderNotice, hasData, RETENTION_DAYS, POLL_MS,
+  ownerCommand, renderNotOwner as renderNotOwnerHtml, renderCreateSite as renderCreateSiteHtml, installSnippet, canisterUrl,
+  renderWaiting as renderWaitingHtml, renderNotice as renderNoticeHtml, hasData, RETENTION_DAYS, POLL_MS,
 } from "./onboarding.js";
-import { escape } from "./chart.js";
+import { escape } from "../lib/escape.js";
 import { readStyle, tokenNames, usedVars, hasRawColor } from "../css-helpers.mjs";
+
+const renderNotOwner = (...a) => String(renderNotOwnerHtml(...a));
+const renderCreateSite = (...a) => String(renderCreateSiteHtml(...a));
+const renderWaiting = (...a) => String(renderWaitingHtml(...a));
+const renderNotice = (...a) => String(renderNoticeHtml(...a));
 
 const NASTY = `<"&`;
 const ESCAPED = "&lt;&quot;&amp;";

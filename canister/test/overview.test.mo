@@ -1,3 +1,4 @@
+import { suite; test } "mo:test";
 import Hourly "../src/Hourly";
 import Sites "../src/Sites";
 import Store "../src/Store";
@@ -25,31 +26,38 @@ let sites : [Sites.Site] = [
 ];
 let pub = ["b"];
 
-assert Sites.readableIds(sites, pub, false) == ["b"];
-assert Sites.readableIds(sites, pub, true) == ["a", "b", "c"];
-assert Sites.readableIds(sites, [], false) == [];
+suite("Hourly.overview", func() {
+  var b : Both = (Store.empty(), Hourly.empty());
+  b := rec(b, "a", "v1", 1000);
+  b := rec(b, "b", "v1", 1000);
+  b := rec(b, "b", "v2", 1001);
+  b := rec(b, "b", "v3", 1100);
 
-var b : Both = (Store.empty(), Hourly.empty());
-b := rec(b, "a", "v1", 1000);
-b := rec(b, "b", "v1", 1000);
-b := rec(b, "b", "v2", 1001);
-b := rec(b, "b", "v3", 1100);
+  test("readableIds gives the public sites to a non-owner and all sites to the owner", func() {
+    assert Sites.readableIds(sites, pub, false) == ["b"];
+    assert Sites.readableIds(sites, pub, true) == ["a", "b", "c"];
+    assert Sites.readableIds(sites, [], false) == [];
+  });
 
-// non-owner: only the public site, same rows as Hourly.rows
-let ov = Hourly.overview(b.1, Sites.readableIds(sites, pub, false), 900, 1050, 1100);
-assert ov.size() == 1;
-assert ov[0].site == "b";
-assert ov[0].hours == Hourly.rows(b.1, "b", 900, 1050, 1100);
-assert ov[0].hours.size() == 2; // hour 1100 is outside the range
+  test("non-owner: only the public site, same rows as Hourly.rows", func() {
+    let ov = Hourly.overview(b.1, Sites.readableIds(sites, pub, false), 900, 1050, 1100);
+    assert ov.size() == 1;
+    assert ov[0].site == "b";
+    assert ov[0].hours == Hourly.rows(b.1, "b", 900, 1050, 1100);
+    assert ov[0].hours.size() == 2; // hour 1100 is outside the range
+  });
 
-// owner: all sites in order; a site without hits has no hours
-let all = Hourly.overview(b.1, Sites.readableIds(sites, pub, true), 900, 1200, 1100);
-assert all.size() == 3;
-assert all[0].site == "a" and all[0].hours.size() == 1;
-assert all[1].site == "b" and all[1].hours.size() == 3;
-assert all[2].site == "c" and all[2].hours == [];
+  test("owner: all sites in order; a site without hits has no hours", func() {
+    let all = Hourly.overview(b.1, Sites.readableIds(sites, pub, true), 900, 1200, 1100);
+    assert all.size() == 3;
+    assert all[0].site == "a" and all[0].hours.size() == 1;
+    assert all[1].site == "b" and all[1].hours.size() == 3;
+    assert all[2].site == "c" and all[2].hours == [];
+  });
 
-// hours older than the 192 kept hours are left out
-let old = Hourly.overview(b.1, ["a", "b"], 0, 5000, 1000 + 192);
-assert old[0].hours == [];
-assert old[1].hours.size() == 2;
+  test("hours older than the 192 kept hours are left out", func() {
+    let old = Hourly.overview(b.1, ["a", "b"], 0, 5000, 1000 + 192);
+    assert old[0].hours == [];
+    assert old[1].hours.size() == 2;
+  });
+});

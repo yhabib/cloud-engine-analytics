@@ -11,7 +11,6 @@ import {
   minuteBuckets,
   buckets,
   parseParams,
-  toSearch,
   formatNumber,
   isoOfDay,
   dayOfIso,
@@ -187,16 +186,6 @@ test("parseParams", () => {
   assert.equal(parseParams("?range=1y").range, DEFAULT_RANGE);
 });
 
-test("toSearch round-trips", () => {
-  const v = { canister: CANISTER, site: "my-site", range: "12m", metric: "views", from: null, to: null, tz: "local" };
-  const s = toSearch(v);
-  assert.ok(s.startsWith("?"));
-  assert.deepEqual(parseParams(s), v);
-  const partial = toSearch({ canister: null, site: "x", range: "7d" });
-  assert.ok(!partial.includes("canister"));
-  assert.deepEqual(parseParams(partial), { canister: null, site: "x", range: "7d", metric: "visitors", from: null, to: null, tz: "local" });
-});
-
 test("formatNumber", () => {
   assert.equal(formatNumber(12345), "12,345");
   assert.equal(formatNumber(0), "0");
@@ -207,7 +196,6 @@ test("params contract fixture", () => {
   assert.ok(entries.length >= 6);
   for (const e of entries) {
     assert.deepEqual(parseParams(e.search), e.params, e.search);
-    if (!e.parseOnly) assert.equal(toSearch(e.params), e.search);
   }
 });
 

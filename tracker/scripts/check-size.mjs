@@ -2,7 +2,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 
-const LIMIT = 1536;
+import { SIZE_LIMIT } from "./size-limit.mjs";
+
 const dist = fileURLToPath(new URL("../dist/", import.meta.url));
 
 let files;
@@ -17,8 +18,8 @@ if (files.length !== 1 || files[0] !== "tracker.js") {
   process.exit(1);
 }
 const size = gzipSync(readFileSync(dist + "tracker.js")).length;
-console.log(`tracker.js: ${size} bytes gzipped (limit ${LIMIT})`);
-if (size >= LIMIT) {
+console.log(`tracker.js: ${size} bytes gzipped (limit ${SIZE_LIMIT})`);
+if (size >= SIZE_LIMIT) {
   console.error("tracker.js is too large");
   process.exit(1);
 }

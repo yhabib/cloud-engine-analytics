@@ -1,0 +1,13 @@
+/* The note for a spike day bar. Two lines high, so it never moves the chart. */
+.dash .dash-spike {
+  margin: var(--space-2) 0 0;
+  min-height: calc(2 * 1.4em);
+  font-family: var(--font-dash);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  color: var(--dash-ink-3);
+}
+
+.dash .dash-spike:empty {
+  min-height: calc(2 * 1.4em);
+}

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isValidSiteId, normalizeOrigin, parseOrigins } from "./validate.js";
+import { isValidSiteId, normalizeOrigin, parseOrigins, isValidPathPattern, parsePathPatterns } from "./validate.js";
 
 test("valid site ids", () => {
   for (const id of ["a", "my-site", "site-1", "0", "a".repeat(64), "-"]) assert.equal(isValidSiteId(id), true, id);
@@ -30,4 +30,20 @@ test("parseOrigins splits on mixed separators, dedupes and reports invalid parts
 
 test("parseOrigins on empty text", () => {
   assert.deepEqual(parseOrigins(" \n, "), { origins: [], invalid: [] });
+});
+
+test("valid path patterns", () => {
+  for (const p of ["/proposal/:id", "/user/:principal/posts/:post", "/:a", "/a/:" + "x".repeat(32), "/a-b/:id_1"]) assert.equal(isValidPathPattern(p), true, p);
+});
+
+test("invalid path patterns", () => {
+  for (const p of ["/proposal/123", "/proposal/:id/", "proposal/:id", "/a//:id", "/:", "/a/:id-x", "/", "", "/a/:" + "x".repeat(33), "/a?/:id", "/a#/:id", "/a,b/:id", "/a b/:id", "/" + "a".repeat(200) + "/:id", null])
+    assert.equal(isValidPathPattern(p), false, String(p));
+  assert.equal(isValidPathPattern("/" + "a".repeat(190) + "/:id"), true);
+});
+
+test("parsePathPatterns splits, dedupes, keeps order and reports invalid parts", () => {
+  assert.deepEqual(parsePathPatterns("/a/:id, /b/:x\n/a/:id\t/bad  nope,,"), { patterns: ["/a/:id", "/b/:x"], invalid: ["/bad", "nope"] });
+  assert.deepEqual(parsePathPatterns(" \n"), { patterns: [], invalid: [] });
+  assert.deepEqual(parsePathPatterns(undefined), { patterns: [], invalid: [] });
 });

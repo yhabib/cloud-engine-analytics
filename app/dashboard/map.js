@@ -1,7 +1,7 @@
 // World map of visitors by country. Pure functions that return markup; no dependencies.
 // Colours come from CSS (app/styles/map.css) through the class names used here.
 import { VIEWBOX, SHAPES } from "./world.js";
-import { escape } from "./chart.js";
+import { html } from "../ui/html.js";
 
 const LABEL = "Map of visitors by country. The Countries tab lists the same data.";
 
@@ -38,14 +38,12 @@ export function renderMap(places) {
     const visitors = row && row.visitors > 0 ? row.visitors : 0;
     const name = visitors > 0 ? (row.name ?? code) : regionName(code);
     const text = readoutText(name, visitors);
-    const base = `data-code="${escape(code)}" data-name="${escape(name)}" data-visitors="${visitors}" d="${escape(SHAPES[code])}"`;
-    const title = `<title>${escape(text)}</title>`;
     if (visitors > 0) {
-      return `<path class="map-country map-country--on" style="--map-share:${fillShare(visitors, max)}%" tabindex="0" role="img" aria-label="${escape(text)}" ${base}>${title}</path>`;
+      return html`<path class="map-country map-country--on" style="--map-share:${fillShare(visitors, max)}%" tabindex="0" role="img" aria-label="${text}" data-code="${code}" data-name="${name}" data-visitors="${visitors}" d="${SHAPES[code]}"><title>${text}</title></path>`;
     }
-    return `<path class="map-country" ${base}>${title}</path>`;
+    return html`<path class="map-country" data-code="${code}" data-name="${name}" data-visitors="${visitors}" d="${SHAPES[code]}"><title>${text}</title></path>`;
   });
-  return `<div class="map"><svg class="map-svg" viewBox="${escape(VIEWBOX)}" role="group" aria-label="${escape(LABEL)}">${paths.join("")}</svg><p class="map-readout" aria-live="polite"></p></div>`;
+  return html`<div class="map"><svg class="map-svg" viewBox="${VIEWBOX}" role="group" aria-label="${LABEL}">${paths}</svg><p class="map-readout" aria-live="polite"></p></div>`;
 }
 
 export function initMap(root) {
