@@ -13,5 +13,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["settings/**/*.ts", "dashboard/**/*.js"]
+  "include": ["settings/**/*.ts", "dashboard/**/*.js", "../shared/ui/**/*.ts"]
 }

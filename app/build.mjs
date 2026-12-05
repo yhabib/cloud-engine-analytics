@@ -44,6 +44,23 @@ const bundleOptions = {
   logLevel: "silent",
 };
 
+async function buildUi(outDir) {
+  const entryPoints = readdirSync(uiDir)
+    .filter((f) => f.endsWith(".ts") || f.endsWith(".js"))
+    .sort()
+    .map((f) => join(uiDir, f));
+  await bundle({
+    entryPoints,
+    outdir: join(outDir, "ui"),
+    bundle: false,
+    format: "esm",
+    target: "es2020",
+    platform: "browser",
+    minify: false,
+    logLevel: "silent",
+  });
+}
+
 export async function build(outDir = defaultOutDir, env = process.env) {
   if (!existsSync(trackerFile)) {
     throw new Error(
@@ -83,10 +100,7 @@ export async function build(outDir = defaultOutDir, env = process.env) {
   for (const f of readdirSync(fontsDir).filter((f) => f.endsWith(".woff2"))) {
     cpSync(join(fontsDir, f), join(outDir, "fonts", f));
   }
-  mkdirSync(join(outDir, "ui"), { recursive: true });
-  for (const f of readdirSync(uiDir).filter((f) => f.endsWith(".js"))) {
-    cpSync(join(uiDir, f), join(outDir, "ui", f));
-  }
+  await buildUi(outDir);
   cpSync(iconFile, join(outDir, "icon.svg"));
   cpSync(trackerFile, join(outDir, "tracker.js"));
 }
