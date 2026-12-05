@@ -11,10 +11,19 @@ function fakeEl() {
     listeners: {},
     textContent: "",
     ownerDocument: { createElement: fakeEl },
-    setAttribute(k, v) { this.attrs[k] = String(v); },
-    appendChild(c) { this.children.push(c); return c; },
-    replaceChildren(...c) { this.children = c; },
-    addEventListener(t, f) { this.listeners[t] = f; },
+    setAttribute(k, v) {
+      this.attrs[k] = String(v);
+    },
+    appendChild(c) {
+      this.children.push(c);
+      return c;
+    },
+    replaceChildren(...c) {
+      this.children = c;
+    },
+    addEventListener(t, f) {
+      this.listeners[t] = f;
+    },
   };
   return el;
 }
@@ -35,7 +44,10 @@ test("mount builds five buttons", () => {
   assert.equal(el.className, "x metric-row");
   assert.equal(el.attrs.role, "group");
   assert.equal(el.attrs["aria-label"], "Metrics");
-  assert.deepEqual(el.children.map((b) => b.children[0].textContent), ["Visitors", "Page views", "Sessions", "Views per session", "Bounce rate"]);
+  assert.deepEqual(
+    el.children.map((b) => b.children[0].textContent),
+    ["Visitors", "Page views", "Sessions", "Views per session", "Bounce rate"],
+  );
   el.children.forEach((b, i) => {
     assert.equal(b.attrs.type, "button");
     assert.equal(b.className, "metric-btn");

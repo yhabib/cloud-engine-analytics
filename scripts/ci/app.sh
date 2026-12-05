@@ -7,6 +7,7 @@ bash -n scripts/deploy.sh
 (cd tracker && npm ci && npm run build)
 cd app
 npm ci
+npm run typecheck
 log="$(mktemp)"
 trap 'rm -f "$log"' EXIT
 npm run coverage 2>&1 | tee "$log"
