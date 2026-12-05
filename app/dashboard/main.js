@@ -65,11 +65,13 @@ let sortId = DEFAULT_SORT; // the sort chosen on the sites page
 
 carryCanister(document, window.location.search);
 
-const built = /** @type {HTMLMetaElement | null} */ (document.querySelector('meta[name="analytics-canister-id"]'))?.content ?? "";
+const built =
+  /** @type {HTMLMetaElement | null} */ (document.querySelector('meta[name="analytics-canister-id"]'))?.content ?? "";
 const canisterId = resolveCanisterId({ search: window.location.search, built, env: readCanisterEnv() });
 
 const canister = new URLSearchParams(window.location.search).get("canister")?.trim();
-if (canister) /** @type {HTMLAnchorElement} */ ($("settings-link")).href = `/settings?canister=${encodeURIComponent(canister)}`;
+if (canister)
+  /** @type {HTMLAnchorElement} */ ($("settings-link")).href = `/settings?canister=${encodeURIComponent(canister)}`;
 
 const CHEVRON = raw(
   '<svg class="say-chev" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -85,7 +87,11 @@ function siteOnlyHtml(site) {
 // The series kind of a state: custom ranges depend on their days.
 /** @param {State} state */
 function kindOf(state) {
-  return seriesKind(state.range, { from: /** @type {number} */ (state.from), to: /** @type {number} */ (state.to), today: todayDay() });
+  return seriesKind(state.range, {
+    from: /** @type {number} */ (state.from),
+    to: /** @type {number} */ (state.to),
+    today: todayDay(),
+  });
 }
 
 /**
@@ -139,7 +145,11 @@ let spikes = new Map(); // day -> { value, median } of the last drawn chart
 function spikeFlags(state, kind, metric) {
   spikes = new Map();
   if (kind !== "day" || !Array.isArray(state.baseline) || !SPIKE_METRICS.includes(metric)) return undefined;
-  spikes = findSpikes(state.baseline, series.map((b) => b.start), metric);
+  spikes = findSpikes(
+    state.baseline,
+    series.map((b) => b.start),
+    metric,
+  );
   return spikes.size ? series.map((b) => spikes.has(b.start)) : undefined;
 }
 
@@ -219,20 +229,38 @@ if ($("nav-toggle") && $("dash-nav")) mountNav($("nav-toggle"), $("dash-nav"));
 const live = mountLive($("live"), { onOpen: () => controller.selectRange("realtime") });
 // "sites" is left out: the controller hands out a new array on every render.
 /** @type {(keyof State)[]} */
-const STABLE = ["site", "range", "metric", "stats", "previous", "html", "signedIn", "busy", "message", "zone", "from", "to"];
+const STABLE = [
+  "site",
+  "range",
+  "metric",
+  "stats",
+  "previous",
+  "html",
+  "signedIn",
+  "busy",
+  "message",
+  "zone",
+  "from",
+  "to",
+];
 /**
  * @param {string[] | undefined} a
  * @param {string[] | undefined} b
  */
 const sameSites = (a, b) =>
-  a === b || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((s, i) => s === b[i] || JSON.stringify(s) === JSON.stringify(b[i])));
+  a === b ||
+  (Array.isArray(a) &&
+    Array.isArray(b) &&
+    a.length === b.length &&
+    a.every((s, i) => s === b[i] || JSON.stringify(s) === JSON.stringify(b[i])));
 
 /** @param {State} state */
 function updateStatus(state) {
   /** @type {{ kind: string, site?: string | null, rangeId?: string, count?: number, query?: string }} */
   let info = { kind: "other" };
   if (state.stats) info = { kind: "report", site: state.site, rangeId: state.range };
-  else if (report.querySelector('[aria-busy="true"]') && !report.querySelector("[data-site-card]")) info = { kind: "loading" };
+  else if (report.querySelector('[aria-busy="true"]') && !report.querySelector("[data-site-card]"))
+    info = { kind: "loading" };
   else if (report.querySelector("[data-site-grid]")) {
     info = {
       kind: "sites",
@@ -259,7 +287,8 @@ function render(state) {
   for (const id of STALE_IDS) $(id).classList.remove(STALE_CLASS);
   report.removeAttribute("aria-busy");
   const prev = current;
-  const liveOnly = !!prev && state.stats && STABLE.every((k) => prev[k] === state[k]) && sameSites(prev.sites, state.sites);
+  const liveOnly =
+    !!prev && state.stats && STABLE.every((k) => prev[k] === state[k]) && sameSites(prev.sites, state.sites);
   current = state;
   const { stats } = state;
   const kind = stats ? kindOf(state) : null;
@@ -455,7 +484,9 @@ report.addEventListener("click", (e) => {
 });
 
 report.addEventListener("input", (e) => {
-  const input = /** @type {HTMLInputElement | null} */ (/** @type {Element} */ (e.target).closest("[data-site-search]"));
+  const input = /** @type {HTMLInputElement | null} */ (
+    /** @type {Element} */ (e.target).closest("[data-site-search]")
+  );
   if (input) controller.setQuery(input.value);
 });
 report.addEventListener("click", (e) => {
@@ -475,12 +506,16 @@ report.addEventListener("click", (e) => {
 });
 
 report.addEventListener("submit", (e) => {
-  const form = /** @type {HTMLFormElement | null} */ (/** @type {Element} */ (e.target).closest('form[data-form="create-site"]'));
+  const form = /** @type {HTMLFormElement | null} */ (
+    /** @type {Element} */ (e.target).closest('form[data-form="create-site"]')
+  );
   if (!form) return;
   e.preventDefault();
   controller.createSite(
-    /** @type {{ id: HTMLInputElement, origins: HTMLInputElement }} */ (/** @type {unknown} */ (form.elements)).id.value,
-    /** @type {{ id: HTMLInputElement, origins: HTMLInputElement }} */ (/** @type {unknown} */ (form.elements)).origins.value,
+    /** @type {{ id: HTMLInputElement, origins: HTMLInputElement }} */ (/** @type {unknown} */ (form.elements)).id
+      .value,
+    /** @type {{ id: HTMLInputElement, origins: HTMLInputElement }} */ (/** @type {unknown} */ (form.elements)).origins
+      .value,
   );
 });
 

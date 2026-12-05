@@ -86,20 +86,13 @@ export function axisLabels(series, rangeId, { kind, zone, timeZone } = {}) {
     // Without a zone or kind, a preset keeps its plain UTC labels.
     const legacy = zone === undefined && kind === undefined;
     return list.map((b, i) => ({
-      text:
-        legacy && i === 0
-          ? "00:00 UTC"
-          : i % 6 === 0
-            ? hourLabel(b.hour, zone ?? "utc", { timeZone })
-            : "",
+      text: legacy && i === 0 ? "00:00 UTC" : i % 6 === 0 ? hourLabel(b.hour, zone ?? "utc", { timeZone }) : "",
       end: false,
     }));
   }
   if (k === "minute") {
     return list.map((_, i) =>
-      i === n - 1
-        ? { text: "Now", end: true }
-        : { text: i <= 20 && i % 10 === 0 ? `-${30 - i} min` : "", end: false },
+      i === n - 1 ? { text: "Now", end: true } : { text: i <= 20 && i % 10 === 0 ? `-${30 - i} min` : "", end: false },
     );
   }
   if (rangeId === "custom") {
@@ -184,7 +177,13 @@ export function barText(bucket, metric, rangeId) {
 }
 
 /** @type {Record<string, string | undefined> & { visitors: string }} */
-const UNITS = { visitors: "Visitors", views: "Page views", sessions: "Sessions", "views-per-session": "Views per session", "bounce-rate": "Bounce rate" };
+const UNITS = {
+  visitors: "Visitors",
+  views: "Page views",
+  sessions: "Sessions",
+  "views-per-session": "Views per session",
+  "bounce-rate": "Bounce rate",
+};
 
 const SPIKE_NOTE = "Marked bars are well above the usual for their weekday.";
 
@@ -244,7 +243,8 @@ export function mountChart(plotEl, axisEl, { onScrub } = {}) {
   }
   /** @type {Chart["scrub"]} */
   function scrub(i, announce = false) {
-    const next = Number.isInteger(i) && /** @type {number} */ (i) >= 0 && /** @type {number} */ (i) < bars.length ? i : null;
+    const next =
+      Number.isInteger(i) && /** @type {number} */ (i) >= 0 && /** @type {number} */ (i) < bars.length ? i : null;
     if (announce && next != null) live.textContent = barText(current[next], currentOpts.metric, currentOpts.rangeId);
     if (next === at) return;
     at = next;

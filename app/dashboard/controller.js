@@ -9,7 +9,15 @@ import { renderSitesHeader, renderSiteGrid, renderSitesLoading } from "./site-ca
 import { METRICS } from "./metrics.js";
 import { renderLoading, renderError } from "./panels.js";
 import { renderGround } from "./ground.js";
-import { renderNotice, renderNotOwner, renderCreateSite, renderWaiting, hasData, RETENTION_DAYS, POLL_MS } from "./onboarding.js";
+import {
+  renderNotice,
+  renderNotOwner,
+  renderCreateSite,
+  renderWaiting,
+  hasData,
+  RETENTION_DAYS,
+  POLL_MS,
+} from "./onboarding.js";
 import { topOfDay } from "./spikes.js";
 import { html } from "../ui/html.js";
 import { validateCreate } from "../lib/validate.ts";
@@ -23,7 +31,9 @@ export const REALTIME_MS = 30000;
  */
 const customDates = (range, { from, to }) =>
   // the custom dates are set whenever the range is custom
-  range === CUSTOM_RANGE.id ? { from: isoOfDay(/** @type {number} */ (from)), to: isoOfDay(/** @type {number} */ (to)) } : {};
+  range === CUSTOM_RANGE.id
+    ? { from: isoOfDay(/** @type {number} */ (from)), to: isoOfDay(/** @type {number} */ (to)) }
+    : {};
 
 const REALTIME_NOTE = "The lists show all of today (UTC), not only the last 30 minutes.";
 const NO_CANISTER =
@@ -35,7 +45,9 @@ const SIGN_IN = { label: "Sign in", action: "sign-in" };
 
 /** @param {unknown} error */
 export function errorMessage(error) {
-  const text = String((error && /** @type {{ message?: unknown }} */ (error).message) || error || "Something went wrong.");
+  const text = String(
+    (error && /** @type {{ message?: unknown }} */ (error).message) || error || "Something went wrong.",
+  );
   if (/not authorized/i.test(text)) return NOT_PUBLIC;
   if (/unknown site/i.test(text)) return NO_SITE;
   return text;
@@ -265,8 +277,7 @@ export function createController({
     }, REALTIME_MS);
   }
   /** @param {string} site */
-  const retentionStats = (site) =>
-    client.stats(site, todayDay() - (RETENTION_DAYS - 1), todayDay());
+  const retentionStats = (site) => client.stats(site, todayDay() - (RETENTION_DAYS - 1), todayDay());
   /** @param {string} site */
   function loadBaseline(site) {
     if (baselineSite === site) return;
@@ -304,7 +315,13 @@ export function createController({
   /** @param {Partial<State>} [patch] */
   const emit = (patch = {}) => {
     // `stats` and `previous` are set only together with the report; any new html clears it.
-    state = { ...state, ...("html" in patch ? { stats: null, previous: null, hours: null, realtime: null, grid: null, loading: false } : {}), ...patch };
+    state = {
+      ...state,
+      ...("html" in patch
+        ? { stats: null, previous: null, hours: null, realtime: null, grid: null, loading: false }
+        : {}),
+      ...patch,
+    };
     render({ ...state, sites: [...state.sites] });
   };
 
@@ -355,13 +372,23 @@ export function createController({
       // Only an owner reaches this path signed in; a failed resources call just drops the block.
       const status =
         owner && typeof client.resources === "function"
-          ? Promise.resolve().then(() => /** @type {() => Promise<any>} */ (client.resources)()).then((r) => r ?? null, () => null)
+          ? Promise.resolve()
+              .then(() => /** @type {() => Promise<any>} */ (client.resources)())
+              .then(
+                (r) => r ?? null,
+                () => null,
+              )
           : Promise.resolve(null);
       const [entries, resources] = await Promise.all([client.overview(fromHour, toHour), status]);
       if (id !== seq) return;
       statusHtml = resources ? renderCanisterStatus(resources) : html``;
       sitesView = { summary: summarize(entries, toHour), link };
-      emit({ html: wrap(html`${renderSitesHeader({ query, sort, owner, canister, single: ids.length === 1 })}${gridHtml()}${statusHtml}`), busy: false });
+      emit({
+        html: wrap(
+          html`${renderSitesHeader({ query, sort, owner, canister, single: ids.length === 1 })}${gridHtml()}${statusHtml}`,
+        ),
+        busy: false,
+      });
     } catch (error) {
       if (id !== seq) return;
       emit({ html: renderError(errorMessage(error)), busy: false });
@@ -399,7 +426,10 @@ export function createController({
           ? null
           : Promise.resolve()
               .then(() => client.stats(site, from - span, from - 1))
-              .then((p) => p ?? null, () => null),
+              .then(
+                (p) => p ?? null,
+                () => null,
+              ),
       ]);
       if (id !== seq) return;
       if (!hasData(stats) && isOwner) {
@@ -426,7 +456,11 @@ export function createController({
       if (kind === "day") loadBaseline(site);
     } catch (error) {
       if (id !== seq) return;
-      if (state.signedIn && !isOwner && /not authorized/i.test(String((error && /** @type {{ message?: unknown }} */ (error).message) || error || ""))) {
+      if (
+        state.signedIn &&
+        !isOwner &&
+        /not authorized/i.test(String((error && /** @type {{ message?: unknown }} */ (error).message) || error || ""))
+      ) {
         retryLoad = false;
       }
       emit({ html: failureHtml(error), busy: false });
@@ -461,13 +495,35 @@ export function createController({
     isOwner = false;
     sitesView = null;
     creating = false;
-    state = { ...state, range: params.range, from: null, to: null, zone: params.tz, metric: params.metric, message: "", site: null, sites: [], live: null, baseline: null };
+    state = {
+      ...state,
+      range: params.range,
+      from: null,
+      to: null,
+      zone: params.tz,
+      metric: params.metric,
+      message: "",
+      site: null,
+      sites: [],
+      live: null,
+      baseline: null,
+    };
     if (route.name === "unknown") {
-      emit({ html: renderNotice({ text: NO_PAGE, action: { label: "Show all sites", href: sitePath(null, { canister }) } }), busy: false, signedIn: false, principal: null });
+      emit({
+        html: renderNotice({ text: NO_PAGE, action: { label: "Show all sites", href: sitePath(null, { canister }) } }),
+        busy: false,
+        signedIn: false,
+        principal: null,
+      });
       return;
     }
     if (!canisterId) {
-      emit({ html: renderNotice({ text: NO_CANISTER, action: { label: "Read the docs", href: "/docs/index.html" } }), busy: false, signedIn: false, principal: null });
+      emit({
+        html: renderNotice({ text: NO_CANISTER, action: { label: "Read the docs", href: "/docs/index.html" } }),
+        busy: false,
+        signedIn: false,
+        principal: null,
+      });
       return;
     }
     emit({ html: renderLoading(), busy: true });
@@ -510,7 +566,10 @@ export function createController({
             creating = true;
             emit({ html: renderCreateSite(), busy: false });
           } else {
-            emit({ html: renderNotice({ text: "No public sites yet. Sign in to see your sites.", action: SIGN_IN }), busy: false });
+            emit({
+              html: renderNotice({ text: "No public sites yet. Sign in to see your sites.", action: SIGN_IN }),
+              busy: false,
+            });
           }
         } else {
           await showSites(id, ids, carried, canister);
@@ -584,7 +643,8 @@ export function createController({
     },
     /** @param {string} range */
     selectRange(range) {
-      if (!canisterId || range === state.range || !state.site || !RANGES.some((preset) => preset.id === range)) return Promise.resolve();
+      if (!canisterId || range === state.range || !state.site || !RANGES.some((preset) => preset.id === range))
+        return Promise.resolve();
       stopRefresh();
       state = { ...state, range, message: "" };
       writeUrl();
@@ -644,7 +704,9 @@ export function createController({
         return { error: "No site form is open." };
       }
       // validateCreate returns { error } or { id, origins }; `error` tells them apart.
-      const v = /** @type {{ error?: string, id: string, origins: string[] }} */ (validateCreate(idText, originsText, []));
+      const v = /** @type {{ error?: string, id: string, origins: string[] }} */ (
+        validateCreate(idText, originsText, [])
+      );
       const form = { id: idText, origins: originsText };
       if (v.error) {
         emit({ html: renderCreateSite({ error: v.error, ...form }) });
