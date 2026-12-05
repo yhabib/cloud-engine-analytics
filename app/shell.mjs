@@ -4,7 +4,6 @@ export const GITHUB_URL = "https://github.com/yhabib/cloud-engine-analytics";
 
 const PAGES = ["landing", "docs", "dashboard", "settings"];
 
-
 // Internal links (those that start with "/") carry ?canister= on the pages that load ui/shell.js.
 const carry = (href) => (href.startsWith("/") ? " data-canister-link" : "");
 
@@ -84,10 +83,13 @@ export function renderTheme() {
 }
 
 export function applyShell(html, links) {
-  return html.replace(/<!-- shell:(app-header +[^\s>]*|header(?: +([^\s>]*))?|footer|theme) *-->/g, (marker, body, page) => {
-    if (body.startsWith("app-header")) return renderAppHeader(body.split(/ +/)[1], links);
-    if (body === "footer") return renderFooter();
-    if (body === "theme") return renderTheme();
-    return renderHeader(page, links);
-  });
+  return html.replace(
+    /<!-- shell:(app-header +[^\s>]*|header(?: +([^\s>]*))?|footer|theme) *-->/g,
+    (marker, body, page) => {
+      if (body.startsWith("app-header")) return renderAppHeader(body.split(/ +/)[1], links);
+      if (body === "footer") return renderFooter();
+      if (body === "theme") return renderTheme();
+      return renderHeader(page, links);
+    },
+  );
 }

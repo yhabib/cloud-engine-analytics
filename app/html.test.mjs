@@ -16,10 +16,7 @@ test("escape handles null, undefined and numbers", () => {
 
 test("html escapes strings in text and quoted attributes", () => {
   const out = String(html`<a title="${'"><img src=x onerror=alert(1)>'}">${"<b>"}</a>`);
-  assert.equal(
-    out,
-    '<a title="&quot;&gt;&lt;img src=x onerror=alert(1)&gt;">&lt;b&gt;</a>',
-  );
+  assert.equal(out, '<a title="&quot;&gt;&lt;img src=x onerror=alert(1)&gt;">&lt;b&gt;</a>');
 });
 
 test("numbers and booleans render; null and undefined are empty", () => {
