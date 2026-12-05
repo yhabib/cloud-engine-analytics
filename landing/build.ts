@@ -4,6 +4,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import { fontsDir, stylesDir as sharedStylesDir, uiDir } from "@cloud-engine-analytics/shared/paths.mjs";
+import { rewriteTsImports } from "@cloud-engine-analytics/shared/esbuild-ts-imports.mjs";
 import { applyShell, GITHUB_URL } from "@cloud-engine-analytics/shared/shell.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -123,13 +124,15 @@ export async function build(
     await bundle({
       entryPoints,
       outdir: join(outDir, "ui"),
-      bundle: false,
+      // bundle: true makes esbuild resolve each import; the plugin keeps the
+      // sibling ui modules external (as .js), so each file holds only its own module.
+      bundle: true,
       format: "esm",
       target: "es2020",
       platform: "browser",
       minify: false,
       logLevel: "silent",
-      plugins,
+      plugins: [rewriteTsImports, ...plugins],
     });
   }
 }
