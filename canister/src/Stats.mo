@@ -145,8 +145,9 @@ module {
   };
 
   // Sums the counts of one dimension over all parts, sorted and cut to maxRows.
-  func rows(maps : [CountMap]) : [Types.Row] {
-    let t = mergeMaps(maps);
+  func rows(maps : [CountMap]) : [Types.Row] = tableRows(mergeMaps(maps));
+
+  func tableRows(t : Table) : [Types.Row] {
     let all = Array.tabulate<Types.Row>(
       t.keys.size(),
       func i = { key = t.keys[i]; views = t.views[i]; sessions = t.sessions[i]; visitors = t.visitors[i] },
@@ -160,6 +161,47 @@ module {
     );
     first(sorted, maxRows);
   };
+
+  // Joins the merged path counts with the merged page counts (exits in `views`, bounces in
+  // `sessions`) in one linear pass; both are sorted by key.
+  func joinPages(paths : Table, pages : Table) : [Types.PageRow] {
+    let np = paths.keys.size();
+    let ng = pages.keys.size();
+    let out = List.empty<Types.PageRow>();
+    var i = 0;
+    var j = 0;
+    while (i < np) {
+      let k = paths.keys[i];
+      var exits = 0;
+      var bounces = 0;
+      label skip while (j < ng) {
+        switch (Text.compare(pages.keys[j], k)) {
+          case (#less) { j += 1 };
+          case (#equal) {
+            exits := pages.views[j];
+            bounces := pages.sessions[j];
+            j += 1;
+            break skip;
+          };
+          case (#greater) { break skip };
+        };
+      };
+      List.add(out, { key = k; views = paths.views[i]; sessions = paths.sessions[i]; exits; bounces });
+      i += 1;
+    };
+    List.toArray(out);
+  };
+
+  func sortRows(all : [Types.PageRow], by : Types.PageRow -> Nat) : [Types.PageRow] = first(
+    Array.sort<Types.PageRow>(
+      all,
+      func(a, b) = switch (Nat.compare(by(b), by(a))) {
+        case (#equal) Text.compare(a.key, b.key);
+        case o o;
+      },
+    ),
+    maxRows,
+  );
 
   func eventRows(maps : [CountMap]) : [Types.EventRow] {
     let t = mergeMaps(maps);
@@ -206,6 +248,12 @@ module {
     var total : Types.Count = { views = 0; sessions = 0; visitors = 0; bounces = 0 };
     for ((_, d) in days.vals()) { total := add(total, d.total) };
     let ds = parts;
+    let pathTable = mergeMaps(Array.map<Types.Day, CountMap>(ds, func d = d.path));
+    let pageTable = mergeMaps(Array.map<Types.Day, CountMap>(
+      ds,
+      func d = PureMap.map<Text, Types.PageCount, Types.KeyCount>(d.pages, func(_, p) = { views = p.exits; sessions = p.bounces; visitors = 0 }),
+    ));
+    let joined = joinPages(pathTable, pageTable);
     let events = eventRows(Array.map<Types.Day, CountMap>(ds, func d = d.events));
     {
       site = site;
@@ -216,7 +264,7 @@ module {
         days,
         func((n, d)) = { day = n; views = d.total.views; sessions = d.total.sessions; visitors = d.total.visitors; bounces = d.total.bounces },
       );
-      paths = rows(Array.map<Types.Day, CountMap>(ds, func d = d.path));
+      paths = tableRows(pathTable);
       referrers = rows(Array.map<Types.Day, CountMap>(ds, func d = d.referrer));
       utmSources = rows(Array.map<Types.Day, CountMap>(ds, func d = d.utmSource));
       // These are intentionally empty until storage for these dimensions is added.
@@ -231,9 +279,8 @@ module {
       events = events;
       eventDays = eventDayRows(events, days);
       rejected = 0;
-      // The Stats task fills pages and exitPages.
-      pages = [];
-      exitPages = [];
+      pages = sortRows(joined, func r = r.views);
+      exitPages = sortRows(Array.filter<Types.PageRow>(joined, func r = r.exits > 0), func r = r.exits);
     };
   };
 };
