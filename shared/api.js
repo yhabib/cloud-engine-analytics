@@ -6,13 +6,13 @@ import { AuthClient } from "@icp-sdk/auth/client";
 const II_CANISTER_ID = "rdmx6-jaaaa-aaaaa-aaadq-cai";
 const DEFAULT_PROVIDER = "https://id.ai";
 
-/** @typedef {import("../dashboard/types.js").Client} Client */
-/** @typedef {import("../dashboard/types.js").Auth} Auth */
-/** @typedef {import("../dashboard/types.js").Stats} Stats */
-/** @typedef {import("../dashboard/types.js").HourRow} HourRow */
-/** @typedef {import("../dashboard/types.js").Realtime} Realtime */
-/** @typedef {import("../dashboard/types.js").SiteInfo} SiteInfo */
-/** @typedef {import("../dashboard/types.js").Identity} Identity */
+/** @typedef {import("./api-types.js").Client} Client */
+/** @typedef {import("./api-types.js").Auth} Auth */
+/** @typedef {import("./api-types.js").Stats} Stats */
+/** @typedef {import("./api-types.js").HourRow} HourRow */
+/** @typedef {import("./api-types.js").Realtime} Realtime */
+/** @typedef {import("./api-types.js").SiteInfo} SiteInfo */
+/** @typedef {import("./api-types.js").Identity} Identity */
 /** @typedef {import("@icp-sdk/core/principal").Principal} PrincipalT */
 
 // Raw canister replies: Nat fields arrive as bigint.
@@ -171,16 +171,8 @@ export const idlFactory = ({ IDL }) => {
   return IDL.Service({
     resources: IDL.Func([], [Resources], ["query"]),
     stats: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat], [Result(Stats)], ["query"]),
-    hourly: IDL.Func(
-      [IDL.Text, IDL.Nat, IDL.Nat],
-      [Result(IDL.Vec(HourRow))],
-      ["query"],
-    ),
-    overview: IDL.Func(
-      [IDL.Nat, IDL.Nat],
-      [Result(IDL.Vec(SiteHours))],
-      ["query"],
-    ),
+    hourly: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat], [Result(IDL.Vec(HourRow))], ["query"]),
+    overview: IDL.Func([IDL.Nat, IDL.Nat], [Result(IDL.Vec(SiteHours))], ["query"]),
     realtime: IDL.Func([IDL.Text], [Result(Realtime)], ["query"]),
     live: IDL.Func([IDL.Text], [Result(IDL.Nat)], ["query"]),
     list_sites: IDL.Func([], [Result(IDL.Vec(SiteInfo))], ["query"]),
@@ -301,10 +293,7 @@ const toSite = (s) => ({
 /** @param {unknown} e */
 function toError(e) {
   // An unknown thrown value: read message / reject_message when present.
-  const err =
-    /** @type {{ message?: unknown, reject_message?: unknown } | null | undefined} */ (
-      e
-    );
+  const err = /** @type {{ message?: unknown, reject_message?: unknown } | null | undefined} */ (e);
   const raw = String((err && (err.message ?? err.reject_message)) ?? e ?? "");
   const m = raw.match(/Reject text:\s*([\s\S]*?)(?:\n|$)/i);
   let text = (m ? m[1] : raw).trim();
@@ -364,9 +353,7 @@ export function createClient({ canisterId, identity, host, actor } = {}) {
       real = /** @type {CanisterActor} */ (
         /** @type {unknown} */ (
           Actor.createActor(
-            /** @type {import("@icp-sdk/core/candid").IDL.InterfaceFactory} */ (
-              /** @type {unknown} */ (idlFactory)
-            ),
+            /** @type {import("@icp-sdk/core/candid").IDL.InterfaceFactory} */ (/** @type {unknown} */ (idlFactory)),
             { agent, canisterId: /** @type {string} */ (canisterId) },
           )
         )
@@ -385,42 +372,20 @@ export function createClient({ canisterId, identity, host, actor } = {}) {
         };
       }),
     stats: (site, from, to) =>
-      call(async () =>
-        toStats(
-          unwrap(
-            await (await getActor()).stats(site, BigInt(from), BigInt(to)),
-          ),
-        ),
-      ),
+      call(async () => toStats(unwrap(await (await getActor()).stats(site, BigInt(from), BigInt(to))))),
     hourly: (site, fromHour, toHour) =>
-      call(async () =>
-        unwrap(
-          await (
-            await getActor()
-          ).hourly(site, BigInt(fromHour), BigInt(toHour)),
-        ).map(hourRow),
-      ),
+      call(async () => unwrap(await (await getActor()).hourly(site, BigInt(fromHour), BigInt(toHour))).map(hourRow)),
     overview: (fromHour, toHour) =>
       call(async () =>
-        unwrap(
-          await (await getActor()).overview(BigInt(fromHour), BigInt(toHour)),
-        ).map((e) => ({
+        unwrap(await (await getActor()).overview(BigInt(fromHour), BigInt(toHour))).map((e) => ({
           site: e.site,
           hours: e.hours.map(hourRow),
         })),
       ),
-    realtime: (site) =>
-      call(async () =>
-        toRealtime(unwrap(await (await getActor()).realtime(site))),
-      ),
-    live: (site) =>
-      call(async () => num(unwrap(await (await getActor()).live(site)))),
-    listSites: () =>
-      call(async () =>
-        unwrap(await (await getActor()).list_sites()).map(toSite),
-      ),
-    listPublicSites: () =>
-      call(async () => [...(await (await getActor()).list_public_sites())]),
+    realtime: (site) => call(async () => toRealtime(unwrap(await (await getActor()).realtime(site)))),
+    live: (site) => call(async () => num(unwrap(await (await getActor()).live(site)))),
+    listSites: () => call(async () => unwrap(await (await getActor()).list_sites()).map(toSite)),
+    listPublicSites: () => call(async () => [...(await (await getActor()).list_public_sites())]),
     addSite: (id, origins) =>
       call(async () => {
         unwrap(await (await getActor()).add_site(id, origins));
@@ -441,10 +406,7 @@ export function createClient({ canisterId, identity, host, actor } = {}) {
       call(async () => {
         unwrap(await (await getActor()).delete_site_data(id));
       }),
-    getOwners: () =>
-      call(async () =>
-        unwrap(await (await getActor()).get_owners()).map((p) => p.toText()),
-      ),
+    getOwners: () => call(async () => unwrap(await (await getActor()).get_owners()).map((p) => p.toText())),
     addOwner: (principal) =>
       call(async () => {
         const p = parsePrincipal(principal);
@@ -455,10 +417,7 @@ export function createClient({ canisterId, identity, host, actor } = {}) {
         const p = parsePrincipal(principal);
         unwrap(await (await getActor()).remove_owner(p));
       }),
-    listViewers: (site) =>
-      call(async () =>
-        (await (await getActor()).list_viewers(site)).map((p) => p.toText()),
-      ),
+    listViewers: (site) => call(async () => (await (await getActor()).list_viewers(site)).map((p) => p.toText())),
     addViewer: (site, principal) =>
       call(async () => {
         const p = parsePrincipal(principal);
@@ -489,17 +448,12 @@ export async function createAuth({ identityProvider = DEFAULT_PROVIDER } = {}) {
   return {
     isAuthenticated: () => current !== null && client.isAuthenticated(),
     identity: () => (client.isAuthenticated() ? current : null),
-    principal: () =>
-      client.isAuthenticated()
-        ? (client.getPrincipal()?.toText() ?? null)
-        : null,
+    principal: () => (client.isAuthenticated() ? (client.getPrincipal()?.toText() ?? null) : null),
     async login() {
       try {
         current = await client.signIn();
       } catch (e) {
-        throw new Error(
-          String((e && /** @type {Error} */ (e).message) || "Sign-in failed"),
-        );
+        throw new Error(String((e && /** @type {Error} */ (e).message) || "Sign-in failed"));
       }
     },
     async logout() {

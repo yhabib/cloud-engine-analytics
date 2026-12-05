@@ -7,7 +7,7 @@ import { ownerCommand, POLL_MS } from "./onboarding.js";
 import { escape, isHtml } from "@cloud-engine-analytics/shared/ui/html.js";
 import { MAX_CUSTOM_DAYS } from "@cloud-engine-analytics/shared/range.js";
 import { sharedDir } from "@cloud-engine-analytics/shared/paths.mjs";
-import { trapText } from "./fixtures/errors.mjs";
+import { trapText } from "@cloud-engine-analytics/shared/fixtures/errors.mjs";
 
 const CANISTER = "aaaaa-aa";
 const TODAY = 20000;

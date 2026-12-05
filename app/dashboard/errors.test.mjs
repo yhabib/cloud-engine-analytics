@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createClient } from "../lib/api.js";
+import { createClient } from "@cloud-engine-analytics/shared/api.js";
 import { errorMessage } from "./controller.js";
-import { errorExamples, trapText } from "./fixtures/errors.mjs";
+import { errorExamples, trapText } from "@cloud-engine-analytics/shared/fixtures/errors.mjs";
 
 const SHAPES = [
   (t) =>

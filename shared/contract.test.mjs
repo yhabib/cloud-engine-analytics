@@ -2,9 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { IDL } from "@icp-sdk/core/candid";
-import { idlFactory } from "../lib/api.js";
+import { idlFactory } from "./api.js";
 
-const did = readFileSync(new URL("../../canister/analytics.did", import.meta.url), "utf8");
+const did = readFileSync(new URL("../canister/analytics.did", import.meta.url), "utf8");
 const service = idlFactory({ IDL });
 
 // `type Name = record { a: t; b: t; }` -> { Name: ["a", "b"] }

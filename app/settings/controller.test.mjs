@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createController } from "./controller.ts";
-import { trapText } from "../dashboard/fixtures/errors.mjs";
+import { trapText } from "@cloud-engine-analytics/shared/fixtures/errors.mjs";
 
 const SITES = [{ id: "a", origins: ["https://a.com"], isPublic: false }];
 

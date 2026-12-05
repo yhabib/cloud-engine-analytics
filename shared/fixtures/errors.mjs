@@ -2,7 +2,7 @@
 // Not bundled. The format is documented in canister/test/fixtures/errors.mo.
 import { readFileSync } from "node:fs";
 
-const FIXTURE = new URL("../../../canister/test/fixtures/errors.mo", import.meta.url);
+const FIXTURE = new URL("../../canister/test/fixtures/errors.mo", import.meta.url);
 
 export function errorExamples() {
   const examples = [];
