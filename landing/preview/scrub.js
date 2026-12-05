@@ -15,7 +15,9 @@ export function mountScrub({ chart, bars, sentence, rect, values, from, total })
     if (next === at) return;
     at = next;
     chart.classList.toggle("land-traffic-chart--scrub", at != null);
-    bars.forEach((b, j) => b.classList.toggle("land-traffic-bar--on", j === at));
+    bars.forEach((b, j) => {
+      b.classList.toggle("land-traffic-bar--on", j === at);
+    });
     setHtml(sentence, at == null ? renderSentence(total) : renderDaySentence(values[at], from + at));
   }
   chart.addEventListener("pointermove", (e) => {

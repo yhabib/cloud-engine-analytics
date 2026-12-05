@@ -16,13 +16,19 @@ class El {
   appendChild(c) { c.parent = this; this.children.push(c); return c; }
   contains(n) { for (let x = n; x; x = x.parent) if (x === this) return true; return false; }
   querySelector(tag) { return this.children.find((c) => c.tagName === tag.toUpperCase()) ?? null; }
-  addEventListener(t, f) { (this.listeners[t] ??= []).push(f); }
+  addEventListener(t, f) {
+    this.listeners[t] ??= [];
+    this.listeners[t].push(f);
+  }
   removeEventListener(t, f) { this.listeners[t] = (this.listeners[t] ?? []).filter((x) => x !== f); }
   focus() { this.ownerDocument.activeElement = this; }
 }
 function setup() {
   const doc = { activeElement: null, listeners: {} };
-  doc.addEventListener = (t, f) => (doc.listeners[t] ??= []).push(f);
+  doc.addEventListener = (t, f) => {
+    doc.listeners[t] ??= [];
+    return doc.listeners[t].push(f);
+  };
   doc.removeEventListener = (t, f) => (doc.listeners[t] = (doc.listeners[t] ?? []).filter((x) => x !== f));
   const body = new El(doc, "body");
   const toggle = body.appendChild(new El(doc, "button"));
