@@ -135,6 +135,16 @@ const rules = {
     call: (a) => a.set_site_public(PRIVATE, true),
     restore: () => asCaller('owner').set_site_public(PRIVATE, false),
   },
+  // Stub until set_path_patterns is implemented; will become ownerOnly(trapText('notAnOwner')).
+  set_path_patterns: {
+    rule: {
+      controller: 'not implemented',
+      owner: 'not implemented',
+      stranger: 'not implemented',
+      anonymous: 'not implemented',
+    },
+    call: (a) => a.set_path_patterns(PRIVATE, ['/a/:id']),
+  },
   delete_site_data: {
     rule: ownerOnly(trapText('notAnOwner')),
     call: (a) => a.delete_site_data(PRIVATE),
