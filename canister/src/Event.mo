@@ -162,6 +162,9 @@ module {
       path;
       referrer;
       utmSource = orNone(cut(Text.toLower(get("u")), 100));
+      utmMedium = orNone(cut(Text.toLower(get("m")), 100));
+      utmCampaign = orNone(cut(Text.toLower(get("c")), 100));
+      ref = orNone(cut(Text.toLower(get("f")), 100));
       language = orNone(cut(get("l"), 64));
       timeZone = orNone(cut(get("z"), 64));
     };
