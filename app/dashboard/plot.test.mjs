@@ -349,6 +349,18 @@ test("mouse pointerleave still clears and mouse down scrubs", () => {
   assert.equal(chart.index(), null);
 });
 
+test("pointerdown picks a bar, a tap outside clears it, touch leave keeps it", () => {
+  const { plot, chart, calls } = setup();
+  chart.update(mk([1, 2, 3, 4]), { metric: "visitors", rangeId: "7d" });
+  plot.fire("pointerdown", { clientX: 320 });
+  assert.equal(chart.index(), 2);
+  plot.fire("pointerleave", { pointerType: "touch" });
+  assert.equal(chart.index(), 2);
+  plot.fire("pointerdown", { clientX: 700 });
+  assert.equal(chart.index(), null);
+  assert.deepEqual(calls, [2, null]);
+});
+
 test("barText for a day, an hour, a minute, a month, a future bucket and null", () => {
   assert.equal(barText({ start: Math.floor(Date.UTC(2026, 11, 1) / D), visitors: 42 }, "visitors", "30d"), "Tuesday, Dec 1: 42 visitors.");
   assert.equal(barText({ start: Math.floor(Date.UTC(2026, 11, 1) / D), visitors: 1 }, "visitors", "7d"), "Tuesday, Dec 1: 1 visitor.");
