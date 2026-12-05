@@ -1,22 +1,22 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { encode, send, type Beacon } from "./beacon";
 
-const beacon: Beacon = { n: "", p: "/a b", r: "", u: "x", l: "en", z: "Europe/Zurich" };
+const beacon: Beacon = { n: "", p: "/a b", r: "", u: "x", m: "", c: "", f: "", l: "en", z: "Europe/Zurich" };
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe("encode", () => {
   it("omits v when missing or empty", () => {
-    expect(encode(beacon)).toBe("n=&p=%2Fa+b&r=&u=x&l=en&z=Europe%2FZurich");
-    expect(encode({ ...beacon, v: "" })).toBe("n=&p=%2Fa+b&r=&u=x&l=en&z=Europe%2FZurich");
+    expect(encode(beacon)).toBe("n=&p=%2Fa+b&r=&u=x&m=&c=&f=&l=en&z=Europe%2FZurich");
+    expect(encode({ ...beacon, v: "" })).toBe("n=&p=%2Fa+b&r=&u=x&m=&c=&f=&l=en&z=Europe%2FZurich");
   });
 
   it("appends v as the last key when non-empty", () => {
     expect(encode({ ...beacon, n: "wallet_connect", v: "plug" })).toBe(
-      "n=wallet_connect&p=%2Fa+b&r=&u=x&l=en&z=Europe%2FZurich&v=plug",
+      "n=wallet_connect&p=%2Fa+b&r=&u=x&m=&c=&f=&l=en&z=Europe%2FZurich&v=plug",
     );
     expect(encode({ ...beacon, n: "filter", v: "a b&c" })).toBe(
-      "n=filter&p=%2Fa+b&r=&u=x&l=en&z=Europe%2FZurich&v=a+b%26c",
+      "n=filter&p=%2Fa+b&r=&u=x&m=&c=&f=&l=en&z=Europe%2FZurich&v=a+b%26c",
     );
   });
 });
@@ -29,7 +29,7 @@ describe("send", () => {
     expect(sendBeacon).toHaveBeenCalledTimes(1);
     expect(sendBeacon).toHaveBeenCalledWith(
       "https://c.icp0.io/e?site=s",
-      "n=&p=%2Fa+b&r=&u=x&l=en&z=Europe%2FZurich",
+      "n=&p=%2Fa+b&r=&u=x&m=&c=&f=&l=en&z=Europe%2FZurich",
     );
   });
 

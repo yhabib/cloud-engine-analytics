@@ -3,7 +3,7 @@
 // and canister/test/contract.test.mo checks that the canister accepts and parses each one;
 // change both sides together.
 module {
-  public type Example = { title : Text; origin : Text; pathname : Text; search : Text; referrerUrl : Text; browserLanguage : Text; browserTimeZone : Text; event : Text; value : Text; url : Text; body : Text; name : Text; path : Text; referrer : Text; utmSource : Text; language : Text; timeZone : Text };
+  public type Example = { title : Text; origin : Text; pathname : Text; search : Text; referrerUrl : Text; browserLanguage : Text; browserTimeZone : Text; event : Text; value : Text; url : Text; body : Text; name : Text; path : Text; referrer : Text; utmSource : Text; utmMedium : Text; utmCampaign : Text; ref : Text; language : Text; timeZone : Text };
 
   public let examples : [Example] = [
     {
@@ -17,11 +17,14 @@ module {
       event = "";
       value = "";
       url = "/e?site=shop";
-      body = "n=&p=%2Fdocs&r=https%3A%2F%2Fnews.ycombinator.com&u=Newsletter&l=en-US&z=Europe%2FZurich";
+      body = "n=&p=%2Fdocs&r=https%3A%2F%2Fnews.ycombinator.com&u=Newsletter&m=email&c=&f=&l=en-US&z=Europe%2FZurich";
       name = "pageview";
       path = "/docs";
       referrer = "news.ycombinator.com";
       utmSource = "newsletter";
+      utmMedium = "email";
+      utmCampaign = "(none)";
+      ref = "(none)";
       language = "en-US";
       timeZone = "Europe/Zurich";
     },
@@ -36,11 +39,14 @@ module {
       event = "";
       value = "";
       url = "/e?site=shop";
-      body = "n=&p=%2F&r=&u=&l=de-CH&z=America%2FNew_York";
+      body = "n=&p=%2F&r=&u=&m=&c=&f=&l=de-CH&z=America%2FNew_York";
       name = "pageview";
       path = "/";
       referrer = "(none)";
       utmSource = "(none)";
+      utmMedium = "(none)";
+      utmCampaign = "(none)";
+      ref = "(none)";
       language = "de-CH";
       timeZone = "America/New_York";
     },
@@ -55,11 +61,14 @@ module {
       event = "";
       value = "";
       url = "/e?site=shop";
-      body = "n=&p=%2F&r=&u=&l=de-CH&z=America%2FNew_York";
+      body = "n=&p=%2F&r=&u=&m=&c=&f=&l=de-CH&z=America%2FNew_York";
       name = "pageview";
       path = "/";
       referrer = "(none)";
       utmSource = "(none)";
+      utmMedium = "(none)";
+      utmCampaign = "(none)";
+      ref = "(none)";
       language = "de-CH";
       timeZone = "America/New_York";
     },
@@ -74,11 +83,14 @@ module {
       event = "signup";
       value = "";
       url = "/e?site=shop";
-      body = "n=signup&p=%2Fpricing&r=https%3A%2F%2Fwww.example.com&u=&l=fr&z=Asia%2FTokyo";
+      body = "n=signup&p=%2Fpricing&r=https%3A%2F%2Fwww.example.com&u=&m=&c=&f=&l=fr&z=Asia%2FTokyo";
       name = "signup";
       path = "/pricing";
       referrer = "(none)";
       utmSource = "(none)";
+      utmMedium = "(none)";
+      utmCampaign = "(none)";
+      ref = "(none)";
       language = "fr";
       timeZone = "Asia/Tokyo";
     },
@@ -93,11 +105,14 @@ module {
       event = "add to cart";
       value = "";
       url = "/e?site=shop";
-      body = "n=add+to+cart&p=%2Fcaf%25C3%25A9%2Fmenu&r=https%3A%2F%2Fblog.example.org%3A8080&u=spring+sale&l=pt-BR&z=America%2FSao_Paulo";
+      body = "n=add+to+cart&p=%2Fcaf%25C3%25A9%2Fmenu&r=https%3A%2F%2Fblog.example.org%3A8080&u=spring+sale&m=&c=&f=&l=pt-BR&z=America%2FSao_Paulo";
       name = "add to cart";
       path = "/caf%C3%A9/menu";
       referrer = "blog.example.org";
       utmSource = "spring sale";
+      utmMedium = "(none)";
+      utmCampaign = "(none)";
+      ref = "(none)";
       language = "pt-BR";
       timeZone = "America/Sao_Paulo";
     },
@@ -112,11 +127,14 @@ module {
       event = "a=b&c";
       value = "";
       url = "/e?site=shop";
-      body = "n=a%3Db%26c&p=%2Fx&r=&u=&l=&z=UTC";
+      body = "n=a%3Db%26c&p=%2Fx&r=&u=&m=&c=&f=&l=&z=UTC";
       name = "a=b&c";
       path = "/x";
       referrer = "(none)";
       utmSource = "(none)";
+      utmMedium = "(none)";
+      utmCampaign = "(none)";
+      ref = "(none)";
       language = "(none)";
       timeZone = "UTC";
     },
@@ -131,11 +149,14 @@ module {
       event = "wallet_connect";
       value = "plug";
       url = "/e?site=shop";
-      body = "n=wallet_connect&p=%2F&r=&u=&l=&z=UTC&v=plug";
+      body = "n=wallet_connect&p=%2F&r=&u=&m=&c=&f=&l=&z=UTC&v=plug";
       name = "wallet_connect:plug";
       path = "/";
       referrer = "(none)";
       utmSource = "(none)";
+      utmMedium = "(none)";
+      utmCampaign = "(none)";
+      ref = "(none)";
       language = "(none)";
       timeZone = "UTC";
     },
@@ -150,11 +171,14 @@ module {
       event = "canister_call_ok";
       value = "transfer";
       url = "/e?site=shop";
-      body = "n=canister_call_ok&p=%2Fswap&r=https%3A%2F%2Fportal.example.org&u=app&l=en-GB&z=Europe%2FLondon&v=transfer";
+      body = "n=canister_call_ok&p=%2Fswap&r=https%3A%2F%2Fportal.example.org&u=app&m=&c=&f=&l=en-GB&z=Europe%2FLondon&v=transfer";
       name = "canister_call_ok:transfer";
       path = "/swap";
       referrer = "portal.example.org";
       utmSource = "app";
+      utmMedium = "(none)";
+      utmCampaign = "(none)";
+      ref = "(none)";
       language = "en-GB";
       timeZone = "Europe/London";
     },
@@ -169,12 +193,59 @@ module {
       event = "filter";
       value = "a b&c";
       url = "/e?site=shop";
-      body = "n=filter&p=%2Fx&r=&u=&l=&z=UTC&v=a+b%26c";
+      body = "n=filter&p=%2Fx&r=&u=&m=&c=&f=&l=&z=UTC&v=a+b%26c";
       name = "filter:a b&c";
       path = "/x";
       referrer = "(none)";
       utmSource = "(none)";
+      utmMedium = "(none)";
+      utmCampaign = "(none)";
+      ref = "(none)";
       language = "(none)";
+      timeZone = "UTC";
+    },
+    {
+      title = "page view with all four campaign parameters";
+      origin = "https://example.com";
+      pathname = "/launch";
+      search = "?utm_source=Spring&utm_medium=Social%20Ads&utm_campaign=Launch_2026&ref=ProductHunt";
+      referrerUrl = "";
+      browserLanguage = "en-US";
+      browserTimeZone = "UTC";
+      event = "";
+      value = "";
+      url = "/e?site=shop";
+      body = "n=&p=%2Flaunch&r=&u=Spring&m=Social+Ads&c=Launch_2026&f=ProductHunt&l=en-US&z=UTC";
+      name = "pageview";
+      path = "/launch";
+      referrer = "(none)";
+      utmSource = "spring";
+      utmMedium = "social ads";
+      utmCampaign = "launch_2026";
+      ref = "producthunt";
+      language = "en-US";
+      timeZone = "UTC";
+    },
+    {
+      title = "empty first ref wins over a later one";
+      origin = "https://example.com";
+      pathname = "/";
+      search = "?ref=&ref=x";
+      referrerUrl = "";
+      browserLanguage = "en-US";
+      browserTimeZone = "UTC";
+      event = "";
+      value = "";
+      url = "/e?site=shop";
+      body = "n=&p=%2F&r=&u=&m=&c=&f=&l=en-US&z=UTC";
+      name = "pageview";
+      path = "/";
+      referrer = "(none)";
+      utmSource = "(none)";
+      utmMedium = "(none)";
+      utmCampaign = "(none)";
+      ref = "(none)";
+      language = "en-US";
       timeZone = "UTC";
     },
   ];

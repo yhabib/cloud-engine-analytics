@@ -105,7 +105,7 @@ for (const version of versions) {
     const wasm = await baseWasm(version);
     const did = readFileSync(join(import.meta.dirname, 'dist', 'base', version.name, 'canister', 'analytics.did'), 'utf8');
     const hasBounces = /\bbounces\b/.test(did);
-    const withResults = /^\s*stats: .* -> \(Result(?:_\d+)?\) query;/m.test(did);
+    const withResults = /\bget_owners\s*:\s*\(\)\s*->\s*\(Result(?:_\d+)?\)/.test(did);
     const readBase = withResults ? okOf : (value) => value;
     const head = await headWasm();
     const { controller, owner } = identities();
