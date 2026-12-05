@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { isValidPathPattern } from "./validate.ts";
+import { isValidPathPattern } from "../lib/validate.ts";
 
 const text = readFileSync(new URL("../../canister/test/fixtures/path-patterns.mo", import.meta.url), "utf8");
 

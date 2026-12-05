@@ -263,7 +263,7 @@ test("the hidden #zone block sits after #axis with the switch and the note insid
 test("clicking Custom range in the range menu leaves the date picker open", async (t) => {
   const modules = {
     "../ui/html.js": markup,
-    "./api.js": {},
+    "../lib/api.js": {},
     "./controller.js": {
       createController: ({ render, todayDay }) => ({
         start() {

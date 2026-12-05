@@ -1,4 +1,4 @@
-import { createClient, createAuth } from "./api.js";
+import { createClient, createAuth } from "../lib/api.js";
 import {
   todayDay,
   buckets,
@@ -12,7 +12,7 @@ import {
   dayOfIso,
 } from "./range.js";
 import { createController } from "./controller.js";
-import { resolveCanisterId, readCanisterEnv } from "./canister-id.js";
+import { resolveCanisterId, readCanisterEnv } from "../lib/canister-id.js";
 import { METRICS, metricValue, formatMetric } from "./metrics.js";
 import { sayHtml, pageTitle } from "./say.js";
 import { changeHtml } from "./changes.js";
