@@ -1,5 +1,6 @@
 // The dashboard bar chart with scrub. Pure helpers first, then mountChart.
 import { seriesKind } from "./range.js";
+import { hourLabel } from "./zone.js";
 import { metricValue, formatMetric, unitOf } from "./metrics.js";
 
 const DAY_MS = 86400000;
@@ -45,23 +46,39 @@ export function gridLines(top, metric) {
 }
 
 /** One label per bar: {text, end}. The last one is "Today" or "This month". */
-export function axisLabels(series, rangeId) {
+export function axisLabels(series, rangeId, { kind, zone, timeZone } = {}) {
   const list = Array.isArray(series) ? series : [];
   const n = list.length;
-  const monthly = rangeId === "12m";
-  if (rangeId === "today" || rangeId === "yesterday") {
-    return list.map((_, i) => ({
-      text: i === 0 ? "00:00 UTC" : i % 6 === 0 ? `${String(i).padStart(2, "0")}:00` : "",
+  const k = kind ?? seriesKind(rangeId);
+  if (k === "hour") {
+    // Without a zone or kind, a preset keeps its plain UTC labels.
+    const legacy = zone === undefined && kind === undefined;
+    return list.map((b, i) => ({
+      text:
+        legacy && i === 0
+          ? "00:00 UTC"
+          : i % 6 === 0
+            ? hourLabel(b.hour, zone ?? "utc", { timeZone })
+            : "",
       end: false,
     }));
   }
-  if (rangeId === "realtime") {
+  if (k === "minute") {
     return list.map((_, i) =>
       i === n - 1
         ? { text: "Now", end: true }
         : { text: i <= 20 && i % 10 === 0 ? `-${30 - i} min` : "", end: false },
     );
   }
+  if (rangeId === "custom") {
+    const step = k === "month" ? 1 : n <= 7 ? 1 : 7;
+    const fmt = k === "month" ? shortMonth : shortDate;
+    return list.map((b, i) => ({
+      text: i % step === 0 ? fmt.format(new Date(Number(b.start) * DAY_MS)) : "",
+      end: false,
+    }));
+  }
+  const monthly = k === "month";
   return list.map((b, i) => {
     const date = new Date(Number(b.start) * DAY_MS);
     if (i === n - 1) return { text: monthly ? "This month" : "Today", end: true };
@@ -71,11 +88,10 @@ export function axisLabels(series, rangeId) {
   });
 }
 
-export function chartLabel(metricUnit, rangeId) {
-  const kind = seriesKind(rangeId);
+export function chartLabel(metricUnit, rangeId, kind) {
+  kind = kind ?? seriesKind(rangeId);
   const unit = kind === "month" ? "month" : kind === "hour" ? "hour" : kind === "minute" ? "minute" : "day";
-  const zone = kind === "hour" ? " (UTC)" : "";
-  return `${metricUnit} for each ${unit}${zone}. Use the arrow keys to read ${unit === "hour" ? "an" : "a"} ${unit}.`;
+  return `${metricUnit} for each ${unit}${kind === "hour" ? " (UTC)" : ""}. Use the arrow keys to read ${unit === "hour" ? "an" : "a"} ${unit}.`;
 }
 
 /** Bar index under a pointer x, or null outside the bar area. */
@@ -151,7 +167,9 @@ export function mountChart(plotEl, axisEl, { onScrub } = {}) {
 
   function paint() {
     plotEl.classList.toggle("plot-chart--scrub", at != null);
-    bars.forEach((b, j) => b.classList.toggle("plot-bar--on", j === at));
+    bars.forEach((b, j) => {
+      b.classList.toggle("plot-bar--on", j === at);
+    });
   }
   function scrub(i, announce = false) {
     const next = Number.isInteger(i) && i >= 0 && i < bars.length ? i : null;
@@ -163,7 +181,7 @@ export function mountChart(plotEl, axisEl, { onScrub } = {}) {
     if (onScrub) onScrub(at);
   }
 
-  function update(series, { metric, rangeId, spikes } = {}) {
+  function update(series, { metric, rangeId, kind, zone, timeZone, spikes } = {}) {
     const list = Array.isArray(series) ? series : [];
     current = list;
     currentOpts = { metric, rangeId };
@@ -185,7 +203,7 @@ export function mountChart(plotEl, axisEl, { onScrub } = {}) {
     });
     if (axisEl) {
       axisEl.replaceChildren(
-        ...axisLabels(list, rangeId).map((l) => {
+        ...axisLabels(list, rangeId, { kind, zone, timeZone }).map((l) => {
           const span = make("span", l.end ? "plot-axis-label plot-axis-label--end" : "plot-axis-label");
           span.textContent = l.text;
           return span;
@@ -199,7 +217,7 @@ export function mountChart(plotEl, axisEl, { onScrub } = {}) {
       b.classList.toggle("plot-bar--spike", on);
       if (on) anySpike = true;
     });
-    const label = chartLabel(UNITS[metric] ?? UNITS.visitors, rangeId);
+    const label = chartLabel(UNITS[metric] ?? UNITS.visitors, rangeId, kind);
     plotEl.setAttribute("aria-label", anySpike ? `${label} ${SPIKE_NOTE}` : label);
     live.textContent = "";
     if (at != null) {

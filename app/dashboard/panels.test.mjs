@@ -1,7 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as panels from "./panels.js";
-import { renderLoading, renderEmpty, renderError } from "./panels.js";
+import { renderLoading as renderLoadingHtml, renderEmpty as renderEmptyHtml, renderError as renderErrorHtml } from "./panels.js";
+const renderLoading = (...args) => String(renderLoadingHtml(...args));
+const renderEmpty = (...args) => String(renderEmptyHtml(...args));
+const renderError = (...args) => String(renderErrorHtml(...args));
 
 test("the old report is gone", () => {
   assert.deepEqual(Object.keys(panels).sort(), ["renderEmpty", "renderError", "renderLoading"]);

@@ -4,6 +4,12 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../../canister"
 
 mops install
+
+moc="$(mops toolchain bin moc)"
+# Any moc warning in the canister sources fails CI.
+# shellcheck disable=SC2046
+"$moc" --check -Werror src/main.mo $(mops sources)
+
 mops test
 mops bench
 
@@ -11,7 +17,6 @@ mops bench
 (cd .. && icp build analytics)
 
 # The committed Candid must match what moc generates.
-moc="$(mops toolchain bin moc)"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 # shellcheck disable=SC2046

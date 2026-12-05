@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { IDL } from "@icp-sdk/core/candid";
 import { createClient, idlFactory } from "./api.js";
+import { trapText } from "./fixtures/errors.mjs";
 
 const row = (key) => ({ key, views: 3n, sessions: 2n, visitors: 1n });
 const pageRow = (key) => ({ key, views: 5n, sessions: 3n, exits: 2n, bounces: 1n });
@@ -37,7 +38,12 @@ function hasBigInt(v) {
 
 test("stats converts every BigInt to Number and gets BigInt arguments", async () => {
   let args;
-  const actor = { stats: async (...a) => ((args = a), fullStats) };
+  const actor = {
+    stats: async (...a) => {
+      args = a;
+      return { ok: fullStats };
+    },
+  };
   const out = await createClient({ actor }).stats("s1", 10, 20);
   assert.deepEqual(args, ["s1", 10n, 20n]);
   assert.ok(!hasBigInt(out));
@@ -62,10 +68,87 @@ test("stats converts every BigInt to Number and gets BigInt arguments", async ()
 });
 
 test("listSites returns SiteInfo", async () => {
-  const actor = { list_sites: async () => [{ id: "a", origins: ["https://a.example"], isPublic: true }] };
+  const actor = {
+    list_sites: async () => ({ ok: [
+      { id: "a", origins: ["https://a.example"], isPublic: true, pathPatterns: ["/proposal/:id"] },
+      { id: "b", origins: [], isPublic: false },
+    ] }),
+  };
   assert.deepEqual(await createClient({ actor }).listSites(), [
-    { id: "a", origins: ["https://a.example"], isPublic: true },
+    { id: "a", origins: ["https://a.example"], isPublic: true, pathPatterns: ["/proposal/:id"] },
+    { id: "b", origins: [], isPublic: false, pathPatterns: [] },
   ]);
+});
+
+test("setPathPatterns passes its arguments and resolves to undefined", async () => {
+  const calls = [];
+  const actor = { set_path_patterns: async (...a) => void calls.push(a) };
+  assert.equal(await createClient({ actor }).setPathPatterns("s1", ["/a/:id"]), undefined);
+  assert.deepEqual(calls, [["s1", ["/a/:id"]]]);
+});
+
+test("setPathPatterns keeps the trap text as the Error message", async () => {
+  const actor = {
+    set_path_patterns: async () => {
+      throw new Error("Reject code: 5\n  Reject text: Canister aaaaa-aa trapped: invalid path pattern: /x\n");
+    },
+  };
+  await assert.rejects(
+    createClient({ actor }).setPathPatterns("s1", ["/x"]),
+    (e) => e instanceof Error && e.message === "invalid path pattern: /x",
+  );
+});
+
+test("idlFactory has set_path_patterns as an update and pathPatterns in SiteInfo", () => {
+  const f = idlFactory({ IDL })._fields.find(([name]) => name === "set_path_patterns")?.[1];
+  assert.ok(f);
+  assert.deepEqual(f.annotations, []);
+  assert.equal(f.argTypes.length, 2);
+  assert.equal(f.retTypes.length, 0);
+});
+
+test("an err of a read method becomes an Error with exactly that message", async () => {
+  const actor = { stats: async () => ({ err: trapText("notAuthorized") }) };
+  await assert.rejects(createClient({ actor }).stats("s", 1, 2), (e) => e instanceof Error && e.message === trapText("notAuthorized"));
+});
+
+test("an err of a unit method becomes an Error with exactly that message", async () => {
+  const actor = { remove_owner: async () => ({ err: "cannot remove the last owner" }) };
+  await assert.rejects(
+    createClient({ actor }).removeOwner(P1),
+    (e) => e instanceof Error && e.message === "cannot remove the last owner",
+  );
+});
+
+test("a denied listSites rejects with an Error whose message is not an owner", async () => {
+  const actor = { list_sites: async () => ({ err: trapText("notAnOwner") }) };
+  await assert.rejects(createClient({ actor }).listSites(), (e) => e instanceof Error && e.message === trapText("notAnOwner"));
+});
+
+test("every method that returns a Result throws the err text", async () => {
+  const err = async () => ({ err: "boom" });
+  const actor = {
+    stats: err, hourly: err, overview: err, realtime: err, live: err, list_sites: err,
+    add_site: err, remove_site: err, set_site_public: err, delete_site_data: err,
+    get_owners: err, add_owner: err, remove_owner: err,
+  };
+  const c = createClient({ actor });
+  const calls = [
+    () => c.stats("s", 1, 2), () => c.hourly("s", 1, 2), () => c.overview(1, 2), () => c.realtime("s"),
+    () => c.live("s"), () => c.listSites(), () => c.addSite("s", []), () => c.removeSite("s"),
+    () => c.setSitePublic("s", true), () => c.deleteSiteData("s"), () => c.getOwners(),
+    () => c.addOwner(P1), () => c.removeOwner(P1),
+  ];
+  for (const call of calls) await assert.rejects(call(), (e) => e instanceof Error && e.message === "boom");
+});
+
+test("a rejected call is still turned into an Error by toError", async () => {
+  const actor = {
+    stats: async () => {
+      throw new Error("Reject code: 5\n  Reject text: Canister aaaaa-aa trapped: out of cycles\n  Error code: X");
+    },
+  };
+  await assert.rejects(createClient({ actor }).stats("s", 1, 2), (e) => e instanceof Error && e.message === "out of cycles");
 });
 
 test("listPublicSites passes IDs through", async () => {
@@ -77,16 +160,16 @@ test("a trap message is kept in the thrown Error", async () => {
   const actor = {
     stats: async () => {
       throw new Error(
-        "The replica returned a rejection error:\n  Reject code: 5\n  Reject text: Canister aaaaa-aa trapped: not an owner\n  Error code: IC0503",
+        "The replica returned a rejection error:\n  Reject code: 5\n  Reject text: Canister aaaaa-aa trapped: " + trapText("notAnOwner") + "\n  Error code: IC0503",
       );
     },
     list_sites: async () => {
-      throw new Error("unknown site");
+      throw new Error(trapText("unknownSite"));
     },
   };
   const c = createClient({ actor });
-  await assert.rejects(c.stats("s", 1, 2), (e) => e instanceof Error && e.message.includes("not an owner"));
-  await assert.rejects(c.listSites(), /unknown site/);
+  await assert.rejects(c.stats("s", 1, 2), (e) => e instanceof Error && e.message.includes(trapText("notAnOwner")));
+  await assert.rejects(c.listSites(), { message: trapText("unknownSite") });
 });
 
 const P1 = "aaaaa-aa";
@@ -94,7 +177,10 @@ const P2 = "2vxsx-fae";
 
 test("site methods call the right actor method with the right arguments", async () => {
   const calls = [];
-  const rec = (name) => async (...a) => void calls.push([name, ...a]);
+  const rec = (name) => async (...a) => {
+    calls.push([name, ...a]);
+    return { ok: null };
+  };
   const actor = {
     add_site: rec("add_site"),
     remove_site: rec("remove_site"),
@@ -116,15 +202,15 @@ test("site methods call the right actor method with the right arguments", async 
 
 test("getOwners returns principal text", async () => {
   const { Principal } = await import("@icp-sdk/core/principal");
-  const actor = { get_owners: async () => [Principal.fromText(P1), Principal.fromText(P2)] };
+  const actor = { get_owners: async () => ({ ok: [Principal.fromText(P1), Principal.fromText(P2)] }) };
   assert.deepEqual(await createClient({ actor }).getOwners(), [P1, P2]);
 });
 
 test("addOwner and removeOwner pass Principal objects", async () => {
   const calls = [];
   const actor = {
-    add_owner: async (p) => void calls.push(["add", p]),
-    remove_owner: async (p) => void calls.push(["remove", p]),
+    add_owner: async (p) => (calls.push(["add", p]), { ok: null }),
+    remove_owner: async (p) => (calls.push(["remove", p]), { ok: null }),
   };
   const c = createClient({ actor });
   await c.addOwner(P1);
@@ -155,9 +241,74 @@ test("trap messages are kept by the settings methods", async () => {
   await assert.rejects(c.getOwners(), /cannot remove the last owner/);
 });
 
+test("listViewers passes the site and returns principal text", async () => {
+  const { Principal } = await import("@icp-sdk/core/principal");
+  let args;
+  const actor = {
+    list_viewers: async (...a) => {
+      args = a;
+      return [Principal.fromText(P1), Principal.fromText(P2)];
+    },
+  };
+  assert.deepEqual(await createClient({ actor }).listViewers("s1"), [P1, P2]);
+  assert.deepEqual(args, ["s1"]);
+});
+
+test("addViewer and removeViewer pass the site and a Principal object", async () => {
+  const calls = [];
+  const actor = {
+    add_viewer: async (...a) => void calls.push(["add", ...a]),
+    remove_viewer: async (...a) => void calls.push(["remove", ...a]),
+  };
+  const c = createClient({ actor });
+  assert.equal(await c.addViewer("s1", P1), undefined);
+  await c.removeViewer("s2", P2);
+  assert.equal(calls[0][0], "add");
+  assert.equal(calls[0][1], "s1");
+  assert.equal(typeof calls[0][2], "object");
+  assert.equal(calls[0][2].toText(), P1);
+  assert.equal(calls[1][0], "remove");
+  assert.equal(calls[1][1], "s2");
+  assert.equal(calls[1][2].toText(), P2);
+});
+
+test("an invalid viewer principal rejects and does not call the actor", async () => {
+  let called = 0;
+  const actor = { add_viewer: async () => called++, remove_viewer: async () => called++ };
+  const c = createClient({ actor });
+  await assert.rejects(c.addViewer("s", "not a principal"), (e) => e instanceof Error && e.message === "invalid principal");
+  await assert.rejects(c.removeViewer("s", ""), (e) => e.message === "invalid principal");
+  assert.equal(called, 0);
+});
+
+test("trap messages are kept by the viewer methods", async () => {
+  const trap = (text) => async () => {
+    throw new Error(`Reject code: 5\n  Reject text: Canister aaaaa-aa trapped: ${text}\n  Error code: X`);
+  };
+  const c = createClient({
+    actor: { add_viewer: trap("invalid viewer"), remove_viewer: trap(trapText("notAnOwner")), list_viewers: trap(trapText("notAnOwner")) },
+  });
+  await assert.rejects(c.addViewer("s", P1), (e) => e instanceof Error && e.message === "invalid viewer");
+  await assert.rejects(c.removeViewer("s", P1), (e) => e.message === trapText("notAnOwner"));
+  await assert.rejects(c.listViewers("s"), (e) => e.message === trapText("notAnOwner"));
+});
+
+test("idlFactory has list_viewers as a query and add/remove_viewer as updates", () => {
+  const fields = idlFactory({ IDL })._fields;
+  const get = (n) => fields.find(([name]) => name === n)?.[1];
+  assert.deepEqual(get("list_viewers")?.annotations, ["query"]);
+  assert.deepEqual(get("add_viewer")?.annotations, []);
+  assert.deepEqual(get("remove_viewer")?.annotations, []);
+});
+
 test("live passes the site through and returns a Number", async () => {
   let args;
-  const actor = { live: async (...a) => ((args = a), 3n) };
+  const actor = {
+    live: async (...a) => {
+      args = a;
+      return { ok: 3n };
+    },
+  };
   const out = await createClient({ actor }).live("s1");
   assert.deepEqual(args, ["s1"]);
   assert.equal(typeof out, "number");
@@ -167,12 +318,12 @@ test("live passes the site through and returns a Number", async () => {
 test("live rejects with the trap text", async () => {
   const actor = {
     live: async () => {
-      throw new Error("Reject text: Canister trapped: not authorized");
+      throw new Error("Reject text: Canister trapped: " + trapText("notAuthorized"));
     },
   };
   await assert.rejects(createClient({ actor }).live("s1"), (e) => {
     assert.ok(e instanceof Error);
-    assert.equal(e.message, "not authorized");
+    assert.equal(e.message, trapText("notAuthorized"));
     return true;
   });
 });
@@ -186,9 +337,10 @@ test("idlFactory has a live query method", () => {
 test("hourly passes BigInt arguments and returns only Numbers", async () => {
   let args;
   const actor = {
-    hourly: async (...a) => (
-      (args = a), [{ hour: 5n, views: 4n, sessions: 3n, visitors: 2n, bounces: 1n }]
-    ),
+    hourly: async (...a) => {
+      args = a;
+      return { ok: [{ hour: 5n, views: 4n, sessions: 3n, visitors: 2n, bounces: 1n }] };
+    },
   };
   const out = await createClient({ actor }).hourly("s1", 5, 9);
   assert.deepEqual(args, ["s1", 5n, 9n]);
@@ -199,7 +351,10 @@ test("hourly passes BigInt arguments and returns only Numbers", async () => {
 test("realtime passes the site and returns only Numbers", async () => {
   let args;
   const actor = {
-    realtime: async (...a) => ((args = a), { live: 2n, minutes: [{ minute: 7n, views: 3n, visitors: 1n }] }),
+    realtime: async (...a) => {
+      args = a;
+      return { ok: { live: 2n, minutes: [{ minute: 7n, views: 3n, visitors: 1n }] } };
+    },
   };
   const out = await createClient({ actor }).realtime("s1");
   assert.deepEqual(args, ["s1"]);
@@ -209,23 +364,25 @@ test("realtime passes the site and returns only Numbers", async () => {
 
 test("hourly and realtime reject with the trap text", async () => {
   const trap = async () => {
-    throw new Error("Call failed:\n  Reject text: Canister trapped: not authorized\n");
+    throw new Error("Call failed:\n  Reject text: Canister trapped: " + trapText("notAuthorized") + "\n");
   };
   const client = createClient({ actor: { hourly: trap, realtime: trap } });
-  await assert.rejects(client.hourly("s1", 1, 2), { message: "not authorized" });
-  await assert.rejects(client.realtime("s1"), { message: "not authorized" });
+  await assert.rejects(client.hourly("s1", 1, 2), { message: trapText("notAuthorized") });
+  await assert.rejects(client.realtime("s1"), { message: trapText("notAuthorized") });
 });
 
 test("overview passes BigInt arguments and returns only Numbers", async () => {
   let args;
   const actor = {
-    overview: async (...a) => (
-      (args = a),
-      [
-        { site: "s1", hours: [{ hour: 5n, views: 4n, sessions: 3n, visitors: 2n, bounces: 1n }] },
-        { site: "s2", hours: [] },
-      ]
-    ),
+    overview: async (...a) => {
+      args = a;
+      return {
+        ok: [
+          { site: "s1", hours: [{ hour: 5n, views: 4n, sessions: 3n, visitors: 2n, bounces: 1n }] },
+          { site: "s2", hours: [] },
+        ],
+      };
+    },
   };
   const out = await createClient({ actor }).overview(10, 20);
   assert.deepEqual(args, [10n, 20n]);
@@ -239,10 +396,10 @@ test("overview passes BigInt arguments and returns only Numbers", async () => {
 test("overview rejects with the trap text", async () => {
   const actor = {
     overview: async () => {
-      throw new Error("Call failed:\n  Reject text: Canister trapped: invalid range\n");
+      throw new Error("Call failed:\n  Reject text: Canister trapped: " + trapText("invalidRange") + "\n");
     },
   };
-  await assert.rejects(createClient({ actor }).overview(2, 1), { message: "invalid range" });
+  await assert.rejects(createClient({ actor }).overview(2, 1), { message: trapText("invalidRange") });
 });
 
 test("resources converts BigInt fields to Numbers", async () => {
@@ -269,12 +426,12 @@ test("resources converts BigInt fields to Numbers", async () => {
 test("resources rejects with the trap text", async () => {
   const actor = {
     resources: async () => {
-      throw new Error("Call failed:\n  Reject text: Canister trapped: not an owner\n");
+      throw new Error("Call failed:\n  Reject text: Canister trapped: " + trapText("notAnOwner") + "\n");
     },
   };
   await assert.rejects(createClient({ actor }).resources(), (e) => {
     assert.ok(e instanceof Error);
-    assert.equal(e.message, "not an owner");
+    assert.equal(e.message, trapText("notAnOwner"));
     return true;
   });
 });

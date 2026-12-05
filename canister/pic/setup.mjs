@@ -60,6 +60,7 @@ export const idlFactory = ({ IDL }) => {
     id: IDL.Text,
     isPublic: IDL.Bool,
     origins: IDL.Vec(IDL.Text),
+    pathPatterns: IDL.Vec(IDL.Text),
   });
   const HourRow = IDL.Record({
     bounces: IDL.Nat,
@@ -100,26 +101,31 @@ export const idlFactory = ({ IDL }) => {
     status_code: IDL.Nat16,
     upgrade: IDL.Opt(IDL.Bool),
   });
+  const Result = (T) => IDL.Variant({ ok: T, err: IDL.Text });
   return IDL.Service({
-    add_owner: IDL.Func([IDL.Principal], [], []),
-    add_site: IDL.Func([IDL.Text, IDL.Vec(IDL.Text)], [], []),
-    delete_site_data: IDL.Func([IDL.Text], [], []),
-    get_owners: IDL.Func([], [IDL.Vec(IDL.Principal)], ['query']),
+    add_owner: IDL.Func([IDL.Principal], [Result(IDL.Null)], []),
+    add_viewer: IDL.Func([IDL.Text, IDL.Principal], [], []),
+    add_site: IDL.Func([IDL.Text, IDL.Vec(IDL.Text)], [Result(IDL.Null)], []),
+    delete_site_data: IDL.Func([IDL.Text], [Result(IDL.Null)], []),
+    get_owners: IDL.Func([], [Result(IDL.Vec(IDL.Principal))], ['query']),
     health: IDL.Func([], [IDL.Text], ['query']),
-    hourly: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat], [IDL.Vec(HourRow)], ['query']),
+    hourly: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat], [Result(IDL.Vec(HourRow))], ['query']),
     http_request: IDL.Func([HttpRequest], [HttpResponse], ['query']),
     http_request_update: IDL.Func([HttpUpdateRequest], [HttpResponse], []),
     list_public_sites: IDL.Func([], [IDL.Vec(IDL.Text)], ['query']),
-    list_sites: IDL.Func([], [IDL.Vec(SiteInfo)], ['query']),
-    live: IDL.Func([IDL.Text], [IDL.Nat], ['query']),
-    overview: IDL.Func([IDL.Nat, IDL.Nat], [IDL.Vec(SiteHours)], ['query']),
-    realtime: IDL.Func([IDL.Text], [Realtime], ['query']),
-    remove_owner: IDL.Func([IDL.Principal], [], []),
-    remove_site: IDL.Func([IDL.Text], [], []),
+    list_sites: IDL.Func([], [Result(IDL.Vec(SiteInfo))], ['query']),
+    list_viewers: IDL.Func([IDL.Text], [IDL.Vec(IDL.Principal)], ['query']),
+    live: IDL.Func([IDL.Text], [Result(IDL.Nat)], ['query']),
+    overview: IDL.Func([IDL.Nat, IDL.Nat], [Result(IDL.Vec(SiteHours))], ['query']),
+    realtime: IDL.Func([IDL.Text], [Result(Realtime)], ['query']),
+    remove_owner: IDL.Func([IDL.Principal], [Result(IDL.Null)], []),
+    remove_site: IDL.Func([IDL.Text], [Result(IDL.Null)], []),
+    set_path_patterns: IDL.Func([IDL.Text, IDL.Vec(IDL.Text)], [], []),
+    remove_viewer: IDL.Func([IDL.Text, IDL.Principal], [], []),
     resources: IDL.Func([], [Resources], ['query']),
-    set_owners: IDL.Func([IDL.Vec(IDL.Principal)], [], []),
-    set_site_public: IDL.Func([IDL.Text, IDL.Bool], [], []),
-    stats: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat], [Stats], ['query']),
+    set_owners: IDL.Func([IDL.Vec(IDL.Principal)], [Result(IDL.Null)], []),
+    set_site_public: IDL.Func([IDL.Text, IDL.Bool], [Result(IDL.Null)], []),
+    stats: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat], [Result(Stats)], ['query']),
   });
 };
 
@@ -244,6 +250,18 @@ export async function beacon(actor, { site, origin, ip, userAgent, body }) {
     certificate_version: [],
   });
   return Number(res.status_code);
+}
+
+/** The value of `{ ok }`; fails the test with the err text of `{ err }`. */
+export function okOf(result) {
+  if ('err' in result) assert.fail(`unexpected err: ${result.err}`);
+  return result.ok;
+}
+
+/** The err text of `{ err }`; fails the test if the result is `{ ok }`. */
+export function errOf(result) {
+  assert.ok('err' in result, 'expected err, got ok');
+  return result.err;
 }
 
 /** Awaits a promise that must reject; returns the message text. */

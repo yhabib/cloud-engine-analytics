@@ -2,7 +2,7 @@ import { after, before, test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { PocketIc, PocketIcServer, SubnetStateType } from '@dfinity/pic';
-import { headWasm, identities, installCanister, beacon } from './setup.mjs';
+import { headWasm, identities, installCanister, beacon, okOf } from './setup.mjs';
 
 const BEACONS = 100;
 const USER_AGENT =
@@ -27,9 +27,9 @@ test('one page view costs about the number of million cycles in the README', asy
   const { controller, owner } = identities();
   const { actor, canisterId } = await installCanister(pic, await headWasm());
   actor.setIdentity(controller);
-  await actor.add_owner(owner.getPrincipal());
+  okOf(await actor.add_owner(owner.getPrincipal()));
   actor.setIdentity(owner);
-  await actor.add_site('demo', ['https://demo.example']);
+  okOf(await actor.add_site('demo', ['https://demo.example']));
 
   const send = (ip) =>
     beacon(actor, {

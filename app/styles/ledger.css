@@ -44,7 +44,8 @@
 
 .dash .ledger-tabs {
   display: flex;
-  gap: 14px;
+  flex-wrap: wrap;
+  gap: 4px 14px;
   margin-left: auto;
   font-family: var(--font-dash);
   font-size: 14px;

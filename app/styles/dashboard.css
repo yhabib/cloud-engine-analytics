@@ -325,6 +325,18 @@
   margin-bottom: 0;
 }
 
+.is-stale {
+  opacity: 0.5;
+  pointer-events: none;
+  transition: opacity 150ms var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .is-stale {
+    transition: none;
+  }
+}
+
 @media (max-width: 900px) {
   .dash .dash-wrap {
     padding: 0 20px;

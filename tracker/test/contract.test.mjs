@@ -6,7 +6,7 @@ import { start } from "../src/tracker.ts";
 const fixturePath = fileURLToPath(new URL("../../canister/test/fixtures/beacons.mo", import.meta.url));
 const FIELDS = [
   "title", "origin", "pathname", "search", "referrerUrl", "browserLanguage", "browserTimeZone",
-  "event", "value", "url", "body", "name", "path", "referrer", "utmSource", "language", "timeZone",
+  "event", "value", "url", "body", "name", "path", "referrer", "utmSource", "utmMedium", "utmCampaign", "ref", "language", "timeZone",
 ];
 
 function parseFixture() {
@@ -32,7 +32,7 @@ describe("beacon contract fixture", () => {
     vi.restoreAllMocks();
   });
 
-  it("has at least 5 examples with all 17 fields", () => {
+  it("has at least 5 examples with all 19 fields", () => {
     expect(examples.length).toBeGreaterThanOrEqual(5);
     for (const ex of examples) {
       expect(Object.keys(ex).sort(), ex.title).toEqual([...FIELDS].sort());

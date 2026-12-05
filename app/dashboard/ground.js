@@ -1,5 +1,5 @@
-// The lower part of the dashboard: lists without cards. Pure functions that return strings.
-import { escape } from "./chart.js";
+// The lower part of the dashboard: lists without cards. Pure functions that return Html.
+import { html, raw } from "../ui/html.js";
 import { countries, flagOf } from "./countries.js";
 import { renderMap } from "./map.js";
 import { browserIcon, systemIcon, screenIcon, sourceIcon } from "./icons.js";
@@ -21,13 +21,8 @@ function barWidth(value, max) {
 
 function row({ label, value, max, share, keyClass = "", unit, text, rate }) {
   const cls = keyClass ? `ledger-key ${keyClass}` : "ledger-key";
-  return (
-    `<li class="ledger-row"><span class="${cls}">${label}</span>` +
-    `<span class="ledger-value">${escape(text ?? (unit ? `${grouped(value)} ${unit(value)}` : grouped(value)))}</span>` +
-    (share === null ? "" : `<span class="ledger-share">${share}%</span>`) +
-    (rate ? `<span class="ledger-share" title="${rate} of visitors" aria-label="${rate} of visitors">${rate}</span>` : "") +
-    `<span class="ledger-bar" style="width:${barWidth(value, max)}%" aria-hidden="true"></span></li>`
-  );
+  const shown = text ?? (unit ? `${grouped(value)} ${unit(value)}` : grouped(value));
+  return html`<li class="ledger-row"><span class="${cls}">${label}</span><span class="ledger-value">${shown}</span>${share === null ? "" : html`<span class="ledger-share">${share}%</span>`}${rate ? html`<span class="ledger-share" title="${rate} of visitors" aria-label="${rate} of visitors">${rate}</span>` : ""}<span class="ledger-bar" style="width:${barWidth(value, max)}%" aria-hidden="true"></span></li>`;
 }
 
 // Largest remainder method: whole-percent shares that sum to exactly 100
@@ -48,34 +43,34 @@ function shares(items) {
   return out;
 }
 
-function list(items, limit, { shared = true, fixedMax } = {}) {
+function list(items, limit, { shared = true, fixedMax, rates = false } = {}) {
   const pct = shares(items);
   const shown = items.slice(0, limit);
   const max = fixedMax ?? Math.max(0, ...shown.map((i) => i.value));
-  const cls = shared ? "ledger-rows" : "ledger-rows ledger-rows--plain";
-  return `<ul class="${cls}">${shown.map((i, n) => row({ ...i, max, share: shared ? pct[n] : null })).join("")}</ul>`;
+  const cls = (shared ? "ledger-rows" : "ledger-rows ledger-rows--plain") + (rates ? " ledger-rows--rates" : "");
+  return html`<ul class="${cls}">${shown.map((i, n) => row({ ...i, max, share: shared ? pct[n] : null }))}</ul>`;
 }
 
-const empty = () => `<p class="ledger-empty">${EMPTY_TEXT}</p>`;
+const empty = () => html`<p class="ledger-empty">${EMPTY_TEXT}</p>`;
 
 function section(name, head, body) {
-  return `<section class="ledger-section ledger-section--${name}">${head}${body}</section>`;
+  return html`<section class="ledger-section ledger-section--${name}">${head}${body}</section>`;
 }
 
-function heading(title, extra = "") {
-  return `<div class="ledger-head"><h2 class="ledger-title">${escape(title)}</h2>${extra}</div>`;
+function heading(title, extra = html``) {
+  return html`<div class="ledger-head"><h2 class="ledger-title">${title}</h2>${extra}</div>`;
 }
 
 const DEVICES = { desktop: "Desktop", mobile: "Mobile", tablet: "Tablet", unknown: "Unknown" };
 
 function referrerLabel(key) {
   const direct = key === "" || key === "(none)";
-  return `${sourceIcon(key)}<span>${direct ? "Direct" : escape(key)}</span>`;
+  return html`${sourceIcon(key)}<span>${direct ? "Direct" : key}</span>`;
 }
 
 function countryLabel(c) {
-  const flag = c.key ? `<i class="ledger-flag" aria-hidden="true">${flagOf(c.key)}</i>` : "";
-  return `${flag}<span>${escape(c.name)}</span>`;
+  const flag = c.key ? html`<i class="ledger-flag" aria-hidden="true">${flagOf(c.key)}</i>` : "";
+  return html`${flag}<span>${c.name}</span>`;
 }
 
 function plain(rows, limit, labelOf, keyClass) {
@@ -83,51 +78,48 @@ function plain(rows, limit, labelOf, keyClass) {
   return items.length ? list(items, limit) : empty();
 }
 
-const deviceName = (key) => (Object.hasOwn(DEVICES, key) ? DEVICES[key] : escape(key));
+const deviceName = (key) => (Object.hasOwn(DEVICES, key) ? DEVICES[key] : key);
 
 function devices(stats) {
   const tabs = [
-    ["browsers", "Browsers", stats.browsers, (r) => `${browserIcon(r.key)}<span>${escape(r.key)}</span>`],
-    ["systems", "Systems", stats.oses, (r) => `${systemIcon(r.key)}<span>${escape(r.key)}</span>`],
-    ["screens", "Screens", stats.devices, (r) => `${screenIcon(r.key)}<span>${deviceName(r.key)}</span>`],
+    ["browsers", "Browsers", stats.browsers, (r) => html`${browserIcon(r.key)}<span>${r.key}</span>`],
+    ["systems", "Systems", stats.oses, (r) => html`${systemIcon(r.key)}<span>${r.key}</span>`],
+    ["screens", "Screens", stats.devices, (r) => html`${screenIcon(r.key)}<span>${deviceName(r.key)}</span>`],
   ];
-  const head =
-    `<div class="ledger-tabs" data-tabs role="tablist" aria-label="Devices">` +
-    tabs
-      .map(([id, title], n) => `<button type="button" class="ledger-tab" role="tab" id="ledger-tab-${id}" aria-selected="${n === 0}"${n === 0 ? "" : ' tabindex="-1"'} aria-controls="ledger-panel-${id}">${title}</button>`)
-      .join("") +
-    `</div>`;
-  const panels = tabs
-    .map(([id, , rows, labelOf], n) => `<div role="tabpanel" id="ledger-panel-${id}" aria-labelledby="ledger-tab-${id}"${n === 0 ? "" : " hidden"}>${plain(rows, SECOND_ROWS, labelOf)}</div>`)
-    .join("");
+  const head = html`<div class="ledger-tabs" data-tabs role="tablist" aria-label="Devices">${tabs.map(([id, title], n) => ledgerTab(id, title, n === 0))}</div>`;
+  const panels = tabs.map(([id, , rows, labelOf], n) => tabPanel(id, n === 0, plain(rows, SECOND_ROWS, labelOf)));
   return section("devices", heading("Devices", head), panels);
 }
 
+function ledgerTab(id, title, selected) {
+  return html`<button type="button" class="ledger-tab" role="tab" id="ledger-tab-${id}" aria-selected="${selected}"${selected ? "" : raw(' tabindex="-1"')} aria-controls="ledger-panel-${id}">${title}</button>`;
+}
+
+function tabPanel(id, first, body) {
+  return html`<div role="tabpanel" id="ledger-panel-${id}" aria-labelledby="ledger-tab-${id}"${first ? "" : raw(" hidden")}>${body}</div>`;
+}
+
 function countryTabs() {
-  const tab = (id, title, on) =>
-    `<button type="button" class="ledger-tab" role="tab" id="ledger-tab-${id}" aria-selected="${on}"${on ? "" : ' tabindex="-1"'} aria-controls="ledger-panel-${id}">${title}</button>`;
-  return `<div class="ledger-tabs" data-tabs role="tablist" aria-label="Countries">${tab("map", "Map", true)}${tab("countries", "Countries", false)}</div>`;
+  return html`<div class="ledger-tabs" data-tabs role="tablist" aria-label="Countries">${ledgerTab("map", "Map", true)}${ledgerTab("countries", "Countries", false)}</div>`;
 }
 
 function countryPanels(rows, places) {
-  const mapBody = renderMap(rows) + (places.length ? "" : empty());
-  return (
-    `<div role="tabpanel" id="ledger-panel-map" class="ledger-map" aria-labelledby="ledger-tab-map">${mapBody}</div>` +
-    `<div role="tabpanel" id="ledger-panel-countries" aria-labelledby="ledger-tab-countries" hidden>${places.length ? list(places, SECOND_ROWS) : empty()}</div>` +
-    (places.length ? `<p class="ledger-note">${COUNTRIES_NOTE}</p>` : "")
-  );
+  const mapBody = html`${renderMap(rows)}${places.length ? "" : empty()}`;
+  return html`<div role="tabpanel" id="ledger-panel-map" class="ledger-map" aria-labelledby="ledger-tab-map">${mapBody}</div><div role="tabpanel" id="ledger-panel-countries" aria-labelledby="ledger-tab-countries" hidden>${places.length ? list(places, SECOND_ROWS) : empty()}</div>${places.length ? html`<p class="ledger-note">${COUNTRIES_NOTE}</p>` : ""}`;
 }
 
 function sources(stats) {
-  const refs = sorted(stats.referrers).map((r) => ({ label: referrerLabel(r.key), value: visitorsOf(r) }));
-  const camps = sorted(stats.utmSources).map((r) => ({ label: `<span>${r.key === "(none)" ? "No campaign" : escape(r.key)}</span>`, value: visitorsOf(r) }));
-  const tabs =
-    `<div class="ledger-tabs" data-tabs role="tablist" aria-label="Sources">` +
-    `<button type="button" class="ledger-tab" role="tab" id="ledger-tab-referrers" aria-selected="true" aria-controls="ledger-panel-referrers">Referrers</button>` +
-    `<button type="button" class="ledger-tab" role="tab" id="ledger-tab-campaigns" aria-selected="false" tabindex="-1" aria-controls="ledger-panel-campaigns">Campaigns</button></div>`;
-  const panel = (id, items, hidden) =>
-    `<div role="tabpanel" id="ledger-panel-${id}" aria-labelledby="ledger-tab-${id}"${hidden ? " hidden" : ""}>${items.length ? list(items, FIRST_ROWS) : empty()}</div>`;
-  return section("sources", heading("Sources", tabs), panel("referrers", refs, false) + panel("campaigns", camps, true));
+  const label = (fallback) => (r) => html`<span>${r.key === "(none)" ? fallback : r.key}</span>`;
+  const tabs = [
+    ["referrers", "Referrers", stats.referrers, (r) => referrerLabel(r.key)],
+    ["utm-sources", "Source", stats.utmSources, label("No source")],
+    ["utm-mediums", "Medium", stats.utmMediums, label("No medium")],
+    ["utm-campaigns", "Campaign", stats.utmCampaigns, label("No campaign")],
+    ["refs", "Ref", stats.refs, label("No ref")],
+  ];
+  const head = html`<div class="ledger-tabs" data-tabs role="tablist" aria-label="Sources">${tabs.map(([id, title], n) => ledgerTab(id, title, n === 0))}</div>`;
+  const panels = tabs.map(([id, , rows, labelOf], n) => tabPanel(id, n === 0, plain(rows, FIRST_ROWS, labelOf)));
+  return section("sources", heading("Sources", head), panels);
 }
 
 const RATE = new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 0 });
@@ -144,30 +136,30 @@ function events(stats) {
   const totalVisitors = stats.total?.visitors;
   const items = (Array.isArray(rows) ? rows : []).map((e, i) => [e, i]).sort((a, b) => (Number(b[0].count) || 0) - (Number(a[0].count) || 0) || a[1] - b[1]).map((p) => p[0]);
   if (!items.length) {
-    return `<section class="ledger-events ledger-events--empty"><h2 class="ledger-title">Events</h2><p class="ledger-line">No custom events in this period. Send the first one with <code>cea.track("signup")</code></p></section>`;
+    return html`<section class="ledger-events ledger-events--empty"><h2 class="ledger-title">Events</h2><p class="ledger-line">No custom events in this period. Send the first one with <code>cea.track("signup")</code></p></section>`;
   }
   const list_ = list(
-    items.map((e) => ({ label: `<span>${escape(e.name)}</span>`, value: Number(e.count) || 0, unit: (n) => (n === 1 ? "time" : "times"), rate: rateOf(e.visitors, totalVisitors) })),
+    items.map((e) => ({ label: html`<span>${e.name}</span>`, value: Number(e.count) || 0, unit: (n) => (n === 1 ? "time" : "times"), rate: rateOf(e.visitors, totalVisitors) })),
     items.length,
-    { shared: false },
-  ).replace('class="ledger-rows ledger-rows--plain"', 'class="ledger-rows ledger-rows--plain ledger-rows--rates"');
-  const note = `<span class="ledger-of">percent of visitors who sent the event</span>`;
-  return `<section class="ledger-events">${heading("Events", note)}${list_}</section>`;
+    { shared: false, rates: true },
+  );
+  const note = html`<span class="ledger-of">percent of visitors who sent the event</span>`;
+  return html`<section class="ledger-events">${heading("Events", note)}${list_}</section>`;
 }
 
 function rejectedNote(value) {
   const n = Number(value);
-  if (!Number.isFinite(n) || n <= 0) return "";
+  if (!Number.isFinite(n) || n <= 0) return html``;
   const text =
     n === 1
       ? "1 beacon was turned away by the rate limit on these days."
       : `${n.toLocaleString("en-US")} beacons were turned away by the rate limit on these days.`;
-  return `<p class="ledger-note ledger-rejected-note">${escape(text)}</p>`;
+  return html`<p class="ledger-note ledger-rejected-note">${text}</p>`;
 }
 
 const num = (v) => Number(v) || 0;
 const asList = (v) => (Array.isArray(v) ? v : []);
-const pathLabel = (r) => `<span>${escape(r.key)}</span>`;
+const pathLabel = (r) => html`<span>${r.key}</span>`;
 
 function pagesSection(s) {
   const exits = asList(s.exitPages)
@@ -187,15 +179,8 @@ function pagesSection(s) {
     ["exit-pages", "Exit pages", exits.length ? list(exits, FIRST_ROWS) : empty()],
     ["bounce-pages", "Bounce rate", bounces.length ? list(bounces, FIRST_ROWS, { shared: false, fixedMax: 100 }) : empty()],
   ];
-  const head =
-    `<div class="ledger-tabs" data-tabs role="tablist" aria-label="Pages">` +
-    tabs
-      .map(([id, title], n) => `<button type="button" class="ledger-tab" role="tab" id="ledger-tab-${id}" aria-selected="${n === 0}"${n === 0 ? "" : ' tabindex="-1"'} aria-controls="ledger-panel-${id}">${title}</button>`)
-      .join("") +
-    `</div>`;
-  const panels = tabs
-    .map(([id, , body], n) => `<div role="tabpanel" id="ledger-panel-${id}" aria-labelledby="ledger-tab-${id}"${n === 0 ? "" : " hidden"}>${body}</div>`)
-    .join("");
+  const head = html`<div class="ledger-tabs" data-tabs role="tablist" aria-label="Pages">${tabs.map(([id, title], n) => ledgerTab(id, title, n === 0))}</div>`;
+  const panels = tabs.map(([id, , body], n) => tabPanel(id, n === 0, body));
   return section("pages", heading("Pages", head), panels);
 }
 
@@ -208,13 +193,5 @@ export function renderGround(stats, { note } = {}) {
 
   const pages = pagesSection(s);
   const countriesSection = section("countries", heading("Countries", countryTabs()), countryPanels(rows, places));
-  return (
-    `<div class="ledger">` +
-    (note ? `<p class="ledger-note ledger-range-note">${escape(note)}</p>` : "") +
-    `<div class="ledger-cols">${pages}${sources(s)}</div>` +
-    `<div class="ledger-strip">${countriesSection}${devices(s)}</div>` +
-    events(s) +
-    rejectedNote(s.rejected) +
-    `</div>`
-  );
+  return html`<div class="ledger">${note ? html`<p class="ledger-note ledger-range-note">${note}</p>` : ""}<div class="ledger-cols">${pages}${sources(s)}</div><div class="ledger-strip">${countriesSection}${devices(s)}</div>${events(s)}${rejectedNote(s.rejected)}</div>`;
 }

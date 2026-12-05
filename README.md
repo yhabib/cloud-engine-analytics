@@ -60,6 +60,8 @@ A new install has no owners. The dashboard says you are not an owner and shows y
 icp canister call -e ic analytics add_owner '(principal "<your-principal>")'
 ```
 
+It prints `(variant { ok })`.
+
 Then add a site and its allowed origins.
 
 ### Add the script tag
@@ -94,7 +96,7 @@ On newer engines the engine operator holds the app record, so after the deploy y
 
 Each page view is one update call to your backend canister. It is paid in cycles from the engine. There is no other bill.
 
-A page view costs about 43 million cycles. 1 million page views cost about 43 trillion cycles.
+A page view costs about 66 million cycles. 1 million page views cost about 66 trillion cycles.
 
 1 trillion cycles is 1 XDR, a fixed rate.
 
@@ -102,7 +104,7 @@ The figure was measured with PocketIC on an application subnet, with `canister/p
 
 ## Beacons
 
-The beacon is `POST /e?site=<id>`. The `Origin` header must be one of the origins of that site, otherwise the canister answers 403. The visitor hash is the SHA-256 of `X-Real-IP`, `User-Agent`, the site ID and a random salt that changes each UTC day. Only the current day's salt is kept, and the IP is never stored in analytics state. The rate limit of a visitor uses the visitor hash (IP, User-Agent, site and the daily salt), so people behind one shared IP (an office, a VPN, a carrier NAT) with different browsers each get their own limit, and a limit on one site does not affect another site. A client that changes its User-Agent gets a new visitor limit, and the per-site limit of 3000 per minute still caps every site. A visitor may send 30 beacons per minute and a site 3000 per minute, otherwise the canister answers 429. A beacon without `X-Real-IP`, or with an empty one, gets 400.
+The beacon is `POST /e?site=<id>`. The `Origin` header must be one of the origins of that site, otherwise the canister answers 403. The canister checks the site and the `Origin` in the query call, so a rejected beacon gets 403 without an update call. The visitor hash is the SHA-256 of `X-Real-IP`, `User-Agent`, the site ID and a random salt that changes each UTC day. Only the current day's salt is kept, and the IP is never stored in analytics state. The rate limit of a visitor uses the visitor hash (IP, User-Agent, site and the daily salt), so people behind one shared IP (an office, a VPN, a carrier NAT) with different browsers each get their own limit, and a limit on one site does not affect another site. A client that changes its User-Agent gets a new visitor limit, and the per-site limit of 3000 per minute still caps every site. A visitor may send 30 beacons per minute and a site 3000 per minute, otherwise the canister answers 429. The canister counts these 429 answers per site and UTC day. It stores only counts, without visitor hashes, and applies the same 396-day retention as the other stats. A beacon without `X-Real-IP`, or with an empty one, gets 400. A beacon whose `User-Agent` matches a known bot, crawler, headless browser or uptime monitor (matched case-insensitively on substrings such as `bot`, `crawler`, `spider`, `headless` and the monitor names) gets 204 and is not counted. It does not use the rate limit.
 
 ## Limits and abuse
 
@@ -148,9 +150,19 @@ For each UTC day it counts page views, sessions and unique visitors, in total an
 
 A path that ends with `/index.html` is counted as the path of its folder (`/docs/index.html` counts as `/docs/`), for beacons received after this change; days stored before keep their paths.
 
-Each day also counts bounces. A bounce is a session with exactly one page view, with the same session rule as sessions (below). Bounces are counted only in the total of a day, not per path, referrer or other dimension. The only extra state is, for the current day, which sessions have had one page view so far. It uses the same visitor hash as the session state and is dropped at the end of the day like it.
+A site can have path patterns, so that IDs and principals stay out of the stored keys and out of the 1000-key cap of a day. A pattern is a path with at least one parameter, for example `/proposal/:id` or `/user/:principal/posts/:post`.
 
-Custom events are counted by name. When a beacon has a value, the key is `name:value` instead, each part cut to 64 characters. The cap of 1000 keys per day, and per month rollup, is the same, so values must come from a small fixed set.
+- A pattern has 2 to 200 characters, starts with `/` and does not end with `/`. Its segments (the text between the `/`) are never empty. A segment is a parameter (`:` followed by 1 to 32 characters of `A-Z`, `a-z`, `0-9` and `_`) or a literal (any text that does not start with `:` and has none of `?`, `#`, `,`, space, tab or a line break). At least one segment is a parameter.
+- A path matches a pattern when it has the same number of segments, every literal is equal (case-sensitive, no decoding) and every parameter faces a non-empty segment. One trailing `/` of the path is ignored. The path is stored as the pattern text, so `/proposal/123` and `/proposal/456` both count as `/proposal/:id`.
+- The first pattern of the list that matches wins. A path that matches none is stored unchanged, and a grouped path such as `/proposal/:id` matches itself again.
+- The patterns are applied before storage, to the beacons received after they are set, after the path is normalized (query and hash cut, `/index.html` folded). Days stored before keep their raw paths.
+- A site has at most 50 patterns.
+
+Each day also counts bounces. A bounce is a session with exactly one page view, with the same session rule as sessions (below). The only extra state is, for the current day, which sessions have had one page view so far. It uses the same visitor hash as the session state and is dropped at the end of the day like it.
+
+Each day also counts, per path, the exits (sessions whose last page view was on that path) and the bounces whose single page view was on that path. The extra state is, for the current day, the last path of each visitor, keyed by the same visitor hash and dropped at 00:00 UTC like the session state. On the day of the upgrade that adds this, the per-page counts of sessions begun before the upgrade are approximate.
+
+Custom events keep a count and unique visitors per name and UTC day. A visitor is counted for an event only if they also sent a page view to that site the same UTC day; events stored before this version keep their count with 0 visitors, and the month of the upgrade has partial event visitors. When a beacon has a value, the key is `name:value` instead, each part cut to 64 characters. The cap of 1000 keys per day, and per month rollup, is the same, so values must come from a small fixed set.
 
 One site counts at most 100000 distinct visitors per UTC day. After that, page views of new visitors are still counted, but not as new visitors or sessions.
 
@@ -175,43 +187,67 @@ A page view over the visitor cap counts as a view only. Custom events are not co
 
 ## Stats
 
-`stats(site, from, to)` returns the aggregates of a site for the days `from` to `to`, both included. Days are UTC day numbers: the Unix time in days. A caller who is not an owner gets "not authorized" for a private site, and every caller gets the same "not authorized" for a site that does not exist, so the answer does not reveal which site IDs exist. This check runs before the range check. It then traps with "invalid range" if `from` is greater than `to`. Days older than the retention are not returned.
+`stats(site, from, to)` returns the aggregates of a site for the days `from` to `to`, both included. Days are UTC day numbers: the Unix time in days. A caller who is not an owner and not a viewer of the site gets `err` with "not authorized" for a private site, and every caller gets the same `err` for a site that does not exist, so the answer does not reveal which site IDs exist. This check runs before the range check. It then returns `err` with "invalid range" if `from` is greater than `to`. Days older than the retention are not returned. Every method that can fail returns `variant { ok: ...; err: text }` (`variant { ok; err: text }` for a method that returns nothing), so a caller reads `ok` or `err` and the call does not trap.
 
-`total` and each row of `days` have `bounces`. The bounce rate is bounces divided by sessions. The rows of the lists (paths, referrers and so on) have no bounces.
+`total` and each row of `days` have `bounces`. The bounce rate is bounces divided by sessions. The rows of `paths`, `referrers` and the other lists still have no bounces; only `pages` and `exitPages` do.
+
+`pages` and `exitPages` have rows `{ key; views; sessions; exits; bounces }`, one per path key of the `paths` list of the range (a capped path is under "(other)"). `views` and `sessions` are the counts of the path; `exits` are the sessions whose last page view was on that path, and `bounces` the sessions with exactly one page view, on that path; both are 0 when the path has none. `pages` is sorted by views descending, then key ascending. `exitPages` has only the rows with exits above 0, sorted by exits descending, then key ascending. Each has at most 100 rows. The bounce rate of a page is its bounces divided by its sessions, the sessions whose first page view was on that path; a page with 0 sessions has no rate.
 
 The bounce count is correct from the first full UTC day after the canister was upgraded to the version that counts bounces. Days before that give 0 bounces. The day of that upgrade gives too few, because sessions that began before the upgrade are not counted as bounces.
 
+`rejected` is the number of beacons for the site that received HTTP 429 on the UTC days in the requested range, within the retention window. Days before the upgrade that starts counting 429 answers contribute 0.
+
+`events` has one row per event name, the 100 with the most events: `name`, `count` (the number of times the event happened) and `visitors` (the distinct visitors of the event per day, summed over the range like the other visitor numbers).
+
+`eventDays` is the per-day series: rows `{ day; name; count; visitors }` for the first 10 events of `events`, only for days on which the event happened, ascending by day and then by name.
+
+The rate of an event is its visitors divided by the visitors of the same day (`days`) or of the range (`total.visitors`). It is absent when the event has 0 visitors (counts stored before event visitors were counted) or the day or range has no visitors. In a range that includes days before the upgrade, the rate counts only the event visitors since then.
+
 The stats of a range read the rollup of each month whose closed days are all in the range, and the stored days for the rest.
 
-`canister/bench/stats-year.bench.mo` measures the stats of a full year for one site with 1000 keys in each list every day. CI runs it with `mops bench` and fails above 2 billion instructions. It measures about 1.84 billion instructions with the month rollups and about 17.7 billion without them, which is over the 5 billion limit of a query.
+`canister/bench/stats-year.bench.mo` measures the stats of a full year for one site with 1000 keys in each list every day. CI runs it with `mops bench` and fails above 2 billion instructions. Each day also has 1000 per-page counts. It measures about 0.72 billion instructions with the month rollups and about 6.0 billion without them, which is over the 5 billion limit of a query.
 
-An owner can always call it. Anyone can call it for a public site.
+An owner can always call it. A viewer of the site can call it. Anyone can call it for a public site.
 
 `delete_site_data(site)` deletes every stored day of a site. Only an owner can call it. It keeps the site and its public flag.
 
 ## Hourly
 
-`hourly(site, fromHour, toHour)` returns one row (`hour`, `views`, `sessions`, `visitors`, `bounces`) for each stored hour from `fromHour` to `toHour`, both included, ascending by hour. Hour numbers are the Unix time in hours (`floor(unix ms / 3600000)`). It has the same access rule and the same "not authorized" trap as `stats`, checked first. It then traps with "invalid range" if `fromHour` is greater than `toHour`. Hours without a page view are absent, not returned as zero rows, and so are hours older than the last 192.
+`hourly(site, fromHour, toHour)` returns one row (`hour`, `views`, `sessions`, `visitors`, `bounces`) for each stored hour from `fromHour` to `toHour`, both included, ascending by hour. Hour numbers are the Unix time in hours (`floor(unix ms / 3600000)`). It has the same access rule and the same `err` with "not authorized" as `stats`, checked first. It then returns `err` with "invalid range" if `fromHour` is greater than `toHour`. Hours without a page view are absent, not returned as zero rows, and so are hours older than the last 192.
 
 ## Overview
 
-`overview(fromHour, toHour)` returns the hourly totals of every site the caller may read in one call: an entry `{ site, hours }` per site, in the order of the stored site list. An owner gets all sites; anyone else, including the anonymous caller, gets only the public sites (the same sites as `list_public_sites`). It never fails with "not authorized". `hours` holds the same rows `hourly` returns for that site, ascending, without hours that had no page view and without hours older than the last 192. A readable site without data in the range is still returned, with `hours = []`. It traps with "invalid range" if `fromHour` is greater than `toHour`. The dashboard uses it to show all sites with one call.
+`overview(fromHour, toHour)` returns the hourly totals of every site the caller may read in one call: an entry `{ site, hours }` per site, in the order of the stored site list. An owner gets all sites. A caller who is not an owner gets the public sites (the same sites as `list_public_sites`) plus the sites they view, without duplicates; the anonymous caller gets only the public sites. It never returns `err` with "not authorized". `hours` holds the same rows `hourly` returns for that site, ascending, without hours that had no page view and without hours older than the last 192. A readable site without data in the range is still returned, with `hours = []`. It returns `err` with "invalid range" if `fromHour` is greater than `toHour`. The dashboard uses it to show all sites with one call.
 
 ## Live visitors
 
-`live(site)` returns how many different visitors sent a page view in the last 5 minutes, counted by the daily visitor hash. Custom events do not count. The count starts again from 0 at 00:00 UTC. It has the same access rule and the same "not authorized" trap as `stats`.
+`live(site)` returns how many different visitors sent a page view in the last 5 minutes, counted by the daily visitor hash. Custom events do not count. The count starts again from 0 at 00:00 UTC. It has the same access rule and the same `err` with "not authorized" as `stats`.
 
 The canister also keeps page views and visitors for each minute of the last 30 minutes, per site. Only counts are stored (no visitor hashes), minutes older than 30 are dropped, and the totals are empty after the upgrade that adds them. A visitor counts once in a minute, however many pages they view in it. Custom events do not count.
 
-`realtime(site)` returns `{ live; minutes }`. `live` is the same number as `live(site)`. `minutes` has exactly 30 rows `{ minute; views; visitors }`, ascending, for the minutes now-29 to now (`minute` = floor(unix ms / 60000); the last row is the current, unfinished minute), with zero rows for minutes without page views. It has the same access rule and the same "not authorized" trap as `stats`.
+`realtime(site)` returns `{ live; minutes }`. `live` is the same number as `live(site)`. `minutes` has exactly 30 rows `{ minute; views; visitors }`, ascending, for the minutes now-29 to now (`minute` = floor(unix ms / 60000); the last row is the current, unfinished minute), with zero rows for minutes without page views. It has the same access rule and the same `err` with "not authorized" as `stats`.
 
 For this count only, the canister keeps the visitor hashes of the last minutes, at most 20000 per site, and drops them at the end of the UTC day.
 
 ## Sites
 
-An owner adds a site with an ID and its allowed origins using `add_site`. Calling it again with an existing ID replaces the origins of that site. `list_sites` lists the sites and `remove_site` removes one, together with its public flag and all its stored data. `add_owner(p)` and `remove_owner(p)` change the owner list. An owner or a controller can call them; anyone else gets "not an owner". `add_owner` rejects the anonymous principal ("invalid owner") and does nothing if the principal is already an owner. `remove_owner` does nothing if the principal is not an owner, and the last owner cannot be removed ("cannot remove the last owner"). An owner may remove themself. Only a controller can replace the whole list with `set_owners`.
+An owner adds a site with an ID and its allowed origins using `add_site`. Calling it again with an existing ID replaces the origins of that site. `list_sites` lists the sites and `remove_site` removes one, together with its public flag, its path patterns, its viewers and all its stored data. `add_owner(p)` and `remove_owner(p)` change the owner list. An owner or a controller can call them; anyone else gets `err` with "not an owner". `add_owner` rejects the anonymous principal (`err` "invalid owner") and does nothing if the principal is already an owner. `remove_owner` does nothing if the principal is not an owner, and the last owner cannot be removed (`err` "cannot remove the last owner"). An owner may remove themself. Only a controller can replace the whole list with `set_owners`; anyone else gets `err` with "only a controller can set owners". `add_site` returns `err` for an invalid ID or origin, and `list_sites`, `remove_site`, `set_site_public` ("unknown site" for a missing site) and `delete_site_data` return `err` with "not an owner" for a caller that is not an owner.
 
 An owner can mark a site public with `set_site_public`. `list_sites` shows the flag, and the stats of a public site are open to every caller.
+
+An owner sets the path patterns of a site with `set_path_patterns(site, patterns)`. It replaces the whole list (an empty list clears it) and `list_sites` shows the list as `pathPatterns`. It traps "not an owner" for a caller that is not an owner, "unknown site" for a missing site, "invalid path pattern: <pattern>" for the first invalid pattern, and "too many path patterns" when more than 50 remain after exact duplicates are dropped (the first one is kept). `add_site` on an existing site and `delete_site_data` keep the patterns; `remove_site` drops them. The rules are in "What the canister stores".
+
+## Viewers
+
+An owner can add viewers to a site. A viewer is an Internet Identity principal that may read that site only: `stats`, `hourly`, `live`, `realtime`, and that site in `overview`. A viewer cannot call `list_sites` or change anything; those calls return `err` with "not an owner". For any other site, a viewer is treated like any other caller.
+
+- `add_viewer(site, p)` adds `p` as a viewer of `site`. It traps with "unknown site" if the site does not exist and with "invalid viewer" if `p` is the anonymous principal. It does nothing if `p` is already a viewer.
+- `remove_viewer(site, p)` removes `p`. It does nothing if `p` is not a viewer.
+- `list_viewers(site)` returns the viewers of the site in the order they were added.
+
+Only an owner can call these three methods. Any other caller, including a controller that is not an owner, gets "not an owner", and this check runs first.
+
+`remove_site` also removes the viewers of the site. `delete_site_data` keeps them. The viewers are kept in a stable var added in this release. An upgrade keeps them and leaves the existing data unchanged.
 
 - A site ID is 1–64 characters of `a-z`, `0-9` and `-`.
 - Origins are stored lowercase without a trailing slash, as `scheme://host[:port]`.
@@ -226,6 +262,9 @@ Add the script to every page of the app:
 
 - `data-site-id` is the site ID added with `add_site`.
 - `data-canister-url` is the canister URL. The script posts to that URL plus `/e?site=<site-id>`.
+- `data-path-patterns` (optional) is a list of path patterns separated by spaces and/or commas, for example `data-path-patterns="/proposal/:id /user/:principal"`. Invalid patterns are ignored.
+
+The tracker groups the path with these patterns before it sends the beacon, so the raw ID never leaves the browser. The canister applies its own list afterwards.
 
 The script sends one beacon on page load and one more on each route change to a new path (`pushState`, `replaceState` and back/forward). A change that keeps the path sends nothing. It does nothing on localhost.
 
@@ -233,7 +272,7 @@ A hash change to a route hash (`#/...`) sends a page view whose path is the path
 
 ### With the package
 
-`init({ siteId, canisterUrl })` starts the same tracker. Pass `hashRoutes: false` to turn off hash route page views, like `data-hash-routes="false"`.
+`init({ siteId, canisterUrl })` starts the same tracker. Pass `hashRoutes: false` to turn off hash route page views, like `data-hash-routes="false"`. Pass `pathPatterns: ["/proposal/:id"]` for the same list as `data-path-patterns`.
 
 The body of a beacon is URL-encoded text sent as `text/plain`, with the keys `n` (event name, empty for a page view), `p` (path), `r` (referrer origin), `u` (UTM source), `l` (language) and `z` (time zone), plus `v` (event value) as the last key, only when it is not empty. It uses no cookie, no `localStorage` and no `sessionStorage`.
 
@@ -265,7 +304,7 @@ The same works with `track` from the package. Never send a principal, account ID
 
 The dashboard is part of the app (`app/`), a static site served by the `app` canister. It needs no canister parameter: it finds the analytics canister ID from the `ANALYTICS_CANISTER_ID` set at build time, or else from the `PUBLIC_CANISTER_ID:analytics` variable of the asset canister. `?canister=<canister-id>` is an optional override for development, accepted on every page and carried along in the links.
 
-The Countries panel shows a world map (default tab) and the list, and the Devices panel groups browsers, systems and screens in tabs.
+The Countries panel shows a world map (default tab) and the list, and the Devices panel groups browsers, systems and screens in tabs. The Pages panel has three tabs: Top pages (by visitors), Exit pages (by exits) and Bounce rate (per page).
 
 Routes:
 
@@ -273,6 +312,8 @@ Routes:
 - `/sites` is a grid of site cards. A search field (press `/` to focus it) filters by site ID, and a menu sorts by Most visitors or Name. Owners get an Add site button that opens the add-site form of `/settings`. With two sites or more, an All sites card comes first. Each card shows the visitors of the last 24 hours, a sparkline and the change against the 24 hours before; the whole page loads with one `overview` call. A signed-out visitor sees the public sites and a Sign in button. With no site, an owner still sees the form to create the first one, and a signed-out visitor a note that there are none. Owners see the backend cycle balance and memory below the grid (see [Cycles](#cycles)).
 - `/sites/<site-id>?range=<realtime|today|yesterday|7d|30d|mtd|12m>&metric=<visitors|views|sessions|views-per-session|bounce-rate>` shows one site. `range` defaults to `30d` and `metric` to `visitors`; a value that is not valid falls back to the default. Changing the site, range or metric updates the address too.
 - Any other path says the page does not exist and links to `/sites`.
+
+On day ranges (Last 7 days, Last 30 days, Month to date) and the metrics visitors, page views and sessions, a dot marks a day that is at least twice the median of the same UTC weekday over the stored days (at least 5 more, and at least 3 other such days stored). Hovering or tapping that bar shows the top source (referrer) and top page of that day, read with `stats(site, day, day)`. The dashboard loads the stored days once per site page for this.
 
 The range menu has three groups: Realtime, Today, Yesterday; Last 7 days, Last 30 days; Month to date, Last 12 months. Its keys are R, D, E, W, T, M and L (1, 2 and 3 still pick 7d, 30d and 12m). The metric menu moved from M to C.
 
@@ -284,6 +325,8 @@ Below the sentence, a row of five metrics (visitors, page views, sessions, views
 
 Owners sign in with Internet Identity. The identity must be in the canister's owner list; if it is not, the dashboard says so and shows the principal to add. Public sites open without signing in.
 
+A viewer signs in with Internet Identity and opens `/sites/<site-id>` directly, because `/sites` still says they are not an owner. To get added, the viewer sends their principal to an owner; the dashboard shows it. A viewer does not see the script tag for a site without data.
+
 A signed-in user who is not an owner sees their principal and the `add_owner` command to run. A site that has never received data shows the script tag with its site ID; the dashboard opens by itself when the first page view arrives (it checks every 5 seconds).
 
 Countries are approximate: they come from the visitor's time zone, not from an IP address.
@@ -292,7 +335,9 @@ Countries are approximate: they come from the visitor's time zone, not from an I
 
 Open `/settings` on the app (the dashboard header links to it). Only owners can use it: sign in with Internet Identity, and if the identity is not an owner the page shows the principal to add.
 
-It manages the canister's sites and their allowed origins, whether a site is public or private, deleting the stored data of a site, and the list of owners.
+It manages the canister's sites and their allowed origins, whether a site is public or private, deleting the stored data of a site, and the list of owners. The path patterns of a site are edited there too, in a textarea with one pattern per line.
+
+The Viewers section lists the viewers of a site. Pick a site, see its viewers, and add or remove a principal. A viewer cannot use `/settings`.
 
 ### Signing in on the app's origin
 
@@ -314,6 +359,8 @@ icp canister call analytics add_owner '(principal "<principal shown by the app>"
 - `CHANGELOG.md`: what changed in each release.
 
 ## Development
+
+Run `npm ci && npm run lint` from the repo root to run Biome lint on `app/`, `landing/` and `tracker/`. CI runs the same check with `scripts/ci/lint.sh`.
 
 CI (`scripts/ci/canister.sh`) checks that the canister source is stable-compatible with `canister/stable/before.most`. This file is the stable-type signature of the released canister. A change that breaks the stored data of an installed canister fails CI before the upgrade.
 

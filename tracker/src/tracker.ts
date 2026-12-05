@@ -1,8 +1,9 @@
 import { readConfig, isLocalhost } from "./config";
-import { readUtmSource } from "./utm";
+import { readUtm } from "./utm";
 import { send } from "./beacon";
 import type { Beacon } from "./beacon";
 import { collectPageView } from "./pageview";
+import { groupPath } from "./paths";
 
 type Win = {
   location: { hostname: string; pathname: string; search: string; hash?: string };
@@ -35,14 +36,14 @@ export function start(
       l = navigator.language || "";
     } catch {}
     const pv = collectPageView(location, win.document, config.hashRoutes);
-    const b: Beacon = { n, p: pv.path, r: pv.referrer, u: readUtmSource(location.search), l, z };
+    const b: Beacon = { n, p: groupPath(config.patterns, pv.path), r: pv.referrer, ...readUtm(location.search), l, z };
     if (n !== "" && typeof v === "string" && v !== "") b.v = v;
     return b;
   };
   let last = "";
   const view = () => {
     const b = make("");
-    last = b.p;
+    last = collectPageView(location, win.document, config.hashRoutes).path;
     send(config.endpoint, b);
   };
   const check = () => {
