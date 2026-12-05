@@ -31,9 +31,12 @@ persistent actor {
     m;
   };
 
-  func eventMap(d : Nat) : PureMap.Map<Text, Nat> {
-    var m = PureMap.empty<Text, Nat>();
-    for (i in Nat.range(0, keys)) { m := PureMap.add(m, Text.compare, "e" # Nat.toText(i), views(d, i)) };
+  func eventMap(d : Nat) : PureMap.Map<Text, Types.KeyCount> {
+    var m = PureMap.empty<Text, Types.KeyCount>();
+    for (i in Nat.range(0, keys)) {
+      let v = views(d, i);
+      m := PureMap.add(m, Text.compare, "e" # Nat.toText(i), { views = v; sessions = 0; visitors = v / 3 });
+    };
     m;
   };
 

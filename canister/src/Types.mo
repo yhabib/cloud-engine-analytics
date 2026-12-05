@@ -16,7 +16,7 @@ module {
     os : PureMap.Map<Text, KeyCount>;
     language : PureMap.Map<Text, KeyCount>;
     timeZone : PureMap.Map<Text, KeyCount>;
-    events : PureMap.Map<Text, Nat>; // custom event name -> count
+    events : PureMap.Map<Text, KeyCount>; // custom event name -> views and visitors (sessions is 0)
   };
   // What the beacon body gives (parsed and cleaned; each value is the final key).
   public type Payload = { name : Text; path : Text; referrer : Text; utmSource : Text; language : Text; timeZone : Text };
