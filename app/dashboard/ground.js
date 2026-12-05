@@ -1,3 +1,4 @@
+// @ts-check
 // The lower part of the dashboard: lists without cards. Pure functions that return Html.
 import { html, raw } from "../ui/html.js";
 import { countries, flagOf } from "./countries.js";
@@ -43,6 +44,11 @@ function shares(items) {
   return out;
 }
 
+/**
+ * @param {any[]} items
+ * @param {number} limit
+ * @param {{ shared?: boolean, fixedMax?: number, rates?: boolean }} [options]
+ */
 function list(items, limit, { shared = true, fixedMax, rates = false } = {}) {
   const pct = shares(items);
   const shown = items.slice(0, limit);
@@ -184,6 +190,10 @@ function pagesSection(s) {
   return section("pages", heading("Pages", head), panels);
 }
 
+/**
+ * @param {any} stats
+ * @param {{ note?: any }} [options]
+ */
 export function renderGround(stats, { note } = {}) {
   const s = stats || {};
   const rows = countries(s.timeZones);

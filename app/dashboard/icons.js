@@ -1,3 +1,4 @@
+// @ts-check
 // Monochrome 16 px icons for browsers, systems, screens and referrer sources.
 // Everything is bundled: no image, no URL, no favicon, no request to any icon
 // service or to the visited sites. Colour is always currentColor.
@@ -80,6 +81,7 @@ export function screenIcon(key) {
 }
 
 // [id, host suffixes]. A host matches a suffix itself or as a subdomain.
+/** @type {[string, string[]][]} */
 const SOURCES = [
   ["bing", ["bing.com"]],
   ["duckduckgo", ["duckduckgo.com"]],
@@ -93,6 +95,7 @@ const SOURCES = [
 
 const GOOGLE = /(^|\.)google\.(com?\.)?[a-z]{2,3}$/;
 
+/** @param {unknown} host */
 function sourceId(host) {
   let h = typeof host === "string" ? host.trim().toLowerCase() : "";
   if (h === "" || h === "(none)") return "link";

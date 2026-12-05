@@ -1,3 +1,4 @@
+// @ts-check
 import { createClient, createAuth } from "../lib/api.js";
 import {
   todayDay,
@@ -34,18 +35,19 @@ import { html, raw, replaceHtml, setHtml } from "../ui/html.js";
 import { init as initTabs } from "../ui/tabs.js";
 import { carryCanister } from "../ui/shell.js";
 
-const $ = (id) => document.getElementById(id);
+/** @param {string} id */
+const $ = (id) => /** @type {HTMLElement} */ (document.getElementById(id)); // the elements come from index.html
 const say = $("say");
 const change = $("change");
 const plot = $("plot");
 const axis = $("axis");
 const zoneBox = $("zone");
 const zoneSwitchLabel = $("zone-switch-label");
-const zoneSwitch = $("zone-switch");
+const zoneSwitch = /** @type {HTMLInputElement} */ ($("zone-switch"));
 const zoneNoteEl = $("zone-note");
 const caption = $("chart-caption");
 const report = $("report");
-const authButton = $("auth-button");
+const authButton = /** @type {HTMLButtonElement} */ ($("auth-button"));
 const message = $("message");
 const statusLine = $("report-status");
 let signedIn = false;
@@ -56,11 +58,11 @@ let sortId = DEFAULT_SORT; // the sort chosen on the sites page
 
 carryCanister(document, window.location.search);
 
-const built = document.querySelector('meta[name="analytics-canister-id"]')?.content ?? "";
+const built = /** @type {HTMLMetaElement | null} */ (document.querySelector('meta[name="analytics-canister-id"]'))?.content ?? "";
 const canisterId = resolveCanisterId({ search: window.location.search, built, env: readCanisterEnv() });
 
 const canister = new URLSearchParams(window.location.search).get("canister")?.trim();
-if (canister) $("settings-link").href = `/settings?canister=${encodeURIComponent(canister)}`;
+if (canister) /** @type {HTMLAnchorElement} */ ($("settings-link")).href = `/settings?canister=${encodeURIComponent(canister)}`;
 
 const CHEVRON = raw(
   '<svg class="say-chev" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -188,7 +190,7 @@ function updateStatus(state) {
     info = {
       kind: "sites",
       count: report.querySelectorAll("[data-site-card]").length,
-      query: report.querySelector("[data-site-search]")?.value ?? "",
+      query: /** @type {HTMLInputElement | null} */ (report.querySelector("[data-site-search]"))?.value ?? "",
     };
   }
   const text = reportStatus(info);
@@ -224,7 +226,7 @@ function render(state) {
   }
   closeMenu();
   closeCustomPicker();
-  const focused = document.activeElement?.dataset?.pick;
+  const focused = /** @type {HTMLElement | null} */ (document.activeElement)?.dataset?.pick;
   if (stats) {
     setHtml(say, totalHtml(state, kind));
     const html = changeHtml({ stats, previous: state.previous, metric: state.metric, rangeId: state.range });
@@ -254,7 +256,7 @@ function render(state) {
     caption.hidden = true;
     zoneBox.hidden = true;
   }
-  if (focused) say.querySelector(`[data-pick="${focused}"]`)?.focus();
+  if (focused) /** @type {HTMLElement | null} */ (say.querySelector(`[data-pick="${focused}"]`))?.focus();
   if (!prev || prev.html !== state.html || !prev.stats !== !stats) {
     setHtml(report, state.html);
     if (stats) {
@@ -352,7 +354,7 @@ function open(kind) {
 }
 
 say.addEventListener("click", (e) => {
-  const b = e.target.closest("[data-pick]");
+  const b = /** @type {HTMLElement | null} */ (/** @type {Element} */ (e.target).closest("[data-pick]"));
   if (b) open(b.dataset.pick);
 });
 
@@ -378,7 +380,7 @@ document.addEventListener("keydown", (e) => {
   } else if (action === "help") {
     help.toggle();
   } else if (action === "search") {
-    const input = report.querySelector("[data-site-search]");
+    const input = /** @type {HTMLInputElement | null} */ (report.querySelector("[data-site-search]"));
     if (input) {
       e.preventDefault();
       input.focus();
@@ -390,16 +392,16 @@ zoneSwitch.addEventListener("change", () => controller.selectZone(zoneSwitch.che
 
 authButton.addEventListener("click", () => (signedIn ? controller.signOut() : controller.signIn()));
 report.addEventListener("click", (e) => {
-  if (e.target.closest('[data-action="retry"]')) controller.retry();
-  if (e.target.closest('[data-action="sign-in"]')) controller.signIn();
+  if (/** @type {Element} */ (e.target).closest('[data-action="retry"]')) controller.retry();
+  if (/** @type {Element} */ (e.target).closest('[data-action="sign-in"]')) controller.signIn();
 });
 
 report.addEventListener("input", (e) => {
-  const input = e.target.closest("[data-site-search]");
+  const input = /** @type {HTMLInputElement | null} */ (/** @type {Element} */ (e.target).closest("[data-site-search]"));
   if (input) controller.setQuery(input.value);
 });
 report.addEventListener("click", (e) => {
-  const button = e.target.closest("[data-site-sort]");
+  const button = /** @type {Element} */ (e.target).closest("[data-site-sort]");
   if (!button || !current) return;
   openMenu(
     button,
@@ -415,10 +417,11 @@ report.addEventListener("click", (e) => {
 });
 
 report.addEventListener("submit", (e) => {
-  const form = e.target.closest('form[data-form="create-site"]');
+  const form = /** @type {HTMLFormElement | null} */ (/** @type {Element} */ (e.target).closest('form[data-form="create-site"]'));
   if (!form) return;
   e.preventDefault();
-  controller.createSite(form.elements.id.value, form.elements.origins.value);
+  const fields = /** @type {{ id: HTMLInputElement, origins: HTMLInputElement }} */ (/** @type {unknown} */ (form.elements));
+  controller.createSite(fields.id.value, fields.origins.value);
 });
 
 document.addEventListener("visibilitychange", () => {

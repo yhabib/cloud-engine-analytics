@@ -1,3 +1,4 @@
+// @ts-check
 const SITE_ID = /^[a-z0-9-]{1,64}$/;
 
 export function parseRoute(pathname) {
@@ -8,6 +9,10 @@ export function parseRoute(pathname) {
   return { name: "unknown" };
 }
 
+/**
+ * @param {string | null | undefined} site
+ * @param {{ canister?: string, range?: string, from?: string, to?: string, metric?: string, tz?: string }} [options]
+ */
 export function sitePath(site, { canister, range, from, to, metric, tz } = {}) {
   const base = site == null ? "/sites" : `/sites/${site}`;
   const q = new URLSearchParams();

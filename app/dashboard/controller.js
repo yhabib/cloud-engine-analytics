@@ -1,3 +1,4 @@
+// @ts-check
 // Dashboard logic without any DOM: dependencies come in, `render(state)` goes out.
 import { CUSTOM_RANGE, MAX_CUSTOM_DAYS, RANGES, isoOfDay, parseParams, rangeDays, seriesKind } from "./range.js";
 import { ZONES } from "./zone.js";
@@ -37,6 +38,16 @@ export function errorMessage(error) {
 // `search` and `pathname` are the current address parts, or functions that
 // return them (Retry re-reads the address). `setUrl` rewrites the address
 // without a new page, `navigate` goes to another page.
+/**
+ * @param {{
+ *   createClient: any, createAuth: any,
+ *   search?: string | (() => string),
+ *   pathname?: string | (() => string),
+ *   canisterId?: any, setUrl: any, navigate: any, todayDay: any, render: any,
+ *   trackerUrl?: string, location?: any, setTimer?: any, clearTimer?: any,
+ *   isVisible?: () => boolean, now?: () => number
+ * }} options
+ */
 export function createController({
   createClient,
   createAuth,
@@ -510,7 +521,8 @@ export function createController({
       if (!creating || submitting || !state.signedIn || !client) {
         return { error: "No site form is open." };
       }
-      const v = validateCreate(idText, originsText, []);
+      // validateCreate returns { error } or { id, origins }; `error` tells them apart.
+      const v = /** @type {{ error?: string, id: string, origins: string[] }} */ (validateCreate(idText, originsText, []));
       const form = { id: idText, origins: originsText };
       if (v.error) {
         emit({ html: renderCreateSite({ error: v.error, ...form }) });

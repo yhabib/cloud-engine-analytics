@@ -1,3 +1,4 @@
+// @ts-check
 import { html } from "../ui/html.js";
 import { isCanisterId } from "../lib/canister-id.js";
 

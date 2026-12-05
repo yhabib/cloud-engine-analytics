@@ -1,3 +1,4 @@
+// @ts-check
 // Date ranges, time buckets and URL parameters for the dashboard.
 // Pure module: no DOM; depends only on ./metrics.js. Day numbers are UTC days since the Unix epoch.
 

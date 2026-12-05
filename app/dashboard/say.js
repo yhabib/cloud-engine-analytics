@@ -1,3 +1,4 @@
+// @ts-check
 // The sentence at the top of the dashboard.
 // Pure: returns Html.
 
@@ -35,12 +36,18 @@ function articleFor(value, metric) {
   return /^(8\d?|11|18)%$/.test(formatMetric(value, metric)) ? "an " : "a ";
 }
 
+/**
+ * @param {{ site?: string, rangeId?: string }} [options]
+ */
 export function pageTitle({ site, rangeId } = {}) {
   if (!site) return "Dashboard";
   const range = RANGES.find((r) => r.id === rangeId) ?? RANGES.find((r) => r.id === DEFAULT_RANGE);
   return `${site} \u00b7 ${range.label}`;
 }
 
+/**
+ * @param {{ site?: string, metric?: string, value?: number | null, rangeId?: string, bucket?: any, kind?: string, from?: any, to?: any, zone?: string, timeZone?: string }} [options]
+ */
 export function sayHtml({ site, metric, value, rangeId, bucket, kind, from, to, zone, timeZone } = {}) {
   const siteChip = chip("site", html`${site}`);
   const noRate = metric === "bounce-rate" && (value === null || value === undefined);
