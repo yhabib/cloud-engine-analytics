@@ -43,7 +43,7 @@ test("the built docs page has the shared header and footer", async () => {
     assert.equal(built.filter((t) => hasClass(t, "shell-footer")).length, 1);
     const hrefs = built.filter((t) => t.name === "a").map((t) => t.attrs.href);
     assert.ok(hrefs.includes("/index.html"));
-    assert.ok(hrefs.includes("https://rrkah-fqaaa-aaaaa-aaaaq-cai.icp.net/sites/landing"));
+    assert.ok(hrefs.includes("https://rrkah-fqaaa-aaaaa-aaaaq-cai.icp.net/site/?id=landing"));
     const current = built.find((t) => t.name === "a" && t.attrs["aria-current"] === "page");
     assert.ok(current && String(current.attrs.href).startsWith("/docs/index.html"));
     assert.ok(visibleText(out).includes("Docs"));

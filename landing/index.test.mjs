@@ -366,7 +366,7 @@ test("built index.html has one header, one footer, the nav and the theme button"
     [GITHUB_URL, "GitHub"],
   ]);
   const headerLinks = links(header.content);
-  assert.ok(headerLinks.some(([href, label]) => href?.endsWith("/sites/landing") && label === "See the live demo"));
+  assert.ok(headerLinks.some(([href, label]) => href?.endsWith("/site/?id=landing") && label === "See the live demo"));
   assert.ok(!visibleText(built).includes("Open the dashboard"));
   assert.ok(!tags.some(({ attrs }) => attrs.id === "auth-button"));
   assert.ok(!tags.some(({ attrs }) => attrs["aria-current"] !== undefined));
@@ -423,7 +423,7 @@ test("built links go to the app and carry no canister", async () => {
       .filter((t) => t.name === "a")
       .map((t) => t.attrs.href);
     const hrefCount = (h) => hrefs.filter((x) => x === h).length;
-    assert.equal(hrefCount("https://ccccc-cc.icp.net/sites/landing"), 2);
+    assert.equal(hrefCount("https://ccccc-cc.icp.net/site/?id=landing"), 2);
     assert.ok(!built.includes("?canister="));
     assert.ok(hrefs.includes("/index.html"));
     assert.equal(hrefCount("/docs/index.html"), 3);

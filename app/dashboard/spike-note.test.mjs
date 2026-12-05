@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { spikeNoteHtml } from "./spike-note.js";
+import { spikeNoteHtml as renderSpikeNote } from "./spike-note.js";
+import { isHtml } from "../ui/html.js";
+
+const spikeNoteHtml = (args) => String(renderSpikeNote(args));
 
 const TUESDAY = 20452; // 2025-12-30, a Tuesday
 const base = { day: TUESDAY, value: 372, median: 120, metric: "visitors" };
@@ -27,4 +30,14 @@ test("source and page are escaped", () => {
   assert.ok(!html.includes("<b>") && !html.includes("<i>"));
   assert.match(html, /&lt;b&gt;&amp;&quot;/);
   assert.match(html, /&lt;\/p&gt;&lt;i&gt;/);
+});
+
+test("returns Html", () => {
+  assert.ok(isHtml(renderSpikeNote({ ...base, top: undefined })));
+});
+
+test("a script-like source and page come out escaped", () => {
+  const out = spikeNoteHtml({ ...base, top: { source: "<img src=x onerror=alert(1)>", page: "<img src=x onerror=alert(1)>" } });
+  assert.ok(!out.includes("<img"));
+  assert.match(out, /&lt;img src=x onerror=alert\(1\)&gt;/);
 });
