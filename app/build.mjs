@@ -48,8 +48,16 @@ export async function build(outDir = defaultOutDir, env = process.env) {
   writeFileSync(join(outDir, "index.html"), page("index.html"));
   writeFileSync(join(outDir, "settings", "index.html"), page("settings.html"));
 
-  await bundle({ ...bundleOptions, entryPoints: [join(here, "dashboard/main.js")], outfile: join(outDir, "dashboard.js") });
-  await bundle({ ...bundleOptions, entryPoints: [join(here, "settings/main.ts")], outfile: join(outDir, "settings.js") });
+  await bundle({
+    ...bundleOptions,
+    entryPoints: [join(here, "dashboard/main.js")],
+    outfile: join(outDir, "dashboard.js"),
+  });
+  await bundle({
+    ...bundleOptions,
+    entryPoints: [join(here, "settings/main.ts")],
+    outfile: join(outDir, "settings.js"),
+  });
 
   const stylesDir = join(here, "styles");
   const rest = readdirSync(stylesDir)
