@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { escape as chartEscape } from "./dashboard/chart.js";
+import { escape as libEscape } from "./lib/escape.js";
 import { escape, Html, html, raw, isHtml, setHtml, replaceHtml } from "./ui/html.js";
 
 test("escape handles all five characters", () => {
@@ -70,5 +70,5 @@ test("html.js has no import statement", () => {
 });
 
 test("chart.js re-exports the one escape", () => {
-  assert.strictEqual(chartEscape, escape);
+  assert.strictEqual(libEscape, escape);
 });
