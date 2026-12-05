@@ -84,13 +84,17 @@ test("a media change applies only in system", () => {
   const f = fakes("light");
   mountTheme(f.button, f);
   f.mq.matches = true;
-  f.mq.handlers.forEach((h) => h());
+  f.mq.handlers.forEach((h) => {
+    h();
+  });
   assert.equal(f.root.dataset.theme, "light");
   f.listeners.click(); // dark
   f.listeners.click(); // system, matches
   assert.equal(f.root.dataset.theme, "dark");
   f.mq.matches = false;
-  f.mq.handlers.forEach((h) => h());
+  f.mq.handlers.forEach((h) => {
+    h();
+  });
   assert.equal(f.root.dataset.theme, "light");
 });
 
