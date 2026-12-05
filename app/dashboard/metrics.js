@@ -1,3 +1,4 @@
+// @ts-check
 // The dashboard metrics: five, the bounce rate last.
 // Pure module: no DOM.
 // A count is {views, sessions, visitors, bounces}: Stats.total or a bucket.

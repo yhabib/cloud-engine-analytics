@@ -1,3 +1,4 @@
+// @ts-check
 // One menu at a time, opened below a button of the sentence.
 // items: [{value, label, note?, key?, group?, checked}]
 

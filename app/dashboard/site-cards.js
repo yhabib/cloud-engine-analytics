@@ -1,3 +1,4 @@
+// @ts-check
 // HTML of the sites dashboard: header row, site cards, All sites card and loading placeholders.
 // Pure functions that return Html; no DOM.
 import { html, raw } from "../ui/html.js";
@@ -40,6 +41,9 @@ function renderChange(change) {
   return html`<span class="change" data-change="${dir}">${ARROWS[dir]}<span class="change__value" aria-hidden="true">${text}</span><span class="visually-hidden">${spoken}</span></span>`;
 }
 
+/**
+ * @param {{ query?: string, sort?: string, owner?: boolean, canister?: string, single?: boolean }} [options]
+ */
 export function renderSitesHeader({ query = "", sort = DEFAULT_SORT, owner = false, canister, single = false } = {}) {
   const current = SORTS.find((s) => s.id === sort) || SORTS.find((s) => s.id === DEFAULT_SORT) || SORTS[0];
   const action = owner

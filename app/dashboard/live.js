@@ -1,3 +1,4 @@
+// @ts-check
 // The live visitors count next to the site name.
 export function liveText(n) {
   return n === 1 ? "1 current visitor" : `${n.toLocaleString("en-US")} current visitors`;

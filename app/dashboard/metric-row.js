@@ -1,3 +1,4 @@
+// @ts-check
 // The row of five metric buttons above the dashboard lists.
 // Uses few DOM members so a small fake DOM is enough for tests.
 import { METRICS, metricValue, formatMetric } from "./metrics.js";
@@ -6,6 +7,10 @@ export const ROW_METRICS = ["visitors", "views", "sessions", "views-per-session"
 
 const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
+/**
+ * @param {HTMLElement} el
+ * @param {{ onPick?: (metric: string) => void }} [options]
+ */
 export function mountMetricRow(el, { onPick } = {}) {
   const doc = el.ownerDocument ?? globalThis.document;
   el.className = [el.className, "metric-row"].filter(Boolean).join(" ");
@@ -44,6 +49,7 @@ export function mountMetricRow(el, { onPick } = {}) {
   }
 
   return {
+    /** @param {{ total?: import("./types.js").Count | {}, series?: import("./types.js").Count[], metric?: string }} [options] */
     update({ total: t, series: s, metric } = {}) {
       total = t ?? {};
       series = Array.isArray(s) ? s : [];

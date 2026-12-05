@@ -1,3 +1,4 @@
+// @ts-check
 // Keyboard shortcuts of the dashboard and the help panel that lists them.
 import { html, raw, setHtml } from "../ui/html.js";
 
@@ -34,6 +35,10 @@ function isTextTarget(target) {
 const STORE_KEY = "dash-shortcuts";
 let singleKeys = true;
 
+/**
+ * @param {KeyboardEvent} event
+ * @param {{ singleKeys?: boolean }} [options]
+ */
 export function shortcutOf(event, { singleKeys: option } = {}) {
   if (!event || event.defaultPrevented) return null;
   if (event.metaKey || event.ctrlKey || event.altKey) return null;
@@ -43,6 +48,7 @@ export function shortcutOf(event, { singleKeys: option } = {}) {
   return Object.hasOwn(KEYS, key) ? KEYS[key] : null;
 }
 
+/** @type {[string, string[]][]} */
 const ROWS = [
   ["Change the site", ["S"]],
   ["Change the metric", ["C"]],
@@ -65,6 +71,11 @@ function helpHtml(on) {
   return html`<h3 class="keys-title">Keyboard shortcuts</h3><dl class="keys-list">${rows}</dl><label class="keys-switch"><input type="checkbox" role="switch" class="switch" data-keys-switch${on ? raw(" checked") : ""}> Single-key shortcuts</label>`;
 }
 
+/**
+ * @param {HTMLElement} button
+ * @param {HTMLElement} panel
+ * @param {{ storage?: Pick<Storage, "getItem" | "setItem" | "removeItem"> | null }} [options]
+ */
 export function mountHelp(button, panel, { storage } = {}) {
   const store = storage === undefined ? globalThis.localStorage : storage;
   try {
@@ -77,8 +88,8 @@ export function mountHelp(button, panel, { storage } = {}) {
   button.classList?.add("keys-btn");
   button.classList?.add("keys-btn--help");
   panel.addEventListener("change", (e) => {
-    if (typeof e.target?.checked !== "boolean") return;
-    singleKeys = e.target.checked;
+    if (typeof /** @type {HTMLInputElement | null} */ (e.target)?.checked !== "boolean") return;
+    singleKeys = /** @type {HTMLInputElement} */ (e.target).checked;
     try {
       if (singleKeys) store?.removeItem(STORE_KEY);
       else store?.setItem(STORE_KEY, "off");
@@ -100,7 +111,7 @@ export function mountHelp(button, panel, { storage } = {}) {
   const doc = button.ownerDocument ?? globalThis.document;
   doc?.addEventListener("click", (e) => {
     if (!isOpen()) return;
-    const t = e.target;
+    const t = /** @type {Node | null} */ (e.target);
     if (t && (t === button || t === panel || button.contains?.(t) || panel.contains?.(t))) return;
     toggle(false);
   });
