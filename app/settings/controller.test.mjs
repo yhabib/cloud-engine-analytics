@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createController } from "./controller.js";
+import { createController } from "./controller.ts";
 import { trapText } from "../dashboard/fixtures/errors.mjs";
 
 const SITES = [{ id: "a", origins: ["https://a.com"], isPublic: false }];

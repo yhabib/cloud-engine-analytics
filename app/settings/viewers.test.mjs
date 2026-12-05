@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   createState, viewersListHtml, viewersBodyHtml, loadViewers,
   selectSite, updateSites, addViewer, removeViewer,
-} from "./viewers.js";
+} from "./viewers.ts";
 
 function setup(ids = ["first", "second"], client = {}) {
   const calls = [];

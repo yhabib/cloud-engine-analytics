@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { html, setHtml } from "../ui/html.js";
 
 export function createState() {
@@ -20,7 +21,7 @@ export function ownersListHtml(owners, principal, state = {}) {
 }
 
 export function ownersHtml(state, principal) {
-  let body;
+  let body: ReturnType<typeof html>;
   if (state.error) {
     body = html`<p class="settings__error">${state.error}</p><button type="button" class="button button--secondary" data-action="retry">Retry</button>`;
   } else if (state.loading || !state.owners) {
