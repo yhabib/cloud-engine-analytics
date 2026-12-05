@@ -271,7 +271,7 @@ assert day(bd, "a", 0).total.bounces == 0;
 
 // lastPath: deleteSite removes only the keys of that site
 var lp = record(Store.empty(), "a", "v", 7 * dayNs, hit("/"));
-assert PureMap.isEmpty(lp.lastPath); // nothing fills it yet
+assert PureMap.size(lp.lastPath) == 1;
 lp := { lp with lastPath = PureMap.add(PureMap.add(PureMap.add(lp.lastPath, Text.compare, "a\nv", "/x"), Text.compare, "ab\nv", "/y"), Text.compare, "b\nv", "/z") };
 let lpDel = Store.deleteSite(lp, "a");
 assert PureMap.get(lpDel.lastPath, Text.compare, "a\nv") == null;
