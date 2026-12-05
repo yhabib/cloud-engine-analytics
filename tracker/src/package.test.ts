@@ -34,6 +34,13 @@ describe("init", () => {
     expect(sent[0][1].get("p")).toBe("/a");
   });
 
+  it("groups paths with pathPatterns", async () => {
+    const { sent, win } = setup();
+    win.location.pathname = "/proposal/7";
+    (await load())({ ...opts, pathPatterns: ["/proposal/:id", "/u/:p"] });
+    expect(sent[0][1].get("p")).toBe("/proposal/:id");
+  });
+
   it("returns the same track on a second call and starts nothing", async () => {
     const { sent, win } = setup();
     const init = await load();
@@ -45,7 +52,14 @@ describe("init", () => {
     expect(sent).toHaveLength(1);
     expect(win.history.pushState).toBe(patched);
     expect(patched).not.toBe(push);
-    expect(win.addEventListener).toHaveBeenCalledTimes(1);
+    expect(win.addEventListener).toHaveBeenCalledTimes(2);
+  });
+
+  it("registers no hashchange listener with hashRoutes false", async () => {
+    const { win } = setup();
+    (await load())({ ...opts, hashRoutes: false });
+    const types = win.addEventListener.mock.calls.map((c: any[]) => c[0]);
+    expect(types).toEqual(["popstate"]);
   });
 
   it("sends nothing for an empty siteId or canisterUrl", async () => {
@@ -74,11 +88,17 @@ describe("init", () => {
     expect(sent[1][0]).toBe("https://c.icp0.io/e?site=s1");
     expect(sent[1][1].get("n")).toBe("signup");
     expect(sent[1][1].get("p")).toBe("/a");
+    expect(sent[1][1].has("v")).toBe(false);
+    track("signup", "x");
+    expect(sent).toHaveLength(3);
+    expect(sent[2][1].get("n")).toBe("signup");
+    expect(sent[2][1].get("v")).toBe("x");
   });
 
   it("is a no-op without a window", async () => {
     vi.stubGlobal("window", undefined);
     const { track } = (await load())(opts);
     expect(() => track("x")).not.toThrow();
+    expect(() => track("x", "y")).not.toThrow();
   });
 });

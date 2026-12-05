@@ -1,6 +1,7 @@
 // Fills the preview element. No DOM globals: the element and dependencies are passed in.
 // The mount stays hidden and empty unless the stats load and have visitors.
 import { parseParams } from "../../app/dashboard/range.js";
+import { setHtml } from "../../app/ui/html.js";
 import { renderPreview } from "./render.js";
 
 export async function loadPreview(el, { createClient, todayDay, onReady }) {
@@ -11,7 +12,7 @@ export async function loadPreview(el, { createClient, todayDay, onReady }) {
     const today = todayDay();
     const stats = await createClient({ canisterId }).stats(site, today - 29, today);
     if (!(Number(stats?.total?.visitors) > 0)) return;
-    el.innerHTML = renderPreview(stats);
+    setHtml(el, renderPreview(stats));
     el.removeAttribute("hidden");
     if (onReady) onReady(stats);
   } catch {

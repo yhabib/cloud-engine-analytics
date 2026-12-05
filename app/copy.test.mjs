@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readStyle, tokenNames, usedVars, hasRawColor } from "./css-helpers.mjs";
+import { cssRules, readStyle, tokenNames, usedVars, hasRawColor } from "./css-helpers.mjs";
 
 const { copyFrom, init } = await import("./ui/copy.js");
 
@@ -81,8 +81,9 @@ test("init wires each button once even when called twice", () => {
 });
 
 test("copy.css uses only tokens and no raw colour", () => {
-  const css = readStyle("copy");
+  const rules = cssRules(readStyle("copy"));
+  const declarations = rules.flatMap(({ decls }) => Object.values(decls)).join("\n");
   const tokens = tokenNames();
-  for (const name of usedVars(css)) assert.ok(tokens.has(name), name);
-  assert.equal(hasRawColor(css), false);
+  for (const name of usedVars(declarations)) assert.ok(tokens.has(name), name);
+  assert.equal(hasRawColor(declarations), false);
 });
