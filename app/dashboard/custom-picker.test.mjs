@@ -19,7 +19,10 @@ class El {
   appendChild(c) { c.parent = this; this.children.push(c); return c; }
   remove() { if (this.parent) this.parent.children = this.parent.children.filter((c) => c !== this); this.parent = null; }
   contains(n) { for (let x = n; x; x = x.parent) if (x === this) return true; return false; }
-  addEventListener(t, f) { (this.listeners[t] ??= []).push(f); }
+  addEventListener(t, f) {
+    this.listeners[t] ??= [];
+    this.listeners[t].push(f);
+  }
   removeEventListener(t, f) { this.listeners[t] = (this.listeners[t] ?? []).filter((x) => x !== f); }
   focus() { this.ownerDocument.activeElement = this; }
   getBoundingClientRect() { return { left: 10, bottom: 20 }; }
@@ -36,7 +39,10 @@ class El {
 function makeDoc() {
   const doc = { activeElement: null, listeners: {}, defaultView: { scrollX: 0, scrollY: 100 } };
   doc.createElement = (t) => new El(doc, t);
-  doc.addEventListener = (t, f) => (doc.listeners[t] ??= []).push(f);
+  doc.addEventListener = (t, f) => {
+    doc.listeners[t] ??= [];
+    return doc.listeners[t].push(f);
+  };
   doc.removeEventListener = (t, f) => (doc.listeners[t] = (doc.listeners[t] ?? []).filter((x) => x !== f));
   doc.body = new El(doc, "body");
   return doc;
