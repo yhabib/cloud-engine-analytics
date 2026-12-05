@@ -1,4 +1,5 @@
 // @testmode replica
+import { suite; test } "mo:test/async";
 import Array "mo:core/Array";
 import Debug "mo:core/Debug";
 import InternetComputer "mo:core/InternetComputer";
@@ -66,41 +67,47 @@ persistent actor {
   };
 
   public func runTests() : async () {
-    await fill();
-    while (not (await close())) {};
-    assert rollups.upTo == today;
+    await suite("Stats over a year of rollups", func() : async () {
+      await test("fills and closes rollups through yesterday", func() : async () {
+        await fill();
+        while (not (await close())) {};
+        assert rollups.upTo == today;
+      });
 
-    let oldest = Store.oldestDay(today);
-    var stats : ?Types.Stats = null;
-    let n = Nat.fromNat64(InternetComputer.countInstructions(
-      func() {
-        let ds = Store.days(store, site, oldest, today);
-        stats := ?Stats.computeParts(site, oldest, today, ds, Rollup.parts(rollups, site, oldest, today, ds));
-      }
-    ));
-    Debug.print("stats over a year: " # Nat.toText(n) # " instructions");
+      await test("computes yearly totals and top rows within the instruction budget", func() : async () {
+        let oldest = Store.oldestDay(today);
+        var stats : ?Types.Stats = null;
+        let n = Nat.fromNat64(InternetComputer.countInstructions(
+          func() {
+            let ds = Store.days(store, site, oldest, today);
+            stats := ?Stats.computeParts(site, oldest, today, ds, Rollup.parts(rollups, site, oldest, today, ds));
+          }
+        ));
+        Debug.print("stats over a year: " # Nat.toText(n) # " instructions");
 
-    let ?s = stats else { assert false; return };
-    assert s.days.size() == 396;
-    assert s.total == { views = 396 * 1000; sessions = 396 * 100; visitors = 396 * 10; bounces = 396 * 25 };
-    var expectedViews = 0;
-    for (d in Nat.range(oldest, today + 1)) { expectedViews += views(d, 999) };
-    for (rows in [s.paths, s.referrers, s.utmSources, s.devices, s.browsers, s.oses, s.languages, s.timeZones].vals()) {
-      assert rows.size() == Stats.maxRows;
-      assert rows[0].key == "/k999";
-      assert rows[0].views == expectedViews;
-    };
-    assert s.events.size() == Stats.maxRows;
-    assert s.events[0].name == "e999";
-    assert s.events[0].count == expectedViews;
+        let ?s = stats else { assert false; return };
+        assert s.days.size() == 396;
+        assert s.total == { views = 396 * 1000; sessions = 396 * 100; visitors = 396 * 10; bounces = 396 * 25 };
+        var expectedViews = 0;
+        for (d in Nat.range(oldest, today + 1)) { expectedViews += views(d, 999) };
+        for (rows in [s.paths, s.referrers, s.utmSources, s.devices, s.browsers, s.oses, s.languages, s.timeZones].vals()) {
+          assert rows.size() == Stats.maxRows;
+          assert rows[0].key == "/k999";
+          assert rows[0].views == expectedViews;
+        };
+        assert s.events.size() == Stats.maxRows;
+        assert s.events[0].name == "e999";
+        assert s.events[0].count == expectedViews;
 
-    // The series: the top maxSeriesEvents names on each of the stored days.
-    assert s.eventDays.size() == Stats.maxSeriesEvents * 396;
-    assert s.eventDays[0].day == oldest;
-    assert s.eventDays[0].name == "e990";
-    assert s.eventDays[0].count == views(oldest, 990);
-    assert s.eventDays[0].visitors == views(oldest, 990) / 3;
+        // The series: the top maxSeriesEvents names on each of the stored days.
+        assert s.eventDays.size() == Stats.maxSeriesEvents * 396;
+        assert s.eventDays[0].day == oldest;
+        assert s.eventDays[0].name == "e990";
+        assert s.eventDays[0].count == views(oldest, 990);
+        assert s.eventDays[0].visitors == views(oldest, 990) / 3;
 
-    assert n < 2_000_000_000;
+        assert n < 2_000_000_000;
+      });
+    });
   };
 };

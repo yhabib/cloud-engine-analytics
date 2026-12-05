@@ -37,7 +37,12 @@ function hasBigInt(v) {
 
 test("stats converts every BigInt to Number and gets BigInt arguments", async () => {
   let args;
-  const actor = { stats: async (...a) => ((args = a), fullStats) };
+  const actor = {
+    stats: async (...a) => {
+      args = a;
+      return fullStats;
+    },
+  };
   const out = await createClient({ actor }).stats("s1", 10, 20);
   assert.deepEqual(args, ["s1", 10n, 20n]);
   assert.ok(!hasBigInt(out));
@@ -191,7 +196,12 @@ test("trap messages are kept by the settings methods", async () => {
 test("listViewers passes the site and returns principal text", async () => {
   const { Principal } = await import("@icp-sdk/core/principal");
   let args;
-  const actor = { list_viewers: async (...a) => ((args = a), [Principal.fromText(P1), Principal.fromText(P2)]) };
+  const actor = {
+    list_viewers: async (...a) => {
+      args = a;
+      return [Principal.fromText(P1), Principal.fromText(P2)];
+    },
+  };
   assert.deepEqual(await createClient({ actor }).listViewers("s1"), [P1, P2]);
   assert.deepEqual(args, ["s1"]);
 });
@@ -245,7 +255,12 @@ test("idlFactory has list_viewers as a query and add/remove_viewer as updates", 
 
 test("live passes the site through and returns a Number", async () => {
   let args;
-  const actor = { live: async (...a) => ((args = a), 3n) };
+  const actor = {
+    live: async (...a) => {
+      args = a;
+      return 3n;
+    },
+  };
   const out = await createClient({ actor }).live("s1");
   assert.deepEqual(args, ["s1"]);
   assert.equal(typeof out, "number");
@@ -274,9 +289,10 @@ test("idlFactory has a live query method", () => {
 test("hourly passes BigInt arguments and returns only Numbers", async () => {
   let args;
   const actor = {
-    hourly: async (...a) => (
-      (args = a), [{ hour: 5n, views: 4n, sessions: 3n, visitors: 2n, bounces: 1n }]
-    ),
+    hourly: async (...a) => {
+      args = a;
+      return [{ hour: 5n, views: 4n, sessions: 3n, visitors: 2n, bounces: 1n }];
+    },
   };
   const out = await createClient({ actor }).hourly("s1", 5, 9);
   assert.deepEqual(args, ["s1", 5n, 9n]);
@@ -287,7 +303,10 @@ test("hourly passes BigInt arguments and returns only Numbers", async () => {
 test("realtime passes the site and returns only Numbers", async () => {
   let args;
   const actor = {
-    realtime: async (...a) => ((args = a), { live: 2n, minutes: [{ minute: 7n, views: 3n, visitors: 1n }] }),
+    realtime: async (...a) => {
+      args = a;
+      return { live: 2n, minutes: [{ minute: 7n, views: 3n, visitors: 1n }] };
+    },
   };
   const out = await createClient({ actor }).realtime("s1");
   assert.deepEqual(args, ["s1"]);
@@ -307,13 +326,13 @@ test("hourly and realtime reject with the trap text", async () => {
 test("overview passes BigInt arguments and returns only Numbers", async () => {
   let args;
   const actor = {
-    overview: async (...a) => (
-      (args = a),
-      [
+    overview: async (...a) => {
+      args = a;
+      return [
         { site: "s1", hours: [{ hour: 5n, views: 4n, sessions: 3n, visitors: 2n, bounces: 1n }] },
         { site: "s2", hours: [] },
-      ]
-    ),
+      ];
+    },
   };
   const out = await createClient({ actor }).overview(10, 20);
   assert.deepEqual(args, [10n, 20n]);

@@ -78,7 +78,9 @@ export function summarize(entries, toHour) {
   const all = { series: new Array(24).fill(0), last: ZERO(), prev: ZERO() };
   const sites = entries.map(({ site, hours }) => {
     const w = windows(hours, toHour);
-    w.series.forEach((v, i) => (all.series[i] += v));
+    w.series.forEach((v, i) => {
+      all.series[i] += v;
+    });
     for (const k of Object.keys(all.last)) {
       all.last[k] += w.last[k];
       all.prev[k] += w.prev[k];
