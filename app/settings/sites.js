@@ -3,7 +3,7 @@ import { sitePath } from "../dashboard/routes.js";
 import { copyFrom } from "../ui/copy.js";
 import { html, setHtml } from "../ui/html.js";
 import { menuHtml } from "../ui/menu.js";
-import { isValidSiteId, parseOrigins } from "./validate.js";
+import { isValidSiteId, parseOrigins, parsePathPatterns } from "./validate.js";
 
 export function shareLink(siteId, { origin = "", canister } = {}) {
   const opts = typeof canister === "string" && canister !== "" ? { canister } : undefined;
@@ -26,19 +26,24 @@ export function renderTable(sites, state = {}) {
         { action: "remove", text: "Remove site", danger: true },
       ],
     });
+    const patterns = s.pathPatterns || [];
+    const patternCells = patterns.length
+      ? patterns.map((p, i) => html`${i ? html`<br>` : ""}<code>${p}</code>`)
+      : html`<span class="sites__none">None</span>`;
     const share = s.isPublic
       ? html`<code class="sites__link" id="share-link-${id}">${shareLink(id, { origin, canister })}</code><button type="button" class="button button--ghost button--sm" data-copy="share-link-${id}" aria-describedby="share-link-${id}">Copy</button>`
       : "";
     return html`${i ? "\n" : ""}<tr data-site="${id}">
 <td><code>${id}</code></td>
 <td>${origins}</td>
+<td class="sites__patterns">${patternCells}</td>
 <td><div class="sites__public"><input type="checkbox" role="switch" class="switch" data-public="${id}" aria-label="Public: ${id}" aria-describedby="public-hint"${s.isPublic ? html` checked` : ""}${busy.has(s.id) ? html` disabled` : ""}>${share}</div></td>
-<td class="sites__actions"><button type="button" class="button button--ghost button--sm" data-edit="${id}">Edit origins</button>${menu}</td>
+<td class="sites__actions"><button type="button" class="button button--ghost button--sm" data-edit="${id}">Edit origins</button><button type="button" class="button button--ghost button--sm" data-edit-patterns="${id}">Edit path patterns</button>${menu}</td>
 </tr>`;
   });
   return html`<p class="field__hint" id="public-hint">Anyone with the link can read the stats.</p>
 <div class="table-wrap"><table class="table">
-<thead><tr><th>ID</th><th>Origins</th><th>Public</th><th></th></tr></thead>
+<thead><tr><th>ID</th><th>Origins</th><th>Path patterns</th><th>Public</th><th></th></tr></thead>
 <tbody>
 ${rows}
 </tbody></table></div>`;
@@ -56,6 +61,22 @@ export function renderEditDialog(site) {
 <label class="field__label" for="edit-origins-input">Origins</label>
 <textarea class="input" id="edit-origins-input" rows="4">${site.origins.join("\n")}</textarea>
 <span class="field__hint">One origin per line, like https://example.com</span>
+</div>
+<p class="settings__error" data-dialog-error role="alert"></p>
+</div>
+<div class="dialog__footer settings__actions">
+<button type="button" class="button button--secondary" data-cancel>Cancel</button>
+<button type="button" class="button button--primary" data-confirm>Save</button>
+</div>`;
+}
+
+export function renderPatternsDialog(site) {
+  return html`<div class="dialog__header"><h3 class="dialog__title">Path patterns of ${site.id}</h3></div>
+<div class="dialog__body">
+<div class="field">
+<label class="field__label" for="edit-patterns-input">Path patterns</label>
+<textarea class="input" id="edit-patterns-input" rows="4">${(site.pathPatterns || []).join("\n")}</textarea>
+<span class="field__hint">One pattern per line, like /proposal/:id. A segment that starts with : matches any one segment, and matching paths are stored as the pattern. Applies to new page views only.</span>
 </div>
 <p class="settings__error" data-dialog-error role="alert"></p>
 </div>
@@ -197,6 +218,21 @@ export async function saveOrigins(ctx, id, text) {
 }
 
 // Resolves to { error } or { id }; never rejects.
+export async function savePathPatterns(ctx, id, text) {
+  const { patterns, invalid } = parsePathPatterns(text);
+  if (invalid.length > 0) return { error: `Invalid path patterns: ${invalid.join(", ")}` };
+  if (patterns.length > 50) return { error: "At most 50 path patterns." };
+  try {
+    await ctx.client.setPathPatterns(id, patterns);
+    await ctx.refreshSites();
+    ctx.notify(`Path patterns of ${id} saved.`);
+    return { id };
+  } catch (e) {
+    return { error: errorText(e) };
+  }
+}
+
+// Resolves to { error } or { id }; never rejects.
 export async function deleteData(ctx, id) {
   try {
     await ctx.client.deleteSiteData(id);
@@ -296,6 +332,15 @@ export function mount(root, ctx) {
       if (!site) return;
       openDialog(renderEditDialog(site), () =>
         saveOrigins(ctx, site.id, dialog.querySelector("textarea").value),
+      );
+      return;
+    }
+    const patternsBtn = target.closest("[data-edit-patterns]");
+    if (patternsBtn) {
+      const site = ctx.sites().find((s) => s.id === patternsBtn.getAttribute("data-edit-patterns"));
+      if (!site) return;
+      openDialog(renderPatternsDialog(site), () =>
+        savePathPatterns(ctx, site.id, dialog.querySelector("textarea").value),
       );
       return;
     }
