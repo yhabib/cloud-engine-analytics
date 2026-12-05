@@ -6,7 +6,11 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "./build.ts";
 import { GITHUB_URL } from "@cloud-engine-analytics/shared/shell.mjs";
-import { startTags, visibleText } from "../app/html-helpers.mjs";
+import { startTags as rawStartTags, visibleText } from "../app/html-helpers.mjs";
+
+// startTags comes from an untyped .mjs file, so its attrs are inferred as {}; give them their real shape.
+type Tag = { name: string; attrs: Record<string, string | true | undefined> };
+const startTags = (html: string): Tag[] => rawStartTags(html) as Tag[];
 
 const file = join(dirname(fileURLToPath(import.meta.url)), "docs", "index.html");
 
@@ -15,12 +19,12 @@ test("docs page exists", () => assert.ok(existsSync(file)));
 const html = existsSync(file) ? readFileSync(file, "utf8") : "";
 const tags = startTags(html);
 const text = visibleText(html);
-const sectionOf = (id) =>
+const sectionOf = (id: string): string =>
   html.match(new RegExp(`<section\\b[^>]*\\baria-labelledby="${id}"[^>]*>[\\s\\S]*?</section>`))?.[0] ?? "";
 
 test("links the stylesheet and has the shell markers once", () => {
   assert.ok(tags.some((t) => t.name === "link" && t.attrs.rel === "stylesheet" && t.attrs.href === "/styles.css"));
-  const count = (re) => html.match(re)?.length ?? 0;
+  const count = (re: RegExp): number => html.match(re)?.length ?? 0;
   assert.equal(count(/<!--\s*shell:header docs\s*-->/g), 1);
   assert.equal(count(/<!--\s*shell:footer\s*-->/g), 1);
   assert.equal(count(/<!--\s*shell:theme\s*-->/g), 1);
@@ -35,7 +39,7 @@ test("the built docs page has the shared header and footer", async () => {
     });
     const out = readFileSync(join(dir, "docs", "index.html"), "utf8");
     const built = startTags(out);
-    const hasClass = (t, c) =>
+    const hasClass = (t: Tag, c: string): boolean =>
       String(t.attrs.class ?? "")
         .split(/\s+/)
         .includes(c);
@@ -160,7 +164,10 @@ test("the install section has the steps, commands and copy buttons", () => {
     assert.ok(sec.includes(t), t);
   assert.ok(!sec.includes("--subnet"));
   const secTags = startTags(secHtml);
-  const ids = secTags.filter((t) => t.name === "code" && typeof t.attrs.id === "string").map((t) => t.attrs.id);
+  const ids = secTags
+    .filter((t) => t.name === "code")
+    .map((t) => t.attrs.id)
+    .filter((id): id is string => typeof id === "string");
   assert.ok(ids.length >= 5);
   for (const id of ids) {
     assert.ok(

@@ -13,7 +13,7 @@ const BASE = "https://example.test/";
 
 const REDIRECT_PAGES = ["dashboard.html", "settings.html"];
 
-export function legacyLinkProblem(href) {
+export function legacyLinkProblem(href: string): string | null {
   const url = new URL(href, BASE);
   if (url.origin !== new URL(BASE).origin) return null;
   const path = url.pathname;
@@ -22,7 +22,7 @@ export function legacyLinkProblem(href) {
   return null;
 }
 
-export function staleAppPathProblem(href, appOrigin = APP_ORIGIN) {
+export function staleAppPathProblem(href: string, appOrigin: string = APP_ORIGIN): string | null {
   const url = new URL(href, BASE);
   if (url.origin !== appOrigin && url.origin !== new URL(BASE).origin) return null;
   const path = url.pathname;
@@ -31,25 +31,25 @@ export function staleAppPathProblem(href, appOrigin = APP_ORIGIN) {
   return null;
 }
 
-function htmlFiles(dir) {
-  const found = [];
+function htmlFiles(dir: string): string[] {
+  const found: string[] = [];
   for (const entry of readdirSync(dir, { withFileTypes: true, recursive: true })) {
     if (entry.isFile() && entry.name.endsWith(".html")) {
-      found.push(relative(dir, join(entry.parentPath ?? entry.path, entry.name)));
+      found.push(relative(dir, join(entry.parentPath, entry.name)));
     }
   }
   return found.sort();
 }
 
-function hrefs(html) {
-  const out = [];
+function hrefs(html: string): string[] {
+  const out: string[] = [];
   for (const m of html.matchAll(/\shref\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)) {
     out.push((m[1] ?? m[2]).replaceAll("&amp;", "&"));
   }
   return out;
 }
 
-function internalLinks(html) {
+function internalLinks(html: string) {
   return hrefs(html)
     .map((href) => ({ href, url: new URL(href, BASE) }))
     .filter(({ url }) => url.origin === new URL(BASE).origin);

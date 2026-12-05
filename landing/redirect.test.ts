@@ -7,7 +7,7 @@ import { sharedDir } from "@cloud-engine-analytics/shared/paths.mjs";
 import { legacyTarget } from "./redirect.ts";
 import { build } from "./build.ts";
 
-const fixture = JSON.parse(readFileSync(join(sharedDir, "fixtures/routes.json"), "utf8"));
+const fixture: { legacy: string; path: string }[] = JSON.parse(readFileSync(join(sharedDir, "fixtures/routes.json"), "utf8"));
 const APP = "https://app.example";
 
 for (const { legacy, path } of fixture) {
