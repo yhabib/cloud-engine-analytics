@@ -35,8 +35,8 @@ module {
     bench.runner(func(row, _col) {
       switch (row) {
         case "fill" {
-          var ev = PureMap.empty<Text, Nat>();
-          for (i in Nat.range(0, 1000)) ev := PureMap.add(ev, Text.compare, "e" # Nat.toText(i), i + 1);
+          var ev = PureMap.empty<Text, Types.KeyCount>();
+          for (i in Nat.range(0, 1000)) ev := PureMap.add(ev, Text.compare, "e" # Nat.toText(i), { views = i + 1; sessions = 0; visitors = 1 });
           let day : Types.Day = {
             total = { views = 1000; sessions = 1000; visitors = 1000; bounces = 0 };
             path = dim("/p"); referrer = dim("r"); utmSource = dim("u"); device = dim("d");

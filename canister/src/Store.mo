@@ -56,7 +56,7 @@ module {
     os = PureMap.empty<Text, Types.KeyCount>();
     language = PureMap.empty<Text, Types.KeyCount>();
     timeZone = PureMap.empty<Text, Types.KeyCount>();
-    events = PureMap.empty<Text, Nat>();
+    events = PureMap.empty<Text, Types.KeyCount>();
   };
 
   /// The oldest kept day for `today` (0 if that would be negative).
@@ -170,14 +170,24 @@ module {
     let ds = switch (PureMap.get(s.sites, Text.compare, site)) { case (?x) x; case null PureMap.empty<Nat, Types.Day>() };
     let day = switch (PureMap.get(ds, Nat.compare, today)) { case (?x) x; case null emptyDay() };
 
+    let vkey = site # "\n" # visitor;
     if (hit.name != Types.pageview) {
       let k = capped(day.events, hit.name);
-      let n = switch (PureMap.get(day.events, Text.compare, k)) { case (?n) n; case null 0 };
-      let nd = { day with events = PureMap.add(day.events, Text.compare, k, n + 1) };
-      return (put(s, site, ds, today, nd), nothing);
+      let c = switch (PureMap.get(day.events, Text.compare, k)) { case (?c) c; case null zero };
+      var seen = s.seen;
+      var newVisitor = false;
+      if (PureMap.containsKey(s.last, Text.compare, vkey)) {
+        let id = vkey # "\nevent\n" # k;
+        if (not PureSet.contains(seen, Text.compare, id)) {
+          seen := PureSet.add(seen, Text.compare, id);
+          newVisitor := true;
+        };
+      };
+      let nc = addKey(c, 1, 0, if newVisitor 1 else 0);
+      let nd = { day with events = PureMap.add(day.events, Text.compare, k, nc) };
+      return (put({ s with seen }, site, ds, today, nd), nothing);
     };
 
-    let vkey = site # "\n" # visitor;
     if (not PureMap.containsKey(s.last, Text.compare, vkey) and day.total.visitors >= maxVisitors) {
       let nd : Types.Day = {
         day with

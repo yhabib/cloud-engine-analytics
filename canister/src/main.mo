@@ -1,6 +1,7 @@
 import Array "mo:core/Array";
 import Beacon "Beacon";
 import DailyReset "DailyReset";
+import Errors "Errors";
 import Event "Event";
 import Health "Health";
 import Hourly "Hourly";
@@ -14,6 +15,7 @@ import Option "mo:core/Option";
 import Principal "mo:core/Principal";
 import Random "mo:core/Random";
 import RateLimit "RateLimit";
+import Rejects "Rejects";
 import Rollup "Rollup";
 import Runtime "mo:core/Runtime";
 import Sites "Sites";
@@ -33,12 +35,16 @@ persistent actor Analytics {
   var salt : ?Visitor.Salt = null;
   var visitorWindow : RateLimit.Window = RateLimit.empty();
   var siteWindow : RateLimit.Window = RateLimit.empty();
-  // `store` and `rollups` keep their old types and exist only for the upgrade to `days` and `months`
-  // (which add `bounces`). Their initializers run once; `postupgrade` empties them.
+  // Stable migration chain:
+  // - `store`/`rollups` (V1, before `bounces`) upgrade to `days`/`months` (V2, with `bounces`).
+  // - `days`/`months` (V2, events as Nat) upgrade to `dayState`/`monthState` (V3, events as KeyCount).
+  // Old vars keep their stored types; their initializers run once on upgrade and `postupgrade` empties them.
   var store : Migration.StoreV1 = Migration.emptyStore();
   var rollups : Migration.RollupV1 = Migration.emptyRollups();
-  var days : Store.State = Migration.store(store);
-  var months : Rollup.State = Migration.rollups(rollups);
+  var days : Migration.StoreV2 = Migration.storeV2(store);
+  var months : Migration.RollupV2 = Migration.rollupsV2(rollups);
+  var dayState : Store.State = Migration.storeV3(days);
+  var monthState : Rollup.State = Migration.rollupsV3(months);
 
   // Visitors of the last 5 minutes, for `live`. Added after the first deploy; `store` is unchanged.
   var liveState : Live.State = Live.empty();
@@ -51,12 +57,16 @@ persistent actor Analytics {
   // first deploy: it starts empty on the upgrade that adds it; the other vars are unchanged.
   var minutes : Minutes.State = Minutes.empty();
 
+  // HTTP 429 counts per site and UTC day. Added after the first deploy, this starts empty on
+  // the upgrade that adds it.
+  var rejects : Rejects.State = Rejects.empty();
+
   // Timers do not survive an upgrade, so this is transient and `postupgrade` arms it again.
   transient var midnightTimer : ?Timer.TimerId = null;
 
   func resetNow() {
-    let s = DailyReset.run({ days; live = liveState; salt; visitorWindow; siteWindow }, Time.now());
-    days := s.days;
+    let s = DailyReset.run({ days = dayState; live = liveState; salt; visitorWindow; siteWindow }, Time.now());
+    dayState := s.days;
     liveState := s.live;
     salt := s.salt;
     visitorWindow := s.visitorWindow;
@@ -82,6 +92,8 @@ persistent actor Analytics {
   system func postupgrade() {
     store := Migration.emptyStore();
     rollups := Migration.emptyRollups();
+    days := Migration.emptyStoreV2();
+    months := Migration.emptyRollupsV2();
     resetNow();
     armMidnight<system>();
   };
@@ -128,16 +140,19 @@ persistent actor Analytics {
       let ?keys = Beacon.keys(saltBytes, req.headers, site.id) else return Http.badRequest();
       let ua = Option.get(Http.header(req.headers, "user-agent"), "");
       let d = Beacon.limit(visitorWindow, siteWindow, RateLimit.minuteOf(Time.now()), keys.limitKey, site.id, visitorLimitPerMinute, siteLimitPerMinute);
+      if (d.response.status_code == 429) {
+        rejects := Rejects.record(rejects, site.id, Visitor.dayOf(Time.now()));
+      };
       visitorWindow := d.visitorWindow;
       siteWindow := d.siteWindow;
       if (d.response.status_code != 204) return d.response;
       let ?payload = Event.parse(req.body, site) else return Http.badRequest();
       let c = UserAgent.classify(ua);
       let hit : Types.Hit = { payload with device = c.device; browser = c.browser; os = c.os };
-      months := Rollup.close(months, days, today);
+      monthState := Rollup.close(monthState, dayState, today);
       let now = Time.now();
-      let (nextDays, counted) = Store.recordCounted(days, site.id, keys.visitorKey, now, hit, Store.maxVisitorsPerDay);
-      days := nextDays;
+      let (nextDays, counted) = Store.recordCounted(dayState, site.id, keys.visitorKey, now, hit, Store.maxVisitorsPerDay);
+      dayState := nextDays;
       if (hit.name == Types.pageview) {
         hourlyState := Hourly.record(hourlyState, site.id, now, counted);
         // Read the visitor's last page view before `Live.record` updates it.
@@ -156,18 +171,18 @@ persistent actor Analytics {
 
   public shared query ({ caller }) func get_owners() : async [Principal] {
     if (not (Principal.isController(caller) or Owners.isOwner(owners, caller))) {
-      Runtime.trap("not authorized");
+      Runtime.trap(Errors.notAuthorized);
     };
     owners;
   };
 
   public shared ({ caller }) func set_owners(list : [Principal]) : async () {
-    if (not Principal.isController(caller)) Runtime.trap("only a controller can set owners");
+    if (not Principal.isController(caller)) Runtime.trap(Errors.onlyController);
     owners := Owners.normalize(list);
   };
 
   public shared ({ caller }) func add_owner(p : Principal) : async () {
-    if (not (Principal.isController(caller) or Owners.isOwner(owners, caller))) Runtime.trap("not an owner");
+    if (not (Principal.isController(caller) or Owners.isOwner(owners, caller))) Runtime.trap(Errors.notAnOwner);
     switch (Owners.add(owners, p)) {
       case (#err msg) Runtime.trap(msg);
       case (#ok list) { owners := list };
@@ -175,15 +190,30 @@ persistent actor Analytics {
   };
 
   public shared ({ caller }) func remove_owner(p : Principal) : async () {
-    if (not (Principal.isController(caller) or Owners.isOwner(owners, caller))) Runtime.trap("not an owner");
+    if (not (Principal.isController(caller) or Owners.isOwner(owners, caller))) Runtime.trap(Errors.notAnOwner);
     switch (Owners.remove(owners, p)) {
       case (#err msg) Runtime.trap(msg);
       case (#ok list) { owners := list };
     };
   };
 
+  public shared ({ caller }) func add_viewer(site : Text, p : Principal) : async () {
+    ignore (caller, site, p); // kept so that the Candid names stay `site` and `p`
+    Runtime.trap("not implemented");
+  };
+
+  public shared ({ caller }) func remove_viewer(site : Text, p : Principal) : async () {
+    ignore (caller, site, p); // kept so that the Candid names stay `site` and `p`
+    Runtime.trap("not implemented");
+  };
+
+  public shared query ({ caller }) func list_viewers(site : Text) : async [Principal] {
+    ignore (caller, site); // kept so that the Candid name stays `site`
+    Runtime.trap("not implemented");
+  };
+
   public shared ({ caller }) func add_site(id : Text, origins : [Text]) : async () {
-    if (not Owners.isOwner(owners, caller)) Runtime.trap("not an owner");
+    if (not Owners.isOwner(owners, caller)) Runtime.trap(Errors.notAnOwner);
     switch (Sites.make(id, origins)) {
       case (#err msg) Runtime.trap(msg);
       case (#ok site) { sites := Sites.put(sites, site) };
@@ -191,7 +221,7 @@ persistent actor Analytics {
   };
 
   public shared query ({ caller }) func list_sites() : async [Types.SiteInfo] {
-    if (not Owners.isOwner(owners, caller)) Runtime.trap("not an owner");
+    if (not Owners.isOwner(owners, caller)) Runtime.trap(Errors.notAnOwner);
     Array.map<Sites.Site, Types.SiteInfo>(
       sites,
       func(s) { { id = s.id; origins = s.origins; isPublic = Sites.isPublic(publicSites, s.id) } },
@@ -203,41 +233,44 @@ persistent actor Analytics {
   };
 
   public shared ({ caller }) func remove_site(id : Text) : async () {
-    if (not Owners.isOwner(owners, caller)) Runtime.trap("not an owner");
+    if (not Owners.isOwner(owners, caller)) Runtime.trap(Errors.notAnOwner);
     sites := Sites.remove(sites, id);
     publicSites := Sites.setPublic(publicSites, id, false);
-    days := Store.deleteSite(days, id);
-    months := Rollup.deleteSite(months, id);
+    dayState := Store.deleteSite(dayState, id);
+    monthState := Rollup.deleteSite(monthState, id);
     liveState := Live.deleteSite(liveState, id);
     minutes := Minutes.deleteSite(minutes, id);
     hourlyState := Hourly.deleteSite(hourlyState, id);
+    rejects := Rejects.deleteSite(rejects, id);
   };
 
   public shared ({ caller }) func set_site_public(id : Text, isPublic : Bool) : async () {
-    if (not Owners.isOwner(owners, caller)) Runtime.trap("not an owner");
-    if (Sites.find(sites, id) == null) Runtime.trap("unknown site");
+    if (not Owners.isOwner(owners, caller)) Runtime.trap(Errors.notAnOwner);
+    if (Sites.find(sites, id) == null) Runtime.trap(Errors.unknownSite);
     publicSites := Sites.setPublic(publicSites, id, isPublic);
   };
 
   public shared query ({ caller }) func stats(_site : Text, _from : Nat, _to : Nat) : async Types.Stats {
     let (site, from, to) = (_site, _from, _to);
-    if (not Sites.canRead(sites, publicSites, site, Owners.isOwner(owners, caller))) Runtime.trap("not authorized");
-    if (from > to) Runtime.trap("invalid range");
+    if (not Sites.canRead(sites, publicSites, site, Owners.isOwner(owners, caller))) Runtime.trap(Errors.notAuthorized);
+    if (from > to) Runtime.trap(Errors.invalidRange);
     let oldest = Store.oldestDay(Visitor.dayOf(Time.now()));
     let f = Nat.max(from, oldest);
-    let ds = Store.days(days, site, f, to);
-    Stats.computeParts(site, from, to, ds, Rollup.parts(months, site, f, to, ds));
+    let ds = Store.days(dayState, site, f, to);
+    { Stats.computeParts(site, from, to, ds, Rollup.parts(monthState, site, f, to, ds)) with
+      rejected = Rejects.total(rejects, site, f, to)
+    };
   };
 
   public shared query ({ caller }) func hourly(site : Text, fromHour : Nat, toHour : Nat) : async [Types.HourRow] {
-    if (not Sites.canRead(sites, publicSites, site, Owners.isOwner(owners, caller))) Runtime.trap("not authorized");
-    if (fromHour > toHour) Runtime.trap("invalid range");
+    if (not Sites.canRead(sites, publicSites, site, Owners.isOwner(owners, caller))) Runtime.trap(Errors.notAuthorized);
+    if (fromHour > toHour) Runtime.trap(Errors.invalidRange);
     Hourly.rows(hourlyState, site, fromHour, toHour, Hourly.hourOf(Time.now()));
   };
 
   public shared query ({ caller }) func overview(fromHour : Nat, toHour : Nat) : async [Types.SiteHours] {
     let ids = Sites.readableIds(sites, publicSites, Owners.isOwner(owners, caller));
-    if (fromHour > toHour) Runtime.trap("invalid range");
+    if (fromHour > toHour) Runtime.trap(Errors.invalidRange);
     Hourly.overview(hourlyState, ids, fromHour, toHour, Hourly.hourOf(Time.now()));
   };
 
@@ -245,24 +278,25 @@ persistent actor Analytics {
     let now = Time.now();
     switch (Live.read(liveState, sites, publicSites, site, Owners.isOwner(owners, caller), now)) {
       case (?n) { { live = n; minutes = Minutes.rows(minutes, site, now) } };
-      case null Runtime.trap("not authorized");
+      case null Runtime.trap(Errors.notAuthorized);
     };
   };
 
   public shared query ({ caller }) func live(site : Text) : async Nat {
     switch (Live.read(liveState, sites, publicSites, site, Owners.isOwner(owners, caller), Time.now())) {
       case (?n) n;
-      case null Runtime.trap("not authorized");
+      case null Runtime.trap(Errors.notAuthorized);
     };
   };
 
   public shared ({ caller }) func delete_site_data(_site : Text) : async () {
     let site = _site;
-    if (not Owners.isOwner(owners, caller)) Runtime.trap("not an owner");
-    days := Store.deleteSite(days, site);
-    months := Rollup.deleteSite(months, site);
+    if (not Owners.isOwner(owners, caller)) Runtime.trap(Errors.notAnOwner);
+    dayState := Store.deleteSite(dayState, site);
+    monthState := Rollup.deleteSite(monthState, site);
     liveState := Live.deleteSite(liveState, site);
     minutes := Minutes.deleteSite(minutes, site);
     hourlyState := Hourly.deleteSite(hourlyState, site);
+    rejects := Rejects.deleteSite(rejects, site);
   };
 };

@@ -102,7 +102,7 @@ The figure was measured with PocketIC on an application subnet, with `canister/p
 
 ## Beacons
 
-The beacon is `POST /e?site=<id>`. The `Origin` header must be one of the origins of that site, otherwise the canister answers 403. The visitor hash is the SHA-256 of `X-Real-IP`, `User-Agent`, the site ID and a random salt that changes each UTC day. Only the current day's salt is kept, and the IP is never stored in analytics state. The rate limit of a visitor uses the visitor hash (IP, User-Agent, site and the daily salt), so people behind one shared IP (an office, a VPN, a carrier NAT) with different browsers each get their own limit, and a limit on one site does not affect another site. A client that changes its User-Agent gets a new visitor limit, and the per-site limit of 3000 per minute still caps every site. A visitor may send 30 beacons per minute and a site 3000 per minute, otherwise the canister answers 429. A beacon without `X-Real-IP`, or with an empty one, gets 400.
+The beacon is `POST /e?site=<id>`. The `Origin` header must be one of the origins of that site, otherwise the canister answers 403. The visitor hash is the SHA-256 of `X-Real-IP`, `User-Agent`, the site ID and a random salt that changes each UTC day. Only the current day's salt is kept, and the IP is never stored in analytics state. The rate limit of a visitor uses the visitor hash (IP, User-Agent, site and the daily salt), so people behind one shared IP (an office, a VPN, a carrier NAT) with different browsers each get their own limit, and a limit on one site does not affect another site. A client that changes its User-Agent gets a new visitor limit, and the per-site limit of 3000 per minute still caps every site. A visitor may send 30 beacons per minute and a site 3000 per minute, otherwise the canister answers 429. The canister counts these 429 answers per site and UTC day. It stores only counts, without visitor hashes, and applies the same 396-day retention as the other stats. A beacon without `X-Real-IP`, or with an empty one, gets 400.
 
 ## Limits and abuse
 
@@ -150,7 +150,7 @@ A path that ends with `/index.html` is counted as the path of its folder (`/docs
 
 Each day also counts bounces. A bounce is a session with exactly one page view, with the same session rule as sessions (below). Bounces are counted only in the total of a day, not per path, referrer or other dimension. The only extra state is, for the current day, which sessions have had one page view so far. It uses the same visitor hash as the session state and is dropped at the end of the day like it.
 
-Custom events are counted by name. When a beacon has a value, the key is `name:value` instead, each part cut to 64 characters. The cap of 1000 keys per day, and per month rollup, is the same, so values must come from a small fixed set.
+Custom events keep a count and unique visitors per name and UTC day. A visitor is counted for an event only if they also sent a page view to that site the same UTC day; events stored before this version keep their count with 0 visitors, and the month of the upgrade has partial event visitors. When a beacon has a value, the key is `name:value` instead, each part cut to 64 characters. The cap of 1000 keys per day, and per month rollup, is the same, so values must come from a small fixed set.
 
 One site counts at most 100000 distinct visitors per UTC day. After that, page views of new visitors are still counted, but not as new visitors or sessions.
 
@@ -180,6 +180,14 @@ A page view over the visitor cap counts as a view only. Custom events are not co
 `total` and each row of `days` have `bounces`. The bounce rate is bounces divided by sessions. The rows of the lists (paths, referrers and so on) have no bounces.
 
 The bounce count is correct from the first full UTC day after the canister was upgraded to the version that counts bounces. Days before that give 0 bounces. The day of that upgrade gives too few, because sessions that began before the upgrade are not counted as bounces.
+
+`rejected` is the number of beacons for the site that received HTTP 429 on the UTC days in the requested range, within the retention window. Days before the upgrade that starts counting 429 answers contribute 0.
+
+`events` has one row per event name, the 100 with the most events: `name`, `count` (the number of times the event happened) and `visitors` (the distinct visitors of the event per day, summed over the range like the other visitor numbers).
+
+`eventDays` is the per-day series: rows `{ day; name; count; visitors }` for the first 10 events of `events`, only for days on which the event happened, ascending by day and then by name.
+
+The rate of an event is its visitors divided by the visitors of the same day (`days`) or of the range (`total.visitors`). It is absent when the event has 0 visitors (counts stored before event visitors were counted) or the day or range has no visitors. In a range that includes days before the upgrade, the rate counts only the event visitors since then.
 
 The stats of a range read the rollup of each month whose closed days are all in the range, and the stored days for the rest.
 
