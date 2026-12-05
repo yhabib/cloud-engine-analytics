@@ -1,8 +1,15 @@
 // Accessible dropdown actions menu: a trigger button that opens a list of action buttons.
 
 import { html } from "./html.js";
+import type { Html } from "./html.js";
 
-export function menuHtml({ label, items }) {
+export interface MenuItem {
+  action: string;
+  text: string;
+  danger?: boolean;
+}
+
+export function menuHtml({ label, items }: { label: string; items?: MenuItem[] }): Html {
   const rows = (items || []).map((item) => {
     const cls = item.danger ? "menu__item menu__item--danger" : "menu__item";
     return html`<button type="button" role="menuitem" class="${cls}" data-menu-action="${item.action}">${item.text}</button>`;
@@ -10,7 +17,7 @@ export function menuHtml({ label, items }) {
   return html`<div class="menu" data-menu><button type="button" class="button button--ghost button--sm menu__trigger" aria-haspopup="menu" aria-expanded="false" aria-label="${label}">…</button><div class="menu__list" role="menu" hidden>${rows}</div></div>`;
 }
 
-export function nextItemIndex(current, key, count) {
+export function nextItemIndex(current: number, key: string, count: number): number | null {
   if (key === "ArrowDown") return (current + 1) % count;
   if (key === "ArrowUp") return (current - 1 + count) % count;
   if (key === "Home") return 0;
@@ -18,15 +25,15 @@ export function nextItemIndex(current, key, count) {
   return null;
 }
 
-const wired = new WeakSet();
+const wired = new WeakSet<object>();
 
-function itemsOf(menu) {
-  return [...menu.querySelectorAll(".menu__list [role='menuitem']")];
+function itemsOf(menu: Element): HTMLElement[] {
+  return [...menu.querySelectorAll<HTMLElement>(".menu__list [role='menuitem']")];
 }
 
-function setOpen(menu, open, focusTrigger) {
-  const trigger = menu.querySelector(".menu__trigger");
-  const list = menu.querySelector(".menu__list");
+function setOpen(menu: Element, open: boolean, focusTrigger: boolean): void {
+  const trigger = menu.querySelector<HTMLElement>(".menu__trigger");
+  const list = menu.querySelector<HTMLElement>(".menu__list");
   if (!trigger || !list) return;
   list.hidden = !open;
   trigger.setAttribute("aria-expanded", open ? "true" : "false");
@@ -38,38 +45,38 @@ function setOpen(menu, open, focusTrigger) {
   }
 }
 
-function isOpen(menu) {
-  const list = menu.querySelector(".menu__list");
+function isOpen(menu: Element): boolean {
+  const list = menu.querySelector<HTMLElement>(".menu__list");
   return !!list && !list.hidden;
 }
 
-function closeOthers(root, except) {
+function closeOthers(root: ParentNode, except: Element | null): void {
   root.querySelectorAll("[data-menu]").forEach((menu) => {
     if (menu !== except && isOpen(menu)) setOpen(menu, false, false);
   });
 }
 
-export function init(root) {
+export function init(root: Document): void {
   if (wired.has(root)) return;
   wired.add(root);
 
-  root.addEventListener("click", (event) => {
-    const target = event.target;
+  root.addEventListener("click", (event: Event) => {
+    const target = event.target as Element | null;
     const menu = target?.closest?.("[data-menu]");
     if (!menu) {
       closeOthers(root, null);
       return;
     }
     closeOthers(root, menu);
-    if (target.closest(".menu__trigger")) {
+    if (target!.closest(".menu__trigger")) {
       setOpen(menu, !isOpen(menu), false);
-    } else if (target.closest("[data-menu-action]")) {
+    } else if (target!.closest("[data-menu-action]")) {
       setOpen(menu, false, false);
     }
   });
 
-  root.addEventListener("keydown", (event) => {
-    const menu = event.target?.closest?.("[data-menu]");
+  root.addEventListener("keydown", (event: KeyboardEvent) => {
+    const menu = (event.target as Element | null)?.closest?.("[data-menu]");
     if (!menu || !isOpen(menu)) return;
     if (event.key === "Escape") {
       event.preventDefault();
@@ -79,7 +86,7 @@ export function init(root) {
     const items = itemsOf(menu);
     if (!items.length) return;
     const ownerDoc = menu.ownerDocument || document;
-    const next = nextItemIndex(items.indexOf(ownerDoc.activeElement), event.key, items.length);
+    const next = nextItemIndex(items.indexOf(ownerDoc.activeElement as HTMLElement), event.key, items.length);
     if (next === null) return;
     event.preventDefault();
     items[next].focus();

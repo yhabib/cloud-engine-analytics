@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cssRules, readStyle, tokenNames, usedVars, hasRawColor } from "./css-helpers.mjs";
 
-const { nextTabIndex } = await import("@cloud-engine-analytics/shared/ui/tabs.js");
+const { nextTabIndex } = await import("@cloud-engine-analytics/shared/ui/tabs.ts");
 
 test("nextTabIndex handles arrows with wrapping", () => {
   assert.equal(nextTabIndex(0, "ArrowRight", 3), 1);
