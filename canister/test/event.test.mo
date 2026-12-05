@@ -5,10 +5,10 @@ import Text "mo:core/Text";
 import Nat "mo:core/Nat";
 
 let site = { id = "s"; origins = ["https://example.com"] };
-func p(t : Text) : ?{ name : Text; path : Text; referrer : Text; utmSource : Text; language : Text; timeZone : Text } {
+func p(t : Text) : ?{ name : Text; path : Text; referrer : Text; utmSource : Text; utmMedium : Text; utmCampaign : Text; ref : Text; language : Text; timeZone : Text } {
   Event.parse(Text.encodeUtf8(t), site);
 };
-func get(t : Text) : { name : Text; path : Text; referrer : Text; utmSource : Text; language : Text; timeZone : Text } {
+func get(t : Text) : { name : Text; path : Text; referrer : Text; utmSource : Text; utmMedium : Text; utmCampaign : Text; ref : Text; language : Text; timeZone : Text } {
   switch (p(t)) { case (?x) x; case null { assert false; loop {} } };
 };
 func rep(c : Text, n : Nat) : Text {
@@ -143,5 +143,36 @@ suite("Event.parse", func() {
     assert p(rep("a", 2049)) == null;
     assert p("n=" # rep("a", 2045)) != null;
     assert Nat.toText(Text.encodeUtf8("n=" # rep("a", 2045)).size()) == "2047";
+  });
+
+  for ((key, field) in [("m", "utmMedium"), ("c", "utmCampaign"), ("f", "ref")].vals()) {
+    let read = func(e : { utmMedium : Text; utmCampaign : Text; ref : Text }) : Text {
+      if (key == "m") e.utmMedium else if (key == "c") e.utmCampaign else e.ref;
+    };
+    test(field # " (" # key # ") is lowercased, decoded, trimmed, cut at 100 and defaults to (none)", func() {
+      assert read(get(key # "=Email")) == "email";
+      assert read(get(key # "=Spring+Sale")) == "spring sale";
+      assert read(get(key # "=Spring%20Sale")) == "spring sale";
+      assert read(get(key # "=%20Mail%20")) == "mail";
+      assert read(get(key # "=+Mail+")) == "mail";
+      assert read(get(key # "=" # rep("A", 150))) == rep("a", 100);
+      assert read(get(key # "=")) == "(none)";
+      assert read(get("p=%2F")) == "(none)";
+      assert read(get(key # "=One&" # key # "=Two")) == "one";
+      assert read(get(key # "=&" # key # "=Two")) == "(none)";
+    });
+  };
+
+  test("a body from an older tracker without m, c and f still parses", func() {
+    let e = get("n=&p=%2F&r=&u=x&l=en&z=UTC");
+    assert e.name == "pageview" and e.path == "/" and e.utmSource == "x";
+    assert e.utmMedium == "(none)" and e.utmCampaign == "(none)" and e.ref == "(none)";
+    assert e.language == "en" and e.timeZone == "UTC";
+  });
+
+  test("the new keys parse together in the tracker order", func() {
+    let e = get("n=&p=%2Fdocs&r=&u=Newsletter&m=email&c=Spring+Sale&f=Friend&l=en-US&z=UTC");
+    assert e.utmSource == "newsletter" and e.utmMedium == "email";
+    assert e.utmCampaign == "spring sale" and e.ref == "friend";
   });
 });
