@@ -41,6 +41,7 @@ module {
             total = { views = 1000; sessions = 1000; visitors = 1000; bounces = 0 };
             path = dim("/p"); referrer = dim("r"); utmSource = dim("u"); device = dim("d");
             browser = dim("b"); os = dim("o"); language = dim("l"); timeZone = dim("t"); events = ev;
+            pages = PureMap.empty<Text, Types.PageCount>();
           };
           var ds = PureMap.empty<Nat, Types.Day>();
           for (d in Nat.range(Store.oldestDay(today), today + 1)) ds := PureMap.add(ds, Nat.compare, d, day);
