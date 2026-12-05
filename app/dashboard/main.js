@@ -1,5 +1,5 @@
 // @ts-check
-import { createClient, createAuth } from "../lib/api.js";
+import { createClient, createAuth } from "@cloud-engine-analytics/shared/api.js";
 import {
   todayDay,
   buckets,

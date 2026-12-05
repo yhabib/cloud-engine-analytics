@@ -6,7 +6,7 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "./build.ts";
 import { GITHUB_URL } from "@cloud-engine-analytics/shared/shell.mjs";
-import { startTags as rawStartTags, visibleText } from "../app/html-helpers.mjs";
+import { startTags as rawStartTags, visibleText } from "@cloud-engine-analytics/shared/html-helpers.mjs";
 
 // startTags comes from an untyped .mjs file, so its attrs are inferred as {}; give them their real shape.
 type Tag = { name: string; attrs: Record<string, string | true | undefined> };

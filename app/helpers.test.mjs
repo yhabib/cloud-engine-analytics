@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { cssRules } from "./css-helpers.mjs";
-import { startTags, visibleText } from "./html-helpers.mjs";
+import { startTags, visibleText } from "@cloud-engine-analytics/shared/html-helpers.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");

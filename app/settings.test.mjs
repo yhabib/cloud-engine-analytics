@@ -6,7 +6,7 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "./build.mjs";
 import { readStyle, tokenNames, usedVars, hasRawColor } from "./css-helpers.mjs";
-import { startTags, visibleText } from "./html-helpers.mjs";
+import { startTags, visibleText } from "@cloud-engine-analytics/shared/html-helpers.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const html = readFileSync(join(here, "settings.html"), "utf8");

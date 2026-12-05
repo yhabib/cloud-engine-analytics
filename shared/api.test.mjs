@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { IDL } from "@icp-sdk/core/candid";
 import { createClient, idlFactory } from "./api.js";
-import { trapText } from "../dashboard/fixtures/errors.mjs";
+import { trapText } from "./fixtures/errors.mjs";
 
 const row = (key) => ({ key, views: 3n, sessions: 2n, visitors: 1n });
 const pageRow = (key) => ({ key, views: 5n, sessions: 3n, exits: 2n, bounces: 1n });
@@ -50,8 +50,23 @@ test("stats converts every BigInt to Number and gets BigInt arguments", async ()
   assert.deepEqual(out.total, { views: 9, sessions: 5, visitors: 4, bounces: 2 });
   assert.deepEqual(out.days, [{ day: 10, views: 9, sessions: 5, visitors: 4, bounces: 3 }]);
   assert.deepEqual(out.timeZones, [{ key: "Europe/Paris", views: 3, sessions: 2, visitors: 1 }]);
-  for (const k of ["paths", "referrers", "utmSources", "utmMediums", "utmCampaigns", "refs", "devices", "browsers", "oses", "languages", "timeZones"]) {
-    assert.ok(out[k].every((r) => !("bounces" in r)), k);
+  for (const k of [
+    "paths",
+    "referrers",
+    "utmSources",
+    "utmMediums",
+    "utmCampaigns",
+    "refs",
+    "devices",
+    "browsers",
+    "oses",
+    "languages",
+    "timeZones",
+  ]) {
+    assert.ok(
+      out[k].every((r) => !("bounces" in r)),
+      k,
+    );
   }
   assert.deepEqual(out.events, [{ name: "signup", count: 7, visitors: 5 }]);
   assert.deepEqual(out.eventDays, [{ day: 20000, name: "signup", count: 7, visitors: 5 }]);
@@ -69,10 +84,12 @@ test("stats converts every BigInt to Number and gets BigInt arguments", async ()
 
 test("listSites returns SiteInfo", async () => {
   const actor = {
-    list_sites: async () => ({ ok: [
-      { id: "a", origins: ["https://a.example"], isPublic: true, pathPatterns: ["/proposal/:id"] },
-      { id: "b", origins: [], isPublic: false },
-    ] }),
+    list_sites: async () => ({
+      ok: [
+        { id: "a", origins: ["https://a.example"], isPublic: true, pathPatterns: ["/proposal/:id"] },
+        { id: "b", origins: [], isPublic: false },
+      ],
+    }),
   };
   assert.deepEqual(await createClient({ actor }).listSites(), [
     { id: "a", origins: ["https://a.example"], isPublic: true, pathPatterns: ["/proposal/:id"] },
@@ -109,7 +126,10 @@ test("idlFactory has set_path_patterns as an update and pathPatterns in SiteInfo
 
 test("an err of a read method becomes an Error with exactly that message", async () => {
   const actor = { stats: async () => ({ err: trapText("notAuthorized") }) };
-  await assert.rejects(createClient({ actor }).stats("s", 1, 2), (e) => e instanceof Error && e.message === trapText("notAuthorized"));
+  await assert.rejects(
+    createClient({ actor }).stats("s", 1, 2),
+    (e) => e instanceof Error && e.message === trapText("notAuthorized"),
+  );
 });
 
 test("an err of a unit method becomes an Error with exactly that message", async () => {
@@ -122,22 +142,44 @@ test("an err of a unit method becomes an Error with exactly that message", async
 
 test("a denied listSites rejects with an Error whose message is not an owner", async () => {
   const actor = { list_sites: async () => ({ err: trapText("notAnOwner") }) };
-  await assert.rejects(createClient({ actor }).listSites(), (e) => e instanceof Error && e.message === trapText("notAnOwner"));
+  await assert.rejects(
+    createClient({ actor }).listSites(),
+    (e) => e instanceof Error && e.message === trapText("notAnOwner"),
+  );
 });
 
 test("every method that returns a Result throws the err text", async () => {
   const err = async () => ({ err: "boom" });
   const actor = {
-    stats: err, hourly: err, overview: err, realtime: err, live: err, list_sites: err,
-    add_site: err, remove_site: err, set_site_public: err, delete_site_data: err,
-    get_owners: err, add_owner: err, remove_owner: err,
+    stats: err,
+    hourly: err,
+    overview: err,
+    realtime: err,
+    live: err,
+    list_sites: err,
+    add_site: err,
+    remove_site: err,
+    set_site_public: err,
+    delete_site_data: err,
+    get_owners: err,
+    add_owner: err,
+    remove_owner: err,
   };
   const c = createClient({ actor });
   const calls = [
-    () => c.stats("s", 1, 2), () => c.hourly("s", 1, 2), () => c.overview(1, 2), () => c.realtime("s"),
-    () => c.live("s"), () => c.listSites(), () => c.addSite("s", []), () => c.removeSite("s"),
-    () => c.setSitePublic("s", true), () => c.deleteSiteData("s"), () => c.getOwners(),
-    () => c.addOwner(P1), () => c.removeOwner(P1),
+    () => c.stats("s", 1, 2),
+    () => c.hourly("s", 1, 2),
+    () => c.overview(1, 2),
+    () => c.realtime("s"),
+    () => c.live("s"),
+    () => c.listSites(),
+    () => c.addSite("s", []),
+    () => c.removeSite("s"),
+    () => c.setSitePublic("s", true),
+    () => c.deleteSiteData("s"),
+    () => c.getOwners(),
+    () => c.addOwner(P1),
+    () => c.removeOwner(P1),
   ];
   for (const call of calls) await assert.rejects(call(), (e) => e instanceof Error && e.message === "boom");
 });
@@ -148,7 +190,10 @@ test("a rejected call is still turned into an Error by toError", async () => {
       throw new Error("Reject code: 5\n  Reject text: Canister aaaaa-aa trapped: out of cycles\n  Error code: X");
     },
   };
-  await assert.rejects(createClient({ actor }).stats("s", 1, 2), (e) => e instanceof Error && e.message === "out of cycles");
+  await assert.rejects(
+    createClient({ actor }).stats("s", 1, 2),
+    (e) => e instanceof Error && e.message === "out of cycles",
+  );
 });
 
 test("listPublicSites passes IDs through", async () => {
@@ -160,7 +205,9 @@ test("a trap message is kept in the thrown Error", async () => {
   const actor = {
     stats: async () => {
       throw new Error(
-        "The replica returned a rejection error:\n  Reject code: 5\n  Reject text: Canister aaaaa-aa trapped: " + trapText("notAnOwner") + "\n  Error code: IC0503",
+        "The replica returned a rejection error:\n  Reject code: 5\n  Reject text: Canister aaaaa-aa trapped: " +
+          trapText("notAnOwner") +
+          "\n  Error code: IC0503",
       );
     },
     list_sites: async () => {
@@ -177,10 +224,12 @@ const P2 = "2vxsx-fae";
 
 test("site methods call the right actor method with the right arguments", async () => {
   const calls = [];
-  const rec = (name) => async (...a) => {
-    calls.push([name, ...a]);
-    return { ok: null };
-  };
+  const rec =
+    (name) =>
+    async (...a) => {
+      calls.push([name, ...a]);
+      return { ok: null };
+    };
   const actor = {
     add_site: rec("add_site"),
     remove_site: rec("remove_site"),
@@ -233,7 +282,9 @@ test("an invalid principal rejects and does not call the actor", async () => {
 
 test("trap messages are kept by the settings methods", async () => {
   const trap = async () => {
-    throw new Error("Reject code: 5\n  Reject text: Canister aaaaa-aa trapped: cannot remove the last owner\n  Error code: X");
+    throw new Error(
+      "Reject code: 5\n  Reject text: Canister aaaaa-aa trapped: cannot remove the last owner\n  Error code: X",
+    );
   };
   const c = createClient({ actor: { remove_owner: trap, add_site: trap, get_owners: trap } });
   await assert.rejects(c.removeOwner(P1), (e) => e.message === "cannot remove the last owner");
@@ -276,7 +327,10 @@ test("an invalid viewer principal rejects and does not call the actor", async ()
   let called = 0;
   const actor = { add_viewer: async () => called++, remove_viewer: async () => called++ };
   const c = createClient({ actor });
-  await assert.rejects(c.addViewer("s", "not a principal"), (e) => e instanceof Error && e.message === "invalid principal");
+  await assert.rejects(
+    c.addViewer("s", "not a principal"),
+    (e) => e instanceof Error && e.message === "invalid principal",
+  );
   await assert.rejects(c.removeViewer("s", ""), (e) => e.message === "invalid principal");
   assert.equal(called, 0);
 });
@@ -286,7 +340,11 @@ test("trap messages are kept by the viewer methods", async () => {
     throw new Error(`Reject code: 5\n  Reject text: Canister aaaaa-aa trapped: ${text}\n  Error code: X`);
   };
   const c = createClient({
-    actor: { add_viewer: trap("invalid viewer"), remove_viewer: trap(trapText("notAnOwner")), list_viewers: trap(trapText("notAnOwner")) },
+    actor: {
+      add_viewer: trap("invalid viewer"),
+      remove_viewer: trap(trapText("notAnOwner")),
+      list_viewers: trap(trapText("notAnOwner")),
+    },
   });
   await assert.rejects(c.addViewer("s", P1), (e) => e instanceof Error && e.message === "invalid viewer");
   await assert.rejects(c.removeViewer("s", P1), (e) => e.message === trapText("notAnOwner"));

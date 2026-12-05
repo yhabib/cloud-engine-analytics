@@ -1,4 +1,4 @@
-import { createClient } from "../../app/lib/api.js";
+import { createClient } from "@cloud-engine-analytics/shared/api.js";
 import { todayDay } from "@cloud-engine-analytics/shared/range.js";
 import { loadPreview } from "./load.ts";
 import type { Stats } from "./render.ts";

@@ -6,7 +6,7 @@ import { setTimeout as nextTask } from "node:timers/promises";
 import { runInNewContext } from "node:vm";
 import { build as bundle } from "esbuild";
 import { readStyle, tokenNames, usedVars, hasRawColor, cssRules } from "./css-helpers.mjs";
-import { startTags } from "./html-helpers.mjs";
+import { startTags } from "@cloud-engine-analytics/shared/html-helpers.mjs";
 import { build } from "./build.mjs";
 import * as customPicker from "./dashboard/custom-picker.js";
 import * as markup from "@cloud-engine-analytics/shared/ui/html.js";
@@ -269,7 +269,7 @@ test("the hidden #zone block sits after #axis with the switch and the note insid
 test("clicking Custom range in the range menu leaves the date picker open", async (t) => {
   const modules = {
     "@cloud-engine-analytics/shared/ui/html.js": markup,
-    "../lib/api.js": {},
+    "@cloud-engine-analytics/shared/api.js": {},
     "./controller.js": {
       createController: ({ render, todayDay }) => ({
         start() {
