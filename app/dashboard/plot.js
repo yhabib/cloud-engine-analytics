@@ -1,3 +1,4 @@
+// @ts-check
 // The dashboard bar chart with scrub. Pure helpers first, then mountChart.
 import { seriesKind } from "./range.js";
 import { hourLabel } from "./zone.js";
@@ -45,7 +46,12 @@ export function gridLines(top, metric) {
   ];
 }
 
-/** One label per bar: {text, end}. The last one is "Today" or "This month". */
+/**
+ * One label per bar: {text, end}. The last one is "Today" or "This month".
+ * @param {any[]} series any: bars are day, hour or minute rows, typed in a later task
+ * @param {string} rangeId
+ * @param {{ kind?: string, zone?: string, timeZone?: string }} [options]
+ */
 export function axisLabels(series, rangeId, { kind, zone, timeZone } = {}) {
   const list = Array.isArray(series) ? series : [];
   const n = list.length;
@@ -132,6 +138,11 @@ const UNITS = { visitors: "Visitors", views: "Page views", sessions: "Sessions",
 
 const SPIKE_NOTE = "Marked bars are well above the usual for their weekday.";
 
+/**
+ * @param {HTMLElement} plotEl
+ * @param {HTMLElement} axisEl
+ * @param {{ onScrub?: (index: number | null) => void }} [options]
+ */
 export function mountChart(plotEl, axisEl, { onScrub } = {}) {
   const doc = plotEl.ownerDocument ?? globalThis.document;
   const make = (tag, cls) => {
@@ -181,6 +192,10 @@ export function mountChart(plotEl, axisEl, { onScrub } = {}) {
     if (onScrub) onScrub(at);
   }
 
+  /**
+   * @param {any[]} series any: bars are day, hour or minute rows, typed in a later task
+   * @param {{ metric?: string, rangeId?: string, kind?: string, zone?: string, timeZone?: string, spikes?: any[] }} [options] any: spikes are marks with a boolean flag, typed in a later task
+   */
   function update(series, { metric, rangeId, kind, zone, timeZone, spikes } = {}) {
     const list = Array.isArray(series) ? series : [];
     current = list;

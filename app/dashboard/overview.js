@@ -1,3 +1,4 @@
+// @ts-check
 export const SORTS = [
   { id: "visitors", label: "Most visitors" },
   { id: "name", label: "Name" },

@@ -1,3 +1,4 @@
+// @ts-check
 // Neutral states of the dashboard. Pure functions that return Html; no DOM access.
 import { html } from "../ui/html.js";
 

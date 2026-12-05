@@ -1,3 +1,4 @@
+// @ts-check
 // GENERATED FILE, do not edit by hand.
 // World map shapes for the site details page, simplified from Natural Earth
 // 1:110m Admin 0 Countries (https://www.naturalearthdata.com/, public domain).

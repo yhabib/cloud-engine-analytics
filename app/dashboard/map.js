@@ -1,3 +1,4 @@
+// @ts-check
 // World map of visitors by country. Pure functions that return markup; no dependencies.
 // Colours come from CSS (app/styles/map.css) through the class names used here.
 import { VIEWBOX, SHAPES } from "./world.js";

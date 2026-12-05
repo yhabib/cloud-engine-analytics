@@ -1,3 +1,4 @@
+// @ts-check
 // Approximate countries from browser time zones. Pure ES module, no dependencies.
 // Data: IANA tz database zone.tab (first/main country per zone) plus legacy links.
 // One line per country: "<code> <zone> <zone> ...".
