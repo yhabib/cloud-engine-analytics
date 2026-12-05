@@ -13,7 +13,7 @@ import {
 } from "./range.js";
 import { createController } from "./controller.js";
 import { resolveCanisterId, readCanisterEnv } from "./canister-id.js";
-import { escape } from "./chart.js";
+import { escape } from "../lib/escape.js";
 import { METRICS, metricValue, formatMetric } from "./metrics.js";
 import { sayHtml, pageTitle } from "./say.js";
 import { changeHtml } from "./changes.js";

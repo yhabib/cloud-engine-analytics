@@ -1,5 +1,5 @@
 // @ts-nocheck
-import { escape } from "../dashboard/chart.js";
+import { escape } from "../lib/escape.js";
 
 export function createState() {
   return { sites: [], view: null, busy: false };

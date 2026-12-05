@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createController, LIVE_MS, REALTIME_MS } from "./controller.js";
 import { ownerCommand, POLL_MS } from "./onboarding.js";
-import { escape, isHtml } from "../ui/html.js";
+import { escape } from "../lib/escape.js";
+import { isHtml } from "../ui/html.js";
 import { MAX_CUSTOM_DAYS } from "./range.js";
 import { trapText } from "./fixtures/errors.mjs";
 
