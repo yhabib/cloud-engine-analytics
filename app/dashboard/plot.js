@@ -151,7 +151,9 @@ export function mountChart(plotEl, axisEl, { onScrub } = {}) {
 
   function paint() {
     plotEl.classList.toggle("plot-chart--scrub", at != null);
-    bars.forEach((b, j) => b.classList.toggle("plot-bar--on", j === at));
+    bars.forEach((b, j) => {
+      b.classList.toggle("plot-bar--on", j === at);
+    });
   }
   function scrub(i, announce = false) {
     const next = Number.isInteger(i) && i >= 0 && i < bars.length ? i : null;

@@ -89,7 +89,10 @@ test("mount attaches listeners to a wrapper that replaceChildren drops", async (
       listeners: {},
       isConnected: true,
       innerHTML: "",
-      addEventListener(t, f) { (el.listeners[t] ||= []).push(f); },
+      addEventListener(t, f) {
+        el.listeners[t] ||= [];
+        el.listeners[t].push(f);
+      },
       appendChild(c) { el.children.push(c); c.isConnected = true; },
       replaceChildren() { el.children.forEach((c) => { c.isConnected = false; }); el.children = []; },
       querySelector() { return null; },
