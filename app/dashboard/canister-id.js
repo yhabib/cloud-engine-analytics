@@ -1,15 +1,14 @@
 import { safeGetCanisterEnv } from "@icp-sdk/core/agent/canister-env";
-
-const CANISTER_ID = /^[a-z2-7]{5}(-[a-z2-7]{1,5}){1,10}$/;
+import { CANISTER_ID_PATTERN } from "./canister-id-pattern.js";
 
 export function isCanisterId(text) {
-  return typeof text === "string" && CANISTER_ID.test(text);
+  return typeof text === "string" && CANISTER_ID_PATTERN.test(text);
 }
 
 function valid(value) {
   if (typeof value !== "string") return null;
   const v = value.trim();
-  return CANISTER_ID.test(v) ? v : null;
+  return CANISTER_ID_PATTERN.test(v) ? v : null;
 }
 
 export function resolveCanisterId({ search, built, env } = {}) {
