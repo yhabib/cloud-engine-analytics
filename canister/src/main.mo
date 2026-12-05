@@ -238,12 +238,18 @@ persistent actor Analytics {
     if (not Owners.isOwner(owners, caller)) Runtime.trap(Errors.notAnOwner);
     Array.map<Sites.Site, Types.SiteInfo>(
       sites,
-      func(s) { { id = s.id; origins = s.origins; isPublic = Sites.isPublic(publicSites, s.id) } },
+      func(s) { { id = s.id; origins = s.origins; isPublic = Sites.isPublic(publicSites, s.id); pathPatterns = [] } },
     );
   };
 
   public query func list_public_sites() : async [Text] {
     Sites.publicIds(sites, publicSites);
+  };
+
+  // Stub until the path pattern logic lands.
+  public shared func set_path_patterns(site : Text, patterns : [Text]) : async () {
+    ignore (site, patterns);
+    Runtime.trap("not implemented");
   };
 
   public shared ({ caller }) func remove_site(id : Text) : async () {
