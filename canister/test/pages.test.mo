@@ -8,7 +8,7 @@ let dayNs : Int = 86_400_000_000_000;
 let minNs : Int = 60_000_000_000;
 
 func hit(path : Text) : Types.Hit = {
-  name = Types.pageview; path; referrer = "(none)"; utmSource = "(none)"; device = "desktop";
+  name = Types.pageview; path; referrer = "(none)"; utmSource = "(none)"; utmMedium = "(none)"; utmCampaign = "(none)"; ref = "(none)"; device = "desktop";
   browser = "firefox"; os = "linux"; language = "en"; timeZone = "UTC";
 };
 func event(name : Text) : Types.Hit = { hit("/") with name };

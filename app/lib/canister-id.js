@@ -1,5 +1,5 @@
 import { safeGetCanisterEnv } from "@icp-sdk/core/agent/canister-env";
-import { CANISTER_ID_PATTERN } from "../dashboard/canister-id-pattern.js";
+import { CANISTER_ID_PATTERN } from "@cloud-engine-analytics/shared/canister-id-pattern.js";
 
 export function isCanisterId(text) {
   return typeof text === "string" && CANISTER_ID_PATTERN.test(text);

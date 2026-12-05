@@ -7,7 +7,7 @@
     "test": "node --test",
     "typecheck": "tsc --noEmit",
     "coverage": "node --test --experimental-test-coverage",
-    "check": "npm test && npm run build"
+    "check": "npm run typecheck && npm test && npm run build"
   },
   "engines": {
     "node": ">=24"

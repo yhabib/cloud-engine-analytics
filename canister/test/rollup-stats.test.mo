@@ -10,7 +10,7 @@ let today : Nat = 20789; // 2026-12-02
 let site = "s";
 
 func hit(name : Text, path : Text) : Types.Hit = {
-  name; path; referrer = "r" # Nat.toText(path.size() % 3); utmSource = "(none)"; device = "desktop";
+  name; path; referrer = "r" # Nat.toText(path.size() % 3); utmSource = "(none)"; utmMedium = "(none)"; utmCampaign = "(none)"; ref = "(none)"; device = "desktop";
   browser = "firefox"; os = "linux"; language = "en"; timeZone = "UTC";
 };
 

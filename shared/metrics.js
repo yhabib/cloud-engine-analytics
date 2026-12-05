@@ -3,7 +3,7 @@
 // Pure module: no DOM.
 // A count is {views, sessions, visitors, bounces}: Stats.total or a bucket.
 
-/** @typedef {import("./types.js").Count} Count */
+/** @typedef {{ views: number, sessions: number, visitors: number, bounces: number }} Count */
 
 export const METRICS = [
   { id: "visitors", unit: "visitors", one: "visitor" },

@@ -1,10 +1,10 @@
 // @ts-check
 // The row of five metric buttons above the dashboard lists.
 // Uses few DOM members so a small fake DOM is enough for tests.
-import { METRICS, metricValue, formatMetric } from "./metrics.js";
+import { METRICS, metricValue, formatMetric } from "@cloud-engine-analytics/shared/metrics.js";
 
 /** @typedef {import("./types.js").Count} Count */
-/** @typedef {import("./range.js").Bucket} Bucket */
+/** @typedef {import("@cloud-engine-analytics/shared/range.js").Bucket} Bucket */
 
 export const ROW_METRICS = ["visitors", "views", "sessions", "views-per-session", "bounce-rate"];
 

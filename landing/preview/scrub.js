@@ -1,5 +1,5 @@
 // Scrub and key logic of the traffic chart. No DOM globals: elements are passed in.
-import { indexFromX, stepIndex } from "../../app/dashboard/plot.js";
+import { indexFromX, stepIndex } from "@cloud-engine-analytics/shared/scrub.js";
 import { setHtml } from "@cloud-engine-analytics/shared/ui/html.js";
 import { renderDaySentence, renderSentence } from "./render.js";
 

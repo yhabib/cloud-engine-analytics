@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { noteDays, parseDay, parseParams } from "./range.js";
-import { noteHref, parseRoute } from "./routes.js";
+import { noteDays, parseDay, parseParams } from "@cloud-engine-analytics/shared/range.js";
+import { noteHref, parseRoute } from "@cloud-engine-analytics/shared/routes.js";
 
 const fixture = JSON.parse(readFileSync(new URL("./fixtures/note-links.json", import.meta.url), "utf8"));
 
