@@ -1,18 +1,30 @@
 import { describe, expect, it } from "vitest";
-import { readUtmSource } from "./utm";
+import { readUtm } from "./utm";
 
-describe("readUtmSource", () => {
-  it("returns an empty string for an empty search", () => {
-    expect(readUtmSource("")).toBe("");
+const none = { u: "", m: "", c: "", f: "" };
+
+describe("readUtm", () => {
+  it("returns empty strings for an empty search", () => {
+    expect(readUtm("")).toEqual(none);
   });
-  it("reads utm_source and ignores other parameters", () => {
-    expect(readUtmSource("?a=1&utm_medium=m&utm_source=news&utm_term=t")).toBe("news");
+  it("reads each parameter", () => {
+    expect(readUtm("?utm_source=news")).toEqual({ ...none, u: "news" });
+    expect(readUtm("?utm_medium=email")).toEqual({ ...none, m: "email" });
+    expect(readUtm("?utm_campaign=launch")).toEqual({ ...none, c: "launch" });
+    expect(readUtm("?ref=ph")).toEqual({ ...none, f: "ph" });
   });
-  it("returns an empty string when utm_source is empty or absent", () => {
-    expect(readUtmSource("?utm_source=")).toBe("");
-    expect(readUtmSource("?utm_medium=m")).toBe("");
+  it("reads all four and ignores other parameters", () => {
+    expect(readUtm("?a=1&utm_term=t&utm_source=s&utm_medium=m&utm_campaign=c&ref=r")).toEqual({
+      u: "s",
+      m: "m",
+      c: "c",
+      f: "r",
+    });
+  });
+  it("returns empty strings when a parameter is empty", () => {
+    expect(readUtm("?utm_source=&utm_medium=&utm_campaign=&ref=")).toEqual(none);
   });
   it("decodes values and works without the leading ?", () => {
-    expect(readUtmSource("utm_source=a+b%26c")).toBe("a b&c");
+    expect(readUtm("utm_source=a+b%26c&utm_medium=x%20y")).toEqual({ ...none, u: "a b&c", m: "x y" });
   });
 });
