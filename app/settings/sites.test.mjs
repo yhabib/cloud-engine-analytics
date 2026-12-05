@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Html } from "../ui/html.js";
 import { readFileSync } from "node:fs";
-import { opensAddSite, renderSection, renderTable, shareLink, validateCreate, createSite, removeSite, setPublic, saveOrigins, deleteData, canConfirm, renderEditDialog, renderPatternsDialog, savePathPatterns, renderDeleteDataDialog, renderDialogContent } from "./sites.js";
+import { opensAddSite, renderSection, renderTable, shareLink, validateCreate, createSite, removeSite, setPublic, saveOrigins, deleteData, canConfirm, renderEditDialog, renderPatternsDialog, savePathPatterns, renderDeleteDataDialog, renderDialogContent } from "./sites.ts";
 
 function mockCtx(sites = [], failOn = null) {
   const calls = [];

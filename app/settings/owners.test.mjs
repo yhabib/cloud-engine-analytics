@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Html } from "../ui/html.js";
-import { createState, ownersListHtml, ownersHtml, loadOwners, addOwner, removeOwner } from "./owners.js";
+import { createState, ownersListHtml, ownersHtml, loadOwners, addOwner, removeOwner } from "./owners.ts";
 
 function setup(owners, over = {}) {
   const calls = [];
@@ -82,7 +82,7 @@ test("load error and loading", async () => {
 });
 
 test("mount attaches listeners to a wrapper that replaceChildren drops", async () => {
-  const { mount } = await import("./owners.js");
+  const { mount } = await import("./owners.ts");
   const makeEl = () => {
     const el = {
       children: [],

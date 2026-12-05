@@ -1,9 +1,10 @@
+// @ts-nocheck
 // Settings section: list sites and do everything with them: create, edit origins, switch public, delete data, remove.
 import { sitePath } from "../dashboard/routes.js";
 import { copyFrom } from "../ui/copy.js";
 import { html, setHtml } from "../ui/html.js";
 import { menuHtml } from "../ui/menu.js";
-import { isValidSiteId, parseOrigins, parsePathPatterns } from "./validate.js";
+import { isValidSiteId, parseOrigins, parsePathPatterns } from "./validate.ts";
 
 export function shareLink(siteId, { origin = "", canister } = {}) {
   const opts = typeof canister === "string" && canister !== "" ? { canister } : undefined;

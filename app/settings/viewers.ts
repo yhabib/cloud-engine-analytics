@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { escape } from "../dashboard/chart.js";
 
 export function createState() {
@@ -24,7 +25,7 @@ export function viewersBodyHtml({ sites, view, busy }) {
   }).join("");
   const { loading, error, viewers } = view.list;
   const disabled = busy || loading ? " disabled" : "";
-  let listHtml;
+  let listHtml: string;
   if (loading) {
     listHtml = '<p role="status">Loading viewers...</p>';
   } else if (error) {
