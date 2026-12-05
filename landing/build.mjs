@@ -102,7 +102,7 @@ export async function build(outDir = defaultOutDir, env = process.env) {
   for (const f of readdirSync(fontsDir).filter((f) => f.endsWith(".woff2"))) {
     cpSync(join(fontsDir, f), join(outDir, "fonts", f));
   }
-  cpSync(join(here, "icon.svg"), join(outDir, "icon.svg"));
+  cpSync(resolve(here, "../design/icon.svg"), join(outDir, "icon.svg"));
 
   const uiDir = join(here, "../app/ui");
   if (existsSync(uiDir)) {
