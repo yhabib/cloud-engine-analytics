@@ -1,4 +1,4 @@
-export function nextTabIndex(current, key, count) {
+export function nextTabIndex(current: number, key: string, count: number): number | null {
   switch (key) {
     case "ArrowRight":
       return (current + 1) % count;
@@ -13,21 +13,22 @@ export function nextTabIndex(current, key, count) {
   }
 }
 
-function wire(tabs) {
-  const tabEls = [...tabs.querySelectorAll('[role="tab"]')];
-  const select = (index, focus) => {
+function wire(tabs: Element): void {
+  const tabEls = [...tabs.querySelectorAll<HTMLElement>('[role="tab"]')];
+  const select = (index: number, focus: boolean): void => {
     tabEls.forEach((tab, i) => {
       const on = i === index;
       tab.setAttribute("aria-selected", on ? "true" : "false");
       tab.setAttribute("tabindex", on ? "0" : "-1");
-      const panel = document.getElementById(tab.getAttribute("aria-controls"));
+      const controls = tab.getAttribute("aria-controls");
+      const panel = controls === null ? null : document.getElementById(controls);
       if (panel) panel.hidden = !on;
     });
     if (focus) tabEls[index].focus();
   };
   tabEls.forEach((tab, i) => {
     tab.addEventListener("click", () => select(i, false));
-    tab.addEventListener("keydown", (event) => {
+    tab.addEventListener("keydown", (event: KeyboardEvent) => {
       const next = nextTabIndex(i, event.key, tabEls.length);
       if (next === null) return;
       event.preventDefault();
@@ -36,8 +37,8 @@ function wire(tabs) {
   });
 }
 
-export function init(root) {
-  root.querySelectorAll("[data-tabs]").forEach((tabs) => {
+export function init(root: ParentNode): void {
+  root.querySelectorAll<HTMLElement>("[data-tabs]").forEach((tabs) => {
     if (tabs.dataset.tabsWired) return;
     tabs.dataset.tabsWired = "true";
     wire(tabs);

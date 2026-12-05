@@ -34,7 +34,7 @@ import { reportStatus } from "./status.js";
 import { isStale, STALE_CLASS, STALE_IDS } from "./stale.js";
 import { initMap } from "./map.js";
 import { html, raw, replaceHtml, setHtml } from "@cloud-engine-analytics/shared/ui/html.js";
-import { init as initTabs } from "@cloud-engine-analytics/shared/ui/tabs.js";
+import { init as initTabs } from "@cloud-engine-analytics/shared/ui/tabs.ts";
 import { carryCanister } from "@cloud-engine-analytics/shared/ui/shell.ts";
 
 /** @typedef {import("./controller.js").State} State */
