@@ -1,6 +1,6 @@
 // The note under the metric row for a spike day bar.
 // Pure module: no DOM.
-import { escape } from "./chart.js";
+import { escape } from "../lib/escape.js";
 import { formatMetric, unitOf } from "./metrics.js";
 
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
