@@ -59,7 +59,11 @@ export function parsePathPatterns(text: unknown): { patterns: string[]; invalid:
 }
 
 // Returns { error } or { id, origins }.
-export function validateCreate(idText, originsText, sites) {
+export function validateCreate(
+  idText: unknown,
+  originsText: unknown,
+  sites?: ReadonlyArray<{ id: string }> | null,
+): { error: string } | { id: string; origins: string[] } {
   const id = String(idText ?? "").trim();
   if (!isValidSiteId(id)) return { error: "A site ID is 1-64 characters of a-z, 0-9 and -." };
   if ((sites || []).some((s) => s.id === id)) return { error: "A site with this ID already exists." };
