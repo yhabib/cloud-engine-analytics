@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cssRules, readStyle, tokenNames, usedVars, hasRawColor } from "./css-helpers.mjs";
 
-const { copyFrom, init } = await import("./ui/copy.js");
+const { copyFrom, init } = await import("@cloud-engine-analytics/shared/ui/copy.ts");
 
 function setup({ reject = false, missing = false } = {}) {
   const written = [];

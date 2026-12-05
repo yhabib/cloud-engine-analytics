@@ -1,6 +1,6 @@
 // Traffic sentence and bar chart for the landing page. Pure functions that return Html; no DOM access.
-import { html } from "../../app/ui/html.js";
-import { buckets, formatNumber } from "../../app/dashboard/range.js";
+import { html } from "@cloud-engine-analytics/shared/ui/html.js";
+import { buckets, formatNumber } from "@cloud-engine-analytics/shared/range.js";
 
 const DAY_MS = 86400000;
 const dayFormat = new Intl.DateTimeFormat("en-US", {

@@ -1,12 +1,14 @@
 // @ts-check
 // The dashboard bar chart with scrub. Pure helpers first, then mountChart.
-import { seriesKind } from "./range.js";
+import { seriesKind } from "@cloud-engine-analytics/shared/range.js";
 import { hourLabel } from "./zone.js";
-import { metricValue, formatMetric, unitOf } from "./metrics.js";
+import { metricValue, formatMetric, unitOf } from "@cloud-engine-analytics/shared/metrics.js";
+import { indexFromX, stepIndex } from "@cloud-engine-analytics/shared/scrub.js";
 
-/** @typedef {import("./range.js").Bucket} Bucket */
+/** @typedef {import("@cloud-engine-analytics/shared/range.js").Bucket} Bucket */
 /** @typedef {{ kind?: string, zone?: string, timeZone?: string }} AxisOptions */
-/** @typedef {AxisOptions & { metric?: string, rangeId?: string, spikes?: boolean[] }} ChartOptions */
+/** @typedef {{ day: number, text: string }} Note */
+/** @typedef {AxisOptions & { metric?: string, rangeId?: string, spikes?: boolean[], notes?: Note[], noteHref?: ((day: number) => string | null) | null }} ChartOptions */
 /**
  * @typedef {{
  *   update(series: Bucket[], options?: ChartOptions): void,
@@ -86,20 +88,13 @@ export function axisLabels(series, rangeId, { kind, zone, timeZone } = {}) {
     // Without a zone or kind, a preset keeps its plain UTC labels.
     const legacy = zone === undefined && kind === undefined;
     return list.map((b, i) => ({
-      text:
-        legacy && i === 0
-          ? "00:00 UTC"
-          : i % 6 === 0
-            ? hourLabel(b.hour, zone ?? "utc", { timeZone })
-            : "",
+      text: legacy && i === 0 ? "00:00 UTC" : i % 6 === 0 ? hourLabel(b.hour, zone ?? "utc", { timeZone }) : "",
       end: false,
     }));
   }
   if (k === "minute") {
     return list.map((_, i) =>
-      i === n - 1
-        ? { text: "Now", end: true }
-        : { text: i <= 20 && i % 10 === 0 ? `-${30 - i} min` : "", end: false },
+      i === n - 1 ? { text: "Now", end: true } : { text: i <= 20 && i % 10 === 0 ? `-${30 - i} min` : "", end: false },
     );
   }
   if (rangeId === "custom") {
@@ -107,6 +102,12 @@ export function axisLabels(series, rangeId, { kind, zone, timeZone } = {}) {
     const fmt = k === "month" ? shortMonth : shortDate;
     return list.map((b, i) => ({
       text: i % step === 0 ? fmt.format(new Date(Number(b.start) * DAY_MS)) : "",
+      end: false,
+    }));
+  }
+  if (rangeId === "note") {
+    return list.map((b, i) => ({
+      text: i % 7 === 0 ? shortDate.format(new Date(Number(b.start) * DAY_MS)) : "",
       end: false,
     }));
   }
@@ -129,33 +130,6 @@ export function chartLabel(metricUnit, rangeId, kind) {
   kind = kind ?? seriesKind(/** @type {string} */ (rangeId));
   const unit = kind === "month" ? "month" : kind === "hour" ? "hour" : kind === "minute" ? "minute" : "day";
   return `${metricUnit} for each ${unit}${kind === "hour" ? " (UTC)" : ""}. Use the arrow keys to read ${unit === "hour" ? "an" : "a"} ${unit}.`;
-}
-
-/**
- * Bar index under a pointer x, or null outside the bar area.
- * @param {number} x
- * @param {number} left
- * @param {number} width
- * @param {number} pad
- * @param {number} n
- */
-export function indexFromX(x, left, width, pad, n) {
-  const area = width - pad;
-  if (!(n > 0) || !(area > 0)) return null;
-  const i = Math.floor(((x - left - pad) / area) * n);
-  return i >= 0 && i < n ? i : null;
-}
-
-/**
- * The bar after a step. From null, -1 goes to the last bar and +1 to the first.
- * @param {number | null} current
- * @param {number} delta
- * @param {number} n
- */
-export function stepIndex(current, delta, n) {
-  if (!(n > 0)) return null;
-  if (current == null) return delta < 0 ? n - 1 : 0;
-  return Math.min(n - 1, Math.max(0, current + delta));
 }
 
 /**
@@ -184,7 +158,13 @@ export function barText(bucket, metric, rangeId) {
 }
 
 /** @type {Record<string, string | undefined> & { visitors: string }} */
-const UNITS = { visitors: "Visitors", views: "Page views", sessions: "Sessions", "views-per-session": "Views per session", "bounce-rate": "Bounce rate" };
+const UNITS = {
+  visitors: "Visitors",
+  views: "Page views",
+  sessions: "Sessions",
+  "views-per-session": "Views per session",
+  "bounce-rate": "Bounce rate",
+};
 
 const SPIKE_NOTE = "Marked bars are well above the usual for their weekday.";
 
@@ -209,7 +189,6 @@ export function mountChart(plotEl, axisEl, { onScrub } = {}) {
   plotEl.className = [plotEl.className, "plot-chart"].filter(Boolean).join(" ");
   if (axisEl) axisEl.className = [axisEl.className, "plot-axis"].filter(Boolean).join(" ");
   plotEl.setAttribute("tabindex", "0");
-  plotEl.setAttribute("role", "img");
 
   const grids = [0, 50].map((at) => {
     const line = make("div", "plot-grid");
@@ -220,7 +199,11 @@ export function mountChart(plotEl, axisEl, { onScrub } = {}) {
     return label;
   });
   const barsEl = make("div", "plot-bars");
+  // The image role sits on the bars layer so the note markers stay reachable.
+  barsEl.setAttribute("role", "img");
   plotEl.appendChild(barsEl);
+  const notesEl = make("div", "plot-notes");
+  plotEl.appendChild(notesEl);
 
   const live = make("p", "visually-hidden");
   live.setAttribute("aria-live", "polite");
@@ -244,7 +227,8 @@ export function mountChart(plotEl, axisEl, { onScrub } = {}) {
   }
   /** @type {Chart["scrub"]} */
   function scrub(i, announce = false) {
-    const next = Number.isInteger(i) && /** @type {number} */ (i) >= 0 && /** @type {number} */ (i) < bars.length ? i : null;
+    const next =
+      Number.isInteger(i) && /** @type {number} */ (i) >= 0 && /** @type {number} */ (i) < bars.length ? i : null;
     if (announce && next != null) live.textContent = barText(current[next], currentOpts.metric, currentOpts.rangeId);
     if (next === at) return;
     at = next;
@@ -253,8 +237,117 @@ export function mountChart(plotEl, axisEl, { onScrub } = {}) {
     if (onScrub) onScrub(at);
   }
 
+  /** @type {HTMLElement[]} */
+  let markers = [];
+  /** @type {{ marker: HTMLElement, mode: string } | null} */
+  let open = null;
+
+  /** @param {any} node */
+  const inNotes = (node) => !!node && typeof notesEl.contains === "function" && notesEl.contains(node);
+  /** @param {any} e */
+  function onDocKey(e) {
+    if (e.key !== "Escape" || !open) return;
+    const marker = open.marker;
+    const focusIn = doc.activeElement && inNotes(doc.activeElement);
+    closePopover();
+    if (focusIn && typeof marker.focus === "function") marker.focus();
+  }
+  /** @param {any} e */
+  function onDocPointer(e) {
+    if (open && !inNotes(e.target)) closePopover();
+  }
+  function closePopover() {
+    if (!open) return;
+    open = null;
+    notesEl.replaceChildren(...markers);
+    doc.removeEventListener?.("keydown", onDocKey);
+    doc.removeEventListener?.("pointerdown", onDocPointer);
+  }
+  /**
+   * @param {HTMLElement} marker
+   * @param {number} index
+   * @param {number} n
+   * @param {Note} note
+   * @param {((day: number) => string | null) | null} href
+   * @param {string} mode
+   */
+  function openPopover(marker, index, n, note, href, mode) {
+    if (open && open.marker === marker) {
+      if (mode === "click") open.mode = "click";
+      return;
+    }
+    closePopover();
+    const pop = make("div", index >= n / 2 ? "plot-note-pop plot-note-pop--left" : "plot-note-pop");
+    pop.setAttribute("role", "group");
+    pop.setAttribute("aria-label", "Note");
+    pop.style.gridColumn = String(index + 1);
+    const date = make("p", "plot-note-date");
+    date.textContent = `${new Date(note.day * DAY_MS).toISOString().slice(0, 10)} UTC`;
+    const text = make("p", "plot-note-text");
+    text.textContent = note.text;
+    pop.appendChild(date);
+    pop.appendChild(text);
+    const url = href ? href(note.day) : null;
+    if (url) {
+      const link = make("a", "plot-note-link");
+      link.setAttribute("href", url);
+      link.textContent = "Show 7 days before and after";
+      pop.appendChild(link);
+    }
+    const k = markers.indexOf(marker);
+    notesEl.insertBefore(pop, markers[k + 1] ?? null);
+    open = { marker, mode };
+    doc.addEventListener?.("keydown", onDocKey);
+    doc.addEventListener?.("pointerdown", onDocPointer);
+    pop.addEventListener("pointerleave", (e) => {
+      if (open && open.mode === "hover" && e.relatedTarget !== marker) closePopover();
+    });
+    pop.addEventListener("focusout", (e) => {
+      if (open && open.mode === "focus" && !inNotes(e.relatedTarget)) closePopover();
+    });
+  }
+  /**
+   * @param {Bucket[]} list
+   * @param {string | undefined} rangeId
+   * @param {Note[]} notes
+   * @param {((day: number) => string | null) | null} href
+   */
+  function drawNotes(list, rangeId, notes, href) {
+    closePopover();
+    markers = [];
+    if (rangeId && seriesKind(rangeId) === "day" && Array.isArray(notes)) {
+      const n = list.length;
+      for (const note of notes) {
+        const index = list.findIndex((b) => b.start === note.day);
+        if (index < 0) continue;
+        const marker = make("button", "plot-note");
+        marker.setAttribute("type", "button");
+        marker.setAttribute("data-note-day", String(note.day));
+        marker.setAttribute("aria-label", `Note on ${shortDate.format(new Date(note.day * DAY_MS))}: ${note.text}`);
+        marker.style.gridColumn = String(index + 1);
+        marker.addEventListener("pointerenter", (e) => {
+          if (!e || e.pointerType !== "touch") openPopover(marker, index, n, note, href, "hover");
+        });
+        marker.addEventListener("pointerleave", (e) => {
+          if (open && open.marker === marker && open.mode === "hover" && !inNotes(e && e.relatedTarget)) closePopover();
+        });
+        marker.addEventListener("focus", () => openPopover(marker, index, n, note, href, "focus"));
+        marker.addEventListener("blur", (e) => {
+          if (open && open.marker === marker && open.mode === "focus" && !inNotes(e && e.relatedTarget)) closePopover();
+        });
+        marker.addEventListener("click", () => {
+          if (open && open.marker === marker && open.mode === "click") closePopover();
+          else openPopover(marker, index, n, note, href, "click");
+        });
+        markers.push(marker);
+      }
+    }
+    notesEl.style.gridTemplateColumns = `repeat(${list.length}, minmax(0, 1fr))`;
+    notesEl.replaceChildren(...markers);
+  }
+
   /** @type {Chart["update"]} */
-  function update(series, { metric, rangeId, kind, zone, timeZone, spikes } = {}) {
+  function update(series, { metric, rangeId, kind, zone, timeZone, spikes, notes = [], noteHref = null } = {}) {
     const list = Array.isArray(series) ? series : [];
     current = list;
     currentOpts = { metric, rangeId };
@@ -291,7 +384,8 @@ export function mountChart(plotEl, axisEl, { onScrub } = {}) {
       if (on) anySpike = true;
     });
     const label = chartLabel(UNITS[/** @type {string} */ (metric)] ?? UNITS.visitors, rangeId, kind);
-    plotEl.setAttribute("aria-label", anySpike ? `${label} ${SPIKE_NOTE}` : label);
+    barsEl.setAttribute("aria-label", anySpike ? `${label} ${SPIKE_NOTE}` : label);
+    drawNotes(list, rangeId, notes, noteHref);
     live.textContent = "";
     if (at != null) {
       at = null;
@@ -312,8 +406,13 @@ export function mountChart(plotEl, axisEl, { onScrub } = {}) {
     const r = barsEl.getBoundingClientRect();
     return indexFromX(e.clientX, r.left, r.width, barPad(), bars.length);
   };
-  plotEl.addEventListener("pointermove", (e) => scrub(indexAt(e)));
+  /** @param {any} e */
+  const onNote = (e) => inNotes(e && e.target);
+  plotEl.addEventListener("pointermove", (e) => {
+    if (!onNote(e)) scrub(indexAt(e));
+  });
   plotEl.addEventListener("pointerdown", (e) => {
+    if (onNote(e)) return;
     const i = indexAt(e);
     // A second tap on the bar that is already read closes it.
     scrub(e.pointerType === "touch" && i != null && i === at ? null : i);

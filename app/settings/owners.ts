@@ -1,4 +1,4 @@
-import { html, setHtml, type Html } from "../ui/html.js";
+import { html, setHtml, type Html } from "@cloud-engine-analytics/shared/ui/html.js";
 import type { SectionContext } from "./types.ts";
 
 export interface OwnersState {
@@ -24,7 +24,13 @@ function msg(e: unknown): string {
 
 function isInputTarget(target: EventTarget | null): target is HTMLInputElement {
   if (typeof HTMLInputElement !== "undefined") return target instanceof HTMLInputElement;
-  return target !== null && typeof target === "object" && "id" in target && "value" in target && typeof target.value === "string";
+  return (
+    target !== null &&
+    typeof target === "object" &&
+    "id" in target &&
+    "value" in target &&
+    typeof target.value === "string"
+  );
 }
 
 export function ownersListHtml(owners: string[], principal: string | null, state: Partial<OwnersState> = {}): Html {
@@ -53,7 +59,11 @@ export function ownersHtml(state: OwnersState, principal: string | null): Html {
   return html`<h2 class="settings__heading">Owners</h2><div class="card"><div class="card__body">${body}<form class="settings__form" data-form="add"><div class="field"><label class="field__label" for="owner-input">Principal</label><input class="input" id="owner-input" type="text" autocomplete="off" value="${state.input}"></div>${state.formError ? html`<p class="settings__error">${state.formError}</p>` : ""}<div class="settings__actions"><button type="submit" class="button button--primary"${dis}>Add</button></div></form></div></div>`;
 }
 
-export async function loadOwners(ctx: SectionContext, state: OwnersState, render: () => void = () => {}): Promise<void> {
+export async function loadOwners(
+  ctx: SectionContext,
+  state: OwnersState,
+  render: () => void = () => {},
+): Promise<void> {
   state.loading = true;
   state.error = "";
   render();

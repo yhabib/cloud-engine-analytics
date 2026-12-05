@@ -5,7 +5,8 @@ import { errorMessage } from "./controller.js";
 import { errorExamples, trapText } from "./fixtures/errors.mjs";
 
 const SHAPES = [
-  (t) => `The replica returned a rejection error:\n  Reject code: 5\n  Reject text: Canister aaaaa-aa trapped: ${t}\n  Error code: IC0503`,
+  (t) =>
+    `The replica returned a rejection error:\n  Reject code: 5\n  Reject text: Canister aaaaa-aa trapped: ${t}\n  Error code: IC0503`,
   (t) => `Call failed:\n  Reject text: Canister trapped: ${t}\n`,
   (t) => `Reject text: Canister trapped explicitly: ${t}`,
 ];
@@ -34,7 +35,10 @@ for (const example of errorExamples()) {
           throw new Error(shape(example.text));
         },
       };
-      await assert.rejects(createClient({ actor }).stats("s", 1, 2), (e) => e instanceof Error && e.message === example.text);
+      await assert.rejects(
+        createClient({ actor }).stats("s", 1, 2),
+        (e) => e instanceof Error && e.message === example.text,
+      );
     });
   });
 

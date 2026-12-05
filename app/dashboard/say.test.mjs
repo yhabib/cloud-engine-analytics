@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { sayHtml, pageTitle } from "./say.js";
 import { cssRules, readStyle, tokenNames, usedVars, hasRawColor } from "../css-helpers.mjs";
-import { Html } from "../ui/html.js";
+import { Html } from "@cloud-engine-analytics/shared/ui/html.js";
 
 const DAY = (y, m, d) => Date.UTC(y, m - 1, d) / 86400000;
 const text = (html) =>
@@ -290,4 +290,17 @@ test("month text for a custom month bucket", () => {
     text(sayHtml({ site: "a", metric: "views", value: 5, rangeId: "custom", kind: "day", bucket: b })),
     /on Sunday, Mar 1\.$/,
   );
+});
+
+test("note range chip reads the days in UTC", () => {
+  const out = sayHtml({
+    site: "landing",
+    metric: "visitors",
+    value: 120,
+    rangeId: "note",
+    bucket: null,
+    days: { from: DAY(2026, 2, 25), to: DAY(2026, 3, 11) },
+  });
+  assert.equal(text(out), "landing had 120 visitors from Feb 25 to Mar 11.");
+  assert.match(String(out), /data-pick="range"/);
 });

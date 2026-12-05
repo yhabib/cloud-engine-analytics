@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { sharedDir } from "@cloud-engine-analytics/shared/paths.mjs";
 import { build } from "./build.mjs";
 
 const STATUSES = new Set([200, 301, 302, 307, 308, 404, 410]);
@@ -52,7 +53,7 @@ async function served(fn) {
 
 test("dashboard paths are served index.html with status 200", () =>
   served((dir, rules) => {
-    const fixtures = JSON.parse(readFileSync(new URL("./dashboard/fixtures/routes.json", import.meta.url), "utf8"));
+    const fixtures = JSON.parse(readFileSync(join(sharedDir, "fixtures/routes.json"), "utf8"));
     const paths = fixtures.filter((f) => f.route !== null).map((f) => f.path.split("?")[0]);
     for (const p of [...paths, "/sites", "/sites/", "/sites/landing/"]) {
       assert.deepEqual(resolve(dir, rules, p), { file: "index.html", status: 200 }, p);
@@ -65,7 +66,15 @@ test("settings and static files resolve to themselves", () =>
     assert.deepEqual(resolve(dir, rules, "/settings"), { file: "settings/index.html", status: 307 });
     assert.deepEqual(resolve(dir, rules, "/"), { file: "index.html", status: 200 });
     const font = readdirSync(join(dir, "fonts"))[0];
-    for (const p of ["/icon.svg", "/styles.css", "/dashboard.js", "/settings.js", "/tracker.js", "/ui/theme.js", `/fonts/${font}`]) {
+    for (const p of [
+      "/icon.svg",
+      "/styles.css",
+      "/dashboard.js",
+      "/settings.js",
+      "/tracker.js",
+      "/ui/theme.js",
+      `/fonts/${font}`,
+    ]) {
       assert.deepEqual(resolve(dir, rules, p), { file: p.slice(1), status: 200 }, p);
     }
   }));

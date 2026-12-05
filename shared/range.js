@@ -5,10 +5,10 @@
 import { METRICS, DEFAULT_METRIC } from "./metrics.js";
 import { CANISTER_ID_PATTERN } from "./canister-id-pattern.js";
 
-/** @typedef {import("./types.js").Count} Count */
-/** @typedef {import("./types.js").DayRow} DayRow */
-/** @typedef {import("./types.js").HourRow} HourRow */
-/** @typedef {import("./types.js").MinuteRow} MinuteRow */
+/** @typedef {import("./metrics.js").Count} Count */
+/** @typedef {Count & { day: number }} DayRow */
+/** @typedef {Count & { hour: number }} HourRow */
+/** @typedef {{ minute: number, views: number, visitors: number }} MinuteRow */
 /**
  * @typedef {Count & {
  *   label: string,
@@ -32,6 +32,30 @@ export const RANGES = [
 ];
 
 export const DEFAULT_RANGE = "30d";
+
+// The note view: the days around one date, opened by /sites/<site>?range=note&day=<utc-day>.
+// Not part of RANGES, so no menu item and no shortcut.
+export const NOTE_RANGE = "note";
+export const NOTE_SPAN = 7;
+const DAY_RE = /^(0|[1-9]\d{0,6})$/;
+
+/**
+ * The day of a note link, or null when it is missing or not a plain decimal of at most 7 digits.
+ * @param {string | null | undefined} search
+ * @returns {number | null}
+ */
+export function parseDay(search) {
+  const value = new URLSearchParams(String(search ?? "")).get("day");
+  return value !== null && DAY_RE.test(value) ? Number(value) : null;
+}
+
+/**
+ * @param {number} day
+ * @returns {{ from: number, to: number }}
+ */
+export function noteDays(day) {
+  return { from: Math.max(0, day - NOTE_SPAN), to: day + NOTE_SPAN };
+}
 
 export const CUSTOM_RANGE = { id: "custom", label: "Custom range…", key: "U", group: 4 };
 export const HOURLY_DAYS = 7;
@@ -180,6 +204,18 @@ export function buckets(days, rangeId, from, to) {
   return out;
 }
 
+/**
+ * Daily buckets of the note view; days after today are future (no bar).
+ * @param {DayRow[] | null | undefined} days
+ * @param {number} day
+ * @param {number} today
+ * @returns {Bucket[]}
+ */
+export function noteBuckets(days, day, today) {
+  const { from, to } = noteDays(day);
+  return buckets(days, NOTE_RANGE, from, to).map((b) => ({ ...b, future: /** @type {number} */ (b.start) > today }));
+}
+
 /** @param {number} n */
 const pad2 = (n) => String(n).padStart(2, "0");
 const HOUR_MS = 3600000;
@@ -240,6 +276,8 @@ export function parseParams(search) {
   /** @type {number | null} */
   let to = null;
   let rangeId = RANGES.some((r) => r.id === range) ? /** @type {string} */ (range) : DEFAULT_RANGE;
+  const day = parseDay(search);
+  if (range === NOTE_RANGE && day !== null) rangeId = NOTE_RANGE;
   if (range === "custom") {
     const f = dayOfIso(params.get("from"));
     const t = dayOfIso(params.get("to"));

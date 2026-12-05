@@ -1,6 +1,6 @@
 {
   "compilerOptions": {
-    "strict": false,
+    "strict": true,
     "lib": ["es2022", "dom", "dom.iterable"],
     "target": "es2020",
     "module": "esnext",
@@ -13,5 +13,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["settings/**/*.ts", "dashboard/**/*.js"]
+  "include": ["settings/**/*.ts", "dashboard/**/*.js", "../shared/ui/**/*.ts"]
 }

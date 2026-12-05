@@ -3,6 +3,8 @@ import { createClient, createAuth } from "../lib/api.js";
 import {
   todayDay,
   buckets,
+  noteBuckets,
+  NOTE_RANGE,
   hourBuckets,
   minuteBuckets,
   seriesKind,
@@ -11,10 +13,10 @@ import {
   MAX_CUSTOM_DAYS,
   isoOfDay,
   dayOfIso,
-} from "./range.js";
+} from "@cloud-engine-analytics/shared/range.js";
 import { createController } from "./controller.js";
 import { resolveCanisterId, readCanisterEnv } from "../lib/canister-id.js";
-import { METRICS, metricValue, formatMetric } from "./metrics.js";
+import { METRICS, metricValue, formatMetric } from "@cloud-engine-analytics/shared/metrics.js";
 import { sayHtml, pageTitle } from "./say.js";
 import { changeHtml } from "./changes.js";
 import { SORTS, DEFAULT_SORT } from "./overview.js";
@@ -31,9 +33,14 @@ import { mountLive } from "./live.js";
 import { reportStatus } from "./status.js";
 import { isStale, STALE_CLASS, STALE_IDS } from "./stale.js";
 import { initMap } from "./map.js";
-import { html, raw, replaceHtml, setHtml } from "../ui/html.js";
-import { init as initTabs } from "../ui/tabs.js";
-import { carryCanister } from "../ui/shell.js";
+import { html, raw, replaceHtml, setHtml } from "@cloud-engine-analytics/shared/ui/html.js";
+import { init as initTabs } from "@cloud-engine-analytics/shared/ui/tabs.ts";
+import { carryCanister } from "@cloud-engine-analytics/shared/ui/shell.ts";
+
+/** @typedef {import("./controller.js").State} State */
+/** @typedef {import("@cloud-engine-analytics/shared/range.js").Bucket} Bucket */
+/** @typedef {import("./picker.js").MenuItem} MenuItem */
+/** @typedef {import("./types.js").Stats} Stats */
 
 /** @param {string} id */
 const $ = (id) => /** @type {HTMLElement} */ (document.getElementById(id)); // the elements come from index.html
@@ -51,57 +58,90 @@ const authButton = /** @type {HTMLButtonElement} */ ($("auth-button"));
 const message = $("message");
 const statusLine = $("report-status");
 let signedIn = false;
+/** @type {State | null} */
 let current = null; // the last drawn state
 let stale = false;
+/** @type {Bucket[]} */
 let series = [];
 let sortId = DEFAULT_SORT; // the sort chosen on the sites page
 
 carryCanister(document, window.location.search);
 
-const built = /** @type {HTMLMetaElement | null} */ (document.querySelector('meta[name="analytics-canister-id"]'))?.content ?? "";
+const built =
+  /** @type {HTMLMetaElement | null} */ (document.querySelector('meta[name="analytics-canister-id"]'))?.content ?? "";
 const canisterId = resolveCanisterId({ search: window.location.search, built, env: readCanisterEnv() });
 
 const canister = new URLSearchParams(window.location.search).get("canister")?.trim();
-if (canister) /** @type {HTMLAnchorElement} */ ($("settings-link")).href = `/settings?canister=${encodeURIComponent(canister)}`;
+if (canister)
+  /** @type {HTMLAnchorElement} */ ($("settings-link")).href = `/settings?canister=${encodeURIComponent(canister)}`;
 
 const CHEVRON = raw(
   '<svg class="say-chev" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
 );
 
 // The sentence while there is no report: only the site, so it can still be changed.
+/** @param {string | null} site */
 function siteOnlyHtml(site) {
   if (!site) return html`Dashboard`;
   return html`<button type="button" class="say-tok" data-pick="site" aria-haspopup="menu" aria-expanded="false">${site}${CHEVRON}</button>`;
 }
 
 // The series kind of a state: custom ranges depend on their days.
+/** @param {State} state */
 function kindOf(state) {
-  return seriesKind(state.range, { from: state.from, to: state.to, today: todayDay() });
+  return seriesKind(state.range, {
+    from: /** @type {number} */ (state.from),
+    to: /** @type {number} */ (state.to),
+    today: todayDay(),
+  });
 }
 
+// The days of the note view, for the range chip of the sentence.
+/** @param {State} state */
+function daysOf(state) {
+  return state.range === NOTE_RANGE && state.from != null && state.to != null
+    ? { from: state.from, to: state.to }
+    : undefined;
+}
+
+/**
+ * @param {State} state
+ * @param {string | null} kind
+ */
 function totalHtml(state, kind) {
   return sayHtml({
     site: state.site,
     metric: state.metric,
-    value: metricValue(state.stats.total, state.metric),
+    value: metricValue(/** @type {Stats} */ (state.stats).total, state.metric),
     rangeId: state.range,
     bucket: null,
     kind,
     from: state.from,
     to: state.to,
+    days: daysOf(state),
     zone: state.zone,
   });
 }
 
 // Realtime draws page views per minute, whatever metric is chosen.
+/**
+ * @param {State} state
+ * @param {string | null} kind
+ */
 function chartMetric(state, kind) {
   return kind === "minute" ? "views" : state.metric;
 }
 
+/**
+ * @param {State} state
+ * @param {string | null} kind
+ * @returns {Bucket[]}
+ */
 function seriesOf(state, kind) {
-  const { stats } = state;
-  if (kind === "hour") return hourBuckets(state.hours ?? [], state.from, Date.now());
+  const stats = /** @type {Stats} */ (state.stats); // only the day branch reads it, and it has stats
+  if (kind === "hour") return hourBuckets(state.hours ?? [], /** @type {number} */ (state.from), Date.now());
   if (kind === "minute") return minuteBuckets(state.realtime?.minutes ?? []);
+  if (state.range === NOTE_RANGE) return noteBuckets(stats.days, /** @type {number} */ (state.day), todayDay());
   return buckets(stats.days, state.range, stats.from, stats.to);
 }
 
@@ -109,21 +149,40 @@ const spikeEl = $("spike");
 let spikes = new Map(); // day -> { value, median } of the last drawn chart
 
 // The flags for the chart: only on day ranges, with a baseline and a spike metric.
+/**
+ * @param {State} state
+ * @param {string | null} kind
+ * @param {string} metric
+ */
 function spikeFlags(state, kind, metric) {
   spikes = new Map();
   if (kind !== "day" || !Array.isArray(state.baseline) || !SPIKE_METRICS.includes(metric)) return undefined;
-  spikes = findSpikes(state.baseline, series.map((b) => b.start), metric);
+  spikes = findSpikes(
+    state.baseline,
+    series.map((b) => b.start),
+    metric,
+  );
   return spikes.size ? series.map((b) => spikes.has(b.start)) : undefined;
 }
 
+/**
+ * @param {State} state
+ * @param {string | null} kind
+ * @returns {import("./plot.js").ChartOptions}
+ */
 function chartOptions(state, kind) {
   const metric = chartMetric(state, kind);
   const flags = spikeFlags(state, kind, metric);
-  const options = { metric, rangeId: state.range, kind, zone: state.zone };
+  /** @type {import("./plot.js").ChartOptions} */
+  const options = { metric, rangeId: state.range, kind: /** @type {string} */ (kind), zone: state.zone };
   if (flags) options.spikes = flags;
   return options;
 }
 
+/**
+ * @param {number | null} i
+ * @param {string} metric
+ */
 function showSpike(i, metric) {
   const bucket = i == null ? null : series[i];
   const info = bucket && !bucket.future ? spikes.get(bucket.start) : undefined;
@@ -131,7 +190,8 @@ function showSpike(i, metric) {
     setHtml(spikeEl, html``);
     return;
   }
-  const day = bucket.start;
+  const day = /** @type {number} */ (/** @type {Bucket} */ (bucket).start); // info is set, so bucket is a day bar
+  /** @param {{ source: string | null, page: string | null } | null | undefined} top */
   const note = (top) => spikeNoteHtml({ day, value: info.value, median: info.median, metric, top });
   setHtml(spikeEl, note(undefined));
   const site = current.site;
@@ -141,7 +201,9 @@ function showSpike(i, metric) {
   });
 }
 
+/** @type {number | null} */
 let scrubAt = null; // the bar under the pointer or keyboard, or null
+/** @param {number | null} i */
 function onScrub(i) {
   if (stale) return;
   scrubAt = i;
@@ -152,7 +214,7 @@ function onScrub(i) {
   const kind = kindOf(current);
   const metric = chartMetric(current, kind);
   // A minute bar leaves the metric row on the totals.
-  row.scrub(shown && bucket.minute == null ? i : null);
+  row.scrub(shown && shown.minute == null ? i : null);
   showSpike(shown ? i : null, metric);
   const sentence = shown
     ? sayHtml({
@@ -164,6 +226,7 @@ function onScrub(i) {
         kind,
         from: current.from,
         to: current.to,
+        days: daysOf(current),
         zone: current.zone,
       })
     : totalHtml(current, kind);
@@ -178,14 +241,39 @@ if ($("nav-toggle") && $("dash-nav")) mountNav($("nav-toggle"), $("dash-nav"));
 
 const live = mountLive($("live"), { onOpen: () => controller.selectRange("realtime") });
 // "sites" is left out: the controller hands out a new array on every render.
-const STABLE = ["site", "range", "metric", "stats", "previous", "html", "signedIn", "busy", "message", "zone", "from", "to"];
+/** @type {(keyof State)[]} */
+const STABLE = [
+  "site",
+  "range",
+  "metric",
+  "stats",
+  "previous",
+  "html",
+  "signedIn",
+  "busy",
+  "message",
+  "zone",
+  "from",
+  "to",
+];
+/**
+ * @param {string[] | undefined} a
+ * @param {string[] | undefined} b
+ */
 const sameSites = (a, b) =>
-  a === b || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((s, i) => s === b[i] || JSON.stringify(s) === JSON.stringify(b[i])));
+  a === b ||
+  (Array.isArray(a) &&
+    Array.isArray(b) &&
+    a.length === b.length &&
+    a.every((s, i) => s === b[i] || JSON.stringify(s) === JSON.stringify(b[i])));
 
+/** @param {State} state */
 function updateStatus(state) {
+  /** @type {{ kind: string, site?: string | null, rangeId?: string, count?: number, query?: string }} */
   let info = { kind: "other" };
   if (state.stats) info = { kind: "report", site: state.site, rangeId: state.range };
-  else if (report.querySelector('[aria-busy="true"]') && !report.querySelector("[data-site-card]")) info = { kind: "loading" };
+  else if (report.querySelector('[aria-busy="true"]') && !report.querySelector("[data-site-card]"))
+    info = { kind: "loading" };
   else if (report.querySelector("[data-site-grid]")) {
     info = {
       kind: "sites",
@@ -197,6 +285,7 @@ function updateStatus(state) {
   if (statusLine.textContent !== text) statusLine.textContent = text;
 }
 
+/** @param {State} state */
 function render(state) {
   document.title = pageTitle({ site: state.site, rangeId: state.range });
   stale = isStale(current, state);
@@ -211,7 +300,8 @@ function render(state) {
   for (const id of STALE_IDS) $(id).classList.remove(STALE_CLASS);
   report.removeAttribute("aria-busy");
   const prev = current;
-  const liveOnly = !!prev && state.stats && STABLE.every((k) => prev[k] === state[k]) && sameSites(prev.sites, state.sites);
+  const liveOnly =
+    !!prev && state.stats && STABLE.every((k) => prev[k] === state[k]) && sameSites(prev.sites, state.sites);
   current = state;
   const { stats } = state;
   const kind = stats ? kindOf(state) : null;
@@ -289,8 +379,12 @@ const controller = createController({
   location: { protocol: window.location.protocol, host: window.location.host },
 });
 
+/**
+ * @param {string} kind
+ * @returns {{ items: MenuItem[], pick: (v: string) => void }}
+ */
 function menuItems(kind) {
-  const state = current;
+  const state = /** @type {State} */ (current); // open() checks current first
   if (kind === "site") {
     return {
       items: state.sites.map((s) => ({ value: s, label: s, checked: s === state.site })),
@@ -302,7 +396,7 @@ function menuItems(kind) {
       items: METRICS.map((m) => ({
         value: m.id,
         label: m.unit[0].toUpperCase() + m.unit.slice(1),
-        note: formatMetric(metricValue(state.stats.total, m.id), m.id),
+        note: formatMetric(metricValue(/** @type {Stats} */ (state.stats).total, m.id), m.id),
         checked: m.id === state.metric,
       })),
       pick: (v) => controller.selectMetric(v),
@@ -313,7 +407,8 @@ function menuItems(kind) {
       value: r.id,
       label: r.label,
       key: r.key,
-      group: r.group,
+      // MenuItem types group as string, but the ranges number their groups and the picker only compares them
+      group: /** @type {string} */ (/** @type {unknown} */ (r.group)),
       checked: r.id === state.range,
     })),
     pick: (v) => {
@@ -339,11 +434,16 @@ function openCustom() {
       min: isoOfDay(today - (MAX_CUSTOM_DAYS - 1)),
       max: isoOfDay(today),
     },
+    /**
+     * @param {string} from
+     * @param {string} to
+     */
     (from, to) => controller.selectCustomRange(dayOfIso(from), dayOfIso(to)),
   );
   return true;
 }
 
+/** @param {string} kind */
 function open(kind) {
   const button = say.querySelector(`[data-pick="${kind}"]`);
   if (!button || !current) return false;
@@ -355,7 +455,7 @@ function open(kind) {
 
 say.addEventListener("click", (e) => {
   const b = /** @type {HTMLElement | null} */ (/** @type {Element} */ (e.target).closest("[data-pick]"));
-  if (b) open(b.dataset.pick);
+  if (b) open(/** @type {string} */ (b.dataset.pick));
 });
 
 document.addEventListener("keydown", (e) => {
@@ -397,7 +497,9 @@ report.addEventListener("click", (e) => {
 });
 
 report.addEventListener("input", (e) => {
-  const input = /** @type {HTMLInputElement | null} */ (/** @type {Element} */ (e.target).closest("[data-site-search]"));
+  const input = /** @type {HTMLInputElement | null} */ (
+    /** @type {Element} */ (e.target).closest("[data-site-search]")
+  );
   if (input) controller.setQuery(input.value);
 });
 report.addEventListener("click", (e) => {
@@ -417,12 +519,16 @@ report.addEventListener("click", (e) => {
 });
 
 report.addEventListener("submit", (e) => {
-  const form = /** @type {HTMLFormElement | null} */ (/** @type {Element} */ (e.target).closest('form[data-form="create-site"]'));
+  const form = /** @type {HTMLFormElement | null} */ (
+    /** @type {Element} */ (e.target).closest('form[data-form="create-site"]')
+  );
   if (!form) return;
   e.preventDefault();
   controller.createSite(
-    /** @type {{ id: HTMLInputElement, origins: HTMLInputElement }} */ (/** @type {unknown} */ (form.elements)).id.value,
-    /** @type {{ id: HTMLInputElement, origins: HTMLInputElement }} */ (/** @type {unknown} */ (form.elements)).origins.value,
+    /** @type {{ id: HTMLInputElement, origins: HTMLInputElement }} */ (/** @type {unknown} */ (form.elements)).id
+      .value,
+    /** @type {{ id: HTMLInputElement, origins: HTMLInputElement }} */ (/** @type {unknown} */ (form.elements)).origins
+      .value,
   );
 });
 

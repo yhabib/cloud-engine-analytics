@@ -1,6 +1,6 @@
 // @ts-check
 // Keyboard shortcuts of the dashboard and the help panel that lists them.
-import { html, raw, setHtml } from "../ui/html.js";
+import { html, raw, setHtml } from "@cloud-engine-analytics/shared/ui/html.js";
 
 const KEYS = {
   s: "site",
@@ -67,8 +67,7 @@ const ROWS = [
 /** @param {boolean} on */
 function helpHtml(on) {
   const rows = ROWS.map(
-    ([label, keys]) =>
-      html`<dt>${label}</dt><dd>${keys.map((k) => html`<kbd class="keys-key">${k}</kbd>`)}</dd>`,
+    ([label, keys]) => html`<dt>${label}</dt><dd>${keys.map((k) => html`<kbd class="keys-key">${k}</kbd>`)}</dd>`,
   );
   return html`<h3 class="keys-title">Keyboard shortcuts</h3><dl class="keys-list">${rows}</dl><label class="keys-switch"><input type="checkbox" role="switch" class="switch" data-keys-switch${on ? raw(" checked") : ""}> Single-key shortcuts</label>`;
 }
@@ -90,7 +89,7 @@ export function mountHelp(button, panel, { storage } = {}) {
   button.classList?.add("keys-btn");
   button.classList?.add("keys-btn--help");
   panel.addEventListener("change", (e) => {
-    if (typeof /** @type {HTMLInputElement | null} */ (e.target)?.checked !== "boolean") return;
+    if (typeof (/** @type {HTMLInputElement | null} */ (e.target)?.checked) !== "boolean") return;
     singleKeys = /** @type {HTMLInputElement} */ (e.target).checked;
     try {
       if (singleKeys) store?.removeItem(STORE_KEY);

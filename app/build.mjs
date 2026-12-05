@@ -2,8 +2,9 @@ import { build as bundle, transform } from "esbuild";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { GITHUB_URL, applyShell } from "./shell.mjs";
-import { CANISTER_ID_PATTERN } from "./dashboard/canister-id-pattern.js";
+import { fontsDir, stylesDir as sharedStylesDir, uiDir } from "@cloud-engine-analytics/shared/paths.mjs";
+import { GITHUB_URL, applyShell } from "@cloud-engine-analytics/shared/shell.mjs";
+import { CANISTER_ID_PATTERN } from "@cloud-engine-analytics/shared/canister-id-pattern.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const trackerFile = resolve(here, "../tracker/dist/tracker.js");
@@ -41,12 +42,30 @@ const bundleOptions = {
   target: "es2020",
   platform: "browser",
   logLevel: "silent",
-  nodePaths: [join(here, "node_modules")],
 };
+
+async function buildUi(outDir) {
+  const entryPoints = readdirSync(uiDir)
+    .filter((f) => f.endsWith(".ts") || f.endsWith(".js"))
+    .sort()
+    .map((f) => join(uiDir, f));
+  await bundle({
+    entryPoints,
+    outdir: join(outDir, "ui"),
+    bundle: false,
+    format: "esm",
+    target: "es2020",
+    platform: "browser",
+    minify: false,
+    logLevel: "silent",
+  });
+}
 
 export async function build(outDir = defaultOutDir, env = process.env) {
   if (!existsSync(trackerFile)) {
-    throw new Error("tracker/dist/tracker.js not found: run `npm ci && npm run build` in tracker/ first.");
+    throw new Error(
+      "tracker/dist/tracker.js not found: run `npm ci && npm run build -w tracker` in the repo root first.",
+    );
   }
   rmSync(outDir, { recursive: true, force: true });
   mkdirSync(join(outDir, "settings"), { recursive: true });
@@ -68,22 +87,20 @@ export async function build(outDir = defaultOutDir, env = process.env) {
     outfile: join(outDir, "settings.js"),
   });
 
-  const stylesDir = join(here, "styles");
-  const rest = readdirSync(stylesDir)
-    .filter((f) => f.endsWith(".css") && f !== "tokens.css" && f !== "base.css")
-    .sort();
-  const css = ["tokens.css", "base.css", ...rest].map((f) => readFileSync(join(stylesDir, f), "utf8"));
+  const sheets = new Map();
+  for (const dir of [sharedStylesDir, join(here, "styles")]) {
+    for (const f of readdirSync(dir).filter((f) => f.endsWith(".css"))) sheets.set(f, join(dir, f));
+  }
+  const rest = [...sheets.keys()].filter((f) => f !== "tokens.css" && f !== "base.css").sort();
+  const css = ["tokens.css", "base.css", ...rest].map((f) => readFileSync(sheets.get(f), "utf8"));
   const styles = await transform(css.join("\n"), { loader: "css", minify: true, logLevel: "silent" });
   writeFileSync(join(outDir, "styles.css"), styles.code);
 
   mkdirSync(join(outDir, "fonts"), { recursive: true });
-  for (const f of readdirSync(join(here, "fonts")).filter((f) => f.endsWith(".woff2"))) {
-    cpSync(join(here, "fonts", f), join(outDir, "fonts", f));
+  for (const f of readdirSync(fontsDir).filter((f) => f.endsWith(".woff2"))) {
+    cpSync(join(fontsDir, f), join(outDir, "fonts", f));
   }
-  mkdirSync(join(outDir, "ui"), { recursive: true });
-  for (const f of readdirSync(join(here, "ui")).filter((f) => f.endsWith(".js"))) {
-    cpSync(join(here, "ui", f), join(outDir, "ui", f));
-  }
+  await buildUi(outDir);
   cpSync(iconFile, join(outDir, "icon.svg"));
   cpSync(trackerFile, join(outDir, "tracker.js"));
 }

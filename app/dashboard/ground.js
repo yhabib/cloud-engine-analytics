@@ -1,11 +1,11 @@
 // @ts-check
 // The lower part of the dashboard: lists without cards. Pure functions that return Html.
-import { html, raw } from "../ui/html.js";
+import { html, raw } from "@cloud-engine-analytics/shared/ui/html.js";
 import { countries, flagOf } from "./countries.js";
 import { renderMap } from "./map.js";
 import { browserIcon, systemIcon, screenIcon, sourceIcon } from "./icons.js";
 
-/** @typedef {import("../ui/html.js").Html} Html */
+/** @typedef {import("@cloud-engine-analytics/shared/ui/html.js").Html} Html */
 /** @typedef {import("./types.js").Row} Row */
 /** @typedef {import("./countries.js").CountryRow} CountryRow */
 /** @typedef {{ label: Html, value: number, keyClass?: string, unit?: (n: number) => string, text?: string, rate?: string }} Item */
@@ -22,7 +22,10 @@ const grouped = (v) => (Number(v) || 0).toLocaleString("en-US", { maximumFractio
 const visitorsOf = (r) => Number(r.visitors) || 0;
 /** @param {unknown} rows @returns {Row[]} */
 const sorted = (rows) =>
-  (Array.isArray(rows) ? rows : []).map((r, i) => [r, i]).sort((a, b) => visitorsOf(b[0]) - visitorsOf(a[0]) || a[1] - b[1]).map((p) => p[0]);
+  (Array.isArray(rows) ? rows : [])
+    .map((r, i) => [r, i])
+    .sort((a, b) => visitorsOf(b[0]) - visitorsOf(a[0]) || a[1] - b[1])
+    .map((p) => p[0]);
 
 /**
  * @param {number} value
@@ -47,9 +50,7 @@ function shares(items) {
   const total = items.reduce((a, i) => a + i.value, 0);
   if (!(total > 0)) return items.map(() => 0);
   const out = items.map((i) => Math.floor((100 * i.value) / total));
-  const order = items
-    .map((i, n) => ({ n, rem: (100 * i.value) % total }))
-    .sort((a, b) => b.rem - a.rem || a.n - b.n);
+  const order = items.map((i, n) => ({ n, rem: (100 * i.value) % total })).sort((a, b) => b.rem - a.rem || a.n - b.n);
   let left = 100 - out.reduce((a, v) => a + v, 0);
   for (const { n } of order) {
     if (left <= 0) break;
@@ -198,12 +199,20 @@ function rateOf(visitors, total) {
 function events(stats) {
   const rows = stats.events;
   const totalVisitors = stats.total?.visitors;
-  const items = (Array.isArray(rows) ? rows : []).map((e, i) => [e, i]).sort((a, b) => (Number(b[0].count) || 0) - (Number(a[0].count) || 0) || a[1] - b[1]).map((p) => p[0]);
+  const items = (Array.isArray(rows) ? rows : [])
+    .map((e, i) => [e, i])
+    .sort((a, b) => (Number(b[0].count) || 0) - (Number(a[0].count) || 0) || a[1] - b[1])
+    .map((p) => p[0]);
   if (!items.length) {
     return html`<section class="ledger-events ledger-events--empty"><h2 class="ledger-title">Events</h2><p class="ledger-line">No custom events in this period. Send the first one with <code>cea.track("signup")</code></p></section>`;
   }
   const list_ = list(
-    items.map((e) => ({ label: html`<span>${e.name}</span>`, value: Number(e.count) || 0, unit: (/** @type {number} */ n) => (n === 1 ? "time" : "times"), rate: rateOf(e.visitors, totalVisitors) })),
+    items.map((e) => ({
+      label: html`<span>${e.name}</span>`,
+      value: Number(e.count) || 0,
+      unit: (/** @type {number} */ n) => (n === 1 ? "time" : "times"),
+      rate: rateOf(e.visitors, totalVisitors),
+    })),
     items.length,
     { shared: false, rates: true },
   );
@@ -247,7 +256,11 @@ function pagesSection(s) {
   const tabs = [
     ["top-pages", "Top pages", plain(s.paths, FIRST_ROWS, pathLabel, "ledger-path")],
     ["exit-pages", "Exit pages", exits.length ? list(exits, FIRST_ROWS) : empty()],
-    ["bounce-pages", "Bounce rate", bounces.length ? list(bounces, FIRST_ROWS, { shared: false, fixedMax: 100 }) : empty()],
+    [
+      "bounce-pages",
+      "Bounce rate",
+      bounces.length ? list(bounces, FIRST_ROWS, { shared: false, fixedMax: 100 }) : empty(),
+    ],
   ];
   const head = html`<div class="ledger-tabs" data-tabs role="tablist" aria-label="Pages">${tabs.map(([id, title], n) => ledgerTab(id, title, n === 0))}</div>`;
   const panels = tabs.map(([id, , body], n) => tabPanel(id, n === 0, body));

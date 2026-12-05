@@ -22,11 +22,26 @@ function errorText(error: unknown): string {
   return String(message || error || "Something went wrong.");
 }
 
-export function createController({ createClient, createAuth, canisterId = null, sections, render }: ControllerDeps): Controller {
+export function createController({
+  createClient,
+  createAuth,
+  canisterId = null,
+  sections,
+  render,
+}: ControllerDeps): Controller {
   let auth: SettingsAuth | null = null;
   let seq = 0;
   let listeners = new Set<(sites: Site[]) => void>();
-  let state: ControllerState = { gate: "", retry: false, signedIn: false, principal: null, busy: true, message: "", notOwner: null, signIn: false };
+  let state: ControllerState = {
+    gate: "",
+    retry: false,
+    signedIn: false,
+    principal: null,
+    busy: true,
+    message: "",
+    notOwner: null,
+    signIn: false,
+  };
 
   const emit = (patch: Partial<ControllerState> = {}): void => {
     state = { ...state, ...patch };
@@ -46,7 +61,15 @@ export function createController({ createClient, createAuth, canisterId = null, 
     clearSections();
     state = { ...state, message: "" };
     if (!canisterId) {
-      emit({ gate: NO_CANISTER, retry: false, signIn: false, signedIn: false, principal: null, busy: false, notOwner: null });
+      emit({
+        gate: NO_CANISTER,
+        retry: false,
+        signIn: false,
+        signedIn: false,
+        principal: null,
+        busy: false,
+        notOwner: null,
+      });
       return;
     }
     emit({ gate: "", retry: false, signIn: false, busy: true, notOwner: null });
@@ -54,7 +77,15 @@ export function createController({ createClient, createAuth, canisterId = null, 
       if (!auth) auth = await createAuth();
       if (id !== seq) return;
       if (!auth.isAuthenticated()) {
-        emit({ gate: SIGN_IN, retry: false, signIn: true, signedIn: false, principal: null, busy: false, notOwner: null });
+        emit({
+          gate: SIGN_IN,
+          retry: false,
+          signIn: true,
+          signedIn: false,
+          principal: null,
+          busy: false,
+          notOwner: null,
+        });
         return;
       }
       const principal = auth.principal();

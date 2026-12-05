@@ -1,8 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cssRules, hasRawColor, readStyle, tokenNames, usedVars } from "./css-helpers.mjs";
-import { GITHUB_URL, applyShell, renderAppHeader, renderFooter, renderHeader, renderTheme } from "./shell.mjs";
-import { carryCanister } from "./ui/shell.js";
+import {
+  GITHUB_URL,
+  applyShell,
+  renderAppHeader,
+  renderFooter,
+  renderHeader,
+  renderTheme,
+} from "@cloud-engine-analytics/shared/shell.mjs";
+import { carryCanister } from "@cloud-engine-analytics/shared/ui/shell.ts";
 
 const L = { home: "/sites", docs: "https://docs.example/docs/index.html", dashboard: "/sites" };
 const links = (h) => h.match(/<a [^>]*>/g);

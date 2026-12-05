@@ -358,11 +358,17 @@ icp canister call analytics add_owner '(principal "<principal shown by the app>"
 - `app/`: the static site with the dashboard (`/` and `/site/`), the settings (`/settings/`) and the tracker (`/tracker.js`).
 - `landing/`: the product site, only `/` and `/docs`. Its old `/dashboard.html` and `/settings.html` redirect to the app.
 - `tracker/`: the tracking script (under 1.5 kB, gzipped).
-- `scripts/`: `ci.sh` runs every `scripts/ci/*.sh`, the checks for all parts, on each pull request. `scripts/ci/shell.sh` runs `shellcheck -x` on every `scripts/**/*.sh`, so each new shell script must pass it. `deploy.sh` is our production deploy of all three canisters. `install.sh` is the one-command install of the app on an engine, and `install-test.sh` its tests. The app and landing checks run their tests with Node's built-in coverage and print the line, branch and function coverage; run `npm run coverage` in `app/` or `landing/` to see it locally.
+- `shared/`: code, styles and fonts that the app and the landing both use.
+- `package.json`: the root of the npm workspaces (`shared`, `tracker`, `app`, `landing`), with one `package-lock.json`.
+- `scripts/`: `ci.sh` runs every `scripts/ci/*.sh`, the checks for all parts, on each pull request. `scripts/ci/shell.sh` runs `shellcheck -x` on every `scripts/**/*.sh`, so each new shell script must pass it. `deploy.sh` is our production deploy of all three canisters. `install.sh` is the one-command install of the app on an engine, and `install-test.sh` its tests. `scripts/ci/node.sh` runs `npm ci` and `npm run check` once in the repo root; run `npm run coverage` in `app/` or `landing/` to see test coverage locally.
 - `scripts/release.sh`: builds the WASMs, the checksums and the notes of a release.
 - `CHANGELOG.md`: what changed in each release.
 
 ## Development
+
+JS, TS, CSS and JSON files are formatted with Biome (`biome.json` in the repo root). Run `npm ci && npm run format` in the repo root before a commit. CI (`scripts/ci/format.sh`) fails on unformatted files. HTML and Motoko are not formatted.
+
+Run `npm ci` once in the repo root, then `npm run check` builds and tests the tracker, shared, app and landing.
 
 Run `npm ci && npm run lint` from the repo root to run Biome lint on `app/`, `landing/` and `tracker/`. CI runs the same check with `scripts/ci/lint.sh`.
 

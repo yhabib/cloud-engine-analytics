@@ -14,22 +14,53 @@ class El {
     this.textContent = "";
     this.className = "";
   }
-  setAttribute(k, v) { this.attrs[k] = String(v); }
-  getAttribute(k) { return this.attrs[k] ?? null; }
-  appendChild(c) { c.parent = this; this.children.push(c); return c; }
-  remove() { if (this.parent) this.parent.children = this.parent.children.filter((c) => c !== this); this.parent = null; }
-  contains(n) { for (let x = n; x; x = x.parent) if (x === this) return true; return false; }
+  setAttribute(k, v) {
+    this.attrs[k] = String(v);
+  }
+  getAttribute(k) {
+    return this.attrs[k] ?? null;
+  }
+  appendChild(c) {
+    c.parent = this;
+    this.children.push(c);
+    return c;
+  }
+  remove() {
+    if (this.parent) this.parent.children = this.parent.children.filter((c) => c !== this);
+    this.parent = null;
+  }
+  contains(n) {
+    for (let x = n; x; x = x.parent) if (x === this) return true;
+    return false;
+  }
   addEventListener(t, f) {
     this.listeners[t] ??= [];
     this.listeners[t].push(f);
   }
-  removeEventListener(t, f) { this.listeners[t] = (this.listeners[t] ?? []).filter((x) => x !== f); }
-  focus() { this.ownerDocument.activeElement = this; }
-  getBoundingClientRect() { return { left: 10, bottom: 20 }; }
+  removeEventListener(t, f) {
+    this.listeners[t] = (this.listeners[t] ?? []).filter((x) => x !== f);
+  }
+  focus() {
+    this.ownerDocument.activeElement = this;
+  }
+  getBoundingClientRect() {
+    return { left: 10, bottom: 20 };
+  }
   // bubbles to the parents; the setup helper adds the document
   fire(type, extra = {}) {
-    const e = { type, target: this, key: extra.key, defaultPrevented: false, stopped: false,
-      preventDefault() { this.defaultPrevented = true; }, stopPropagation() { this.stopped = true; } };
+    const e = {
+      type,
+      target: this,
+      key: extra.key,
+      defaultPrevented: false,
+      stopped: false,
+      preventDefault() {
+        this.defaultPrevented = true;
+      },
+      stopPropagation() {
+        this.stopped = true;
+      },
+    };
     for (let n = this; n && !e.stopped; n = n.parent) {
       for (const f of [...(n.listeners[type] ?? [])]) f(e);
     }
@@ -66,11 +97,22 @@ const MM = { min: range.min, max: range.max };
 const formOf = (doc) => doc.body.children.find((c) => c.attrs.role === "dialog");
 const find = (el, pred) => {
   if (pred(el)) return el;
-  for (const c of el.children) { const r = find(c, pred); if (r) return r; }
+  for (const c of el.children) {
+    const r = find(c, pred);
+    if (r) return r;
+  }
   return null;
 };
 const byText = (form, t) => find(form, (e) => e.tagName === "BUTTON" && e.textContent === t);
-const inputs = (form) => { const r = []; const w = (e) => { if (e.tagName === "INPUT") r.push(e); e.children.forEach(w); }; w(form); return r; };
+const inputs = (form) => {
+  const r = [];
+  const w = (e) => {
+    if (e.tagName === "INPUT") r.push(e);
+    e.children.forEach(w);
+  };
+  w(form);
+  return r;
+};
 const alertOf = (form) => find(form, (e) => e.attrs.role === "alert");
 
 test.afterEach(() => closeCustomPicker());

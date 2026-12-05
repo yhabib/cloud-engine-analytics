@@ -9,7 +9,7 @@ import { readStyle, tokenNames, usedVars, hasRawColor, cssRules } from "./css-he
 import { startTags } from "./html-helpers.mjs";
 import { build } from "./build.mjs";
 import * as customPicker from "./dashboard/custom-picker.js";
-import * as markup from "./ui/html.js";
+import * as markup from "@cloud-engine-analytics/shared/ui/html.js";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -268,7 +268,7 @@ test("the hidden #zone block sits after #axis with the switch and the note insid
 
 test("clicking Custom range in the range menu leaves the date picker open", async (t) => {
   const modules = {
-    "../ui/html.js": markup,
+    "@cloud-engine-analytics/shared/ui/html.js": markup,
     "../lib/api.js": {},
     "./controller.js": {
       createController: ({ render, todayDay }) => ({

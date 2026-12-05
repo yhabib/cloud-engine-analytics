@@ -19,9 +19,9 @@ export function parseRoute(pathname) {
 
 /**
  * @param {string | null | undefined} site
- * @param {{ canister?: string, range?: string, from?: string, to?: string, metric?: string, tz?: string }} [options]
+ * @param {{ canister?: string, range?: string, from?: string, to?: string, metric?: string, tz?: string, day?: number | null }} [options]
  */
-export function sitePath(site, { canister, range, from, to, metric, tz } = {}) {
+export function sitePath(site, { canister, range, from, to, metric, tz, day } = {}) {
   const base = site == null ? "/sites" : `/sites/${site}`;
   const q = new URLSearchParams();
   if (canister) q.set("canister", canister);
@@ -32,6 +32,17 @@ export function sitePath(site, { canister, range, from, to, metric, tz } = {}) {
   }
   if (metric) q.set("metric", metric);
   if (tz === "utc") q.set("tz", "utc");
+  if (day != null) q.set("day", String(day));
   const s = q.toString();
   return s ? `${base}?${s}` : base;
+}
+
+/**
+ * The link of the note view (agreement A5).
+ * @param {string} site
+ * @param {number} day
+ * @param {{ canister?: string }} [options]
+ */
+export function noteHref(site, day, { canister } = {}) {
+  return sitePath(site, { canister, range: "note", day });
 }

@@ -2,7 +2,7 @@
 // World map of visitors by country. Pure functions that return markup; no dependencies.
 // Colours come from CSS (app/styles/map.css) through the class names used here.
 import { VIEWBOX, SHAPES } from "./world.js";
-import { html } from "../ui/html.js";
+import { html } from "@cloud-engine-analytics/shared/ui/html.js";
 
 /** @typedef {import("./types.js").Row} Row */
 /** @typedef {Row & { name?: string }} Place */
@@ -52,6 +52,7 @@ export function renderMap(places) {
   const paths = Object.keys(SHAPES).map((code) => {
     const row = rows.get(code);
     const visitors = row && row.visitors > 0 ? row.visitors : 0;
+    // biome-ignore format: preserve JSDoc @type cast parentheses for tsc
     const name = visitors > 0 ? (/** @type {Place} */ (row).name ?? code) : regionName(code);
     const text = readoutText(name, visitors);
     if (visitors > 0) {

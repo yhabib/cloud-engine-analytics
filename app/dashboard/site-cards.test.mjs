@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { cssRules, hasRawColor } from "../css-helpers.mjs";
-import { parseRoute } from "./routes.js";
+import { cssRules, hasRawColor, readStyle } from "../css-helpers.mjs";
+import { parseRoute } from "@cloud-engine-analytics/shared/routes.js";
 import {
   addSiteHref,
   renderSitesHeader as renderSitesHeaderHtml,
@@ -145,7 +145,7 @@ test("sites.css breakpoints and no raw colours; tokens declared in both blocks",
   assert.match(grid("(max-width: 899px)")?.decls["grid-template-columns"], /^repeat\(2,/);
   assert.match(grid("(max-width: 599px)")?.decls["grid-template-columns"], /^repeat\(1,/);
   assert.equal(hasRawColor(css), false);
-  const rules = cssRules(read("../styles/tokens.css"));
+  const rules = cssRules(readStyle("tokens"));
   const light = rules.filter((r) => r.selectors.includes(":root"));
   const dark = rules.filter((r) => r.selectors.includes(':root[data-theme="dark"]'));
   for (const group of [light, dark])

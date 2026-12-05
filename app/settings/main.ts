@@ -1,7 +1,7 @@
 import type { ControllerState, Section } from "./types.ts";
-import { carryCanister } from "../ui/shell.js";
+import { carryCanister } from "@cloud-engine-analytics/shared/ui/shell.ts";
 import { createClient, createAuth } from "../lib/api.js";
-import { setHtml } from "../ui/html.js";
+import { setHtml } from "@cloud-engine-analytics/shared/ui/html.js";
 import { gateMarkup as gateHtml } from "./gate.ts";
 import { createController } from "./controller.ts";
 import { resolveCanisterId, readCanisterEnv } from "../lib/canister-id.js";

@@ -1,7 +1,7 @@
 // Fills the preview element. No DOM globals: the element and dependencies are passed in.
 // The mount stays hidden and empty unless the stats load and have visitors.
-import { parseParams } from "../../app/dashboard/range.js";
-import { setHtml } from "../../app/ui/html.js";
+import { parseParams } from "@cloud-engine-analytics/shared/range.js";
+import { setHtml } from "@cloud-engine-analytics/shared/ui/html.js";
 import { renderPreview } from "./render.js";
 
 export async function loadPreview(el, { createClient, todayDay, onReady }) {

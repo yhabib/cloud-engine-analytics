@@ -1,5 +1,5 @@
 // @ts-check
-import { html } from "../ui/html.js";
+import { html } from "@cloud-engine-analytics/shared/ui/html.js";
 
 const WIDTH = 240;
 const HEIGHT = 48;
@@ -25,7 +25,10 @@ export function renderSparkline(values) {
   let points;
   if (list.length <= 1) {
     const py = y(list[0] ?? 0);
-    points = [[0, py], [WIDTH, py]];
+    points = [
+      [0, py],
+      [WIDTH, py],
+    ];
   } else {
     points = list.map((v, i) => [round((i * WIDTH) / (list.length - 1)), y(v)]);
   }
