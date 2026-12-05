@@ -102,6 +102,7 @@ export const idlFactory = ({ IDL }) => {
   });
   return IDL.Service({
     add_owner: IDL.Func([IDL.Principal], [], []),
+    add_viewer: IDL.Func([IDL.Text, IDL.Principal], [], []),
     add_site: IDL.Func([IDL.Text, IDL.Vec(IDL.Text)], [], []),
     delete_site_data: IDL.Func([IDL.Text], [], []),
     get_owners: IDL.Func([], [IDL.Vec(IDL.Principal)], ['query']),
@@ -111,11 +112,13 @@ export const idlFactory = ({ IDL }) => {
     http_request_update: IDL.Func([HttpUpdateRequest], [HttpResponse], []),
     list_public_sites: IDL.Func([], [IDL.Vec(IDL.Text)], ['query']),
     list_sites: IDL.Func([], [IDL.Vec(SiteInfo)], ['query']),
+    list_viewers: IDL.Func([IDL.Text], [IDL.Vec(IDL.Principal)], ['query']),
     live: IDL.Func([IDL.Text], [IDL.Nat], ['query']),
     overview: IDL.Func([IDL.Nat, IDL.Nat], [IDL.Vec(SiteHours)], ['query']),
     realtime: IDL.Func([IDL.Text], [Realtime], ['query']),
     remove_owner: IDL.Func([IDL.Principal], [], []),
     remove_site: IDL.Func([IDL.Text], [], []),
+    remove_viewer: IDL.Func([IDL.Text, IDL.Principal], [], []),
     resources: IDL.Func([], [Resources], ['query']),
     set_owners: IDL.Func([IDL.Vec(IDL.Principal)], [], []),
     set_site_public: IDL.Func([IDL.Text, IDL.Bool], [], []),

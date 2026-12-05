@@ -197,6 +197,21 @@ persistent actor Analytics {
     };
   };
 
+  public shared ({ caller }) func add_viewer(site : Text, p : Principal) : async () {
+    ignore (caller, site, p); // kept so that the Candid names stay `site` and `p`
+    Runtime.trap("not implemented");
+  };
+
+  public shared ({ caller }) func remove_viewer(site : Text, p : Principal) : async () {
+    ignore (caller, site, p); // kept so that the Candid names stay `site` and `p`
+    Runtime.trap("not implemented");
+  };
+
+  public shared query ({ caller }) func list_viewers(site : Text) : async [Principal] {
+    ignore (caller, site); // kept so that the Candid name stays `site`
+    Runtime.trap("not implemented");
+  };
+
   public shared ({ caller }) func add_site(id : Text, origins : [Text]) : async () {
     if (not Owners.isOwner(owners, caller)) Runtime.trap(Errors.notAnOwner);
     switch (Sites.make(id, origins)) {
