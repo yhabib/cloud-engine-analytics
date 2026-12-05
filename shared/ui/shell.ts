@@ -1,4 +1,7 @@
-export function carryCanister(root, search) {
+type LinkLike = Pick<Element, "getAttribute" | "setAttribute">;
+type LinkRoot = { querySelectorAll(selector: string): Iterable<LinkLike> };
+
+export function carryCanister(root: LinkRoot, search: string): void {
   const canister = (new URLSearchParams(search).get("canister") ?? "").trim();
   if (!canister) return;
   for (const link of root.querySelectorAll("a[data-canister-link]")) {

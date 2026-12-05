@@ -2,9 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { stylesDir } from "@cloud-engine-analytics/shared/paths.mjs";
+import { basename, extname, join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { stylesDir, uiDir } from "@cloud-engine-analytics/shared/paths.mjs";
 import { build, renderHtml } from "./build.mjs";
 import { GITHUB_URL } from "@cloud-engine-analytics/shared/shell.mjs";
 
@@ -111,3 +111,18 @@ test("the header links home and dashboard to /sites", () => {
   assert.match(out, /class="shell-header__brand" href="\/sites"/);
   assert.match(out, /href="\/sites" data-canister-link>Dashboard</);
 });
+
+test("dist/ui holds one .js per source in shared/ui and no .ts", () =>
+  built({}, async (dir) => {
+    const names = (list) => list.map((f) => basename(f, extname(f))).sort();
+    assert.deepEqual(
+      readdirSync(join(dir, "ui")).sort(),
+      names(readdirSync(uiDir)).map((n) => `${n}.js`),
+    );
+    const mod = await import(pathToFileURL(join(dir, "ui", "shell.js")).href);
+    const attrs = new Map([["href", "/sites"]]);
+    const link = { getAttribute: (k) => attrs.get(k) ?? null, setAttribute: (k, v) => attrs.set(k, v) };
+    const root = { querySelectorAll: (sel) => (sel === "a[data-canister-link]" ? [link] : []) };
+    mod.carryCanister(root, "?canister=aaaaa-bbbbb-ccccc-ddddd-cai");
+    assert.equal(attrs.get("href"), "/sites?canister=aaaaa-bbbbb-ccccc-ddddd-cai");
+  }));
