@@ -24,3 +24,6 @@ printf '{\n  "landing": "%s"\n}\n' "$LANDING_CANISTER_ID" > landing/.icp/data/ma
 icp deploy analytics -e ic --no-create --yes --mode upgrade
 icp deploy app -e ic --no-create --yes
 (cd landing && icp deploy landing -e ic --no-create --yes)
+
+# The routes must exist as files on the app canister: fail when one is not 200.
+bash scripts/check-app-routes.sh "https://${APP_CANISTER_ID}.icp.net"
