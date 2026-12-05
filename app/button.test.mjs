@@ -12,7 +12,14 @@ const declarations = rules.flatMap(({ decls }) => Object.values(decls)).join("\n
 
 test("button.css defines every button class", () => {
   const selectors = new Set(rules.flatMap((rule) => rule.selectors));
-  for (const c of [".button", ".button--primary", ".button--secondary", ".button--danger", ".button--ghost", ".button--sm"]) {
+  for (const c of [
+    ".button",
+    ".button--primary",
+    ".button--secondary",
+    ".button--danger",
+    ".button--ghost",
+    ".button--sm",
+  ]) {
     assert.ok(selectors.has(c), `missing ${c}`);
   }
 });
@@ -43,7 +50,10 @@ test("text colour is declared for rest and hover in one rule, without :not()", (
   };
   const positions = Object.entries(expected).map(([cls, token]) => {
     const index = rules.findIndex(
-      (r) => r.selectors.includes(cls) && r.selectors.includes(`${cls}:hover`) && !r.selectors.some((s) => s.includes(":not(")),
+      (r) =>
+        r.selectors.includes(cls) &&
+        r.selectors.includes(`${cls}:hover`) &&
+        !r.selectors.some((s) => s.includes(":not(")),
     );
     assert.ok(index >= 0, `missing rest+hover rule for ${cls}`);
     const { decls } = rules[index];
@@ -52,7 +62,10 @@ test("text colour is declared for rest and hover in one rule, without :not()", (
     return index;
   });
   const [base, ...variants] = positions;
-  assert.ok(variants.every((index) => index > base), "variant colour rules must follow the base rule");
+  assert.ok(
+    variants.every((index) => index > base),
+    "variant colour rules must follow the base rule",
+  );
 });
 
 test("no rule that excludes disabled buttons through :not() declares color", () => {
@@ -64,8 +77,8 @@ test("no rule that excludes disabled buttons through :not() declares color", () 
 });
 
 test("disabled rule: not-allowed cursor, no colour or background", () => {
-  const r = rules.find(({ selectors }) =>
-    selectors.includes(".button[disabled]") && selectors.includes(".button[aria-disabled=true]"),
+  const r = rules.find(
+    ({ selectors }) => selectors.includes(".button[disabled]") && selectors.includes(".button[aria-disabled=true]"),
   );
   assert.ok(r, "missing disabled rule");
   assert.equal(r.decls.cursor, "not-allowed");

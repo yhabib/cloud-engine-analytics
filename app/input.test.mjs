@@ -14,10 +14,13 @@ function declarationsFor(rules, selector) {
 function checkControlStates(rules, control) {
   const focus = declarationsFor(rules, `${control}:focus-visible`);
   assert.ok(usedVars(focus["box-shadow"] ?? "").has("--color-focus"), `missing ${control} focus ring`);
-  const invalid = rules.find(({ selectors }) => selectors.some(
-    (selector) => selector.replace(/\[aria-invalid\s*=\s*(?:"true"|'true'|true)\s*\]/, "[aria-invalid=true]") ===
-      `${control}[aria-invalid=true]`,
-  ));
+  const invalid = rules.find(({ selectors }) =>
+    selectors.some(
+      (selector) =>
+        selector.replace(/\[aria-invalid\s*=\s*(?:"true"|'true'|true)\s*\]/, "[aria-invalid=true]") ===
+        `${control}[aria-invalid=true]`,
+    ),
+  );
   assert.ok(invalid, `missing ${control} invalid state`);
   assert.equal(declarationsFor(rules, `${control}[disabled]`).cursor, "not-allowed");
 }
@@ -41,7 +44,10 @@ test("select.css has select, chevron and states", () => {
 
 test("all used vars are tokens and no raw colours", () => {
   const tokens = tokenNames();
-  for (const [name, rules] of [["input", input], ["select", select]]) {
+  for (const [name, rules] of [
+    ["input", input],
+    ["select", select],
+  ]) {
     const declarations = rules.flatMap(({ decls }) => Object.values(decls)).join("\n");
     for (const v of usedVars(declarations)) assert.ok(tokens.has(v), `${name}: unknown ${v}`);
     assert.equal(hasRawColor(declarations), false, `${name}: raw colour`);
