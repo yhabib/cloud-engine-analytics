@@ -8,7 +8,7 @@ import type { Plugin, PluginBuild } from "esbuild";
 import { startTags as rawStartTags } from "@cloud-engine-analytics/shared/html-helpers.mjs";
 import { uiDir } from "@cloud-engine-analytics/shared/paths.mjs";
 import { GITHUB_URL } from "@cloud-engine-analytics/shared/shell.mjs";
-import { build, formatKb, renderHtml, trackerFile, trackerKb } from "./build.ts";
+import { build, formatKb, renderHtml, renderLandFooter, renderLandHeader, trackerFile, trackerKb } from "./build.ts";
 
 // startTags comes from an untyped .mjs file, so its attrs are inferred as {}; give them their real shape.
 type Tag = { name: string; attrs: Record<string, string | true | undefined> };
@@ -242,4 +242,61 @@ test("empty plugins give the same output as no third argument", async () => {
     rmSync(a, { recursive: true, force: true });
     rmSync(b, { recursive: true, force: true });
   }
+});
+
+test("renderLandHeader(landing) has the shared header without aria-current", () => {
+  const out = renderLandHeader("landing");
+  const tags = startTags(out);
+  assert.equal(tags.filter((t) => t.name === "header" && t.attrs.class === "dash-top").length, 1);
+  const hrefs = tags.filter((t) => t.name === "a").map((t) => t.attrs.href);
+  assert.deepEqual(hrefs, [
+    "/index.html",
+    "#install",
+    "/docs/index.html",
+    "%GITHUB_URL%",
+    "%APP_URL%/site/?id=landing",
+  ]);
+  assert.ok(!out.includes("aria-current"));
+  assert.ok(tags.some((t) => t.name === "nav" && t.attrs["aria-label"] === "Main"));
+  assert.ok(out.includes('<button type="button" class="keys-btn" data-theme-toggle></button>'));
+});
+
+test("renderLandHeader(docs) links Install to the landing page and marks Docs current", () => {
+  const out = renderLandHeader("docs");
+  const tags = startTags(out);
+  const links = tags.filter((t) => t.name === "a");
+  assert.ok(links.some((t) => t.attrs.href === "/index.html#install"));
+  assert.ok(!links.some((t) => t.attrs.href === "#install"));
+  const current = tags.filter((t) => t.attrs["aria-current"] !== undefined);
+  assert.equal(current.length, 1);
+  assert.equal(current[0].attrs.href, "/docs/index.html");
+  assert.equal(current[0].attrs["aria-current"], "page");
+  assert.ok(out.includes('<button type="button" class="keys-btn" data-theme-toggle></button>'));
+  const pill = links.find((t) => t.attrs.class === "dash-pill");
+  assert.equal(pill?.attrs.href, "%APP_URL%/site/?id=landing");
+});
+
+test("renderLandFooter has the shared footer", () => {
+  const out = renderLandFooter();
+  const tags = startTags(out);
+  assert.equal(tags.filter((t) => t.name === "footer" && t.attrs.class === "land-footer").length, 1);
+  assert.deepEqual(
+    tags.filter((t) => t.name === "a").map((t) => t.attrs.href),
+    ["/docs/index.html", "%APP_URL%/site/?id=landing", "%GITHUB_URL%"],
+  );
+  assert.ok(out.includes("Cloud Engine Analytics"));
+});
+
+test("renderLandHeader throws for an unknown page", () => {
+  assert.throws(() => renderLandHeader("nope" as "docs"), /Unknown landing page: nope/);
+});
+
+test("renderHtml replaces the land markers and fills their placeholders", () => {
+  const html = "<!-- land:header landing -->|<!-- land:header docs -->|<!-- land:footer -->";
+  const out = renderHtml(html, { APP_CANISTER_ID: L });
+  assert.ok(!out.includes("land:"));
+  assert.ok(!out.includes("%"));
+  assert.ok(out.includes(`href="https://${L}.icp.net/site/?id=landing"`));
+  assert.ok(out.includes(`href="${GITHUB_URL}"`));
+  assert.throws(() => renderHtml("<!-- land:header nope -->", {}), /Unknown landing page/);
 });

@@ -31,6 +31,41 @@ export function trackerKb(file: string = trackerFile): string {
   return formatKb(gzipSync(readFileSync(file)).length);
 }
 
+export type LandPage = "landing" | "docs";
+
+export function renderLandHeader(page: LandPage): string {
+  if (page !== "landing" && page !== "docs") throw new Error(`Unknown landing page: ${String(page)}`);
+  const install = page === "docs" ? "/index.html#install" : "#install";
+  const current = page === "docs" ? ' aria-current="page"' : "";
+  return `<header class="dash-top">
+<a class="dash-brand" href="/index.html"><img src="/icon.svg" width="28" height="28" alt="">Analytics</a>
+<nav class="dash-nav" aria-label="Main">
+<a href="${install}">Install</a>
+<a href="/docs/index.html"${current}>Docs</a>
+<a href="%GITHUB_URL%">GitHub</a>
+</nav>
+<span class="dash-spacer"></span>
+<button type="button" class="keys-btn" data-theme-toggle></button>
+<a class="dash-pill" href="%APP_URL%/site/?id=landing">See the live demo</a>
+</header>`;
+}
+
+export function renderLandFooter(): string {
+  return `<footer class="land-footer">
+<span>Cloud Engine Analytics</span>
+<span class="dash-spacer"></span>
+<a href="/docs/index.html">Docs</a>
+<a href="%APP_URL%/site/?id=landing">Dashboard</a>
+<a href="%GITHUB_URL%">GitHub</a>
+</footer>`;
+}
+
+function applyLand(html: string): string {
+  return html.replace(/<!--\s*land:(header|footer)(?:\s+(\S+))?\s*-->/g, (_m, kind: string, page?: string) =>
+    kind === "footer" ? renderLandFooter() : renderLandHeader(page as LandPage),
+  );
+}
+
 export function renderHtml(
   html: string,
   env: NodeJS.ProcessEnv = process.env,
@@ -40,7 +75,7 @@ export function renderHtml(
   const analyticsId = canisterId(env.ANALYTICS_CANISTER_ID);
   const landing = canisterUrl(env.LANDING_CANISTER_ID);
   const links = { home: "/index.html", docs: "/docs/index.html", dashboard: "%APP_URL%/site/?id=landing" };
-  return applyShell(html, links)
+  return applyShell(applyLand(html), links)
     .replaceAll("%APP_URL%", () => canisterUrl(env.APP_CANISTER_ID))
     .replaceAll("%ANALYTICS_ID%", () => analyticsId)
     .replaceAll("%ANALYTICS_URL%", () => analytics)
