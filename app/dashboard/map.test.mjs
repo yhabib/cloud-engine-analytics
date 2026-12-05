@@ -57,9 +57,13 @@ function fakeRoot() {
   const handlers = {};
   const map = {
     getAttribute: (k) => attrs[k] ?? null,
-    setAttribute: (k, v) => { attrs[k] = v; },
+    setAttribute: (k, v) => {
+      attrs[k] = v;
+    },
     querySelector: () => readout,
-    addEventListener: (type, fn) => { handlers[type] = fn; },
+    addEventListener: (type, fn) => {
+      handlers[type] = fn;
+    },
   };
   return { root: { querySelectorAll: () => [map] }, attrs, readout, handlers };
 }
