@@ -5,8 +5,7 @@ import { isHtml } from "../ui/html.js";
 import { readStyle, hasRawColor } from "../css-helpers.mjs";
 
 const pathD = (svg, cls) => String(svg).match(new RegExp(`class="sparkline__${cls}" d="([^"]*)"`))[1];
-const points = (d) =>
-  [...d.matchAll(/[ML]([\d.]+) ([\d.]+)/g)].map((m) => [Number(m[1]), Number(m[2])]);
+const points = (d) => [...d.matchAll(/[ML]([\d.]+) ([\d.]+)/g)].map((m) => [Number(m[1]), Number(m[2])]);
 
 const series = Array.from({ length: 24 }, (_, i) => i);
 
@@ -39,14 +38,23 @@ test("all zero is flat at the bottom", () => {
 
 test("single value and empty list do not throw", () => {
   const one = points(pathD(renderSparkline([5]), "line"));
-  assert.deepEqual(one, [[0, 2], [240, 2]]);
+  assert.deepEqual(one, [
+    [0, 2],
+    [240, 2],
+  ]);
   const none = points(pathD(renderSparkline([]), "line"));
-  assert.deepEqual(none, [[0, 46], [240, 46]]);
+  assert.deepEqual(none, [
+    [0, 46],
+    [240, 46],
+  ]);
 });
 
 test("negative, NaN and missing values count as 0", () => {
   const line = points(pathD(renderSparkline([-3, NaN, undefined, 4]), "line"));
-  assert.deepEqual(line.map(([, y]) => y), [46, 46, 46, 2]);
+  assert.deepEqual(
+    line.map(([, y]) => y),
+    [46, 46, 46, 2],
+  );
 });
 
 test("coordinates have at most 2 decimals", () => {
@@ -56,7 +64,11 @@ test("coordinates have at most 2 decimals", () => {
 
 test("svg markup", () => {
   const svg = String(renderSparkline(series));
-  assert.ok(svg.startsWith('<svg class="sparkline" viewBox="0 0 240 48" preserveAspectRatio="none" aria-hidden="true" focusable="false">'));
+  assert.ok(
+    svg.startsWith(
+      '<svg class="sparkline" viewBox="0 0 240 48" preserveAspectRatio="none" aria-hidden="true" focusable="false">',
+    ),
+  );
   assert.ok(svg.indexOf("sparkline__area") < svg.indexOf("sparkline__line"));
   for (const bad of ["<text", "<line", "<circle"]) assert.ok(!svg.includes(bad));
 });
