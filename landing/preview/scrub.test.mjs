@@ -3,14 +3,35 @@ import assert from "node:assert/strict";
 import { mountScrub } from "./scrub.js";
 
 function setup() {
-  const mk = () => { const s = new Set(); return { classList: { toggle: (c, on) => (on ? s.add(c) : s.delete(c)), has: (c) => s.has(c) } }; };
+  const mk = () => {
+    const s = new Set();
+    return { classList: { toggle: (c, on) => (on ? s.add(c) : s.delete(c)), has: (c) => s.has(c) } };
+  };
   const handlers = {};
   const chart = { ...mk(), addEventListener: (t, f) => (handlers[t] = f) };
   const bars = Array.from({ length: 30 }, mk);
   const sentence = { innerHTML: "" };
   const values = Array.from({ length: 30 }, (_, i) => i + 1);
-  const api = mountScrub({ chart, bars, sentence, rect: () => ({ left: 10, width: 300 }), values, from: 20790 - 29, total: 465 });
-  const key = (k) => { const e = { key: k, prevented: false, preventDefault() { this.prevented = true; } }; handlers.keydown(e); return e; };
+  const api = mountScrub({
+    chart,
+    bars,
+    sentence,
+    rect: () => ({ left: 10, width: 300 }),
+    values,
+    from: 20790 - 29,
+    total: 465,
+  });
+  const key = (k) => {
+    const e = {
+      key: k,
+      prevented: false,
+      preventDefault() {
+        this.prevented = true;
+      },
+    };
+    handlers.keydown(e);
+    return e;
+  };
   return { api, chart, bars, sentence, handlers, key };
 }
 

@@ -14,22 +14,53 @@ class El {
     this.textContent = "";
     this.className = "";
   }
-  setAttribute(k, v) { this.attrs[k] = String(v); }
-  getAttribute(k) { return this.attrs[k] ?? null; }
-  appendChild(c) { c.parent = this; this.children.push(c); return c; }
-  remove() { if (this.parent) this.parent.children = this.parent.children.filter((c) => c !== this); this.parent = null; }
-  contains(n) { for (let x = n; x; x = x.parent) if (x === this) return true; return false; }
+  setAttribute(k, v) {
+    this.attrs[k] = String(v);
+  }
+  getAttribute(k) {
+    return this.attrs[k] ?? null;
+  }
+  appendChild(c) {
+    c.parent = this;
+    this.children.push(c);
+    return c;
+  }
+  remove() {
+    if (this.parent) this.parent.children = this.parent.children.filter((c) => c !== this);
+    this.parent = null;
+  }
+  contains(n) {
+    for (let x = n; x; x = x.parent) if (x === this) return true;
+    return false;
+  }
   addEventListener(t, f) {
     this.listeners[t] ??= [];
     this.listeners[t].push(f);
   }
-  removeEventListener(t, f) { this.listeners[t] = (this.listeners[t] ?? []).filter((x) => x !== f); }
-  focus() { this.ownerDocument.activeElement = this; }
-  getBoundingClientRect() { return { left: 10, bottom: 20 }; }
+  removeEventListener(t, f) {
+    this.listeners[t] = (this.listeners[t] ?? []).filter((x) => x !== f);
+  }
+  focus() {
+    this.ownerDocument.activeElement = this;
+  }
+  getBoundingClientRect() {
+    return { left: 10, bottom: 20 };
+  }
   // bubbles to the parents; the setup helper adds the document
   fire(type, extra = {}) {
-    const e = { type, target: this, key: extra.key, defaultPrevented: false, stopped: false,
-      preventDefault() { this.defaultPrevented = true; }, stopPropagation() { this.stopped = true; } };
+    const e = {
+      type,
+      target: this,
+      key: extra.key,
+      defaultPrevented: false,
+      stopped: false,
+      preventDefault() {
+        this.defaultPrevented = true;
+      },
+      stopPropagation() {
+        this.stopped = true;
+      },
+    };
     for (let n = this; n && !e.stopped; n = n.parent) {
       for (const f of [...(n.listeners[type] ?? [])]) f(e);
     }
@@ -76,8 +107,14 @@ test("opens a menu with roles and aria-expanded", () => {
   assert.ok(menu);
   assert.equal(isMenuOpen(), true);
   assert.equal(button.attrs["aria-expanded"], "true");
-  assert.deepEqual(menu.children.map((c) => c.attrs.role), ["menuitemradio", "menuitemradio", "menuitemradio"]);
-  assert.deepEqual(menu.children.map((c) => c.attrs["aria-checked"]), ["false", "true", "false"]);
+  assert.deepEqual(
+    menu.children.map((c) => c.attrs.role),
+    ["menuitemradio", "menuitemradio", "menuitemradio"],
+  );
+  assert.deepEqual(
+    menu.children.map((c) => c.attrs["aria-checked"]),
+    ["false", "true", "false"],
+  );
   assert.equal(menu.style.top, "128px");
 });
 
@@ -85,7 +122,14 @@ test("item markup: label, note, key", () => {
   const { doc, button } = setup();
   openMenu(button, items, () => {});
   const beta = menuOf(doc).children[1];
-  assert.deepEqual(beta.children.map((c) => [c.tagName, c.textContent]), [["SPAN", "Beta"], ["SPAN", "12"], ["KBD", "2"]]);
+  assert.deepEqual(
+    beta.children.map((c) => [c.tagName, c.textContent]),
+    [
+      ["SPAN", "Beta"],
+      ["SPAN", "12"],
+      ["KBD", "2"],
+    ],
+  );
   assert.equal(menuOf(doc).children[0].children.length, 1);
 });
 
@@ -94,7 +138,11 @@ test("focus goes to the checked item, else the first", () => {
   openMenu(button, items, () => {});
   assert.equal(doc.activeElement, menuOf(doc).children[1]);
   closeMenu();
-  openMenu(button, items.map((i) => ({ ...i, checked: false })), () => {});
+  openMenu(
+    button,
+    items.map((i) => ({ ...i, checked: false })),
+    () => {},
+  );
   assert.equal(doc.activeElement, menuOf(doc).children[0]);
 });
 
@@ -190,7 +238,10 @@ test("separators only where the group changes; arrows skip them; pick returns th
   ];
   openMenu(button, grouped, (v) => picked.push(v));
   const kids = menuOf(doc).children;
-  assert.deepEqual(kids.map((c) => c.className === "pick-sep" ? "-" : c.children[0].textContent), ["A", "B", "-", "C", "D", "E"]);
+  assert.deepEqual(
+    kids.map((c) => (c.className === "pick-sep" ? "-" : c.children[0].textContent)),
+    ["A", "B", "-", "C", "D", "E"],
+  );
   assert.equal(kids[2].attrs.role, "separator");
   assert.equal(kids[2].tagName, "DIV");
   const btns = kids.filter((c) => c.className !== "pick-sep");

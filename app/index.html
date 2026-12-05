@@ -19,12 +19,14 @@
           <button type="button" id="live" class="dash-live" hidden></button>
           <p class="say-change" id="change" hidden></p>
           <div id="metrics" hidden></div>
+          <p id="spike" class="dash-spike" aria-live="polite"></p>
         </div>
         <div id="plot" class="dash-plot" hidden></div>
       </div>
     </div>
     <div class="dash-wrap">
       <div id="axis" class="dash-axis" hidden></div>
+      <div id="zone" class="dash-zone" hidden><label class="dash-zone-switch" id="zone-switch-label" hidden><input type="checkbox" class="switch" id="zone-switch" /> Hours in UTC</label><p class="dash-zone-note" id="zone-note"></p></div>
       <p id="chart-caption" class="dash-caption" hidden>Page views per minute in the last 30 minutes, whatever metric is chosen above.</p>
     </div>
     <main class="dash-wrap dash-main">

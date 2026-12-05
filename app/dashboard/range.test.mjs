@@ -23,11 +23,26 @@ const day = (iso) => Date.parse(iso) / 86400000;
 const CANISTER = "rrkah-fqaaa-aaaaa-aaaaq-cai";
 
 test("constants", () => {
-  assert.deepEqual(RANGES.map((r) => r.id), ["realtime", "today", "yesterday", "7d", "30d", "mtd", "12m"]);
-  assert.deepEqual(RANGES.map((r) => r.key), ["R", "D", "E", "W", "T", "M", "L"]);
-  assert.deepEqual(RANGES.map((r) => r.group), [1, 1, 1, 2, 2, 3, 3]);
-  assert.deepEqual(RANGES.map((r) => r.label), ["Realtime", "Today", "Yesterday", "Last 7 days", "Last 30 days", "Month to date", "Last 12 months"]);
-  assert.deepEqual(RANGES.map((r) => r.phrase), ["so far today", "today", "yesterday", "last 7 days", "last 30 days", "this month", "last 12 months"]);
+  assert.deepEqual(
+    RANGES.map((r) => r.id),
+    ["realtime", "today", "yesterday", "7d", "30d", "mtd", "12m"],
+  );
+  assert.deepEqual(
+    RANGES.map((r) => r.key),
+    ["R", "D", "E", "W", "T", "M", "L"],
+  );
+  assert.deepEqual(
+    RANGES.map((r) => r.group),
+    [1, 1, 1, 2, 2, 3, 3],
+  );
+  assert.deepEqual(
+    RANGES.map((r) => r.label),
+    ["Realtime", "Today", "Yesterday", "Last 7 days", "Last 30 days", "Month to date", "Last 12 months"],
+  );
+  assert.deepEqual(
+    RANGES.map((r) => r.phrase),
+    ["so far today", "today", "yesterday", "last 7 days", "last 30 days", "this month", "last 12 months"],
+  );
   assert.equal(DEFAULT_RANGE, "30d");
 });
 
@@ -47,22 +62,37 @@ test("rangeDays of the new ranges", () => {
 });
 
 test("seriesKind", () => {
-  assert.deepEqual(
-    ["realtime", "today", "yesterday", "7d", "30d", "mtd", "12m"].map(seriesKind),
-    ["minute", "hour", "hour", "day", "day", "day", "month"],
-  );
+  assert.deepEqual(["realtime", "today", "yesterday", "7d", "30d", "mtd", "12m"].map(seriesKind), [
+    "minute",
+    "hour",
+    "hour",
+    "day",
+    "day",
+    "day",
+    "month",
+  ]);
 });
 
 test("buckets treats mtd as daily", () => {
   const from = day("2026-03-01");
   const out = buckets([{ day: from + 1, views: 4 }], "mtd", from, from + 2);
-  assert.deepEqual(out.map((b) => b.views), [0, 4, 0]);
+  assert.deepEqual(
+    out.map((b) => b.views),
+    [0, 4, 0],
+  );
 });
 
 test("hourBuckets for Today", () => {
   const d = day("2026-03-04");
   const now = Date.UTC(2026, 2, 4, 10, 30);
-  const out = hourBuckets([{ hour: d * 24 + 3, views: 5, sessions: 2, visitors: 2, bounces: 1 }, { hour: d * 24 + 15, views: 9, sessions: 9, visitors: 9, bounces: 9 }], d, now);
+  const out = hourBuckets(
+    [
+      { hour: d * 24 + 3, views: 5, sessions: 2, visitors: 2, bounces: 1 },
+      { hour: d * 24 + 15, views: 9, sessions: 9, visitors: 9, bounces: 9 },
+    ],
+    d,
+    now,
+  );
   assert.equal(out.length, 24);
   assert.equal(out[0].label, "00:00");
   assert.equal(out[23].label, "23:00");
@@ -74,12 +104,18 @@ test("hourBuckets for Today", () => {
   assert.equal(out[15].views, 0);
   assert.equal(out[10].hour, d * 24 + 10);
   assert.equal(out[0].start, d);
-  assert.equal(hourBuckets([], d - 1, now).every((b) => !b.future), true);
+  assert.equal(
+    hourBuckets([], d - 1, now).every((b) => !b.future),
+    true,
+  );
 });
 
 test("minuteBuckets", () => {
   const m = Date.UTC(2026, 2, 4, 14, 5) / 60000;
-  const out = minuteBuckets([{ minute: m - 1, views: 1, visitors: 1 }, { minute: m, views: 3, visitors: 2 }]);
+  const out = minuteBuckets([
+    { minute: m - 1, views: 1, visitors: 1 },
+    { minute: m, views: 3, visitors: 2 },
+  ]);
   assert.deepEqual(out, [
     { label: "14:04", minute: m - 1, views: 1, visitors: 1, sessions: 0, bounces: 0, future: false },
     { label: "14:05", minute: m, views: 3, visitors: 2, sessions: 0, bounces: 0, future: false },
@@ -122,7 +158,10 @@ test("buckets zero-fill gaps and keep order", () => {
   assert.deepEqual(b[6], { label: "Mar 10", start: today, views: 5, sessions: 3, visitors: 2, bounces: 2 });
   assert.equal(b[2].views, 1);
   assert.equal(b[1].views, 0);
-  assert.deepEqual(b.map((x) => x.bounces), [0, 0, 1, 0, 0, 0, 2]);
+  assert.deepEqual(
+    b.map((x) => x.bounces),
+    [0, 0, 1, 0, 0, 0, 2],
+  );
   assert.equal(buckets([], "30d", 0, 29).length, 30);
 });
 
@@ -180,7 +219,15 @@ test("parseParams", () => {
     tz: "local",
   });
   assert.equal(parseParams("?canister=NOT_VALID").canister, null);
-  assert.deepEqual(parseParams(""), { canister: null, site: null, range: "30d", metric: "visitors", from: null, to: null, tz: "local" });
+  assert.deepEqual(parseParams(""), {
+    canister: null,
+    site: null,
+    range: "30d",
+    metric: "visitors",
+    from: null,
+    to: null,
+    tz: "local",
+  });
   assert.equal(parseParams("?site=Bad_Site!").site, null);
   assert.equal(parseParams(`?site=${"a".repeat(65)}`).site, null);
   assert.equal(parseParams("?range=1y").range, DEFAULT_RANGE);
@@ -198,7 +245,6 @@ test("params contract fixture", () => {
     assert.deepEqual(parseParams(e.search), e.params, e.search);
   }
 });
-
 
 test("custom range constants", () => {
   assert.deepEqual(CUSTOM_RANGE, { id: "custom", label: "Custom range…", key: "U", group: 4 });

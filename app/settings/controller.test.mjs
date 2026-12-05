@@ -1,19 +1,23 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createController } from "./controller.js";
+import { createController } from "./controller.ts";
 import { trapText } from "../dashboard/fixtures/errors.mjs";
 
 const SITES = [{ id: "a", origins: ["https://a.com"], isPublic: false }];
 
-function setup({ canisterId = "c1", signedIn = true, listSites, } = {}) {
+function setup({ canisterId = "c1", signedIn = true, listSites } = {}) {
   const calls = { list: 0, mounts: [], clientArgs: [] };
   let authed = signedIn;
   const auth = {
     isAuthenticated: () => authed,
     principal: () => "p-1",
     identity: () => "id",
-    async login() { authed = true; },
-    async logout() { authed = false; },
+    async login() {
+      authed = true;
+    },
+    async logout() {
+      authed = false;
+    },
   };
   const createClient = (args) => {
     calls.clientArgs.push(args);
@@ -24,7 +28,13 @@ function setup({ canisterId = "c1", signedIn = true, listSites, } = {}) {
       },
     };
   };
-  const roots = [0, 1, 2, 3].map(() => ({ hidden: true, cleared: 0, replaceChildren() { this.cleared++; } }));
+  const roots = [0, 1, 2, 3].map(() => ({
+    hidden: true,
+    cleared: 0,
+    replaceChildren() {
+      this.cleared++;
+    },
+  }));
   const sections = roots.map((root, i) => ({
     root,
     mount(r, ctx) {
@@ -45,7 +55,10 @@ function setup({ canisterId = "c1", signedIn = true, listSites, } = {}) {
 test("no canister id", async () => {
   const t = setup({ canisterId: null });
   await t.controller.start();
-  assert.match(t.state().gate, /does not know its analytics canister.*ANALYTICS_CANISTER_ID.*icp deploy.*\?canister=<canister-id>/);
+  assert.match(
+    t.state().gate,
+    /does not know its analytics canister.*ANALYTICS_CANISTER_ID.*icp deploy.*\?canister=<canister-id>/,
+  );
   assert.equal(t.calls.mounts.length, 0);
 });
 
@@ -58,7 +71,11 @@ test("not signed in", async () => {
 });
 
 test("not an owner exposes the owner command data", async () => {
-  const t = setup({ listSites: () => { throw new Error(trapText("notAnOwner")); } });
+  const t = setup({
+    listSites: () => {
+      throw new Error(trapText("notAnOwner"));
+    },
+  });
   await t.controller.start();
   assert.deepEqual(t.state().notOwner, { principal: "p-1", canisterId: "c1" });
   assert.equal(t.state().gate, "");
@@ -68,20 +85,33 @@ test("not an owner exposes the owner command data", async () => {
 });
 
 test("notOwner is cleared after a successful restart and after sign-out", async () => {
-  const t = setup({ listSites: (n) => { if (n === 1) throw new Error(trapText("notAnOwner")); return SITES; } });
+  const t = setup({
+    listSites: (n) => {
+      if (n === 1) throw new Error(trapText("notAnOwner"));
+      return SITES;
+    },
+  });
   await t.controller.start();
   assert.ok(t.state().notOwner);
   await t.controller.retry();
   assert.equal(t.state().notOwner, null);
   assert.equal(t.calls.mounts.length, 4);
-  const u = setup({ listSites: () => { throw new Error(trapText("notAnOwner")); } });
+  const u = setup({
+    listSites: () => {
+      throw new Error(trapText("notAnOwner"));
+    },
+  });
   await u.controller.start();
   await u.controller.signOut();
   assert.equal(u.state().notOwner, null);
 });
 
 test("other errors show their text with retry", async () => {
-  const t = setup({ listSites: () => { throw new Error("boom"); } });
+  const t = setup({
+    listSites: () => {
+      throw new Error("boom");
+    },
+  });
   await t.controller.start();
   assert.equal(t.state().gate, "boom");
   assert.equal(t.state().retry, true);
@@ -90,7 +120,10 @@ test("other errors show their text with retry", async () => {
 test("owner: sections mounted in order, shown, with ctx", async () => {
   const t = setup();
   await t.controller.start();
-  assert.deepEqual(t.calls.mounts.map((m) => m.i), [0, 1, 2, 3]);
+  assert.deepEqual(
+    t.calls.mounts.map((m) => m.i),
+    [0, 1, 2, 3],
+  );
   assert.ok(t.roots.every((r) => r.hidden === false));
   const ctx = t.calls.mounts[0].ctx;
   assert.equal(ctx.principal, "p-1");
@@ -115,11 +148,19 @@ test("refreshSites lists again and runs listeners; unsubscribed is skipped", asy
   assert.equal(t.calls.list, 2);
   un();
   await ctx.refreshSites();
-  assert.deepEqual(seen.map((s) => s[0]), ["x", "y", "y"]);
+  assert.deepEqual(
+    seen.map((s) => s[0]),
+    ["x", "y", "y"],
+  );
 });
 
 test("refreshSites rejects with the client's error", async () => {
-  const t = setup({ listSites: (n) => { if (n > 1) throw new Error("nope"); return SITES; } });
+  const t = setup({
+    listSites: (n) => {
+      if (n > 1) throw new Error("nope");
+      return SITES;
+    },
+  });
   await t.controller.start();
   await assert.rejects(t.calls.mounts[0].ctx.refreshSites(), /nope/);
 });
@@ -185,12 +226,20 @@ test("signIn state flag", async () => {
   await t.controller.start();
   assert.equal(t.state().signIn, false);
 
-  t = setup({ listSites: () => { throw new Error("boom"); } });
+  t = setup({
+    listSites: () => {
+      throw new Error("boom");
+    },
+  });
   await t.controller.start();
   assert.equal(t.state().retry, true);
   assert.equal(t.state().signIn, false);
 
-  t = setup({ listSites: () => { throw new Error(trapText("notAnOwner")); } });
+  t = setup({
+    listSites: () => {
+      throw new Error(trapText("notAnOwner"));
+    },
+  });
   await t.controller.start();
   assert.equal(t.state().signIn, false);
 

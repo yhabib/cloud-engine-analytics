@@ -1,5 +1,14 @@
+// @ts-check
 const SITE_ID = /^[a-z0-9-]{1,64}$/;
 
+/**
+ * @typedef {{ name: "home" } | { name: "sites" } | { name: "site", site: string } | { name: "unknown" }} Route
+ */
+
+/**
+ * @param {string} pathname
+ * @returns {Route}
+ */
 export function parseRoute(pathname) {
   if (pathname === "/" || pathname === "/index.html") return { name: "home" };
   if (pathname === "/sites" || pathname === "/sites/") return { name: "sites" };
@@ -8,6 +17,10 @@ export function parseRoute(pathname) {
   return { name: "unknown" };
 }
 
+/**
+ * @param {string | null | undefined} site
+ * @param {{ canister?: string, range?: string, from?: string, to?: string, metric?: string, tz?: string }} [options]
+ */
 export function sitePath(site, { canister, range, from, to, metric, tz } = {}) {
   const base = site == null ? "/sites" : `/sites/${site}`;
   const q = new URLSearchParams();

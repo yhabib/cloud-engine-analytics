@@ -1,8 +1,19 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readStyle, tokenNames, usedVars, hasRawColor } from "../css-helpers.mjs";
+import { cssRules, readStyle, tokenNames, usedVars, hasRawColor } from "../css-helpers.mjs";
 import { hourBuckets, minuteBuckets } from "./range.js";
-import { niceMax, seriesValues, barHeights, gridLines, axisLabels, indexFromX, stepIndex, chartLabel, mountChart, barText } from "./plot.js";
+import {
+  niceMax,
+  seriesValues,
+  barHeights,
+  gridLines,
+  axisLabels,
+  indexFromX,
+  stepIndex,
+  chartLabel,
+  mountChart,
+  barText,
+} from "./plot.js";
 
 const D = 86400000;
 const day = (n) => Math.floor(Date.UTC(2026, 11, 3) / D) - n;
@@ -22,7 +33,11 @@ test("niceMax steps, whole halves and ratios", () => {
 });
 
 test("grid labels follow the new scale", () => {
-  for (const [max, top, half] of [[21, "24", "12"], [9, "10", "5"], [76, "80", "40"]]) {
+  for (const [max, top, half] of [
+    [21, "24", "12"],
+    [9, "10", "5"],
+    [76, "80", "40"],
+  ]) {
     const { plot, chart } = setup();
     chart.update(mk([max, 1]), { metric: "visitors", rangeId: "7d" });
     assert.equal(plot.children[0].children[0].textContent, top);
@@ -33,20 +48,30 @@ test("grid labels follow the new scale", () => {
 test("a day with 0 has no bar", () => {
   const { chart, bars } = setup();
   chart.update(mk([0, 5, 0]), { metric: "visitors", rangeId: "7d" });
-  assert.deepEqual(bars().map((b) => b.classList.has("plot-bar--zero")), [true, false, true]);
+  assert.deepEqual(
+    bars().map((b) => b.classList.has("plot-bar--zero")),
+    [true, false, true],
+  );
   assert.equal(bars()[0].style.height, "0%");
   assert.equal(bars()[2].style.height, "0%");
   chart.update(mk([3, 5, 0]), { metric: "visitors", rangeId: "7d" });
   assert.equal(bars()[0].classList.has("plot-bar--zero"), false);
   assert.equal(bars()[2].classList.has("plot-bar--zero"), true);
-  assert.match(readStyle("plot"), /\.dash \.plot-bar--zero\s*\{[^}]*min-height:\s*0;/);
+  const zero = cssRules(readStyle("plot")).find((r) => r.selectors.includes(".dash .plot-bar--zero"));
+  assert.equal(zero?.decls["min-height"], "0");
 });
 
 test("barHeights and gridLines", () => {
   assert.deepEqual(barHeights([0, 50, 100], 200), [0, 25, 50]);
   assert.deepEqual(barHeights([5], 0), [0]);
-  assert.deepEqual(gridLines(2000, "visitors").map((g) => g.label), ["2,000", "1,000"]);
-  assert.deepEqual(gridLines(1, "views-per-session").map((g) => g.label), ["1.0", "0.5"]);
+  assert.deepEqual(
+    gridLines(2000, "visitors").map((g) => g.label),
+    ["2,000", "1,000"],
+  );
+  assert.deepEqual(
+    gridLines(1, "views-per-session").map((g) => g.label),
+    ["1.0", "0.5"],
+  );
 });
 
 test("axisLabels for 7d, 30d and 12m", () => {
@@ -60,7 +85,10 @@ test("axisLabels for 7d, 30d and 12m", () => {
   assert.equal(m[28].text, "");
   assert.equal(m[29].text, "Today");
   assert.equal(m[29].end, true);
-  const y = axisLabels(mk([1, 2], (i) => Math.floor(Date.UTC(2026, 10 + i, 1) / D)), "12m").map((l) => l.text);
+  const y = axisLabels(
+    mk([1, 2], (i) => Math.floor(Date.UTC(2026, 10 + i, 1) / D)),
+    "12m",
+  ).map((l) => l.text);
   assert.deepEqual(y, ["Nov", "This month"]);
 });
 
@@ -109,7 +137,13 @@ function fakeEl() {
     },
     replaceChildren: (...c) => (el.children = c),
     addEventListener: (t, f) => (listeners[t] = f),
-    fire: (t, e = {}) => listeners[t]({ preventDefault() { e.prevented = true; }, ...e }),
+    fire: (t, e = {}) =>
+      listeners[t]({
+        preventDefault() {
+          e.prevented = true;
+        },
+        ...e,
+      }),
     getBoundingClientRect: () => ({ left: 100, width: 400 }),
   };
   return el;
@@ -209,28 +243,43 @@ test("plot.css uses declared tokens only and respects reduced motion", () => {
   const names = tokenNames();
   for (const v of usedVars(css)) assert.ok(names.has(v), `undeclared token ${v}`);
   assert.equal(hasRawColor(css), false);
-  assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
-  for (const sel of css.match(/^[^\s@}/][^{]*(?=\{)/gm) ?? []) {
-    for (const s of sel.split(",")) assert.match(s.trim(), /^\.dash /);
-  }
+  const rules = cssRules(css);
+  assert.ok(rules.some((r) => r.media === "(prefers-reduced-motion: reduce)"));
+  for (const { selectors } of rules) for (const s of selectors) assert.match(s, /^\.dash /);
 });
 
-const bk = (sessions, bounces, i = 0) => ({ label: "", start: day(10 - i), views: sessions, sessions, visitors: sessions, bounces });
+const bk = (sessions, bounces, i = 0) => ({
+  label: "",
+  start: day(10 - i),
+  views: sessions,
+  sessions,
+  visitors: sessions,
+  bounces,
+});
 
 test("barHeights gives null for null values", () => {
   assert.deepEqual(barHeights([null, 0.5, 0], 1), [null, 50, 0]);
 });
 
 test("gridLines for bounce-rate reads as percents", () => {
-  assert.deepEqual(gridLines(0.5, "bounce-rate").map((g) => g.label), ["50%", "25%"]);
-  assert.deepEqual(gridLines(1, "bounce-rate").map((g) => g.label), ["100%", "50%"]);
+  assert.deepEqual(
+    gridLines(0.5, "bounce-rate").map((g) => g.label),
+    ["50%", "25%"],
+  );
+  assert.deepEqual(
+    gridLines(1, "bounce-rate").map((g) => g.label),
+    ["100%", "50%"],
+  );
 });
 
 test("bounce rate chart: no bar for a day without sessions, class cleared on update", () => {
   const { plot, chart, bars } = setup();
   chart.update([bk(10, 5, 0), bk(0, 0, 1), bk(4, 1, 2)], { metric: "bounce-rate", rangeId: "7d" });
   assert.equal(plot.attrs["aria-label"], "Bounce rate for each day. Use the arrow keys to read a day.");
-  assert.deepEqual(bars().map((b) => b.classList.has("plot-bar--none")), [false, true, false]);
+  assert.deepEqual(
+    bars().map((b) => b.classList.has("plot-bar--none")),
+    [false, true, false],
+  );
   assert.ok(!bars()[1].style.height);
   assert.equal(bars()[0].style.height, "100%");
   chart.update([bk(10, 5, 0), bk(2, 1, 1), bk(4, 1, 2)], { metric: "bounce-rate", rangeId: "7d" });
@@ -256,7 +305,11 @@ test("scrub works over a bar without value", () => {
 
 test("Today at 10:30 UTC has 11 bars and 13 without", () => {
   const d = Math.floor(Date.UTC(2026, 11, 3) / D);
-  const hb = hourBuckets([{ hour: d * 24 + 2, views: 4, sessions: 1, visitors: 1, bounces: 0 }], d, Date.UTC(2026, 11, 3, 10, 30));
+  const hb = hourBuckets(
+    [{ hour: d * 24 + 2, views: 4, sessions: 1, visitors: 1, bounces: 0 }],
+    d,
+    Date.UTC(2026, 11, 3, 10, 30),
+  );
   const h = barHeights(seriesValues(hb, "views"), 10);
   assert.equal(h.filter((x) => x != null).length, 11);
   assert.equal(h.filter((x) => x == null).length, 13);
@@ -271,17 +324,31 @@ test("axis and chart labels for hour and minute ranges", () => {
     const texts = labels.map((l) => l.text);
     assert.deepEqual(texts.filter(Boolean), ["00:00 UTC", "06:00", "12:00", "18:00"]);
     assert.equal(texts[6], "06:00");
-    assert.equal(labels.every((l) => !l.end), true);
+    assert.equal(
+      labels.every((l) => !l.end),
+      true,
+    );
   }
   const mb = minuteBuckets(Array.from({ length: 30 }, (_, i) => ({ minute: 1000 + i, views: 0, visitors: 0 })));
   const r = axisLabels(mb, "realtime");
-  assert.deepEqual(r.map((l, i) => [i, l.text, l.end]).filter((x) => x[1]), [[0, "-30 min", false], [10, "-20 min", false], [20, "-10 min", false], [29, "Now", true]]);
+  assert.deepEqual(
+    r.map((l, i) => [i, l.text, l.end]).filter((x) => x[1]),
+    [
+      [0, "-30 min", false],
+      [10, "-20 min", false],
+      [20, "-10 min", false],
+      [29, "Now", true],
+    ],
+  );
   const days = mk([1, 2, 3, 4]);
   const m = axisLabels(days, "mtd");
   assert.equal(m[3].text, "Today");
   assert.equal(m[3].end, true);
   assert.equal(chartLabel("Visitors", "today"), "Visitors for each hour (UTC). Use the arrow keys to read an hour.");
-  assert.equal(chartLabel("Visitors", "yesterday"), "Visitors for each hour (UTC). Use the arrow keys to read an hour.");
+  assert.equal(
+    chartLabel("Visitors", "yesterday"),
+    "Visitors for each hour (UTC). Use the arrow keys to read an hour.",
+  );
   assert.match(chartLabel("Visitors", "realtime"), /each minute\./);
   assert.match(chartLabel("Visitors", "mtd"), /each day\./);
   for (const [rangeId, series] of [
@@ -290,7 +357,10 @@ test("axis and chart labels for hour and minute ranges", () => {
     ["12m", mk([1, 2], (i) => Math.floor(Date.UTC(2026, 10 + i, 1) / D))],
     ["realtime", mb],
   ]) {
-    assert.equal(axisLabels(series, rangeId).some((l) => l.text.includes("UTC")), false);
+    assert.equal(
+      axisLabels(series, rangeId).some((l) => l.text.includes("UTC")),
+      false,
+    );
     assert.equal(chartLabel("Visitors", rangeId).includes("UTC"), false);
   }
 });
@@ -349,11 +419,36 @@ test("mouse pointerleave still clears and mouse down scrubs", () => {
   assert.equal(chart.index(), null);
 });
 
+test("pointerdown picks a bar, a tap outside clears it, touch leave keeps it", () => {
+  const { plot, chart, calls } = setup();
+  chart.update(mk([1, 2, 3, 4]), { metric: "visitors", rangeId: "7d" });
+  plot.fire("pointerdown", { clientX: 320 });
+  assert.equal(chart.index(), 2);
+  plot.fire("pointerleave", { pointerType: "touch" });
+  assert.equal(chart.index(), 2);
+  plot.fire("pointerdown", { clientX: 700 });
+  assert.equal(chart.index(), null);
+  assert.deepEqual(calls, [2, null]);
+});
+
 test("barText for a day, an hour, a minute, a month, a future bucket and null", () => {
-  assert.equal(barText({ start: Math.floor(Date.UTC(2026, 11, 1) / D), visitors: 42 }, "visitors", "30d"), "Tuesday, Dec 1: 42 visitors.");
-  assert.equal(barText({ start: Math.floor(Date.UTC(2026, 11, 1) / D), visitors: 1 }, "visitors", "7d"), "Tuesday, Dec 1: 1 visitor.");
+  assert.equal(
+    barText({ start: Math.floor(Date.UTC(2026, 11, 1) / D), visitors: 42 }, "visitors", "30d"),
+    "Tuesday, Dec 1: 42 visitors.",
+  );
+  assert.equal(
+    barText({ start: Math.floor(Date.UTC(2026, 11, 1) / D), visitors: 1 }, "visitors", "7d"),
+    "Tuesday, Dec 1: 1 visitor.",
+  );
   const d = Math.floor(Date.UTC(2026, 11, 3) / D);
-  const hb = hourBuckets([{ hour: d * 24 + 9, views: 4, sessions: 1, visitors: 1, bounces: 0 }, { hour: d * 24 + 23, views: 2, sessions: 1, visitors: 1, bounces: 0 }], d, Date.UTC(2026, 11, 3, 23, 30));
+  const hb = hourBuckets(
+    [
+      { hour: d * 24 + 9, views: 4, sessions: 1, visitors: 1, bounces: 0 },
+      { hour: d * 24 + 23, views: 2, sessions: 1, visitors: 1, bounces: 0 },
+    ],
+    d,
+    Date.UTC(2026, 11, 3, 23, 30),
+  );
   assert.equal(barText(hb[9], "views", "today"), "09:00 to 10:00 UTC: 4 page views.");
   assert.equal(barText(hb[23], "views", "today"), "23:00 to 00:00 UTC: 2 page views.");
   const mb = minuteBuckets([{ minute: 9 * 60 + 5, views: 3, visitors: 2 }]);
@@ -401,4 +496,63 @@ test("mountChart without a parent keeps the live element unattached", () => {
   chart.update(mk([1, 2]), { metric: "visitors", rangeId: "7d" });
   chart.step(1);
   assert.equal(chart.index(), 0);
+});
+
+test("hour axis labels follow the zone", () => {
+  const d = Math.floor(Date.UTC(2026, 11, 3) / D);
+  const hb = hourBuckets([], d, Date.UTC(2026, 11, 3, 10));
+  const texts = (o) =>
+    axisLabels(hb, "custom", { kind: "hour", ...o })
+      .map((l) => l.text)
+      .filter(Boolean);
+  assert.deepEqual(texts({ zone: "utc" }), ["00:00", "06:00", "12:00", "18:00"]);
+  assert.deepEqual(texts({ zone: "local", timeZone: "America/New_York" }), ["19:00", "01:00", "07:00", "13:00"]);
+  assert.equal(
+    axisLabels(hb, "custom", { kind: "hour", zone: "utc" }).every((l) => !l.end),
+    true,
+  );
+});
+
+test("custom range axis labels", () => {
+  const five = axisLabels(mk([1, 2, 3, 4, 5]), "custom", { kind: "day" });
+  assert.equal(
+    five.every((l) => l.text && !l.end),
+    true,
+  );
+  assert.equal(
+    five.some((l) => l.text === "Today"),
+    false,
+  );
+  const thirty = axisLabels(mk(Array(30).fill(1)), "custom", { kind: "day" });
+  assert.deepEqual(
+    thirty
+      .map((l, i) => [i, !!l.text])
+      .filter((x) => x[1])
+      .map((x) => x[0]),
+    [0, 7, 14, 21, 28],
+  );
+  assert.equal(
+    thirty.some((l) => l.text === "Today"),
+    false,
+  );
+  const months = axisLabels(
+    mk([1, 2], (i) => Math.floor(Date.UTC(2026, 1 + i, 1) / D)),
+    "custom",
+    { kind: "month" },
+  );
+  assert.deepEqual(
+    months.map((l) => l.text),
+    ["Feb", "Mar"],
+  );
+  assert.equal(
+    months.some((l) => l.end),
+    false,
+  );
+});
+
+test("chartLabel uses kind when given", () => {
+  assert.match(chartLabel("Visitors", "custom", "month"), /each month\./);
+  assert.match(chartLabel("Visitors", "custom", "hour"), /each hour \(UTC\)/);
+  assert.match(chartLabel("Visitors", "custom"), /each day\./);
+  assert.match(chartLabel("Visitors", "30d", "month"), /each month\./);
 });

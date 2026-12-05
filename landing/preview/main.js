@@ -1,4 +1,4 @@
-import { createClient } from "../../app/dashboard/api.js";
+import { createClient } from "../../app/lib/api.js";
 import { todayDay } from "../../app/dashboard/range.js";
 import { loadPreview } from "./load.js";
 import { dailyVisitors } from "./render.js";

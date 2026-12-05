@@ -1,8 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { cssRules, hasRawColor } from "../css-helpers.mjs";
 import { parseRoute } from "./routes.js";
-import { addSiteHref, renderSitesHeader as renderSitesHeaderHtml, renderSiteGrid as renderSiteGridHtml, renderSitesLoading as renderSitesLoadingHtml } from "./site-cards.js";
+import {
+  addSiteHref,
+  renderSitesHeader as renderSitesHeaderHtml,
+  renderSiteGrid as renderSiteGridHtml,
+  renderSitesLoading as renderSitesLoadingHtml,
+} from "./site-cards.js";
 const renderSitesHeader = (...args) => String(renderSitesHeaderHtml(...args));
 const renderSiteGrid = (...args) => String(renderSiteGridHtml(...args));
 const renderSitesLoading = (...args) => String(renderSitesLoadingHtml(...args));
@@ -16,17 +22,31 @@ const ALL = {
   views: { value: 7, previous: 7, change: 0 },
   viewsPerSession: metric(1.8),
 };
-const site = (id, visitors = 5, change = 0) => ({ site: id, series: new Array(24).fill(0), visitors, previousVisitors: 0, change });
+const site = (id, visitors = 5, change = 0) => ({
+  site: id,
+  series: new Array(24).fill(0),
+  visitors,
+  previousVisitors: 0,
+  change,
+});
 
 test("card hrefs parse as site routes and carry given parameters only", () => {
   const html = renderSiteGrid({ sites: [site("a"), site("my-site")], all: null, query: "" });
   const hrefs = [...html.matchAll(/class="site-card" data-site-card="([^"]+)" href="([^"]+)"/g)];
   assert.equal(hrefs.length, 2);
   for (const [, id, href] of hrefs) {
-    assert.deepEqual(parseRoute(new URL(href.replaceAll("&amp;", "&"), "http://x").pathname), { name: "site", site: id });
+    assert.deepEqual(parseRoute(new URL(href.replaceAll("&amp;", "&"), "http://x").pathname), {
+      name: "site",
+      site: id,
+    });
     assert.equal(href, `/sites/${id}`);
   }
-  const full = renderSiteGrid({ sites: [site("a")], all: null, query: "", link: { canister: "aaaaa-aa", range: "7d", metric: "views" } });
+  const full = renderSiteGrid({
+    sites: [site("a")],
+    all: null,
+    query: "",
+    link: { canister: "aaaaa-aa", range: "7d", metric: "views" },
+  });
   assert.ok(full.includes('href="/sites/a?canister=aaaaa-aa&amp;range=7d&amp;metric=views"'));
 });
 
@@ -39,7 +59,9 @@ test("search field has a visible label and no aria-label", () => {
 
 test("a single site hides label, search and sort but keeps the action", () => {
   const owner = renderSitesHeader({ owner: true, canister: "aaaaa-aa", single: true });
-  assert.ok(!owner.includes("data-site-search") && !owner.includes("data-site-sort") && !owner.includes("sites-head__label"));
+  assert.ok(
+    !owner.includes("data-site-search") && !owner.includes("data-site-sort") && !owner.includes("sites-head__label"),
+  );
   assert.ok(owner.includes("data-add-site"));
   assert.ok(renderSitesHeader({ single: true }).includes('data-action="sign-in"'));
 });
@@ -63,10 +85,19 @@ test("owners get Add site, others Sign in", () => {
 test("All sites card is first when given, absent for null", () => {
   const html = renderSiteGrid({ sites: [site("a")], all: ALL, query: "" });
   assert.ok(html.indexOf("data-all-sites") < html.indexOf("data-site-card"));
-  for (const t of ["All sites", "Visitors", "Sessions", "Page views", "Views per session", "1.2k", "2.5k", ">7<", "1.8"])
+  for (const t of [
+    "All sites",
+    "Visitors",
+    "Sessions",
+    "Page views",
+    "Views per session",
+    "1.2k",
+    "2.5k",
+    ">7<",
+    "1.8",
+  ])
     assert.ok(html.includes(t), t);
-  for (const old of ["Unique", "visits", "Total ", "per visit"])
-    assert.ok(!html.includes(old), `unexpected ${old}`);
+  for (const old of ["Unique", "visits", "Total ", "per visit"]) assert.ok(!html.includes(old), `unexpected ${old}`);
   assert.ok(!renderSiteGrid({ sites: [site("a")], all: null, query: "" }).includes("data-all-sites"));
 });
 
@@ -79,7 +110,9 @@ test("visitor counts and labels", () => {
 
 test("change direction and accessible text", () => {
   const html = renderSiteGrid({ sites: [site("a", 1, 25), site("b", 1, -10), site("c", 1, 0)], all: null, query: "" });
-  assert.ok(html.includes('data-change="up"') && html.includes('data-change="down"') && html.includes('data-change="flat"'));
+  assert.ok(
+    html.includes('data-change="up"') && html.includes('data-change="down"') && html.includes('data-change="flat"'),
+  );
   assert.ok(html.includes("up 25% from the 24 hours before"));
   assert.ok(html.includes("down 10% from the 24 hours before"));
 });
@@ -99,7 +132,7 @@ test("loading placeholders", () => {
   const two = renderSitesLoading({ ids: ["a", "b"] });
   assert.equal(count(two), 2);
   assert.ok(two.includes("data-all-sites-placeholder"));
-  assert.ok(two.includes('data-site-grid'));
+  assert.ok(two.includes("data-site-grid"));
   const one = renderSitesLoading({ ids: ["a"] });
   assert.equal(count(one), 1);
   assert.ok(!one.includes("data-all-sites-placeholder"));
@@ -108,13 +141,19 @@ test("loading placeholders", () => {
 
 test("sites.css breakpoints and no raw colours; tokens declared in both blocks", () => {
   const css = read("../styles/sites.css");
-  assert.match(css, /@media \(max-width: 899px\)\s*{\s*\.site-grid\s*{[^}]*repeat\(2,/);
-  assert.match(css, /@media \(max-width: 599px\)\s*{\s*\.site-grid\s*{[^}]*repeat\(1,/);
-  assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b|rgba?\(/i);
-  const tokens = read("../styles/tokens.css");
-  const dark = tokens.indexOf(':root[data-theme="dark"]');
-  for (const part of [tokens.slice(0, dark), tokens.slice(dark)])
-    for (const n of ["--dash-up", "--dash-down"]) assert.ok(part.includes(`${n}:`), n);
+  const grid = (media) => cssRules(css).find((r) => r.media === media && r.selectors.includes(".site-grid"));
+  assert.match(grid("(max-width: 899px)")?.decls["grid-template-columns"], /^repeat\(2,/);
+  assert.match(grid("(max-width: 599px)")?.decls["grid-template-columns"], /^repeat\(1,/);
+  assert.equal(hasRawColor(css), false);
+  const rules = cssRules(read("../styles/tokens.css"));
+  const light = rules.filter((r) => r.selectors.includes(":root"));
+  const dark = rules.filter((r) => r.selectors.includes(':root[data-theme="dark"]'));
+  for (const group of [light, dark])
+    for (const n of ["--dash-up", "--dash-down"])
+      assert.ok(
+        group.some((r) => n in r.decls),
+        n,
+      );
 });
 
 test("a null change renders as new, not a percentage", () => {
@@ -125,7 +164,11 @@ test("a null change renders as new, not a percentage", () => {
   assert.ok(!html.includes("100%"));
   assert.ok(!html.includes("up "));
   const n = { value: 3, previous: 0, change: null };
-  const all = renderSiteGrid({ sites: [], all: { series: new Array(24).fill(0), visitors: n, sessions: n, views: n, viewsPerSession: n }, query: "" });
+  const all = renderSiteGrid({
+    sites: [],
+    all: { series: new Array(24).fill(0), visitors: n, sessions: n, views: n, viewsPerSession: n },
+    query: "",
+  });
   assert.equal(all.split('data-change="new"').length - 1, 4);
 });
 

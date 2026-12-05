@@ -1,6 +1,20 @@
+// @ts-check
 // The dashboard bar chart with scrub. Pure helpers first, then mountChart.
 import { seriesKind } from "./range.js";
+import { hourLabel } from "./zone.js";
 import { metricValue, formatMetric, unitOf } from "./metrics.js";
+
+/** @typedef {import("./range.js").Bucket} Bucket */
+/** @typedef {{ kind?: string, zone?: string, timeZone?: string }} AxisOptions */
+/** @typedef {AxisOptions & { metric?: string, rangeId?: string, spikes?: boolean[] }} ChartOptions */
+/**
+ * @typedef {{
+ *   update(series: Bucket[], options?: ChartOptions): void,
+ *   scrub(index: number | null, announce?: boolean): void,
+ *   step(delta: number): void,
+ *   index(): number | null,
+ * }} Chart
+ */
 
 const DAY_MS = 86400000;
 const shortWeekday = new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: "UTC" });
@@ -12,6 +26,8 @@ const shortMonth = new Intl.DateTimeFormat("en-US", { month: "short", timeZone: 
 /**
  * Top of the scale: the first of 1, 1.2, 1.6, 2, 2.4, 3, 4, 5, 6, 8 times a power of ten
  * at or above max. With whole (a count) the half must be a whole number too.
+ * @param {number} max
+ * @param {boolean} whole
  */
 export function niceMax(max, whole) {
   const m = Number(max);
@@ -26,17 +42,29 @@ export function niceMax(max, whole) {
   return 20 * p;
 }
 
-/** The value of each bucket for a metric. */
+/**
+ * The value of each bucket for a metric.
+ * @param {Bucket[]} series
+ * @param {string} [metric]
+ */
 export function seriesValues(series, metric) {
   return (Array.isArray(series) ? series : []).map((b) => (b.future ? null : metricValue(b, metric)));
 }
 
-/** Bar heights in percent of the scale top. null for a null value. */
+/**
+ * Bar heights in percent of the scale top. null for a null value.
+ * @param {(number | null)[]} values
+ * @param {number} top
+ */
 export function barHeights(values, top) {
   return values.map((v) => (v == null ? null : top > 0 ? Math.min(100, Math.max(0, (v / top) * 100)) : 0));
 }
 
-/** The two grid lines: the top of the scale and the half. */
+/**
+ * The two grid lines: the top of the scale and the half.
+ * @param {number} top
+ * @param {string} [metric]
+ */
 export function gridLines(top, metric) {
   return [
     { at: 0, label: formatMetric(top, metric) },
@@ -44,24 +72,45 @@ export function gridLines(top, metric) {
   ];
 }
 
-/** One label per bar: {text, end}. The last one is "Today" or "This month". */
-export function axisLabels(series, rangeId) {
+/**
+ * One label per bar: {text, end}. The last one is "Today" or "This month".
+ * @param {Bucket[]} series
+ * @param {string | undefined} rangeId
+ * @param {AxisOptions} [options]
+ */
+export function axisLabels(series, rangeId, { kind, zone, timeZone } = {}) {
   const list = Array.isArray(series) ? series : [];
   const n = list.length;
-  const monthly = rangeId === "12m";
-  if (rangeId === "today" || rangeId === "yesterday") {
-    return list.map((_, i) => ({
-      text: i === 0 ? "00:00 UTC" : i % 6 === 0 ? `${String(i).padStart(2, "0")}:00` : "",
+  const k = kind ?? seriesKind(/** @type {string} */ (rangeId));
+  if (k === "hour") {
+    // Without a zone or kind, a preset keeps its plain UTC labels.
+    const legacy = zone === undefined && kind === undefined;
+    return list.map((b, i) => ({
+      text:
+        legacy && i === 0
+          ? "00:00 UTC"
+          : i % 6 === 0
+            ? hourLabel(b.hour, zone ?? "utc", { timeZone })
+            : "",
       end: false,
     }));
   }
-  if (rangeId === "realtime") {
+  if (k === "minute") {
     return list.map((_, i) =>
       i === n - 1
         ? { text: "Now", end: true }
         : { text: i <= 20 && i % 10 === 0 ? `-${30 - i} min` : "", end: false },
     );
   }
+  if (rangeId === "custom") {
+    const step = k === "month" ? 1 : n <= 7 ? 1 : 7;
+    const fmt = k === "month" ? shortMonth : shortDate;
+    return list.map((b, i) => ({
+      text: i % step === 0 ? fmt.format(new Date(Number(b.start) * DAY_MS)) : "",
+      end: false,
+    }));
+  }
+  const monthly = k === "month";
   return list.map((b, i) => {
     const date = new Date(Number(b.start) * DAY_MS);
     if (i === n - 1) return { text: monthly ? "This month" : "Today", end: true };
@@ -71,14 +120,25 @@ export function axisLabels(series, rangeId) {
   });
 }
 
-export function chartLabel(metricUnit, rangeId) {
-  const kind = seriesKind(rangeId);
+/**
+ * @param {string} metricUnit
+ * @param {string | undefined} rangeId
+ * @param {string} [kind]
+ */
+export function chartLabel(metricUnit, rangeId, kind) {
+  kind = kind ?? seriesKind(/** @type {string} */ (rangeId));
   const unit = kind === "month" ? "month" : kind === "hour" ? "hour" : kind === "minute" ? "minute" : "day";
-  const zone = kind === "hour" ? " (UTC)" : "";
-  return `${metricUnit} for each ${unit}${zone}. Use the arrow keys to read ${unit === "hour" ? "an" : "a"} ${unit}.`;
+  return `${metricUnit} for each ${unit}${kind === "hour" ? " (UTC)" : ""}. Use the arrow keys to read ${unit === "hour" ? "an" : "a"} ${unit}.`;
 }
 
-/** Bar index under a pointer x, or null outside the bar area. */
+/**
+ * Bar index under a pointer x, or null outside the bar area.
+ * @param {number} x
+ * @param {number} left
+ * @param {number} width
+ * @param {number} pad
+ * @param {number} n
+ */
 export function indexFromX(x, left, width, pad, n) {
   const area = width - pad;
   if (!(n > 0) || !(area > 0)) return null;
@@ -86,16 +146,27 @@ export function indexFromX(x, left, width, pad, n) {
   return i >= 0 && i < n ? i : null;
 }
 
-/** The bar after a step. From null, -1 goes to the last bar and +1 to the first. */
+/**
+ * The bar after a step. From null, -1 goes to the last bar and +1 to the first.
+ * @param {number | null} current
+ * @param {number} delta
+ * @param {number} n
+ */
 export function stepIndex(current, delta, n) {
   if (!(n > 0)) return null;
   if (current == null) return delta < 0 ? n - 1 : 0;
   return Math.min(n - 1, Math.max(0, current + delta));
 }
 
-/** A plain-text sentence for one bucket, for a screen reader: "Monday, Dec 1: 42 visitors." */
+/**
+ * A plain-text sentence for one bucket, for a screen reader: "Monday, Dec 1: 42 visitors."
+ * @param {Partial<Bucket> | null | undefined} bucket
+ * @param {string | undefined} metric
+ * @param {string | undefined} rangeId
+ */
 export function barText(bucket, metric, rangeId) {
   const b = bucket ?? {};
+  /** @param {number} n */
   const pad = (n) => String(n).padStart(2, "0");
   let when;
   if (b.hour != null) {
@@ -112,12 +183,24 @@ export function barText(bucket, metric, rangeId) {
   return `${when}: ${value}.`;
 }
 
+/** @type {Record<string, string | undefined> & { visitors: string }} */
 const UNITS = { visitors: "Visitors", views: "Page views", sessions: "Sessions", "views-per-session": "Views per session", "bounce-rate": "Bounce rate" };
 
 const SPIKE_NOTE = "Marked bars are well above the usual for their weekday.";
 
+/**
+ * @param {HTMLElement} plotEl
+ * @param {HTMLElement | null} axisEl
+ * @param {{ onScrub?: (index: number | null) => void }} [options]
+ * @returns {Chart}
+ */
 export function mountChart(plotEl, axisEl, { onScrub } = {}) {
   const doc = plotEl.ownerDocument ?? globalThis.document;
+  /**
+   * @template {keyof HTMLElementTagNameMap} Tag
+   * @param {Tag} tag
+   * @param {string} cls
+   */
   const make = (tag, cls) => {
     const el = doc.createElement(tag);
     el.className = cls;
@@ -144,9 +227,13 @@ export function mountChart(plotEl, axisEl, { onScrub } = {}) {
   const parent = plotEl.parentNode;
   if (parent && typeof parent.insertBefore === "function") parent.insertBefore(live, plotEl.nextSibling ?? null);
 
+  /** @type {HTMLDivElement[]} */
   let bars = [];
+  /** @type {number | null} */
   let at = null;
+  /** @type {Bucket[]} */
   let current = [];
+  /** @type {Pick<ChartOptions, "metric" | "rangeId">} */
   let currentOpts = {};
 
   function paint() {
@@ -155,8 +242,9 @@ export function mountChart(plotEl, axisEl, { onScrub } = {}) {
       b.classList.toggle("plot-bar--on", j === at);
     });
   }
+  /** @type {Chart["scrub"]} */
   function scrub(i, announce = false) {
-    const next = Number.isInteger(i) && i >= 0 && i < bars.length ? i : null;
+    const next = Number.isInteger(i) && /** @type {number} */ (i) >= 0 && /** @type {number} */ (i) < bars.length ? i : null;
     if (announce && next != null) live.textContent = barText(current[next], currentOpts.metric, currentOpts.rangeId);
     if (next === at) return;
     at = next;
@@ -165,7 +253,8 @@ export function mountChart(plotEl, axisEl, { onScrub } = {}) {
     if (onScrub) onScrub(at);
   }
 
-  function update(series, { metric, rangeId, spikes } = {}) {
+  /** @type {Chart["update"]} */
+  function update(series, { metric, rangeId, kind, zone, timeZone, spikes } = {}) {
     const list = Array.isArray(series) ? series : [];
     current = list;
     currentOpts = { metric, rangeId };
@@ -187,7 +276,7 @@ export function mountChart(plotEl, axisEl, { onScrub } = {}) {
     });
     if (axisEl) {
       axisEl.replaceChildren(
-        ...axisLabels(list, rangeId).map((l) => {
+        ...axisLabels(list, rangeId, { kind, zone, timeZone }).map((l) => {
           const span = make("span", l.end ? "plot-axis-label plot-axis-label--end" : "plot-axis-label");
           span.textContent = l.text;
           return span;
@@ -201,7 +290,7 @@ export function mountChart(plotEl, axisEl, { onScrub } = {}) {
       b.classList.toggle("plot-bar--spike", on);
       if (on) anySpike = true;
     });
-    const label = chartLabel(UNITS[metric] ?? UNITS.visitors, rangeId);
+    const label = chartLabel(UNITS[/** @type {string} */ (metric)] ?? UNITS.visitors, rangeId, kind);
     plotEl.setAttribute("aria-label", anySpike ? `${label} ${SPIKE_NOTE}` : label);
     live.textContent = "";
     if (at != null) {
@@ -218,6 +307,7 @@ export function mountChart(plotEl, axisEl, { onScrub } = {}) {
     if (!view || !view.getComputedStyle) return 0;
     return parseFloat(view.getComputedStyle(barsEl).paddingLeft) || 0;
   }
+  /** @param {PointerEvent} e */
   const indexAt = (e) => {
     const r = barsEl.getBoundingClientRect();
     return indexFromX(e.clientX, r.left, r.width, barPad(), bars.length);

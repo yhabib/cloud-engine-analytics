@@ -11,7 +11,7 @@ import { startTags, visibleText } from "./html-helpers.mjs";
 const here = dirname(fileURLToPath(import.meta.url));
 const html = readFileSync(join(here, "settings.html"), "utf8");
 const tags = startTags(html);
-const mainSrc = readFileSync(join(here, "settings", "main.js"), "utf8");
+const mainSrc = readFileSync(join(here, "settings", "main.ts"), "utf8");
 const mainIds = [...new Set([...mainSrc.matchAll(/\$\("([\w-]+)"\)/g)].map((m) => m[1]))];
 
 test("has the canister meta", () => {
@@ -65,7 +65,7 @@ test("has the three hidden sections in order", () => {
   for (const s of sections) assert.ok(s.attrs.hidden);
 });
 
-test("has every element settings/main.js looks up by id, and the shell adds the auth button", () => {
+test("has every element settings/main.ts looks up by id, and the shell adds the auth button", () => {
   const ids = new Set(tags.map((t) => t.attrs.id));
   const wanted = mainIds.filter((id) => id !== "auth-button");
   assert.ok(wanted.includes("gate") && wanted.includes("principal") && wanted.includes("message"));
@@ -136,7 +136,7 @@ test("built page has the shared app header, nav links, one auth button, no help 
   assert.ok(bt.some((t) => t.name === "footer" && t.attrs.class === "shell-footer"));
 });
 
-test("built page has every id that settings/main.js looks up", () => {
+test("built page has every id that settings/main.ts looks up", () => {
   const present = new Set(bt.map((t) => t.attrs.id).filter(Boolean));
   assert.ok(mainIds.includes("auth-button"));
   for (const id of mainIds) assert.ok(present.has(id), id);

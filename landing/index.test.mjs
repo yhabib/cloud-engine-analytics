@@ -50,7 +50,13 @@ test("index.html scripts: one inline theme script, one deferred classic tracker,
   assert.equal(classic[0].attrs["data-site-id"], "landing");
   assert.equal(classic[0].attrs["data-canister-url"], "%ANALYTICS_URL%");
   const others = scripts.filter((t) => !classic.includes(t));
-  assert.deepEqual(others.map((t) => [t.attrs.type, t.attrs.src]), [["module", "/ui/copy.js"], ["module", "/preview.js"]]);
+  assert.deepEqual(
+    others.map((t) => [t.attrs.type, t.attrs.src]),
+    [
+      ["module", "/ui/copy.js"],
+      ["module", "/preview.js"],
+    ],
+  );
 });
 
 test("page.css uses only tokens and no raw colour", () => {
@@ -77,7 +83,11 @@ test("index.html has no placeholder wording", () => {
 test("what the script takes: heading, paragraph and five rows", () => {
   const { content } = labelledSection("take-title");
   assert.deepEqual(elements(content, "h2").map(elementText), ["What the script takes from a visitor."]);
-  assert.ok(visibleText(content).includes("It counts a visit and forgets the person. The canister hashes the IP with a salt that changes each day, and never stores the IP."));
+  assert.ok(
+    visibleText(content).includes(
+      "It counts a visit and forgets the person. The canister hashes the IP with a salt that changes each day, and never stores the IP.",
+    ),
+  );
   assert.deepEqual(elements(content, "li").map(elementText), [
     "Cookies 0",
     "Identifiers kept in the browser 0",
@@ -93,7 +103,12 @@ const codeText = (markup, id) => {
   assert.ok(code, id);
   return code.content;
 };
-const codeLines = (h, id) => codeText(h, id).replace(/<\/?em>/g, "").split("\n").map((l) => visibleText(l)).filter(Boolean);
+const codeLines = (h, id) =>
+  codeText(h, id)
+    .replace(/<\/?em>/g, "")
+    .split("\n")
+    .map((l) => visibleText(l))
+    .filter(Boolean);
 
 test("install section: commands, snippet and Copy buttons", () => {
   const cmds = codeLines(html, "install-commands");
@@ -104,7 +119,8 @@ test("install section: commands, snippet and Copy buttons", () => {
     "icp identity link web <name> --app <engine-console-host>",
     "icp identity default <name>",
     "icp deploy -e ic --subnet <subnet-id>",
-  ]) assert.ok(cmds.includes(line), line);
+  ])
+    assert.ok(cmds.includes(line), line);
   const owner = visibleText(codeText(html, "install-owner").replace(/<\/?em>/g, ""));
   assert.equal(owner, `icp canister call -e ic analytics add_owner '(principal "<your-principal>")'`);
   const snippet = visibleText(codeText(html, "install-snippet").replace(/<\/?em>/g, ""));
@@ -112,7 +128,10 @@ test("install section: commands, snippet and Copy buttons", () => {
   assert.ok(snippet.includes('data-canister-url="https://<your-backend-id>.icp.net"'));
   assert.ok(snippet.includes('data-site-id="<your-site-id>"'));
   for (const id of ["install-commands", "install-owner", "install-snippet"]) {
-    assert.ok(tags.some((t) => t.name === "code" && t.attrs.id === id), id);
+    assert.ok(
+      tags.some((t) => t.name === "code" && t.attrs.id === id),
+      id,
+    );
     const buttons = tags.filter((t) => t.name === "button" && t.attrs["data-copy"] === id);
     assert.equal(buttons.length, 1, id);
     assert.ok(classes(buttons[0].attrs).includes("land-copy"));
@@ -132,7 +151,10 @@ test("install section: heading, intro, prerequisites, four steps and guidance", 
     "Four steps, then real numbers.",
     "The app runs on your engine.",
     "You need:",
-    "git", "Node.js", "the icp CLI", "the subnet ID",
+    "git",
+    "Node.js",
+    "the icp CLI",
+    "the subnet ID",
     "Install the app on your engine",
     "Make yourself an owner",
     "Add your site",
@@ -141,13 +163,18 @@ test("install section: heading, intro, prerequisites, four steps and guidance", 
     "engine console",
     '"Open" button',
     '"Check again"',
-  ]) assert.ok(text.includes(s), s);
+  ])
+    assert.ok(text.includes(s), s);
 });
 
 test("the snippet never names the landing canister or %LANDING_URL%", async () => {
   const out = mkdtempSync(join(tmpdir(), "landing-"));
   try {
-    await build(out, { ANALYTICS_CANISTER_ID: "aaaaa-aa", LANDING_CANISTER_ID: "bbbbb-bb", APP_CANISTER_ID: "ccccc-cc" });
+    await build(out, {
+      ANALYTICS_CANISTER_ID: "aaaaa-aa",
+      LANDING_CANISTER_ID: "bbbbb-bb",
+      APP_CANISTER_ID: "ccccc-cc",
+    });
     const built = readFileSync(join(out, "index.html"), "utf8");
     const code = codeText(built, "install-snippet");
     assert.ok(!code.includes("https://bbbbb-bb.icp.net") && !code.includes("%LANDING_URL%"));
@@ -170,7 +197,12 @@ test("what you can read: four groups, twelve plus items", () => {
 test("what it cannot do: four limits", () => {
   const { content } = labelledSection("limits-title");
   assert.deepEqual(elements(content, "h2").map(elementText), ["What it cannot do."]);
-  assert.deepEqual(elements(content, "h3").map(elementText), ["Countries are approximate", "Numbers are estimates", "The IP passes through", "100000 visitors a day per site"]);
+  assert.deepEqual(elements(content, "h3").map(elementText), [
+    "Countries are approximate",
+    "Numbers are estimates",
+    "The IP passes through",
+    "100000 visitors a day per site",
+  ]);
   assert.equal(elements(content, "p").length, 4);
   assert.ok(visibleText(content).includes("at most 100000 distinct visitors per UTC day"));
 });
@@ -208,7 +240,10 @@ test("build fills the canister URLs", async () => {
     await build(out, { ANALYTICS_CANISTER_ID: "aaaaa-aa", LANDING_CANISTER_ID: "bbbbb-bb" });
     const built = readFileSync(join(out, "index.html"), "utf8");
     const tags = startTags(built);
-    assert.equal(tags.find((t) => t.name === "script" && t.attrs["data-site-id"] === "landing").attrs["data-canister-url"], "https://aaaaa-aa.icp.net");
+    assert.equal(
+      tags.find((t) => t.name === "script" && t.attrs["data-site-id"] === "landing").attrs["data-canister-url"],
+      "https://aaaaa-aa.icp.net",
+    );
     assert.ok(!built.includes("%"));
     const hrefs = tags.filter((t) => t.name === "a").map((t) => t.attrs.href);
     assert.ok(hrefs.includes("/index.html") && !built.includes("/dashboard.html"));
@@ -218,7 +253,10 @@ test("build fills the canister URLs", async () => {
 });
 
 test("build fills the preview canister", async () => {
-  for (const [env, want] of [[{ ANALYTICS_CANISTER_ID: "aaaaa-aa" }, "aaaaa-aa"], [{}, ""]]) {
+  for (const [env, want] of [
+    [{ ANALYTICS_CANISTER_ID: "aaaaa-aa" }, "aaaaa-aa"],
+    [{}, ""],
+  ]) {
     const out = mkdtempSync(join(tmpdir(), "landing-"));
     try {
       await build(out, env);
@@ -297,7 +335,6 @@ test("build works while landing/ui does not exist", async () => {
   }
 });
 
-
 async function builtIndex() {
   const out = mkdtempSync(join(tmpdir(), "landing-"));
   try {
@@ -341,7 +378,13 @@ test("hero has the headline, the paragraph and both actions", () => {
   assert.deepEqual(elements(html, "h1").map(elementText), ["Know your visitors. Keep their data."]);
   const hero = elements(html, "div").find(({ attrs }) => classes(attrs).includes("land-hero"));
   assert.ok(hero, "Hero");
-  assert.ok(elements(hero.content, "p").map(elementText).includes("Web analytics for apps on a cloud engine. One script tag, no cookies, and the numbers stay in a canister that you own."));
+  assert.ok(
+    elements(hero.content, "p")
+      .map(elementText)
+      .includes(
+        "Web analytics for apps on a cloud engine. One script tag, no cookies, and the numbers stay in a canister that you own.",
+      ),
+  );
   assert.deepEqual(links(hero.content), [
     ["#install", "Add it to your app"],
     ["/docs/index.html", "Read the docs"],
@@ -376,7 +419,9 @@ test("built links go to the app and carry no canister", async () => {
   try {
     await build(out, { ANALYTICS_CANISTER_ID: "aaaaa-aa", APP_CANISTER_ID: "ccccc-cc" });
     const built = readFileSync(join(out, "index.html"), "utf8");
-    const hrefs = startTags(built).filter((t) => t.name === "a").map((t) => t.attrs.href);
+    const hrefs = startTags(built)
+      .filter((t) => t.name === "a")
+      .map((t) => t.attrs.href);
     const hrefCount = (h) => hrefs.filter((x) => x === h).length;
     assert.equal(hrefCount("https://ccccc-cc.icp.net/sites/landing"), 2);
     assert.ok(!built.includes("?canister="));
@@ -405,8 +450,16 @@ test("build fills the gzipped tracker size and keeps the dashboard tracker URL i
   const built = await builtIndex();
   const kb = formatKb(gzipSync(readFileSync(trackerFile)).length);
   const { content } = elements(built, "section").find(({ attrs }) => attrs["aria-labelledby"] === "take-title");
-  assert.ok(elements(content, "li").map(elementText).some((text) => text.endsWith(` ${kb} kB`)));
-  assert.ok(visibleText(codeText(built, "install-snippet").replace(/<\/?em>/g, "")).includes('src="https://<your-dashboard-id>.icp.net/tracker.js"'));
+  assert.ok(
+    elements(content, "li")
+      .map(elementText)
+      .some((text) => text.endsWith(` ${kb} kB`)),
+  );
+  assert.ok(
+    visibleText(codeText(built, "install-snippet").replace(/<\/?em>/g, "")).includes(
+      'src="https://<your-dashboard-id>.icp.net/tracker.js"',
+    ),
+  );
   assert.ok(!built.includes("https://bbbbb-bb.icp.net/tracker.js"));
   assert.ok(!built.includes("%TRACKER_KB%"));
 });

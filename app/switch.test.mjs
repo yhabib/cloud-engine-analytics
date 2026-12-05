@@ -26,8 +26,8 @@ test("switch.css has a focus ring, disabled state and reduced motion", () => {
   assert.ok(usedVars(focus?.decls.outline ?? "").has("--color-focus"), "missing switch focus ring");
   const disabled = rules.find(({ selectors }) => selectors.includes(".switch[disabled]"));
   assert.equal(disabled?.decls.cursor, "not-allowed");
-  const reducedMotion = rules.find(({ selectors, media }) =>
-    media === "(prefers-reduced-motion: reduce)" && selectors.includes(".switch::before"),
+  const reducedMotion = rules.find(
+    ({ selectors, media }) => media === "(prefers-reduced-motion: reduce)" && selectors.includes(".switch::before"),
   );
   assert.equal(reducedMotion?.decls.transition, "none");
 });
