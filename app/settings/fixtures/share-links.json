@@ -3,18 +3,18 @@
     "site": "landing",
     "origin": "https://abc.icp0.io",
     "canister": null,
-    "url": "https://abc.icp0.io/sites/landing"
+    "url": "https://abc.icp0.io/site/?id=landing"
   },
   {
     "site": "my-site",
     "origin": "http://localhost:8000",
     "canister": "rrkah-fqaaa-aaaaa-aaaaq-cai",
-    "url": "http://localhost:8000/sites/my-site?canister=rrkah-fqaaa-aaaaa-aaaaq-cai"
+    "url": "http://localhost:8000/site/?id=my-site&canister=rrkah-fqaaa-aaaaa-aaaaq-cai"
   },
   {
     "site": "app-2026-v2",
     "origin": "https://xyz.icp0.io",
     "canister": null,
-    "url": "https://xyz.icp0.io/sites/app-2026-v2"
+    "url": "https://xyz.icp0.io/site/?id=app-2026-v2"
   }
 ]

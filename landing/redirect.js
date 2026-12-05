@@ -5,7 +5,7 @@ import { METRICS } from "@cloud-engine-analytics/shared/metrics.js";
 const SITE_RE = /^[a-z0-9-]{1,64}$/;
 
 export function legacyTarget(appUrl, pathname, search) {
-  if (pathname === "/settings.html") return `${appUrl}/settings`;
+  if (pathname === "/settings.html") return `${appUrl}/settings/`;
   if (pathname !== "/dashboard.html") return null;
   const params = new URLSearchParams(String(search ?? ""));
   const site = params.get("site");

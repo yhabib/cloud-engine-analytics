@@ -166,7 +166,7 @@ export function createController({
   createClient,
   createAuth,
   search,
-  pathname = "/sites",
+  pathname = "/",
   canisterId = null,
   setUrl,
   navigate,
@@ -184,7 +184,7 @@ export function createController({
   const readPath = typeof pathname === "function" ? pathname : () => pathname;
   let params = parseParams(readSearch());
   let custom = { from: params.from, to: params.to };
-  let route = parseRoute(readPath());
+  let route = parseRoute(readPath(), readSearch());
   // Both are set by start() before anything reads them.
   let auth = /** @type {Auth} */ (/** @type {unknown} */ (null));
   let client = /** @type {Client & { resources?: () => Promise<any> }} */ (/** @type {unknown} */ (null)); // any: renderCanisterStatus takes the resources
@@ -507,15 +507,19 @@ export function createController({
     const id = ++seq;
     const started = ++session;
     baselineSite = null;
-    const search = readSearch();
+    let search = readSearch();
+    route = parseRoute(readPath(), search);
+    if (route.name === "legacy") {
+      const to = route.to;
+      setUrl(to);
+      const at = new URL(to, "https://app.invalid");
+      search = at.search;
+      const next = parseRoute(at.pathname, search);
+      route = next.name === "legacy" ? { name: "unknown" } : next;
+    }
     params = parseParams(search);
     custom = { from: params.from, to: params.to };
-    route = parseRoute(readPath());
     const canister = params.canister ?? undefined;
-    if (route.name === "home") {
-      setUrl(sitePath(null, { canister }));
-      route = { name: "sites" };
-    }
     // Carried into the site links only when they are in the address.
     const query = new URLSearchParams(search);
     const carried = {

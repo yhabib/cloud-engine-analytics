@@ -1,0 +1,34 @@
+[
+  {
+    "from": "/sites",
+    "to": "/"
+  },
+  {
+    "from": "/sites/",
+    "to": "/"
+  },
+  {
+    "from": "/sites/?canister=rrkah-fqaaa-aaaaa-aaaaq-cai",
+    "to": "/?canister=rrkah-fqaaa-aaaaa-aaaaq-cai"
+  },
+  {
+    "from": "/sites/landing",
+    "to": "/site/?id=landing"
+  },
+  {
+    "from": "/sites/my-site/?range=7d&metric=views",
+    "to": "/site/?id=my-site&range=7d&metric=views"
+  },
+  {
+    "from": "/sites/?id=landing&range=12m",
+    "to": "/site/?id=landing&range=12m"
+  },
+  {
+    "from": "/sites/?site=landing&tz=utc",
+    "to": "/site/?id=landing&tz=utc"
+  },
+  {
+    "from": "/sites/Bad_ID?range=7d",
+    "to": "/?range=7d"
+  }
+]

@@ -35,11 +35,14 @@ test("card hrefs parse as site routes and carry given parameters only", () => {
   const hrefs = [...html.matchAll(/class="site-card" data-site-card="([^"]+)" href="([^"]+)"/g)];
   assert.equal(hrefs.length, 2);
   for (const [, id, href] of hrefs) {
-    assert.deepEqual(parseRoute(new URL(href.replaceAll("&amp;", "&"), "http://x").pathname), {
-      name: "site",
-      site: id,
-    });
-    assert.equal(href, `/sites/${id}`);
+    assert.deepEqual(
+      parseRoute(...(({ pathname, search }) => [pathname, search])(new URL(href.replaceAll("&amp;", "&"), "http://x"))),
+      {
+        name: "site",
+        site: id,
+      },
+    );
+    assert.equal(href, `/site/?id=${id}`);
   }
   const full = renderSiteGrid({
     sites: [site("a")],
@@ -47,7 +50,7 @@ test("card hrefs parse as site routes and carry given parameters only", () => {
     query: "",
     link: { canister: "aaaaa-aa", range: "7d", metric: "views" },
   });
-  assert.ok(full.includes('href="/sites/a?canister=aaaaa-aa&amp;range=7d&amp;metric=views"'));
+  assert.ok(full.includes('href="/site/?id=a&amp;canister=aaaaa-aa&amp;range=7d&amp;metric=views"'));
 });
 
 test("search field has a visible label and no aria-label", () => {
@@ -73,7 +76,7 @@ test("addSiteHref matches the contract fixture", () => {
 
 test("owners get Add site, others Sign in", () => {
   const owner = renderSitesHeader({ query: "", sort: "visitors", owner: true, canister: "aaaaa-aa" });
-  assert.ok(owner.includes('data-add-site href="/settings?canister=aaaaa-aa#add-site"'));
+  assert.ok(owner.includes('data-add-site href="/settings/?canister=aaaaa-aa#add-site"'));
   assert.ok(!owner.includes('data-action="sign-in"'));
   const guest = renderSitesHeader({ query: "x", sort: "name", owner: false });
   assert.ok(guest.includes('data-action="sign-in"'));
@@ -191,5 +194,5 @@ test("silent sites get the Tracker silent flag, others and All sites do not", ()
   }
   const all = html.match(/<section class="site-card all-sites"[\s\S]*?<\/section>/)[0];
   assert.ok(!all.includes("Tracker silent") && !all.includes("data-silent-flag"));
-  assert.equal(html.match(/class="site-card" data-site-card="quiet" href="\/sites\/quiet"/)?.length, 1);
+  assert.equal(html.match(/class="site-card" data-site-card="quiet" href="\/site\/\?id=quiet"/)?.length, 1);
 });

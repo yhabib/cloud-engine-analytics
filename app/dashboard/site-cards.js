@@ -3,7 +3,7 @@
 // Pure functions that return Html; no DOM.
 import { html, raw } from "@cloud-engine-analytics/shared/ui/html.js";
 import { METRICS } from "@cloud-engine-analytics/shared/metrics.js";
-import { sitePath } from "@cloud-engine-analytics/shared/routes.js";
+import { settingsPath, sitePath } from "@cloud-engine-analytics/shared/routes.js";
 import { renderSparkline } from "./sparkline.js";
 import {
   SORTS,
@@ -21,7 +21,7 @@ import {
 
 /** @param {string | null | undefined} canister */
 export function addSiteHref(canister) {
-  return canister ? `/settings?canister=${encodeURIComponent(canister)}#add-site` : "/settings#add-site";
+  return `${settingsPath(canister)}#add-site`;
 }
 
 const CHEVRON = raw(
