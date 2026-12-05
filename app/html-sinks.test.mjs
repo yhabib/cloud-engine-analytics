@@ -15,7 +15,7 @@ function* sourceFiles(dir) {
     const path = `${dir}/${entry.name}`;
     if (entry.isDirectory() && !["node_modules", "dist"].includes(entry.name)) {
       yield* sourceFiles(path);
-    } else if (entry.isFile() && /\.m?js$/.test(path) && !path.endsWith(".test.mjs")) {
+    } else if (entry.isFile() && /\.(?:m?js|ts)$/.test(path) && !path.endsWith(".test.mjs") && !path.endsWith(".d.ts")) {
       if (path !== htmlModule) yield path;
     }
   }
