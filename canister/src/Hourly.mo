@@ -51,7 +51,7 @@ module {
         let sh = hourOf(startNs);
         switch (PureMap.get(hs, Nat.compare, sh)) {
           case (?b) if (b.bounces > 0) {
-            hs := PureMap.add(hs, Nat.compare, sh, { b with bounces = b.bounces - 1 });
+            hs := PureMap.add(hs, Nat.compare, sh, { b with bounces = Nat.sub(b.bounces, 1) });
           };
           case _ {};
         };
@@ -67,7 +67,7 @@ module {
       case null [];
       case (?hs) {
         let it = Iter.filter(PureMap.entries(hs), func((h, _) : (Nat, Types.Count)) : Bool = h >= fromHour and h <= toHour and keep(h, nowHour));
-        Array.fromIter(Iter.map(it, func((h, c) : (Nat, Types.Count)) : Types.HourRow = { hour = h; views = c.views; sessions = c.sessions; visitors = c.visitors; bounces = c.bounces }));
+        Iter.toArray(Iter.map(it, func((h, c) : (Nat, Types.Count)) : Types.HourRow = { hour = h; views = c.views; sessions = c.sessions; visitors = c.visitors; bounces = c.bounces }));
       };
     };
   };

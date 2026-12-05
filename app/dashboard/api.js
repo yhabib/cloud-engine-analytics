@@ -22,12 +22,14 @@ export const idlFactory = ({ IDL }) => {
     views: IDL.Nat,
     visitors: IDL.Nat,
   });
-  const EventRow = IDL.Record({ count: IDL.Nat, name: IDL.Text });
+  const EventRow = IDL.Record({ count: IDL.Nat, name: IDL.Text, visitors: IDL.Nat });
+  const EventDayRow = IDL.Record({ count: IDL.Nat, day: IDL.Nat, name: IDL.Text, visitors: IDL.Nat });
   const PageRow = IDL.Record({ bounces: IDL.Nat, exits: IDL.Nat, key: IDL.Text, sessions: IDL.Nat, views: IDL.Nat });
   const Stats = IDL.Record({
     browsers: IDL.Vec(Row),
     days: IDL.Vec(DayRow),
     devices: IDL.Vec(Row),
+    eventDays: IDL.Vec(EventDayRow),
     events: IDL.Vec(EventRow),
     exitPages: IDL.Vec(PageRow),
     from: IDL.Nat,
@@ -42,8 +44,16 @@ export const idlFactory = ({ IDL }) => {
     to: IDL.Nat,
     total: Count,
     utmSources: IDL.Vec(Row),
+    utmMediums: IDL.Vec(Row),
+    utmCampaigns: IDL.Vec(Row),
+    refs: IDL.Vec(Row),
   });
-  const SiteInfo = IDL.Record({ id: IDL.Text, isPublic: IDL.Bool, origins: IDL.Vec(IDL.Text) });
+  const SiteInfo = IDL.Record({
+    id: IDL.Text,
+    isPublic: IDL.Bool,
+    origins: IDL.Vec(IDL.Text),
+    pathPatterns: IDL.Vec(IDL.Text),
+  });
   const HourRow = IDL.Record({
     bounces: IDL.Nat,
     hour: IDL.Nat,
@@ -54,7 +64,9 @@ export const idlFactory = ({ IDL }) => {
   const SiteHours = IDL.Record({ site: IDL.Text, hours: IDL.Vec(HourRow) });
   const MinuteRow = IDL.Record({ minute: IDL.Nat, views: IDL.Nat, visitors: IDL.Nat });
   const Realtime = IDL.Record({ live: IDL.Nat, minutes: IDL.Vec(MinuteRow) });
+  const Resources = IDL.Record({ cycles: IDL.Nat, memoryBytes: IDL.Nat, stableMemoryBytes: IDL.Nat });
   return IDL.Service({
+    resources: IDL.Func([], [Resources], ["query"]),
     stats: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat], [Stats], ["query"]),
     hourly: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat], [IDL.Vec(HourRow)], ["query"]),
     overview: IDL.Func([IDL.Nat, IDL.Nat], [IDL.Vec(SiteHours)], ["query"]),
@@ -64,10 +76,14 @@ export const idlFactory = ({ IDL }) => {
     list_public_sites: IDL.Func([], [IDL.Vec(IDL.Text)], ["query"]),
     add_site: IDL.Func([IDL.Text, IDL.Vec(IDL.Text)], [], []),
     remove_site: IDL.Func([IDL.Text], [], []),
+    set_path_patterns: IDL.Func([IDL.Text, IDL.Vec(IDL.Text)], [], []),
     set_site_public: IDL.Func([IDL.Text, IDL.Bool], [], []),
     delete_site_data: IDL.Func([IDL.Text], [], []),
     get_owners: IDL.Func([], [IDL.Vec(IDL.Principal)], ["query"]),
     add_owner: IDL.Func([IDL.Principal], [], []),
+    add_viewer: IDL.Func([IDL.Text, IDL.Principal], [], []),
+    list_viewers: IDL.Func([IDL.Text], [IDL.Vec(IDL.Principal)], ["query"]),
+    remove_viewer: IDL.Func([IDL.Text, IDL.Principal], [], []),
     remove_owner: IDL.Func([IDL.Principal], [], []),
   });
 };
@@ -104,12 +120,21 @@ function toStats(s) {
     paths: s.paths.map(row),
     referrers: s.referrers.map(row),
     utmSources: s.utmSources.map(row),
+    utmMediums: s.utmMediums.map(row),
+    utmCampaigns: s.utmCampaigns.map(row),
+    refs: s.refs.map(row),
     devices: s.devices.map(row),
     browsers: s.browsers.map(row),
     oses: s.oses.map(row),
     languages: s.languages.map(row),
     timeZones: s.timeZones.map(row),
-    events: s.events.map((e) => ({ name: e.name, count: num(e.count) })),
+    events: s.events.map((e) => ({ name: e.name, count: num(e.count), visitors: num(e.visitors) })),
+    eventDays: s.eventDays.map((e) => ({
+      day: num(e.day),
+      name: e.name,
+      count: num(e.count),
+      visitors: num(e.visitors),
+    })),
     rejected: num(s.rejected),
     pages: s.pages.map(pageRow),
     exitPages: s.exitPages.map(pageRow),
@@ -128,7 +153,12 @@ const toRealtime = (r) => ({
   minutes: r.minutes.map((m) => ({ minute: num(m.minute), views: num(m.views), visitors: num(m.visitors) })),
 });
 
-const toSite = (s) => ({ id: s.id, origins: [...s.origins], isPublic: Boolean(s.isPublic) });
+const toSite = (s) => ({
+  id: s.id,
+  origins: [...s.origins],
+  isPublic: Boolean(s.isPublic),
+  pathPatterns: [...(s.pathPatterns ?? [])],
+});
 
 // Keeps the canister's trap text, e.g. from
 // `... Reject text: Canister trapped: not an owner`.
@@ -170,6 +200,15 @@ export function createClient({ canisterId, identity, host, actor } = {}) {
     return real;
   };
   return {
+    resources: () =>
+      call(async () => {
+        const r = await (await getActor()).resources();
+        return {
+          cycles: Number(r.cycles),
+          stableMemoryBytes: Number(r.stableMemoryBytes),
+          memoryBytes: Number(r.memoryBytes),
+        };
+      }),
     stats: (site, from, to) =>
       call(async () => toStats(await (await getActor()).stats(site, BigInt(from), BigInt(to)))),
     hourly: (site, fromHour, toHour) =>
@@ -195,6 +234,10 @@ export function createClient({ canisterId, identity, host, actor } = {}) {
       call(async () => {
         await (await getActor()).remove_site(id);
       }),
+    setPathPatterns: (id, patterns) =>
+      call(async () => {
+        await (await getActor()).set_path_patterns(id, patterns);
+      }),
     setSitePublic: (id, isPublic) =>
       call(async () => {
         await (await getActor()).set_site_public(id, Boolean(isPublic));
@@ -213,6 +256,18 @@ export function createClient({ canisterId, identity, host, actor } = {}) {
       call(async () => {
         const p = parsePrincipal(principal);
         await (await getActor()).remove_owner(p);
+      }),
+    listViewers: (site) =>
+      call(async () => (await (await getActor()).list_viewers(site)).map((p) => p.toText())),
+    addViewer: (site, principal) =>
+      call(async () => {
+        const p = parsePrincipal(principal);
+        await (await getActor()).add_viewer(site, p);
+      }),
+    removeViewer: (site, principal) =>
+      call(async () => {
+        const p = parsePrincipal(principal);
+        await (await getActor()).remove_viewer(site, p);
       }),
   };
 }

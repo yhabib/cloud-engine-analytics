@@ -23,7 +23,18 @@ describe("readConfig", () => {
   it("builds the endpoint", () => {
     expect(
       readConfig(el({ "data-site-id": "s", "data-canister-url": "https://abc.icp0.io" })),
-    ).toEqual({ site: "s", endpoint: "https://abc.icp0.io/e?site=s" });
+    ).toEqual({ site: "s", endpoint: "https://abc.icp0.io/e?site=s", hashRoutes: true, patterns: [] });
+  });
+
+  it.each([
+    [undefined, true],
+    ["false", false],
+    [" false ", false],
+    ["true", true],
+  ])("reads data-hash-routes %j as %j", (v, want) => {
+    const attrs: Record<string, string> = { "data-site-id": "s", "data-canister-url": "https://abc.icp0.io" };
+    if (v !== undefined) attrs["data-hash-routes"] = v;
+    expect(readConfig(el(attrs))?.hashRoutes).toBe(want);
   });
 
   it("removes trailing slashes", () => {
@@ -42,4 +53,17 @@ describe("isLocalhost", () => {
     "false for %j",
     (h) => expect(isLocalhost(h)).toBe(false),
   );
+});
+
+describe("readConfig path patterns", () => {
+  const base = { "data-site-id": "s", "data-canister-url": "https://a.icp0.io" };
+  it.each([
+    [undefined, []],
+    ["/a/:id,/b/:id", ["/a/:id", "/b/:id"]],
+    ["/a/:id\n/b/:id\r\n /c/:x", ["/a/:id", "/b/:id", "/c/:x"]],
+    ["/a/:id /nope /b/:id/ x", ["/a/:id"]],
+  ])("reads %j", (attr, want) => {
+    const attrs: Record<string, string> = attr === undefined ? base : { ...base, "data-path-patterns": attr };
+    expect(readConfig(el(attrs))?.patterns).toEqual(want);
+  });
 });
