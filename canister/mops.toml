@@ -12,3 +12,4 @@ candid = "analytics.did"
 
 [dev-dependencies]
 bench = "2.0.1"
+test = "2.1.2"

@@ -1,3 +1,8 @@
+import { suite; test } "mo:test";
 import Health "../src/Health";
 
-assert Health.status() == "ok";
+suite("Health", func() {
+  test("status reports ok", func() {
+    assert Health.status() == "ok";
+  });
+});
