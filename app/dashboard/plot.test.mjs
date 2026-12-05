@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readStyle, tokenNames, usedVars, hasRawColor } from "../css-helpers.mjs";
+import { cssRules, readStyle, tokenNames, usedVars, hasRawColor } from "../css-helpers.mjs";
 import { hourBuckets, minuteBuckets } from "./range.js";
 import { niceMax, seriesValues, barHeights, gridLines, axisLabels, indexFromX, stepIndex, chartLabel, mountChart, barText } from "./plot.js";
 
@@ -39,7 +39,8 @@ test("a day with 0 has no bar", () => {
   chart.update(mk([3, 5, 0]), { metric: "visitors", rangeId: "7d" });
   assert.equal(bars()[0].classList.has("plot-bar--zero"), false);
   assert.equal(bars()[2].classList.has("plot-bar--zero"), true);
-  assert.match(readStyle("plot"), /\.dash \.plot-bar--zero\s*\{[^}]*min-height:\s*0;/);
+  const zero = cssRules(readStyle("plot")).find((r) => r.selectors.includes(".dash .plot-bar--zero"));
+  assert.equal(zero?.decls["min-height"], "0");
 });
 
 test("barHeights and gridLines", () => {
@@ -209,10 +210,9 @@ test("plot.css uses declared tokens only and respects reduced motion", () => {
   const names = tokenNames();
   for (const v of usedVars(css)) assert.ok(names.has(v), `undeclared token ${v}`);
   assert.equal(hasRawColor(css), false);
-  assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
-  for (const sel of css.match(/^[^\s@}/][^{]*(?=\{)/gm) ?? []) {
-    for (const s of sel.split(",")) assert.match(s.trim(), /^\.dash /);
-  }
+  const rules = cssRules(css);
+  assert.ok(rules.some((r) => r.media === "(prefers-reduced-motion: reduce)"));
+  for (const { selectors } of rules) for (const s of selectors) assert.match(s, /^\.dash /);
 });
 
 const bk = (sessions, bounces, i = 0) => ({ label: "", start: day(10 - i), views: sessions, sessions, visitors: sessions, bounces });

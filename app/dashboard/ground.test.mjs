@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { renderGround as renderGroundHtml } from "./ground.js";
 const renderGround = (...args) => String(renderGroundHtml(...args));
 import { escape } from "../ui/html.js";
-import { readStyle, tokenNames, usedVars, hasRawColor } from "../css-helpers.mjs";
+import { cssRules, readStyle, tokenNames, usedVars, hasRawColor } from "../css-helpers.mjs";
 
 const r = (key, visitors) => ({ key, views: visitors * 2, sessions: visitors, visitors });
 const many = (n, prefix = "k") => Array.from({ length: n }, (_, i) => r(`${prefix}${i}`, i + 1));
@@ -296,12 +296,10 @@ test("ledger.css uses declared tokens, no raw colour, has the 900px query", () =
   const names = tokenNames();
   for (const v of usedVars(css)) assert.ok(names.has(v), `undeclared ${v}`);
   assert.equal(hasRawColor(css), false);
-  assert.match(css, /@media \(max-width: 900px\)/);
-  const media = css.match(/@media \(max-width: 900px\) \{([\s\S]*?)\n\}/)[1];
-  assert.match(media, /\.dash \.ledger-strip \{[^}]*grid-template-columns:\s*1fr;/);
-  for (const sel of css.replace(/\/\*[\s\S]*?\*\//g, "").match(/^[^@\s}][^{]*(?=\{)/gm) ?? []) {
-    for (const s of sel.split(",")) assert.match(s.trim(), /^\.dash /);
-  }
+  const rules = cssRules(css);
+  const strip = rules.find((r) => r.media === "(max-width: 900px)" && r.selectors.includes(".dash .ledger-strip"));
+  assert.equal(strip?.decls["grid-template-columns"], "1fr");
+  for (const { selectors } of rules) for (const s of selectors) assert.match(s, /^\.dash /);
 });
 
 const shareList = (html) => [...html.matchAll(/ledger-share">(\d+)%/g)].map((m) => Number(m[1]));
@@ -326,20 +324,19 @@ test("shown shares sum to at most 100 when rows are cut", () => {
 });
 
 test("ledger.css uses --dash-bar and --dash-head in the right rules", () => {
-  const css = readStyle("ledger").replace(/\/\*[\s\S]*?\*\//g, "");
-  const body = (sel) => css.match(new RegExp(`${sel.replace(/\./g, "\\.")}\\s*\\{([^}]*)\\}`))[1];
-  assert.match(body(".dash .ledger-bar"), /background:\s*var\(--dash-bar\)/);
-  assert.match(body(".dash .ledger-head"), /border-bottom:[^;]*var\(--dash-head\)/);
-  assert.match(body(".dash .ledger-events--empty"), /border-top:[^;]*var\(--dash-head\)/);
+  const rules = cssRules(readStyle("ledger"));
+  const decl = (sel, prop) => rules.find((r) => r.selectors.includes(sel) && r.decls[prop])?.decls[prop];
+  assert.match(decl(".dash .ledger-bar", "background"), /var\(--dash-bar\)/);
+  assert.match(decl(".dash .ledger-head", "border-bottom"), /var\(--dash-head\)/);
+  assert.match(decl(".dash .ledger-events--empty", "border-top"), /var\(--dash-head\)/);
 });
 
 test("ledger.css gives .dash .ledger-tab a box at least 24px high", () => {
-  const css = readStyle("ledger").replace(/\/\*[\s\S]*?\*\//g, "");
-  const m = css.match(/\.dash \.ledger-tab\s*\{([^}]*)\}/);
-  assert.ok(m);
-  const h = m[1].match(/min-height:\s*(\d+(?:\.\d+)?)px/);
-  assert.ok(h && Number(h[1]) >= 24);
-  assert.match(m[1], /box-sizing:\s*border-box/);
+  const rule = cssRules(readStyle("ledger")).find((r) => r.selectors.includes(".dash .ledger-tab") && r.decls["min-height"]);
+  assert.ok(rule);
+  assert.ok(parseFloat(rule.decls["min-height"]) >= 24);
+  assert.match(rule.decls["min-height"], /px$/);
+  assert.equal(rule.decls["box-sizing"], "border-box");
 });
 
 test("a note is printed before the lists and escaped", () => {
@@ -352,8 +349,8 @@ test("a note is printed before the lists and escaped", () => {
 });
 
 test("ledger.css has a .dash .ledger-range-note rule", () => {
-  const css = readStyle("ledger").replace(/\/\*[\s\S]*?\*\//g, "");
-  assert.match(css, /\.dash \.ledger-range-note\s*\{[^}]*margin:\s*0 0 24px/);
+  const rule = cssRules(readStyle("ledger")).find((r) => r.selectors.includes(".dash .ledger-range-note"));
+  assert.equal(rule?.decls.margin, "0 0 24px");
 });
 
 test("no rejected note when rejected is 0, missing or not a number", () => {
