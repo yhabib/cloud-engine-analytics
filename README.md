@@ -183,6 +183,12 @@ The bounce count is correct from the first full UTC day after the canister was u
 
 `rejected` is the number of beacons for the site that received HTTP 429 on the UTC days in the requested range, within the retention window. Days before the upgrade that starts counting 429 answers contribute 0.
 
+`events` has one row per event name, the 100 with the most events: `name`, `count` (the number of times the event happened) and `visitors` (the distinct visitors of the event per day, summed over the range like the other visitor numbers).
+
+`eventDays` is the per-day series: rows `{ day; name; count; visitors }` for the first 10 events of `events`, only for days on which the event happened, ascending by day and then by name.
+
+The rate of an event is its visitors divided by the visitors of the same day (`days`) or of the range (`total.visitors`). It is absent when the event has 0 visitors (counts stored before event visitors were counted) or the day or range has no visitors. In a range that includes days before the upgrade, the rate counts only the event visitors since then.
+
 The stats of a range read the rollup of each month whose closed days are all in the range, and the stored days for the rest.
 
 `canister/bench/stats-year.bench.mo` measures the stats of a full year for one site with 1000 keys in each list every day. CI runs it with `mops bench` and fails above 2 billion instructions. It measures about 1.84 billion instructions with the month rollups and about 17.7 billion without them, which is over the 5 billion limit of a query.
