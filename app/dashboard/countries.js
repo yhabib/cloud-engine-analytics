@@ -251,6 +251,10 @@ ZA Africa/Johannesburg
 ZM Africa/Lusaka
 ZW Africa/Harare`;
 
+/** @typedef {import("./types.js").Row} Row */
+/** @typedef {Row & { name: string }} CountryRow */
+
+/** @type {Map<string, string>} */
 const ZONES = new Map();
 for (const line of DATA.trim().split("\n")) {
   const [code, ...zones] = line.split(" ");
@@ -259,6 +263,10 @@ for (const line of DATA.trim().split("\n")) {
 
 const names = new Intl.DisplayNames(["en"], { type: "region" });
 
+/**
+ * @param {string} timeZone
+ * @returns {{ code: string, name: string } | null}
+ */
 export function countryOf(timeZone) {
   const code = ZONES.get(timeZone);
   if (!code) return null;
@@ -271,7 +279,12 @@ export function countryOf(timeZone) {
   return { code, name: name || code };
 }
 
+/**
+ * @param {readonly Row[] | null | undefined} timeZoneRows
+ * @returns {CountryRow[]}
+ */
 export function countries(timeZoneRows) {
+  /** @type {Map<string, CountryRow>} */
   const byKey = new Map();
   for (const row of timeZoneRows || []) {
     const c = countryOf(row.key);
@@ -288,6 +301,10 @@ export function countries(timeZoneRows) {
   return [...byKey.values()].sort((a, b) => b.views - a.views || a.name.localeCompare(b.name, "en"));
 }
 
+/**
+ * @param {unknown} code
+ * @returns {string}
+ */
 export function flagOf(code) {
   if (typeof code !== "string" || !/^[A-Za-z]{2}$/.test(code)) return "";
   return [...code.toUpperCase()].map((c) => String.fromCodePoint(0x1f1e6 + c.charCodeAt(0) - 65)).join("");
