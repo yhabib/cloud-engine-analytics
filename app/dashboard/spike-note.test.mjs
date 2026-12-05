@@ -21,7 +21,10 @@ test("median 0 has no ratio", () => {
 test("second line: loading, failed and loaded", () => {
   assert.match(spikeNoteHtml({ ...base, top: undefined }), /Loading the top source and page…/);
   assert.match(spikeNoteHtml({ ...base, top: null }), /The top source and page could not be loaded\./);
-  assert.match(spikeNoteHtml({ ...base, top: { source: "Direct", page: "/pricing" } }), /Top source: Direct · Top page: \/pricing$/);
+  assert.match(
+    spikeNoteHtml({ ...base, top: { source: "Direct", page: "/pricing" } }),
+    /Top source: Direct · Top page: \/pricing$/,
+  );
   assert.match(spikeNoteHtml({ ...base, top: { source: null, page: null } }), /Top source: none · Top page: none$/);
 });
 
@@ -37,7 +40,10 @@ test("returns Html", () => {
 });
 
 test("a script-like source and page come out escaped", () => {
-  const out = spikeNoteHtml({ ...base, top: { source: "<img src=x onerror=alert(1)>", page: "<img src=x onerror=alert(1)>" } });
+  const out = spikeNoteHtml({
+    ...base,
+    top: { source: "<img src=x onerror=alert(1)>", page: "<img src=x onerror=alert(1)>" },
+  });
   assert.ok(!out.includes("<img"));
   assert.match(out, /&lt;img src=x onerror=alert\(1\)&gt;/);
 });

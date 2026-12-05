@@ -14,7 +14,10 @@ test("notice text is visible in a paragraph next to the form", () => {
     "Notes are stored in this browser only. Other devices and other viewers do not see them.",
   );
   const html = String(renderNotePanel({}));
-  assert.match(html, /<p class="notes__local">Notes are stored in this browser only\. Other devices and other viewers do not see them\.<\/p>/);
+  assert.match(
+    html,
+    /<p class="notes__local">Notes are stored in this browser only\. Other devices and other viewers do not see them\.<\/p>/,
+  );
 });
 
 test("form fields and data attributes", () => {
@@ -41,7 +44,14 @@ test("escapes note texts and attribute values", () => {
 });
 
 test("lists newest day first with dates and accessible buttons", () => {
-  const html = String(renderNotePanel({ notes: [{ day: 20000, text: "old" }, { day: DAY, text: "new" }] }));
+  const html = String(
+    renderNotePanel({
+      notes: [
+        { day: 20000, text: "old" },
+        { day: DAY, text: "new" },
+      ],
+    }),
+  );
   assert.ok(html.indexOf(">new<") < html.indexOf(">old<"));
   assert.match(html, /Mar 4, 2026/);
   assert.match(html, /data-note-edit="20516" aria-label="Edit note of Mar 4, 2026">Edit</);

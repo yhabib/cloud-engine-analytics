@@ -1,6 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { SPIKE_FACTOR, SPIKE_MIN_GAIN, SPIKE_MIN_SAMPLES, SPIKE_METRICS, weekdayOf, median, findSpikes, topOfDay } from "./spikes.js";
+import {
+  SPIKE_FACTOR,
+  SPIKE_MIN_GAIN,
+  SPIKE_MIN_SAMPLES,
+  SPIKE_METRICS,
+  weekdayOf,
+  median,
+  findSpikes,
+  topOfDay,
+} from "./spikes.js";
 
 const row = (day, visitors, extra = {}) => ({ day, views: 0, sessions: 0, visitors, bounces: 0, ...extra });
 // days 7, 14, 21, 28 share a weekday with day 0 (+7k)
@@ -87,8 +96,14 @@ test("findSpikes: unsupported metrics and bad inputs", () => {
 
 test("topOfDay", () => {
   const ref = (key, visitors) => ({ key, views: 0, sessions: 0, visitors });
-  assert.deepEqual(topOfDay({ referrers: [ref("a", 1), ref("b", 5)], paths: [ref("/x", 2), ref("/y", 1)] }), { source: "b", page: "/x" });
-  assert.deepEqual(topOfDay({ referrers: [ref("a", 3), ref("b", 3)], paths: [ref("/x", 3), ref("/y", 3)] }), { source: "a", page: "/x" });
+  assert.deepEqual(topOfDay({ referrers: [ref("a", 1), ref("b", 5)], paths: [ref("/x", 2), ref("/y", 1)] }), {
+    source: "b",
+    page: "/x",
+  });
+  assert.deepEqual(topOfDay({ referrers: [ref("a", 3), ref("b", 3)], paths: [ref("/x", 3), ref("/y", 3)] }), {
+    source: "a",
+    page: "/x",
+  });
   assert.equal(topOfDay({ referrers: [ref("", 4), ref("a", 1)] }).source, "Direct");
   assert.equal(topOfDay({ referrers: [ref("(none)", 4)] }).source, "Direct");
   assert.deepEqual(topOfDay({ referrers: [], paths: [] }), { source: null, page: null });
