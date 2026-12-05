@@ -3,6 +3,7 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, write
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
+import { fontsDir, stylesDir as sharedStylesDir } from "@cloud-engine-analytics/shared/paths.mjs";
 import { applyShell, GITHUB_URL } from "../app/shell.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -87,7 +88,7 @@ export async function build(outDir = defaultOutDir, env = process.env) {
     logLevel: "silent",
   });
 
-  const styleDirs = [join(here, "../app/styles"), join(here, "styles")];
+  const styleDirs = [sharedStylesDir, join(here, "styles")];
   const sheets = new Map();
   for (const dir of styleDirs) {
     for (const f of readdirSync(dir).filter((f) => f.endsWith(".css"))) sheets.set(f, join(dir, f));
@@ -96,7 +97,6 @@ export async function build(outDir = defaultOutDir, env = process.env) {
   const css = ["tokens.css", "base.css", ...rest].map((f) => readFileSync(sheets.get(f), "utf8"));
   writeFileSync(join(outDir, "styles.css"), css.join("\n"));
 
-  const fontsDir = join(here, "../app/fonts");
   mkdirSync(join(outDir, "fonts"), { recursive: true });
   for (const f of readdirSync(fontsDir).filter((f) => f.endsWith(".woff2"))) {
     cpSync(join(fontsDir, f), join(outDir, "fonts", f));
