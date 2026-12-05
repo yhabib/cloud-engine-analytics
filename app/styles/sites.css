@@ -222,3 +222,12 @@ a.site-card:focus-visible {
     animation: none;
   }
 }
+
+.sites__patterns code {
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.sites__none {
+  color: var(--color-text-muted);
+}

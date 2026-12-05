@@ -29,3 +29,31 @@ export function parseOrigins(text) {
   }
   return { origins, invalid };
 }
+
+// Path pattern rule: 2-200 characters, "/" first and not last, non-empty segments, each a
+// parameter (":" and 1-32 of A-Za-z0-9_) or a literal (no leading ":", none of ? # , space tab CR LF),
+// and at least one parameter.
+export function isValidPathPattern(text) {
+  if (typeof text !== "string" || text.length < 2 || text.length > 200) return false;
+  if (!text.startsWith("/") || text.endsWith("/")) return false;
+  let hasParam = false;
+  for (const seg of text.slice(1).split("/")) {
+    if (seg === "") return false;
+    if (seg.startsWith(":")) {
+      if (!/^:[A-Za-z0-9_]{1,32}$/.test(seg)) return false;
+      hasParam = true;
+    } else if (/[?#, \t\n\r]/.test(seg)) return false;
+  }
+  return hasParam;
+}
+
+export function parsePathPatterns(text) {
+  const patterns = [];
+  const invalid = [];
+  for (const part of String(text ?? "").split(/[\s,]+/)) {
+    if (part === "") continue;
+    if (!isValidPathPattern(part)) invalid.push(part);
+    else if (!patterns.includes(part)) patterns.push(part);
+  }
+  return { patterns, invalid };
+}
