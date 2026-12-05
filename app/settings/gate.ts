@@ -1,5 +1,5 @@
 import { renderNotOwner } from "../dashboard/onboarding.js";
-import { html, raw } from "../ui/html.js";
+import { html, raw } from "@cloud-engine-analytics/shared/ui/html.js";
 import type { ControllerState } from "./types.ts";
 
 // Inner HTML of #gate for the given controller state.

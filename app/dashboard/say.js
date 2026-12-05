@@ -2,7 +2,7 @@
 // The sentence at the top of the dashboard.
 // Pure: returns Html.
 
-import { html, raw } from "../ui/html.js";
+import { html, raw } from "@cloud-engine-analytics/shared/ui/html.js";
 import { formatMetric, unitOf } from "./metrics.js";
 import { RANGES, DEFAULT_RANGE, NOTE_RANGE } from "./range.js";
 import { hourLabel, hourDay, zoneName } from "./zone.js";
@@ -37,7 +37,7 @@ const BREAK = raw('<br class="say-br"> ');
 
 /**
  * @param {string} pick
- * @param {import("../ui/html.js").Html} inner
+ * @param {import("@cloud-engine-analytics/shared/ui/html.js").Html} inner
  */
 function chip(pick, inner) {
   return html`<button type="button" class="say-tok" data-pick="${pick}" aria-haspopup="menu" aria-expanded="false">${inner}${CHEVRON}</button>`;

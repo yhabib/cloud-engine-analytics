@@ -1,6 +1,6 @@
 // The note under the metric row for a spike day bar.
 // Pure module: no DOM.
-import { html } from "../ui/html.js";
+import { html } from "@cloud-engine-analytics/shared/ui/html.js";
 import { formatMetric, unitOf } from "./metrics.js";
 
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];

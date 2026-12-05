@@ -30,7 +30,7 @@ import {
   POLL_MS,
 } from "./onboarding.js";
 import { topOfDay } from "./spikes.js";
-import { html } from "../ui/html.js";
+import { html } from "@cloud-engine-analytics/shared/ui/html.js";
 import { validateCreate } from "../lib/validate.ts";
 
 export const LIVE_MS = 30000;
@@ -70,7 +70,7 @@ export function errorMessage(error) {
 /** @typedef {import("./types.js").DayRow} DayRow */
 /** @typedef {import("./types.js").HourRow} HourRow */
 /** @typedef {import("./types.js").Realtime} Realtime */
-/** @typedef {import("../ui/html.js").Html} Html */
+/** @typedef {import("@cloud-engine-analytics/shared/ui/html.js").Html} Html */
 
 /**
  * The object passed to `render`.
