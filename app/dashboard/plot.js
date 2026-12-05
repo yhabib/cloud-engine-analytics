@@ -6,7 +6,8 @@ import { metricValue, formatMetric, unitOf } from "./metrics.js";
 
 /** @typedef {import("./range.js").Bucket} Bucket */
 /** @typedef {{ kind?: string, zone?: string, timeZone?: string }} AxisOptions */
-/** @typedef {AxisOptions & { metric?: string, rangeId?: string, spikes?: boolean[] }} ChartOptions */
+/** @typedef {{ day: number, text: string }} Note */
+/** @typedef {AxisOptions & { metric?: string, rangeId?: string, spikes?: boolean[], notes?: Note[], noteHref?: ((day: number) => string | null) | null }} ChartOptions */
 /**
  * @typedef {{
  *   update(series: Bucket[], options?: ChartOptions): void,
@@ -214,7 +215,6 @@ export function mountChart(plotEl, axisEl, { onScrub } = {}) {
   plotEl.className = [plotEl.className, "plot-chart"].filter(Boolean).join(" ");
   if (axisEl) axisEl.className = [axisEl.className, "plot-axis"].filter(Boolean).join(" ");
   plotEl.setAttribute("tabindex", "0");
-  plotEl.setAttribute("role", "img");
 
   const grids = [0, 50].map((at) => {
     const line = make("div", "plot-grid");
@@ -225,7 +225,11 @@ export function mountChart(plotEl, axisEl, { onScrub } = {}) {
     return label;
   });
   const barsEl = make("div", "plot-bars");
+  // The image role sits on the bars layer so the note markers stay reachable.
+  barsEl.setAttribute("role", "img");
   plotEl.appendChild(barsEl);
+  const notesEl = make("div", "plot-notes");
+  plotEl.appendChild(notesEl);
 
   const live = make("p", "visually-hidden");
   live.setAttribute("aria-live", "polite");
@@ -259,8 +263,117 @@ export function mountChart(plotEl, axisEl, { onScrub } = {}) {
     if (onScrub) onScrub(at);
   }
 
+  /** @type {HTMLElement[]} */
+  let markers = [];
+  /** @type {{ marker: HTMLElement, mode: string } | null} */
+  let open = null;
+
+  /** @param {any} node */
+  const inNotes = (node) => !!node && typeof notesEl.contains === "function" && notesEl.contains(node);
+  /** @param {any} e */
+  function onDocKey(e) {
+    if (e.key !== "Escape" || !open) return;
+    const marker = open.marker;
+    const focusIn = doc.activeElement && inNotes(doc.activeElement);
+    closePopover();
+    if (focusIn && typeof marker.focus === "function") marker.focus();
+  }
+  /** @param {any} e */
+  function onDocPointer(e) {
+    if (open && !inNotes(e.target)) closePopover();
+  }
+  function closePopover() {
+    if (!open) return;
+    open = null;
+    notesEl.replaceChildren(...markers);
+    doc.removeEventListener?.("keydown", onDocKey);
+    doc.removeEventListener?.("pointerdown", onDocPointer);
+  }
+  /**
+   * @param {HTMLElement} marker
+   * @param {number} index
+   * @param {number} n
+   * @param {Note} note
+   * @param {((day: number) => string | null) | null} href
+   * @param {string} mode
+   */
+  function openPopover(marker, index, n, note, href, mode) {
+    if (open && open.marker === marker) {
+      if (mode === "click") open.mode = "click";
+      return;
+    }
+    closePopover();
+    const pop = make("div", index >= n / 2 ? "plot-note-pop plot-note-pop--left" : "plot-note-pop");
+    pop.setAttribute("role", "group");
+    pop.setAttribute("aria-label", "Note");
+    pop.style.gridColumn = String(index + 1);
+    const date = make("p", "plot-note-date");
+    date.textContent = `${new Date(note.day * DAY_MS).toISOString().slice(0, 10)} UTC`;
+    const text = make("p", "plot-note-text");
+    text.textContent = note.text;
+    pop.appendChild(date);
+    pop.appendChild(text);
+    const url = href ? href(note.day) : null;
+    if (url) {
+      const link = make("a", "plot-note-link");
+      link.setAttribute("href", url);
+      link.textContent = "Show 7 days before and after";
+      pop.appendChild(link);
+    }
+    const k = markers.indexOf(marker);
+    notesEl.insertBefore(pop, markers[k + 1] ?? null);
+    open = { marker, mode };
+    doc.addEventListener?.("keydown", onDocKey);
+    doc.addEventListener?.("pointerdown", onDocPointer);
+    pop.addEventListener("pointerleave", (e) => {
+      if (open && open.mode === "hover" && e.relatedTarget !== marker) closePopover();
+    });
+    pop.addEventListener("focusout", (e) => {
+      if (open && open.mode === "focus" && !inNotes(e.relatedTarget)) closePopover();
+    });
+  }
+  /**
+   * @param {Bucket[]} list
+   * @param {string | undefined} rangeId
+   * @param {Note[]} notes
+   * @param {((day: number) => string | null) | null} href
+   */
+  function drawNotes(list, rangeId, notes, href) {
+    closePopover();
+    markers = [];
+    if (rangeId && seriesKind(rangeId) === "day" && Array.isArray(notes)) {
+      const n = list.length;
+      for (const note of notes) {
+        const index = list.findIndex((b) => b.start === note.day);
+        if (index < 0) continue;
+        const marker = make("button", "plot-note");
+        marker.setAttribute("type", "button");
+        marker.setAttribute("data-note-day", String(note.day));
+        marker.setAttribute("aria-label", `Note on ${shortDate.format(new Date(note.day * DAY_MS))}: ${note.text}`);
+        marker.style.gridColumn = String(index + 1);
+        marker.addEventListener("pointerenter", (e) => {
+          if (!e || e.pointerType !== "touch") openPopover(marker, index, n, note, href, "hover");
+        });
+        marker.addEventListener("pointerleave", (e) => {
+          if (open && open.marker === marker && open.mode === "hover" && !inNotes(e && e.relatedTarget)) closePopover();
+        });
+        marker.addEventListener("focus", () => openPopover(marker, index, n, note, href, "focus"));
+        marker.addEventListener("blur", (e) => {
+          if (open && open.marker === marker && open.mode === "focus" && !inNotes(e && e.relatedTarget)) closePopover();
+        });
+        marker.addEventListener("click", () => {
+          if (open && open.marker === marker && open.mode === "click") closePopover();
+          else openPopover(marker, index, n, note, href, "click");
+        });
+        markers.push(marker);
+      }
+    }
+    notesEl.style.gridTemplateColumns = `repeat(${list.length}, minmax(0, 1fr))`;
+    notesEl.replaceChildren(...markers);
+  }
+
   /** @type {Chart["update"]} */
-  function update(series, { metric, rangeId, kind, zone, timeZone, spikes } = {}) {
+  function update(series, { metric, rangeId, kind, zone, timeZone, spikes, notes = [], noteHref = null } = {}) {
     const list = Array.isArray(series) ? series : [];
     current = list;
     currentOpts = { metric, rangeId };
@@ -297,7 +410,8 @@ export function mountChart(plotEl, axisEl, { onScrub } = {}) {
       if (on) anySpike = true;
     });
     const label = chartLabel(UNITS[/** @type {string} */ (metric)] ?? UNITS.visitors, rangeId, kind);
-    plotEl.setAttribute("aria-label", anySpike ? `${label} ${SPIKE_NOTE}` : label);
+    barsEl.setAttribute("aria-label", anySpike ? `${label} ${SPIKE_NOTE}` : label);
+    drawNotes(list, rangeId, notes, noteHref);
     live.textContent = "";
     if (at != null) {
       at = null;
@@ -318,8 +432,13 @@ export function mountChart(plotEl, axisEl, { onScrub } = {}) {
     const r = barsEl.getBoundingClientRect();
     return indexFromX(e.clientX, r.left, r.width, barPad(), bars.length);
   };
-  plotEl.addEventListener("pointermove", (e) => scrub(indexAt(e)));
+  /** @param {any} e */
+  const onNote = (e) => inNotes(e && e.target);
+  plotEl.addEventListener("pointermove", (e) => {
+    if (!onNote(e)) scrub(indexAt(e));
+  });
   plotEl.addEventListener("pointerdown", (e) => {
+    if (onNote(e)) return;
     const i = indexAt(e);
     // A second tap on the bar that is already read closes it.
     scrub(e.pointerType === "touch" && i != null && i === at ? null : i);
