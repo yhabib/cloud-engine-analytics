@@ -41,6 +41,18 @@
   white-space: nowrap;
 }
 
+.sites__public {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.sites__link {
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
 .dash .dash-say:has(#principal) {
   padding-bottom: var(--space-8);
 }
