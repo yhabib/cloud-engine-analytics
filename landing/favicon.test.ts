@@ -9,8 +9,8 @@ const A = "aaaaa-bbbbb-ccccc-ddddd-cai";
 const L = "rrkah-fqaaa-aaaaa-aaaaq-cai";
 const design = readFileSync(new URL("../design/icon.svg", import.meta.url));
 
-function htmlFiles(dir, base = dir) {
-  const out = [];
+function htmlFiles(dir: string, base: string = dir): string[] {
+  const out: string[] = [];
   for (const e of readdirSync(dir, { withFileTypes: true })) {
     const p = join(dir, e.name);
     if (e.isDirectory()) out.push(...htmlFiles(p, base));
