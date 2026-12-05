@@ -347,7 +347,7 @@ function parsePrincipal(text) {
 }
 
 /**
- * @param {{ canisterId?: string, identity?: Identity | null, host?: string, actor?: unknown }} [options]
+ * @param {{ canisterId?: string, identity?: unknown, host?: string, actor?: unknown }} [options]
  * @returns {FullClient}
  */
 export function createClient({ canisterId, identity, host, actor } = {}) {
@@ -357,7 +357,8 @@ export function createClient({ canisterId, identity, host, actor } = {}) {
     if (!real) {
       const agent = await HttpAgent.create({
         host: host ?? window.location.origin,
-        ...(identity ? { identity } : {}),
+        // Callers (settings) pass the identity as unknown; it is an Identity at runtime.
+        ...(identity ? { identity: /** @type {Identity} */ (identity) } : {}),
       });
       // The actor from createActor is untyped: cast it to the methods used here.
       real = /** @type {CanisterActor} */ (
