@@ -38,9 +38,20 @@ test("tracker.js and icon.svg are copies of their sources", () =>
 test("styles.css starts with tokens, then base, then the rest sorted", () =>
   built({}, (dir) => {
     const css = readFileSync(join(dir, "styles.css"), "utf8");
-    const at = (n) => css.indexOf(readFileSync(new URL(`./styles/${n}.css`, import.meta.url), "utf8").slice(0, 60));
-    assert.equal(at("tokens"), 0);
-    assert.ok(at("tokens") < at("base") && at("base") < at("button") && at("button") < at("tabs"));
+    assert.ok(css.startsWith(":root{"));
+    const order = ["*,*:before,*:after{", ".button{", ".tabs__list{"].map((rule) => css.indexOf(rule));
+    assert.ok(order.every((i) => i > 0), `rules missing: ${order}`);
+    assert.ok(order[0] < order[1] && order[1] < order[2], `order: ${order}`);
+  }));
+
+test("styles.css is minified and keeps the font urls", () =>
+  built({}, (dir) => {
+    const css = readFileSync(join(dir, "styles.css"), "utf8");
+    const dirSrc = new URL("./styles/", import.meta.url);
+    const source = readdirSync(dirSrc).filter((f) => f.endsWith(".css")).map((f) => readFileSync(new URL(f, dirSrc), "utf8")).join("\n");
+    assert.ok(!css.includes("/*"));
+    assert.ok(css.length < source.length);
+    assert.ok(css.includes("url(/fonts/switzer-400.woff2)") || css.includes('url("/fonts/switzer-400.woff2")'));
   }));
 
 test("the pages carry the canister id in the meta and the docs link", () =>
