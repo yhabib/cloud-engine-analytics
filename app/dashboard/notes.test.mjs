@@ -40,13 +40,24 @@ test("parseNotes keeps the 100 highest days", () => {
 
 test("applyNote adds, replaces and sorts", () => {
   let r = applyNote([{ day: 5, text: "b" }], 2, " a ");
-  assert.deepEqual(r, { notes: [{ day: 2, text: "a" }, { day: 5, text: "b" }] });
+  assert.deepEqual(r, {
+    notes: [
+      { day: 2, text: "a" },
+      { day: 5, text: "b" },
+    ],
+  });
   r = applyNote(r.notes, 2, "new");
-  assert.deepEqual(r.notes, [{ day: 2, text: "new" }, { day: 5, text: "b" }]);
+  assert.deepEqual(r.notes, [
+    { day: 2, text: "new" },
+    { day: 5, text: "b" },
+  ]);
 });
 
 test("applyNote deletes on empty text", () => {
-  const notes = [{ day: 1, text: "a" }, { day: 2, text: "b" }];
+  const notes = [
+    { day: 1, text: "a" },
+    { day: 2, text: "b" },
+  ];
   assert.deepEqual(applyNote(notes, 1, "").notes, [{ day: 2, text: "b" }]);
   assert.deepEqual(applyNote(notes, 2, "  \n ").notes, [{ day: 1, text: "a" }]);
   assert.deepEqual(applyNote(notes, 9, "").notes, notes);
