@@ -133,7 +133,7 @@ icp deploy -e ic</code></pre><button type="button" class="button copy__button" d
 <h2 class="page__heading" id="stores-title">What the canister stores</h2>
 <div class="card">
 <div class="card__body">
-<p>The canister stores daily aggregates per site, per UTC day: page views, sessions and unique visitors. It keeps them in total and by path, referrer host, UTM source, device class, browser, OS, language and time zone. Custom events are counted by name, or by <code>name:value</code> when a value is sent.</p>
+<p>The canister stores daily aggregates per site, per UTC day: page views, sessions and unique visitors. It keeps them in total and by path, referrer host, UTM source, device class, browser, OS, language and time zone. Custom events keep a count and unique visitors per name (or <code>name:value</code> when a value is sent) and UTC day, counting visitors who sent a page view to that site the same day; older events keep their count with 0 visitors, and the month of the upgrade has partial event visitors.</p>
 <p>It keeps 13 months (396 days) and drops older days. <code>delete_site_data(site)</code> deletes every stored day of a site. Only an owner can call it.</p>
 <p>It never stores:</p>
 <ul>

@@ -150,7 +150,7 @@ A path that ends with `/index.html` is counted as the path of its folder (`/docs
 
 Each day also counts bounces. A bounce is a session with exactly one page view, with the same session rule as sessions (below). Bounces are counted only in the total of a day, not per path, referrer or other dimension. The only extra state is, for the current day, which sessions have had one page view so far. It uses the same visitor hash as the session state and is dropped at the end of the day like it.
 
-Custom events are counted by name. When a beacon has a value, the key is `name:value` instead, each part cut to 64 characters. The cap of 1000 keys per day, and per month rollup, is the same, so values must come from a small fixed set.
+Custom events keep a count and unique visitors per name and UTC day. A visitor is counted for an event only if they also sent a page view to that site the same UTC day; events stored before this version keep their count with 0 visitors, and the month of the upgrade has partial event visitors. When a beacon has a value, the key is `name:value` instead, each part cut to 64 characters. The cap of 1000 keys per day, and per month rollup, is the same, so values must come from a small fixed set.
 
 One site counts at most 100000 distinct visitors per UTC day. After that, page views of new visitors are still counted, but not as new visitors or sessions.
 

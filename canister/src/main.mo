@@ -35,12 +35,16 @@ persistent actor Analytics {
   var salt : ?Visitor.Salt = null;
   var visitorWindow : RateLimit.Window = RateLimit.empty();
   var siteWindow : RateLimit.Window = RateLimit.empty();
-  // `store` and `rollups` keep their old types and exist only for the upgrade to `days` and `months`
-  // (which add `bounces`). Their initializers run once; `postupgrade` empties them.
+  // Stable migration chain:
+  // - `store`/`rollups` (V1, before `bounces`) upgrade to `days`/`months` (V2, with `bounces`).
+  // - `days`/`months` (V2, events as Nat) upgrade to `dayState`/`monthState` (V3, events as KeyCount).
+  // Old vars keep their stored types; their initializers run once on upgrade and `postupgrade` empties them.
   var store : Migration.StoreV1 = Migration.emptyStore();
   var rollups : Migration.RollupV1 = Migration.emptyRollups();
-  var days : Store.State = Migration.store(store);
-  var months : Rollup.State = Migration.rollups(rollups);
+  var days : Migration.StoreV2 = Migration.storeV2(store);
+  var months : Migration.RollupV2 = Migration.rollupsV2(rollups);
+  var dayState : Store.State = Migration.storeV3(days);
+  var monthState : Rollup.State = Migration.rollupsV3(months);
 
   // Visitors of the last 5 minutes, for `live`. Added after the first deploy; `store` is unchanged.
   var liveState : Live.State = Live.empty();
@@ -61,8 +65,8 @@ persistent actor Analytics {
   transient var midnightTimer : ?Timer.TimerId = null;
 
   func resetNow() {
-    let s = DailyReset.run({ days; live = liveState; salt; visitorWindow; siteWindow }, Time.now());
-    days := s.days;
+    let s = DailyReset.run({ days = dayState; live = liveState; salt; visitorWindow; siteWindow }, Time.now());
+    dayState := s.days;
     liveState := s.live;
     salt := s.salt;
     visitorWindow := s.visitorWindow;
@@ -88,6 +92,8 @@ persistent actor Analytics {
   system func postupgrade() {
     store := Migration.emptyStore();
     rollups := Migration.emptyRollups();
+    days := Migration.emptyStoreV2();
+    months := Migration.emptyRollupsV2();
     resetNow();
     armMidnight<system>();
   };
@@ -143,10 +149,10 @@ persistent actor Analytics {
       let ?payload = Event.parse(req.body, site) else return Http.badRequest();
       let c = UserAgent.classify(ua);
       let hit : Types.Hit = { payload with device = c.device; browser = c.browser; os = c.os };
-      months := Rollup.close(months, days, today);
+      monthState := Rollup.close(monthState, dayState, today);
       let now = Time.now();
-      let (nextDays, counted) = Store.recordCounted(days, site.id, keys.visitorKey, now, hit, Store.maxVisitorsPerDay);
-      days := nextDays;
+      let (nextDays, counted) = Store.recordCounted(dayState, site.id, keys.visitorKey, now, hit, Store.maxVisitorsPerDay);
+      dayState := nextDays;
       if (hit.name == Types.pageview) {
         hourlyState := Hourly.record(hourlyState, site.id, now, counted);
         // Read the visitor's last page view before `Live.record` updates it.
@@ -215,8 +221,8 @@ persistent actor Analytics {
     if (not Owners.isOwner(owners, caller)) Runtime.trap(Errors.notAnOwner);
     sites := Sites.remove(sites, id);
     publicSites := Sites.setPublic(publicSites, id, false);
-    days := Store.deleteSite(days, id);
-    months := Rollup.deleteSite(months, id);
+    dayState := Store.deleteSite(dayState, id);
+    monthState := Rollup.deleteSite(monthState, id);
     liveState := Live.deleteSite(liveState, id);
     minutes := Minutes.deleteSite(minutes, id);
     hourlyState := Hourly.deleteSite(hourlyState, id);
@@ -235,8 +241,8 @@ persistent actor Analytics {
     if (from > to) Runtime.trap(Errors.invalidRange);
     let oldest = Store.oldestDay(Visitor.dayOf(Time.now()));
     let f = Nat.max(from, oldest);
-    let ds = Store.days(days, site, f, to);
-    { Stats.computeParts(site, from, to, ds, Rollup.parts(months, site, f, to, ds)) with
+    let ds = Store.days(dayState, site, f, to);
+    { Stats.computeParts(site, from, to, ds, Rollup.parts(monthState, site, f, to, ds)) with
       rejected = Rejects.total(rejects, site, f, to)
     };
   };
@@ -271,8 +277,8 @@ persistent actor Analytics {
   public shared ({ caller }) func delete_site_data(_site : Text) : async () {
     let site = _site;
     if (not Owners.isOwner(owners, caller)) Runtime.trap(Errors.notAnOwner);
-    days := Store.deleteSite(days, site);
-    months := Rollup.deleteSite(months, site);
+    dayState := Store.deleteSite(dayState, site);
+    monthState := Rollup.deleteSite(monthState, site);
     liveState := Live.deleteSite(liveState, site);
     minutes := Minutes.deleteSite(minutes, site);
     hourlyState := Hourly.deleteSite(hourlyState, site);
