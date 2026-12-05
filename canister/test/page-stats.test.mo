@@ -79,7 +79,7 @@ do {
 // a range that reads a month rollup gives the same rows as the stored days
 do {
   func hit(path : Text) : Types.Hit = {
-    name = Types.pageview; path; referrer = "(none)"; utmSource = "(none)"; device = "desktop";
+    name = Types.pageview; path; referrer = "(none)"; utmSource = "(none)"; utmMedium = "(none)"; utmCampaign = "(none)"; ref = "(none)"; device = "desktop";
     browser = "firefox"; os = "linux"; language = "en"; timeZone = "UTC";
   };
   var st = Store.empty();

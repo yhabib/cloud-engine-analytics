@@ -4,7 +4,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { fontsDir, stylesDir as sharedStylesDir, uiDir } from "@cloud-engine-analytics/shared/paths.mjs";
 import { GITHUB_URL, applyShell } from "@cloud-engine-analytics/shared/shell.mjs";
-import { CANISTER_ID_PATTERN } from "./dashboard/canister-id-pattern.js";
+import { CANISTER_ID_PATTERN } from "@cloud-engine-analytics/shared/canister-id-pattern.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const trackerFile = resolve(here, "../tracker/dist/tracker.js");

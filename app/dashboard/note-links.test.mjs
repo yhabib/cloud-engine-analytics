@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { noteDays, parseDay, parseParams } from "./range.js";
-import { noteHref, parseRoute } from "./routes.js";
+import { noteDays, parseDay, parseParams } from "@cloud-engine-analytics/shared/range.js";
+import { noteHref, parseRoute } from "@cloud-engine-analytics/shared/routes.js";
 
 const fixture = JSON.parse(readFileSync(new URL("./fixtures/note-links.json", import.meta.url), "utf8"));
 
@@ -12,7 +12,7 @@ for (const c of fixture) {
     test(`reads ${c.path} as ${c.range}`, () => {
       assert.equal(parseParams(url.search).range, c.range);
       assert.equal(parseDay(url.search), null);
-      assert.equal(parseRoute(url.pathname).name, "site");
+      assert.equal(parseRoute(url.pathname, url.search).name, "site");
     });
     continue;
   }
@@ -20,13 +20,13 @@ for (const c of fixture) {
     assert.equal(noteHref(c.site, c.day, c.canister ? { canister: c.canister } : {}), c.path);
   });
   test(`reads ${c.path}`, () => {
-    assert.deepEqual(parseRoute(url.pathname), { name: "site", site: c.site });
+    assert.deepEqual(parseRoute(url.pathname, url.search), { name: "site", site: c.site });
     assert.equal(parseParams(url.search).range, "note");
     assert.equal(parseDay(url.search), c.day);
     assert.deepEqual(noteDays(c.day), { from: c.from, to: c.to });
   });
   test(`${c.path} is a local link of the app`, () => {
-    assert.match(url.pathname, /^\/sites\/[a-z0-9-]{1,64}$/);
-    assert.ok(url.search.startsWith("?"));
+    assert.match(url.pathname, /^\/site\/$/);
+    assert.ok(url.search.startsWith("?id="));
   });
 }

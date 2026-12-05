@@ -15,7 +15,7 @@ let t100 : Int = 100 * dayNs;
 let late : Int = 101 * dayNs - minNs; // 23:59 of day 100
 
 func hit(path : Text) : Types.Hit = {
-  name = Types.pageview; path; referrer = "(none)"; utmSource = "(none)"; device = "desktop";
+  name = Types.pageview; path; referrer = "(none)"; utmSource = "(none)"; utmMedium = "(none)"; utmCampaign = "(none)"; ref = "(none)"; device = "desktop";
   browser = "firefox"; os = "linux"; language = "en"; timeZone = "UTC";
 };
 func total(s : Store.State, d : Nat) : Types.Count {

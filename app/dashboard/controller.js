@@ -11,13 +11,13 @@ import {
   parseParams,
   rangeDays,
   seriesKind,
-} from "./range.js";
+} from "@cloud-engine-analytics/shared/range.js";
 import { ZONES } from "./zone.js";
-import { parseRoute, sitePath } from "./routes.js";
+import { parseRoute, sitePath } from "@cloud-engine-analytics/shared/routes.js";
 import { SORTS, DEFAULT_SORT, overviewRange, summarize, filterSites, sortSites } from "./overview.js";
 import { renderCanisterStatus } from "./canister-status.js";
 import { renderSitesHeader, renderSiteGrid, renderSitesLoading } from "./site-cards.js";
-import { METRICS } from "./metrics.js";
+import { METRICS } from "@cloud-engine-analytics/shared/metrics.js";
 import { renderLoading, renderError } from "./panels.js";
 import { renderGround } from "./ground.js";
 import {
@@ -52,6 +52,13 @@ const NO_CANISTER =
 const NOT_PUBLIC = "This site is not public. Sign in as an owner to see it.";
 const NO_PAGE = "This page does not exist.";
 const NO_SITE = "There is no site with this ID.";
+const NOTES_NOT_ALLOWED = "This browser does not allow notes to be saved.";
+const NOT_OWNER_NOTES = "Only owners can change notes.";
+/** @type {NoteStore} */
+const DEFAULT_NOTES = {
+  list: () => Promise.resolve([]),
+  save: () => Promise.reject(new Error(NOTES_NOT_ALLOWED)),
+};
 const SIGN_IN = { label: "Sign in", action: "sign-in" };
 
 /** @param {unknown} error */
@@ -71,6 +78,8 @@ export function errorMessage(error) {
 /** @typedef {import("./types.js").HourRow} HourRow */
 /** @typedef {import("./types.js").Realtime} Realtime */
 /** @typedef {import("@cloud-engine-analytics/shared/ui/html.js").Html} Html */
+/** @typedef {{ day: number, text: string }} Note */
+/** @typedef {{ list: (site: string) => Promise<Note[]>, save: (site: string, day: number, text: string) => Promise<Note[]> }} NoteStore */
 
 /**
  * The object passed to `render`.
@@ -96,6 +105,9 @@ export function errorMessage(error) {
  *   grid: Html | null,
  *   loading: boolean,
  *   baseline: DayRow[] | null,
+ *   owner: boolean,
+ *   notes: Note[],
+ *   noteError: string,
  * }} State
  */
 
@@ -116,6 +128,7 @@ export function errorMessage(error) {
  *   createSite: (idText: string, originsText: string) => Promise<{ error?: string, id?: string }>,
  *   signIn: () => Promise<void>,
  *   signOut: () => Promise<void>,
+ *   saveNote: (day: number, text: string) => Promise<{ error?: string }>,
  * }} Controller
  */
 
@@ -138,6 +151,7 @@ export function errorMessage(error) {
  *   clearTimer?: (id: any) => void, // any: takes the handle setTimer returned, whatever its type
  *   isVisible?: () => boolean,
  *   now?: () => number,
+ *   notes?: NoteStore,
  * }} ControllerOptions
  */
 
@@ -152,7 +166,7 @@ export function createController({
   createClient,
   createAuth,
   search,
-  pathname = "/sites",
+  pathname = "/",
   canisterId = null,
   setUrl,
   navigate,
@@ -164,12 +178,13 @@ export function createController({
   clearTimer = globalThis.clearTimeout,
   isVisible = () => true,
   now = () => Date.now(),
+  notes = DEFAULT_NOTES,
 }) {
   const readSearch = typeof search === "function" ? search : () => search;
   const readPath = typeof pathname === "function" ? pathname : () => pathname;
   let params = parseParams(readSearch());
   let custom = { from: params.from, to: params.to };
-  let route = parseRoute(readPath());
+  let route = parseRoute(readPath(), readSearch());
   // Both are set by start() before anything reads them.
   let auth = /** @type {Auth} */ (/** @type {unknown} */ (null));
   let client = /** @type {Client & { resources?: () => Promise<any> }} */ (/** @type {unknown} */ (null)); // any: renderCanisterStatus takes the resources
@@ -205,6 +220,9 @@ export function createController({
     grid: null,
     loading: false,
     baseline: null,
+    owner: false,
+    notes: [],
+    noteError: "",
   };
   let session = 0; // counts start() runs
   /** @type {string | null} */
@@ -487,17 +505,21 @@ export function createController({
     stopTimer();
     stopRefresh();
     const id = ++seq;
-    session++;
+    const started = ++session;
     baselineSite = null;
-    const search = readSearch();
+    let search = readSearch();
+    route = parseRoute(readPath(), search);
+    if (route.name === "legacy") {
+      const to = route.to;
+      setUrl(to);
+      const at = new URL(to, "https://app.invalid");
+      search = at.search;
+      const next = parseRoute(at.pathname, search);
+      route = next.name === "legacy" ? { name: "unknown" } : next;
+    }
     params = parseParams(search);
     custom = { from: params.from, to: params.to };
-    route = parseRoute(readPath());
     const canister = params.canister ?? undefined;
-    if (route.name === "home") {
-      setUrl(sitePath(null, { canister }));
-      route = { name: "sites" };
-    }
     // Carried into the site links only when they are in the address.
     const query = new URLSearchParams(search);
     const carried = {
@@ -524,6 +546,9 @@ export function createController({
       sites: [],
       live: null,
       baseline: null,
+      owner: false,
+      notes: [],
+      noteError: "",
     };
     if (route.name === "unknown") {
       emit({
@@ -602,12 +627,24 @@ export function createController({
         return;
       }
       state = { ...state, sites: sitesWith(ids, site), site };
+      /** @type {Note[]} */
+      let siteNotes = [];
+      try {
+        const listed = await notes.list(site);
+        if (Array.isArray(listed)) siteNotes = listed;
+      } catch {
+        siteNotes = [];
+      }
+      if (id !== seq) return;
+      state = { ...state, notes: siteNotes };
       retryLoad = true;
       startLive(true);
       await load();
     } catch (error) {
       if (id !== seq) return;
       emit({ html: renderError(errorMessage(error)), busy: false });
+    } finally {
+      if (started === session && isOwner) emit({ owner: true });
     }
   }
 
@@ -761,6 +798,26 @@ export function createController({
         return;
       }
       return start();
+    },
+    /**
+     * @param {number} day
+     * @param {string} text
+     */
+    async saveNote(day, text) {
+      const site = state.site;
+      if (!site || !state.owner) return { error: NOT_OWNER_NOTES };
+      const mine = session;
+      try {
+        const saved = await notes.save(site, day, text);
+        if (mine !== session || site !== state.site) return {};
+        emit({ notes: saved, noteError: "" });
+        return {};
+      } catch (error) {
+        if (mine !== session || site !== state.site) return {};
+        const message = /** @type {Error} */ (error).message;
+        emit({ noteError: message });
+        return { error: message };
+      }
     },
     async signOut() {
       stopTimer();

@@ -4,6 +4,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ## Unreleased
 
+- Analytics canister: `stats` returns `utmMediums`, `utmCampaigns` and `refs`, counted from the utm_medium, utm_campaign and ref the tracker sends. Days recorded before this change have none.
 - Dashboard app: the app canister serves `/sites` and `/sites/<site>` (a `_redirects` rule rewrites them to the dashboard) and shows its own page for unknown paths.
 - The tracker sends a page view on a hash route change (`/#/about` is recorded as `/about`). Turn it off with `data-hash-routes="false"` or `hashRoutes: false` in the package.
 - `scripts/install.sh <subnet-id>` checks the tools, deploys both canisters to the subnet and prints the dashboard URL and the next step.

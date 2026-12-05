@@ -1,11 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { createController, LIVE_MS, REALTIME_MS } from "./controller.js";
 import { ownerCommand, POLL_MS } from "./onboarding.js";
 import { escape } from "../lib/escape.js";
 import { isHtml } from "@cloud-engine-analytics/shared/ui/html.js";
-import { MAX_CUSTOM_DAYS } from "./range.js";
+import { MAX_CUSTOM_DAYS } from "@cloud-engine-analytics/shared/range.js";
+import { sharedDir } from "@cloud-engine-analytics/shared/paths.mjs";
 import { trapText } from "./fixtures/errors.mjs";
 
 const CANISTER = "aaaaa-aa";
@@ -17,7 +19,8 @@ const base = `?canister=${CANISTER}`;
 function setup({
   signedIn = false,
   search = base,
-  path = "/sites/a",
+  path = "/site/",
+  site = "a",
   canisterId = CANISTER,
   sites = ["a", "b"],
   publicSites = ["p"],
@@ -32,6 +35,7 @@ function setup({
   resources,
   now = () => NOW,
   today = TODAY,
+  notes,
 } = {}) {
   const timers = [];
   const cleared = [];
@@ -114,13 +118,18 @@ function setup({
       }),
   };
   const opts = { identity: undefined };
+  // The site page keeps its id in the query; `site` fills it in unless the search has one.
+  const effectiveSearch =
+    typeof search === "string" && path === "/site/" && site != null && !new URLSearchParams(search).has("id")
+      ? `?id=${site}${search.length > 1 ? `&${search.replace(/^\?/, "")}` : ""}`
+      : search;
   const c = createController({
     createClient: (o) => {
       calls.push(["createClient", o.identity ?? null]);
       return client;
     },
     createAuth: async () => auth,
-    search,
+    search: effectiveSearch,
     pathname: path,
     canisterId,
     setUrl: (u) => urls.push(u),
@@ -137,6 +146,7 @@ function setup({
       timers[h - 1].on = false;
     },
     isVisible: () => visible,
+    ...(notes ? { notes } : {}),
   });
   // Fire the pending timer(s) with the given delay and wait for them.
   const fire = async (ms) => {
@@ -152,7 +162,7 @@ function setup({
 }
 const names = (calls) => calls.map((x) => x[0]);
 
-const customFixtures = JSON.parse(readFileSync(new URL("./fixtures/custom-range.json", import.meta.url), "utf8"));
+const customFixtures = JSON.parse(readFileSync(join(sharedDir, "fixtures/custom-range.json"), "utf8"));
 const fixtureToday = 20521;
 const searchOf = (path) => new URL(path, "https://example.test").search;
 
@@ -229,7 +239,7 @@ test("custom selection validates days and stops realtime refresh while keeping t
   assert.deepEqual(t.calls.slice(after), [["live", "a"]]);
 
   await t.c.selectRange("today");
-  assert.equal(t.urls.at(-1), "/sites/a?range=today&metric=visitors&tz=utc");
+  assert.equal(t.urls.at(-1), "/site/?id=a&range=today&metric=visitors&tz=utc");
   assert.equal(t.last().from, TODAY);
   assert.equal(t.last().to, TODAY);
 });
@@ -248,7 +258,7 @@ test("selectZone renders without client calls and ignores invalid or unchanged z
   assert.equal(t.urls.length, 1);
   t.c.selectZone("local");
   assert.equal(t.last().zone, "local");
-  assert.equal(t.urls.at(-1), "/sites/a?range=today&metric=visitors");
+  assert.equal(t.urls.at(-1), "/site/?id=a&range=today&metric=visitors");
   assert.equal(t.calls.length, before);
 });
 
@@ -262,7 +272,7 @@ test("controller writes every writable custom-range fixture path", async () => {
     } else {
       search.delete("tz");
     }
-    const t = setup({ path: `/sites/${site}`, search: search.toString(), today: fixtureToday });
+    const t = setup({ site, search: search.toString(), today: fixtureToday });
     await t.c.start();
     if (params.range === "custom") await t.c.selectCustomRange(params.from, params.to);
     else t.c.selectZone(params.tz);
@@ -279,25 +289,25 @@ test("site switches and grid links carry custom dates and zone", async () => {
   const t = setup({ search, today: fixtureToday });
   await t.c.start();
   await t.c.selectSite("b");
-  assert.deepEqual(t.gone, [`/sites/b${search}`]);
+  assert.deepEqual(t.gone, [`/site/?id=b&${search.slice(1).replace(/^id=a&?/, "")}`]);
 
-  const grid = setup({ path: "/sites", search, publicSites: ["a"] });
+  const grid = setup({ path: "/", search, publicSites: ["a"] });
   await grid.c.start();
   assert.ok(String(grid.last().html).includes(`href="${escape(customFixtures[1].path)}"`));
   assert.equal(grid.last().from, null);
   assert.equal(grid.last().to, null);
 
   const invalid = setup({
-    path: "/sites",
+    path: "/",
     search: "?range=custom&from=2026-02-30&to=2026-03-03&tz=UTC",
     publicSites: ["a"],
   });
   await invalid.c.start();
-  assert.ok(String(invalid.last().html).includes('href="/sites/a"'));
+  assert.ok(String(invalid.last().html).includes('href="/site/?id=a"'));
 });
 
 test("anonymous start uses listPublicSites and never listSites", async () => {
-  const t = setup({ path: "/sites/p" });
+  const t = setup({ site: "p" });
   await t.c.start();
   assert.ok(names(t.calls).includes("listPublicSites"));
   assert.ok(!names(t.calls).includes("listSites"));
@@ -314,21 +324,43 @@ test("signed-in start uses listSites with the identity", async () => {
   assert.equal(t.last().site, "a");
 });
 
-test("home redirects to /sites and shows the list", async () => {
-  const t = setup({ path: "/", search: "" });
-  await t.c.start();
-  assert.deepEqual(t.urls, ["/sites"]);
-  assert.match(String(t.last().html), /data-site-grid/);
-  const withCanister = setup({ path: "/index.html", search: "" });
-  await withCanister.c.start();
-  assert.deepEqual(withCanister.urls, ["/sites"]);
+test("/ shows the grid and makes no setUrl call", async () => {
+  for (const path of ["/", "/index.html"]) {
+    const t = setup({ path, search: "" });
+    await t.c.start();
+    assert.deepEqual(t.urls, []);
+    assert.match(String(t.last().html), /data-site-grid/);
+  }
   const dev = setup({ path: "/", search: `?canister=${CANISTER}` });
   await dev.c.start();
-  assert.deepEqual(dev.urls, [`/sites?canister=${CANISTER}`]);
+  assert.deepEqual(dev.urls, []);
+});
+
+test("/sites/a?range=7d rewrites the address to /site/?id=a&range=7d and shows site a", async () => {
+  const t = setup({ path: "/sites/a", search: "?range=7d" });
+  await t.c.start();
+  assert.deepEqual(t.urls, ["/site/?id=a&range=7d"]);
+  assert.equal(t.last().site, "a");
+  assert.equal(t.last().range, "7d");
+});
+
+test("/sites/?canister=... goes to the grid at /?canister=...", async () => {
+  const t = setup({ path: "/sites/", search: base });
+  await t.c.start();
+  assert.deepEqual(t.urls, [`/?canister=${CANISTER}`]);
+  assert.match(String(t.last().html), /data-site-grid/);
+});
+
+test("/site/ without id shows the notice linking to /", async () => {
+  const t = setup({ path: "/site/", site: null, search: "" });
+  await t.c.start();
+  assert.match(String(t.last().html), /This page does not exist\./);
+  assert.equal(String(t.last().html).match(/href="([^"]*)"/)[1], "/");
+  assert.deepEqual(t.calls, []);
 });
 
 test("/sites: header, loading cards, one overview call, then a card per site", async () => {
-  const t = setup({ signedIn: true, path: "/sites", search: `${base}&range=7d` });
+  const t = setup({ signedIn: true, path: "/", search: `${base}&range=7d` });
   await t.c.start();
   const loading = t.renders.find(
     (r) => String(r.html).includes("data-sites") && !String(r.html).includes("data-site-card"),
@@ -341,20 +373,20 @@ test("/sites: header, loading cards, one overview call, then a card per site", a
   for (const n of ["stats", "hourly", "live"]) assert.ok(!names(t.calls).includes(n), n);
   assert.equal(t.last().site, null);
   const html = String(t.last().html);
-  assert.ok(html.includes(`href="/sites/a?canister=${CANISTER}&amp;range=7d"`));
-  assert.ok(html.includes(`href="/sites/b?canister=${CANISTER}&amp;range=7d"`));
+  assert.ok(html.includes(`href="/site/?id=a&amp;canister=${CANISTER}&amp;range=7d"`));
+  assert.ok(html.includes(`href="/site/?id=b&amp;canister=${CANISTER}&amp;range=7d"`));
   assert.ok(html.includes("data-all-sites"));
-  const plain = setup({ signedIn: true, path: "/sites", search: "", canisterId: CANISTER });
+  const plain = setup({ signedIn: true, path: "/", search: "", canisterId: CANISTER });
   await plain.c.start();
-  assert.ok(String(plain.last().html).includes('href="/sites/a"'));
+  assert.ok(String(plain.last().html).includes('href="/site/?id=a"'));
 });
 
 test("anonymous visitor: public sites, Sign in, no Add site, no All sites for one", async () => {
-  const t = setup({ path: "/sites/", search: "" });
+  const t = setup({ path: "/", search: "" });
   await t.c.start();
   const html = String(t.last().html);
-  assert.ok(html.includes('href="/sites/p"'));
-  assert.ok(!html.includes('href="/sites/a"'));
+  assert.ok(html.includes('href="/site/?id=p"'));
+  assert.ok(!html.includes('href="/site/?id=a"'));
   assert.ok(html.includes('data-action="sign-in"'));
   assert.ok(!html.includes("data-add-site"));
   assert.ok(!html.includes("data-all-sites"));
@@ -363,20 +395,20 @@ test("anonymous visitor: public sites, Sign in, no Add site, no All sites for on
 });
 
 test("setQuery and setSort change only the grid", async () => {
-  const t = setup({ signedIn: true, path: "/sites", sites: ["alpha", "beta", "gamma"] });
+  const t = setup({ signedIn: true, path: "/", sites: ["alpha", "beta", "gamma"] });
   await t.c.start();
   const html = String(t.last().html);
   t.c.setQuery("BET");
   let s = t.last();
   assert.equal(String(s.html), html);
-  assert.ok(String(s.grid).includes('href="/sites/beta') && !String(s.grid).includes('href="/sites/alpha'));
+  assert.ok(String(s.grid).includes('href="/site/?id=beta') && !String(s.grid).includes('href="/site/?id=alpha'));
   assert.ok(String(s.grid).includes("data-all-sites"));
   t.c.setQuery("");
   s = t.last();
-  assert.ok(String(s.grid).indexOf("/sites/gamma") < String(s.grid).indexOf("/sites/alpha"));
+  assert.ok(String(s.grid).indexOf("/site/?id=gamma") < String(s.grid).indexOf("/site/?id=alpha"));
   t.c.setSort("name");
   s = t.last();
-  assert.ok(String(s.grid).indexOf("/sites/alpha") < String(s.grid).indexOf("/sites/gamma"));
+  assert.ok(String(s.grid).indexOf("/site/?id=alpha") < String(s.grid).indexOf("/site/?id=gamma"));
   const n = t.renders.length;
   t.c.setSort("bogus");
   assert.equal(t.renders.length, n);
@@ -387,7 +419,7 @@ test("an overview error shows Retry and Retry starts again", async () => {
   let fail = true;
   const t = setup({
     signedIn: true,
-    path: "/sites",
+    path: "/",
     overview: async () => {
       if (fail) throw new Error(trapText("invalidRange"));
       return [];
@@ -402,35 +434,35 @@ test("an overview error shows Retry and Retry starts again", async () => {
 });
 
 test("/sites hides search for one site and shows it for two", async () => {
-  const one = setup({ signedIn: true, path: "/sites", sites: ["a"] });
+  const one = setup({ signedIn: true, path: "/", sites: ["a"] });
   await one.c.start();
   assert.ok(one.renders.every((r) => !String(r.html).includes("data-site-search")));
-  const two = setup({ signedIn: true, path: "/sites", sites: ["a", "b"] });
+  const two = setup({ signedIn: true, path: "/", sites: ["a", "b"] });
   await two.c.start();
   assert.ok(String(two.last().html).includes("data-site-search"));
 });
 
-test("an unknown path shows a notice linking to /sites", async () => {
+test("an unknown path shows a notice linking to /", async () => {
   const t = setup({ path: "/nope" });
   await t.c.start();
   assert.match(String(t.last().html), /This page does not exist\./);
-  assert.ok(String(t.last().html).includes(`href="/sites?canister=${CANISTER}"`));
+  assert.ok(String(t.last().html).includes(`href="/?canister=${CANISTER}"`));
   assert.deepEqual(t.calls, []);
 });
 
 test("site comes from the path, range from the query, and both are written back after a change", async () => {
-  const t = setup({ signedIn: true, path: "/sites/b", search: `${base}&range=7d` });
+  const t = setup({ signedIn: true, site: "b", search: `${base}&range=7d` });
   await t.c.start();
   assert.equal(t.last().site, "b");
   assert.equal(t.last().range, "7d");
   await t.c.selectRange("12m");
-  assert.equal(t.urls.at(-1), `/sites/b?canister=${CANISTER}&range=12m&metric=visitors`);
+  assert.equal(t.urls.at(-1), `/site/?id=b&canister=${CANISTER}&range=12m&metric=visitors`);
   await t.c.selectSite("a");
-  assert.equal(t.gone.at(-1), `/sites/a?canister=${CANISTER}&range=12m&metric=visitors`);
+  assert.equal(t.gone.at(-1), `/site/?id=a&canister=${CANISTER}&range=12m&metric=visitors`);
 });
 
 test("a URL site that is not listed is still tried", async () => {
-  const t = setup({ path: "/sites/hidden" });
+  const t = setup({ site: "hidden" });
   await t.c.start();
   assert.deepEqual(t.calls.find((x) => x[0] === "stats").slice(0, 2), ["stats", "hidden"]);
   assert.ok(t.last().sites.includes("hidden"));
@@ -439,14 +471,14 @@ test("a URL site that is not listed is still tried", async () => {
 const DATA_CALLS = ["stats", "hourly", "realtime", "live"];
 
 test("a signed-in owner on a missing site sees the no-site notice and no data calls", async () => {
-  const t = setup({ signedIn: true, sites: ["a", "b"], path: "/sites/missing" });
+  const t = setup({ signedIn: true, sites: ["a", "b"], site: "missing" });
   await t.c.start();
   const { html: rendered, busy } = t.last();
   const html = String(rendered);
   assert.match(html, /There is no site with this ID\./);
   assertNotice(html, "link");
   const href = html.match(/href="([^"]*)"/)[1];
-  assert.match(href, /^\/sites\?/);
+  assert.match(href, /^\/\?/);
   assert.ok(href.includes(CANISTER));
   assert.doesNotMatch(href, /site=/);
   assert.equal(busy, false);
@@ -462,21 +494,21 @@ test("a signed-in owner on a missing site sees the no-site notice and no data ca
 });
 
 test("the no-site notice link has no canister parameter when the address has none", async () => {
-  const t = setup({ signedIn: true, sites: ["a", "b"], path: "/sites/missing", search: "", canisterId: CANISTER });
+  const t = setup({ signedIn: true, sites: ["a", "b"], site: "missing", search: "", canisterId: CANISTER });
   await t.c.start();
   assert.match(String(t.last().html), /There is no site with this ID\./);
   assertNotice(String(t.last().html), "link");
-  assert.equal(String(t.last().html).match(/href="([^"]*)"/)[1], "/sites");
+  assert.equal(String(t.last().html).match(/href="([^"]*)"/)[1], "/");
 });
 
 test("signed out on an unlisted site still calls stats", async () => {
-  const t = setup({ path: "/sites/hidden" });
+  const t = setup({ site: "hidden" });
   await t.c.start();
   assert.ok(t.calls.some((x) => x[0] === "stats" && x[1] === "hidden"));
 });
 
 test("a signed-in owner on a listed site loads stats", async () => {
-  const t = setup({ signedIn: true, sites: ["a", "b"], path: "/sites/a" });
+  const t = setup({ signedIn: true, sites: ["a", "b"], site: "a" });
   await t.c.start();
   assert.ok(t.calls.some((x) => x[0] === "stats" && x[1] === "a"));
 });
@@ -506,7 +538,7 @@ test("loading is rendered before the report", async () => {
 });
 
 test("no site: empty with a sign-in hint when anonymous", async () => {
-  const t = setup({ publicSites: [], path: "/sites" });
+  const t = setup({ publicSites: [], path: "/" });
   await t.c.start();
   assert.match(String(t.last().html), /Sign in/);
   assert.ok(!names(t.calls).includes("stats"));
@@ -569,7 +601,7 @@ test("unknown site is a notice linking to all sites", async () => {
   assert.match(String(t.last().html), /There is no site with this ID\./);
   assertNotice(String(t.last().html), "link");
   const href = String(t.last().html).match(/href="([^"]*)"/)[1];
-  assert.match(href, /^\/sites\?/);
+  assert.match(href, /^\/\?/);
   assert.ok(href.includes(CANISTER));
   assert.doesNotMatch(href, /site=/);
 });
@@ -585,7 +617,7 @@ test("missing canister is a notice linking to the docs", async () => {
 test("not an owner shows the principal and the add_owner command", async () => {
   const t = setup({
     signedIn: true,
-    path: "/sites",
+    path: "/",
     listSites: async () => {
       throw new Error("list_sites: " + trapText("notAnOwner"));
     },
@@ -605,7 +637,7 @@ test("not an owner shows the principal and the add_owner command", async () => {
 test("signed-in viewer opens a site when listSites rejects not an owner", async () => {
   const t = setup({
     signedIn: true,
-    path: "/sites/a",
+    site: "a",
     listSites: async () => {
       throw new Error("list_sites: " + trapText("notAnOwner"));
     },
@@ -629,7 +661,7 @@ test("signed-in viewer opens a site when listSites rejects not an owner", async 
 test("signed-in non-owner on an unauthorized site shows the not-owner view", async () => {
   const t = setup({
     signedIn: true,
-    path: "/sites/a",
+    site: "a",
     listSites: async () => {
       throw new Error("list_sites: " + trapText("notAnOwner"));
     },
@@ -653,7 +685,7 @@ test("signed-in non-owner on an unauthorized site shows the not-owner view", asy
 test("signed-in non-owner on a site keeps current handling for other stats errors", async () => {
   const unknown = setup({
     signedIn: true,
-    path: "/sites/a",
+    site: "a",
     listSites: async () => {
       throw new Error("list_sites: " + trapText("notAnOwner"));
     },
@@ -667,7 +699,7 @@ test("signed-in non-owner on a site keeps current handling for other stats error
 
   const boom = setup({
     signedIn: true,
-    path: "/sites/a",
+    site: "a",
     listSites: async () => {
       throw new Error("list_sites: " + trapText("notAnOwner"));
     },
@@ -683,7 +715,7 @@ test("signed-in non-owner on a site keeps current handling for other stats error
 test("signed-in non-owner with empty stats gets the report without snippet or polling", async () => {
   const t = setup({
     signedIn: true,
-    path: "/sites/a",
+    site: "a",
     listSites: async () => {
       throw new Error("list_sites: " + trapText("notAnOwner"));
     },
@@ -705,11 +737,11 @@ test("signed-in non-owner with empty stats gets the report without snippet or po
 });
 
 test("signed in with no sites shows the create form and loads no stats", async () => {
-  const t = setup({ signedIn: true, sites: [], path: "/sites" });
+  const t = setup({ signedIn: true, sites: [], path: "/" });
   await t.c.start();
   assert.match(String(t.last().html), /data-form="create-site"/);
   assert.ok(!names(t.calls).includes("stats"));
-  const anon = setup({ publicSites: [], path: "/sites" });
+  const anon = setup({ publicSites: [], path: "/" });
   await anon.c.start();
   assert.match(String(anon.last().html), /Sign in to see your sites/);
   assertNotice(String(anon.last().html), "button");
@@ -717,7 +749,7 @@ test("signed in with no sites shows the create form and loads no stats", async (
 });
 
 test("createSite rejects bad input without calling addSite", async () => {
-  const t = setup({ signedIn: true, sites: [], path: "/sites" });
+  const t = setup({ signedIn: true, sites: [], path: "/" });
   await t.c.start();
   const bad = await t.c.createSite("Bad ID!", "https://example.com");
   assert.ok(bad.error);
@@ -730,7 +762,7 @@ test("createSite rejects bad input without calling addSite", async () => {
 });
 
 test("createSite success adds the site and goes to its page", async () => {
-  const t = setup({ signedIn: true, sites: [], path: "/sites" });
+  const t = setup({ signedIn: true, sites: [], path: "/" });
   await t.c.start();
   const r = await t.c.createSite(" shop ", "https://example.com\nhttps://www.example.com");
   assert.deepEqual(r, { id: "shop" });
@@ -738,14 +770,14 @@ test("createSite success adds the site and goes to its page", async () => {
     t.calls.find((x) => x[0] === "addSite"),
     ["addSite", "shop", ["https://example.com", "https://www.example.com"]],
   );
-  assert.deepEqual(t.gone, [`/sites/shop?canister=${CANISTER}`]);
+  assert.deepEqual(t.gone, [`/site/?id=shop&canister=${CANISTER}`]);
 });
 
 test("a failing addSite shows its message and resolves to an error", async () => {
   const t = setup({
     signedIn: true,
     sites: [],
-    path: "/sites",
+    path: "/",
     addSite: async () => {
       throw new Error("boom happened");
     },
@@ -858,8 +890,8 @@ function withTimers(opts) {
   const c = createController({
     createClient: () => client,
     createAuth: async () => auth,
-    search: `?canister=${CANISTER}`,
-    pathname: "/sites/a",
+    search: `?id=a&canister=${CANISTER}`,
+    pathname: "/site/",
     canisterId: CANISTER,
     setUrl: () => {},
     navigate: () => {},
@@ -1001,7 +1033,7 @@ test("selectMetric writes the address, renders once and does not reload", async 
   assert.ok(t.last().stats);
   assert.ok(t.last().previous);
   assert.equal(t.calls.filter((x) => x[0] === "stats").length, statsCalls);
-  assert.equal(t.urls.at(-1), `/sites/a?canister=${CANISTER}&range=7d&metric=sessions`);
+  assert.equal(t.urls.at(-1), `/site/?id=a&canister=${CANISTER}&range=7d&metric=sessions`);
 });
 
 test("the bounce rate is a metric of the address and of selectMetric", async () => {
@@ -1058,7 +1090,7 @@ test("stats is set with the report and null for every other page", async () => {
 
   const owner = setup({
     signedIn: true,
-    path: "/sites",
+    path: "/",
     listSites: async () => {
       throw new Error(trapText("notAnOwner"));
     },
@@ -1067,12 +1099,12 @@ test("stats is set with the report and null for every other page", async () => {
   assert.equal(owner.last().stats, null);
   assert.equal(owner.last().previous, null);
 
-  const create = setup({ signedIn: true, sites: [], path: "/sites" });
+  const create = setup({ signedIn: true, sites: [], path: "/" });
   await create.c.start();
   assert.equal(create.last().stats, null);
   assert.equal(create.last().previous, null);
 
-  const sitesPage = setup({ signedIn: true, path: "/sites" });
+  const sitesPage = setup({ signedIn: true, path: "/" });
   await sitesPage.c.start();
   assert.equal(sitesPage.last().stats, null);
   assert.equal(sitesPage.last().previous, null);
@@ -1115,8 +1147,8 @@ test("a controller given canisterId works with an empty query and writes no cani
   await t.c.selectRange("7d");
   t.c.selectMetric("views");
   assert.equal(t.urls.length, 2);
-  assert.equal(t.urls.at(-1), "/sites/a?range=7d&metric=views");
-  assert.equal(t.gone.at(-1), "/sites/b?range=30d&metric=visitors");
+  assert.equal(t.urls.at(-1), "/site/?id=a&range=7d&metric=views");
+  assert.equal(t.gone.at(-1), "/site/?id=b&range=30d&metric=visitors");
 });
 
 const callsOf = (t, name) => t.calls.filter((x) => x[0] === name);
@@ -1287,7 +1319,7 @@ test("live is null after a failing call, without an error text", async () => {
 });
 
 test("no live call on /sites, and the timers stop there", async () => {
-  const t = setup({ path: "/sites" });
+  const t = setup({ path: "/" });
   await t.c.start();
   await t.c.refreshLive();
   assert.equal(callsOf(t, "live").length, 0);
@@ -1517,7 +1549,7 @@ test("other ranges and /sites make no baseline call", async () => {
     assert.equal(baselineCalls(t).length, 0, range);
     assert.equal(t.last().baseline, null, range);
   }
-  const s = setup({ path: "/sites" });
+  const s = setup({ path: "/" });
   await s.c.start();
   await tick();
   assert.equal(baselineCalls(s).length, 0);
@@ -1601,13 +1633,13 @@ test("dayTop resolves to null on failure, without a site or client", async () =>
   assert.equal(await t.c.dayTop(TODAY - 1), null);
   await t.c.start();
   assert.equal(await t.c.dayTop(TODAY - 1), null);
-  const s = setup({ path: "/sites" });
+  const s = setup({ path: "/" });
   await s.c.start();
   assert.equal(await s.c.dayTop(TODAY - 1), null);
 });
 
 test("an owner on /sites sees the canister block after the grid", async () => {
-  const t = setup({ signedIn: true, path: "/sites" });
+  const t = setup({ signedIn: true, path: "/" });
   await t.c.start();
   const html = String(t.last().html);
   assert.ok(html.includes("data-canister-status"));
@@ -1616,7 +1648,7 @@ test("an owner on /sites sees the canister block after the grid", async () => {
 });
 
 test("a signed-out visitor gets no canister block and no resources call", async () => {
-  const t = setup({ path: "/sites" });
+  const t = setup({ path: "/" });
   await t.c.start();
   assert.ok(!String(t.last().html).includes("data-canister-status"));
   assert.ok(!names(t.calls).includes("resources"));
@@ -1629,7 +1661,7 @@ test("a rejecting or missing resources leaves the grid and no block", async () =
     },
     null,
   ]) {
-    const t = setup({ signedIn: true, path: "/sites", resources });
+    const t = setup({ signedIn: true, path: "/", resources });
     await t.c.start();
     const html = String(t.last().html);
     assert.ok(html.includes("data-site-grid"));
@@ -1638,7 +1670,7 @@ test("a rejecting or missing resources leaves the grid and no block", async () =
 });
 
 test("setQuery and setSort keep the canister block", async () => {
-  const t = setup({ signedIn: true, path: "/sites" });
+  const t = setup({ signedIn: true, path: "/" });
   await t.c.start();
   t.c.setQuery("a");
   t.c.setSort("name");
@@ -1648,10 +1680,10 @@ test("setQuery and setSort keep the canister block", async () => {
 });
 
 test("the site page and the create-first-site screen have no canister block", async () => {
-  const a = setup({ signedIn: true, path: "/sites/a" });
+  const a = setup({ signedIn: true, site: "a" });
   await a.c.start();
   assert.ok(!String(a.last().html).includes("data-canister-status"));
-  const b = setup({ signedIn: true, path: "/sites", sites: [] });
+  const b = setup({ signedIn: true, path: "/", sites: [] });
   await b.c.start();
   assert.ok(!String(b.last().html).includes("data-canister-status"));
 });
@@ -1661,7 +1693,7 @@ test("every render carries an Html in html, including the first", async () => {
   await t.c.start();
   assert.ok(t.renders.length > 0);
   assert.ok(t.renders.every((r) => isHtml(r.html)));
-  const sites = setup({ signedIn: true, path: "/sites", sites: ["alpha", "beta"] });
+  const sites = setup({ signedIn: true, path: "/", sites: ["alpha", "beta"] });
   await sites.c.start();
   sites.c.setQuery("al");
   assert.ok(sites.renders.every((r) => isHtml(r.html)));
@@ -1681,9 +1713,9 @@ test("the note view loads day-7..day+7, writes the address back and drops day wi
   assert.equal(t.last().range, "note");
   assert.equal(t.last().day, N);
   t.c.selectMetric("views");
-  assert.equal(t.urls.at(-1), `/sites/a?canister=${CANISTER}&range=note&metric=views&day=${N}`);
+  assert.equal(t.urls.at(-1), `/site/?id=a&canister=${CANISTER}&range=note&metric=views&day=${N}`);
   await t.c.selectSite("b");
-  assert.equal(t.gone.at(-1), `/sites/b?canister=${CANISTER}&range=note&metric=views&day=${N}`);
+  assert.equal(t.gone.at(-1), `/site/?id=b&canister=${CANISTER}&range=note&metric=views&day=${N}`);
   await t.c.selectRange("7d");
   assert.equal(t.last().day, null);
   assert.ok(!t.urls.at(-1).includes("day="));
@@ -1691,8 +1723,160 @@ test("the note view loads day-7..day+7, writes the address back and drops day wi
 });
 
 test("a range=note in the sites address is not carried into the site links", async () => {
-  const t = setup({ search: `${base}&range=note&day=19990`, path: "/sites" });
+  const t = setup({ search: `${base}&range=note&day=19990`, path: "/" });
   await t.c.start();
   assert.ok(!String(t.last().html).includes("range=note"));
   assert.ok(!String(t.last().html).includes("day="));
+});
+
+function fakeNotes(initial = {}, { failFirstSaveWith = null } = {}) {
+  const data = new Map(Object.entries(initial));
+  const log = [];
+  return {
+    log,
+    list: async (site) => {
+      log.push(["list", site]);
+      return [...(data.get(site) ?? [])];
+    },
+    save: async (site, day, text) => {
+      log.push(["save", site, day, text]);
+      if (failFirstSaveWith) {
+        const error = new Error(failFirstSaveWith);
+        failFirstSaveWith = null;
+        throw error;
+      }
+      const rest = (data.get(site) ?? []).filter((n) => n.day !== day);
+      const next = (text.trim() ? [...rest, { day, text: text.trim() }] : rest).sort((a, b) => a.day - b.day);
+      data.set(site, next);
+      return next;
+    },
+  };
+}
+
+test("owner is true for a signed-in owner and false before start finishes", async () => {
+  const d = deferredStats();
+  const store = fakeNotes();
+  const t = setup({ signedIn: true, notes: store, stats: d.stats });
+  const p = t.c.start();
+  await tick();
+  assert.equal(d.pending.length, 2);
+  assert.ok(t.renders.every((state) => state.owner === false));
+  assert.deepEqual(await t.c.saveNote(1, "x"), { error: "Only owners can change notes." });
+  assert.deepEqual(store.log, [["list", "a"]]);
+  for (const request of d.pending) request.resolve();
+  await p;
+  assert.equal(t.last().owner, true);
+});
+
+test("owner is false when signed out, when listSites fails and after signOut", async () => {
+  const out = setup({ notes: fakeNotes() });
+  await out.c.start();
+  assert.equal(out.last().owner, false);
+  const bad = setup({
+    signedIn: true,
+    listSites: async () => {
+      throw new Error("caller is not an owner");
+    },
+  });
+  await bad.c.start();
+  assert.equal(bad.last().owner, false);
+  const t = setup({ signedIn: true });
+  await t.c.start();
+  assert.equal(t.last().owner, true);
+  await t.c.signOut();
+  assert.equal(t.last().owner, false);
+});
+
+test("notes are listed for the site, also signed out, and kept across range and metric changes", async () => {
+  const store = fakeNotes({ a: [{ day: 5, text: "x" }] });
+  const t = setup({ notes: store });
+  await t.c.start();
+  assert.deepEqual(store.log, [["list", "a"]]);
+  assert.deepEqual(t.last().notes, [{ day: 5, text: "x" }]);
+  await t.c.selectRange("7d");
+  t.c.selectMetric("views");
+  assert.deepEqual(t.last().notes, [{ day: 5, text: "x" }]);
+  assert.equal(store.log.length, 1);
+});
+
+test("notes are [] on /sites and when list fails", async () => {
+  const store = fakeNotes({ a: [{ day: 5, text: "x" }] });
+  const t = setup({ notes: store, path: "/" });
+  await t.c.start();
+  assert.deepEqual(t.last().notes, []);
+  assert.equal(store.log.length, 0);
+  const bad = setup({
+    notes: {
+      list: async () => {
+        throw new Error("no");
+      },
+      save: async () => [],
+    },
+  });
+  await bad.c.start();
+  assert.deepEqual(bad.last().notes, []);
+});
+
+test("saveNote saves for an owner, updates notes, clears noteError and does not reload stats", async () => {
+  const store = fakeNotes();
+  const t = setup({ signedIn: true, notes: store });
+  await t.c.start();
+  const before = names(t.calls).filter((n) => n === "stats").length;
+  assert.deepEqual(await t.c.saveNote(7, " hi "), {});
+  assert.deepEqual(t.last().notes, [{ day: 7, text: "hi" }]);
+  assert.equal(t.last().noteError, "");
+  assert.deepEqual(await t.c.saveNote(7, ""), {});
+  assert.deepEqual(t.last().notes, []);
+  assert.equal(names(t.calls).filter((n) => n === "stats").length, before);
+});
+
+test("a rejected save keeps notes and sets noteError until a successful save", async () => {
+  const store = fakeNotes(
+    { a: [{ day: 1, text: "k" }] },
+    { failFirstSaveWith: "A note can have at most 200 characters." },
+  );
+  const t = setup({ signedIn: true, notes: store });
+  await t.c.start();
+  const r = await t.c.saveNote(2, "x");
+  assert.deepEqual(r, { error: "A note can have at most 200 characters." });
+  assert.equal(t.last().noteError, "A note can have at most 200 characters.");
+  assert.deepEqual(t.last().notes, [{ day: 1, text: "k" }]);
+  assert.deepEqual(await t.c.saveNote(1, "updated"), {});
+  assert.equal(t.last().noteError, "");
+  assert.deepEqual(t.last().notes, [{ day: 1, text: "updated" }]);
+});
+
+test("a non-owner saveNote is refused without calling the store", async () => {
+  const store = fakeNotes();
+  const t = setup({ notes: store });
+  await t.c.start();
+  assert.deepEqual(await t.c.saveNote(1, "x"), { error: "Only owners can change notes." });
+  assert.ok(!store.log.some(([n]) => n === "save"));
+});
+
+for (const failed of [false, true]) {
+  test(`a ${failed ? "failed" : "successful"} save after the site changed is ignored`, async () => {
+    const pending = Promise.withResolvers();
+    const next = [{ day: 4, text: "site b" }];
+    const store = fakeNotes({ b: next });
+    let id = "a";
+    const t = setup({ signedIn: true, search: () => `?id=${id}`, notes: { ...store, save: () => pending.promise } });
+    await t.c.start();
+    const p = t.c.saveNote(3, "late");
+    id = "b";
+    await t.c.start();
+    if (failed) pending.reject(new Error("late error"));
+    else pending.resolve([{ day: 3, text: "late" }]);
+    assert.deepEqual(await p, {});
+    assert.deepEqual(t.last().notes, next);
+    assert.equal(t.last().noteError, "");
+  });
+}
+
+test("the default store lists nothing and refuses saves", async () => {
+  const t = setup({ signedIn: true });
+  await t.c.start();
+  assert.deepEqual(t.last().notes, []);
+  assert.deepEqual(await t.c.saveNote(1, "x"), { error: "This browser does not allow notes to be saved." });
+  assert.equal(t.last().noteError, "This browser does not allow notes to be saved.");
 });

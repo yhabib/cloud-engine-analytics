@@ -1,19 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cssRules, readStyle, tokenNames, usedVars, hasRawColor } from "../css-helpers.mjs";
-import { hourBuckets, minuteBuckets } from "./range.js";
-import {
-  niceMax,
-  seriesValues,
-  barHeights,
-  gridLines,
-  axisLabels,
-  indexFromX,
-  stepIndex,
-  chartLabel,
-  mountChart,
-  barText,
-} from "./plot.js";
+import { hourBuckets, minuteBuckets } from "@cloud-engine-analytics/shared/range.js";
+import { niceMax, seriesValues, barHeights, gridLines, axisLabels, chartLabel, mountChart, barText } from "./plot.js";
 
 const D = 86400000;
 const day = (n) => Math.floor(Date.UTC(2026, 11, 3) / D) - n;
@@ -92,17 +81,7 @@ test("axisLabels for 7d, 30d and 12m", () => {
   assert.deepEqual(y, ["Nov", "This month"]);
 });
 
-test("indexFromX, stepIndex, chartLabel", () => {
-  assert.equal(indexFromX(144, 100, 444, 44, 4), 0);
-  assert.equal(indexFromX(543, 100, 444, 44, 4), 3);
-  assert.equal(indexFromX(120, 100, 444, 44, 4), null);
-  assert.equal(indexFromX(545, 100, 444, 44, 4), null);
-  assert.equal(indexFromX(5, 0, 0, 0, 4), null);
-  assert.equal(stepIndex(null, -1, 5), 4);
-  assert.equal(stepIndex(null, 1, 5), 0);
-  assert.equal(stepIndex(4, 1, 5), 4);
-  assert.equal(stepIndex(0, -1, 5), 0);
-  assert.equal(stepIndex(null, 1, 0), null);
+test("chartLabel", () => {
   assert.equal(chartLabel("Visitors", "30d"), "Visitors for each day. Use the arrow keys to read a day.");
   assert.match(chartLabel("Visitors", "12m"), /each month\. .* a month\.$/);
 });
@@ -589,7 +568,7 @@ function noteSetup() {
   const chart = mountChart(plot, null);
   return { doc, plot, chart, notes: () => plot.children[3].children };
 }
-const hrefOf = (d) => `/sites/demo?range=note&day=${d}`;
+const hrefOf = (d) => `/site/?id=demo&range=note&day=${d}`;
 
 test("markers sit on the bar of the note for 7d and 30d", () => {
   for (const [rangeId, n] of [
@@ -655,7 +634,7 @@ test("popover shows text as text and a link; click opens, Escape closes", () => 
   assert.match(date.textContent, /^\d{4}-\d{2}-\d{2} UTC$/);
   assert.equal(link.textContent, "Show 7 days before and after");
   assert.equal(link.attrs.href, hrefOf(series[3].start));
-  assert.match(link.attrs.href, /^\/sites\/[a-z0-9-]{1,64}\?/);
+  assert.match(link.attrs.href, /^\/site\/\?id=[a-z0-9-]{1,64}&/);
   doc.fire("keydown", { key: "Escape" });
   assert.equal(notes().length, 1);
   assert.equal(doc.listening("keydown"), false);

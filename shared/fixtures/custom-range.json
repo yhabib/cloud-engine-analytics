@@ -1,6 +1,6 @@
 [
   {
-    "path": "/sites/a?range=custom&from=2026-03-01&to=2026-03-09&metric=visitors",
+    "path": "/site/?id=a&range=custom&from=2026-03-01&to=2026-03-09&metric=visitors",
     "site": "a",
     "params": {
       "canister": null,
@@ -13,7 +13,7 @@
     }
   },
   {
-    "path": "/sites/a?range=custom&from=2026-03-03&to=2026-03-03&metric=views&tz=utc",
+    "path": "/site/?id=a&range=custom&from=2026-03-03&to=2026-03-03&metric=views&tz=utc",
     "site": "a",
     "params": {
       "canister": null,
@@ -26,7 +26,7 @@
     }
   },
   {
-    "path": "/sites/a?range=today&metric=visitors&tz=utc",
+    "path": "/site/?id=a&range=today&metric=visitors&tz=utc",
     "site": "a",
     "params": {
       "canister": null,
@@ -39,7 +39,7 @@
     }
   },
   {
-    "path": "/sites/a?canister=rrkah-fqaaa-aaaaa-aaaaq-cai&range=custom&from=2025-12-01&to=2026-02-28&metric=sessions",
+    "path": "/site/?id=a&canister=rrkah-fqaaa-aaaaa-aaaaq-cai&range=custom&from=2025-12-01&to=2026-02-28&metric=sessions",
     "site": "a",
     "params": {
       "canister": "rrkah-fqaaa-aaaaa-aaaaq-cai",
@@ -52,7 +52,7 @@
     }
   },
   {
-    "path": "/sites/a?range=custom&from=2026-03-09&to=2026-03-01&metric=visitors",
+    "path": "/site/?id=a&range=custom&from=2026-03-09&to=2026-03-01&metric=visitors",
     "site": "a",
     "params": {
       "canister": null,
@@ -66,7 +66,7 @@
     "parseOnly": true
   },
   {
-    "path": "/sites/a?range=custom&from=2026-02-30&to=2026-03-01&metric=visitors",
+    "path": "/site/?id=a&range=custom&from=2026-02-30&to=2026-03-01&metric=visitors",
     "site": "a",
     "params": {
       "canister": null,
@@ -80,7 +80,7 @@
     "parseOnly": true
   },
   {
-    "path": "/sites/a?range=7d&from=2026-03-01&to=2026-03-09&metric=visitors&tz=UTC",
+    "path": "/site/?id=a&range=7d&from=2026-03-01&to=2026-03-09&metric=visitors&tz=UTC",
     "site": "a",
     "params": {
       "canister": null,
