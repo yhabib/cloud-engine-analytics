@@ -18,7 +18,8 @@ func mkDay(paths : [(Text, Nat, Nat)], pages : [(Text, Nat, Nat)]) : Types.Day {
   let e = PureMap.empty<Text, Types.KeyCount>();
   {
     total = { views = 0; sessions = 0; visitors = 0; bounces = 0 };
-    path = p; referrer = e; utmSource = e; device = e; browser = e; os = e; language = e; timeZone = e; events = e;
+    path = p; referrer = e; utmSource = e; utmMedium = e; utmCampaign = e; ref = e;
+    device = e; browser = e; os = e; language = e; timeZone = e; events = e;
     pages = g;
   };
 };

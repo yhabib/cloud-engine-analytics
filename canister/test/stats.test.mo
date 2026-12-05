@@ -23,6 +23,9 @@ func day(total : Types.Count, path : CM, events : [(Text, Types.KeyCount)]) : Ty
   path = path;
   referrer = none;
   utmSource = none;
+  utmMedium = none;
+  utmCampaign = none;
+  ref = none;
   device = cm([("desktop", { views = total.views; sessions = total.sessions; visitors = total.visitors })]);
   browser = none;
   os = none;
