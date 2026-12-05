@@ -1,12 +1,21 @@
 // Settings section: list sites and do everything with them: create, edit origins, switch public, delete data, remove.
+import { sitePath } from "../dashboard/routes.js";
+import { copyFrom } from "../ui/copy.js";
 import { html, setHtml } from "../ui/html.js";
 import { menuHtml } from "../ui/menu.js";
 import { isValidSiteId, parseOrigins } from "./validate.js";
 
-/** state: { busy: Set of site ids with a running request }. */
+export function shareLink(siteId, { origin = "", canister } = {}) {
+  const opts = typeof canister === "string" && canister !== "" ? { canister } : undefined;
+  return `${origin ?? ""}${sitePath(siteId, opts)}`;
+}
+
+/** state: { busy: Set of site ids with a running request, origin: string, canister: string | null }. */
 export function renderTable(sites, state = {}) {
   if (!sites || sites.length === 0) return html`<p class="field__hint">No sites yet.</p>`;
   const busy = state.busy || new Set();
+  const origin = state.origin ?? "";
+  const canister = state.canister ?? null;
   const rows = sites.map((s, i) => {
     const id = s.id;
     const origins = s.origins.map((o, i) => html`${i ? html`<br>` : ""}${o}`);
@@ -17,14 +26,18 @@ export function renderTable(sites, state = {}) {
         { action: "remove", text: "Remove site", danger: true },
       ],
     });
+    const share = s.isPublic
+      ? html`<code class="sites__link" id="share-link-${id}">${shareLink(id, { origin, canister })}</code><button type="button" class="button button--ghost button--sm" data-copy="share-link-${id}" aria-describedby="share-link-${id}">Copy</button>`
+      : "";
     return html`${i ? "\n" : ""}<tr data-site="${id}">
 <td><code>${id}</code></td>
 <td>${origins}</td>
-<td><input type="checkbox" role="switch" class="switch" data-public="${id}" aria-label="Public: ${id}"${s.isPublic ? html` checked` : ""}${busy.has(s.id) ? html` disabled` : ""}></td>
+<td><div class="sites__public"><input type="checkbox" role="switch" class="switch" data-public="${id}" aria-label="Public: ${id}" aria-describedby="public-hint"${s.isPublic ? html` checked` : ""}${busy.has(s.id) ? html` disabled` : ""}>${share}</div></td>
 <td class="sites__actions"><button type="button" class="button button--ghost button--sm" data-edit="${id}">Edit origins</button>${menu}</td>
 </tr>`;
   });
-  return html`<div class="table-wrap"><table class="table">
+  return html`<p class="field__hint" id="public-hint">Anyone with the link can read the stats.</p>
+<div class="table-wrap"><table class="table">
 <thead><tr><th>ID</th><th>Origins</th><th>Public</th><th></th></tr></thead>
 <tbody>
 ${rows}
@@ -209,7 +222,9 @@ export function mount(root, ctx) {
   const busy = new Set();
 
   const renderList = (sites = ctx.sites()) => {
-    setHtml(tableEl, renderTable(sites, { busy }));
+    const origin = globalThis.location?.origin ?? "";
+    const canister = new URLSearchParams(globalThis.location?.search ?? "").get("canister")?.trim() || null;
+    setHtml(tableEl, renderTable(sites, { busy, origin, canister }));
   };
   renderList();
   if (opensAddSite(globalThis.location?.hash ?? "")) {
@@ -264,6 +279,16 @@ export function mount(root, ctx) {
   tableEl.addEventListener("click", (event) => {
     const target = event.target;
     if (!target.closest) return;
+    const copyBtn = target.closest("[data-copy]");
+    if (copyBtn) {
+      copyFrom(copyBtn, {
+        doc: document,
+        clipboard: navigator.clipboard,
+        setTimer: (fn, ms) => setTimeout(fn, ms),
+        clearTimer: (id) => clearTimeout(id),
+      });
+      return;
+    }
     const editBtn = target.closest("[data-edit]");
     const actionBtn = target.closest("[data-menu-action]");
     if (editBtn) {

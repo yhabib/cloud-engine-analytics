@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { start } from "./tracker";
 
-function setup(opts: { hostname?: string; attrs?: boolean; webdriver?: boolean; hash?: string; pathname?: string; hashRoutes?: string } = {}) {
+function setup(opts: { hostname?: string; attrs?: boolean; webdriver?: boolean; hash?: string; pathname?: string; hashRoutes?: string; patterns?: string } = {}) {
   const sent: any[] = [];
   const listeners: Record<string, () => void> = {};
   const location = {
@@ -43,13 +43,26 @@ function setup(opts: { hostname?: string; attrs?: boolean; webdriver?: boolean; 
               ? "s1"
               : n === "data-hash-routes"
                 ? (opts.hashRoutes ?? null)
-                : "https://c.icp0.io//",
+                : n === "data-path-patterns"
+                  ? (opts.patterns ?? null)
+                  : "https://c.icp0.io//",
         };
   const api = start(win, script);
   return { api, sent, win, location, listeners, history, origPush, origReplace };
 }
 
 describe("tracker", () => {
+  it("sends the grouped path and still sends a page view on a route change", () => {
+    const { sent, origPush, history, api } = setup({ pathname: "/proposal/42", patterns: "/proposal/:id" });
+    expect(sent[0][1].get("p")).toBe("/proposal/:id");
+    history.pushState(null, "", "/proposal/43");
+    expect(sent).toHaveLength(2);
+    expect(sent[1][1].get("p")).toBe("/proposal/:id");
+    api.track("vote");
+    expect(sent[2][1].get("p")).toBe("/proposal/:id");
+    expect(origPush).toHaveBeenCalled();
+  });
+
   it("does nothing when navigator.webdriver is true", () => {
     const { api, sent, win, origPush, origReplace, history, listeners } = setup({ webdriver: true });
     api.track("x");
