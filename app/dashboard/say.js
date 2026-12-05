@@ -17,7 +17,12 @@ const dayFormat = new Intl.DateTimeFormat("en-US", {
   month: "short",
   day: "numeric",
 });
-const isoFormat = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" });
+const isoFormat = new Intl.DateTimeFormat("en-US", {
+  timeZone: "UTC",
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+});
 /** @param {number} day */
 const fmtIso = (day) => isoFormat.format(new Date(day * DAY_MS));
 const monthFormat = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "long" });
@@ -52,7 +57,9 @@ function articleFor(value, metric) {
  */
 export function pageTitle({ site, rangeId } = {}) {
   if (!site) return "Dashboard";
-  const range = /** @type {(typeof RANGES)[number]} */ (RANGES.find((r) => r.id === rangeId) ?? RANGES.find((r) => r.id === DEFAULT_RANGE));
+  const range = /** @type {(typeof RANGES)[number]} */ (
+    RANGES.find((r) => r.id === rangeId) ?? RANGES.find((r) => r.id === DEFAULT_RANGE)
+  );
   return `${site} \u00b7 ${range.label}`;
 }
 
@@ -84,9 +91,13 @@ export function sayHtml({ site, metric, value, rangeId, bucket, kind, from, to, 
   }
   if (rangeId === "custom") {
     const phrase =
-      from === to ? `on ${fmtIso(/** @type {number} */ (from))}` : `from ${fmtIso(/** @type {number} */ (from))} to ${fmtIso(/** @type {number} */ (to))}`;
+      from === to
+        ? `on ${fmtIso(/** @type {number} */ (from))}`
+        : `from ${fmtIso(/** @type {number} */ (from))} to ${fmtIso(/** @type {number} */ (to))}`;
     return html`${siteChip} had ${articleFor(value, metric)}${metricChip}${BREAK}${chip("range", html`${phrase}`)}.`;
   }
-  const range = /** @type {(typeof RANGES)[number]} */ (RANGES.find((r) => r.id === rangeId) ?? RANGES.find((r) => r.id === DEFAULT_RANGE));
+  const range = /** @type {(typeof RANGES)[number]} */ (
+    RANGES.find((r) => r.id === rangeId) ?? RANGES.find((r) => r.id === DEFAULT_RANGE)
+  );
   return html`${siteChip} had ${articleFor(value, metric)}${metricChip}${BREAK}${IN_THE.has(range.id) ? "in the " : ""}${chip("range", html`${range.phrase}`)}.`;
 }

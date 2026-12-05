@@ -32,9 +32,7 @@ export function init(root) {
     if (wired.has(button)) return;
     wired.add(button);
     button.addEventListener("click", () => {
-      const dialog = (button.ownerDocument || document).getElementById(
-        button.getAttribute("data-dialog-open"),
-      );
+      const dialog = (button.ownerDocument || document).getElementById(button.getAttribute("data-dialog-open"));
       if (!dialog || typeof dialog.showModal !== "function" || dialog.open) return;
       wireDialog(dialog);
       openers.set(dialog, button);
