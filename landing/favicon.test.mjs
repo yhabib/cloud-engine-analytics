@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { build } from "./build.mjs";
@@ -41,6 +41,6 @@ test("every built page has exactly one favicon link, and the icon is the design 
   }
 });
 
-test("landing/icon.svg is byte-identical to design/icon.svg", () => {
-  assert.ok(readFileSync(new URL("./icon.svg", import.meta.url)).equals(design));
+test("landing/icon.svg does not exist", () => {
+  assert.equal(existsSync(new URL("./icon.svg", import.meta.url)), false);
 });
