@@ -1,6 +1,6 @@
 // HTML of the "Canister" block on the sites page: cycle balance and memory.
 // Pure functions that return Html for the markup; no DOM.
-import { html } from "../ui/html.js";
+import { html } from "@cloud-engine-analytics/shared/ui/html.js";
 
 const T = 1e12;
 const B = 1e9;

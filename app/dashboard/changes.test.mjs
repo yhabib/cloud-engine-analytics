@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { changeHtml } from "./changes.js";
-import { isHtml } from "../ui/html.js";
+import { isHtml } from "@cloud-engine-analytics/shared/ui/html.js";
 
 const row = (key, visitors, views = visitors, sessions = visitors) => ({ key, visitors, views, sessions });
 const mk = (visitors, extra = {}) => ({

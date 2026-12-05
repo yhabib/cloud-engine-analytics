@@ -5,9 +5,9 @@ import { mkdtempSync, readFileSync, rmSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { stylesDir } from "@cloud-engine-analytics/shared/paths.mjs";
+import { stylesDir, uiDir } from "@cloud-engine-analytics/shared/paths.mjs";
 import { build, trackerFile, formatKb } from "./build.mjs";
-import { GITHUB_URL } from "../app/shell.mjs";
+import { GITHUB_URL } from "@cloud-engine-analytics/shared/shell.mjs";
 import { readStyle, tokenNames, usedVars, hasRawColor, cssRules } from "./css-helpers.mjs";
 import { startTags, visibleText } from "../app/html-helpers.mjs";
 
@@ -329,7 +329,7 @@ test("build works while landing/ui does not exist", async () => {
   const out = mkdtempSync(join(tmpdir(), "landing-"));
   try {
     await build(out);
-    if (!existsSync(join(here, "../app/ui"))) assert.ok(!existsSync(join(out, "ui")));
+    if (!existsSync(uiDir)) assert.ok(!existsSync(join(out, "ui")));
     assert.ok(existsSync(join(out, "styles.css")));
   } finally {
     rmSync(out, { recursive: true, force: true });

@@ -1,5 +1,5 @@
 // The "what changed" sentence of the site page. Pure: no DOM, no network.
-import { html } from "../ui/html.js";
+import { html } from "@cloud-engine-analytics/shared/ui/html.js";
 import { countries } from "./countries.js";
 
 const NAMES = { visitors: "Visitors", views: "Page views", sessions: "Sessions" };
