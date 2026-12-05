@@ -11,6 +11,8 @@ import {
   installCanister,
   startPic,
   trapMessage,
+  okOf,
+  errOf,
 } from './setup.mjs';
 
 // The trap texts come from the shared fixture, parsed like tracker/test/contract.test.mjs parses beacons.mo.
@@ -41,7 +43,7 @@ let day;
 let hour;
 let ownerList; // the owners as the test starts, so set_owners can write them back
 
-// What a caller gets: 'ok' or the text of the trap. Read methods answer per site.
+// What a caller gets: 'ok' or the denial text (err or trap). Read methods answer per site.
 const OK = 'ok';
 const readRule = {
   owner: { [PRIVATE]: OK, [PUBLIC]: OK, [UNKNOWN]: trapText('notAuthorized') },
@@ -92,10 +94,12 @@ const rules = {
     check: (r) => assert.deepEqual(r, [PUBLIC]),
   },
   get_owners: {
+    result: true,
     rule: { controller: OK, owner: OK, stranger: trapText('notAuthorized'), anonymous: trapText('notAuthorized') },
     call: (a) => a.get_owners(),
   },
   set_owners: {
+    result: true,
     rule: {
       controller: OK,
       owner: trapText('onlyController'),
@@ -105,23 +109,27 @@ const rules = {
     call: (a) => a.set_owners(ownerList),
   },
   add_owner: {
+    result: true,
     rule: ownerOrController(trapText('notAnOwner')),
     call: (a) => a.add_owner(extra),
     restore: () => asCaller('controller').remove_owner(extra),
   },
   remove_owner: {
+    result: true,
     rule: ownerOrController(trapText('notAnOwner')),
     call: (a) => a.remove_owner(extra),
     // extra is an owner before every call, so a missing guard would remove it
-    prepare: () => asCaller('controller').add_owner(extra),
+    prepare: async () => okOf(await asCaller('controller').add_owner(extra)),
     restore: () => asCaller('controller').remove_owner(extra),
   },
   add_site: {
+    result: true,
     rule: ownerOnly(trapText('notAnOwner')),
     call: (a) => a.add_site('scratch-site', ['https://scratch.example']),
     restore: () => asCaller('owner').remove_site('scratch-site'),
   },
   set_site_public: {
+    result: true,
     rule: ownerOnly(trapText('notAnOwner')),
     call: (a) => a.set_site_public(PRIVATE, true),
     restore: () => asCaller('owner').set_site_public(PRIVATE, false),
@@ -132,6 +140,7 @@ const rules = {
     restore: () => asCaller('owner').set_path_patterns(PRIVATE, []),
   },
   delete_site_data: {
+    result: true,
     rule: ownerOnly(trapText('notAnOwner')),
     call: (a) => a.delete_site_data(PRIVATE),
     after: async () => {
@@ -140,23 +149,27 @@ const rules = {
     },
   },
   remove_site: {
+    result: true,
     rule: ownerOnly(trapText('notAnOwner')),
     call: (a) => a.remove_site('scratch-site'),
-    prepare: () => asCaller('owner').add_site('scratch-site', ['https://scratch.example']),
+    prepare: async () => okOf(await asCaller('owner').add_site('scratch-site', ['https://scratch.example'])),
     restore: () => asCaller('owner').remove_site('scratch-site'),
   },
-  list_sites: { rule: ownerOnly(trapText('notAnOwner')), call: (a) => a.list_sites() },
+  list_sites: { result: true, rule: ownerOnly(trapText('notAnOwner')), call: (a) => a.list_sites() },
   stats: {
+    result: true,
     site: siteRead,
     call: (a, s) => a.stats(s, day - 1n, day + 1n),
   },
   hourly: {
+    result: true,
     site: siteRead,
     call: (a, s) => a.hourly(s, hour - 1n, hour + 1n),
   },
-  live: { site: siteRead, call: (a, s) => a.live(s) },
-  realtime: { site: siteRead, call: (a, s) => a.realtime(s) },
+  live: { result: true, site: siteRead, call: (a, s) => a.live(s) },
+  realtime: { result: true, site: siteRead, call: (a, s) => a.realtime(s) },
   overview: {
+    result: true,
     rule: all, // never traps for access; the answer depends on the caller
     call: (a) => a.overview(hour - 1n, hour + 1n),
     check: (r, who) =>
@@ -182,8 +195,8 @@ async function sendView(site, origin, ip) {
 async function snapshot() {
   const a = asCaller('owner');
   const views = {};
-  for (const s of [PRIVATE, PUBLIC]) views[s] = (await a.stats(s, day - 1n, day + 1n)).total.views;
-  return { owners: await a.get_owners(), sites: await a.list_sites(), views };
+  for (const s of [PRIVATE, PUBLIC]) views[s] = okOf(await a.stats(s, day - 1n, day + 1n)).total.views;
+  return { owners: okOf(await a.get_owners()), sites: okOf(await a.list_sites()), views };
 }
 
 // @dfinity/pic names the PocketIC port file after process.ppid, and every test file is a child of
@@ -206,14 +219,14 @@ before(async () => {
   hour = ms / 3_600_000n;
 
   asCaller('controller');
-  await actor.add_owner(ids.owner.getPrincipal());
+  okOf(await actor.add_owner(ids.owner.getPrincipal()));
   asCaller('owner');
-  await actor.add_site(PRIVATE, ['https://private.example']);
-  await actor.add_site(PUBLIC, ['https://public.example']);
-  await actor.set_site_public(PUBLIC, true);
+  okOf(await actor.add_site(PRIVATE, ['https://private.example']));
+  okOf(await actor.add_site(PUBLIC, ['https://public.example']));
+  okOf(await actor.set_site_public(PUBLIC, true));
   await sendView(PRIVATE, 'https://private.example', '203.0.113.10');
   await sendView(PUBLIC, 'https://public.example', '203.0.113.11');
-  ownerList = await asCaller('owner').get_owners();
+  ownerList = okOf(await asCaller('owner').get_owners());
 });
 after(async () => {
   await pic?.tearDown();
@@ -228,17 +241,21 @@ test('every method of analytics.did has an access rule, and no rule is left over
   assert.deepEqual(extraKeys, [], `rules of methods not in analytics.did: ${extraKeys.join(', ')}`);
 });
 
-// Runs one case: the caller either gets a result or traps with `expected`.
+// Runs one case: the caller either gets a result or is denied with `expected`: an `err` for
+// the methods that return a Result, a trap for the others.
 function addCase(name, method, who, site, expected, def) {
   test(name, async () => {
     if (def.prepare) await def.prepare();
     try {
       if (expected === OK) {
-        const result = await def.call(asCaller(who), site);
+        let result = await def.call(asCaller(who), site);
+        if (def.result) result = okOf(result);
         def.check?.(result, who, site);
       } else {
         const before = await snapshot();
-        const msg = await trapMessage(Promise.resolve(def.call(asCaller(who), site)));
+        const msg = def.result
+          ? errOf(await def.call(asCaller(who), site))
+          : await trapMessage(Promise.resolve(def.call(asCaller(who), site)));
         assert.ok(msg.includes(expected), `${method} as ${who}: expected "${expected}" in: ${msg}`);
         assert.deepEqual(await snapshot(), before, `${method} as ${who} changed the state`);
       }
@@ -268,7 +285,7 @@ for (const m of ['stats', 'hourly']) {
     test(`${m} as ${who} on ${PRIVATE} with from > to is "not authorized", not "invalid range"`, async () => {
       const a = asCaller(who);
       const p = m === 'stats' ? a.stats(PRIVATE, day + 1n, day - 1n) : a.hourly(PRIVATE, hour + 1n, hour - 1n);
-      const msg = await trapMessage(p);
+      const msg = errOf(await p);
       assert.ok(msg.includes(trapText('notAuthorized')), msg);
       assert.ok(!msg.includes(trapText('invalidRange')), msg);
     });
@@ -277,25 +294,25 @@ for (const m of ['stats', 'hourly']) {
 
 test(`stats as stranger on ${PRIVATE} follows set_site_public true and false`, async () => {
   try {
-    await asCaller('owner').set_site_public(PRIVATE, true);
-    const r = await asCaller('stranger').stats(PRIVATE, day - 1n, day + 1n);
+    okOf(await asCaller('owner').set_site_public(PRIVATE, true));
+    const r = okOf(await asCaller('stranger').stats(PRIVATE, day - 1n, day + 1n));
     assert.equal(r.total.views >= 1n, true);
-    await asCaller('owner').set_site_public(PRIVATE, false);
-    const msg = await trapMessage(asCaller('stranger').stats(PRIVATE, day - 1n, day + 1n));
+    okOf(await asCaller('owner').set_site_public(PRIVATE, false));
+    const msg = errOf(await asCaller('stranger').stats(PRIVATE, day - 1n, day + 1n));
     assert.ok(msg.includes(trapText('notAuthorized')), msg);
   } finally {
-    await asCaller('owner').set_site_public(PRIVATE, false);
+    okOf(await asCaller('owner').set_site_public(PRIVATE, false));
   }
 });
 
-test('set_site_public as owner on an unknown site traps with the unknown site text', async () => {
+test('set_site_public as owner on an unknown site returns err with the unknown site text', async () => {
   const before = await snapshot();
-  const msg = await trapMessage(asCaller('owner').set_site_public(UNKNOWN, true));
+  const msg = errOf(await asCaller('owner').set_site_public(UNKNOWN, true));
   assert.ok(msg.includes(trapText('unknownSite')), msg);
   assert.deepEqual(await snapshot(), before);
 });
 
-test('from > to as owner traps with the invalid range text', async () => {
+test('from > to as owner returns err with the invalid range text', async () => {
   const a = asCaller('owner');
   const calls = {
     stats: () => a.stats(PUBLIC, day + 1n, day - 1n),
@@ -303,7 +320,7 @@ test('from > to as owner traps with the invalid range text', async () => {
     overview: () => a.overview(hour + 1n, hour - 1n),
   };
   for (const [m, call] of Object.entries(calls)) {
-    const msg = await trapMessage(call());
+    const msg = errOf(await call());
     assert.ok(msg.includes(trapText('invalidRange')), `${m}: ${msg}`);
   }
 });

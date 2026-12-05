@@ -40,7 +40,7 @@ test("stats converts every BigInt to Number and gets BigInt arguments", async ()
   const actor = {
     stats: async (...a) => {
       args = a;
-      return fullStats;
+      return { ok: fullStats };
     },
   };
   const out = await createClient({ actor }).stats("s1", 10, 20);
@@ -68,10 +68,10 @@ test("stats converts every BigInt to Number and gets BigInt arguments", async ()
 
 test("listSites returns SiteInfo", async () => {
   const actor = {
-    list_sites: async () => [
+    list_sites: async () => ({ ok: [
       { id: "a", origins: ["https://a.example"], isPublic: true, pathPatterns: ["/proposal/:id"] },
       { id: "b", origins: [], isPublic: false },
-    ],
+    ] }),
   };
   assert.deepEqual(await createClient({ actor }).listSites(), [
     { id: "a", origins: ["https://a.example"], isPublic: true, pathPatterns: ["/proposal/:id"] },
@@ -106,6 +106,50 @@ test("idlFactory has set_path_patterns as an update and pathPatterns in SiteInfo
   assert.equal(f.retTypes.length, 0);
 });
 
+test("an err of a read method becomes an Error with exactly that message", async () => {
+  const actor = { stats: async () => ({ err: "not authorized" }) };
+  await assert.rejects(createClient({ actor }).stats("s", 1, 2), (e) => e instanceof Error && e.message === "not authorized");
+});
+
+test("an err of a unit method becomes an Error with exactly that message", async () => {
+  const actor = { remove_owner: async () => ({ err: "cannot remove the last owner" }) };
+  await assert.rejects(
+    createClient({ actor }).removeOwner(P1),
+    (e) => e instanceof Error && e.message === "cannot remove the last owner",
+  );
+});
+
+test("a denied listSites rejects with an Error whose message is not an owner", async () => {
+  const actor = { list_sites: async () => ({ err: "not an owner" }) };
+  await assert.rejects(createClient({ actor }).listSites(), (e) => e instanceof Error && e.message === "not an owner");
+});
+
+test("every method that returns a Result throws the err text", async () => {
+  const err = async () => ({ err: "boom" });
+  const actor = {
+    stats: err, hourly: err, overview: err, realtime: err, live: err, list_sites: err,
+    add_site: err, remove_site: err, set_site_public: err, delete_site_data: err,
+    get_owners: err, add_owner: err, remove_owner: err,
+  };
+  const c = createClient({ actor });
+  const calls = [
+    () => c.stats("s", 1, 2), () => c.hourly("s", 1, 2), () => c.overview(1, 2), () => c.realtime("s"),
+    () => c.live("s"), () => c.listSites(), () => c.addSite("s", []), () => c.removeSite("s"),
+    () => c.setSitePublic("s", true), () => c.deleteSiteData("s"), () => c.getOwners(),
+    () => c.addOwner(P1), () => c.removeOwner(P1),
+  ];
+  for (const call of calls) await assert.rejects(call(), (e) => e instanceof Error && e.message === "boom");
+});
+
+test("a rejected call is still turned into an Error by toError", async () => {
+  const actor = {
+    stats: async () => {
+      throw new Error("Reject code: 5\n  Reject text: Canister aaaaa-aa trapped: out of cycles\n  Error code: X");
+    },
+  };
+  await assert.rejects(createClient({ actor }).stats("s", 1, 2), (e) => e instanceof Error && e.message === "out of cycles");
+});
+
 test("listPublicSites passes IDs through", async () => {
   const actor = { list_public_sites: async () => ["a", "b"] };
   assert.deepEqual(await createClient({ actor }).listPublicSites(), ["a", "b"]);
@@ -132,7 +176,10 @@ const P2 = "2vxsx-fae";
 
 test("site methods call the right actor method with the right arguments", async () => {
   const calls = [];
-  const rec = (name) => async (...a) => void calls.push([name, ...a]);
+  const rec = (name) => async (...a) => {
+    calls.push([name, ...a]);
+    return { ok: null };
+  };
   const actor = {
     add_site: rec("add_site"),
     remove_site: rec("remove_site"),
@@ -154,15 +201,15 @@ test("site methods call the right actor method with the right arguments", async 
 
 test("getOwners returns principal text", async () => {
   const { Principal } = await import("@icp-sdk/core/principal");
-  const actor = { get_owners: async () => [Principal.fromText(P1), Principal.fromText(P2)] };
+  const actor = { get_owners: async () => ({ ok: [Principal.fromText(P1), Principal.fromText(P2)] }) };
   assert.deepEqual(await createClient({ actor }).getOwners(), [P1, P2]);
 });
 
 test("addOwner and removeOwner pass Principal objects", async () => {
   const calls = [];
   const actor = {
-    add_owner: async (p) => void calls.push(["add", p]),
-    remove_owner: async (p) => void calls.push(["remove", p]),
+    add_owner: async (p) => (calls.push(["add", p]), { ok: null }),
+    remove_owner: async (p) => (calls.push(["remove", p]), { ok: null }),
   };
   const c = createClient({ actor });
   await c.addOwner(P1);
@@ -258,7 +305,7 @@ test("live passes the site through and returns a Number", async () => {
   const actor = {
     live: async (...a) => {
       args = a;
-      return 3n;
+      return { ok: 3n };
     },
   };
   const out = await createClient({ actor }).live("s1");
@@ -291,7 +338,7 @@ test("hourly passes BigInt arguments and returns only Numbers", async () => {
   const actor = {
     hourly: async (...a) => {
       args = a;
-      return [{ hour: 5n, views: 4n, sessions: 3n, visitors: 2n, bounces: 1n }];
+      return { ok: [{ hour: 5n, views: 4n, sessions: 3n, visitors: 2n, bounces: 1n }] };
     },
   };
   const out = await createClient({ actor }).hourly("s1", 5, 9);
@@ -305,7 +352,7 @@ test("realtime passes the site and returns only Numbers", async () => {
   const actor = {
     realtime: async (...a) => {
       args = a;
-      return { live: 2n, minutes: [{ minute: 7n, views: 3n, visitors: 1n }] };
+      return { ok: { live: 2n, minutes: [{ minute: 7n, views: 3n, visitors: 1n }] } };
     },
   };
   const out = await createClient({ actor }).realtime("s1");
@@ -328,10 +375,12 @@ test("overview passes BigInt arguments and returns only Numbers", async () => {
   const actor = {
     overview: async (...a) => {
       args = a;
-      return [
-        { site: "s1", hours: [{ hour: 5n, views: 4n, sessions: 3n, visitors: 2n, bounces: 1n }] },
-        { site: "s2", hours: [] },
-      ];
+      return {
+        ok: [
+          { site: "s1", hours: [{ hour: 5n, views: 4n, sessions: 3n, visitors: 2n, bounces: 1n }] },
+          { site: "s2", hours: [] },
+        ],
+      };
     },
   };
   const out = await createClient({ actor }).overview(10, 20);

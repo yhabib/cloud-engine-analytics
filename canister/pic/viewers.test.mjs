@@ -9,6 +9,8 @@ import {
   upgradeCanister,
   beacon,
   trapMessage,
+  okOf,
+  errOf,
 } from './setup.mjs';
 
 const viewer = createIdentity('analytics-pic-viewer');
@@ -31,10 +33,10 @@ async function setup() {
   const wasm = await headWasm();
   const { actor, canisterId } = await installCanister(pic, wasm);
   actor.setIdentity(controller);
-  await actor.add_owner(owner.getPrincipal());
+  okOf(await actor.add_owner(owner.getPrincipal()));
   actor.setIdentity(owner);
   for (const [i, site] of ['a', 'b'].entries()) {
-    await actor.add_site(site, [`https://${site}.example`]);
+    okOf(await actor.add_site(site, [`https://${site}.example`]));
     const status = await beacon(actor, {
       site,
       origin: `https://${site}.example`,
@@ -65,9 +67,9 @@ const readAll = (actor, site) => {
     () => actor.realtime(site),
   ];
 };
-const allowed = (actor, site) => Promise.all(readAll(actor, site).map((call) => call()));
+const allowed = async (actor, site) => (await Promise.all(readAll(actor, site).map((call) => call()))).map(okOf);
 const denied = async (actor, site) => {
-  for (const call of readAll(actor, site)) assert.match(await trapMessage(call()), /not authorized/);
+  for (const call of readAll(actor, site)) assert.match(errOf(await call()), /not authorized/);
 };
 
 test('a viewer reads its site only, and overview lists it', async () => {
@@ -77,7 +79,7 @@ test('a viewer reads its site only, and overview lists it', async () => {
   as(actor, viewer);
   await allowed(actor, 'a');
   const [fh, th] = hours();
-  const ov = await actor.overview(fh, th);
+  const ov = okOf(await actor.overview(fh, th));
   assert.deepEqual(ov.map((o) => o.site), ['a']);
   await denied(actor, 'b');
 });
@@ -104,7 +106,7 @@ test('a viewer cannot change anything; non-owners cannot manage viewers', async 
     () => actor.remove_site('a'),
     () => actor.delete_site_data('a'),
   ]) {
-    assert.match(await trapMessage(call()), /not an owner/);
+    assert.match(errOf(await call()), /not an owner/);
   }
 });
 
@@ -142,7 +144,7 @@ test('remove_viewer revokes access', async () => {
   assert.deepEqual(await actor.list_viewers('a'), []);
   const d = NOW_DAY();
   assert.match(
-    await trapMessage(as(actor, viewer).stats('a', BigInt(d - 1), BigInt(d + 1))),
+    errOf(await as(actor, viewer).stats('a', BigInt(d - 1), BigInt(d + 1))),
     /not authorized/,
   );
 });
@@ -152,13 +154,13 @@ test('delete_site_data keeps viewers, remove_site drops them', async () => {
   const { owner } = identities();
   await as(actor, owner).add_viewer('a', viewer.getPrincipal());
   const before = await actor.list_viewers('a');
-  await actor.delete_site_data('a');
+  okOf(await actor.delete_site_data('a'));
   assert.deepEqual(await actor.list_viewers('a'), before);
   const d = NOW_DAY();
-  await as(actor, viewer).stats('a', BigInt(d - 1), BigInt(d + 1));
+  okOf(await as(actor, viewer).stats('a', BigInt(d - 1), BigInt(d + 1)));
 
-  await as(actor, owner).remove_site('a');
-  await actor.add_site('a', ['https://a.example']);
+  okOf(await as(actor, owner).remove_site('a'));
+  okOf(await actor.add_site('a', ['https://a.example']));
   assert.deepEqual(await actor.list_viewers('a'), []);
   await denied(as(actor, viewer), 'a');
 });
@@ -168,24 +170,24 @@ test('viewers survive an upgrade', async () => {
   const { owner } = identities();
   await as(actor, owner).add_viewer('a', viewer.getPrincipal());
   const viewers = await actor.list_viewers('a');
-  const owners = await actor.get_owners();
-  const sites = await actor.list_sites();
+  const owners = okOf(await actor.get_owners());
+  const sites = okOf(await actor.list_sites());
   await upgradeCanister(pic, canisterId, wasm);
   assert.deepEqual(await actor.list_viewers('a'), viewers);
-  assert.deepEqual(await actor.get_owners(), owners);
-  assert.deepEqual(await actor.list_sites(), sites);
+  assert.deepEqual(okOf(await actor.get_owners()), owners);
+  assert.deepEqual(okOf(await actor.list_sites()), sites);
   await allowed(as(actor, viewer), 'a');
 });
 
 test('anonymous reads only public sites; owner reads all', async () => {
   const { actor } = await setup();
   const { owner, anonymous } = identities();
-  await as(actor, owner).set_site_public('b', true);
+  okOf(await as(actor, owner).set_site_public('b', true));
   await allowed(actor, 'a');
   await allowed(actor, 'b');
   as(actor, anonymous);
   await denied(actor, 'a');
   await allowed(actor, 'b');
   const [fh, th] = hours();
-  assert.deepEqual((await actor.overview(fh, th)).map((o) => o.site), ['b']);
+  assert.deepEqual((okOf(await actor.overview(fh, th))).map((o) => o.site), ['b']);
 });
