@@ -250,8 +250,8 @@ html {
 
 .land .land-limits {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 40px;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 32px 40px;
   margin-top: 44px;
   padding-top: 28px;
   border-top: 1px solid var(--dash-ink);

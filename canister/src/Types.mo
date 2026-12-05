@@ -16,7 +16,7 @@ module {
     os : PureMap.Map<Text, KeyCount>;
     language : PureMap.Map<Text, KeyCount>;
     timeZone : PureMap.Map<Text, KeyCount>;
-    events : PureMap.Map<Text, Nat>; // custom event name -> count
+    events : PureMap.Map<Text, KeyCount>; // custom event name -> views and visitors (sessions is 0)
   };
   // What the beacon body gives (parsed and cleaned; each value is the final key).
   public type Payload = { name : Text; path : Text; referrer : Text; utmSource : Text; language : Text; timeZone : Text };
@@ -28,19 +28,23 @@ module {
   public type SiteHours = { site : Text; hours : [HourRow] };
   public type MinuteRow = { minute : Nat; views : Nat; visitors : Nat };
   public type Realtime = { live : Nat; minutes : [MinuteRow] };
-  public type EventRow = { name : Text; count : Nat };
+  public type EventRow = { name : Text; count : Nat; visitors : Nat };
+  public type EventDayRow = { day : Nat; name : Text; count : Nat; visitors : Nat };
   public type PageRow = { key : Text; views : Nat; sessions : Nat; exits : Nat; bounces : Nat };
   public type Stats = {
     site : Text; from : Nat; to : Nat;
     total : Count;
     days : [DayRow];
     paths : [Row]; referrers : [Row]; utmSources : [Row]; devices : [Row];
+    utmMediums : [Row]; utmCampaigns : [Row]; refs : [Row];
     browsers : [Row]; oses : [Row]; languages : [Row]; timeZones : [Row];
     events : [EventRow];
+    eventDays : [EventDayRow];
     // Beacons of the site answered with HTTP 429 on the days of the range.
     rejected : Nat;
     pages : [PageRow];
     exitPages : [PageRow];
   };
   public type SiteInfo = { id : Text; origins : [Text]; isPublic : Bool };
+  public type Resources = { cycles : Nat; stableMemoryBytes : Nat; memoryBytes : Nat };
 }

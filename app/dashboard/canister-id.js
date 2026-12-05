@@ -2,6 +2,10 @@ import { safeGetCanisterEnv } from "@icp-sdk/core/agent/canister-env";
 
 const CANISTER_ID = /^[a-z2-7]{5}(-[a-z2-7]{1,5}){1,10}$/;
 
+export function isCanisterId(text) {
+  return typeof text === "string" && CANISTER_ID.test(text);
+}
+
 function valid(value) {
   if (typeof value !== "string") return null;
   const v = value.trim();

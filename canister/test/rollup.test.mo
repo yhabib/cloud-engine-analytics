@@ -13,9 +13,11 @@ func hit(path : Text) : Types.Hit = {
 };
 // one view of `path` by a fresh visitor on `day`
 func rec(s : Store.State, site : Text, day : Nat, path : Text) : Store.State =
-  Store.record(s, site, "v" # path # Nat.toText(day), day * dayNs + 1, hit(path));
+  record(s, site, "v" # path # Nat.toText(day), day * dayNs + 1, hit(path));
 func evt(s : Store.State, site : Text, day : Nat, name : Text) : Store.State =
-  Store.record(s, site, "e", day * dayNs + 2, { hit("/") with name });
+  record(s, site, "e", day * dayNs + 2, { hit("/") with name });
+
+func record(s : Store.State, site : Text, v : Text, t : Int, h : Types.Hit) : Store.State = Store.recordCounted(s, site, v, t, h, Store.maxVisitorsPerDay).0;
 
 func pathViews(d : Types.Day, k : Text) : Nat =
   switch (PureMap.get(d.path, Text.compare, k)) { case (?c) c.views; case null 0 };
@@ -88,22 +90,23 @@ var s2 = Store.empty();
 s2 := rec(s2, "a", 10, "/p");
 s2 := rec(s2, "a", 11, "/p");
 s2 := rec(s2, "a", 11, "/q");
-s2 := evt(s2, "a", 12, "click");
+s2 := rec(s2, "a", 12, "/p");
+s2 := record(s2, "a", "v/p12", 12 * dayNs + 2, { hit("/") with name = "click" });
 s2 := evt(s2, "a", 13, "click");
 s2 := rec(s2, "b", 10, "/p");
 let r2 = closeN(Rollup.empty(), s2, 14, 10);
 assert r2.upTo == 14;
 let ra = rollOf(r2, "a", 0);
-assert ra.total.views == 3;
-assert pathViews(ra, "/p") == 2;
+assert ra.total.views == 4;
+assert pathViews(ra, "/p") == 3;
 assert pathViews(ra, "/q") == 1;
-assert PureMap.get(ra.events, Text.compare, "click") == ?2;
+assert PureMap.get(ra.events, Text.compare, "click") == ?{ views = 2; sessions = 0; visitors = 1 };
 assert rollOf(r2, "b", 0).total.views == 1;
 assert pathViews(rollOf(r2, "b", 0), "/q") == 0;
 // day 13 is today: not rolled
 let r3 = closeN(Rollup.empty(), s2, 13, 10);
 assert r3.upTo == 13;
-assert PureMap.get(rollOf(r3, "a", 0).events, Text.compare, "click") == ?1;
+assert PureMap.get(rollOf(r3, "a", 0).events, Text.compare, "click") == ?{ views = 1; sessions = 0; visitors = 1 };
 
 // cap: a rollup with 1000 keys sends a new key to (other), existing keys still count
 var bigMap = PureMap.empty<Text, Types.KeyCount>();

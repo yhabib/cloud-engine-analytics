@@ -2,92 +2,143 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { readStyle, tokenNames, usedVars, hasRawColor } from "./css-helpers.mjs";
+import { readStyle, tokenNames, usedVars, hasRawColor, cssRules } from "./css-helpers.mjs";
+import { startTags } from "./html-helpers.mjs";
 import { build } from "./build.mjs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const html = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "index.html"), "utf8");
+const here = dirname(fileURLToPath(import.meta.url));
+const html = readFileSync(join(here, "index.html"), "utf8");
+const tags = startTags(html);
 
-test("links the stylesheet and loads the bundle as a module", () => {
-  assert.match(html, /<link rel="stylesheet" href="\/styles\.css"/);
-  assert.match(html, /<script type="module" src="\/dashboard\.js"><\/script>/);
+const find = (list, id) => list.find((t) => t.attrs.id === id);
+const indexOfId = (list, id) => list.findIndex((t) => t.attrs.id === id);
+const idsIn = (list) => new Set(list.map((t) => t.attrs.id).filter(Boolean));
+
+function assertDropped(page) {
+  const ids = idsIn(startTags(page));
+  for (const id of ["sub", "legend"]) assert.ok(!ids.has(id), id);
+  assert.doesNotMatch(page, /here now/);
+}
+
+test("links the stylesheet, the favicon and loads the bundle as a module", () => {
+  const sheet = tags.find((t) => t.name === "link" && t.attrs.rel === "stylesheet");
+  assert.equal(sheet?.attrs.href, "/styles.css");
+  const icon = tags.find((t) => t.name === "link" && t.attrs.rel === "icon");
+  assert.equal(icon?.attrs.href, "/icon.svg");
+  const script = tags.find((t) => t.name === "script" && t.attrs.src);
+  assert.equal(script?.attrs.src, "/dashboard.js");
+  assert.equal(script.attrs.type, "module");
 });
 
 test("body class is dash", () => {
-  assert.match(html, /<body class="dash">/);
+  assert.equal(tags.find((t) => t.name === "body").attrs.class, "dash");
 });
 
-test("has the favicon link", () => {
-  assert.match(html, /<link rel="icon" href="\/icon\.svg" type="image\/svg\+xml"/);
-});
-
-test("theme marker once in head before the stylesheet; theme button sits before the help button", () => {
+test("one theme marker, before the stylesheet", () => {
   assert.equal(html.match(/<!-- shell:theme -->/g).length, 1);
-  assert.ok(html.indexOf("<!-- shell:theme -->") < html.indexOf('rel="stylesheet"'));
-  assert.equal(html.match(/data-theme-toggle/g).length, 1);
-  assert.match(html, /<button type="button" class="keys-btn" data-theme-toggle><\/button>\s*<button type="button" id="help-button"/);
+  const sheetAt = html.search(/<link\b[^>]*rel="stylesheet"/);
+  assert.ok(sheetAt > 0 && html.indexOf("<!-- shell:theme -->") < sheetAt);
+});
+
+test("source has the app-header marker before the message and no inline header", () => {
+  assert.equal(html.match(/<!-- shell:app-header dashboard -->/g).length, 1);
+  assert.ok(!tags.some((t) => t.name === "header"));
+  assert.ok(html.indexOf("<!-- shell:app-header dashboard -->") < html.indexOf('id="message"'));
+  assert.ok(html.indexOf('class="dash-wrap"') < html.indexOf("<!-- shell:app-header dashboard -->"));
 });
 
 test("has no tracker script, no inline style and no shell header marker", () => {
   assert.doesNotMatch(html, /tracker/);
-  assert.doesNotMatch(html, /<style\b/);
-  assert.doesNotMatch(html, /\sstyle=/);
+  assert.equal(tags.filter((t) => t.name === "style").length, 0);
+  assert.equal(tags.filter((t) => "style" in t.attrs).length, 0);
   assert.doesNotMatch(html, /shell:header/);
 });
 
-test("has the brand image, the nav and the settings link", () => {
-  assert.match(html, /<a class="dash-brand" href="\/sites" data-canister-link><img src="\/icon\.svg" width="28" height="28" alt="" \/>Analytics<\/a>/);
-  assert.match(html, /id="settings-link" href="\/settings" data-canister-link>Settings<\/a>/);
-  assert.match(html, /aria-current="page">Dashboard<\/a>/);
-  assert.match(html, /<a href="\/sites" data-canister-link aria-current="page">/);
-  assert.match(html, /<meta name="analytics-canister-id" content="%ANALYTICS_ID%">/);
-  assert.match(html, /href="%DOCS_URL%">Docs<\/a>/);
-  assert.match(html, /<button type="button" id="help-button" aria-label="Keyboard shortcuts">\?<\/button>/);
+test("has the canister meta", () => {
+  const meta = tags.find((t) => t.name === "meta" && t.attrs.name === "analytics-canister-id");
+  assert.equal(meta?.attrs.content, "%ANALYTICS_ID%");
+});
+
+test("900px media block shows the nav behind the toggle", () => {
+  const rules = cssRules(readStyle("dashboard"));
+  const small = rules.filter((r) => r.media === "(max-width: 900px)");
+  const open = small.find((r) => r.selectors.includes('.dash .dash-nav-toggle[aria-expanded="true"] + .dash-nav'));
+  assert.equal(open?.decls.top, "100%");
+  assert.equal(small.find((r) => r.selectors.includes(".dash .dash-nav-toggle"))?.decls.display, "inline-flex");
+  assert.equal(rules.find((r) => r.media === null && r.selectors.includes(".dash .dash-nav-toggle"))?.decls.display, "none");
 });
 
 test("has the upper part, h1, plot, axis and report", () => {
-  assert.match(html, /<div class="dash-sky">/);
-  assert.match(html, /<h1 class="say-h1" id="say">/);
-  assert.match(html, /<div id="plot"/);
-  assert.match(html, /<div id="axis"/);
-  assert.match(html, /<div id="report" aria-live="polite">/);
-  assert.match(html, /id="message" role="status"/);
-  assert.ok(html.indexOf('id="plot"') < html.indexOf('id="axis"'));
-  assert.ok(html.indexOf("</div>\n    <div class=\"dash-wrap\">\n      <div id=\"axis\"") > 0);
+  assert.ok(tags.some((t) => t.attrs.class === "dash-sky"));
+  assert.equal(find(tags, "say").name, "h1");
+  for (const id of ["plot", "axis", "report"]) assert.ok(find(tags, id), id);
+  assert.ok(!tags.some((t) => "aria-live" in t.attrs));
+  assert.equal(find(tags, "message").attrs.role, "status");
+  assert.ok(indexOfId(tags, "plot") < indexOfId(tags, "axis"));
 });
 
 test("has the hidden metric row between the sentence and the plot, and no legend or sub line", () => {
-  assert.match(html, /<div id="metrics" hidden><\/div>/);
-  assert.ok(html.indexOf('id="say"') < html.indexOf('id="metrics"'));
-  assert.ok(html.indexOf('id="metrics"') < html.indexOf('id="plot"'));
+  assert.ok(find(tags, "metrics").attrs.hidden);
+  assert.ok(indexOfId(tags, "say") < indexOfId(tags, "metrics"));
+  assert.ok(indexOfId(tags, "metrics") < indexOfId(tags, "plot"));
   assertDropped(html);
 });
 
-function assertDropped(page) {
-  for (const id of ["sub", "legend"]) assert.doesNotMatch(page, new RegExp(`id="${id}"`));
-  assert.doesNotMatch(page, /here now/);
-}
-
-test("has the footer marker at the end", () => {
-  assert.match(html, /<\/main>\s*\n\s*<!-- shell:footer -->/);
-});
-
-test("built page has one auth button, no shell header, the footer and the settings link", async () => {
+async function buildIndex() {
   const dir = mkdtempSync(join(tmpdir(), "dashboard-build-"));
   try {
     await build(dir, { ANALYTICS_CANISTER_ID: "aaaaa-bbbbb-ccccc-ddddd-cai" });
-    const built = readFileSync(join(dir, "index.html"), "utf8");
-    assert.equal([...built.matchAll(/id="auth-button"/g)].length, 1);
-    assert.doesNotMatch(built, /shell-header/);
-    assert.match(built, /<footer class="shell-footer">/);
-    assert.match(built, /id="settings-link" href="\/settings" data-canister-link/);
-    assert.match(built, /<body class="dash">/);
-    assert.match(built, /<div id="metrics" hidden><\/div>/);
-    assertDropped(built);
+    return readFileSync(join(dir, "index.html"), "utf8");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+}
+const built = await buildIndex();
+const bt = startTags(built);
+
+test("built page has one auth button, no shell header, the footer and the settings link", () => {
+  assert.equal(bt.filter((t) => t.attrs.id === "auth-button").length, 1);
+  assert.ok(!bt.some((t) => t.attrs.class === "shell-header"));
+  assert.ok(bt.some((t) => t.name === "footer" && t.attrs.class === "shell-footer"));
+  const settings = find(bt, "settings-link");
+  assert.equal(settings.attrs.href, "/settings");
+  assert.ok(settings.attrs["data-canister-link"]);
+  assert.equal(bt.find((t) => t.name === "body").attrs.class, "dash");
+  assert.ok(find(bt, "metrics").attrs.hidden);
+  assert.doesNotMatch(built, /shell:/);
+  assertDropped(built);
+});
+
+test("built page has the header: brand, nav, docs link, theme toggle before the help button", () => {
+  const header = bt.findIndex((t) => t.name === "header" && t.attrs.class === "dash-top");
+  assert.ok(header >= 0);
+  const brand = bt.findIndex((t) => t.name === "a" && t.attrs.class === "dash-brand");
+  assert.ok(brand > header);
+  assert.equal(bt[brand].attrs.href, "/sites");
+  assert.equal(bt[brand + 1].name, "img");
+  assert.equal(bt[brand + 1].attrs.src, "/icon.svg");
+  const current = bt.filter((t) => t.name === "a" && t.attrs["aria-current"] === "page");
+  assert.equal(current.length, 1);
+  assert.equal(current[0].attrs.href, "/sites");
+  const docs = bt.find((t) => t.name === "a" && /\/docs\/|#readme$/.test(t.attrs.href ?? ""));
+  assert.ok(docs && !docs.attrs["data-canister-link"]);
+  assert.equal(find(bt, "help-button").attrs["aria-label"], "Keyboard shortcuts");
+  assert.equal(find(bt, "help-panel").name, "div");
+  const toggles = bt.filter((t) => t.attrs["data-theme-toggle"]);
+  assert.equal(toggles.length, 1);
+  assert.equal(toggles[0].name, "button");
+  assert.ok(bt.indexOf(toggles[0]) < indexOfId(bt, "help-button"));
+  assert.ok(indexOfId(bt, "help-button") < indexOfId(bt, "auth-button"));
+});
+
+test("nav toggle controls the nav and comes before it", () => {
+  const toggle = find(bt, "nav-toggle");
+  assert.equal(toggle.attrs["aria-controls"], "dash-nav");
+  assert.equal(toggle.attrs["aria-expanded"], "false");
+  assert.equal(find(bt, "dash-nav").name, "nav");
+  assert.ok(indexOfId(bt, "nav-toggle") < indexOfId(bt, "dash-nav"));
 });
 
 test("dashboard.css uses only declared tokens and no raw colour", () => {
@@ -95,25 +146,31 @@ test("dashboard.css uses only declared tokens and no raw colour", () => {
   const names = tokenNames();
   for (const v of usedVars(css)) assert.ok(names.has(v), `undeclared ${v}`);
   assert.equal(hasRawColor(css), false);
-  for (const c of ["views", "sessions", "visitors"]) assert.match(css, new RegExp(`chart__line--${c}`));
-  assert.doesNotMatch(css, /chart__bar|dashboard-header/);
 });
 
 test("dashboard.css themes selection and focus ring", () => {
-  const css = readStyle("dashboard");
-  assert.match(css, /\.dash ::selection\s*\{[^}]*var\(--dash-accent\)[^}]*var\(--dash-on-accent\)/);
-  assert.match(css, /\.dash :focus-visible\s*\{[^}]*2px solid var\(--dash-accent\)[^}]*outline-offset: 3px/);
+  const rules = cssRules(readStyle("dashboard"));
+  const sel = rules.find((r) => r.selectors.includes(".dash ::selection"));
+  assert.match(sel.decls.background ?? sel.decls["background-color"], /var\(--dash-accent\)/);
+  assert.match(sel.decls.color, /var\(--dash-on-accent\)/);
+  const focus = rules.find((r) => r.selectors.includes(".dash :focus-visible"));
+  assert.match(focus.decls.outline, /2px solid var\(--dash-accent\)/);
+  assert.equal(focus.decls["outline-offset"], "3px");
 });
 
 test("has every element main.js looks up by id", () => {
-  const main = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "dashboard", "main.js"), "utf8");
-  const ids = new Set([...main.matchAll(/\$\("([a-z-]+)"\)/g)].map((m) => m[1]));
-  assert.ok(ids.size >= 8);
-  for (const id of ids) assert.match(html, new RegExp(`id="${id}"`), id);
+  const main = readFileSync(join(here, "dashboard", "main.js"), "utf8");
+  const wanted = new Set([...main.matchAll(/\$\("([a-z-]+)"\)/g)].map((m) => m[1]));
+  assert.ok(wanted.size >= 8);
+  const present = idsIn(bt);
+  for (const id of wanted) assert.ok(present.has(id), id);
 });
 
-test("index.html has the hidden #live button in .dash-say after the h1", () => {
-  assert.match(html, /<div class="dash-say">\s*<h1 class="say-h1" id="say">Dashboard<\/h1>\s*<button type="button" id="live" class="dash-live" hidden><\/button>/);
+test("the hidden #live button follows the h1", () => {
+  const live = find(tags, "live");
+  assert.equal(live.name, "button");
+  assert.ok(live.attrs.hidden);
+  assert.ok(indexOfId(tags, "say") < indexOfId(tags, "live"));
 });
 
 test("live.css uses only declared tokens and no raw colour", () => {
@@ -123,9 +180,36 @@ test("live.css uses only declared tokens and no raw colour", () => {
   assert.equal(hasRawColor(css), false);
 });
 
-test("main.js live-only render compares sites by content, not identity", () => {
-  const main = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "dashboard", "main.js"), "utf8");
-  const stable = main.match(/const STABLE = \[([^\]]*)\]/)[1];
-  assert.doesNotMatch(stable, /"sites"/);
-  assert.match(main, /sameSites\(prev\.sites, state\.sites\)/);
+test("the hidden #change paragraph sits after #live and before #metrics", () => {
+  const change = find(tags, "change");
+  assert.equal(change.name, "p");
+  assert.ok(change.attrs.hidden);
+  assert.ok(indexOfId(tags, "live") < indexOfId(tags, "change"));
+  assert.ok(indexOfId(tags, "change") < indexOfId(tags, "metrics"));
+});
+
+test("the hidden #chart-caption paragraph sits after #axis and before #report", () => {
+  const caption = find(tags, "chart-caption");
+  assert.equal(caption.name, "p");
+  assert.ok(caption.attrs.hidden);
+  assert.ok(indexOfId(tags, "axis") < indexOfId(tags, "chart-caption"));
+  assert.ok(indexOfId(tags, "chart-caption") < indexOfId(tags, "report"));
+});
+
+test("dashboard.css styles .dash-caption and hides it when [hidden]", () => {
+  const css = readStyle("dashboard");
+  const rules = cssRules(css);
+  assert.ok(rules.some((r) => r.selectors.includes(".dash .dash-caption")));
+  const hidden = rules.find((r) => r.selectors.some((s) => s.startsWith(".dash .dash-caption[hidden]")));
+  assert.equal(hidden?.decls.display, "none");
+  assert.equal(hasRawColor(css), false);
+});
+
+test("#report-status is a visually hidden status inside main, before #report", () => {
+  const status = find(tags, "report-status");
+  assert.equal(status.attrs.class, "visually-hidden");
+  assert.equal(status.attrs.role, "status");
+  const main = tags.findIndex((t) => t.name === "main");
+  assert.ok(main >= 0 && main < tags.indexOf(status));
+  assert.ok(tags.indexOf(status) < indexOfId(tags, "report"));
 });

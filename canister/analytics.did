@@ -3,6 +3,7 @@ type Stats =
    browsers: vec Row;
    days: vec DayRow;
    devices: vec Row;
+   eventDays: vec EventDayRow;
    events: vec EventRow;
    exitPages: vec PageRow;
    from: nat;
@@ -11,11 +12,14 @@ type Stats =
    pages: vec PageRow;
    paths: vec Row;
    referrers: vec Row;
+   refs: vec Row;
    rejected: nat;
    site: text;
    timeZones: vec Row;
    to: nat;
    total: Count;
+   utmCampaigns: vec Row;
+   utmMediums: vec Row;
    utmSources: vec Row;
  };
 type SiteInfo = 
@@ -35,6 +39,12 @@ type Row =
    sessions: nat;
    views: nat;
    visitors: nat;
+ };
+type Resources = 
+ record {
+   cycles: nat;
+   memoryBytes: nat;
+   stableMemoryBytes: nat;
  };
 type Realtime = 
  record {
@@ -94,6 +104,14 @@ type EventRow =
  record {
    count: nat;
    name: text;
+   visitors: nat;
+ };
+type EventDayRow = 
+ record {
+   count: nat;
+   day: nat;
+   name: text;
+   visitors: nat;
  };
 type DayRow = 
  record {
@@ -113,6 +131,7 @@ type Count =
 service : {
   add_owner: (p: principal) -> ();
   add_site: (id: text, origins: vec text) -> ();
+  add_viewer: (site: text, p: principal) -> ();
   delete_site_data: (_site: text) -> ();
   get_owners: () -> (vec principal) query;
   health: () -> (text) query;
@@ -121,11 +140,14 @@ service : {
   http_request_update: (req: HttpUpdateRequest) -> (HttpResponse);
   list_public_sites: () -> (vec text) query;
   list_sites: () -> (vec SiteInfo) query;
+  list_viewers: (site: text) -> (vec principal) query;
   live: (site: text) -> (nat) query;
   overview: (fromHour: nat, toHour: nat) -> (vec SiteHours) query;
   realtime: (site: text) -> (Realtime) query;
   remove_owner: (p: principal) -> ();
   remove_site: (id: text) -> ();
+  remove_viewer: (site: text, p: principal) -> ();
+  resources: () -> (Resources) query;
   set_owners: (list: vec principal) -> ();
   set_site_public: (id: text, isPublic: bool) -> ();
   stats: (_site: text, _from: nat, _to: nat) -> (Stats) query;

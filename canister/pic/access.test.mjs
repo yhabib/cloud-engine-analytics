@@ -1,6 +1,7 @@
 // Access rules of every public method of the analytics canister (canister/src/main.mo).
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { Principal } from '@icp-sdk/core/principal';
 import {
   beacon,
@@ -11,6 +12,20 @@ import {
   startPic,
   trapMessage,
 } from './setup.mjs';
+
+// The trap texts come from the shared fixture, parsed like tracker/test/contract.test.mjs parses beacons.mo.
+const examples = [];
+for (const line of readFileSync(new URL('../test/fixtures/errors.mo', import.meta.url), 'utf8').split('\n')) {
+  const m = line.match(/^\s*(\w+) = "([^"]*)";$/);
+  if (!m) continue;
+  if (m[1] === 'title') examples.push({});
+  if (examples.length) examples[examples.length - 1][m[1]] = m[2];
+}
+function trapText(title) {
+  const e = examples.find((x) => x.title === title);
+  if (!e) throw new Error(`no example titled ${title} in errors.mo`);
+  return e.text;
+}
 
 const PRIVATE = 'private-site';
 const PUBLIC = 'public-site';
@@ -29,8 +44,8 @@ let ownerList; // the owners as the test starts, so set_owners can write them ba
 // What a caller gets: 'ok' or the text of the trap. Read methods answer per site.
 const OK = 'ok';
 const readRule = {
-  owner: { [PRIVATE]: OK, [PUBLIC]: OK, [UNKNOWN]: 'not authorized' },
-  other: { [PRIVATE]: 'not authorized', [PUBLIC]: OK, [UNKNOWN]: 'not authorized' },
+  owner: { [PRIVATE]: OK, [PUBLIC]: OK, [UNKNOWN]: trapText('notAuthorized') },
+  other: { [PRIVATE]: trapText('notAuthorized'), [PUBLIC]: OK, [UNKNOWN]: trapText('notAuthorized') },
 };
 const siteRead = {
   controller: readRule.other,
@@ -42,10 +57,31 @@ const all = { controller: OK, owner: OK, stranger: OK, anonymous: OK };
 const ownerOnly = (msg) => ({ controller: msg, owner: OK, stranger: msg, anonymous: msg });
 const ownerOrController = (msg) => ({ controller: OK, owner: OK, stranger: msg, anonymous: msg });
 
+const notImplemented = {
+  controller: 'not implemented',
+  owner: 'not implemented',
+  stranger: 'not implemented',
+  anonymous: 'not implemented',
+};
+
 // One entry per method: the rule of each caller, how to call it and (for methods that change
 // state) how to put the state back after an allowed call.
 const rules = {
   health: { rule: all, call: (a) => a.health() },
+  // Stub until the resources query is implemented; will become ownerOnly(trapText('notAnOwner')).
+  resources: {
+    rule: {
+      controller: 'not implemented',
+      owner: 'not implemented',
+      stranger: 'not implemented',
+      anonymous: 'not implemented',
+    },
+    call: (a) => a.resources(),
+  },
+  // Stubs until the viewer methods are implemented; will become ownerOnly(trapText('notAnOwner')).
+  add_viewer: { rule: notImplemented, call: (a) => a.add_viewer(PRIVATE, extra) },
+  remove_viewer: { rule: notImplemented, call: (a) => a.remove_viewer(PRIVATE, extra) },
+  list_viewers: { rule: notImplemented, call: (a) => a.list_viewers(PRIVATE) },
   http_request: {
     rule: all,
     call: (a) => a.http_request({ method: 'GET', url: '/', headers: [], body: [], certificate_version: [] }),
@@ -69,42 +105,42 @@ const rules = {
     check: (r) => assert.deepEqual(r, [PUBLIC]),
   },
   get_owners: {
-    rule: { controller: OK, owner: OK, stranger: 'not authorized', anonymous: 'not authorized' },
+    rule: { controller: OK, owner: OK, stranger: trapText('notAuthorized'), anonymous: trapText('notAuthorized') },
     call: (a) => a.get_owners(),
   },
   set_owners: {
     rule: {
       controller: OK,
-      owner: 'only a controller can set owners',
-      stranger: 'only a controller can set owners',
-      anonymous: 'only a controller can set owners',
+      owner: trapText('onlyController'),
+      stranger: trapText('onlyController'),
+      anonymous: trapText('onlyController'),
     },
     call: (a) => a.set_owners(ownerList),
   },
   add_owner: {
-    rule: ownerOrController('not an owner'),
+    rule: ownerOrController(trapText('notAnOwner')),
     call: (a) => a.add_owner(extra),
     restore: () => asCaller('controller').remove_owner(extra),
   },
   remove_owner: {
-    rule: ownerOrController('not an owner'),
+    rule: ownerOrController(trapText('notAnOwner')),
     call: (a) => a.remove_owner(extra),
     // extra is an owner before every call, so a missing guard would remove it
     prepare: () => asCaller('controller').add_owner(extra),
     restore: () => asCaller('controller').remove_owner(extra),
   },
   add_site: {
-    rule: ownerOnly('not an owner'),
+    rule: ownerOnly(trapText('notAnOwner')),
     call: (a) => a.add_site('scratch-site', ['https://scratch.example']),
     restore: () => asCaller('owner').remove_site('scratch-site'),
   },
   set_site_public: {
-    rule: ownerOnly('not an owner'),
+    rule: ownerOnly(trapText('notAnOwner')),
     call: (a) => a.set_site_public(PRIVATE, true),
     restore: () => asCaller('owner').set_site_public(PRIVATE, false),
   },
   delete_site_data: {
-    rule: ownerOnly('not an owner'),
+    rule: ownerOnly(trapText('notAnOwner')),
     call: (a) => a.delete_site_data(PRIVATE),
     after: async () => {
       // the data is gone: put one page view back
@@ -112,12 +148,12 @@ const rules = {
     },
   },
   remove_site: {
-    rule: ownerOnly('not an owner'),
+    rule: ownerOnly(trapText('notAnOwner')),
     call: (a) => a.remove_site('scratch-site'),
     prepare: () => asCaller('owner').add_site('scratch-site', ['https://scratch.example']),
     restore: () => asCaller('owner').remove_site('scratch-site'),
   },
-  list_sites: { rule: ownerOnly('not an owner'), call: (a) => a.list_sites() },
+  list_sites: { rule: ownerOnly(trapText('notAnOwner')), call: (a) => a.list_sites() },
   stats: {
     site: siteRead,
     call: (a, s) => a.stats(s, day - 1n, day + 1n),
@@ -241,8 +277,8 @@ for (const m of ['stats', 'hourly']) {
       const a = asCaller(who);
       const p = m === 'stats' ? a.stats(PRIVATE, day + 1n, day - 1n) : a.hourly(PRIVATE, hour + 1n, hour - 1n);
       const msg = await trapMessage(p);
-      assert.ok(msg.includes('not authorized'), msg);
-      assert.ok(!msg.includes('invalid range'), msg);
+      assert.ok(msg.includes(trapText('notAuthorized')), msg);
+      assert.ok(!msg.includes(trapText('invalidRange')), msg);
     });
   }
 }
@@ -254,8 +290,50 @@ test(`stats as stranger on ${PRIVATE} follows set_site_public true and false`, a
     assert.equal(r.total.views >= 1n, true);
     await asCaller('owner').set_site_public(PRIVATE, false);
     const msg = await trapMessage(asCaller('stranger').stats(PRIVATE, day - 1n, day + 1n));
-    assert.ok(msg.includes('not authorized'), msg);
+    assert.ok(msg.includes(trapText('notAuthorized')), msg);
   } finally {
     await asCaller('owner').set_site_public(PRIVATE, false);
+  }
+});
+
+test('set_site_public as owner on an unknown site traps with the unknown site text', async () => {
+  const before = await snapshot();
+  const msg = await trapMessage(asCaller('owner').set_site_public(UNKNOWN, true));
+  assert.ok(msg.includes(trapText('unknownSite')), msg);
+  assert.deepEqual(await snapshot(), before);
+});
+
+test('from > to as owner traps with the invalid range text', async () => {
+  const a = asCaller('owner');
+  const calls = {
+    stats: () => a.stats(PUBLIC, day + 1n, day - 1n),
+    hourly: () => a.hourly(PUBLIC, hour + 1n, hour - 1n),
+    overview: () => a.overview(hour + 1n, hour - 1n),
+  };
+  for (const [m, call] of Object.entries(calls)) {
+    const msg = await trapMessage(call());
+    assert.ok(msg.includes(trapText('invalidRange')), `${m}: ${msg}`);
+  }
+});
+
+test('every method named in the errors fixture is a method of analytics.did', () => {
+  const methods = didMethods();
+  for (const e of examples) {
+    for (const m of e.methods.split(',')) assert.ok(methods.includes(m), `${e.title}: ${m} is not in analytics.did`);
+  }
+});
+
+test('the fixture methods of notAuthorized, onlyController and notAnOwner have a rule that expects the text', () => {
+  for (const title of ['notAuthorized', 'onlyController', 'notAnOwner']) {
+    const text = trapText(title);
+    const e = examples.find((x) => x.title === title);
+    for (const m of e.methods.split(',')) {
+      const def = rules[m];
+      assert.ok(def, `${title}: no rule for ${m}`);
+      const expected = def.rule
+        ? Object.values(def.rule)
+        : Object.values(def.site).flatMap((bySite) => Object.values(bySite));
+      assert.ok(expected.includes(text), `${title}: no caller of ${m} expects "${text}"`);
+    }
   }
 });

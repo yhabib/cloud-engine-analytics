@@ -94,16 +94,6 @@ module {
     m;
   };
 
-  func mergeEvents(a : PureMap.Map<Text, Nat>, b : PureMap.Map<Text, Nat>) : PureMap.Map<Text, Nat> {
-    var m = a;
-    for ((k, n) in PureMap.entries(b)) {
-      let key = capped(m, k);
-      let old = switch (PureMap.get(m, Text.compare, key)) { case (?o) o; case null 0 };
-      m := PureMap.add(m, Text.compare, key, old + n);
-    };
-    m;
-  };
-
   func emptyDay() : Types.Day = {
     total = zeroTotal;
     path = PureMap.empty<Text, Types.KeyCount>();
@@ -114,7 +104,7 @@ module {
     os = PureMap.empty<Text, Types.KeyCount>();
     language = PureMap.empty<Text, Types.KeyCount>();
     timeZone = PureMap.empty<Text, Types.KeyCount>();
-    events = PureMap.empty<Text, Nat>();
+    events = PureMap.empty<Text, Types.KeyCount>();
   };
 
   func addDay(r : Types.Day, d : Types.Day) : Types.Day = {
@@ -127,7 +117,7 @@ module {
     os = mergeCounts(r.os, d.os);
     language = mergeCounts(r.language, d.language);
     timeZone = mergeCounts(r.timeZone, d.timeZone);
-    events = mergeEvents(r.events, d.events);
+    events = mergeCounts(r.events, d.events);
   };
 
   /// Rolls up the next closed days (at most `maxDaysPerClose`) and drops rollups of months

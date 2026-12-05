@@ -154,7 +154,8 @@ for (const version of versions) {
           assert.deepEqual(a.days.map(strip), b.days.map(strip), `${label} ${site} days`);
           assert.deepEqual(a.paths, b.paths, `${label} ${site} paths`);
           assert.deepEqual(a.referrers, b.referrers, `${label} ${site} referrers`);
-          assert.deepEqual(a.events, b.events, `${label} ${site} events`);
+          // Events stored before visitors existed keep their count and have 0 visitors.
+          assert.deepEqual(a.events.map(({ visitors, ...r }) => r), b.events, `${label} ${site} events`);
           if (hasBounces) {
             const bb = statsBeforeB[site];
             assert.equal(a.total.bounces, bb.total.bounces, `${label} ${site} total bounces`);

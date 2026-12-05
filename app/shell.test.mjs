@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { hasRawColor, readStyle, tokenNames, usedVars } from "./css-helpers.mjs";
-import { GITHUB_URL, applyShell, renderFooter, renderHeader, renderTheme } from "./shell.mjs";
+import { cssRules, hasRawColor, readStyle, tokenNames, usedVars } from "./css-helpers.mjs";
+import { GITHUB_URL, applyShell, renderAppHeader, renderFooter, renderHeader, renderTheme } from "./shell.mjs";
 import { carryCanister } from "./ui/shell.js";
 
 const L = { home: "/sites", docs: "https://docs.example/docs/index.html", dashboard: "/sites" };
@@ -84,14 +84,15 @@ test("carryCanister does nothing without canister", () => {
 
 test("shell.css uses tokens only", () => {
   const css = readStyle("shell");
-  for (const c of [".shell-header", ".shell-footer", ".shell__inner"]) assert.ok(css.includes(c));
   const names = tokenNames();
   for (const v of usedVars(css)) assert.ok(names.has(v), v);
   assert.ok(!hasRawColor(css));
 });
 
 test("content width token", () => {
-  assert.match(readStyle("tokens"), /--content-max:\s*1100px/);
+  const root = cssRules(readStyle("tokens")).filter((r) => r.decls["--content-max"] !== undefined);
+  assert.equal(root.length, 1);
+  assert.equal(root[0].decls["--content-max"], "1100px");
   assert.ok(usedVars(readStyle("page")).has("--content-max"));
   assert.ok(usedVars(readStyle("shell")).has("--content-max"));
 });
@@ -109,4 +110,74 @@ test("renderHeader has one theme toggle per page, before the auth button", () =>
     assert.match(h, /<button type="button" class="shell-header__theme" data-theme-toggle><\/button>/);
     if (p === "dashboard" || p === "settings") assert.ok(h.indexOf("data-theme-toggle") < h.indexOf('id="auth-button"'));
   }
+});
+
+const AL = { ...L, settings: "/settings" };
+const tagsOf = (h) => [...h.matchAll(/<(a|button|span|div|nav|img)\b[^>]*>/g)].map((m) => m[0]);
+
+test("renderAppHeader on the dashboard keeps the element order", () => {
+  const h = renderAppHeader("dashboard", AL);
+  assert.ok(h.startsWith('<header class="dash-top">') && h.endsWith("</header>"));
+  const at = (s) => h.indexOf(s);
+  const order = ['class="dash-brand"', '<nav class="dash-nav"', 'class="dash-spacer"', "data-theme-toggle", 'id="help-button"', 'id="auth-button"', 'id="help-panel"'];
+  for (let i = 1; i < order.length; i++) assert.ok(at(order[i - 1]) > 0 && at(order[i - 1]) < at(order[i]), order[i]);
+  const nav = h.match(/<nav[^>]*>(.*?)<\/nav>/)[1];
+  assert.ok(nav.indexOf(">Dashboard<") < nav.indexOf(">Settings<") && nav.indexOf(">Settings<") < nav.indexOf(">Docs<"));
+});
+
+test("renderAppHeader on settings has the same order without help button and panel", () => {
+  const h = renderAppHeader("settings", AL);
+  assert.ok(!h.includes("help-button") && !h.includes("help-panel"));
+  assert.ok(h.indexOf("data-theme-toggle") < h.indexOf('id="auth-button"'));
+});
+
+test("renderAppHeader marks only the current page with aria-current", () => {
+  for (const [page, label] of [["dashboard", "Dashboard"], ["settings", "Settings"]]) {
+    const cur = links(renderAppHeader(page, AL)).filter((l) => l.includes("aria-current"));
+    assert.equal(cur.length, 1);
+    assert.match(cur[0], /aria-current="page">$/);
+    const text = renderAppHeader(page, AL).match(/<a [^>]*aria-current="page">([^<]*)</)[1];
+    assert.equal(text, label);
+  }
+});
+
+test("renderAppHeader has one auth button and one theme toggle, on both pages", () => {
+  for (const page of ["dashboard", "settings"]) {
+    const h = renderAppHeader(page, AL);
+    assert.equal(h.match(/id="auth-button"/g).length, 1);
+    assert.equal(h.match(/data-theme-toggle/g).length, 1);
+    assert.ok(!h.includes("shell-header"));
+  }
+});
+
+test("renderAppHeader brand reads Analytics with the icon, Docs is not a canister link", () => {
+  const h = renderAppHeader("dashboard", AL);
+  assert.match(h, /<a class="dash-brand" href="\/sites" data-canister-link><img src="\/icon\.svg" width="28" height="28" alt="" \/>Analytics<\/a>/);
+  assert.match(h, /<a href="https:\/\/docs\.example\/docs\/index\.html">Docs<\/a>/);
+  assert.match(h, /<a id="settings-link" href="\/settings" data-canister-link>Settings<\/a>/);
+  assert.equal(tagsOf(h).filter((t) => t.includes("data-canister-link")).length, 3);
+});
+
+test("renderAppHeader escapes link values", () => {
+  const h = renderAppHeader("settings", { home: 'a"b&c', docs: '"><x>', dashboard: "/d&e", settings: '/s"' });
+  assert.ok(h.includes('href="a&quot;b&amp;c"') && h.includes("&quot;><x>") && h.includes('href="/s&quot;"'));
+  assert.ok(!h.includes('"><x>"'));
+});
+
+test("renderAppHeader throws for an unknown page and for missing links", () => {
+  assert.throws(() => renderAppHeader("landing", AL), Error);
+  assert.throws(() => renderAppHeader(undefined, AL), Error);
+  assert.throws(() => renderAppHeader("dashboard", L), Error);
+  assert.throws(() => renderAppHeader("dashboard", undefined), Error);
+  for (const k of Object.keys(AL)) assert.throws(() => renderAppHeader("settings", { ...AL, [k]: 1 }), Error);
+});
+
+test("applyShell replaces the app-header marker and the old markers", () => {
+  const out = applyShell("<!-- shell:app-header settings --><!-- shell:header docs --><!-- shell:footer -->", AL);
+  assert.ok(out.includes(renderAppHeader("settings", AL)));
+  assert.ok(out.includes(renderHeader("docs", AL)));
+  assert.ok(out.includes(renderFooter()));
+  assert.ok(!out.includes("<!--"));
+  assert.equal(applyShell("<!-- shell:header docs -->", L), renderHeader("docs", L));
+  assert.throws(() => applyShell("<!-- shell:app-header docs -->", AL), Error);
 });

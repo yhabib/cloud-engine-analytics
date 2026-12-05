@@ -1,0 +1,10 @@
+# The owner reviews every change. The lines below repeat that on purpose,
+# so the file shows which paths always need the owner's approval.
+* @yhabib
+
+/.github/ @yhabib
+/scripts/deploy.sh @yhabib
+/scripts/release.sh @yhabib
+/canister/stable/ @yhabib
+/CHANGELOG.md @yhabib
+/LICENSE @yhabib
