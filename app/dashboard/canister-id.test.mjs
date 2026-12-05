@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { resolveCanisterId, readCanisterEnv, isCanisterId } from "./canister-id.js";
+import { CANISTER_ID_PATTERN } from "./canister-id-pattern.js";
 
 const Q = "rrkah-fqaaa-aaaaa-aaaaq-cai";
 const B = "ryjl3-tyaaa-aaaaa-aaaba-cai";
@@ -37,4 +38,9 @@ test("readCanisterEnv is {} in Node", () => {
 test("isCanisterId accepts a canister id and rejects other text", () => {
   assert.equal(isCanisterId(Q), true);
   for (const t of ["example", "stats", "localhost", ""]) assert.equal(isCanisterId(t), false);
+});
+
+test("CANISTER_ID_PATTERN accepts canister ids and rejects other text", () => {
+  for (const ok of ["aaaaa-bbbbb-ccccc-ddddd-cai", Q]) assert.ok(CANISTER_ID_PATTERN.test(ok), ok);
+  for (const bad of ["", "example", "AAAAA-bbbbb-cai", ` ${Q}`]) assert.ok(!CANISTER_ID_PATTERN.test(bad), bad);
 });

@@ -3,17 +3,16 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, write
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { GITHUB_URL, applyShell } from "./shell.mjs";
+import { CANISTER_ID_PATTERN } from "./dashboard/canister-id-pattern.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const trackerFile = resolve(here, "../tracker/dist/tracker.js");
 export const iconFile = resolve(here, "../design/icon.svg");
 export const defaultOutDir = join(here, "dist");
 
-const canisterIdPattern = /^[a-z2-7]{5}(-[a-z2-7]{1,5}){1,10}$/;
-
 function canisterId(value) {
   const id = typeof value === "string" ? value.trim() : "";
-  return canisterIdPattern.test(id) ? id : "";
+  return CANISTER_ID_PATTERN.test(id) ? id : "";
 }
 
 export function docsUrl(env = process.env) {
