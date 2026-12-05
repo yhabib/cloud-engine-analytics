@@ -32,6 +32,7 @@ function setup({
   resources,
   now = () => NOW,
   today = TODAY,
+  notes,
 } = {}) {
   const timers = [];
   const cleared = [];
@@ -137,6 +138,7 @@ function setup({
       timers[h - 1].on = false;
     },
     isVisible: () => visible,
+    ...(notes ? { notes } : {}),
   });
   // Fire the pending timer(s) with the given delay and wait for them.
   const fire = async (ms) => {
@@ -1695,4 +1697,134 @@ test("a range=note in the sites address is not carried into the site links", asy
   await t.c.start();
   assert.ok(!String(t.last().html).includes("range=note"));
   assert.ok(!String(t.last().html).includes("day="));
+});
+
+function fakeNotes(initial = {}, { failWith = null } = {}) {
+  const data = new Map(Object.entries(initial));
+  const log = [];
+  return {
+    log,
+    list: async (site) => {
+      log.push(["list", site]);
+      return [...(data.get(site) ?? [])];
+    },
+    save: async (site, day, text) => {
+      log.push(["save", site, day, text]);
+      if (failWith) throw new Error(failWith);
+      const rest = (data.get(site) ?? []).filter((n) => n.day !== day);
+      const next = (text.trim() ? [...rest, { day, text: text.trim() }] : rest).sort((a, b) => a.day - b.day);
+      data.set(site, next);
+      return next;
+    },
+  };
+}
+
+test("owner is true for a signed-in owner and false before start finishes", async () => {
+  const t = setup({ signedIn: true, notes: fakeNotes() });
+  const p = t.c.start();
+  assert.equal(t.renders[0].owner, false);
+  await p;
+  assert.equal(t.last().owner, true);
+});
+
+test("owner is false when signed out, when listSites fails and after signOut", async () => {
+  const out = setup({ notes: fakeNotes() });
+  await out.c.start();
+  assert.equal(out.last().owner, false);
+  const bad = setup({
+    signedIn: true,
+    listSites: async () => {
+      throw new Error("caller is not an owner");
+    },
+  });
+  await bad.c.start();
+  assert.equal(bad.last().owner, false);
+  const t = setup({ signedIn: true });
+  await t.c.start();
+  assert.equal(t.last().owner, true);
+  await t.c.signOut();
+  assert.equal(t.last().owner, false);
+});
+
+test("notes are listed for the site, also signed out, and kept across range and metric changes", async () => {
+  const store = fakeNotes({ a: [{ day: 5, text: "x" }] });
+  const t = setup({ notes: store });
+  await t.c.start();
+  assert.deepEqual(store.log, [["list", "a"]]);
+  assert.deepEqual(t.last().notes, [{ day: 5, text: "x" }]);
+  await t.c.selectRange("7d");
+  t.c.selectMetric("views");
+  assert.deepEqual(t.last().notes, [{ day: 5, text: "x" }]);
+  assert.equal(store.log.length, 1);
+});
+
+test("notes are [] on /sites and when list fails", async () => {
+  const store = fakeNotes({ a: [{ day: 5, text: "x" }] });
+  const t = setup({ notes: store, path: "/sites" });
+  await t.c.start();
+  assert.deepEqual(t.last().notes, []);
+  assert.equal(store.log.length, 0);
+  const bad = setup({
+    notes: {
+      list: async () => {
+        throw new Error("no");
+      },
+      save: async () => [],
+    },
+  });
+  await bad.c.start();
+  assert.deepEqual(bad.last().notes, []);
+});
+
+test("saveNote saves for an owner, updates notes, clears noteError and does not reload stats", async () => {
+  const store = fakeNotes();
+  const t = setup({ signedIn: true, notes: store });
+  await t.c.start();
+  const before = names(t.calls).filter((n) => n === "stats").length;
+  assert.deepEqual(await t.c.saveNote(7, " hi "), {});
+  assert.deepEqual(t.last().notes, [{ day: 7, text: "hi" }]);
+  assert.equal(t.last().noteError, "");
+  assert.deepEqual(await t.c.saveNote(7, ""), {});
+  assert.deepEqual(t.last().notes, []);
+  assert.equal(names(t.calls).filter((n) => n === "stats").length, before);
+});
+
+test("a rejected save sets noteError and keeps notes", async () => {
+  const store = fakeNotes({ a: [{ day: 1, text: "k" }] }, { failWith: "A note can have at most 200 characters." });
+  const t = setup({ signedIn: true, notes: store });
+  await t.c.start();
+  const r = await t.c.saveNote(2, "x");
+  assert.deepEqual(r, { error: "A note can have at most 200 characters." });
+  assert.equal(t.last().noteError, "A note can have at most 200 characters.");
+  assert.deepEqual(t.last().notes, [{ day: 1, text: "k" }]);
+});
+
+test("a non-owner saveNote is refused without calling the store", async () => {
+  const store = fakeNotes();
+  const t = setup({ notes: store });
+  await t.c.start();
+  assert.deepEqual(await t.c.saveNote(1, "x"), { error: "Only owners can change notes." });
+  assert.ok(!store.log.some(([n]) => n === "save"));
+});
+
+test("a save result that arrives after the site changed is ignored", async () => {
+  let release;
+  const store = fakeNotes();
+  const slow = { ...store, save: () => new Promise((res) => (release = res)) };
+  const t = setup({ signedIn: true, notes: slow });
+  await t.c.start();
+  const p = t.c.saveNote(3, "late");
+  await t.c.start();
+  release([{ day: 3, text: "late" }]);
+  await p;
+  assert.deepEqual(t.last().notes, []);
+  assert.equal(t.last().noteError, "");
+});
+
+test("the default store lists nothing and refuses saves", async () => {
+  const t = setup({ signedIn: true });
+  await t.c.start();
+  assert.deepEqual(t.last().notes, []);
+  assert.deepEqual(await t.c.saveNote(1, "x"), { error: "This browser does not allow notes to be saved." });
+  assert.equal(t.last().noteError, "This browser does not allow notes to be saved.");
 });
