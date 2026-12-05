@@ -6,7 +6,7 @@ import type { Stats } from "./render.ts";
 
 const ID = "aaaaa-bbbbb-ccccc-ddddd-cai";
 const stats = (visitors: number) => ({
-  from: 94,
+  from: 71,
   to: 100,
   total: { views: 5, sessions: 2, visitors },
   days: [{ day: 100, visitors }],
@@ -29,11 +29,11 @@ function setup(canister: string, site: string, impl: () => Promise<Stats>) {
   return { el, calls, deps };
 }
 
-test("loads the last 7 days and unhides on success", async () => {
+test("loads the last 30 days and unhides on success", async () => {
   const t = setup(ID, "landing", async () => stats(1225));
   await loadPreview(t.el, t.deps);
   assert.deepEqual(t.calls.create, [{ canisterId: ID }]);
-  assert.deepEqual(t.calls.stats, [["landing", 94, 100]]);
+  assert.deepEqual(t.calls.stats, [["landing", 71, 100]]);
   assert.equal(t.el.hidden, false);
   assert.match(t.el.innerHTML, /<b>1,225 visitors<\/b>/);
 });

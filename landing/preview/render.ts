@@ -24,17 +24,17 @@ const count = (v: unknown): number => {
 };
 const visitors = (v: unknown) => `${formatNumber(count(v))} ${count(v) === 1 ? "visitor" : "visitors"}`;
 
-/** The 7 daily visitor values from..to, missing days as 0. */
+/** The 30 daily visitor values from..to, missing days as 0. */
 export function dailyVisitors(stats?: Stats | null) {
   const s = stats ?? {};
-  return buckets((s.days ?? []) as Parameters<typeof buckets>[0], "7d", s.from ?? Number.NaN, s.to ?? Number.NaN).map(
+  return buckets((s.days ?? []) as Parameters<typeof buckets>[0], "30d", s.from ?? Number.NaN, s.to ?? Number.NaN).map(
     (b) => count(b.visitors),
   );
 }
 
-/** The 7-day sentence. */
+/** The 30-day sentence. */
 export function renderSentence(total: unknown) {
-  return html`This page had <b>${visitors(total)}</b> in the last 7 days.`;
+  return html`This page had <b>${visitors(total)}</b> in the last 30 days.`;
 }
 
 const formatDay = (day: unknown) => {
