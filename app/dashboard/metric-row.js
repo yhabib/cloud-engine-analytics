@@ -1,8 +1,8 @@
-// The row of four metric buttons above the dashboard lists.
+// The row of five metric buttons above the dashboard lists.
 // Uses few DOM members so a small fake DOM is enough for tests.
 import { METRICS, metricValue, formatMetric } from "./metrics.js";
 
-export const ROW_METRICS = ["visitors", "views", "sessions", "views-per-session"];
+export const ROW_METRICS = ["visitors", "views", "sessions", "views-per-session", "bounce-rate"];
 
 const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 

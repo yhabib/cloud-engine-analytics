@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { sayHtml } from "./say.js";
+import { sayHtml, pageTitle } from "./say.js";
 import { readStyle, tokenNames, usedVars, hasRawColor } from "../css-helpers.mjs";
 
 const DAY = (y, m, d) => Date.UTC(y, m - 1, d) / 86400000;
@@ -125,4 +125,33 @@ test("hour and minute scrub text", () => {
   assert.equal(say({ start: 100, hour: 100 * 24 + 14, label: "14:00" }, "today"), "a had 5 page views from 14:00 to 15:00 UTC.");
   assert.equal(say({ start: 100, hour: 100 * 24 + 23, label: "23:00" }, "today"), "a had 5 page views from 23:00 to 00:00 UTC.");
   assert.equal(say({ minute: 1, label: "14:05" }, "realtime"), "a had 5 page views at 14:05 UTC.");
+});
+
+test("say.css styles the what-changed sentence", () => {
+  const css = readStyle("say");
+  for (const sel of [".say-change", ".say-change[hidden]", ".say-change-key", ".say-change-num"]) {
+    assert.ok(css.includes(`.dash ${sel} {`), `${sel} has no rule`);
+  }
+});
+
+test("pageTitle names the site and the range", () => {
+  assert.equal(pageTitle({ site: "docs", rangeId: "7d" }), "docs \u00b7 Last 7 days");
+  assert.equal(pageTitle({ site: "docs", rangeId: "realtime" }), "docs \u00b7 Realtime");
+  assert.equal(pageTitle({ site: "docs", rangeId: "nope" }), "docs \u00b7 Last 30 days");
+  assert.equal(pageTitle({}), "Dashboard");
+  assert.equal(pageTitle(), "Dashboard");
+});
+
+test("pageTitle does not escape the site", () => {
+  assert.equal(pageTitle({ site: "a&b", rangeId: "today" }), "a&b \u00b7 Today");
+});
+
+test("say.css hides the help button on touch devices and keeps the theme toggle", () => {
+  const css = readStyle("say").replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.match(css, /@media \(hover: none\) and \(pointer: coarse\) \{\s*\.dash \.keys-btn--help \{\s*display: none;/);
+  assert.doesNotMatch(css, /\.dash \.keys-btn \{[^}]*display: none/);
+  assert.match(css, /\.dash \.keys-switch \{[^}]*border-top: 1px solid var\(--dash-rule\)/);
+  assert.ok(!hasRawColor(css));
+  const tokens = tokenNames();
+  for (const name of usedVars(css)) assert.ok(tokens.has(name), name);
 });

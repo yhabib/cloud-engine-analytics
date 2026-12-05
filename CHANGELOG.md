@@ -4,7 +4,11 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ## Unreleased
 
-- Nothing yet.
+- The tracker sends a page view on a hash route change (`/#/about` is recorded as `/about`). Turn it off with `data-hash-routes="false"` or `hashRoutes: false` in the package.
+- `scripts/install.sh <subnet-id>` checks the tools, deploys both canisters to the subnet and prints the dashboard URL and the next step.
+- Analytics canister: a read-only viewer role per site. An owner adds a principal with `add_viewer(site, p)`, removes it with `remove_viewer(site, p)` and lists them with `list_viewers(site)`. A viewer can read that site with `stats`, `hourly`, `live`, `realtime` and `overview`, and can change nothing. `remove_site` removes the viewers of the site. The viewers are kept in a new stable var; upgrades keep them and existing data is unchanged.
+- Dashboard app: a viewer opens `/sites/<site-id>` after signing in. `/settings` has a Viewers section to see, add and remove the viewers of a site.
+- The Candid of the analytics canister names the arguments of `stats` (`site`, `from`, `to`) and `delete_site_data` (`site`) without a leading underscore. Candid argument names are not part of the type, so clients need no change.
 
 ## 0.1.0
 

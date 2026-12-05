@@ -10,6 +10,7 @@ test("the old report is gone", () => {
 test("loading, empty and error states", () => {
   assert.match(renderLoading(), /aria-busy="true"/);
   assert.match(renderLoading(), /Loading…/);
+  assert.doesNotMatch(renderLoading(), /role=/);
   assert.equal(renderEmpty("<b>x</b>").includes("<b>"), false);
   const err = renderError("<script>bad</script>");
   assert.ok(!err.includes("<script>"));

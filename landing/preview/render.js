@@ -1,5 +1,5 @@
-// Traffic sentence and bar chart for the landing page. Pure functions that return strings; no DOM access.
-import { escape } from "../../app/dashboard/chart.js";
+// Traffic sentence and bar chart for the landing page. Pure functions that return Html; no DOM access.
+import { html } from "../../app/ui/html.js";
 import { buckets, formatNumber } from "../../app/dashboard/range.js";
 
 const DAY_MS = 86400000;
@@ -9,7 +9,7 @@ const count = (v) => {
   const n = Number(v);
   return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
 };
-const visitors = (v) => `${escape(formatNumber(count(v)))} ${count(v) === 1 ? "visitor" : "visitors"}`;
+const visitors = (v) => `${formatNumber(count(v))} ${count(v) === 1 ? "visitor" : "visitors"}`;
 
 /** The 30 daily visitor values from..to, missing days as 0. */
 export function dailyVisitors(stats) {
@@ -19,7 +19,7 @@ export function dailyVisitors(stats) {
 
 /** The 30-day sentence. */
 export function renderSentence(total) {
-  return `This page had <b>${visitors(total)}</b> in the last 30 days.`;
+  return html`This page had <b>${visitors(total)}</b> in the last 30 days.`;
 }
 
 const formatDay = (day) => {
@@ -29,7 +29,7 @@ const formatDay = (day) => {
 
 /** The sentence for one day. */
 export function renderDaySentence(value, day) {
-  return `This page had <b>${visitors(value)}</b> on ${escape(formatDay(day))}.`;
+  return html`This page had <b>${visitors(value)}</b> on ${formatDay(day)}.`;
 }
 
 /** Bar heights in percent of the highest value. */
@@ -39,18 +39,11 @@ export function barPercents(values) {
 }
 
 export function renderChart(values) {
-  const bars = barPercents(values)
-    .map((p) => `<div class="land-traffic-bar" style="height:${Number(p.toFixed(2))}%"></div>`)
-    .join("");
-  return (
-    `<div class="land-traffic-chart" tabindex="0" role="img" aria-label="Visitors of this page for each day. Use the arrow keys to read a day.">` +
-    `<div class="land-traffic-bars">${bars}</div></div>`
-  );
+  const bars = barPercents(values).map((p) => html`<div class="land-traffic-bar" style="height:${Number(p.toFixed(2))}%"></div>`);
+  return html`<div class="land-traffic-chart" tabindex="0" role="img" aria-label="Visitors of this page for each day. Use the arrow keys to read a day."><div class="land-traffic-bars">${bars}</div></div>`;
 }
 
 export function renderPreview(stats) {
   const total = stats?.total?.visitors;
-  return (
-    `<p class="land-traffic-sentence" aria-live="polite">${renderSentence(total)}</p>` + renderChart(dailyVisitors(stats))
-  );
+  return html`<p class="land-traffic-sentence" aria-live="polite">${renderSentence(total)}</p>${renderChart(dailyVisitors(stats))}`;
 }

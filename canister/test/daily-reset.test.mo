@@ -1,4 +1,5 @@
 import Blob "mo:core/Blob";
+import Text "mo:core/Text";
 import PureMap "mo:core/pure/Map";
 import PureSet "mo:core/pure/Set";
 import DailyReset "../src/DailyReset";
@@ -24,10 +25,12 @@ func total(s : Store.State, d : Nat) : Types.Count {
 func same(x : Types.Count, y : Types.Count) : Bool =
   x.views == y.views and x.sessions == y.sessions and x.visitors == y.visitors and x.bounces == y.bounces;
 
+func record(s : Store.State, site : Text, v : Text, t : Int, h : Types.Hit) : Store.State = Store.recordCounted(s, site, v, t, h, Store.maxVisitorsPerDay).0;
+
 func build(salt : ?{ day : Nat; bytes : Blob }) : DailyReset.State {
-  var d = Store.record(Store.empty(), "a", "v1", t100 + 10 * minNs, hit("/"));
-  d := Store.record(d, "a", "v2", t100 + 11 * minNs, hit("/x"));
-  d := Store.record(d, "a", "v2", t100 + 12 * minNs, hit("/y"));
+  var d = record(Store.empty(), "a", "v1", t100 + 10 * minNs, hit("/"));
+  d := record(d, "a", "v2", t100 + 11 * minNs, hit("/x"));
+  d := record(d, "a", "v2", t100 + 12 * minNs, hit("/y"));
   let l = Live.record(Live.empty(), "a", "v1", t100 + 10 * minNs);
   let m = RateLimit.minuteOf(late);
   {
@@ -80,13 +83,13 @@ assert same(total(r2.days, 100), total(r.days, 100));
 
 // 5. same result as the beacon path
 let t101 : Int = 101 * dayNs + 5 * minNs;
-let viaBeacon = Store.record(st.days, "a", "v1", t101, hit("/"));
-let viaReset = Store.record(r.days, "a", "v1", t101, hit("/"));
+let viaBeacon = record(st.days, "a", "v1", t101, hit("/"));
+let viaReset = record(r.days, "a", "v1", t101, hit("/"));
 assert same(total(viaBeacon, 101), total(viaReset, 101));
 assert total(viaReset, 101).views == 1 and total(viaReset, 101).sessions == 1;
 
 // 6. retention pruning
-let old = Store.record(Store.empty(), "a", "v", 10 * dayNs, hit("/"));
+let old = record(Store.empty(), "a", "v", 10 * dayNs, hit("/"));
 assert Store.days(old, "a", 10, 10).size() == 1;
 let today = 10 + Store.retentionDays;
 let keep = DailyReset.run({ st with days = old }, (today - 1 : Nat) * dayNs);
@@ -99,3 +102,8 @@ assert DailyReset.nsUntilNextDay(100 * dayNs) == 86_400_000_000_000;
 assert DailyReset.nsUntilNextDay(100 * dayNs + 1) == 86_400_000_000_000 - 1;
 assert DailyReset.nsUntilNextDay(101 * dayNs - 1) == 1;
 assert DailyReset.nsUntilNextDay(-5) == 86_400_000_000_000;
+
+// lastPath: kept on the same day, gone on the next day
+let withPath : DailyReset.State = { st with days = { st.days with lastPath = PureMap.add(PureMap.empty<Text, Text>(), Text.compare, "a\nv1", "/") } };
+assert PureMap.size(DailyReset.run(withPath, late).days.lastPath) == 1;
+assert PureMap.size(DailyReset.run(withPath, 101 * dayNs).days.lastPath) == 0;
