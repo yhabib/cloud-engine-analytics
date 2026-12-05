@@ -15,7 +15,8 @@ test("docs page exists", () => assert.ok(existsSync(file)));
 const html = existsSync(file) ? readFileSync(file, "utf8") : "";
 const tags = startTags(html);
 const text = visibleText(html);
-const sectionOf = (id) => html.match(new RegExp(`<section\\b[^>]*\\baria-labelledby="${id}"[^>]*>[\\s\\S]*?</section>`))?.[0] ?? "";
+const sectionOf = (id) =>
+  html.match(new RegExp(`<section\\b[^>]*\\baria-labelledby="${id}"[^>]*>[\\s\\S]*?</section>`))?.[0] ?? "";
 
 test("links the stylesheet and has the shell markers once", () => {
   assert.ok(tags.some((t) => t.name === "link" && t.attrs.rel === "stylesheet" && t.attrs.href === "/styles.css"));
@@ -28,15 +29,21 @@ test("links the stylesheet and has the shell markers once", () => {
 test("the built docs page has the shared header and footer", async () => {
   const dir = mkdtempSync(join(tmpdir(), "landing-docs-"));
   try {
-    await build(dir, { ANALYTICS_CANISTER_ID: "aaaaa-bbbbb-ccccc-ddddd-cai", APP_CANISTER_ID: "rrkah-fqaaa-aaaaa-aaaaq-cai" });
+    await build(dir, {
+      ANALYTICS_CANISTER_ID: "aaaaa-bbbbb-ccccc-ddddd-cai",
+      APP_CANISTER_ID: "rrkah-fqaaa-aaaaa-aaaaq-cai",
+    });
     const out = readFileSync(join(dir, "docs", "index.html"), "utf8");
     const built = startTags(out);
-    const hasClass = (t, c) => String(t.attrs.class ?? "").split(/\s+/).includes(c);
+    const hasClass = (t, c) =>
+      String(t.attrs.class ?? "")
+        .split(/\s+/)
+        .includes(c);
     assert.equal(built.filter((t) => hasClass(t, "shell-header")).length, 1);
     assert.equal(built.filter((t) => hasClass(t, "shell-footer")).length, 1);
     const hrefs = built.filter((t) => t.name === "a").map((t) => t.attrs.href);
     assert.ok(hrefs.includes("/index.html"));
-    assert.ok(hrefs.includes("https://rrkah-fqaaa-aaaaa-aaaaq-cai.icp.net/sites/landing"));
+    assert.ok(hrefs.includes("https://rrkah-fqaaa-aaaaa-aaaaq-cai.icp.net/site/?id=landing"));
     const current = built.find((t) => t.name === "a" && t.attrs["aria-current"] === "page");
     assert.ok(current && String(current.attrs.href).startsWith("/docs/index.html"));
     assert.ok(visibleText(out).includes("Docs"));
@@ -64,13 +71,21 @@ test("has the seven sections", () => {
     "Allowed origins and custom domains",
     "What the canister stores",
     "Limits and abuse",
-  ]) assert.ok(text.includes(h), h);
+  ])
+    assert.ok(text.includes(h), h);
 });
 
 test("the recipes section has both calls and the privacy rule", () => {
   const section = visibleText(sectionOf("recipes-title"));
   assert.ok(section);
-  for (const t of ['cea.track("wallet_connect", "plug")', 'cea.track("canister_call_ok", "transfer")', "Never send a principal", "name:value", "1000", "64"]) {
+  for (const t of [
+    'cea.track("wallet_connect", "plug")',
+    'cea.track("canister_call_ok", "transfer")',
+    "Never send a principal",
+    "name:value",
+    "1000",
+    "64",
+  ]) {
     assert.ok(section.includes(t), t);
   }
 });
@@ -84,7 +99,14 @@ test("the limits section names the limits and the abuse paths", () => {
 });
 
 test("snippets and key terms are present", () => {
-  for (const t of ["https://<your-dashboard-id>.icp.net/tracker.js", "script-src", "connect-src", ".ic-assets.json5", "add_site", "403"]) {
+  for (const t of [
+    "https://<your-dashboard-id>.icp.net/tracker.js",
+    "script-src",
+    "connect-src",
+    ".ic-assets.json5",
+    "add_site",
+    "403",
+  ]) {
     assert.ok(text.includes(t), t);
   }
 });
@@ -102,7 +124,9 @@ test("the page does not contain the old name", () => {
 
 test("every aria-controls target exists", () => {
   const ids = new Set(tags.map((t) => t.attrs.id));
-  for (const t of tags) if (typeof t.attrs["aria-controls"] === "string") for (const id of t.attrs["aria-controls"].split(/\s+/)) assert.ok(ids.has(id), id);
+  for (const t of tags)
+    if (typeof t.attrs["aria-controls"] === "string")
+      for (const id of t.attrs["aria-controls"].split(/\s+/)) assert.ok(ids.has(id), id);
 });
 
 test("no style element and no style attribute", () => {
@@ -116,7 +140,8 @@ test("the install section has the steps, commands and copy buttons", () => {
   const secHtml = sectionOf("install-title");
   assert.ok(secHtml.length > 0);
   const sec = visibleText(secHtml);
-  for (const h of ["Install the app on your engine", "Add your site", "Add the script tag", "Upgrade"]) assert.ok(sec.includes(h), h);
+  for (const h of ["Install the app on your engine", "Add your site", "Add the script tag", "Upgrade"])
+    assert.ok(sec.includes(h), h);
   for (const t of [
     "git clone %GITHUB_URL%",
     "cd cloud-engine-analytics",
@@ -131,13 +156,17 @@ test("the install section has the steps, commands and copy buttons", () => {
     "add_owner",
     "icp deploy -e ic",
     "reinstall",
-  ]) assert.ok(sec.includes(t), t);
+  ])
+    assert.ok(sec.includes(t), t);
   assert.ok(!sec.includes("--subnet"));
   const secTags = startTags(secHtml);
   const ids = secTags.filter((t) => t.name === "code" && typeof t.attrs.id === "string").map((t) => t.attrs.id);
   assert.ok(ids.length >= 5);
   for (const id of ids) {
-    assert.ok(secTags.some((t) => t.name === "button" && t.attrs.type === "button" && t.attrs["data-copy"] === id), id);
+    assert.ok(
+      secTags.some((t) => t.name === "button" && t.attrs.type === "button" && t.attrs["data-copy"] === id),
+      id,
+    );
   }
 });
 
@@ -170,7 +199,11 @@ test("built docs page links the releases page and has no placeholder", async () 
   try {
     await build(out, {});
     const built = readFileSync(join(out, "docs", "index.html"), "utf8");
-    assert.ok(startTags(built).some((t) => t.name === "a" && t.attrs.href === "https://github.com/yhabib/cloud-engine-analytics/releases"));
+    assert.ok(
+      startTags(built).some(
+        (t) => t.name === "a" && t.attrs.href === "https://github.com/yhabib/cloud-engine-analytics/releases",
+      ),
+    );
     assert.ok(!built.includes("%GITHUB_URL%"));
   } finally {
     rmSync(out, { recursive: true, force: true });

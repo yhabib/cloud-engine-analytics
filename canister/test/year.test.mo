@@ -51,7 +51,8 @@ persistent actor {
       let c = countMap(v);
       {
         total = dayTotal();
-        path = c; referrer = c; utmSource = c; device = c; browser = c; os = c; language = c; timeZone = c;
+        path = c; referrer = c; utmSource = c; utmMedium = c; utmCampaign = c; ref = c;
+        device = c; browser = c; os = c; language = c; timeZone = c;
         events = eventMap(v);
         pages = PureMap.empty<Text, Types.PageCount>();
       };

@@ -54,6 +54,9 @@ module {
     path = PureMap.empty<Text, Types.KeyCount>();
     referrer = PureMap.empty<Text, Types.KeyCount>();
     utmSource = PureMap.empty<Text, Types.KeyCount>();
+    utmMedium = PureMap.empty<Text, Types.KeyCount>();
+    utmCampaign = PureMap.empty<Text, Types.KeyCount>();
+    ref = PureMap.empty<Text, Types.KeyCount>();
     device = PureMap.empty<Text, Types.KeyCount>();
     browser = PureMap.empty<Text, Types.KeyCount>();
     os = PureMap.empty<Text, Types.KeyCount>();

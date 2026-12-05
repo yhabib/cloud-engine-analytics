@@ -33,7 +33,11 @@ test("missing, empty or invalid values become the empty string", () => {
   assert.equal(renderHtml("[%ANALYTICS_ID%]", {}), "[]");
   for (const v of bad) assert.equal(renderHtml("[%ANALYTICS_ID%]", { ANALYTICS_CANISTER_ID: v }), "[]", v);
   for (const v of bad) {
-    assert.equal(renderHtml("[%ANALYTICS_URL%][%LANDING_URL%]", { ANALYTICS_CANISTER_ID: v, LANDING_CANISTER_ID: v }), "[][]", v);
+    assert.equal(
+      renderHtml("[%ANALYTICS_URL%][%LANDING_URL%]", { ANALYTICS_CANISTER_ID: v, LANDING_CANISTER_ID: v }),
+      "[][]",
+      v,
+    );
   }
 });
 
@@ -110,10 +114,7 @@ test("build copies fonts and icon and emits Switzer @font-face rules", async () 
       assert.ok(bytes.length > 0);
       assert.equal(bytes.subarray(0, 4).toString("latin1"), "wOF2");
     }
-    assert.deepEqual(
-      readFileSync(join(dir, "icon.svg")),
-      readFileSync(new URL("../design/icon.svg", import.meta.url)),
-    );
+    assert.deepEqual(readFileSync(join(dir, "icon.svg")), readFileSync(new URL("../design/icon.svg", import.meta.url)));
     const css = readFileSync(join(dir, "styles.css"), "utf8");
     const rules = css.match(/@font-face\s*{[^}]*}/g).filter((r) => /font-family:\s*"Switzer"/.test(r));
     assert.equal(rules.length, 3);
@@ -159,13 +160,16 @@ test("build computes the tracker size from the built file and leaves no placehol
 test("renderHtml fills placeholders in the header", () => {
   const id = "aaaaa-bbbbb-ccccc-ddddd-cai";
   const out = renderHtml("<!-- shell:header docs -->", { APP_CANISTER_ID: id });
-  assert.ok(out.includes(`href="https://${id}.icp.net/sites/landing"`));
+  assert.ok(out.includes(`href="https://${id}.icp.net/site/?id=landing"`));
   assert.ok(!out.includes("%"));
-  assert.ok(renderHtml("<!-- shell:header docs -->", {}).includes('href="/sites/landing"'));
+  assert.ok(renderHtml("<!-- shell:header docs -->", {}).includes('href="/site/?id=landing"'));
 });
 
 test("%APP_URL% comes from APP_CANISTER_ID, empty when unset or invalid", () => {
-  assert.equal(renderHtml("%APP_URL%|%APP_URL%", { APP_CANISTER_ID: ` ${L}\n` }), `https://${L}.icp.net|https://${L}.icp.net`);
+  assert.equal(
+    renderHtml("%APP_URL%|%APP_URL%", { APP_CANISTER_ID: ` ${L}\n` }),
+    `https://${L}.icp.net|https://${L}.icp.net`,
+  );
   assert.equal(renderHtml("[%APP_URL%]", {}), "[]");
   assert.equal(renderHtml("[%APP_URL%]", { APP_CANISTER_ID: "nope" }), "[]");
 });

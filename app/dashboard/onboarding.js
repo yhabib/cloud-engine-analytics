@@ -5,10 +5,15 @@ import { isCanisterId } from "../lib/canister-id.js";
 export const RETENTION_DAYS = 396;
 export const POLL_MS = 5000;
 
+/**
+ * @param {string | null | undefined} canisterId
+ * @param {string | null} principal
+ */
 export function ownerCommand(canisterId, principal) {
   return `icp canister call -e ic ${canisterId} add_owner '(principal "${principal}")'`;
 }
 
+/** @param {{ principal: string | null, canisterId?: string | null }} options */
 export function renderNotOwner({ principal, canisterId }) {
   return html`<div class="dashboard__state onboarding">
 <p>This Internet Identity is not an owner yet.</p>
@@ -19,6 +24,7 @@ export function renderNotOwner({ principal, canisterId }) {
 </div>`;
 }
 
+/** @param {{ text: string, action: { label: string, href?: string, action?: string } }} options */
 export function renderNotice({ text, action }) {
   const button = action.href !== undefined
     ? html`<a class="button button--primary" href="${action.href}">${action.label}</a>`
@@ -29,6 +35,7 @@ ${button}
 </div>`;
 }
 
+/** @param {{ error?: string, busy?: boolean, id?: string, origins?: string }} [options] */
 export function renderCreateSite({ error = "", busy = false, id = "", origins = "" } = {}) {
   return html`<div class="card onboarding">
 <div class="card__header"><h2 class="card__title">Create your first site</h2></div>
@@ -54,6 +61,10 @@ export function renderCreateSite({ error = "", busy = false, id = "", origins = 
 // The analytics canister's URL for the tracker's beacons. When the dashboard is
 // served from a canister subdomain, the analytics canister lives on the same
 // gateway; anywhere else (custom domains, bare localhost) use icp.net.
+/**
+ * @param {{ protocol?: string, host?: string } | null | undefined} location
+ * @param {string | null | undefined} canisterId
+ */
 export function canisterUrl(location, canisterId) {
   const fallback = `https://${canisterId}.icp.net`;
   const protocol = location && location.protocol;
@@ -64,10 +75,12 @@ export function canisterUrl(location, canisterId) {
   return `${protocol}//${canisterId}${host.slice(dot)}`;
 }
 
+/** @param {{ site: string, canisterId?: string | null, trackerUrl?: string, location?: { protocol?: string, host?: string } | null }} options */
 export function installSnippet({ site, canisterId, trackerUrl, location }) {
   return `<script defer src="${trackerUrl}" data-site-id="${site}" data-canister-url="${canisterUrl(location, canisterId)}"></script>`;
 }
 
+/** @param {{ site: string, canisterId?: string | null, trackerUrl?: string, location?: { protocol?: string, host?: string } | null }} options */
 export function renderWaiting({ site, canisterId, trackerUrl, location }) {
   return html`<div class="dashboard__state onboarding" data-waiting>
 <p>Site <strong>${site}</strong> has no data yet.</p>
@@ -77,6 +90,7 @@ export function renderWaiting({ site, canisterId, trackerUrl, location }) {
 </div>`;
 }
 
+/** @param {{ total?: { views?: number }, days?: readonly unknown[], events?: readonly unknown[] } | null | undefined} stats */
 export function hasData(stats) {
   if (!stats) return false;
   return (

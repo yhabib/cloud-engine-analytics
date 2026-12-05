@@ -15,6 +15,11 @@ import {
   visitorsLabel,
 } from "./overview.js";
 
+/** @typedef {import("./overview.js").SiteSummary} SiteSummary */
+/** @typedef {import("./overview.js").AllSummary} AllSummary */
+/** @typedef {{ canister?: string, range?: string, from?: string, to?: string, metric?: string, tz?: string }} Link */
+
+/** @param {string | null | undefined} canister */
 export function addSiteHref(canister) {
   return canister ? `/settings?canister=${encodeURIComponent(canister)}#add-site` : "/settings#add-site";
 }
@@ -31,12 +36,13 @@ const ARROWS = {
   flat: raw('<span class="change__arrow" aria-hidden="true">–</span>'),
 };
 
+/** @param {number | null} change */
 function renderChange(change) {
   const dir = changeDirection(change);
   if (dir === "new") {
     return html`<span class="change" data-change="new"><span class="change__value" aria-hidden="true">new</span><span class="visually-hidden">new, no data in the 24 hours before</span></span>`;
   }
-  const text = formatChange(change);
+  const text = formatChange(/** @type {number} */ (change)); // not null here: "new" returned above
   const spoken = dir === "flat" ? "unchanged from the 24 hours before" : `${dir} ${text} from the 24 hours before`;
   return html`<span class="change" data-change="${dir}">${ARROWS[dir]}<span class="change__value" aria-hidden="true">${text}</span><span class="visually-hidden">${spoken}</span></span>`;
 }
@@ -57,17 +63,24 @@ export function renderSitesHeader({ query = "", sort = DEFAULT_SORT, owner = fal
 
 const SILENT_TITLE = "Page views in the 24 hours before, none in the last 24 hours. Check the tracking snippet.";
 
+/**
+ * @param {SiteSummary} s
+ * @param {Link | null | undefined} link
+ */
 function renderSiteCard(s, link) {
   const silent = s.silent === true;
   return html`<a class="site-card" data-site-card="${s.site}" href="${sitePath(s.site, link || {})}"${silent ? raw(" data-tracker-silent") : ""}><span class="site-card__id">${s.site}</span>${silent ? html`<span class="site-card__flag" data-silent-flag title="${SILENT_TITLE}">Tracker silent</span>` : ""}<span class="site-card__spark">${renderSparkline(s.series)}</span><span class="site-card__stat"><span class="site-card__value">${formatCompact(s.visitors)}</span><span class="site-card__label">${visitorsLabel(s.visitors)}</span></span>${renderChange(s.change)}</a>`;
 }
 
+/** @param {string} id */
 function metricLabel(id) {
-  const unit = METRICS.find((m) => m.id === id).unit;
+  const unit = /** @type {{ unit: string }} */ (METRICS.find((m) => m.id === id)).unit;
   return unit.charAt(0).toUpperCase() + unit.slice(1);
 }
 
+/** @param {AllSummary} all */
 function renderAllSites(all) {
+  /** @type {[string, string, number | null][]} */
   const rows = [
     [metricLabel("visitors"), formatCompact(all.visitors.value), all.visitors.change],
     [metricLabel("sessions"), formatCompact(all.sessions.value), all.sessions.change],
@@ -77,13 +90,17 @@ function renderAllSites(all) {
   return html`<section class="site-card all-sites" data-all-sites><h2 class="all-sites__title">${STACK_ICON}<span>All sites</span></h2><span class="site-card__spark">${renderSparkline(all.series)}</span><dl class="all-sites__stats">${rows.map(([label, value, change]) => html`<div class="all-sites__stat"><dt>${label}</dt><dd><span class="all-sites__value">${value}</span>${renderChange(change)}</dd></div>`)}</dl></section>`;
 }
 
+/**
+ * @param {{ sites?: SiteSummary[], all?: AllSummary | null, query?: string, link?: Link }} [options]
+ */
 export function renderSiteGrid({ sites = [], all = null, query = "", link = {} } = {}) {
   const none = sites.length === 0 && String(query ?? "").trim() !== "";
   return html`<div class="site-grid" data-site-grid>${all ? renderAllSites(all) : ""}${sites.map((s) => renderSiteCard(s, link))}${none ? html`<p class="site-grid__none" data-site-none>No site matches your search.</p>` : ""}</div>`;
 }
 
+/** @param {{ ids?: string[] }} [options] */
 export function renderSitesLoading({ ids = [] } = {}) {
-  const block = (cls) => html`<span class="placeholder-block ${cls}"></span>`;
+  const block = (/** @type {string} */ cls) => html`<span class="placeholder-block ${cls}"></span>`;
   const allBlock =
     ids.length >= 2
       ? html`<section class="site-card all-sites is-placeholder" data-all-sites-placeholder aria-busy="true"><h2 class="all-sites__title">${STACK_ICON}<span>All sites</span></h2>${block("placeholder-block--spark")}${block("placeholder-block--wide")}${block("placeholder-block--wide")}</section>`

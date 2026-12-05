@@ -25,7 +25,10 @@ test("built redirect pages carry the app URL and load /redirect.js", async () =>
   const A = "aaaaa-bbbbb-ccccc-ddddd-cai";
   try {
     await build(dir, { APP_CANISTER_ID: A, ANALYTICS_CANISTER_ID: A });
-    for (const [page, path] of [["dashboard.html", "/sites"], ["settings.html", "/settings"]]) {
+    for (const [page, path] of [
+      ["dashboard.html", "/"],
+      ["settings.html", "/settings/"],
+    ]) {
       const html = readFileSync(join(dir, page), "utf8");
       assert.ok(html.includes(`<meta name="app-url" content="https://${A}.icp.net">`), page);
       assert.ok(html.includes('src="/redirect.js"'), page);

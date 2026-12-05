@@ -5,17 +5,21 @@ const WIDTH = 240;
 const HEIGHT = 48;
 const INSET = 2;
 
+/** @param {number} n */
 const round = (n) => Math.round(n * 100) / 100;
 
+/** @param {unknown} v */
 function clean(v) {
   const n = Number(v);
   return Number.isFinite(n) && n > 0 ? n : 0;
 }
 
+/** @param {readonly number[] | null | undefined} values */
 export function renderSparkline(values) {
   const list = (Array.isArray(values) ? values : []).map(clean);
   const max = Math.max(0, ...list);
   const bottom = HEIGHT - INSET;
+  /** @param {number} v */
   const y = (v) => (max === 0 ? bottom : round(bottom - (v / max) * (bottom - INSET)));
 
   let points;

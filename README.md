@@ -308,10 +308,12 @@ The Countries panel shows a world map (default tab) and the list, and the Device
 
 Routes:
 
-- `/` goes to `/sites`.
-- `/sites` is a grid of site cards. A search field (press `/` to focus it) filters by site ID, and a menu sorts by Most visitors or Name. Owners get an Add site button that opens the add-site form of `/settings`. With two sites or more, an All sites card comes first. Each card shows the visitors of the last 24 hours, a sparkline and the change against the 24 hours before; the whole page loads with one `overview` call. A signed-out visitor sees the public sites and a Sign in button. With no site, an owner still sees the form to create the first one, and a signed-out visitor a note that there are none. Owners see the backend cycle balance and memory below the grid (see [Cycles](#cycles)).
-- `/sites/<site-id>?range=<realtime|today|yesterday|7d|30d|mtd|12m>&metric=<visitors|views|sessions|views-per-session|bounce-rate>` shows one site. `range` defaults to `30d` and `metric` to `visitors`; a value that is not valid falls back to the default. Changing the site, range or metric updates the address too.
-- Any other path says the page does not exist and links to `/sites`.
+The asset canister serves only paths that exist as files (a path ending in `/` serves its `index.html`), so the app uses only such paths.
+
+- `/` is a grid of site cards. A search field (press `/` to focus it) filters by site ID, and a menu sorts by Most visitors or Name. Owners get an Add site button that opens the add-site form of `/settings/`. With two sites or more, an All sites card comes first. Each card shows the visitors of the last 24 hours, a sparkline and the change against the 24 hours before; the whole page loads with one `overview` call. A signed-out visitor sees the public sites and a Sign in button. With no site, an owner still sees the form to create the first one, and a signed-out visitor a note that there are none. Owners see the backend cycle balance and memory below the grid (see [Cycles](#cycles)).
+- `/site/?id=<site-id>&range=<realtime|today|yesterday|7d|30d|mtd|12m>&metric=<visitors|views|sessions|views-per-session|bounce-rate>` shows one site. `range` defaults to `30d` and `metric` to `visitors`; a value that is not valid falls back to the default. Changing the site, range or metric updates the address too.
+- `/sites/` and the old `/sites/<site-id>` links redirect to these (only `/sites/` exists as a file, so `/sites/<site-id>` cannot be served).
+- Any other path says the page does not exist and links to `/`.
 
 On day ranges (Last 7 days, Last 30 days, Month to date) and the metrics visitors, page views and sessions, a dot marks a day that is at least twice the median of the same UTC weekday over the stored days (at least 5 more, and at least 3 other such days stored). Hovering or tapping that bar shows the top source (referrer) and top page of that day, read with `stats(site, day, day)`. The dashboard loads the stored days once per site page for this.
 
@@ -325,7 +327,7 @@ Below the sentence, a row of five metrics (visitors, page views, sessions, views
 
 Owners sign in with Internet Identity. The identity must be in the canister's owner list; if it is not, the dashboard says so and shows the principal to add. Public sites open without signing in.
 
-A viewer signs in with Internet Identity and opens `/sites/<site-id>` directly, because `/sites` still says they are not an owner. To get added, the viewer sends their principal to an owner; the dashboard shows it. A viewer does not see the script tag for a site without data.
+A viewer signs in with Internet Identity and opens `/site/?id=<site-id>` directly, because `/` still says they are not an owner. To get added, the viewer sends their principal to an owner; the dashboard shows it. A viewer does not see the script tag for a site without data.
 
 A signed-in user who is not an owner sees their principal and the `add_owner` command to run. A site that has never received data shows the script tag with its site ID; the dashboard opens by itself when the first page view arrives (it checks every 5 seconds).
 
@@ -333,11 +335,11 @@ Countries are approximate: they come from the visitor's time zone, not from an I
 
 ## Settings
 
-Open `/settings` on the app (the dashboard header links to it). Only owners can use it: sign in with Internet Identity, and if the identity is not an owner the page shows the principal to add.
+Open `/settings/` on the app (the dashboard header links to it). Only owners can use it: sign in with Internet Identity, and if the identity is not an owner the page shows the principal to add.
 
 It manages the canister's sites and their allowed origins, whether a site is public or private, deleting the stored data of a site, and the list of owners. The path patterns of a site are edited there too, in a textarea with one pattern per line.
 
-The Viewers section lists the viewers of a site. Pick a site, see its viewers, and add or remove a principal. A viewer cannot use `/settings`.
+The Viewers section lists the viewers of a site. Pick a site, see its viewers, and add or remove a principal. A viewer cannot use `/settings/`.
 
 ### Signing in on the app's origin
 
@@ -351,7 +353,7 @@ icp canister call analytics add_owner '(principal "<principal shown by the app>"
 
 - `canister/`: the Motoko analytics canister (the backend).
 - `canister/pic/`: the PocketIC tests of the whole canister, run in CI by `scripts/ci/pocketic.sh` with `npm ci && npm test` in that folder.
-- `app/`: the static site with the dashboard (`/sites`), the settings (`/settings`) and the tracker (`/tracker.js`).
+- `app/`: the static site with the dashboard (`/` and `/site/`), the settings (`/settings/`) and the tracker (`/tracker.js`).
 - `landing/`: the product site, only `/` and `/docs`. Its old `/dashboard.html` and `/settings.html` redirect to the app.
 - `tracker/`: the tracking script (under 1.5 kB, gzipped).
 - `scripts/`: `ci.sh` runs every `scripts/ci/*.sh`, the checks for all parts, on each pull request. `scripts/ci/shell.sh` runs `shellcheck -x` on every `scripts/**/*.sh`, so each new shell script must pass it. `deploy.sh` is our production deploy of all three canisters. `install.sh` is the one-command install of the app on an engine, and `install-test.sh` its tests. The app and landing checks run their tests with Node's built-in coverage and print the line, branch and function coverage; run `npm run coverage` in `app/` or `landing/` to see it locally.
@@ -378,7 +380,7 @@ When a release adds a new stable var, the baseline must include it. Without this
 
 ## Demo
 
-The landing page tracks itself with the site ID `landing` and links to its public dashboard at `<app URL>/sites/landing`.
+The landing page tracks itself with the site ID `landing` and links to its public dashboard at `<app URL>/site/?id=landing`.
 
 The landing build fills the URLs from `ANALYTICS_CANISTER_ID`, `APP_CANISTER_ID` and `LANDING_CANISTER_ID`. `%APP_URL%` becomes `https://<APP_CANISTER_ID>.icp.net`. When they are missing, the values stay empty and the tracker stays off, so CI builds send no beacons. The build also fills `%ANALYTICS_ID%` with the bare analytics canister ID (no scheme, no `.icp.net`).
 
@@ -430,7 +432,7 @@ The owner-only query `resources()` returns `{ cycles; stableMemoryBytes; memoryB
 icp canister call -e ic analytics resources '()'
 ```
 
-A signed-in owner sees these values in a "Canister" block below the site grid on `/sites`.
+A signed-in owner sees these values in a "Canister" block below the site grid on `/`.
 
 ## Releases
 

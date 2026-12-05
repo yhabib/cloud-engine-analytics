@@ -33,7 +33,7 @@ export function renderHtml(html, env = process.env, { trackerKb = "" } = {}) {
   const analytics = canisterUrl(env.ANALYTICS_CANISTER_ID);
   const analyticsId = canisterId(env.ANALYTICS_CANISTER_ID);
   const landing = canisterUrl(env.LANDING_CANISTER_ID);
-  const links = { home: "/index.html", docs: "/docs/index.html", dashboard: "%APP_URL%/sites/landing" };
+  const links = { home: "/index.html", docs: "/docs/index.html", dashboard: "%APP_URL%/site/?id=landing" };
   return applyShell(html, links)
     .replaceAll("%APP_URL%", () => canisterUrl(env.APP_CANISTER_ID))
     .replaceAll("%ANALYTICS_ID%", () => analyticsId)
@@ -45,9 +45,7 @@ export function renderHtml(html, env = process.env, { trackerKb = "" } = {}) {
 
 export async function build(outDir = defaultOutDir, env = process.env) {
   if (!existsSync(trackerFile)) {
-    throw new Error(
-      "tracker/dist/tracker.js not found: run `npm ci && npm run build` in tracker/ first.",
-    );
+    throw new Error("tracker/dist/tracker.js not found: run `npm ci && npm run build` in tracker/ first.");
   }
   const kb = trackerKb();
   rmSync(outDir, { recursive: true, force: true });
@@ -57,7 +55,10 @@ export async function build(outDir = defaultOutDir, env = process.env) {
   const docsFile = join(here, "docs", "index.html");
   if (existsSync(docsFile)) {
     mkdirSync(join(outDir, "docs"), { recursive: true });
-    writeFileSync(join(outDir, "docs", "index.html"), renderHtml(readFileSync(docsFile, "utf8"), env, { trackerKb: kb }));
+    writeFileSync(
+      join(outDir, "docs", "index.html"),
+      renderHtml(readFileSync(docsFile, "utf8"), env, { trackerKb: kb }),
+    );
   }
   for (const page of ["dashboard.html", "settings.html"]) {
     writeFileSync(join(outDir, page), renderHtml(readFileSync(join(here, page), "utf8"), env, { trackerKb: kb }));
@@ -102,7 +103,7 @@ export async function build(outDir = defaultOutDir, env = process.env) {
   for (const f of readdirSync(fontsDir).filter((f) => f.endsWith(".woff2"))) {
     cpSync(join(fontsDir, f), join(outDir, "fonts", f));
   }
-  cpSync(join(here, "icon.svg"), join(outDir, "icon.svg"));
+  cpSync(resolve(here, "../design/icon.svg"), join(outDir, "icon.svg"));
 
   const uiDir = join(here, "../app/ui");
   if (existsSync(uiDir)) {

@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { escape as libEscape } from "./lib/escape.js";
 import { escape, Html, html, raw, isHtml, setHtml, replaceHtml } from "./ui/html.js";
 
 test("escape handles all five characters", () => {
@@ -15,10 +16,7 @@ test("escape handles null, undefined and numbers", () => {
 
 test("html escapes strings in text and quoted attributes", () => {
   const out = String(html`<a title="${'"><img src=x onerror=alert(1)>'}">${"<b>"}</a>`);
-  assert.equal(
-    out,
-    '<a title="&quot;&gt;&lt;img src=x onerror=alert(1)&gt;">&lt;b&gt;</a>',
-  );
+  assert.equal(out, '<a title="&quot;&gt;&lt;img src=x onerror=alert(1)&gt;">&lt;b&gt;</a>');
 });
 
 test("numbers and booleans render; null and undefined are empty", () => {
@@ -69,4 +67,8 @@ test("html.js has no import statement", () => {
   const src = readFileSync(new URL("./ui/html.js", import.meta.url), "utf8");
   assert.equal(/^\s*import\b/m.test(src), false);
   assert.equal(/\bimport\s*\(/.test(src), false);
+});
+
+test("chart.js re-exports the one escape", () => {
+  assert.strictEqual(libEscape, escape);
 });
