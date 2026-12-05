@@ -1,8 +1,9 @@
+import { escape } from "./ui/html.js";
+
 export const GITHUB_URL = "https://github.com/yhabib/cloud-engine-analytics";
 
 const PAGES = ["landing", "docs", "dashboard", "settings"];
 
-const escapeAttr = (v) => String(v).replaceAll("&", "&amp;").replaceAll('"', "&quot;");
 
 // Internal links (those that start with "/") carry ?canister= on the pages that load ui/shell.js.
 const carry = (href) => (href.startsWith("/") ? " data-canister-link" : "");
@@ -14,7 +15,7 @@ export function renderHeader(page, links) {
   if (!links || ["home", "docs", "dashboard"].some((k) => typeof links[k] !== "string")) {
     throw new Error("Shell links need home, docs and dashboard");
   }
-  const href = (k) => escapeAttr(links[k]);
+  const href = (k) => escape(links[k]);
   const current = (name) => (page === name ? ' aria-current="page"' : "");
   const auth =
     page === "dashboard" || page === "settings"
@@ -48,7 +49,7 @@ export function renderAppHeader(page, links) {
   if (!links || ["home", "docs", "dashboard", "settings"].some((k) => typeof links[k] !== "string")) {
     throw new Error("App header links need home, docs, dashboard and settings");
   }
-  const href = (k) => escapeAttr(links[k]);
+  const href = (k) => escape(links[k]);
   const current = (name) => (page === name ? ' aria-current="page"' : "");
   const dash = page === "dashboard";
   return (

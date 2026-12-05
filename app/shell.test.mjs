@@ -160,7 +160,7 @@ test("renderAppHeader brand reads Analytics with the icon, Docs is not a caniste
 
 test("renderAppHeader escapes link values", () => {
   const h = renderAppHeader("settings", { home: 'a"b&c', docs: '"><x>', dashboard: "/d&e", settings: '/s"' });
-  assert.ok(h.includes('href="a&quot;b&amp;c"') && h.includes("&quot;><x>") && h.includes('href="/s&quot;"'));
+  assert.ok(h.includes('href="a&quot;b&amp;c"') && h.includes("&quot;&gt;&lt;x&gt;") && h.includes('href="/s&quot;"'));
   assert.ok(!h.includes('"><x>"'));
 });
 
@@ -180,4 +180,9 @@ test("applyShell replaces the app-header marker and the old markers", () => {
   assert.ok(!out.includes("<!--"));
   assert.equal(applyShell("<!-- shell:header docs -->", L), renderHeader("docs", L));
   assert.throws(() => applyShell("<!-- shell:app-header docs -->", AL), Error);
+});
+
+test("header escapes & \" < ' in link values", () => {
+  const h = renderHeader("docs", { ...L, home: `/a?x=1&y="<'` });
+  assert.ok(h.includes(`href="/a?x=1&amp;y=&quot;&lt;&#39;"`));
 });
