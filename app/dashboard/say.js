@@ -7,6 +7,8 @@ import { formatMetric, unitOf } from "./metrics.js";
 import { RANGES, DEFAULT_RANGE } from "./range.js";
 import { hourLabel, hourDay, zoneName } from "./zone.js";
 
+/** @typedef {import("./range.js").Bucket} Bucket */
+
 const IN_THE = new Set(["7d", "30d", "12m"]);
 const DAY_MS = 86400000;
 const dayFormat = new Intl.DateTimeFormat("en-US", {
@@ -16,6 +18,7 @@ const dayFormat = new Intl.DateTimeFormat("en-US", {
   day: "numeric",
 });
 const isoFormat = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" });
+/** @param {number} day */
 const fmtIso = (day) => isoFormat.format(new Date(day * DAY_MS));
 const monthFormat = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "long" });
 
@@ -26,27 +29,35 @@ const CHEVRON = raw(
 // Breaks the sentence after the metric chip; say.css hides it below 900px.
 const BREAK = raw('<br class="say-br"> ');
 
+/**
+ * @param {string} pick
+ * @param {import("../ui/html.js").Html} inner
+ */
 function chip(pick, inner) {
   return html`<button type="button" class="say-tok" data-pick="${pick}" aria-haspopup="menu" aria-expanded="false">${inner}${CHEVRON}</button>`;
 }
 
 // "a 42%", "an 8%": the article follows the spoken number.
+/**
+ * @param {number | null | undefined} value
+ * @param {string | undefined} metric
+ */
 function articleFor(value, metric) {
   if (metric !== "bounce-rate" || value === null || value === undefined) return "";
   return /^(8\d?|11|18)%$/.test(formatMetric(value, metric)) ? "an " : "a ";
 }
 
 /**
- * @param {{ site?: string, rangeId?: string }} [options]
+ * @param {{ site?: string | null, rangeId?: string }} [options]
  */
 export function pageTitle({ site, rangeId } = {}) {
   if (!site) return "Dashboard";
-  const range = RANGES.find((r) => r.id === rangeId) ?? RANGES.find((r) => r.id === DEFAULT_RANGE);
+  const range = /** @type {(typeof RANGES)[number]} */ (RANGES.find((r) => r.id === rangeId) ?? RANGES.find((r) => r.id === DEFAULT_RANGE));
   return `${site} \u00b7 ${range.label}`;
 }
 
 /**
- * @param {{ site?: string, metric?: string, value?: number | null, rangeId?: string, bucket?: { start: number, hour?: number, minute?: number, label?: string } | null, kind?: string, from?: string, to?: string, zone?: string, timeZone?: string }} [options]
+ * @param {{ site?: string | null, metric?: string, value?: number | null, rangeId?: string, bucket?: Bucket | null, kind?: string | null, from?: number | null, to?: number | null, zone?: string, timeZone?: string }} [options]
  */
 export function sayHtml({ site, metric, value, rangeId, bucket, kind, from, to, zone, timeZone } = {}) {
   const siteChip = chip("site", html`${site}`);
@@ -56,7 +67,8 @@ export function sayHtml({ site, metric, value, rangeId, bucket, kind, from, to, 
     html`<span class="say-num">${noRate ? "no" : formatMetric(value, metric)}</span> ${unitOf(value, metric)}`,
   );
   if (bucket) {
-    const date = new Date(bucket.start * DAY_MS);
+    const date = new Date(/** @type {number} */ (bucket.start) * DAY_MS);
+    /** @param {number} h */
     const hh = (h) => String(h % 24).padStart(2, "0");
     const when =
       bucket.hour != null && zone === "local"
@@ -72,9 +84,9 @@ export function sayHtml({ site, metric, value, rangeId, bucket, kind, from, to, 
   }
   if (rangeId === "custom") {
     const phrase =
-      from === to ? `on ${fmtIso(from)}` : `from ${fmtIso(from)} to ${fmtIso(to)}`;
+      from === to ? `on ${fmtIso(/** @type {number} */ (from))}` : `from ${fmtIso(/** @type {number} */ (from))} to ${fmtIso(/** @type {number} */ (to))}`;
     return html`${siteChip} had ${articleFor(value, metric)}${metricChip}${BREAK}${chip("range", html`${phrase}`)}.`;
   }
-  const range = RANGES.find((r) => r.id === rangeId) ?? RANGES.find((r) => r.id === DEFAULT_RANGE);
+  const range = /** @type {(typeof RANGES)[number]} */ (RANGES.find((r) => r.id === rangeId) ?? RANGES.find((r) => r.id === DEFAULT_RANGE));
   return html`${siteChip} had ${articleFor(value, metric)}${metricChip}${BREAK}${IN_THE.has(range.id) ? "in the " : ""}${chip("range", html`${range.phrase}`)}.`;
 }
