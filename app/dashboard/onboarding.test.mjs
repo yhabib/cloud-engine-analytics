@@ -12,7 +12,7 @@ import {
   RETENTION_DAYS,
   POLL_MS,
 } from "./onboarding.js";
-import { escape } from "../lib/escape.js";
+import { escape } from "@cloud-engine-analytics/shared/ui/html.js";
 import { readStyle, tokenNames, usedVars, hasRawColor } from "../css-helpers.mjs";
 
 const renderNotOwner = (...a) => String(renderNotOwnerHtml(...a));
