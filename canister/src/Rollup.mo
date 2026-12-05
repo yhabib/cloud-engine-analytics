@@ -79,16 +79,32 @@ module {
     visitors = a.visitors + b.visitors;
   };
 
-  // Same rule as Store: a new key in a full map goes to "(other)".
-  func capped<V>(m : PureMap.Map<Text, V>, key : Text) : Text {
-    if (PureMap.size(m) >= Store.maxKeys and not PureMap.containsKey(m, Text.compare, key)) other else key;
-  };
-
   func mergeCounts(a : PureMap.Map<Text, Types.KeyCount>, b : PureMap.Map<Text, Types.KeyCount>) : PureMap.Map<Text, Types.KeyCount> {
+    if (PureMap.isEmpty(b)) return a;
+    // When the keys match, sum values without rebuilding the search path for each key.
+    if (PureMap.size(a) == PureMap.size(b)) {
+      var sameKeys = true;
+      let merged = PureMap.map<Text, Types.KeyCount, Types.KeyCount>(a, func(key, count) {
+        switch (PureMap.get(b, Text.compare, key)) {
+          case (?next) addKey(count, next);
+          case null { sameKeys := false; count };
+        };
+      });
+      if (sameKeys) return merged;
+    };
+
     var m = a;
     for ((k, c) in PureMap.entries(b)) {
-      let key = capped(m, k);
-      let old = switch (PureMap.get(m, Text.compare, key)) { case (?o) o; case null zero };
+      let (key, old) = switch (PureMap.get(m, Text.compare, k)) {
+        case (?count) (k, count);
+        case null {
+          // Same rule as Store: a new key in a full map goes to "(other)".
+          if (PureMap.size(m) < Store.maxKeys) (k, zero) else {
+            let overflow = switch (PureMap.get(m, Text.compare, other)) { case (?count) count; case null zero };
+            (other, overflow);
+          };
+        };
+      };
       m := PureMap.add(m, Text.compare, key, addKey(old, c));
     };
     m;
@@ -99,6 +115,9 @@ module {
     path = PureMap.empty<Text, Types.KeyCount>();
     referrer = PureMap.empty<Text, Types.KeyCount>();
     utmSource = PureMap.empty<Text, Types.KeyCount>();
+    utmMedium = PureMap.empty<Text, Types.KeyCount>();
+    utmCampaign = PureMap.empty<Text, Types.KeyCount>();
+    ref = PureMap.empty<Text, Types.KeyCount>();
     device = PureMap.empty<Text, Types.KeyCount>();
     browser = PureMap.empty<Text, Types.KeyCount>();
     os = PureMap.empty<Text, Types.KeyCount>();
@@ -126,6 +145,9 @@ module {
     path;
     referrer = mergeCounts(r.referrer, d.referrer);
     utmSource = mergeCounts(r.utmSource, d.utmSource);
+    utmMedium = mergeCounts(r.utmMedium, d.utmMedium);
+    utmCampaign = mergeCounts(r.utmCampaign, d.utmCampaign);
+    ref = mergeCounts(r.ref, d.ref);
     device = mergeCounts(r.device, d.device);
     browser = mergeCounts(r.browser, d.browser);
     os = mergeCounts(r.os, d.os);

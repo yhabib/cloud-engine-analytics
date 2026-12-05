@@ -1,4 +1,15 @@
-export type Beacon = { n: string; p: string; r: string; u: string; m: string; c: string; f: string; l: string; z: string; v?: string };
+export type Beacon = {
+  n: string;
+  p: string;
+  r: string;
+  u: string;
+  m: string;
+  c: string;
+  f: string;
+  l: string;
+  z: string;
+  v?: string;
+};
 
 export function encode(b: Beacon): string {
   const pairs: [string, string][] = [

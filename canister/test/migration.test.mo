@@ -121,12 +121,12 @@ func sitesV3() : PureMap.Map<Text, PureMap.Map<Nat, Migration.DayV3>> {
   };
   r;
 };
-func sameV3V4(o : Migration.DayV3, n : Types.Day) : Bool =
+func sameV3V4(o : Migration.DayV3, n : Migration.DayV4) : Bool =
   o.total == n.total and o.path == n.path and o.referrer == n.referrer and o.utmSource == n.utmSource
   and o.device == n.device and o.browser == n.browser and o.os == n.os
   and o.language == n.language and o.timeZone == n.timeZone and o.events == n.events
   and PureMap.isEmpty(n.pages);
-func sameDaysV3V4(o : PureMap.Map<Text, PureMap.Map<Nat, Migration.DayV3>>, n : PureMap.Map<Text, PureMap.Map<Nat, Types.Day>>) : Bool {
+func sameDaysV3V4(o : PureMap.Map<Text, PureMap.Map<Nat, Migration.DayV3>>, n : PureMap.Map<Text, PureMap.Map<Nat, Migration.DayV4>>) : Bool {
   if (PureMap.size(o) != PureMap.size(n)) return false;
   for ((site, ods) in PureMap.entries(o)) {
     let ?nds = PureMap.get(n, Text.compare, site) else return false;
@@ -134,6 +134,34 @@ func sameDaysV3V4(o : PureMap.Map<Text, PureMap.Map<Nat, Migration.DayV3>>, n : 
     for ((d, od) in PureMap.entries(ods)) {
       let ?nd = PureMap.get(nds, Nat.compare, d) else return false;
       if (not sameV3V4(od, nd)) return false;
+    };
+  };
+  true;
+};
+
+func sitesV4() : PureMap.Map<Text, PureMap.Map<Nat, Migration.DayV4>> {
+  PureMap.map<Text, PureMap.Map<Nat, Migration.DayV3>, PureMap.Map<Nat, Migration.DayV4>>(
+    sitesV3(),
+    func(_, days) = PureMap.map<Nat, Migration.DayV3, Migration.DayV4>(days, func(n, d) = {
+      d with pages = PureMap.fromIter<Text, Types.PageCount>([("/a", { exits = n; bounces = 2 })].vals(), Text.compare);
+    }),
+  );
+};
+
+func sameV4V5(o : Migration.DayV4, n : Types.Day) : Bool =
+  o.total == n.total and o.path == n.path and o.referrer == n.referrer and o.utmSource == n.utmSource
+  and o.device == n.device and o.browser == n.browser and o.os == n.os
+  and o.language == n.language and o.timeZone == n.timeZone and o.events == n.events and o.pages == n.pages
+  and PureMap.isEmpty(n.utmMedium) and PureMap.isEmpty(n.utmCampaign) and PureMap.isEmpty(n.ref);
+
+func sameDaysV4V5(o : PureMap.Map<Text, PureMap.Map<Nat, Migration.DayV4>>, n : PureMap.Map<Text, PureMap.Map<Nat, Types.Day>>) : Bool {
+  if (PureMap.size(o) != PureMap.size(n)) return false;
+  for ((site, ods) in PureMap.entries(o)) {
+    let ?nds = PureMap.get(n, Text.compare, site) else return false;
+    if (PureMap.size(ods) != PureMap.size(nds)) return false;
+    for ((d, od) in PureMap.entries(ods)) {
+      let ?nd = PureMap.get(nds, Nat.compare, d) else return false;
+      if (not sameV4V5(od, nd)) return false;
     };
   };
   true;
@@ -254,5 +282,27 @@ suite("Migration", func() {
     let nr4 = Migration.rollupsV4(oldR3);
     assert sameDaysV3V4(oldR3.months, nr4.months);
     assert nr4.upTo == 105;
+  });
+
+  test("V4 -> V5 empty values", func() {
+    let es5 = Migration.storeV5(Migration.emptyStoreV4());
+    assert PureMap.isEmpty(es5.sites) and es5.day == 0 and PureMap.isEmpty(es5.last) and PureMap.isEmpty(es5.lastPath);
+    assert PureSet.isEmpty(es5.seen) and PureSet.isEmpty(es5.bouncing);
+    let er5 = Migration.rollupsV5(Migration.emptyRollupsV4());
+    assert PureMap.isEmpty(er5.months) and er5.upTo == 0;
+  });
+
+  test("V4 -> V5 store and rollups keep every count and day with empty utm maps", func() {
+    let lastPath = PureMap.fromIter<Text, Text>([("a\nv1", "/a"), ("b\nv2", "/b")].vals(), Text.compare);
+    let old4 : Migration.StoreV4 = { sites = sitesV4(); day = 107; last; lastPath; seen; bouncing };
+    let ns5 = Migration.storeV5(old4);
+    assert sameDaysV4V5(old4.sites, ns5.sites);
+    assert ns5.day == old4.day and ns5.last == old4.last and ns5.lastPath == old4.lastPath;
+    assert ns5.seen == old4.seen and ns5.bouncing == old4.bouncing;
+
+    let oldR4 : Migration.RollupV4 = { months = sitesV4(); upTo = 105 };
+    let nr5 = Migration.rollupsV5(oldR4);
+    assert sameDaysV4V5(oldR4.months, nr5.months);
+    assert nr5.upTo == oldR4.upTo;
   });
 });

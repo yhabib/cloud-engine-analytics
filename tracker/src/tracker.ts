@@ -17,10 +17,7 @@ type Win = {
 
 export type Script = { getAttribute(name: string): string | null } | null;
 
-export function start(
-  win: Win,
-  script: Script,
-): { track: (name: string, value?: string) => void } {
+export function start(win: Win, script: Script): { track: (name: string, value?: string) => void } {
   const config = readConfig(script);
   if (!config || isLocalhost(win.location.hostname) || navigator.webdriver === true) {
     return { track() {} };

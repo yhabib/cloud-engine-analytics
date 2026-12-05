@@ -11,13 +11,27 @@ test("liveText", () => {
 
 function fake() {
   const doc = {
-    createElement: () => ({ className: "", textContent: "", attrs: {},
-      setAttribute(k, v) { this.attrs[k] = v; } }),
+    createElement: () => ({
+      className: "",
+      textContent: "",
+      attrs: {},
+      setAttribute(k, v) {
+        this.attrs[k] = v;
+      },
+    }),
   };
   return {
-    ownerDocument: doc, hidden: true, title: "", children: [], listeners: {},
-    replaceChildren(...c) { this.children = c; },
-    addEventListener(t, f) { this.listeners[t] = f; },
+    ownerDocument: doc,
+    hidden: true,
+    title: "",
+    children: [],
+    listeners: {},
+    replaceChildren(...c) {
+      this.children = c;
+    },
+    addEventListener(t, f) {
+      this.listeners[t] = f;
+    },
   };
 }
 

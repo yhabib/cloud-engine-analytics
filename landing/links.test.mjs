@@ -46,13 +46,24 @@ function internalLinks(html) {
 }
 
 test("legacyLinkProblem flags the links it is for", () => {
-  for (const href of ["/dashboard/?site=landing", "/dashboard/", "/dashboard", "/dashboard.html", "/settings.html?canister=x"]) {
+  for (const href of [
+    "/dashboard/?site=landing",
+    "/dashboard/",
+    "/dashboard",
+    "/dashboard.html",
+    "/settings.html?canister=x",
+  ]) {
     assert.ok(legacyLinkProblem(href), `should flag ${href}`);
   }
 });
 
 test("legacyLinkProblem accepts other links", () => {
-  for (const href of ["/styles.css", "/index.html", "https://other.example/dashboard/", `https://${A}.icp.net/sites/landing`]) {
+  for (const href of [
+    "/styles.css",
+    "/index.html",
+    "https://other.example/dashboard/",
+    `https://${A}.icp.net/sites/landing`,
+  ]) {
     assert.equal(legacyLinkProblem(href), null, `should accept ${href}`);
   }
 });

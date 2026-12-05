@@ -31,9 +31,11 @@ test("table.css keeps the header divider and clears only the last body row", () 
   assert.ok(!selectors.some((selector) => selector.includes(".table tr:last-child")));
   const header = styles.table.find((rule) => rule.selectors.includes(".table th") && rule.decls["border-bottom"]);
   assert.ok(usedVars(header?.decls["border-bottom"] ?? "").has("--color-border"), "missing header divider");
-  const lastBodyCell = styles.table.find((rule) => rule.selectors.some(
-    (selector) => selector.replace(/\s*>\s*/g, " > ") === ".table > :last-child > tr:last-child > td",
-  ));
+  const lastBodyCell = styles.table.find((rule) =>
+    rule.selectors.some(
+      (selector) => selector.replace(/\s*>\s*/g, " > ") === ".table > :last-child > tr:last-child > td",
+    ),
+  );
   assert.equal(lastBodyCell?.decls["border-bottom"], "0", "last body row should have no divider");
   const hover = styles.table.find((rule) => rule.selectors.includes(".table tbody tr:hover"));
   const background = hover?.decls["background-color"] ?? hover?.decls.background ?? "";

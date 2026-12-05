@@ -1,6 +1,6 @@
-import { after, before, test } from 'node:test';
-import { IDL } from '@icp-sdk/core/candid';
-import assert from 'node:assert/strict';
+import { after, before, test } from "node:test";
+import { IDL } from "@icp-sdk/core/candid";
+import assert from "node:assert/strict";
 import {
   idlFactory,
   didMethods,
@@ -11,10 +11,12 @@ import {
   upgradeCanister,
   beacon,
   okOf,
-} from './setup.mjs';
+} from "./setup.mjs";
 
-test('idlFactory has the methods of analytics.did', () => {
-  const methods = idlFactory({ IDL })._fields.map(([name]) => name).sort();
+test("idlFactory has the methods of analytics.did", () => {
+  const methods = idlFactory({ IDL })
+    ._fields.map(([name]) => name)
+    .sort();
   assert.deepEqual(methods, didMethods());
 });
 
@@ -26,26 +28,25 @@ after(async () => {
   await pic?.tearDown();
 });
 
-test('install, add a site, count a page view, upgrade', async () => {
+test("install, add a site, count a page view, upgrade", async () => {
   const { controller, owner, anonymous } = identities();
   const wasm = await headWasm();
   const { actor, canisterId } = await installCanister(pic, wasm);
 
-  assert.equal(typeof (await actor.health()), 'string');
+  assert.equal(typeof (await actor.health()), "string");
   actor.setIdentity(anonymous);
   assert.deepEqual(await actor.list_public_sites(), []);
 
   actor.setIdentity(controller);
   okOf(await actor.add_owner(owner.getPrincipal()));
   actor.setIdentity(owner);
-  okOf(await actor.add_site('demo', ['https://demo.example']));
+  okOf(await actor.add_site("demo", ["https://demo.example"]));
   const status = await beacon(actor, {
-    site: 'demo',
-    origin: 'https://demo.example',
-    ip: '203.0.113.7',
-    userAgent:
-      'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36',
-    body: 'n=pageview&p=%2F',
+    site: "demo",
+    origin: "https://demo.example",
+    ip: "203.0.113.7",
+    userAgent: "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36",
+    body: "n=pageview&p=%2F",
   });
   assert.equal(status, 204);
 

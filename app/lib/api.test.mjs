@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { IDL } from "@icp-sdk/core/candid";
 import { createClient, idlFactory } from "./api.js";
-import { trapText } from "./fixtures/errors.mjs";
+import { trapText } from "../dashboard/fixtures/errors.mjs";
 
 const row = (key) => ({ key, views: 3n, sessions: 2n, visitors: 1n });
 const pageRow = (key) => ({ key, views: 5n, sessions: 3n, exits: 2n, bounces: 1n });

@@ -8,7 +8,15 @@ import { renderChart, renderPreview, renderSentence, renderDaySentence, barPerce
 import { readStyle, tokenNames, usedVars, hasRawColor } from "../css-helpers.mjs";
 import { build, trackerFile } from "../build.mjs";
 
-const stats = { from: 100, to: 129, total: { visitors: 1225 }, days: [{ day: 129, visitors: 8 }, { day: 100, visitors: 4 }] };
+const stats = {
+  from: 100,
+  to: 129,
+  total: { visitors: 1225 },
+  days: [
+    { day: 129, visitors: 8 },
+    { day: 100, visitors: 4 },
+  ],
+};
 
 test("sentence plural, singular and grouping", () => {
   assert.equal(String(renderSentence(1225)), "This page had <b>1,225 visitors</b> in the last 30 days.");
@@ -40,7 +48,11 @@ test("bars: 30, missing days 0, heights relative to the max", () => {
 test("markup attributes", () => {
   const html = String(renderPreview(stats));
   assert.ok(html.includes('aria-live="polite"'));
-  assert.ok(html.includes('tabindex="0" role="img" aria-label="Visitors of this page for each day. Use the arrow keys to read a day."'));
+  assert.ok(
+    html.includes(
+      'tabindex="0" role="img" aria-label="Visitors of this page for each day. Use the arrow keys to read a day."',
+    ),
+  );
 });
 
 test("outside values are escaped", () => {
@@ -49,7 +61,8 @@ test("outside values are escaped", () => {
 });
 
 test("render functions return an Html", () => {
-  for (const r of [renderSentence(1), renderDaySentence(1, 20790), renderChart([1, 2]), renderPreview(stats)]) assert.ok(isHtml(r));
+  for (const r of [renderSentence(1), renderDaySentence(1, 20790), renderChart([1, 2]), renderPreview(stats)])
+    assert.ok(isHtml(r));
 });
 
 test("preview.css uses only tokens and no raw colour", () => {

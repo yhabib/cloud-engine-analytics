@@ -4,7 +4,12 @@ export type Tracker = { track(name: string, value?: string): void };
 
 let instance: Tracker | undefined;
 
-export function init(options: { siteId: string; canisterUrl: string; hashRoutes?: boolean; pathPatterns?: string[] }): Tracker {
+export function init(options: {
+  siteId: string;
+  canisterUrl: string;
+  hashRoutes?: boolean;
+  pathPatterns?: string[];
+}): Tracker {
   if (typeof window === "undefined") return { track() {} };
   if (instance) return instance;
   const attrs: Record<string, string> = {

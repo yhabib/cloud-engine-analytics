@@ -1,6 +1,9 @@
+// @ts-check
 // The dashboard metrics: five, the bounce rate last.
 // Pure module: no DOM.
 // A count is {views, sessions, visitors, bounces}: Stats.total or a bucket.
+
+/** @typedef {import("./types.js").Count} Count */
 
 export const METRICS = [
   { id: "visitors", unit: "visitors", one: "visitor" },
@@ -12,6 +15,7 @@ export const METRICS = [
 
 export const DEFAULT_METRIC = "visitors";
 
+/** @param {string | undefined} id */
 const find = (id) => METRICS.find((m) => m.id === id) ?? METRICS[0];
 const numberFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 const percentFormat = new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 0 });
@@ -20,6 +24,11 @@ const ratioFormat = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 1,
 });
 
+/**
+ * @param {Partial<Count> | null | undefined} count
+ * @param {string} [id]
+ * @returns {number | null}
+ */
 export function metricValue(count, id) {
   const c = count ?? {};
   if (id === "bounce-rate") {
@@ -34,14 +43,26 @@ export function metricValue(count, id) {
   return Number(c.visitors) || 0;
 }
 
+/**
+ * @param {number | null | undefined} value
+ * @param {string} [id]
+ * @returns {string}
+ */
 export function formatMetric(value, id) {
   if (value === null) return "\u2013";
-  if (id === "bounce-rate") return percentFormat.format(value);
-  return id === "views-per-session" ? ratioFormat.format(value) : numberFormat.format(Math.round(value));
+  if (id === "bounce-rate") return percentFormat.format(/** @type {number} */ (value));
+  return id === "views-per-session"
+    ? ratioFormat.format(/** @type {number} */ (value))
+    : numberFormat.format(Math.round(/** @type {number} */ (value)));
 }
 
+/**
+ * @param {number | null | undefined} value
+ * @param {string} [id]
+ * @returns {string}
+ */
 export function unitOf(value, id) {
   if (id === "bounce-rate") return "bounce rate";
   const m = find(id);
-  return id !== "views-per-session" && Math.round(value) === 1 ? m.one : m.unit;
+  return id !== "views-per-session" && Math.round(/** @type {number} */ (value)) === 1 ? m.one : m.unit;
 }
