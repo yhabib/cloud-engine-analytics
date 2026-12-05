@@ -324,11 +324,11 @@ test("a signed-in owner on a missing site sees the no-site notice and no data ca
   assert.doesNotMatch(href, /site=/);
   assert.equal(busy, false);
   assert.deepEqual(t.calls.filter((x) => DATA_CALLS.includes(x[0])), []);
-  assert.equal(t.timers.filter((x) => x.on).length, 0);
-  const calls = t.calls.length;
+  assert.deepEqual(t.timers, []);
+  const callsBeforeRetry = t.calls.length;
   await t.c.retry();
-  assert.deepEqual(t.calls.filter((x) => DATA_CALLS.includes(x[0])), []);
-  assert.ok(t.calls.length >= calls);
+  assert.deepEqual(names(t.calls.slice(callsBeforeRetry)), ["createClient", "listSites"]);
+  assert.deepEqual(t.timers, []);
 });
 
 test("the no-site notice link has no canister parameter when the address has none", async () => {
