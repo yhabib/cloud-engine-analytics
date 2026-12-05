@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { formatCycles, formatBytes, renderCanisterStatus } from "./canister-status.js";
+import { formatCycles, formatBytes, renderCanisterStatus as renderCanisterStatusHtml } from "./canister-status.js";
+const renderCanisterStatus = (...args) => String(renderCanisterStatusHtml(...args));
 
 test("formatCycles", () => {
   assert.equal(formatCycles(1234567890123), "1.23 T cycles");
