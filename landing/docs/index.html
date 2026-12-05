@@ -87,7 +87,7 @@ icp deploy -e ic</code></pre><button type="button" class="button copy__button" d
 <pre class="snippet"><code>cea.track("wallet_connect", "plug");</code></pre>
 <p>Call this after an awaited canister call returns without error, with the method name as the value:</p>
 <pre class="snippet"><code>cea.track("canister_call_ok", "transfer");</code></pre>
-<p>The package takes the same patterns as a list: <code>init({ siteId, canisterUrl, pathPatterns: ["/proposal/:id"] })</code>.</p>
+<p>The package takes the same patterns as a list, in the <code>pathPatterns: ["/proposal/:id"]</code> option of <code>init</code>.</p>
 <p>The same works with <code>track</code> from the package. To turn off hash route page views in the package, call <code>init</code> with <code>hashRoutes: false</code>.</p>
 <p>The optional second argument is one value. It is stored as <code>name:value</code> (for example <code>wallet_connect:plug</code>) and counted like any custom event. Each part is cut to 64 characters. The limit of 1000 distinct event keys per day is the same, so values must come from a small fixed set, such as a wallet kind (<code>ii</code>, <code>plug</code>, <code>oisy</code>) or a method name.</p>
 <p><strong>Never send a principal, account ID, wallet address or any other user identifier as the name or the value.</strong></p>
