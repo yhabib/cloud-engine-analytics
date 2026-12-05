@@ -55,11 +55,12 @@ test("uses the dashboard shell in source: body.dash, app-header inside .dash-sky
   for (const c of ["dash-wrap", "dash-main", "settings-main"]) assert.ok(mainClasses.has(c), c);
 });
 
-test("has the two hidden sections in order", () => {
+test("has the three hidden sections in order", () => {
   const sections = tags.filter((t) => t.name === "section");
+  assert.equal(sections.length, 3);
   assert.deepEqual(
     sections.map((t) => t.attrs.id),
-    ["sites-section", "owners-section"],
+    ["sites-section", "viewers-section", "owners-section"],
   );
   for (const s of sections) assert.ok(s.attrs.hidden);
 });
