@@ -35,6 +35,11 @@ import { html, raw, replaceHtml, setHtml } from "../ui/html.js";
 import { init as initTabs } from "../ui/tabs.js";
 import { carryCanister } from "../ui/shell.js";
 
+/** @typedef {import("./controller.js").State} State */
+/** @typedef {import("./range.js").Bucket} Bucket */
+/** @typedef {import("./picker.js").MenuItem} MenuItem */
+/** @typedef {import("./types.js").Stats} Stats */
+
 /** @param {string} id */
 const $ = (id) => /** @type {HTMLElement} */ (document.getElementById(id)); // the elements come from index.html
 const say = $("say");
@@ -51,8 +56,10 @@ const authButton = /** @type {HTMLButtonElement} */ ($("auth-button"));
 const message = $("message");
 const statusLine = $("report-status");
 let signedIn = false;
+/** @type {State | null} */
 let current = null; // the last drawn state
 let stale = false;
+/** @type {Bucket[]} */
 let series = [];
 let sortId = DEFAULT_SORT; // the sort chosen on the sites page
 
@@ -69,21 +76,27 @@ const CHEVRON = raw(
 );
 
 // The sentence while there is no report: only the site, so it can still be changed.
+/** @param {string | null} site */
 function siteOnlyHtml(site) {
   if (!site) return html`Dashboard`;
   return html`<button type="button" class="say-tok" data-pick="site" aria-haspopup="menu" aria-expanded="false">${site}${CHEVRON}</button>`;
 }
 
 // The series kind of a state: custom ranges depend on their days.
+/** @param {State} state */
 function kindOf(state) {
-  return seriesKind(state.range, { from: state.from, to: state.to, today: todayDay() });
+  return seriesKind(state.range, { from: /** @type {number} */ (state.from), to: /** @type {number} */ (state.to), today: todayDay() });
 }
 
+/**
+ * @param {State} state
+ * @param {string | null} kind
+ */
 function totalHtml(state, kind) {
   return sayHtml({
     site: state.site,
     metric: state.metric,
-    value: metricValue(state.stats.total, state.metric),
+    value: metricValue(/** @type {Stats} */ (state.stats).total, state.metric),
     rangeId: state.range,
     bucket: null,
     kind,
@@ -94,13 +107,22 @@ function totalHtml(state, kind) {
 }
 
 // Realtime draws page views per minute, whatever metric is chosen.
+/**
+ * @param {State} state
+ * @param {string | null} kind
+ */
 function chartMetric(state, kind) {
   return kind === "minute" ? "views" : state.metric;
 }
 
+/**
+ * @param {State} state
+ * @param {string | null} kind
+ * @returns {Bucket[]}
+ */
 function seriesOf(state, kind) {
-  const { stats } = state;
-  if (kind === "hour") return hourBuckets(state.hours ?? [], state.from, Date.now());
+  const stats = /** @type {Stats} */ (state.stats); // only the day branch reads it, and it has stats
+  if (kind === "hour") return hourBuckets(state.hours ?? [], /** @type {number} */ (state.from), Date.now());
   if (kind === "minute") return minuteBuckets(state.realtime?.minutes ?? []);
   return buckets(stats.days, state.range, stats.from, stats.to);
 }
@@ -109,6 +131,11 @@ const spikeEl = $("spike");
 let spikes = new Map(); // day -> { value, median } of the last drawn chart
 
 // The flags for the chart: only on day ranges, with a baseline and a spike metric.
+/**
+ * @param {State} state
+ * @param {string | null} kind
+ * @param {string} metric
+ */
 function spikeFlags(state, kind, metric) {
   spikes = new Map();
   if (kind !== "day" || !Array.isArray(state.baseline) || !SPIKE_METRICS.includes(metric)) return undefined;
@@ -116,14 +143,24 @@ function spikeFlags(state, kind, metric) {
   return spikes.size ? series.map((b) => spikes.has(b.start)) : undefined;
 }
 
+/**
+ * @param {State} state
+ * @param {string | null} kind
+ * @returns {import("./plot.js").ChartOptions}
+ */
 function chartOptions(state, kind) {
   const metric = chartMetric(state, kind);
   const flags = spikeFlags(state, kind, metric);
-  const options = { metric, rangeId: state.range, kind, zone: state.zone };
+  /** @type {import("./plot.js").ChartOptions} */
+  const options = { metric, rangeId: state.range, kind: /** @type {string} */ (kind), zone: state.zone };
   if (flags) options.spikes = flags;
   return options;
 }
 
+/**
+ * @param {number | null} i
+ * @param {string} metric
+ */
 function showSpike(i, metric) {
   const bucket = i == null ? null : series[i];
   const info = bucket && !bucket.future ? spikes.get(bucket.start) : undefined;
@@ -131,7 +168,8 @@ function showSpike(i, metric) {
     setHtml(spikeEl, html``);
     return;
   }
-  const day = bucket.start;
+  const day = /** @type {number} */ (/** @type {Bucket} */ (bucket).start); // info is set, so bucket is a day bar
+  /** @param {{ source: string | null, page: string | null } | null | undefined} top */
   const note = (top) => spikeNoteHtml({ day, value: info.value, median: info.median, metric, top });
   setHtml(spikeEl, note(undefined));
   const site = current.site;
@@ -141,7 +179,9 @@ function showSpike(i, metric) {
   });
 }
 
+/** @type {number | null} */
 let scrubAt = null; // the bar under the pointer or keyboard, or null
+/** @param {number | null} i */
 function onScrub(i) {
   if (stale) return;
   scrubAt = i;
@@ -152,7 +192,7 @@ function onScrub(i) {
   const kind = kindOf(current);
   const metric = chartMetric(current, kind);
   // A minute bar leaves the metric row on the totals.
-  row.scrub(shown && bucket.minute == null ? i : null);
+  row.scrub(shown && shown.minute == null ? i : null);
   showSpike(shown ? i : null, metric);
   const sentence = shown
     ? sayHtml({
@@ -178,11 +218,18 @@ if ($("nav-toggle") && $("dash-nav")) mountNav($("nav-toggle"), $("dash-nav"));
 
 const live = mountLive($("live"), { onOpen: () => controller.selectRange("realtime") });
 // "sites" is left out: the controller hands out a new array on every render.
+/** @type {(keyof State)[]} */
 const STABLE = ["site", "range", "metric", "stats", "previous", "html", "signedIn", "busy", "message", "zone", "from", "to"];
+/**
+ * @param {string[] | undefined} a
+ * @param {string[] | undefined} b
+ */
 const sameSites = (a, b) =>
   a === b || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((s, i) => s === b[i] || JSON.stringify(s) === JSON.stringify(b[i])));
 
+/** @param {State} state */
 function updateStatus(state) {
+  /** @type {{ kind: string, site?: string | null, rangeId?: string, count?: number, query?: string }} */
   let info = { kind: "other" };
   if (state.stats) info = { kind: "report", site: state.site, rangeId: state.range };
   else if (report.querySelector('[aria-busy="true"]') && !report.querySelector("[data-site-card]")) info = { kind: "loading" };
@@ -197,6 +244,7 @@ function updateStatus(state) {
   if (statusLine.textContent !== text) statusLine.textContent = text;
 }
 
+/** @param {State} state */
 function render(state) {
   document.title = pageTitle({ site: state.site, rangeId: state.range });
   stale = isStale(current, state);
@@ -289,8 +337,12 @@ const controller = createController({
   location: { protocol: window.location.protocol, host: window.location.host },
 });
 
+/**
+ * @param {string} kind
+ * @returns {{ items: MenuItem[], pick: (v: string) => void }}
+ */
 function menuItems(kind) {
-  const state = current;
+  const state = /** @type {State} */ (current); // open() checks current first
   if (kind === "site") {
     return {
       items: state.sites.map((s) => ({ value: s, label: s, checked: s === state.site })),
@@ -302,7 +354,7 @@ function menuItems(kind) {
       items: METRICS.map((m) => ({
         value: m.id,
         label: m.unit[0].toUpperCase() + m.unit.slice(1),
-        note: formatMetric(metricValue(state.stats.total, m.id), m.id),
+        note: formatMetric(metricValue(/** @type {Stats} */ (state.stats).total, m.id), m.id),
         checked: m.id === state.metric,
       })),
       pick: (v) => controller.selectMetric(v),
@@ -313,7 +365,8 @@ function menuItems(kind) {
       value: r.id,
       label: r.label,
       key: r.key,
-      group: r.group,
+      // MenuItem types group as string, but the ranges number their groups and the picker only compares them
+      group: /** @type {string} */ (/** @type {unknown} */ (r.group)),
       checked: r.id === state.range,
     })),
     pick: (v) => {
@@ -339,11 +392,16 @@ function openCustom() {
       min: isoOfDay(today - (MAX_CUSTOM_DAYS - 1)),
       max: isoOfDay(today),
     },
+    /**
+     * @param {string} from
+     * @param {string} to
+     */
     (from, to) => controller.selectCustomRange(dayOfIso(from), dayOfIso(to)),
   );
   return true;
 }
 
+/** @param {string} kind */
 function open(kind) {
   const button = say.querySelector(`[data-pick="${kind}"]`);
   if (!button || !current) return false;
@@ -355,7 +413,7 @@ function open(kind) {
 
 say.addEventListener("click", (e) => {
   const b = /** @type {HTMLElement | null} */ (/** @type {Element} */ (e.target).closest("[data-pick]"));
-  if (b) open(b.dataset.pick);
+  if (b) open(/** @type {string} */ (b.dataset.pick));
 });
 
 document.addEventListener("keydown", (e) => {
