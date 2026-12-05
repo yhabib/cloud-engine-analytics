@@ -10,12 +10,12 @@ import {
 
 const stylesDir = join(dirname(fileURLToPath(import.meta.url)), "styles");
 
-export function readStyle(name) {
+export function readStyle(name: string): string {
   const own = join(stylesDir, `${name}.css`);
   return existsSync(own) ? readFileSync(own, "utf8") : readSharedStyle(name);
 }
 
-export function tokenNames() {
+export function tokenNames(): Set<string> {
   return new Set(readStyle("tokens").match(/--[\w-]+(?=\s*:)/g) ?? []);
 }
 

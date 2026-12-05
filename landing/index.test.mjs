@@ -6,9 +6,9 @@ import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { stylesDir, uiDir } from "@cloud-engine-analytics/shared/paths.mjs";
-import { build, trackerFile, formatKb } from "./build.mjs";
+import { build, trackerFile, formatKb } from "./build.ts";
 import { GITHUB_URL } from "@cloud-engine-analytics/shared/shell.mjs";
-import { readStyle, tokenNames, usedVars, hasRawColor, cssRules } from "./css-helpers.mjs";
+import { readStyle, tokenNames, usedVars, hasRawColor, cssRules } from "./css-helpers.ts";
 import { startTags, visibleText } from "../app/html-helpers.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));

@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { build } from "./build.mjs";
+import { build } from "./build.ts";
 import { GITHUB_URL } from "@cloud-engine-analytics/shared/shell.mjs";
 import { startTags, visibleText } from "../app/html-helpers.mjs";
 

@@ -3,9 +3,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node build.mjs",
+    "build": "node build.ts",
     "test": "node --test",
     "coverage": "node --test --experimental-test-coverage",
+    "typecheck": "tsc -p tsconfig.json",
     "check": "npm test && npm run build"
   },
   "engines": {
@@ -15,6 +16,8 @@
     "@cloud-engine-analytics/shared": "*"
   },
   "devDependencies": {
-    "esbuild": "0.28.2"
+    "@types/node": "24.19.4",
+    "esbuild": "0.28.2",
+    "typescript": "7.0.2"
   }
 }

@@ -7,7 +7,7 @@ import { gzipSync } from "node:zlib";
 import { startTags } from "../app/html-helpers.mjs";
 import { uiDir } from "@cloud-engine-analytics/shared/paths.mjs";
 import { GITHUB_URL } from "@cloud-engine-analytics/shared/shell.mjs";
-import { build, formatKb, renderHtml, trackerFile, trackerKb } from "./build.mjs";
+import { build, formatKb, renderHtml, trackerFile, trackerKb } from "./build.ts";
 
 const A = "aaaaa-bbbbb-ccccc-ddddd-cai";
 const L = "rrkah-fqaaa-aaaaa-aaaaq-cai";
@@ -189,5 +189,49 @@ test("dist/ui holds one .js per source in shared/ui and no .ts", async () => {
     assert.deepEqual(readdirSync(join(dir, "ui")).sort(), expected);
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+function markerPlugin(pattern, marker, counter) {
+  return {
+    name: "marker",
+    setup(b) {
+      counter.calls++;
+      b.onLoad({ filter: pattern }, () => ({ contents: `console.log("${marker}")`, loader: "js" }));
+    },
+  };
+}
+
+function snapshot(dir) {
+  const out = new Map();
+  for (const f of ["redirect.js", "preview.js"].map((n) => join(dir, n)))
+    out.set(f.slice(dir.length), readFileSync(f, "utf8"));
+  for (const f of readdirSync(join(dir, "ui")).sort()) out.set(`/ui/${f}`, readFileSync(join(dir, "ui", f), "utf8"));
+  return out;
+}
+
+test("build passes plugins to every bundle", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "landing-build-"));
+  try {
+    const counter = { calls: 0 };
+    const plugin = markerPlugin(/redirect\.ts$/, "plugin-marker-landing", counter);
+    await build(dir, {}, { plugins: [plugin] });
+    assert.ok(readFileSync(join(dir, "redirect.js"), "utf8").includes("plugin-marker-landing"));
+    assert.equal(counter.calls, 3);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("empty plugins give the same output as no third argument", async () => {
+  const a = mkdtempSync(join(tmpdir(), "landing-build-"));
+  const b = mkdtempSync(join(tmpdir(), "landing-build-"));
+  try {
+    await build(a, {});
+    await build(b, {}, { plugins: [] });
+    assert.deepEqual(snapshot(b), snapshot(a));
+  } finally {
+    rmSync(a, { recursive: true, force: true });
+    rmSync(b, { recursive: true, force: true });
   }
 });
