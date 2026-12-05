@@ -195,3 +195,27 @@ sb := rec(sb, "a", 14, "/p");
 sb := withBounces(sb, "a", 14, 3);
 let rb2 = closeN(rb, sb, 15, 10);
 assert rollOf(rb2, "a", 0).total.bounces == 10;
+
+// pages: summed over two days by close, and a key missing from the merged path map goes to "(other)"
+func pcnt(e : Nat, b : Nat) : Types.PageCount = { exits = e; bounces = b };
+func withPages(s : Store.State, site : Text, d : Nat, xs : [(Text, Types.PageCount)]) : Store.State {
+  let ?ds = PureMap.get(s.sites, Text.compare, site) else { assert false; loop {} };
+  let ?day = PureMap.get(ds, Nat.compare, d) else { assert false; loop {} };
+  let pages = PureMap.fromIter<Text, Types.PageCount>(xs.vals(), Text.compare);
+  { s with sites = PureMap.add(s.sites, Text.compare, site, PureMap.add(ds, Nat.compare, d, { day with pages })) };
+};
+var pg = rec(rec(rec(rec(Store.empty(), "a", 40, "/a"), "a", 40, "/b"), "a", 41, "/a"), "a", 41, "/b");
+pg := withPages(pg, "a", 40, [("/a", pcnt(2, 1)), ("/b", pcnt(1, 0))]);
+pg := withPages(pg, "a", 41, [("/a", pcnt(3, 2)), ("/b", pcnt(4, 1))]);
+let pgr = closeN(Rollup.empty(), pg, 50, 20);
+let pgm = rollOf(pgr, "a", Rollup.monthOf(40));
+assert PureMap.get(pgm.pages, Text.compare, "/a") == ?pcnt(5, 3);
+assert PureMap.get(pgm.pages, Text.compare, "/b") == ?pcnt(5, 1);
+assert PureMap.size(pgm.pages) == 2;
+// a key of pages not in the path map of the day (e.g. never stored there) is counted under "(other)"
+var og = rec(Store.empty(), "a", 40, "/a");
+og := withPages(og, "a", 40, [("/a", pcnt(1, 1)), ("/gone", pcnt(2, 1)), ("/gone2", pcnt(1, 0))]);
+let ogm = rollOf(closeN(Rollup.empty(), og, 50, 20), "a", Rollup.monthOf(40));
+assert PureMap.get(ogm.pages, Text.compare, "/a") == ?pcnt(1, 1);
+assert PureMap.get(ogm.pages, Text.compare, "/gone") == null;
+assert PureMap.get(ogm.pages, Text.compare, "(other)") == ?pcnt(3, 1);

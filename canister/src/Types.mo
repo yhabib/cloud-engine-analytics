@@ -5,6 +5,8 @@ module {
   public type Count = { views : Nat; sessions : Nat; visitors : Nat; bounces : Nat };
   // The value of a dimension map of a day (no bounces).
   public type KeyCount = { views : Nat; sessions : Nat; visitors : Nat };
+  // Exits and bounces of one path on one day (the path key is a stored key of `Day.path`).
+  public type PageCount = { exits : Nat; bounces : Nat };
   // The aggregates of one site for one UTC day. Every map is keyed by Text and ordered with Text.compare.
   public type Day = {
     total : Count;
@@ -17,6 +19,7 @@ module {
     language : PureMap.Map<Text, KeyCount>;
     timeZone : PureMap.Map<Text, KeyCount>;
     events : PureMap.Map<Text, KeyCount>; // custom event name -> views and visitors (sessions is 0)
+    pages : PureMap.Map<Text, PageCount>; // path key -> exits and bounces
   };
   // What the beacon body gives (parsed and cleaned; each value is the final key).
   public type Payload = { name : Text; path : Text; referrer : Text; utmSource : Text; language : Text; timeZone : Text };

@@ -52,6 +52,7 @@ persistent actor {
         total = dayTotal();
         path = c; referrer = c; utmSource = c; device = c; browser = c; os = c; language = c; timeZone = c;
         events = eventMap(v);
+        pages = PureMap.empty<Text, Types.PageCount>();
       };
     });
     var days = PureMap.empty<Nat, Types.Day>();

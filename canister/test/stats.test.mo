@@ -28,6 +28,7 @@ func day(total : Types.Count, path : CM, events : [(Text, Types.KeyCount)]) : Ty
   language = none;
   timeZone = none;
   events = cm(events);
+  pages = PureMap.empty<Text, Types.PageCount>();
 };
 
 // empty input

@@ -1,4 +1,5 @@
 import Blob "mo:core/Blob";
+import Text "mo:core/Text";
 import PureMap "mo:core/pure/Map";
 import PureSet "mo:core/pure/Set";
 import DailyReset "../src/DailyReset";
@@ -101,3 +102,8 @@ assert DailyReset.nsUntilNextDay(100 * dayNs) == 86_400_000_000_000;
 assert DailyReset.nsUntilNextDay(100 * dayNs + 1) == 86_400_000_000_000 - 1;
 assert DailyReset.nsUntilNextDay(101 * dayNs - 1) == 1;
 assert DailyReset.nsUntilNextDay(-5) == 86_400_000_000_000;
+
+// lastPath: kept on the same day, gone on the next day
+let withPath : DailyReset.State = { st with days = { st.days with lastPath = PureMap.add(PureMap.empty<Text, Text>(), Text.compare, "a\nv1", "/") } };
+assert PureMap.size(DailyReset.run(withPath, late).days.lastPath) == 1;
+assert PureMap.size(DailyReset.run(withPath, 101 * dayNs).days.lastPath) == 0;

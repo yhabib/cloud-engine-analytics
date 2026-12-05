@@ -29,6 +29,8 @@ module {
     day : Nat;
     /// "site\nvisitor" -> time of the last page view
     last : PureMap.Map<Text, Int>;
+    /// "site\nvisitor" (keys of `last`) -> stored path key of the visitor's last page view today
+    lastPath : PureMap.Map<Text, Text>;
     /// "site\nvisitor\ndimension\nkey" seen today
     seen : PureSet.Set<Text>;
     /// "site\nvisitor" (keys of `last`) whose current session has had exactly one page view
@@ -39,6 +41,7 @@ module {
     sites = PureMap.empty<Text, Days>();
     day = 0;
     last = PureMap.empty<Text, Int>();
+    lastPath = PureMap.empty<Text, Text>();
     seen = PureSet.empty<Text>();
     bouncing = PureSet.empty<Text>();
   };
@@ -57,6 +60,7 @@ module {
     language = PureMap.empty<Text, Types.KeyCount>();
     timeZone = PureMap.empty<Text, Types.KeyCount>();
     events = PureMap.empty<Text, Types.KeyCount>();
+    pages = PureMap.empty<Text, Types.PageCount>();
   };
 
   /// The oldest kept day for `today` (0 if that would be negative).
@@ -93,6 +97,7 @@ module {
       s with
       sites = PureMap.remove(s.sites, Text.compare, site);
       last = PureMap.filter<Text, Int>(s.last, Text.compare, func(k, _) = not Text.startsWith(k, #text prefix));
+      lastPath = PureMap.filter<Text, Text>(s.lastPath, Text.compare, func(k, _) = not Text.startsWith(k, #text prefix));
       seen = PureSet.filter<Text>(s.seen, Text.compare, func(k) = not Text.startsWith(k, #text prefix));
       bouncing = PureSet.filter<Text>(s.bouncing, Text.compare, func(k) = not Text.startsWith(k, #text prefix));
     };
@@ -137,10 +142,10 @@ module {
   };
 
   /// The day-change step: if `today > s.day`, moves to `today`, clears the visitor state
-  /// (`last`, `seen`, `bouncing`) and prunes old days; otherwise returns `s` unchanged.
+  /// (`last`, `lastPath`, `seen`, `bouncing`) and prunes old days; otherwise returns `s` unchanged.
   public func resetDay(s : State, today : Nat) : State {
     if (today > s.day) {
-      prune({ s with day = today; last = PureMap.empty<Text, Int>(); seen = PureSet.empty<Text>(); bouncing = PureSet.empty<Text>() }, today);
+      prune({ s with day = today; last = PureMap.empty<Text, Int>(); lastPath = PureMap.empty<Text, Text>(); seen = PureSet.empty<Text>(); bouncing = PureSet.empty<Text>() }, today);
     } else s;
   };
 
