@@ -34,6 +34,13 @@ describe("init", () => {
     expect(sent[0][1].get("p")).toBe("/a");
   });
 
+  it("groups paths with pathPatterns", async () => {
+    const { sent, win } = setup();
+    win.location.pathname = "/proposal/7";
+    (await load())({ ...opts, pathPatterns: ["/proposal/:id", "/u/:p"] });
+    expect(sent[0][1].get("p")).toBe("/proposal/:id");
+  });
+
   it("returns the same track on a second call and starts nothing", async () => {
     const { sent, win } = setup();
     const init = await load();
