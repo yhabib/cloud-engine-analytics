@@ -1,0 +1,149 @@
+/* Docs page: the content inside <main class="docs">, in the look of the landing page. */
+.land .docs {
+  padding-bottom: 32px;
+}
+
+.land .docs .land-h1 {
+  max-width: none;
+  padding: 56px 0 24px;
+  font-size: 52px;
+}
+
+.land .docs-layout {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 64px;
+  align-items: start;
+}
+
+.land .docs-toc {
+  position: sticky;
+  top: 24px;
+}
+
+.land .docs-toc ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--dash-ink);
+}
+
+.land .docs-toc li {
+  border-bottom: 1px solid var(--dash-rule);
+}
+
+.land .docs-toc a {
+  display: block;
+  padding: 9px 0 8px;
+  font-size: 15px;
+  color: var(--dash-ink-2);
+  transition: color 150ms var(--ease-out);
+}
+
+.land .docs-toc a:hover {
+  color: var(--dash-ink);
+}
+
+.land .docs-body section {
+  padding: 40px 0 48px;
+  border-top: 1px solid var(--dash-rule);
+  scroll-margin-top: 24px;
+}
+
+.land .docs-body section:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.land .docs-body .land-h2 {
+  margin-bottom: 20px;
+  font-size: 36px;
+  scroll-margin-top: 24px;
+}
+
+.land .docs-body h3 {
+  margin: 32px 0 4px;
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+}
+
+.land .docs-body p,
+.land .docs-body li {
+  max-width: 70ch;
+  font-size: 16px;
+  color: var(--dash-ink-2);
+}
+
+.land .docs-body p {
+  margin: 14px 0 0;
+}
+
+.land .docs-body p a {
+  font-weight: 500;
+  color: var(--dash-ink);
+  text-decoration: underline;
+  text-decoration-color: var(--dash-rule);
+  text-underline-offset: 5px;
+  transition: text-decoration-color 150ms var(--ease-out);
+}
+
+.land .docs-body p a:hover {
+  text-decoration-color: var(--dash-ink);
+}
+
+.land .docs-body strong {
+  font-weight: 600;
+  color: var(--dash-ink);
+}
+
+.land .docs-body :not(pre) > code {
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--dash-chip);
+  color: var(--dash-ink);
+  font: 0.88em var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.land .docs-body ul {
+  list-style: none;
+  max-width: 70ch;
+  margin: 16px 0 0;
+  padding: 0;
+  border-top: 1px solid var(--dash-ink);
+}
+
+.land .docs-body li {
+  padding: 10px 0 9px;
+  border-bottom: 1px solid var(--dash-rule);
+}
+
+.land .docs-body .land-code {
+  max-width: 70ch;
+  margin: 16px 0 0;
+}
+
+@media (max-width: 900px) {
+  .land .docs .land-h1 {
+    padding-top: 32px;
+    font-size: 40px;
+  }
+
+  .land .docs-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 40px;
+  }
+
+  .land .docs-toc {
+    position: static;
+  }
+
+  .land .docs-body section {
+    padding: 32px 0 40px;
+  }
+
+  .land .docs-body .land-h2 {
+    font-size: 28px;
+  }
+}
