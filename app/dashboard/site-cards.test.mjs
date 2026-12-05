@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { cssRules, hasRawColor } from "../css-helpers.mjs";
 import { parseRoute } from "./routes.js";
 import { addSiteHref, renderSitesHeader as renderSitesHeaderHtml, renderSiteGrid as renderSiteGridHtml, renderSitesLoading as renderSitesLoadingHtml } from "./site-cards.js";
 const renderSitesHeader = (...args) => String(renderSitesHeaderHtml(...args));
@@ -108,13 +109,15 @@ test("loading placeholders", () => {
 
 test("sites.css breakpoints and no raw colours; tokens declared in both blocks", () => {
   const css = read("../styles/sites.css");
-  assert.match(css, /@media \(max-width: 899px\)\s*{\s*\.site-grid\s*{[^}]*repeat\(2,/);
-  assert.match(css, /@media \(max-width: 599px\)\s*{\s*\.site-grid\s*{[^}]*repeat\(1,/);
-  assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b|rgba?\(/i);
-  const tokens = read("../styles/tokens.css");
-  const dark = tokens.indexOf(':root[data-theme="dark"]');
-  for (const part of [tokens.slice(0, dark), tokens.slice(dark)])
-    for (const n of ["--dash-up", "--dash-down"]) assert.ok(part.includes(`${n}:`), n);
+  const grid = (media) => cssRules(css).find((r) => r.media === media && r.selectors.includes(".site-grid"));
+  assert.match(grid("(max-width: 899px)")?.decls["grid-template-columns"], /^repeat\(2,/);
+  assert.match(grid("(max-width: 599px)")?.decls["grid-template-columns"], /^repeat\(1,/);
+  assert.equal(hasRawColor(css), false);
+  const rules = cssRules(read("../styles/tokens.css"));
+  const light = rules.filter((r) => r.selectors.includes(":root"));
+  const dark = rules.filter((r) => r.selectors.includes(':root[data-theme="dark"]'));
+  for (const group of [light, dark])
+    for (const n of ["--dash-up", "--dash-down"]) assert.ok(group.some((r) => n in r.decls), n);
 });
 
 test("a null change renders as new, not a percentage", () => {
