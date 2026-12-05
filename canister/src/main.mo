@@ -299,8 +299,7 @@ persistent actor Analytics {
     publicSites := Sites.setPublic(publicSites, id, isPublic);
   };
 
-  public shared query ({ caller }) func stats(_site : Text, _from : Nat, _to : Nat) : async Types.Stats {
-    let (site, from, to) = (_site, _from, _to);
+  public shared query ({ caller }) func stats(site : Text, from : Nat, to : Nat) : async Types.Stats {
     if (not Sites.canRead(sites, publicSites, site, Owners.isOwner(owners, caller) or Viewers.isViewer(siteViewers, site, caller))) Runtime.trap(Errors.notAuthorized);
     if (from > to) Runtime.trap(Errors.invalidRange);
     let oldest = Store.oldestDay(Visitor.dayOf(Time.now()));
@@ -339,8 +338,7 @@ persistent actor Analytics {
     };
   };
 
-  public shared ({ caller }) func delete_site_data(_site : Text) : async () {
-    let site = _site;
+  public shared ({ caller }) func delete_site_data(site : Text) : async () {
     requireOwner(caller);
     deleteData(site);
   };

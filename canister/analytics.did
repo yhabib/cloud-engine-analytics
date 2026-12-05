@@ -133,7 +133,7 @@ service : {
   add_owner: (p: principal) -> ();
   add_site: (id: text, origins: vec text) -> ();
   add_viewer: (site: text, p: principal) -> ();
-  delete_site_data: (_site: text) -> ();
+  delete_site_data: (site: text) -> ();
   get_owners: () -> (vec principal) query;
   health: () -> (text) query;
   hourly: (site: text, fromHour: nat, toHour: nat) -> (vec HourRow) query;
@@ -152,5 +152,5 @@ service : {
   set_owners: (list: vec principal) -> ();
   set_path_patterns: (site: text, patterns: vec text) -> ();
   set_site_public: (id: text, isPublic: bool) -> ();
-  stats: (_site: text, _from: nat, _to: nat) -> (Stats) query;
+  stats: (site: text, from: nat, to: nat) -> (Stats) query;
 }
