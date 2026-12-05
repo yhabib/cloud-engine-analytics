@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createClient } from "./api.js";
+import { createClient } from "../lib/api.js";
 import { errorMessage } from "./controller.js";
 import { errorExamples, trapText } from "./fixtures/errors.mjs";
 

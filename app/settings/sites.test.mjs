@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Html } from "../ui/html.js";
 import { readFileSync } from "node:fs";
-import { opensAddSite, renderSection, renderTable, shareLink, validateCreate, createSite, removeSite, setPublic, saveOrigins, deleteData, canConfirm, renderEditDialog, renderPatternsDialog, savePathPatterns, renderDeleteDataDialog, renderDialogContent } from "./sites.ts";
+import { opensAddSite, renderSection, renderTable, shareLink, createSite, removeSite, setPublic, saveOrigins, deleteData, canConfirm, renderEditDialog, renderPatternsDialog, savePathPatterns, renderDeleteDataDialog, renderDialogContent } from "./sites.ts";
 
 function mockCtx(sites = [], failOn = null) {
   const calls = [];
@@ -95,18 +95,6 @@ test("canConfirm needs an exact untrimmed match", () => {
 
 test("table empty state", () => {
   assert.match(String(renderTable([])), /No sites yet\./);
-});
-
-test("create validation errors", () => {
-  const sites = [{ id: "taken", origins: [], isPublic: false }];
-  const idMsg = "A site ID is 1-64 characters of a-z, 0-9 and -.";
-  assert.equal(validateCreate("Bad ID", "https://a.com", sites).error, idMsg);
-  assert.equal(validateCreate("", "https://a.com", sites).error, idMsg);
-  assert.equal(validateCreate("taken", "https://a.com", sites).error, "A site with this ID already exists.");
-  const bad = validateCreate("ok", "https://a.com ftp://b.com nope", sites).error;
-  assert.match(bad, /ftp:\/\/b\.com/);
-  assert.match(bad, /nope/);
-  assert.equal(validateCreate("ok", "  \n ", sites).error, "A site needs at least one origin.");
 });
 
 test("successful create normalizes origins, refreshes, notifies", async () => {

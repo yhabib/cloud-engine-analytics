@@ -11,7 +11,7 @@ import { renderGround } from "./ground.js";
 import { renderNotice, renderNotOwner, renderCreateSite, renderWaiting, hasData, RETENTION_DAYS, POLL_MS } from "./onboarding.js";
 import { topOfDay } from "./spikes.js";
 import { html } from "../ui/html.js";
-import { validateCreate } from "../settings/sites.ts";
+import { validateCreate } from "../lib/validate.ts";
 
 export const LIVE_MS = 30000;
 export const REALTIME_MS = 30000;
