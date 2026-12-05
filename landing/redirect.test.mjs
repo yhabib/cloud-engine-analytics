@@ -4,8 +4,8 @@ import { mkdtempSync, readFileSync, rmSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sharedDir } from "@cloud-engine-analytics/shared/paths.mjs";
-import { legacyTarget } from "./redirect.js";
-import { build } from "./build.mjs";
+import { legacyTarget } from "./redirect.ts";
+import { build } from "./build.ts";
 
 const fixture = JSON.parse(readFileSync(join(sharedDir, "fixtures/routes.json"), "utf8"));
 const APP = "https://app.example";

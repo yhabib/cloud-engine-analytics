@@ -4,7 +4,7 @@ import { METRICS } from "@cloud-engine-analytics/shared/metrics.js";
 
 const SITE_RE = /^[a-z0-9-]{1,64}$/;
 
-export function legacyTarget(appUrl, pathname, search) {
+export function legacyTarget(appUrl: string, pathname: string, search: string | null | undefined): string | null {
   if (pathname === "/settings.html") return `${appUrl}/settings/`;
   if (pathname !== "/dashboard.html") return null;
   const params = new URLSearchParams(String(search ?? ""));
@@ -15,8 +15,8 @@ export function legacyTarget(appUrl, pathname, search) {
   return (
     appUrl +
     sitePath(site, {
-      range: RANGES.some((r) => r.id === range) ? range : undefined,
-      metric: METRICS.some((m) => m.id === metric) ? metric : undefined,
+      range: range !== null && RANGES.some((r) => r.id === range) ? range : undefined,
+      metric: metric !== null && METRICS.some((m) => m.id === metric) ? metric : undefined,
     })
   );
 }
