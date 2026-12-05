@@ -179,7 +179,9 @@ A page view over the visitor cap counts as a view only. Custom events are not co
 
 `stats(site, from, to)` returns the aggregates of a site for the days `from` to `to`, both included. Days are UTC day numbers: the Unix time in days. A caller who is not an owner gets "not authorized" for a private site, and every caller gets the same "not authorized" for a site that does not exist, so the answer does not reveal which site IDs exist. This check runs before the range check. It then traps with "invalid range" if `from` is greater than `to`. Days older than the retention are not returned.
 
-`total` and each row of `days` have `bounces`. The bounce rate is bounces divided by sessions. The rows of the lists (paths, referrers and so on) have no bounces.
+`total` and each row of `days` have `bounces`. The bounce rate is bounces divided by sessions. The rows of `paths`, `referrers` and the other lists still have no bounces; only `pages` and `exitPages` do.
+
+`pages` and `exitPages` have rows `{ key; views; sessions; exits; bounces }`, one per path key of the `paths` list of the range (a capped path is under "(other)"). `views` and `sessions` are the counts of the path; `exits` are the sessions whose last page view was on that path, and `bounces` the sessions with exactly one page view, on that path; both are 0 when the path has none. `pages` is sorted by views descending, then key ascending. `exitPages` has only the rows with exits above 0, sorted by exits descending, then key ascending. Each has at most 100 rows. The bounce rate of a page is its bounces divided by its sessions, the sessions whose first page view was on that path; a page with 0 sessions has no rate.
 
 The bounce count is correct from the first full UTC day after the canister was upgraded to the version that counts bounces. Days before that give 0 bounces. The day of that upgrade gives too few, because sessions that began before the upgrade are not counted as bounces.
 
@@ -193,7 +195,7 @@ The rate of an event is its visitors divided by the visitors of the same day (`d
 
 The stats of a range read the rollup of each month whose closed days are all in the range, and the stored days for the rest.
 
-`canister/bench/stats-year.bench.mo` measures the stats of a full year for one site with 1000 keys in each list every day. CI runs it with `mops bench` and fails above 2 billion instructions. It measures about 1.84 billion instructions with the month rollups and about 17.7 billion without them, which is over the 5 billion limit of a query.
+`canister/bench/stats-year.bench.mo` measures the stats of a full year for one site with 1000 keys in each list every day. CI runs it with `mops bench` and fails above 2 billion instructions. Each day also has 1000 per-page counts. It measures about 0.72 billion instructions with the month rollups and about 6.0 billion without them, which is over the 5 billion limit of a query.
 
 An owner can always call it. Anyone can call it for a public site.
 
@@ -275,7 +277,7 @@ The same works with `track` from the package. Never send a principal, account ID
 
 The dashboard is part of the app (`app/`), a static site served by the `app` canister. It needs no canister parameter: it finds the analytics canister ID from the `ANALYTICS_CANISTER_ID` set at build time, or else from the `PUBLIC_CANISTER_ID:analytics` variable of the asset canister. `?canister=<canister-id>` is an optional override for development, accepted on every page and carried along in the links.
 
-The Countries panel shows a world map (default tab) and the list, and the Devices panel groups browsers, systems and screens in tabs.
+The Countries panel shows a world map (default tab) and the list, and the Devices panel groups browsers, systems and screens in tabs. The Pages panel has three tabs: Top pages (by visitors), Exit pages (by exits) and Bounce rate (per page).
 
 Routes:
 
