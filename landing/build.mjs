@@ -44,7 +44,7 @@ export function renderHtml(html, env = process.env, { trackerKb = "" } = {}) {
     .replaceAll("%GITHUB_URL%", () => GITHUB_URL);
 }
 
-export async function build(outDir = defaultOutDir, env = process.env) {
+export async function build(outDir = defaultOutDir, env = process.env, { plugins = [] } = {}) {
   if (!existsSync(trackerFile)) {
     throw new Error(
       "tracker/dist/tracker.js not found: run `npm ci && npm run build -w tracker` in the repo root first.",
@@ -77,6 +77,7 @@ export async function build(outDir = defaultOutDir, env = process.env) {
     target: "es2020",
     platform: "browser",
     logLevel: "silent",
+    plugins,
   });
 
   await bundle({
@@ -88,6 +89,7 @@ export async function build(outDir = defaultOutDir, env = process.env) {
     target: "es2020",
     platform: "browser",
     logLevel: "silent",
+    plugins,
   });
 
   const styleDirs = [sharedStylesDir, join(here, "styles")];
@@ -119,6 +121,7 @@ export async function build(outDir = defaultOutDir, env = process.env) {
       platform: "browser",
       minify: false,
       logLevel: "silent",
+      plugins,
     });
   }
 }

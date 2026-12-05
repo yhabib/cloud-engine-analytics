@@ -44,7 +44,7 @@ const bundleOptions = {
   logLevel: "silent",
 };
 
-async function buildUi(outDir) {
+async function buildUi(outDir, plugins) {
   const entryPoints = readdirSync(uiDir)
     .filter((f) => f.endsWith(".ts") || f.endsWith(".js"))
     .sort()
@@ -58,10 +58,11 @@ async function buildUi(outDir) {
     platform: "browser",
     minify: false,
     logLevel: "silent",
+    plugins,
   });
 }
 
-export async function build(outDir = defaultOutDir, env = process.env) {
+export async function build(outDir = defaultOutDir, env = process.env, { plugins = [] } = {}) {
   if (!existsSync(trackerFile)) {
     throw new Error(
       "tracker/dist/tracker.js not found: run `npm ci && npm run build -w tracker` in the repo root first.",
@@ -80,11 +81,13 @@ export async function build(outDir = defaultOutDir, env = process.env) {
     ...bundleOptions,
     entryPoints: [join(here, "dashboard/main.js")],
     outfile: join(outDir, "dashboard.js"),
+    plugins,
   });
   await bundle({
     ...bundleOptions,
     entryPoints: [join(here, "settings/main.ts")],
     outfile: join(outDir, "settings.js"),
+    plugins,
   });
 
   const sheets = new Map();
@@ -100,7 +103,7 @@ export async function build(outDir = defaultOutDir, env = process.env) {
   for (const f of readdirSync(fontsDir).filter((f) => f.endsWith(".woff2"))) {
     cpSync(join(fontsDir, f), join(outDir, "fonts", f));
   }
-  await buildUi(outDir);
+  await buildUi(outDir, plugins);
   cpSync(iconFile, join(outDir, "icon.svg"));
   cpSync(trackerFile, join(outDir, "tracker.js"));
 }
