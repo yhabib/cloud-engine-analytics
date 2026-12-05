@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createController } from "./controller.js";
+import { trapText } from "../dashboard/fixtures/errors.mjs";
 
 const SITES = [{ id: "a", origins: ["https://a.com"], isPublic: false }];
 
@@ -57,7 +58,7 @@ test("not signed in", async () => {
 });
 
 test("not an owner exposes the owner command data", async () => {
-  const t = setup({ listSites: () => { throw new Error("not an owner"); } });
+  const t = setup({ listSites: () => { throw new Error(trapText("notAnOwner")); } });
   await t.controller.start();
   assert.deepEqual(t.state().notOwner, { principal: "p-1", canisterId: "c1" });
   assert.equal(t.state().gate, "");
@@ -67,13 +68,13 @@ test("not an owner exposes the owner command data", async () => {
 });
 
 test("notOwner is cleared after a successful restart and after sign-out", async () => {
-  const t = setup({ listSites: (n) => { if (n === 1) throw new Error("not an owner"); return SITES; } });
+  const t = setup({ listSites: (n) => { if (n === 1) throw new Error(trapText("notAnOwner")); return SITES; } });
   await t.controller.start();
   assert.ok(t.state().notOwner);
   await t.controller.retry();
   assert.equal(t.state().notOwner, null);
   assert.equal(t.calls.mounts.length, 4);
-  const u = setup({ listSites: () => { throw new Error("not an owner"); } });
+  const u = setup({ listSites: () => { throw new Error(trapText("notAnOwner")); } });
   await u.controller.start();
   await u.controller.signOut();
   assert.equal(u.state().notOwner, null);
@@ -189,7 +190,7 @@ test("signIn state flag", async () => {
   assert.equal(t.state().retry, true);
   assert.equal(t.state().signIn, false);
 
-  t = setup({ listSites: () => { throw new Error("not an owner"); } });
+  t = setup({ listSites: () => { throw new Error(trapText("notAnOwner")); } });
   await t.controller.start();
   assert.equal(t.state().signIn, false);
 

@@ -5,6 +5,7 @@ import { createController, LIVE_MS, REALTIME_MS } from "./controller.js";
 import { ownerCommand, POLL_MS } from "./onboarding.js";
 import { escape } from "./chart.js";
 import { MAX_CUSTOM_DAYS } from "./range.js";
+import { trapText } from "./fixtures/errors.mjs";
 
 const CANISTER = "aaaaa-aa";
 const TODAY = 20000;
@@ -267,7 +268,7 @@ test("setQuery and setSort change only the grid", async () => {
 
 test("an overview error shows Retry and Retry starts again", async () => {
   let fail = true;
-  const t = setup({ signedIn: true, path: "/sites", overview: async () => { if (fail) throw new Error("invalid range"); return []; } });
+  const t = setup({ signedIn: true, path: "/sites", overview: async () => { if (fail) throw new Error(trapText("invalidRange")); return []; } });
   await t.c.start();
   assert.match(t.last().html, /invalid range/);
   assert.ok(t.last().html.includes('data-action="retry"'));
@@ -395,21 +396,21 @@ function assertNotice(html, kind) {
 }
 
 test("anonymous not authorized is a sign-in notice", async () => {
-  const t = setup({ stats: async () => { throw new Error("stats: not authorized"); } });
+  const t = setup({ stats: async () => { throw new Error("stats: " + trapText("notAuthorized")); } });
   await t.c.start();
   assert.match(t.last().html, /This site is not public\. Sign in as an owner to see it\./);
   assertNotice(t.last().html, "button");
 });
 
 test("signed in not authorized stays an error with retry", async () => {
-  const t = setup({ signedIn: true, stats: async () => { throw new Error("stats: not authorized"); } });
+  const t = setup({ signedIn: true, stats: async () => { throw new Error("stats: " + trapText("notAuthorized")); } });
   await t.c.start();
   assert.match(t.last().html, /dashboard__state--error/);
   assert.match(t.last().html, /data-action="retry"/);
 });
 
 test("unknown site is a notice linking to all sites", async () => {
-  const t = setup({ stats: async () => { throw new Error("unknown site"); } });
+  const t = setup({ stats: async () => { throw new Error(trapText("unknownSite")); } });
   await t.c.start();
   assert.match(t.last().html, /There is no site with this ID\./);
   assertNotice(t.last().html, "link");
@@ -428,7 +429,7 @@ test("missing canister is a notice linking to the docs", async () => {
 });
 
 test("not an owner shows the principal and the add_owner command", async () => {
-  const t = setup({ signedIn: true, path: "/sites", listSites: async () => { throw new Error("list_sites: not an owner"); } });
+  const t = setup({ signedIn: true, path: "/sites", listSites: async () => { throw new Error("list_sites: " + trapText("notAnOwner")); } });
   await t.c.start();
   const html = t.last().html;
   assert.match(html, /prin-1/);
@@ -445,7 +446,7 @@ test("signed-in viewer opens a site when listSites rejects not an owner", async 
   const t = setup({
     signedIn: true,
     path: "/sites/a",
-    listSites: async () => { throw new Error("list_sites: not an owner"); },
+    listSites: async () => { throw new Error("list_sites: " + trapText("notAnOwner")); },
   });
   await t.c.start();
   const last = t.last();
@@ -464,8 +465,8 @@ test("signed-in non-owner on an unauthorized site shows the not-owner view", asy
   const t = setup({
     signedIn: true,
     path: "/sites/a",
-    listSites: async () => { throw new Error("list_sites: not an owner"); },
-    stats: async () => { throw new Error("stats: not authorized"); },
+    listSites: async () => { throw new Error("list_sites: " + trapText("notAnOwner")); },
+    stats: async () => { throw new Error("stats: " + trapText("notAuthorized")); },
   });
   await t.c.start();
   const html = t.last().html;
@@ -484,8 +485,8 @@ test("signed-in non-owner on a site keeps current handling for other stats error
   const unknown = setup({
     signedIn: true,
     path: "/sites/a",
-    listSites: async () => { throw new Error("list_sites: not an owner"); },
-    stats: async () => { throw new Error("unknown site"); },
+    listSites: async () => { throw new Error("list_sites: " + trapText("notAnOwner")); },
+    stats: async () => { throw new Error(trapText("unknownSite")); },
   });
   await unknown.c.start();
   assert.match(unknown.last().html, /There is no site with this ID\./);
@@ -494,7 +495,7 @@ test("signed-in non-owner on a site keeps current handling for other stats error
   const boom = setup({
     signedIn: true,
     path: "/sites/a",
-    listSites: async () => { throw new Error("list_sites: not an owner"); },
+    listSites: async () => { throw new Error("list_sites: " + trapText("notAnOwner")); },
     stats: async () => { throw new Error("boom"); },
   });
   await boom.c.start();
@@ -506,7 +507,7 @@ test("signed-in non-owner with empty stats gets the report without snippet or po
   const t = setup({
     signedIn: true,
     path: "/sites/a",
-    listSites: async () => { throw new Error("list_sites: not an owner"); },
+    listSites: async () => { throw new Error("list_sites: " + trapText("notAnOwner")); },
     stats: async (site, from, to) => ({ site, from, to, total: { views: 0, sessions: 0, visitors: 0 }, days: [], events: [] }),
   });
   await t.c.start();
@@ -826,7 +827,7 @@ test("stats is set with the report and null for every other page", async () => {
   assert.equal(notice.last().stats, null);
   assert.equal(notice.last().previous, null);
 
-  const owner = setup({ signedIn: true, path: "/sites", listSites: async () => { throw new Error("not an owner"); } });
+  const owner = setup({ signedIn: true, path: "/sites", listSites: async () => { throw new Error(trapText("notAnOwner")); } });
   await owner.c.start();
   assert.equal(owner.last().stats, null);
   assert.equal(owner.last().previous, null);
