@@ -1667,3 +1667,32 @@ test("every render carries an Html in html, including the first", async () => {
   assert.ok(sites.renders.every((r) => isHtml(r.html)));
   assert.ok(isHtml(sites.last().grid));
 });
+
+test("the note view loads day-7..day+7, writes the address back and drops day with a range", async () => {
+  const N = 19990;
+  const t = setup({ search: `${base}&range=note&day=${N}` });
+  await t.c.start();
+  assert.deepEqual(
+    t.calls.find(([name]) => name === "stats"),
+    ["stats", "a", N - 7, N + 7],
+  );
+  assert.ok(!names(t.calls).includes("hourly"));
+  assert.ok(!names(t.calls).includes("realtime"));
+  assert.equal(t.last().range, "note");
+  assert.equal(t.last().day, N);
+  t.c.selectMetric("views");
+  assert.equal(t.urls.at(-1), `/sites/a?canister=${CANISTER}&range=note&metric=views&day=${N}`);
+  await t.c.selectSite("b");
+  assert.equal(t.gone.at(-1), `/sites/b?canister=${CANISTER}&range=note&metric=views&day=${N}`);
+  await t.c.selectRange("7d");
+  assert.equal(t.last().day, null);
+  assert.ok(!t.urls.at(-1).includes("day="));
+  assert.ok(t.urls.at(-1).includes("range=7d"));
+});
+
+test("a range=note in the sites address is not carried into the site links", async () => {
+  const t = setup({ search: `${base}&range=note&day=19990`, path: "/sites" });
+  await t.c.start();
+  assert.ok(!String(t.last().html).includes("range=note"));
+  assert.ok(!String(t.last().html).includes("day="));
+});

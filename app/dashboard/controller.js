@@ -1,6 +1,17 @@
 // @ts-check
 // Dashboard logic without any DOM: dependencies come in, `render(state)` goes out.
-import { CUSTOM_RANGE, MAX_CUSTOM_DAYS, RANGES, isoOfDay, parseParams, rangeDays, seriesKind } from "./range.js";
+import {
+  CUSTOM_RANGE,
+  MAX_CUSTOM_DAYS,
+  NOTE_RANGE,
+  RANGES,
+  isoOfDay,
+  noteDays,
+  parseDay,
+  parseParams,
+  rangeDays,
+  seriesKind,
+} from "./range.js";
 import { ZONES } from "./zone.js";
 import { parseRoute, sitePath } from "./routes.js";
 import { SORTS, DEFAULT_SORT, overviewRange, summarize, filterSites, sortSites } from "./overview.js";
@@ -68,6 +79,7 @@ export function errorMessage(error) {
  *   sites: string[],
  *   site: string | null,
  *   range: string,
+ *   day: number | null,
  *   from: number | null,
  *   to: number | null,
  *   zone: string,
@@ -176,6 +188,7 @@ export function createController({
     sites: [],
     site: null,
     range: params.range,
+    day: params.range === NOTE_RANGE ? parseDay(readSearch()) : null,
     from: null,
     to: null,
     zone: params.tz,
@@ -409,7 +422,10 @@ export function createController({
     const site = /** @type {string} */ (state.site); // load runs only with a site open
     try {
       const today = todayDay();
-      const { from, to } = rangeDays(range, today, /** @type {{ from: number, to: number }} */ (custom)); // custom is set for the custom range
+      const { from, to } =
+        range === NOTE_RANGE
+          ? noteDays(/** @type {number} */ (state.day)) // the note range always has a day
+          : rangeDays(range, today, /** @type {{ from: number, to: number }} */ (custom)); // custom is set for the custom range
       const kind = seriesKind(range, { from, to, today });
       // A report on screen stays (dimmed by the view) while the new range loads.
       emit({ from, to, ...(state.stats !== null ? { loading: true, previous: null } : { html: renderLoading() }) });
@@ -422,7 +438,7 @@ export function createController({
             ? client.realtime(site)
             : null,
         // The period just before the shown one; its failure only drops the comparison.
-        range === "realtime"
+        range === "realtime" || range === NOTE_RANGE
           ? null
           : Promise.resolve()
               .then(() => client.stats(site, from - span, from - 1))
@@ -486,7 +502,7 @@ export function createController({
     const query = new URLSearchParams(search);
     const carried = {
       canister,
-      range: query.get("range") === params.range ? params.range : undefined,
+      range: query.get("range") === params.range && params.range !== NOTE_RANGE ? params.range : undefined,
       ...customDates(params.range, custom),
       metric: query.get("metric") === params.metric ? params.metric : undefined,
       tz: query.get("tz") === params.tz ? params.tz : undefined,
@@ -498,6 +514,7 @@ export function createController({
     state = {
       ...state,
       range: params.range,
+      day: params.range === NOTE_RANGE ? parseDay(search) : null,
       from: null,
       to: null,
       zone: params.tz,
@@ -602,6 +619,7 @@ export function createController({
       ...customDates(state.range, custom),
       metric: state.metric,
       tz: state.zone,
+      ...(state.range === NOTE_RANGE ? { day: state.day } : {}),
     });
   }
 
@@ -646,7 +664,7 @@ export function createController({
       if (!canisterId || range === state.range || !state.site || !RANGES.some((preset) => preset.id === range))
         return Promise.resolve();
       stopRefresh();
-      state = { ...state, range, message: "" };
+      state = { ...state, range, day: null, message: "" };
       writeUrl();
       startLive(false);
       return load();
@@ -665,7 +683,7 @@ export function createController({
       if (state.range === CUSTOM_RANGE.id && fromDay === custom.from && toDay === custom.to) return;
       stopRealtime();
       custom = { from: fromDay, to: toDay };
-      state = { ...state, range: CUSTOM_RANGE.id, message: "" };
+      state = { ...state, range: CUSTOM_RANGE.id, day: null, message: "" };
       writeUrl();
       return load();
     },
