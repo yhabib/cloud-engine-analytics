@@ -49,6 +49,36 @@ suite("Beacon", func() {
     assert not ok(url, [("origin", "https://evil.com")]);
   });
 
+  test("the query upgrades event posts from allowed origins", func() {
+    for (headers in [[("Origin", "https://example.com")], [("origin", "HTTPS://Example.com/")]].vals()) {
+      let response = Beacon.queryResponse(sites, "POST", url, headers);
+      assert response.status_code == 200;
+      assert response.upgrade == ?true;
+    };
+  });
+
+  test("the query rejects event posts with a missing or invalid site or origin", func() {
+    let allowedOrigin = [("Origin", "https://example.com")];
+    for ((requestUrl, headers) in [
+      ("/e?site=nope", allowedOrigin),
+      ("/e", allowedOrigin),
+      (url, [("Origin", "https://evil.com")]),
+      (url, []),
+    ].vals()) {
+      let response = Beacon.queryResponse(sites, "POST", requestUrl, headers);
+      assert response.status_code == 403;
+      assert response.upgrade == null;
+    };
+  });
+
+  test("the query returns not found for other methods and paths", func() {
+    for ((method, requestUrl) in [("GET", url), ("POST", "/other")].vals()) {
+      let response = Beacon.queryResponse(sites, method, requestUrl, [("Origin", "https://example.com")]);
+      assert response.status_code == 404;
+      assert response.upgrade == null;
+    };
+  });
+
   test("the visitor limit rejects a beacon, does not count it, and resets next minute", func() {
     var v = e;
     var s = e;
