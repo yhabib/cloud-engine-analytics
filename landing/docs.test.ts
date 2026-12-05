@@ -66,17 +66,20 @@ test("has the tracker tag for the landing site", () => {
   assert.equal(tag.attrs["data-canister-url"], "%ANALYTICS_URL%");
 });
 
-test("has the seven sections", () => {
-  for (const h of [
-    "Install the app",
-    "Install with the script tag",
-    "Recipes for dapps",
-    "Content Security Policy",
-    "Allowed origins and custom domains",
-    "What the canister stores",
-    "Limits and abuse",
-  ])
-    assert.ok(text.includes(h), h);
+test("has the eight sections in order", () => {
+  assert.deepEqual(
+    tags.filter((t) => t.name === "section").map((t) => t.attrs["aria-labelledby"]),
+    [
+      "install-title",
+      "script-title",
+      "package-title",
+      "recipes-title",
+      "csp-title",
+      "origins-title",
+      "stores-title",
+      "limits-title",
+    ],
+  );
 });
 
 test("the recipes section has both calls and the privacy rule", () => {
@@ -97,9 +100,18 @@ test("the recipes section has both calls and the privacy rule", () => {
 test("the limits section names the limits and the abuse paths", () => {
   const section = visibleText(sectionOf("limits-title"));
   assert.ok(section);
-  for (const word of ["3000", "429", "X-Real-IP", "Origin", "http_request_update"]) {
+  for (const word of [
+    "3000",
+    "429",
+    "X-Real-IP",
+    "Origin",
+    "http_request_update",
+    "User-Agent",
+    "navigator.webdriver",
+  ]) {
     assert.ok(section.includes(word), word);
   }
+  assert.doesNotMatch(section, /from one IP/);
 });
 
 test("snippets and key terms are present", () => {
@@ -115,11 +127,48 @@ test("snippets and key terms are present", () => {
   }
 });
 
-test("the page does not offer an npm install", () => {
-  assert.ok(!text.includes("Install with the package"));
-  assert.ok(!html.includes("package-title"));
-  assert.ok(!text.includes("import { init }"));
-  assert.ok(!html.includes("canisterUrl"));
+test("the package section explains installation and tracking", () => {
+  const section = visibleText(sectionOf("package-title"));
+  for (const term of [
+    "Install with the npm package",
+    "npm install cloud-engine-analytics",
+    'import { init } from "cloud-engine-analytics"',
+    "canisterUrl",
+    "pathPatterns",
+    "hashRoutes",
+    ".track(",
+  ]) {
+    assert.ok(section.includes(term), term);
+  }
+  assert.doesNotMatch(visibleText(sectionOf("recipes-title")), /package|cloud-engine-analytics/i);
+});
+
+test("documents site settings and the dashboard route", () => {
+  const origins = visibleText(sectionOf("origins-title"));
+  for (const term of [
+    "icp canister call -e ic analytics add_site",
+    "set_site_public",
+    "remove_viewer",
+    "list_viewers",
+    "/site/?id=<site-id>",
+  ]) {
+    assert.ok(origins.includes(term), term);
+  }
+  assert.doesNotMatch(text, /add_site\("my-app"/);
+  assert.match(visibleText(sectionOf("script-title")), /set_path_patterns/);
+  assert.ok(html.includes("<code>/site/?id=&lt;site-id&gt;</code>"));
+});
+
+test("links to the script snippet and deletion instructions without repeating them", () => {
+  assert.equal(text.split('data-site-id="<your-site-id>"').length - 1, 1);
+  assert.match(sectionOf("script-title"), /<a href="#docs-snippet">/);
+  assert.match(sectionOf("stores-title"), /delete_site_data/);
+  assert.equal(
+    html.match(/<section\b[\s\S]*?<\/section>/g)?.filter((section) => section.includes("delete_site_data")).length,
+    1,
+  );
+  assert.match(sectionOf("limits-title"), /<a href="#stores-title">/);
+  assert.doesNotMatch(text, /older events keep their count|the month of the upgrade has partial event visitors/);
 });
 
 test("the page does not contain the old name", () => {
@@ -153,7 +202,8 @@ test("the install section has the steps, commands and copy buttons", () => {
     "icp identity default <name>",
     "bash scripts/install.sh <subnet-id>",
     "npm install --global @icp-sdk/icp-cli @icp-sdk/ic-wasm ic-mops",
-    "Dashboard: https://<app-id>.icp.net",
+    "Dashboard: https://<your-dashboard-id>.icp.net",
+    "Backend: https://<your-backend-id>.icp.net",
     "Next step:",
     CHECKOUT,
     "git fetch --tags",
@@ -179,6 +229,7 @@ test("the install section has the steps, commands and copy buttons", () => {
 
 test("the page has no %LANDING_URL% and uses the dashboard tracker URL", () => {
   assert.ok(!html.includes("%LANDING_URL%"));
+  assert.doesNotMatch(text, /<(?:app|analytics)-id>/);
   assert.ok(text.includes("https://<your-dashboard-id>.icp.net/tracker.js"));
 });
 
