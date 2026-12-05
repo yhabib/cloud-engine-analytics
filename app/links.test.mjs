@@ -19,7 +19,7 @@ test("every local link of the built pages resolves", async () => {
   const dir = mkdtempSync(join(tmpdir(), "app-links-"));
   try {
     await build(dir, { ANALYTICS_CANISTER_ID: A });
-    for (const page of ["index.html", "settings/index.html"]) {
+    for (const page of ["index.html", "settings/index.html", "404.html"]) {
       const html = readFileSync(join(dir, page), "utf8");
       const all = targets(html);
       assert.ok(all.length > 0, page);

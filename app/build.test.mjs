@@ -25,6 +25,8 @@ test("build writes every output file", () =>
     for (const f of [
       "index.html",
       "settings/index.html",
+      "404.html",
+      "_redirects",
       "dashboard.js",
       "settings.js",
       "styles.css",

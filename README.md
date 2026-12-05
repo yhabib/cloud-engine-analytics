@@ -306,6 +306,8 @@ The dashboard is part of the app (`app/`), a static site served by the `app` can
 
 The Countries panel shows a world map (default tab) and the list, and the Devices panel groups browsers, systems and screens in tabs. The Pages panel has three tabs: Top pages (by visitors), Exit pages (by exits) and Bounce rate (per page).
 
+The build writes `app/dist/_redirects`, which rewrites `/sites` and `/sites/*` to `index.html` (status 200, so the URL stays the same), and `app/dist/404.html`, the page the canister shows for an unknown path.
+
 Routes:
 
 The asset canister serves only paths that exist as files (a path ending in `/` serves its `index.html`), so the app uses only such paths.
