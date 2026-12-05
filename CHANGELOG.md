@@ -4,6 +4,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ## Unreleased
 
+- Dashboard app: the app canister serves `/sites` and `/sites/<site>` (a `_redirects` rule rewrites them to the dashboard) and shows its own page for unknown paths.
 - The tracker sends a page view on a hash route change (`/#/about` is recorded as `/about`). Turn it off with `data-hash-routes="false"` or `hashRoutes: false` in the package.
 - `scripts/install.sh <subnet-id>` checks the tools, deploys both canisters to the subnet and prints the dashboard URL and the next step.
 - Analytics canister: a read-only viewer role per site. An owner adds a principal with `add_viewer(site, p)`, removes it with `remove_viewer(site, p)` and lists them with `list_viewers(site)`. A viewer can read that site with `stats`, `hourly`, `live`, `realtime` and `overview`, and can change nothing. `remove_site` removes the viewers of the site. The viewers are kept in a new stable var; upgrades keep them and existing data is unchanged.

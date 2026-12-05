@@ -10,6 +10,13 @@ export const trackerFile = resolve(here, "../tracker/dist/tracker.js");
 export const iconFile = resolve(here, "../design/icon.svg");
 export const defaultOutDir = join(here, "dist");
 
+// The dashboard is a single page app: these paths all get index.html. A site
+// name is free text, so one wildcard rule covers /sites/<site>.
+export const redirects = `/sites /index.html 200
+/sites/ /index.html 200
+/sites/* /index.html 200
+`;
+
 function canisterId(value) {
   const id = typeof value === "string" ? value.trim() : "";
   return CANISTER_ID_PATTERN.test(id) ? id : "";
@@ -46,6 +53,8 @@ export async function build(outDir = defaultOutDir, env = process.env) {
 
   const page = (name) => renderHtml(readFileSync(join(here, name), "utf8"), env);
   writeFileSync(join(outDir, "index.html"), page("index.html"));
+  writeFileSync(join(outDir, "404.html"), page("404.html"));
+  writeFileSync(join(outDir, "_redirects"), redirects);
   writeFileSync(join(outDir, "settings", "index.html"), page("settings.html"));
 
   await bundle({
