@@ -11,7 +11,9 @@
   background-position:
     calc(100% - var(--space-4) - 5px) 50%,
     calc(100% - var(--space-4)) 50%;
-  background-size: 5px 5px, 5px 5px;
+  background-size:
+    5px 5px,
+    5px 5px;
   background-repeat: no-repeat;
   color: var(--color-text);
   border: 1px solid var(--color-border);

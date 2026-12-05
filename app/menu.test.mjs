@@ -6,13 +6,15 @@ import { cssRules, readStyle, tokenNames, usedVars, hasRawColor } from "./css-he
 const { menuHtml, nextItemIndex, init } = await import("./ui/menu.js");
 
 test("menuHtml returns the agreed structure", () => {
-  const html = String(menuHtml({
-    label: "Actions",
-    items: [
-      { action: "edit", text: "Edit" },
-      { action: "delete", text: "Delete", danger: true },
-    ],
-  }));
+  const html = String(
+    menuHtml({
+      label: "Actions",
+      items: [
+        { action: "edit", text: "Edit" },
+        { action: "delete", text: "Delete", danger: true },
+      ],
+    }),
+  );
   assert.equal(
     html,
     '<div class="menu" data-menu><button type="button" class="button button--ghost button--sm menu__trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Actions">…</button><div class="menu__list" role="menu" hidden>' +
@@ -24,10 +26,12 @@ test("menuHtml returns the agreed structure", () => {
 });
 
 test("menuHtml escapes label, action and text", () => {
-  const html = String(menuHtml({
-    label: 'a<b"&\'',
-    items: [{ action: 'x"<&', text: "<i>&" }],
-  }));
+  const html = String(
+    menuHtml({
+      label: "a<b\"&'",
+      items: [{ action: 'x"<&', text: "<i>&" }],
+    }),
+  );
   assert.ok(html.includes('aria-label="a&lt;b&quot;&amp;&#39;"'));
   assert.ok(html.includes('data-menu-action="x&quot;&lt;&amp;"'));
   assert.ok(html.includes(">&lt;i&gt;&amp;</button>"));

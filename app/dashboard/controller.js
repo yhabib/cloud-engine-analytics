@@ -17,8 +17,13 @@ import { validateCreate } from "../lib/validate.ts";
 export const LIVE_MS = 30000;
 export const REALTIME_MS = 30000;
 
+/**
+ * @param {string} range
+ * @param {{ from: number | null, to: number | null }} custom
+ */
 const customDates = (range, { from, to }) =>
-  range === CUSTOM_RANGE.id ? { from: isoOfDay(from), to: isoOfDay(to) } : {};
+  // the custom dates are set whenever the range is custom
+  range === CUSTOM_RANGE.id ? { from: isoOfDay(/** @type {number} */ (from)), to: isoOfDay(/** @type {number} */ (to)) } : {};
 
 const REALTIME_NOTE = "The lists show all of today (UTC), not only the last 30 minutes.";
 const NO_CANISTER =
@@ -28,29 +33,96 @@ const NO_PAGE = "This page does not exist.";
 const NO_SITE = "There is no site with this ID.";
 const SIGN_IN = { label: "Sign in", action: "sign-in" };
 
+/** @param {unknown} error */
 export function errorMessage(error) {
-  const text = String((error && error.message) || error || "Something went wrong.");
+  const text = String((error && /** @type {{ message?: unknown }} */ (error).message) || error || "Something went wrong.");
   if (/not authorized/i.test(text)) return NOT_PUBLIC;
   if (/unknown site/i.test(text)) return NO_SITE;
   return text;
 }
 
+/** @typedef {import("./types.js").Client} Client */
+/** @typedef {import("./types.js").Auth} Auth */
+/** @typedef {import("./types.js").Stats} Stats */
+/** @typedef {import("./types.js").DayRow} DayRow */
+/** @typedef {import("./types.js").HourRow} HourRow */
+/** @typedef {import("./types.js").Realtime} Realtime */
+/** @typedef {import("../ui/html.js").Html} Html */
+
+/**
+ * The object passed to `render`.
+ * @typedef {{
+ *   html: Html,
+ *   sites: string[],
+ *   site: string | null,
+ *   range: string,
+ *   from: number | null,
+ *   to: number | null,
+ *   zone: string,
+ *   metric: string,
+ *   stats: Stats | null,
+ *   previous: Stats | null,
+ *   hours: HourRow[] | null,
+ *   realtime: Realtime | null,
+ *   live: number | null,
+ *   signedIn: boolean,
+ *   principal: string | null,
+ *   busy: boolean,
+ *   message: string,
+ *   grid: Html | null,
+ *   loading: boolean,
+ *   baseline: DayRow[] | null,
+ * }} State
+ */
+
+/**
+ * The object createController returns.
+ * @typedef {{
+ *   start: () => Promise<void>,
+ *   retry: () => Promise<void>,
+ *   selectSite: (site: string) => Promise<void>,
+ *   setQuery: (text: unknown) => void,
+ *   setSort: (id: string) => void,
+ *   selectMetric: (id: string) => void,
+ *   selectRange: (range: string) => Promise<void>,
+ *   selectCustomRange: (fromDay: number | null, toDay: number | null) => Promise<void>,
+ *   selectZone: (zone: string) => void,
+ *   dayTop: (day: number) => Promise<{ source: string | null, page: string | null } | null>,
+ *   refreshLive: () => Promise<void>,
+ *   createSite: (idText: string, originsText: string) => Promise<{ error?: string, id?: string }>,
+ *   signIn: () => Promise<void>,
+ *   signOut: () => Promise<void>,
+ * }} Controller
+ */
+
+/**
+ * The dependencies of createController. A timer handle is `unknown`: a number
+ * in browsers, an object in node and in the test fakes.
+ * @typedef {{
+ *   createClient: (options: { canisterId: string, identity?: import("./types.js").Identity | null, host?: string, actor?: any }) => Client, // any: test fakes pass an actor
+ *   createAuth: () => Promise<Auth>,
+ *   search?: string | (() => string),
+ *   pathname?: string | (() => string),
+ *   canisterId?: string | null,
+ *   setUrl: (url: string) => void,
+ *   navigate: (url: string) => void,
+ *   todayDay: () => number,
+ *   render: (state: State) => void,
+ *   trackerUrl?: string,
+ *   location?: { protocol: string, host: string } | null,
+ *   setTimer?: (fn: () => void, ms: number) => unknown,
+ *   clearTimer?: (id: any) => void, // any: takes the handle setTimer returned, whatever its type
+ *   isVisible?: () => boolean,
+ *   now?: () => number,
+ * }} ControllerOptions
+ */
+
 // `search` and `pathname` are the current address parts, or functions that
 // return them (Retry re-reads the address). `setUrl` rewrites the address
 // without a new page, `navigate` goes to another page.
 /**
- * @param {{
- *   createClient: (options: { canisterId: string, identity?: import("./types.js").Identity | null, host?: string, actor?: any }) => import("./types.js").Client, // any: test fakes pass an actor
- *   createAuth: () => Promise<import("./types.js").Auth>,
- *   search?: string | (() => string),
- *   pathname?: string | (() => string),
- *   canisterId?: string | null, setUrl: (url: string) => void, navigate: (url: string) => void,
- *   todayDay: () => number, render: (state: any) => void, // any: State is typed in a later task
- *   trackerUrl?: string, location?: { protocol: string, host: string } | null,
- *   setTimer?: (fn: () => void, ms: number) => any, // any: a number in browsers, an object in node
- *   clearTimer?: (id: any) => void, // any: same as setTimer
- *   isVisible?: () => boolean, now?: () => number
- * }} options
+ * @param {ControllerOptions} options
+ * @returns {Controller}
  */
 export function createController({
   createClient,
@@ -74,8 +146,9 @@ export function createController({
   let params = parseParams(readSearch());
   let custom = { from: params.from, to: params.to };
   let route = parseRoute(readPath());
-  let auth = null;
-  let client = null;
+  // Both are set by start() before anything reads them.
+  let auth = /** @type {Auth} */ (/** @type {unknown} */ (null));
+  let client = /** @type {Client & { resources?: () => Promise<any> }} */ (/** @type {unknown} */ (null)); // any: renderCanisterStatus takes the resources
   let seq = 0;
   let retryLoad = false;
   let isOwner = false; // true only when listSites() succeeded while signed in
@@ -83,7 +156,9 @@ export function createController({
   let submitting = false;
   let query = "";
   let sort = DEFAULT_SORT;
+  /** @type {{ summary: ReturnType<typeof summarize>, link: import("./site-cards.js").Link } | null} */
   let sitesView = null; // { summary, link } once the overview has arrived
+  /** @type {State} */
   let state = {
     html: html``,
     sites: [],
@@ -107,9 +182,11 @@ export function createController({
     baseline: null,
   };
   let session = 0; // counts start() runs
+  /** @type {string | null} */
   let baselineSite = null; // the site whose baseline call was made on this page
   const topCache = new Map();
 
+  /** @type {unknown} */
   let timer = null;
   const stopTimer = () => {
     if (timer !== null) {
@@ -118,8 +195,10 @@ export function createController({
     }
   };
   // Live count and Realtime refresh: own timers, never touch `seq`.
+  /** @type {unknown} */
   let liveTimer = null;
   let liveToken = 0;
+  /** @type {unknown} */
   let realtimeTimer = null;
   let realtimeToken = 0;
   const stopLive = () => {
@@ -162,6 +241,7 @@ export function createController({
       if (token === liveToken && liveTimer === null) scheduleLive();
     }, LIVE_MS);
   }
+  /** @param {boolean} now */
   function startLive(now) {
     stopLive();
     if (!state.site || !client) return;
@@ -172,7 +252,7 @@ export function createController({
     realtimeTimer = setTimer(async () => {
       realtimeTimer = null;
       const token = realtimeToken;
-      const site = state.site;
+      const site = /** @type {string} */ (state.site); // a site is open while Realtime refreshes
       if (isVisible()) {
         try {
           const realtime = await client.realtime(site);
@@ -184,8 +264,10 @@ export function createController({
       if (token === realtimeToken && realtimeTimer === null) scheduleRealtime();
     }, REALTIME_MS);
   }
+  /** @param {string} site */
   const retentionStats = (site) =>
     client.stats(site, todayDay() - (RETENTION_DAYS - 1), todayDay());
+  /** @param {string} site */
   function loadBaseline(site) {
     if (baselineSite === site) return;
     baselineSite = site;
@@ -207,7 +289,7 @@ export function createController({
   async function check() {
     timer = null;
     const id = ++seq;
-    const site = state.site;
+    const site = /** @type {string} */ (state.site); // a site is open while waiting for data
     let found = false;
     try {
       found = hasData(await retentionStats(site));
@@ -219,6 +301,7 @@ export function createController({
     schedule();
   }
 
+  /** @param {Partial<State>} [patch] */
   const emit = (patch = {}) => {
     // `stats` and `previous` are set only together with the report; any new html clears it.
     state = { ...state, ...("html" in patch ? { stats: null, previous: null, hours: null, realtime: null, grid: null, loading: false } : {}), ...patch };
@@ -231,8 +314,9 @@ export function createController({
     return renderNotice({ text: NO_SITE, action: { label: "Show all sites", href } });
   };
 
+  /** @param {unknown} error */
   const failureHtml = (error) => {
-    const text = String((error && error.message) || error || "");
+    const text = String((error && /** @type {{ message?: unknown }} */ (error).message) || error || "");
     if (/unknown site/i.test(text)) return noSiteHtml();
     if (/not authorized/i.test(text)) {
       if (!state.signedIn) return renderNotice({ text: NOT_PUBLIC, action: SIGN_IN });
@@ -241,16 +325,25 @@ export function createController({
     return renderError(errorMessage(error));
   };
 
-  const gridHtml = () =>
-    renderSiteGrid({
-      sites: sortSites(filterSites(sitesView.summary.sites, query), sort),
-      all: sitesView.summary.sites.length >= 2 ? sitesView.summary.all : null,
+  const gridHtml = () => {
+    const view = /** @type {NonNullable<typeof sitesView>} */ (sitesView); // only called once the overview has arrived
+    return renderSiteGrid({
+      sites: sortSites(filterSites(view.summary.sites, query), sort),
+      all: view.summary.sites.length >= 2 ? view.summary.all : null,
       query,
-      link: sitesView.link,
+      link: view.link,
     });
+  };
   let statusHtml = html``;
+  /** @param {Html} inner */
   const wrap = (inner) => html`<div class="sites" data-sites>${inner}</div>`;
 
+  /**
+   * @param {number} id
+   * @param {string[]} ids
+   * @param {import("./site-cards.js").Link} link
+   * @param {string | undefined} canister
+   */
   async function showSites(id, ids, link, canister) {
     sitesView = null;
     statusHtml = html``;
@@ -262,7 +355,7 @@ export function createController({
       // Only an owner reaches this path signed in; a failed resources call just drops the block.
       const status =
         owner && typeof client.resources === "function"
-          ? Promise.resolve().then(() => client.resources()).then((r) => r ?? null, () => null)
+          ? Promise.resolve().then(() => /** @type {() => Promise<any>} */ (client.resources)()).then((r) => r ?? null, () => null)
           : Promise.resolve(null);
       const [entries, resources] = await Promise.all([client.overview(fromHour, toHour), status]);
       if (id !== seq) return;
@@ -275,16 +368,21 @@ export function createController({
     }
   }
 
+  /**
+   * @param {string[]} sites
+   * @param {string} site
+   */
   const sitesWith = (sites, site) => (site && !sites.includes(site) ? [...sites, site] : sites);
 
   async function load() {
     stopTimer();
     stopRealtime();
     const id = ++seq;
-    const { site, range } = state;
+    const { range } = state;
+    const site = /** @type {string} */ (state.site); // load runs only with a site open
     try {
       const today = todayDay();
-      const { from, to } = rangeDays(range, today, custom);
+      const { from, to } = rangeDays(range, today, /** @type {{ from: number, to: number }} */ (custom)); // custom is set for the custom range
       const kind = seriesKind(range, { from, to, today });
       // A report on screen stays (dimmed by the view) while the new range loads.
       emit({ from, to, ...(state.stats !== null ? { loading: true, previous: null } : { html: renderLoading() }) });
@@ -320,15 +418,15 @@ export function createController({
         html: renderGround(stats, range === "realtime" ? { note: REALTIME_NOTE } : {}),
         stats,
         previous,
-        hours: kind === "hour" ? extra : null,
-        realtime: range === "realtime" ? extra : null,
+        hours: kind === "hour" ? /** @type {HourRow[]} */ (extra) : null,
+        realtime: range === "realtime" ? /** @type {Realtime} */ (extra) : null,
         busy: false,
       });
       if (range === "realtime") scheduleRealtime();
       if (kind === "day") loadBaseline(site);
     } catch (error) {
       if (id !== seq) return;
-      if (state.signedIn && !isOwner && /not authorized/i.test(String((error && error.message) || error || ""))) {
+      if (state.signedIn && !isOwner && /not authorized/i.test(String((error && /** @type {{ message?: unknown }} */ (error).message) || error || ""))) {
         retryLoad = false;
       }
       emit({ html: failureHtml(error), busy: false });
@@ -383,6 +481,7 @@ export function createController({
         ...(signedIn ? { identity: auth.identity() } : {}),
       });
       state = { ...state, signedIn, principal };
+      /** @type {string[]} */
       let ids = [];
       try {
         if (signedIn) {
@@ -397,7 +496,7 @@ export function createController({
         if (id !== seq) return;
         if (route.name !== "site") {
           const failed =
-            signedIn && /not an owner/i.test(String(error && error.message))
+            signedIn && /not an owner/i.test(String(error && /** @type {{ message?: unknown }} */ (error).message))
               ? renderNotOwner({ principal, canisterId })
               : renderError(errorMessage(error));
           emit({ html: failed, busy: false });
@@ -436,6 +535,7 @@ export function createController({
     }
   }
 
+  /** @param {string | null} site */
   function pathForSite(site) {
     return sitePath(site, {
       canister: params.canister ?? undefined,
@@ -455,6 +555,7 @@ export function createController({
     retry() {
       return retryLoad ? load() : start();
     },
+    /** @param {string} site */
     selectSite(site) {
       if (!canisterId || !site || site === state.site) return Promise.resolve();
       stopTimer();
@@ -463,21 +564,25 @@ export function createController({
       navigate(pathForSite(site));
       return Promise.resolve();
     },
+    /** @param {unknown} text */
     setQuery(text) {
       query = String(text ?? "");
       if (sitesView) emit({ grid: gridHtml() });
     },
+    /** @param {string} id */
     setSort(id) {
       if (!SORTS.some((x) => x.id === id)) return;
       sort = id;
       if (sitesView) emit({ grid: gridHtml() });
     },
+    /** @param {string} id */
     selectMetric(id) {
       if (!METRICS.some((m) => m.id === id) || id === state.metric) return;
       state = { ...state, metric: id };
       if (canisterId) writeUrl();
       emit();
     },
+    /** @param {string} range */
     selectRange(range) {
       if (!canisterId || range === state.range || !state.site || !RANGES.some((preset) => preset.id === range)) return Promise.resolve();
       stopRefresh();
@@ -486,8 +591,15 @@ export function createController({
       startLive(false);
       return load();
     },
-    async selectCustomRange(fromDay, toDay) {
-      if (!canisterId || !state.site || !Number.isInteger(fromDay) || !Number.isInteger(toDay)) return;
+    /**
+     * @param {number | null} fromInput
+     * @param {number | null} toInput
+     */
+    async selectCustomRange(fromInput, toInput) {
+      if (!canisterId || !state.site || !Number.isInteger(fromInput) || !Number.isInteger(toInput)) return;
+      // both are integers here
+      const fromDay = /** @type {number} */ (fromInput);
+      const toDay = /** @type {number} */ (toInput);
       const today = todayDay();
       if (fromDay > toDay || toDay > today || fromDay < today - (MAX_CUSTOM_DAYS - 1)) return;
       if (state.range === CUSTOM_RANGE.id && fromDay === custom.from && toDay === custom.to) return;
@@ -497,12 +609,14 @@ export function createController({
       writeUrl();
       return load();
     },
+    /** @param {string} zone */
     selectZone(zone) {
       if (!ZONES.includes(zone) || zone === state.zone) return;
       state = { ...state, zone };
       writeUrl();
       emit();
     },
+    /** @param {number} day */
     async dayTop(day) {
       const site = state.site;
       if (!site || !client) return null;
@@ -521,6 +635,10 @@ export function createController({
       if (!state.site || !client || !isVisible()) return Promise.resolve();
       return fetchLive();
     },
+    /**
+     * @param {string} idText
+     * @param {string} originsText
+     */
     async createSite(idText, originsText) {
       if (!creating || submitting || !state.signedIn || !client) {
         return { error: "No site form is open." };

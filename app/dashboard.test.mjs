@@ -72,14 +72,20 @@ test("900px media block shows the nav behind the toggle", () => {
   const open = small.find((r) => r.selectors.includes('.dash .dash-nav-toggle[aria-expanded="true"] + .dash-nav'));
   assert.equal(open?.decls.top, "100%");
   assert.equal(small.find((r) => r.selectors.includes(".dash .dash-nav-toggle"))?.decls.display, "inline-flex");
-  assert.equal(rules.find((r) => r.media === null && r.selectors.includes(".dash .dash-nav-toggle"))?.decls.display, "none");
+  assert.equal(
+    rules.find((r) => r.media === null && r.selectors.includes(".dash .dash-nav-toggle"))?.decls.display,
+    "none",
+  );
 });
 
 test("has the upper part, h1, plot, axis and report", () => {
   assert.ok(tags.some((t) => t.attrs.class === "dash-sky"));
   assert.equal(find(tags, "say").name, "h1");
   for (const id of ["plot", "axis", "report"]) assert.ok(find(tags, id), id);
-  assert.deepEqual(tags.filter((t) => "aria-live" in t.attrs).map((t) => t.attrs.id), ["spike"]);
+  assert.deepEqual(
+    tags.filter((t) => "aria-live" in t.attrs).map((t) => t.attrs.id),
+    ["spike"],
+  );
   assert.equal(find(tags, "message").attrs.role, "status");
   assert.ok(indexOfId(tags, "plot") < indexOfId(tags, "axis"));
 });
@@ -270,17 +276,28 @@ test("clicking Custom range in the range menu leaves the date picker open", asyn
           const to = todayDay();
           const from = to - 6;
           render({
-            site: "a", range: "7d", metric: "visitors", from, to, zone: "local",
-            stats: { from, to, total: {}, days: [] }, html: markup.html``,
+            site: "a",
+            range: "7d",
+            metric: "visitors",
+            from,
+            to,
+            zone: "local",
+            stats: { from, to, total: {}, days: [] },
+            html: markup.html``,
           });
         },
       }),
     },
     "./custom-picker.js": customPicker,
   };
-  const { outputFiles: [script] } = await bundle({
+  const {
+    outputFiles: [script],
+  } = await bundle({
     entryPoints: [join(here, "dashboard/main.js")],
-    bundle: true, format: "cjs", write: false, external: Object.keys(modules),
+    bundle: true,
+    format: "cjs",
+    write: false,
+    external: Object.keys(modules),
   });
 
   class Element extends EventTarget {
@@ -289,16 +306,29 @@ test("clicking Custom range in the range menu leaves the date picker open", asyn
     classList = { add() {}, remove() {}, toggle() {} };
     setAttribute() {}
     removeAttribute() {}
-    querySelector() { return null; }
-    querySelectorAll() { return []; }
-    contains(el) { return this === el || this.children.some((child) => child.contains(el)); }
-    appendChild(el) { el.parent = this; this.children.push(el); }
-    replaceChildren(...children) { this.children = children; }
+    querySelector() {
+      return null;
+    }
+    querySelectorAll() {
+      return [];
+    }
+    contains(el) {
+      return this === el || this.children.some((child) => child.contains(el));
+    }
+    appendChild(el) {
+      el.parent = this;
+      this.children.push(el);
+    }
+    replaceChildren(...children) {
+      this.children = children;
+    }
     remove() {
       this.parent.children = this.parent.children.filter((child) => child !== this);
       this.parent = null;
     }
-    focus() { document.activeElement = this; }
+    focus() {
+      document.activeElement = this;
+    }
     click() {
       // The browser keeps the propagation path even when a click removes the menu.
       const path = [];
@@ -320,14 +350,17 @@ test("clicking Custom range in the range menu leaves the date picker open", asyn
   const chip = document.createElement("button");
   chip.dataset = { pick: "range" };
   chip.closest = () => chip;
-  say.querySelector = (selector) => selector === '[data-pick="range"]' ? chip : null;
+  say.querySelector = (selector) => (selector === '[data-pick="range"]' ? chip : null);
   say.appendChild(chip);
   document.body.appendChild(say);
 
   t.after(customPicker.closeCustomPicker);
   runInNewContext(script.text, {
-    document, window: { location: new URL("https://example.test/sites/a") },
-    URLSearchParams, setTimeout, require: (id) => modules[id],
+    document,
+    window: { location: new URL("https://example.test/sites/a") },
+    URLSearchParams,
+    setTimeout,
+    require: (id) => modules[id],
   });
   chip.click();
   const menu = document.body.children.find((el) => el.className === "pick-menu");
@@ -347,5 +380,9 @@ test("zone.css uses only declared tokens and no raw colour", () => {
   assert.equal(hasRawColor(css), false);
   assert.match(css, /var\(--color-text-muted\)/);
   const rules = cssRules(css);
-  for (const sel of [".dash-zone", ".dash-zone-switch", ".dash-zone-note"]) assert.ok(rules.some((r) => r.selectors.includes(sel)), sel);
+  for (const sel of [".dash-zone", ".dash-zone-switch", ".dash-zone-note"])
+    assert.ok(
+      rules.some((r) => r.selectors.includes(sel)),
+      sel,
+    );
 });

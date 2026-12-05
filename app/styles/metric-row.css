@@ -4,7 +4,9 @@
   gap: 32px;
   margin-top: 40px;
 }
-.dash .metric-row[hidden] { display: none; }
+.dash .metric-row[hidden] {
+  display: none;
+}
 
 .dash .metric-btn {
   position: relative;
@@ -31,7 +33,9 @@
   transform-origin: left;
   transition: transform 0.3s var(--ease-out);
 }
-.dash .metric-btn[aria-pressed="true"]::before { transform: scaleX(1); }
+.dash .metric-btn[aria-pressed="true"]::before {
+  transform: scaleX(1);
+}
 
 .dash .metric-label {
   display: block;
@@ -62,7 +66,9 @@
     gap: 22px 28px;
     margin-top: 28px;
   }
-  .dash .metric-num { font-size: 24px; }
+  .dash .metric-num {
+    font-size: 24px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
