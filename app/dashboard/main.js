@@ -33,9 +33,9 @@ import { mountLive } from "./live.js";
 import { reportStatus } from "./status.js";
 import { isStale, STALE_CLASS, STALE_IDS } from "./stale.js";
 import { initMap } from "./map.js";
-import { html, raw, replaceHtml, setHtml } from "../ui/html.js";
-import { init as initTabs } from "../ui/tabs.js";
-import { carryCanister } from "../ui/shell.js";
+import { html, raw, replaceHtml, setHtml } from "@cloud-engine-analytics/shared/ui/html.js";
+import { init as initTabs } from "@cloud-engine-analytics/shared/ui/tabs.js";
+import { carryCanister } from "@cloud-engine-analytics/shared/ui/shell.js";
 
 /** @typedef {import("./controller.js").State} State */
 /** @typedef {import("./range.js").Bucket} Bucket */

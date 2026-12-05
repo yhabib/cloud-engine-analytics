@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { startTags } from "../app/html-helpers.mjs";
-import { GITHUB_URL } from "../app/shell.mjs";
+import { GITHUB_URL } from "@cloud-engine-analytics/shared/shell.mjs";
 import { build, formatKb, renderHtml, trackerFile, trackerKb } from "./build.mjs";
 
 const A = "aaaaa-bbbbb-ccccc-ddddd-cai";

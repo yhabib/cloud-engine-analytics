@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { sayHtml, pageTitle } from "./say.js";
 import { cssRules, readStyle, tokenNames, usedVars, hasRawColor } from "../css-helpers.mjs";
-import { Html } from "../ui/html.js";
+import { Html } from "@cloud-engine-analytics/shared/ui/html.js";
 
 const DAY = (y, m, d) => Date.UTC(y, m - 1, d) / 86400000;
 const text = (html) =>

@@ -1,6 +1,6 @@
 // @ts-check
 // Keyboard shortcuts of the dashboard and the help panel that lists them.
-import { html, raw, setHtml } from "../ui/html.js";
+import { html, raw, setHtml } from "@cloud-engine-analytics/shared/ui/html.js";
 
 const KEYS = {
   s: "site",

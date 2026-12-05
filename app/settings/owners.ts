@@ -1,4 +1,4 @@
-import { html, setHtml, type Html } from "../ui/html.js";
+import { html, setHtml, type Html } from "@cloud-engine-analytics/shared/ui/html.js";
 import type { SectionContext } from "./types.ts";
 
 export interface OwnersState {

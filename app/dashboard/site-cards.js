@@ -1,7 +1,7 @@
 // @ts-check
 // HTML of the sites dashboard: header row, site cards, All sites card and loading placeholders.
 // Pure functions that return Html; no DOM.
-import { html, raw } from "../ui/html.js";
+import { html, raw } from "@cloud-engine-analytics/shared/ui/html.js";
 import { METRICS } from "./metrics.js";
 import { sitePath } from "./routes.js";
 import { renderSparkline } from "./sparkline.js";

@@ -2,7 +2,7 @@
 // World map of visitors by country. Pure functions that return markup; no dependencies.
 // Colours come from CSS (app/styles/map.css) through the class names used here.
 import { VIEWBOX, SHAPES } from "./world.js";
-import { html } from "../ui/html.js";
+import { html } from "@cloud-engine-analytics/shared/ui/html.js";
 
 /** @typedef {import("./types.js").Row} Row */
 /** @typedef {Row & { name?: string }} Place */
