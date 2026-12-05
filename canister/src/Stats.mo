@@ -1,4 +1,5 @@
 import Array "mo:core/Array";
+import List "mo:core/List";
 import Nat "mo:core/Nat";
 import Text "mo:core/Text";
 import VarArray "mo:core/VarArray";
@@ -176,6 +177,24 @@ module {
     first(sorted, maxRows);
   };
 
+  // One row per stored day and per top event name that has an entry on that day, by day, then name.
+  func eventDayRows(events : [Types.EventRow], days : [(Nat, Types.Day)]) : [Types.EventDayRow] {
+    let names = Array.sort<Text>(
+      Array.map<Types.EventRow, Text>(first(events, maxSeriesEvents), func r = r.name),
+      Text.compare,
+    );
+    let out = List.empty<Types.EventDayRow>();
+    for ((d, day) in days.vals()) {
+      for (name in names.vals()) {
+        switch (PureMap.get(day.events, Text.compare, name)) {
+          case (?e) List.add(out, { day = d; name; count = e.views; visitors = e.visitors });
+          case null {};
+        };
+      };
+    };
+    List.toArray(out);
+  };
+
   /// The stats of `site` for the given stored days (ascending, already picked for `from`..`to`).
   public func compute(site : Text, from : Nat, to : Nat, days : [(Nat, Types.Day)]) : Types.Stats {
     computeParts(site, from, to, days, Array.map<(Nat, Types.Day), Types.Day>(days, func((_, d)) = d));
@@ -187,6 +206,7 @@ module {
     var total : Types.Count = { views = 0; sessions = 0; visitors = 0; bounces = 0 };
     for ((_, d) in days.vals()) { total := add(total, d.total) };
     let ds = parts;
+    let events = eventRows(Array.map<Types.Day, CountMap>(ds, func d = d.events));
     {
       site = site;
       from = from;
@@ -208,9 +228,8 @@ module {
       oses = rows(Array.map<Types.Day, CountMap>(ds, func d = d.os));
       languages = rows(Array.map<Types.Day, CountMap>(ds, func d = d.language));
       timeZones = rows(Array.map<Types.Day, CountMap>(ds, func d = d.timeZone));
-      events = eventRows(Array.map<Types.Day, CountMap>(ds, func d = d.events));
-      // Placeholder: the series task fills eventDays.
-      eventDays = [];
+      events = events;
+      eventDays = eventDayRows(events, days);
       rejected = 0;
       // The Stats task fills pages and exitPages.
       pages = [];

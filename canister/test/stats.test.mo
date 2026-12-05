@@ -57,7 +57,6 @@ assert s.paths[2] == { key = "/c"; views = 0; sessions = 0; visitors = 1 };
 assert s.devices.size() == 1 and s.devices[0].views == 10;
 assert s.events.size() == 2;
 assert s.events[0] == { name = "signup"; count = 3; visitors = 3 };
-assert s.eventDays == [];
 assert s.events[1] == { name = "buy"; count = 1; visitors = 0 };
 
 // two days
@@ -159,3 +158,36 @@ assert bs.paths == [{ key = "/a"; views = 10; sessions = 6; visitors = 6 }];
 let bp = Stats.computeParts("s", 20, 21, [(20, bd1), (21, bd2)], [bd3]);
 assert bp.total == cb(9, 5, 5, 3);
 assert bp.days[1].bounces == 2;
+
+// eventDays
+assert e.eventDays == [];
+assert s.eventDays == [
+  { day = 10; name = "buy"; count = 1; visitors = 0 },
+  { day = 10; name = "signup"; count = 2; visitors = 2 },
+  { day = 11; name = "signup"; count = 1; visitors = 1 },
+];
+
+// only the top maxSeriesEvents names, in day then name order
+func nm(i : Nat) : Text = "ev" # (if (i < 10) "0" else "") # Nat.toText(i);
+let manyEv = Array.tabulate<(Text, Types.KeyCount)>(12, func i = (nm(i), ev(100 - i, 1)));
+let me1 = day(c(1, 1, 1), none, manyEv);
+let me2 = day(c(1, 1, 1), none, Array.tabulate<(Text, Types.KeyCount)>(12, func i = (nm(i), ev(i + 1, 2))));
+let mes = Stats.compute("s", 5, 6, [(5, me1), (6, me2)]);
+assert mes.eventDays.size() == Stats.maxSeriesEvents * 2;
+for (r in mes.eventDays.vals()) { assert r.name != nm(10) and r.name != nm(11) };
+for (i in Nat.range(0, 20)) {
+  let r = mes.eventDays[i];
+  assert r.day == 5 + i / 10 and r.name == nm(i % 10);
+  assert r.count == (if (i < 10) 100 - i else i % 10 + 1);
+  assert r.visitors == (if (i < 10) 1 else 2);
+};
+
+// computeParts: the series comes from the stored days; names from the rollup sum still get rows
+let rd1 = day(c(1, 1, 1), none, [("a", ev(1, 1))]);
+let rd2 = day(c(1, 1, 1), none, [("a", ev(2, 1)), ("b", ev(1, 1))]);
+let rollup = day(c(0, 0, 0), none, [("a", ev(5, 3)), ("z", ev(50, 7))]);
+let rp = Stats.computeParts("s", 7, 8, [(7, rd1), (8, rd2)], [rollup]);
+assert rp.events.size() == 2 and rp.events[0].name == "z";
+assert rp.eventDays == [{ day = 7; name = "a"; count = 1; visitors = 1 }, { day = 8; name = "a"; count = 2; visitors = 1 }];
+let rp2 = Stats.computeParts("s", 7, 8, [(7, rd1), (8, rd2)], [day(c(0, 0, 0), none, [("b", ev(9, 3))])]);
+assert rp2.eventDays == [{ day = 8; name = "b"; count = 1; visitors = 1 }];
