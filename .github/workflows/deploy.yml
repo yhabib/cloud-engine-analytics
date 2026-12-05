@@ -84,12 +84,13 @@ jobs:
         run: bash scripts/deploy.sh
 
       # The engine console reads the app icon from `/icon.svg` of the app.
+      # The landing page links to `/site/?id=landing`. Old links use `/sites/`.
       - name: Check the pages answer
         env:
           url: ${{ steps.ids.outputs.url }}
           app_url: ${{ steps.ids.outputs.app_url }}
         run: |
-          for page in "$url/" "$app_url/" "$app_url/icon.svg"; do
+          for page in "$url/" "$app_url/" "$app_url/icon.svg" "$app_url/sites/" "$app_url/sites/landing" "$app_url/site/?id=landing"; do
             ok=
             for attempt in 1 2 3 4 5 6; do
               if curl --fail --silent --show-error --max-time 20 --output /dev/null "$page"; then
