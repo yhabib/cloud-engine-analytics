@@ -3,6 +3,8 @@ import { createClient, createAuth } from "../lib/api.js";
 import {
   todayDay,
   buckets,
+  noteBuckets,
+  NOTE_RANGE,
   hourBuckets,
   minuteBuckets,
   seriesKind,
@@ -94,6 +96,14 @@ function kindOf(state) {
   });
 }
 
+// The days of the note view, for the range chip of the sentence.
+/** @param {State} state */
+function daysOf(state) {
+  return state.range === NOTE_RANGE && state.from != null && state.to != null
+    ? { from: state.from, to: state.to }
+    : undefined;
+}
+
 /**
  * @param {State} state
  * @param {string | null} kind
@@ -108,6 +118,7 @@ function totalHtml(state, kind) {
     kind,
     from: state.from,
     to: state.to,
+    days: daysOf(state),
     zone: state.zone,
   });
 }
@@ -130,6 +141,7 @@ function seriesOf(state, kind) {
   const stats = /** @type {Stats} */ (state.stats); // only the day branch reads it, and it has stats
   if (kind === "hour") return hourBuckets(state.hours ?? [], /** @type {number} */ (state.from), Date.now());
   if (kind === "minute") return minuteBuckets(state.realtime?.minutes ?? []);
+  if (state.range === NOTE_RANGE) return noteBuckets(stats.days, /** @type {number} */ (state.day), todayDay());
   return buckets(stats.days, state.range, stats.from, stats.to);
 }
 
@@ -214,6 +226,7 @@ function onScrub(i) {
         kind,
         from: current.from,
         to: current.to,
+        days: daysOf(current),
         zone: current.zone,
       })
     : totalHtml(current, kind);
