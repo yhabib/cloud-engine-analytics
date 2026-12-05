@@ -35,15 +35,31 @@ function fakes(stored, { throwing = false } = {}) {
   const attrs = {};
   const button = {
     innerHTML: "",
-    setAttribute: (k, v) => { attrs[k] = v; },
-    addEventListener: (t, f) => { listeners[t] = f; },
+    setAttribute: (k, v) => {
+      attrs[k] = v;
+    },
+    addEventListener: (t, f) => {
+      listeners[t] = f;
+    },
   };
   const store = { saved: {} };
   const storage = {
-    getItem: (k) => { if (throwing) throw new Error("denied"); return stored ?? null; },
-    setItem: (k, v) => { if (throwing) throw new Error("denied"); store.saved[k] = v; },
+    getItem: (k) => {
+      if (throwing) throw new Error("denied");
+      return stored ?? null;
+    },
+    setItem: (k, v) => {
+      if (throwing) throw new Error("denied");
+      store.saved[k] = v;
+    },
   };
-  const mq = { matches: false, handlers: [], addEventListener(_, f) { this.handlers.push(f); } };
+  const mq = {
+    matches: false,
+    handlers: [],
+    addEventListener(_, f) {
+      this.handlers.push(f);
+    },
+  };
   const root = { dataset: {} };
   return { button, attrs, listeners, storage, store, mq, root, matchMedia: () => mq };
 }
@@ -111,9 +127,17 @@ function runInline(stored, { throwing = false, dark = false } = {}) {
   const document = { documentElement: { dataset: {} } };
   const ctx = {
     document,
-    matchMedia: (q) => { assert.equal(q, "(prefers-color-scheme: dark)"); return { matches: dark }; },
+    matchMedia: (q) => {
+      assert.equal(q, "(prefers-color-scheme: dark)");
+      return { matches: dark };
+    },
   };
-  if (throwing) Object.defineProperty(ctx, "localStorage", { get() { throw new Error("denied"); } });
+  if (throwing)
+    Object.defineProperty(ctx, "localStorage", {
+      get() {
+        throw new Error("denied");
+      },
+    });
   else ctx.localStorage = stored === undefined ? {} : { theme: stored };
   vm.runInNewContext(src, ctx);
   return document.documentElement.dataset.theme;

@@ -5,8 +5,26 @@ import { start } from "../src/tracker.ts";
 
 const fixturePath = fileURLToPath(new URL("../../canister/test/fixtures/beacons.mo", import.meta.url));
 const FIELDS = [
-  "title", "origin", "pathname", "search", "referrerUrl", "browserLanguage", "browserTimeZone",
-  "event", "value", "url", "body", "name", "path", "referrer", "utmSource", "utmMedium", "utmCampaign", "ref", "language", "timeZone",
+  "title",
+  "origin",
+  "pathname",
+  "search",
+  "referrerUrl",
+  "browserLanguage",
+  "browserTimeZone",
+  "event",
+  "value",
+  "url",
+  "body",
+  "name",
+  "path",
+  "referrer",
+  "utmSource",
+  "utmMedium",
+  "utmCampaign",
+  "ref",
+  "language",
+  "timeZone",
 ];
 
 function parseFixture() {

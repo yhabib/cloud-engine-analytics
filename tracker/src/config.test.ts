@@ -21,9 +21,12 @@ describe("readConfig", () => {
   });
 
   it("builds the endpoint", () => {
-    expect(
-      readConfig(el({ "data-site-id": "s", "data-canister-url": "https://abc.icp0.io" })),
-    ).toEqual({ site: "s", endpoint: "https://abc.icp0.io/e?site=s", hashRoutes: true, patterns: [] });
+    expect(readConfig(el({ "data-site-id": "s", "data-canister-url": "https://abc.icp0.io" }))).toEqual({
+      site: "s",
+      endpoint: "https://abc.icp0.io/e?site=s",
+      hashRoutes: true,
+      patterns: [],
+    });
   });
 
   it.each([
@@ -38,20 +41,18 @@ describe("readConfig", () => {
   });
 
   it("removes trailing slashes", () => {
-    expect(
-      readConfig(el({ "data-site-id": "s", "data-canister-url": "https://abc.icp0.io//" }))?.endpoint,
-    ).toBe("https://abc.icp0.io/e?site=s");
+    expect(readConfig(el({ "data-site-id": "s", "data-canister-url": "https://abc.icp0.io//" }))?.endpoint).toBe(
+      "https://abc.icp0.io/e?site=s",
+    );
   });
 });
 
 describe("isLocalhost", () => {
-  it.each(["", "localhost", "app.localhost", "127.0.0.1", "127.1.2.3", "0.0.0.0", "::1", "[::1]"])(
-    "true for %j",
-    (h) => expect(isLocalhost(h)).toBe(true),
+  it.each(["", "localhost", "app.localhost", "127.0.0.1", "127.1.2.3", "0.0.0.0", "::1", "[::1]"])("true for %j", (h) =>
+    expect(isLocalhost(h)).toBe(true),
   );
-  it.each(["example.com", "mylocalhost.com", "localhost.com", "128.0.0.1", "1.127.0.0", "::2"])(
-    "false for %j",
-    (h) => expect(isLocalhost(h)).toBe(false),
+  it.each(["example.com", "mylocalhost.com", "localhost.com", "128.0.0.1", "1.127.0.0", "::2"])("false for %j", (h) =>
+    expect(isLocalhost(h)).toBe(false),
   );
 });
 
