@@ -74,7 +74,7 @@ test("has the upper part, h1, plot, axis and report", () => {
   assert.ok(tags.some((t) => t.attrs.class === "dash-sky"));
   assert.equal(find(tags, "say").name, "h1");
   for (const id of ["plot", "axis", "report"]) assert.ok(find(tags, id), id);
-  assert.ok(!tags.some((t) => "aria-live" in t.attrs));
+  assert.deepEqual(tags.filter((t) => "aria-live" in t.attrs).map((t) => t.attrs.id), ["spike"]);
   assert.equal(find(tags, "message").attrs.role, "status");
   assert.ok(indexOfId(tags, "plot") < indexOfId(tags, "axis"));
 });
@@ -212,4 +212,14 @@ test("#report-status is a visually hidden status inside main, before #report", (
   const main = tags.findIndex((t) => t.name === "main");
   assert.ok(main >= 0 && main < tags.indexOf(status));
   assert.ok(tags.indexOf(status) < indexOfId(tags, "report"));
+});
+
+test("one #spike paragraph sits after #metrics", () => {
+  assert.equal(tags.filter((t) => t.attrs.id === "spike").length, 1);
+  const spike = find(tags, "spike");
+  assert.equal(spike.name, "p");
+  assert.equal(spike.attrs.class, "dash-spike");
+  assert.equal(spike.attrs["aria-live"], "polite");
+  assert.ok(!("style" in spike.attrs));
+  assert.ok(indexOfId(tags, "metrics") < indexOfId(tags, "spike"));
 });
