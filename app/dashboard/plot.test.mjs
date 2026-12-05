@@ -596,7 +596,7 @@ test("markers sit on the bar of the note for 7d and 30d", () => {
     ["7d", 7],
     ["30d", 30],
   ]) {
-    const { chart, notes } = noteSetup();
+    const { plot, chart, notes } = noteSetup();
     const series = mk(Array(n).fill(1));
     chart.update(series, {
       metric: "visitors",
@@ -611,6 +611,7 @@ test("markers sit on the bar of the note for 7d and 30d", () => {
     assert.equal(notes().length, 1);
     assert.equal(notes()[0].attrs["data-note-day"], String(series[2].start));
     assert.equal(notes()[0].style.gridColumn, "3");
+    assert.equal(plot.children[3].style.gridTemplateColumns, `repeat(${n}, minmax(0, 1fr))`);
     assert.match(notes()[0].attrs["aria-label"], /^Note on [A-Z][a-z]{2} \d+: a$/);
   }
 });

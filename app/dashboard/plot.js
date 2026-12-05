@@ -368,6 +368,7 @@ export function mountChart(plotEl, axisEl, { onScrub } = {}) {
         markers.push(marker);
       }
     }
+    notesEl.style.gridTemplateColumns = `repeat(${list.length}, minmax(0, 1fr))`;
     notesEl.replaceChildren(...markers);
   }
 
