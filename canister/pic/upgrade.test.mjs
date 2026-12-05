@@ -211,7 +211,8 @@ for (const version of versions) {
           assert.deepEqual(a.days.map(strip), b.days.map(strip), `${label} ${site} days`);
           assert.deepEqual(a.paths, b.paths, `${label} ${site} paths`);
           assert.deepEqual(a.referrers, b.referrers, `${label} ${site} referrers`);
-          assert.deepEqual(a.events, b.events, `${label} ${site} events`);
+          // Events stored before visitors existed keep their count and have 0 visitors.
+          assert.deepEqual(a.events.map(({ visitors, ...r }) => r), b.events, `${label} ${site} events`);
           if (hasBounces) {
             const bb = statsBeforeB[site];
             assert.equal(a.total.bounces, bb.total.bounces, `${label} ${site} total bounces`);
@@ -226,8 +227,9 @@ for (const version of versions) {
       await upgradeCanister(pic, canisterId, head);
       const actor = pic.createActor({ idlFactory, canisterId });
       actor.setIdentity(owner);
+      const expectedSites = before.sites.map((s) => ({ ...s, pathPatterns: [] }));
       assert.deepEqual(await actor.get_owners(), before.owners);
-      assert.deepEqual(await actor.list_sites(), before.sites);
+      assert.deepEqual(await actor.list_sites(), expectedSites);
       assert.deepEqual(await actor.list_public_sites(), before.pub);
       await check(actor, 'after upgrade');
       await checkMonths(actor, 'after upgrade');
@@ -260,7 +262,7 @@ for (const version of versions) {
       assert.deepEqual(s2.paths, grown.paths);
       const sb = await again.stats('beta', BigInt(DAY1), BigInt(DAY2));
       assert.deepEqual(sb.days, (await actor.stats('beta', BigInt(DAY1), BigInt(DAY2))).days);
-      assert.deepEqual(await again.list_sites(), before.sites);
+      assert.deepEqual(await again.list_sites(), expectedSites);
       assert.deepEqual(await again.get_owners(), before.owners);
       assert.equal(await aprilViews(again), aprilBefore + 1n);
       await check(again, 'after second upgrade');

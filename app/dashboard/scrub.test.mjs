@@ -50,7 +50,7 @@ test("scrubbing the chart shows one day in the metric row, and the totals again 
   const row = mountMetricRow(el, {});
   const chart = mountChart(plot, axis, { onScrub: (i) => row.scrub(i) });
   const nums = () => el.children.map((b) => b.children[1].textContent);
-  const of = (c) => [c.visitors, c.views, c.sessions, c.views / c.sessions].map((v) => (Number.isInteger(v) ? String(v) : v.toFixed(1)));
+  const of = (c) => [c.visitors, c.views, c.sessions, c.views / c.sessions].map((v) => (Number.isInteger(v) ? String(v) : v.toFixed(1))).concat(`${Math.round((c.bounces / c.sessions) * 100)}%`);
   row.update({ total, series, metric: "visitors" });
   chart.update(series, { metric: "visitors", rangeId: "7d" });
   assert.deepEqual(nums(), of(total));

@@ -4,6 +4,7 @@ import { gateHtml } from "./gate.js";
 import { createController } from "./controller.js";
 import { resolveCanisterId, readCanisterEnv } from "../dashboard/canister-id.js";
 import { mount as mountSites } from "./sites.js";
+import { mount as mountViewers } from "./viewers.js";
 import { mount as mountOwners } from "./owners.js";
 
 const $ = (id) => document.getElementById(id);
@@ -33,6 +34,7 @@ const controller = createController({
   canisterId,
   sections: [
     { root: $("sites-section"), mount: mountSites },
+    { root: $("viewers-section"), mount: mountViewers },
     { root: $("owners-section"), mount: mountOwners },
   ],
   render,

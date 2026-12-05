@@ -38,6 +38,17 @@ module {
     else "Other";
   };
 
+  // Lower-case substrings that mark a bot, crawler, headless browser or uptime monitor.
+  let botMarkers : [Text] = [
+    "bot", "crawler", "crawl", "spider", "headless", "slurp", "lighthouse", "pingdom",
+    "uptimerobot", "uptime-kuma", "statuscake", "site24x7", "freshping", "betteruptime",
+    "hetrixtools", "checkly", "datadogsynthetics", "newrelicpinger", "pagespeed", "gtmetrix",
+  ];
+
+  /// True if the User-Agent is a known bot, crawler, headless browser or uptime
+  /// monitor. Matching is case-insensitive on substrings. An empty User-Agent is not a bot.
+  public func isBot(ua : Text) : Bool = anyOf(Text.toLower(ua), botMarkers);
+
   /// Classify a User-Agent string. Substrings are matched case-sensitively.
   public func classify(ua : Text) : Client = {
     device = deviceOf(ua);

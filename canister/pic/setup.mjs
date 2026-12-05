@@ -1,6 +1,6 @@
 // Shared helpers of the PocketIC tests of the analytics canister.
 import { execFile } from 'node:child_process';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, renameSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -34,11 +34,13 @@ export const idlFactory = ({ IDL }) => {
     views: IDL.Nat,
     visitors: IDL.Nat,
   });
-  const EventRow = IDL.Record({ count: IDL.Nat, name: IDL.Text });
+  const EventRow = IDL.Record({ count: IDL.Nat, name: IDL.Text, visitors: IDL.Nat });
+  const EventDayRow = IDL.Record({ count: IDL.Nat, day: IDL.Nat, name: IDL.Text, visitors: IDL.Nat });
   const Stats = IDL.Record({
     browsers: IDL.Vec(Row),
     days: IDL.Vec(DayRow),
     devices: IDL.Vec(Row),
+    eventDays: IDL.Vec(EventDayRow),
     events: IDL.Vec(EventRow),
     from: IDL.Nat,
     languages: IDL.Vec(Row),
@@ -50,11 +52,15 @@ export const idlFactory = ({ IDL }) => {
     to: IDL.Nat,
     total: Count,
     utmSources: IDL.Vec(Row),
+    utmMediums: IDL.Vec(Row),
+    utmCampaigns: IDL.Vec(Row),
+    refs: IDL.Vec(Row),
   });
   const SiteInfo = IDL.Record({
     id: IDL.Text,
     isPublic: IDL.Bool,
     origins: IDL.Vec(IDL.Text),
+    pathPatterns: IDL.Vec(IDL.Text),
   });
   const HourRow = IDL.Record({
     bounces: IDL.Nat,
@@ -70,6 +76,11 @@ export const idlFactory = ({ IDL }) => {
     visitors: IDL.Nat,
   });
   const Realtime = IDL.Record({ live: IDL.Nat, minutes: IDL.Vec(MinuteRow) });
+  const Resources = IDL.Record({
+    cycles: IDL.Nat,
+    memoryBytes: IDL.Nat,
+    stableMemoryBytes: IDL.Nat,
+  });
   const HeaderField = IDL.Tuple(IDL.Text, IDL.Text);
   const HttpRequest = IDL.Record({
     body: IDL.Vec(IDL.Nat8),
@@ -92,6 +103,7 @@ export const idlFactory = ({ IDL }) => {
   });
   return IDL.Service({
     add_owner: IDL.Func([IDL.Principal], [], []),
+    add_viewer: IDL.Func([IDL.Text, IDL.Principal], [], []),
     add_site: IDL.Func([IDL.Text, IDL.Vec(IDL.Text)], [], []),
     delete_site_data: IDL.Func([IDL.Text], [], []),
     get_owners: IDL.Func([], [IDL.Vec(IDL.Principal)], ['query']),
@@ -101,11 +113,15 @@ export const idlFactory = ({ IDL }) => {
     http_request_update: IDL.Func([HttpUpdateRequest], [HttpResponse], []),
     list_public_sites: IDL.Func([], [IDL.Vec(IDL.Text)], ['query']),
     list_sites: IDL.Func([], [IDL.Vec(SiteInfo)], ['query']),
+    list_viewers: IDL.Func([IDL.Text], [IDL.Vec(IDL.Principal)], ['query']),
     live: IDL.Func([IDL.Text], [IDL.Nat], ['query']),
     overview: IDL.Func([IDL.Nat, IDL.Nat], [IDL.Vec(SiteHours)], ['query']),
     realtime: IDL.Func([IDL.Text], [Realtime], ['query']),
     remove_owner: IDL.Func([IDL.Principal], [], []),
     remove_site: IDL.Func([IDL.Text], [], []),
+    set_path_patterns: IDL.Func([IDL.Text, IDL.Vec(IDL.Text)], [], []),
+    remove_viewer: IDL.Func([IDL.Text, IDL.Principal], [], []),
+    resources: IDL.Func([], [Resources], ['query']),
     set_owners: IDL.Func([IDL.Vec(IDL.Principal)], [], []),
     set_site_public: IDL.Func([IDL.Text, IDL.Bool], [], []),
     stats: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat], [Stats], ['query']),
@@ -137,6 +153,8 @@ export async function buildWasm(canisterDir, outFile) {
   const moc = mocOut.trim().split('\n').pop().trim();
   const { stdout: sources } = await run('mops', ['sources'], opts);
   mkdirSync(dirname(resolve(outFile)), { recursive: true });
+  // compile to a private file and rename it, so test files running in parallel never read a half-written wasm
+  const tmpFile = resolve(outFile).replace(/\.wasm$/, `.${process.pid}.wasm`);
   await run(
     moc,
     [
@@ -144,7 +162,7 @@ export async function buildWasm(canisterDir, outFile) {
       '--idl',
       '--stable-types',
       '-o',
-      resolve(outFile),
+      tmpFile,
       'src/main.mo',
       ...sources.trim().split(/\s+/).filter(Boolean),
       '--public-metadata',
@@ -154,6 +172,7 @@ export async function buildWasm(canisterDir, outFile) {
     ],
     opts,
   );
+  renameSync(tmpFile, resolve(outFile));
   return outFile;
 }
 

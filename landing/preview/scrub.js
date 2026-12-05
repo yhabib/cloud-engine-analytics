@@ -1,10 +1,11 @@
 // Scrub and key logic of the traffic chart. No DOM globals: elements are passed in.
 import { indexFromX, stepIndex } from "../../app/dashboard/plot.js";
+import { setHtml } from "../../app/ui/html.js";
 import { renderDaySentence, renderSentence } from "./render.js";
 
 /**
  * chart: element with addEventListener and classList; bars: elements with classList;
- * sentence: element with innerHTML; rect(): {left, width} of the bar area.
+ * sentence: element whose markup setHtml replaces; rect(): {left, width} of the bar area.
  */
 export function mountScrub({ chart, bars, sentence, rect, values, from, total }) {
   const n = bars.length;
@@ -14,8 +15,10 @@ export function mountScrub({ chart, bars, sentence, rect, values, from, total })
     if (next === at) return;
     at = next;
     chart.classList.toggle("land-traffic-chart--scrub", at != null);
-    bars.forEach((b, j) => b.classList.toggle("land-traffic-bar--on", j === at));
-    sentence.innerHTML = at == null ? renderSentence(total) : renderDaySentence(values[at], from + at);
+    bars.forEach((b, j) => {
+      b.classList.toggle("land-traffic-bar--on", j === at);
+    });
+    setHtml(sentence, at == null ? renderSentence(total) : renderDaySentence(values[at], from + at));
   }
   chart.addEventListener("pointermove", (e) => {
     const r = rect();

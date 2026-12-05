@@ -1,11 +1,9 @@
-// Plain SVG charts. Pure functions that return markup strings; no DOM, no dependencies.
+// Plain SVG charts. Pure functions that return Html values; no DOM, no dependencies.
 // Colours and fonts come from CSS through the class names used here.
 
-const ENTITIES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+import { html } from "../ui/html.js";
 
-export function escape(text) {
-  return String(text ?? "").replace(/[&<>"']/g, (c) => ENTITIES[c]);
-}
+export { escape } from "../ui/html.js";
 
 const METRIC_NAMES = { views: "views", sessions: "sessions", visitors: "visitors" };
 
@@ -55,18 +53,18 @@ export function lineChart(
   const y = (v) => top + plotH - (plotH * v) / nice;
 
   const parts = [];
-  if (title) parts.push(`<title>${escape(title)}</title>`);
+  if (title) parts.push(html`<title>${title}</title>`);
 
   for (let i = 0; i <= divs; i++) {
     const v = (nice * i) / divs;
     const gy = coord(y(v));
-    parts.push(`<line class="chart__grid" x1="${left}" x2="${width - right}" y1="${gy}" y2="${gy}"/>`);
+    parts.push(html`<line class="chart__grid" x1="${left}" x2="${width - right}" y1="${gy}" y2="${gy}"/>`);
     parts.push(
-      `<text class="chart__label chart__label--y" x="${left - 6}" y="${gy}" text-anchor="end" dominant-baseline="middle">${escape(num(v))}</text>`,
+      html`<text class="chart__label chart__label--y" x="${left - 6}" y="${gy}" text-anchor="end" dominant-baseline="middle">${num(v)}</text>`,
     );
   }
   const baseY = coord(top + plotH);
-  parts.push(`<line class="chart__axis" x1="${left}" x2="${width - right}" y1="${baseY}" y2="${baseY}"/>`);
+  parts.push(html`<line class="chart__axis" x1="${left}" x2="${width - right}" y1="${baseY}" y2="${baseY}"/>`);
 
   if (n > 0) {
     const slots = Math.max(2, Math.min(n, Math.floor(plotW / 100)));
@@ -76,26 +74,26 @@ export function lineChart(
     for (const i of shown) {
       const anchor = n === 1 ? "middle" : i === 0 ? "start" : i === n - 1 ? "end" : "middle";
       parts.push(
-        `<text class="chart__label chart__label--x" x="${coord(x(i))}" y="${height - 8}" text-anchor="${anchor}">${escape(data[i].label)}</text>`,
+        html`<text class="chart__label chart__label--x" x="${coord(x(i))}" y="${height - 8}" text-anchor="${anchor}">${data[i].label}</text>`,
       );
     }
   }
 
   if (n > 0) {
     for (const m of metrics) {
-      const cls = escape(String(m).replace(/[^a-z0-9_-]/gi, ""));
+      const cls = String(m).replace(/[^a-z0-9_-]/gi, "");
       const pts = data.map((b, i) => [x(i), y(Number(b[m]) || 0)]);
       const d =
         n === 1
           ? `M${coord(pts[0][0] - 8)} ${coord(pts[0][1])}H${coord(pts[0][0] + 8)}`
           : pts.map((p, i) => `${i ? "L" : "M"}${coord(p[0])} ${coord(p[1])}`).join("");
-      parts.push(`<path class="chart__line chart__line--${cls}" d="${d}" fill="none"/>`);
+      parts.push(html`<path class="chart__line chart__line--${cls}" d="${d}" fill="none"/>`);
     }
     for (let i = 0; i < n; i++) {
       const b = data[i];
       const text = `${b.label}: ${metrics.map((m) => `${METRIC_NAMES[m] ?? m} ${num(Number(b[m]) || 0)}`).join(", ")}`;
       parts.push(
-        `<circle class="chart__point" cx="${coord(x(i))}" cy="${coord(y(Number(b[metrics[0]]) || 0))}" r="3"><title>${escape(text)}</title></circle>`,
+        html`<circle class="chart__point" cx="${coord(x(i))}" cy="${coord(y(Number(b[metrics[0]]) || 0))}" r="3"><title>${text}</title></circle>`,
       );
     }
   }
@@ -106,5 +104,5 @@ export function lineChart(
       ? "No data."
       : `${metrics.join(", ")} from ${data[0].label} to ${data[n - 1].label}, maximum ${num(max)}.`);
 
-  return `<svg class="chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="${escape(summary)}">${parts.join("")}</svg>`;
+  return html`<svg class="chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="${summary}">${parts}</svg>`;
 }

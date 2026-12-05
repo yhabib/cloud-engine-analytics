@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { isoOfDay } from "./range.js";
 import { parseRoute, sitePath } from "./routes.js";
 
 const fixture = JSON.parse(
@@ -43,4 +44,38 @@ test("sitePath", () => {
     sitePath("a", { canister: "rrkah-fqaaa-aaaaa-aaaaq-cai", range: "7d" }),
     "/sites/a?canister=rrkah-fqaaa-aaaaa-aaaaq-cai&range=7d",
   );
+});
+
+const custom = JSON.parse(
+  readFileSync(new URL("./fixtures/custom-range.json", import.meta.url), "utf8"),
+);
+
+test("sitePath writes every custom-range fixture entry", () => {
+  for (const { path, site, params, parseOnly } of custom) {
+    if (parseOnly) continue;
+    assert.equal(
+      sitePath(site, {
+        canister: params.canister ?? undefined,
+        range: params.range,
+        from: params.from == null ? undefined : isoOfDay(params.from),
+        to: params.to == null ? undefined : isoOfDay(params.to),
+        metric: params.metric,
+        tz: params.tz,
+      }),
+      path,
+    );
+  }
+});
+
+const shareLinks = JSON.parse(
+  readFileSync(new URL("../settings/fixtures/share-links.json", import.meta.url), "utf8"),
+);
+
+test("parseRoute reads every share-links fixture entry", () => {
+  for (const row of shareLinks) {
+    const url = new URL(row.url);
+    assert.deepEqual(parseRoute(url.pathname), { name: "site", site: row.site });
+    assert.equal(url.origin, row.origin);
+    assert.equal(url.searchParams.get("canister"), row.canister);
+  }
 });
