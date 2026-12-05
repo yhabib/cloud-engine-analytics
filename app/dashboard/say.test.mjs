@@ -2,9 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { sayHtml, pageTitle } from "./say.js";
 import { cssRules, readStyle, tokenNames, usedVars, hasRawColor } from "../css-helpers.mjs";
+import { Html } from "../ui/html.js";
 
 const DAY = (y, m, d) => Date.UTC(y, m - 1, d) / 86400000;
-const text = (html) => html.replace(/<svg[\s\S]*?<\/svg>/g, "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+const text = (html) => String(html).replace(/<svg[\s\S]*?<\/svg>/g, "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
 
 test("sentence for each metric and range", () => {
   const cases = [
@@ -19,7 +20,7 @@ test("sentence for each metric and range", () => {
 });
 
 test("three buttons with menu attributes", () => {
-  const html = sayHtml({ site: "a", metric: "views", value: 5, rangeId: "7d", bucket: null });
+  const html = String(sayHtml({ site: "a", metric: "views", value: 5, rangeId: "7d", bucket: null }));
   for (const p of ["site", "metric", "range"]) assert.match(html, new RegExp(`data-pick="${p}"`));
   assert.equal(html.match(/aria-haspopup="menu"/g).length, 3);
   assert.equal(html.match(/aria-expanded="false"/g).length, 3);
@@ -35,19 +36,34 @@ test("singular units", () => {
 test("day bucket", () => {
   const html = sayHtml({ site: "landing", metric: "visitors", value: 63, rangeId: "30d", bucket: { start: DAY(2020, 12, 1) } });
   assert.equal(text(html), "landing had 63 visitors on Tuesday, Dec 1.");
-  assert.doesNotMatch(html, /data-pick="range"/);
+  assert.doesNotMatch(String(html), /data-pick="range"/);
 });
 
 test("month bucket", () => {
   const html = sayHtml({ site: "landing", metric: "views", value: 9, rangeId: "12m", bucket: { start: DAY(2020, 11, 1) } });
   assert.equal(text(html), "landing had 9 page views in November.");
-  assert.doesNotMatch(html, /data-pick="range"/);
+  assert.doesNotMatch(String(html), /data-pick="range"/);
 });
 
 test("escapes the site", () => {
-  const html = sayHtml({ site: '<img src=x onerror="1">&', metric: "views", value: 2, rangeId: "7d", bucket: null });
+  const html = String(sayHtml({ site: '<img src=x onerror="1">&', metric: "views", value: 2, rangeId: "7d", bucket: null }));
   assert.doesNotMatch(html, /<img/);
   assert.match(html, /&lt;img src=x onerror=&quot;1&quot;&gt;&amp;/);
+});
+
+test("returns Html with the site and bucket label escaped", () => {
+  const sentence = sayHtml({
+    site: "<img src=x onerror=alert(1)>",
+    metric: "views",
+    value: 2,
+    rangeId: "realtime",
+    bucket: { minute: 1, label: "<b>14:05</b>" },
+  });
+  assert.ok(sentence instanceof Html);
+  const markup = String(sentence);
+  assert.match(markup, /&lt;img src=x onerror=alert\(1\)&gt;/);
+  assert.match(markup, /at &lt;b&gt;14:05&lt;\/b&gt; UTC/);
+  assert.doesNotMatch(markup, /<img|<\/?b>/);
 });
 
 test("say.css uses only declared tokens and no raw colour", () => {
@@ -68,7 +84,8 @@ test("break after the metric chip", () => {
   const range = sayHtml({ site: "landing", metric: "visitors", value: 9, rangeId: "30d", bucket: null });
   const day = sayHtml({ site: "landing", metric: "visitors", value: 9, rangeId: "30d", bucket: { start: DAY(2020, 12, 1) } });
   const month = sayHtml({ site: "landing", metric: "views", value: 9, rangeId: "12m", bucket: { start: DAY(2020, 11, 1) } });
-  for (const [html, word] of [[range, "in"], [day, "on"], [month, "in"]]) {
+  for (const [sentence, word] of [[range, "in"], [day, "on"], [month, "in"]]) {
+    const html = String(sentence);
     assert.equal(html.match(/<br/g).length, 1);
     assert.equal(html.match(/<br class="say-br">/g).length, 1);
     assert.match(html, new RegExp(`</button><br class="say-br"> ${word} `));
@@ -98,16 +115,16 @@ test("bounce rate sentence with a and an", () => {
 test("bounce rate sentence without a value", () => {
   const html = sayHtml({ site: "landing", metric: "bounce-rate", value: null, rangeId: "30d", bucket: null });
   assert.equal(text(html), "landing had no bounce rate in the last 30 days.");
-  assert.match(html, /class="say-num">no</);
+  assert.match(String(html), /class="say-num">no</);
   assert.equal(text(sayHtml({ site: "landing", metric: "bounce-rate", value: null, rangeId: "12m", bucket: { start: DAY(2020, 11, 1) } })), "landing had no bounce rate in November.");
 });
 
 test("article stays outside the chip and the site is still escaped", () => {
-  const html = sayHtml({ site: "<b>", metric: "bounce-rate", value: 0.42, rangeId: "7d", bucket: null });
+  const html = String(sayHtml({ site: "<b>", metric: "bounce-rate", value: 0.42, rangeId: "7d", bucket: null }));
   assert.match(html, /had a <button type="button" class="say-tok" data-pick="metric"/);
   assert.match(html, /&lt;b&gt;/);
   assert.doesNotMatch(html, /<b>/);
-  assert.doesNotMatch(sayHtml({ site: "a", metric: "views", value: 8, rangeId: "7d", bucket: null }), /had an? </);
+  assert.doesNotMatch(String(sayHtml({ site: "a", metric: "views", value: 8, rangeId: "7d", bucket: null })), /had an? </);
 });
 
 
@@ -162,7 +179,7 @@ test("custom range chip for one day and for several days", () => {
   const say = (from, to) => sayHtml({ site: "a", metric: "views", value: 5, rangeId: "custom", bucket: null, from, to });
   assert.equal(text(say(DAY(2026, 3, 3), DAY(2026, 3, 3))), "a had 5 page views on Mar 3, 2026.");
   assert.equal(text(say(DAY(2026, 3, 1), DAY(2026, 3, 9))), "a had 5 page views from Mar 1, 2026 to Mar 9, 2026.");
-  assert.match(say(DAY(2026, 3, 1), DAY(2026, 3, 9)), /data-pick="range"/);
+  assert.match(String(say(DAY(2026, 3, 1), DAY(2026, 3, 9))), /data-pick="range"/);
 });
 
 test("hour bucket in utc and in the local zone", () => {
