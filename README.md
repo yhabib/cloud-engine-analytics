@@ -21,7 +21,7 @@ The country is approximate for now. The gateway computes it but does not forward
 
 ## Install on your engine
 
-The app is two canisters: the backend (`analytics`) and the dashboard (`app`). The engine console shows them as one app, "Analytics". You need git, Node.js (with npm), the icp CLI, mops and ic-wasm. Install the last three with `npm install --global @icp-sdk/icp-cli @icp-sdk/ic-wasm ic-mops`. The install script checks that all of them are on your PATH.
+The app is two canisters: the backend (`analytics`) and the dashboard (`app`). The engine console shows them as one app, "Analytics". You need git, Node.js 24 or later (with npm; the landing build runs `build.ts` directly), the icp CLI, mops and ic-wasm. Install the last three with `npm install --global @icp-sdk/icp-cli @icp-sdk/ic-wasm ic-mops`. The install script checks that all of them are on your PATH.
 
 ### Install the app on your engine
 

@@ -4,6 +4,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ## Unreleased
 
+- Dashboard app: owners can add dated notes to a site. They show as markers on the chart, each with a link to the 7 days before and after. Notes are stored in the browser only and are not shared with other devices or viewers.
 - Analytics canister: `stats` returns `utmMediums`, `utmCampaigns` and `refs`, counted from the utm_medium, utm_campaign and ref the tracker sends. Days recorded before this change have none.
 - Dashboard app: the app canister serves `/sites` and `/sites/<site>` (a `_redirects` rule rewrites them to the dashboard) and shows its own page for unknown paths.
 - The tracker sends a page view on a hash route change (`/#/about` is recorded as `/about`). Turn it off with `data-hash-routes="false"` or `hashRoutes: false` in the package.

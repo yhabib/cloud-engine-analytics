@@ -31,6 +31,11 @@ export function dateToDay(value) {
   return day >= 0 ? day : null;
 }
 
+// The day the panel form starts with: the day of the note view, else today (UTC).
+export function defaultNoteDay({ range, day } = {}, today) {
+  return range === "note" && Number.isInteger(day) && day >= 0 ? day : today;
+}
+
 function longDate(day) {
   return DATE_FORMAT.format(new Date(day * DAY_MS));
 }

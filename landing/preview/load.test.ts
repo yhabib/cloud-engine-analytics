@@ -1,27 +1,32 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { loadPreview } from "./load.js";
+import { loadPreview } from "./load.ts";
+import type { PreviewDeps, PreviewElement } from "./load.ts";
+import type { Stats } from "./render.ts";
 
 const ID = "aaaaa-bbbbb-ccccc-ddddd-cai";
-const stats = (visitors) => ({
+const stats = (visitors: number) => ({
   from: 71,
   to: 100,
   total: { views: 5, sessions: 2, visitors },
   days: [{ day: 100, visitors }],
 });
 
-function setup(canister, site, impl) {
-  const el = {
+function setup(canister: string, site: string, impl: () => Promise<Stats>) {
+  const el: PreviewElement & { hidden: boolean } = {
     dataset: { canister, site },
     hidden: true,
     innerHTML: "",
-    removeAttribute(a) {
+    removeAttribute(a: string) {
       if (a === "hidden") this.hidden = false;
     },
   };
-  const calls = { create: [], stats: [] };
-  const createClient = (o) => (calls.create.push(o), { stats: async (...a) => (calls.stats.push(a), impl()) });
-  return { el, calls, deps: { createClient, todayDay: () => 100 } };
+  const calls: { create: { canisterId: string }[]; stats: [string, number, number][] } = { create: [], stats: [] };
+  const createClient: PreviewDeps["createClient"] = (o) => (
+    calls.create.push(o), { stats: async (...a) => (calls.stats.push(a), impl()) }
+  );
+  const deps: PreviewDeps = { createClient, todayDay: () => 100 };
+  return { el, calls, deps };
 }
 
 test("loads the last 30 days and unhides on success", async () => {

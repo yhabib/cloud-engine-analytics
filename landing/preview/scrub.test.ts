@@ -1,14 +1,32 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mountScrub } from "./scrub.js";
+import { mountScrub } from "./scrub.ts";
+import type { ScrubOptions } from "./scrub.ts";
+
+type Handlers = {
+  pointermove(e: { clientX: number }): void;
+  keydown(e: { key: string; preventDefault(): void }): void;
+  pointerleave(): void;
+  blur(): void;
+};
 
 function setup() {
   const mk = () => {
-    const s = new Set();
-    return { classList: { toggle: (c, on) => (on ? s.add(c) : s.delete(c)), has: (c) => s.has(c) } };
+    const s = new Set<string>();
+    return {
+      classList: {
+        toggle: (c: string, on?: boolean) => (on ? s.add(c) : s.delete(c)),
+        has: (c: string) => s.has(c),
+      },
+    };
   };
-  const handlers = {};
-  const chart = { ...mk(), addEventListener: (t, f) => (handlers[t] = f) };
+  const handlers = {} as Handlers;
+  const chart = {
+    ...mk(),
+    addEventListener: (<K extends keyof Handlers>(t: K, f: Handlers[K]) => {
+      handlers[t] = f;
+    }) as ScrubOptions["chart"]["addEventListener"],
+  };
   const bars = Array.from({ length: 30 }, mk);
   const sentence = { innerHTML: "" };
   const values = Array.from({ length: 30 }, (_, i) => i + 1);
@@ -21,7 +39,7 @@ function setup() {
     from: 20790 - 29,
     total: 465,
   });
-  const key = (k) => {
+  const key = (k: string) => {
     const e = {
       key: k,
       prevented: false,

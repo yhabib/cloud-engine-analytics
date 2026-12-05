@@ -4,11 +4,15 @@ import vm from "node:vm";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { build } from "./build.mjs";
-import { hasRawColor, readStyle, tokenNames, usedVars } from "./css-helpers.mjs";
-import { startTags } from "../app/html-helpers.mjs";
+import { build } from "./build.ts";
+import { hasRawColor, readStyle, tokenNames, usedVars } from "./css-helpers.ts";
+import { startTags as rawStartTags } from "../app/html-helpers.mjs";
 import { renderTheme } from "@cloud-engine-analytics/shared/shell.mjs";
 import { mountTheme, nextTheme, readTheme, resolveTheme } from "@cloud-engine-analytics/shared/ui/theme.ts";
+
+// startTags comes from an untyped .mjs file, so its attrs are inferred as {}; give them their real shape.
+type Tag = { name: string; attrs: Record<string, string | true | undefined> };
+const startTags = (html: string): Tag[] => rawStartTags(html) as Tag[];
 
 test("readTheme defaults to light", () => {
   for (const v of [undefined, null, "", "Dark", "auto", 3]) assert.equal(readTheme(v), "light");
@@ -30,37 +34,37 @@ test("resolveTheme", () => {
   assert.equal(resolveTheme(null, true), "light");
 });
 
-function fakes(stored, { throwing = false } = {}) {
-  const listeners = {};
-  const attrs = {};
+function fakes(stored: string | null, { throwing = false }: { throwing?: boolean } = {}) {
+  const listeners: Record<string, () => void> = {};
+  const attrs: Record<string, string> = {};
   const button = {
     innerHTML: "",
-    setAttribute: (k, v) => {
+    setAttribute: (k: string, v: string) => {
       attrs[k] = v;
     },
-    addEventListener: (t, f) => {
+    addEventListener: (t: string, f: () => void) => {
       listeners[t] = f;
     },
   };
-  const store = { saved: {} };
+  const store: { saved: Record<string, string> } = { saved: {} };
   const storage = {
-    getItem: (k) => {
+    getItem: (_k: string) => {
       if (throwing) throw new Error("denied");
       return stored ?? null;
     },
-    setItem: (k, v) => {
+    setItem: (k: string, v: string) => {
       if (throwing) throw new Error("denied");
       store.saved[k] = v;
     },
   };
-  const mq = {
+  const mq: { matches: boolean; handlers: (() => void)[]; addEventListener(type: string, f: () => void): void } = {
     matches: false,
     handlers: [],
-    addEventListener(_, f) {
+    addEventListener(_type: string, f: () => void) {
       this.handlers.push(f);
     },
   };
-  const root = { dataset: {} };
+  const root: { dataset: Record<string, string | undefined> } = { dataset: {} };
   return { button, attrs, listeners, storage, store, mq, root, matchMedia: () => mq };
 }
 
@@ -122,12 +126,19 @@ test("storage errors are ignored", () => {
   assert.equal(f.root.dataset.theme, "dark");
 });
 
-function runInline(stored, { throwing = false, dark = false } = {}) {
-  const src = renderTheme().match(/^<script>([\s\S]*?)<\/script>/)[1];
-  const document = { documentElement: { dataset: {} } };
-  const ctx = {
+function runInline(
+  stored: string | undefined,
+  { throwing = false, dark = false }: { throwing?: boolean; dark?: boolean } = {},
+): string | undefined {
+  const m = renderTheme().match(/^<script>([\s\S]*?)<\/script>/);
+  assert.ok(m);
+  const src = m[1];
+  const document: { documentElement: { dataset: Record<string, string | undefined> } } = {
+    documentElement: { dataset: {} },
+  };
+  const ctx: { document: typeof document; matchMedia: (q: string) => { matches: boolean }; localStorage?: object } = {
     document,
-    matchMedia: (q) => {
+    matchMedia: (q: string) => {
       assert.equal(q, "(prefers-color-scheme: dark)");
       return { matches: dark };
     },

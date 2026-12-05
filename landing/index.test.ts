@@ -6,23 +6,30 @@ import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { stylesDir, uiDir } from "@cloud-engine-analytics/shared/paths.mjs";
-import { build, trackerFile, formatKb } from "./build.mjs";
+import { build, trackerFile, formatKb } from "./build.ts";
 import { GITHUB_URL } from "@cloud-engine-analytics/shared/shell.mjs";
-import { readStyle, tokenNames, usedVars, hasRawColor, cssRules } from "./css-helpers.mjs";
-import { startTags, visibleText } from "../app/html-helpers.mjs";
+import { readStyle, tokenNames, usedVars, hasRawColor, cssRules } from "./css-helpers.ts";
+import { startTags as rawStartTags, visibleText } from "../app/html-helpers.mjs";
+
+// startTags comes from an untyped .mjs file, so its attrs are inferred as {}; give them their real shape.
+type Tag = { name: string; attrs: Record<string, string | true | undefined> };
+const startTags = (html: string): Tag[] => rawStartTags(html) as Tag[];
 
 const here = dirname(fileURLToPath(import.meta.url));
 
 const html = readFileSync(join(here, "index.html"), "utf8");
 const tags = startTags(html);
-const classes = (attrs) => String(attrs.class ?? "").split(/\s+/);
+const classes = (attrs: Tag["attrs"]): string[] => String(attrs.class ?? "").split(/\s+/);
 
 // Extract the content of paired elements. Use startTags to read their attributes.
-function elements(markup, name) {
+type Element = { attrs: Tag["attrs"]; contentStart: number; content?: string };
+type ClosedElement = Element & { content: string };
+
+function elements(markup: string, name: string): ClosedElement[] {
   const source = markup.replace(/<!--[\s\S]*?-->/g, "");
   const tags = new RegExp(`</?${name}(?=[\\s>])(?:"[^"]*"|'[^']*'|[^>"'])*>`, "gi");
-  const open = [];
-  const found = [];
+  const open: Element[] = [];
+  const found: Element[] = [];
   for (const match of source.matchAll(tags)) {
     if (match[0].startsWith("</")) {
       const element = open.pop();
@@ -34,15 +41,19 @@ function elements(markup, name) {
       found.push(element);
     }
   }
-  return found.filter((element) => element.content !== undefined);
+  return found.filter((element): element is ClosedElement => element.content !== undefined);
 }
 
-const elementText = (element) => visibleText(element.content);
-const labelledSection = (id) => elements(html, "section").find(({ attrs }) => attrs["aria-labelledby"] === id);
-const links = (markup) => elements(markup, "a").map(({ attrs, content }) => [attrs.href, visibleText(content)]);
+const elementText = (element: ClosedElement): string => visibleText(element.content);
+const labelledSection = (id: string): ClosedElement => {
+  const section = elements(html, "section").find(({ attrs }) => attrs["aria-labelledby"] === id);
+  assert.ok(section, id);
+  return section;
+};
+const links = (markup: string) => elements(markup, "a").map(({ attrs, content }) => [attrs.href, visibleText(content)]);
 
 test("index.html scripts: one inline theme script, one deferred classic tracker, two modules", () => {
-  assert.equal(html.match(/<!-- shell:theme -->/g).length, 1);
+  assert.equal(html.match(/<!-- shell:theme -->/g)?.length, 1);
   const scripts = tags.filter((t) => t.name === "script");
   const classic = scripts.filter((t) => t.attrs.type === undefined || t.attrs.type === "text/javascript");
   assert.equal(classic.length, 1);
@@ -99,16 +110,16 @@ test("what the script takes: heading, paragraph and five rows", () => {
   assert.doesNotMatch(visibleText(html), /\d+\.\d+\s*kB/);
 });
 
-const codeText = (markup, id) => {
+const codeText = (markup: string, id: string): string => {
   const code = elements(markup, "code").find(({ attrs }) => attrs.id === id);
   assert.ok(code, id);
   return code.content;
 };
-const codeLines = (h, id) =>
+const codeLines = (h: string, id: string): string[] =>
   codeText(h, id)
     .replace(/<\/?em>/g, "")
     .split("\n")
-    .map((l) => visibleText(l))
+    .map((l: string) => visibleText(l))
     .filter(Boolean);
 
 test("install section: commands, snippet and Copy buttons", () => {
@@ -137,7 +148,9 @@ test("install section: commands, snippet and Copy buttons", () => {
     assert.equal(buttons.length, 1, id);
     assert.ok(classes(buttons[0].attrs).includes("land-copy"));
     assert.equal(buttons[0].attrs.type, "button", id);
-    assert.equal(elementText(elements(html, "button").find(({ attrs }) => attrs["data-copy"] === id)), "Copy", id);
+    const copyButton = elements(html, "button").find(({ attrs }) => attrs["data-copy"] === id);
+    assert.ok(copyButton, id);
+    assert.equal(elementText(copyButton), "Copy", id);
   }
 });
 
@@ -211,10 +224,12 @@ test("what it cannot do: four limits", () => {
 test("who it is for and why: headings and four points", () => {
   const audience = labelledSection("for-title");
   const heading = elements(audience.content, "h2").find(({ attrs }) => attrs.id === "for-title");
+  assert.ok(heading);
   assert.ok(elementText(heading));
   assert.ok(elementText(audience).includes("A cloud engine is a subnet of Internet Computer nodes"));
   const { content } = labelledSection("why-title");
   const why = elements(content, "h2").find(({ attrs }) => attrs.id === "why-title");
+  assert.ok(why);
   assert.equal(elementText(why), "Why not Plausible or Google Analytics?");
   assert.equal(elements(content, "h3").length, 4);
   assert.ok(links(content).some(([href]) => href === "/docs/index.html#csp-title"));
@@ -242,7 +257,7 @@ test("build fills the canister URLs", async () => {
     const built = readFileSync(join(out, "index.html"), "utf8");
     const tags = startTags(built);
     assert.equal(
-      tags.find((t) => t.name === "script" && t.attrs["data-site-id"] === "landing").attrs["data-canister-url"],
+      tags.find((t) => t.name === "script" && t.attrs["data-site-id"] === "landing")?.attrs["data-canister-url"],
       "https://aaaaa-aa.icp.net",
     );
     assert.ok(!built.includes("%"));
@@ -254,15 +269,17 @@ test("build fills the canister URLs", async () => {
 });
 
 test("build fills the preview canister", async () => {
-  for (const [env, want] of [
+  const cases: [Record<string, string>, string][] = [
     [{ ANALYTICS_CANISTER_ID: "aaaaa-aa" }, "aaaaa-aa"],
     [{}, ""],
-  ]) {
+  ];
+  for (const [env, want] of cases) {
     const out = mkdtempSync(join(tmpdir(), "landing-"));
     try {
       await build(out, env);
       const built = readFileSync(join(out, "index.html"), "utf8");
       const mount = startTags(built).find((t) => t.attrs.id === "preview");
+      assert.ok(mount);
       assert.equal(mount.attrs["data-canister"], want);
       assert.equal(mount.attrs["data-site"], "landing");
       assert.ok(!built.includes("%"));
@@ -278,6 +295,7 @@ test("build without canister IDs leaves the tracker off", async () => {
     await build(out, {});
     const built = readFileSync(join(out, "index.html"), "utf8");
     const tracker = startTags(built).find((t) => t.name === "script" && t.attrs["data-site-id"] === "landing");
+    assert.ok(tracker);
     assert.equal(tracker.attrs["data-canister-url"], "");
     assert.ok(!built.includes("%"));
   } finally {
@@ -423,7 +441,7 @@ test("built links go to the app and carry no canister", async () => {
     const hrefs = startTags(built)
       .filter((t) => t.name === "a")
       .map((t) => t.attrs.href);
-    const hrefCount = (h) => hrefs.filter((x) => x === h).length;
+    const hrefCount = (h: string): number => hrefs.filter((x) => x === h).length;
     assert.equal(hrefCount("https://ccccc-cc.icp.net/site/?id=landing"), 2);
     assert.ok(!built.includes("?canister="));
     assert.ok(hrefs.includes("/index.html"));
@@ -450,7 +468,9 @@ test("landing.css uses only declared tokens and no raw colour", () => {
 test("build fills the gzipped tracker size and keeps the dashboard tracker URL in the snippet", async () => {
   const built = await builtIndex();
   const kb = formatKb(gzipSync(readFileSync(trackerFile)).length);
-  const { content } = elements(built, "section").find(({ attrs }) => attrs["aria-labelledby"] === "take-title");
+  const take = elements(built, "section").find(({ attrs }) => attrs["aria-labelledby"] === "take-title");
+  assert.ok(take);
+  const { content } = take;
   assert.ok(
     elements(content, "li")
       .map(elementText)
