@@ -117,7 +117,7 @@ export async function build(
 
   if (existsSync(uiDir)) {
     const entryPoints = readdirSync(uiDir)
-      .filter((f) => f.endsWith(".ts") || f.endsWith(".js"))
+      .filter((f) => f.endsWith(".ts"))
       .sort()
       .map((f) => join(uiDir, f));
     await bundle({

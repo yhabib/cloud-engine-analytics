@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createController, LIVE_MS, REALTIME_MS } from "./controller.js";
 import { ownerCommand, POLL_MS } from "./onboarding.js";
-import { escape, isHtml } from "@cloud-engine-analytics/shared/ui/html.js";
+import { escape, isHtml } from "@cloud-engine-analytics/shared/ui/html.ts";
 import { MAX_CUSTOM_DAYS } from "@cloud-engine-analytics/shared/range.js";
 import { sharedDir } from "@cloud-engine-analytics/shared/paths.mjs";
 import { trapText } from "@cloud-engine-analytics/shared/fixtures/errors.mjs";

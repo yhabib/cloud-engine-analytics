@@ -1,4 +1,4 @@
-import { escape } from "./ui/html.js";
+import { escape } from "./ui/html.ts";
 
 export const GITHUB_URL = "https://github.com/yhabib/cloud-engine-analytics";
 

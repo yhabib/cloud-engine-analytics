@@ -1,5 +1,5 @@
 // @ts-check
-import { html } from "@cloud-engine-analytics/shared/ui/html.js";
+import { html } from "@cloud-engine-analytics/shared/ui/html.ts";
 
 const WIDTH = 240;
 const HEIGHT = 48;

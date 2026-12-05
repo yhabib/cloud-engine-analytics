@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { isHtml } from "@cloud-engine-analytics/shared/ui/html.js";
+import { isHtml } from "@cloud-engine-analytics/shared/ui/html.ts";
 import { renderChart, renderPreview, renderSentence, renderDaySentence, barPercents, dailyVisitors } from "./render.ts";
 import { readStyle, tokenNames, usedVars, hasRawColor } from "../css-helpers.ts";
 import { build, trackerFile } from "../build.ts";

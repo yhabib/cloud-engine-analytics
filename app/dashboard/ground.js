@@ -1,11 +1,11 @@
 // @ts-check
 // The lower part of the dashboard: lists without cards. Pure functions that return Html.
-import { html, raw } from "@cloud-engine-analytics/shared/ui/html.js";
+import { html, raw } from "@cloud-engine-analytics/shared/ui/html.ts";
 import { countries, flagOf } from "./countries.js";
 import { renderMap } from "./map.js";
 import { browserIcon, systemIcon, screenIcon, sourceIcon } from "./icons.js";
 
-/** @typedef {import("@cloud-engine-analytics/shared/ui/html.js").Html} Html */
+/** @typedef {import("@cloud-engine-analytics/shared/ui/html.ts").Html} Html */
 /** @typedef {import("./types.js").Row} Row */
 /** @typedef {import("./countries.js").CountryRow} CountryRow */
 /** @typedef {{ label: Html, value: number, keyClass?: string, unit?: (n: number) => string, text?: string, rate?: string }} Item */

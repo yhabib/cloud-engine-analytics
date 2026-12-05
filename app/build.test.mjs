@@ -120,13 +120,19 @@ test("the header links home and dashboard to /", () => {
   assert.match(out, /href="\/" data-canister-link>Dashboard</);
 });
 
-test("dist/ui holds one .js per source in shared/ui and no .ts", () =>
+test("shared/ui holds no .js file", () => {
+  assert.deepEqual(
+    readdirSync(uiDir).filter((f) => f.endsWith(".js")),
+    [],
+  );
+});
+
+test("dist/ui holds exactly one .js per .ts module of shared/ui", () =>
   built({}, async (dir) => {
-    const names = (list) => list.map((f) => basename(f, extname(f))).sort();
-    assert.deepEqual(
-      readdirSync(join(dir, "ui")).sort(),
-      names(readdirSync(uiDir)).map((n) => `${n}.js`),
-    );
+    const sources = readdirSync(uiDir).filter((f) => f.endsWith(".ts"));
+    const expected = ["copy.js", "dialog.js", "html.js", "menu.js", "shell.js", "tabs.js", "theme.js"];
+    assert.deepEqual(sources.map((f) => `${basename(f, extname(f))}.js`).sort(), expected);
+    assert.deepEqual(readdirSync(join(dir, "ui")).sort(), expected);
     const mod = await import(pathToFileURL(join(dir, "ui", "shell.js")).href);
     const attrs = new Map([["href", "/sites"]]);
     const link = { getAttribute: (k) => attrs.get(k) ?? null, setAttribute: (k, v) => attrs.set(k, v) };
