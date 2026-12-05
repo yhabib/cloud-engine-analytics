@@ -191,3 +191,47 @@ test("dist/ui holds one .js per source in shared/ui and no .ts", async () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+function markerPlugin(pattern, marker, counter) {
+  return {
+    name: "marker",
+    setup(b) {
+      counter.calls++;
+      b.onLoad({ filter: pattern }, () => ({ contents: `console.log("${marker}")`, loader: "js" }));
+    },
+  };
+}
+
+function snapshot(dir) {
+  const out = new Map();
+  for (const f of ["redirect.js", "preview.js"].map((n) => join(dir, n)))
+    out.set(f.slice(dir.length), readFileSync(f, "utf8"));
+  for (const f of readdirSync(join(dir, "ui")).sort()) out.set(`/ui/${f}`, readFileSync(join(dir, "ui", f), "utf8"));
+  return out;
+}
+
+test("build passes plugins to every bundle", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "landing-build-"));
+  try {
+    const counter = { calls: 0 };
+    const plugin = markerPlugin(/redirect\.js$/, "plugin-marker-landing", counter);
+    await build(dir, {}, { plugins: [plugin] });
+    assert.ok(readFileSync(join(dir, "redirect.js"), "utf8").includes("plugin-marker-landing"));
+    assert.equal(counter.calls, 3);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("empty plugins give the same output as no third argument", async () => {
+  const a = mkdtempSync(join(tmpdir(), "landing-build-"));
+  const b = mkdtempSync(join(tmpdir(), "landing-build-"));
+  try {
+    await build(a, {});
+    await build(b, {}, { plugins: [] });
+    assert.deepEqual(snapshot(b), snapshot(a));
+  } finally {
+    rmSync(a, { recursive: true, force: true });
+    rmSync(b, { recursive: true, force: true });
+  }
+});
