@@ -5,7 +5,10 @@ import { METRICS, DEFAULT_METRIC, metricValue, formatMetric, unitOf } from "./me
 const count = { views: 7, sessions: 3, visitors: 2 };
 
 test("ids and order", () => {
-  assert.deepEqual(METRICS.map((m) => m.id), ["visitors", "views", "sessions", "views-per-session", "bounce-rate"]);
+  assert.deepEqual(
+    METRICS.map((m) => m.id),
+    ["visitors", "views", "sessions", "views-per-session", "bounce-rate"],
+  );
   assert.equal(DEFAULT_METRIC, "visitors");
 });
 

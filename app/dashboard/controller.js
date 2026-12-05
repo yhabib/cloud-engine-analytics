@@ -1,3 +1,4 @@
+// @ts-check
 // Dashboard logic without any DOM: dependencies come in, `render(state)` goes out.
 import { CUSTOM_RANGE, MAX_CUSTOM_DAYS, RANGES, isoOfDay, parseParams, rangeDays, seriesKind } from "./range.js";
 import { ZONES } from "./zone.js";
@@ -11,7 +12,7 @@ import { renderGround } from "./ground.js";
 import { renderNotice, renderNotOwner, renderCreateSite, renderWaiting, hasData, RETENTION_DAYS, POLL_MS } from "./onboarding.js";
 import { topOfDay } from "./spikes.js";
 import { html } from "../ui/html.js";
-import { validateCreate } from "../settings/sites.js";
+import { validateCreate } from "../lib/validate.ts";
 
 export const LIVE_MS = 30000;
 export const REALTIME_MS = 30000;
@@ -37,6 +38,20 @@ export function errorMessage(error) {
 // `search` and `pathname` are the current address parts, or functions that
 // return them (Retry re-reads the address). `setUrl` rewrites the address
 // without a new page, `navigate` goes to another page.
+/**
+ * @param {{
+ *   createClient: (options: { canisterId: string, identity?: import("./types.js").Identity | null, host?: string, actor?: any }) => import("./types.js").Client, // any: test fakes pass an actor
+ *   createAuth: () => Promise<import("./types.js").Auth>,
+ *   search?: string | (() => string),
+ *   pathname?: string | (() => string),
+ *   canisterId?: string | null, setUrl: (url: string) => void, navigate: (url: string) => void,
+ *   todayDay: () => number, render: (state: any) => void, // any: State is typed in a later task
+ *   trackerUrl?: string, location?: { protocol: string, host: string } | null,
+ *   setTimer?: (fn: () => void, ms: number) => any, // any: a number in browsers, an object in node
+ *   clearTimer?: (id: any) => void, // any: same as setTimer
+ *   isVisible?: () => boolean, now?: () => number
+ * }} options
+ */
 export function createController({
   createClient,
   createAuth,
@@ -510,7 +525,8 @@ export function createController({
       if (!creating || submitting || !state.signedIn || !client) {
         return { error: "No site form is open." };
       }
-      const v = validateCreate(idText, originsText, []);
+      // validateCreate returns { error } or { id, origins }; `error` tells them apart.
+      const v = /** @type {{ error?: string, id: string, origins: string[] }} */ (validateCreate(idText, originsText, []));
       const form = { id: idText, origins: originsText };
       if (v.error) {
         emit({ html: renderCreateSite({ error: v.error, ...form }) });

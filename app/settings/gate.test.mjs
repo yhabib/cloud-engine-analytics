@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { gateHtml } from "./gate.js";
+import { gateHtml } from "./gate.ts";
 import { renderNotOwner } from "../dashboard/onboarding.js";
 
 test("sign-in button only with signIn, disabled when busy", () => {

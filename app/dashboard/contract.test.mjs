@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { IDL } from "@icp-sdk/core/candid";
-import { idlFactory } from "./api.js";
+import { idlFactory } from "../lib/api.js";
 
 const did = readFileSync(new URL("../../canister/analytics.did", import.meta.url), "utf8");
 const service = idlFactory({ IDL });
@@ -25,7 +25,10 @@ function didRecords(text) {
 function didResultTypes(text) {
   const out = new Set();
   for (const m of text.matchAll(/type\s+(\w+)\s*=\s*variant\s*\{([^}]*)\}/g)) {
-    const fields = m[2].split(";").map((f) => f.trim()).filter(Boolean);
+    const fields = m[2]
+      .split(";")
+      .map((f) => f.trim())
+      .filter(Boolean);
     const names = fields.map((f) => f.split(":")[0].trim()).sort();
     if (names.join() === "err,ok" && fields.some((f) => /^err\s*:\s*text$/.test(f))) out.add(m[1]);
   }

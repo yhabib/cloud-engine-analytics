@@ -2,20 +2,44 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Html } from "../ui/html.js";
 import { readFileSync } from "node:fs";
-import { opensAddSite, renderSection, renderTable, shareLink, validateCreate, createSite, removeSite, setPublic, saveOrigins, deleteData, canConfirm, renderEditDialog, renderPatternsDialog, savePathPatterns, renderDeleteDataDialog, renderDialogContent } from "./sites.js";
+import {
+  opensAddSite,
+  renderSection,
+  renderTable,
+  shareLink,
+  createSite,
+  removeSite,
+  setPublic,
+  saveOrigins,
+  deleteData,
+  canConfirm,
+  renderEditDialog,
+  renderPatternsDialog,
+  savePathPatterns,
+  renderDeleteDataDialog,
+  renderDialogContent,
+} from "./sites.ts";
 
 function mockCtx(sites = [], failOn = null) {
   const calls = [];
-  const rec = (name) => async (...args) => {
-    calls.push([name, ...args]);
-    if (failOn === name) throw new Error(`${name} failed`);
-  };
+  const rec =
+    (name) =>
+    async (...args) => {
+      calls.push([name, ...args]);
+      if (failOn === name) throw new Error(`${name} failed`);
+    };
   return {
     calls,
     sites: () => sites,
     refreshSites: rec("refreshSites"),
     notify: (t) => calls.push(["notify", t]),
-    client: { addSite: rec("addSite"), removeSite: rec("removeSite"), deleteSiteData: rec("deleteSiteData"), setSitePublic: rec("setSitePublic"), setPathPatterns: rec("setPathPatterns") },
+    client: {
+      addSite: rec("addSite"),
+      removeSite: rec("removeSite"),
+      deleteSiteData: rec("deleteSiteData"),
+      setSitePublic: rec("setSitePublic"),
+      setPathPatterns: rec("setPathPatterns"),
+    },
   };
 }
 
@@ -26,10 +50,15 @@ test("section starts with the Sites heading", () => {
 });
 
 test("table has one row per site with switch, edit button and menu", () => {
-  const html = String(renderTable([
-    { id: "a<b", origins: ["https://x.com", "http://y.com"], isPublic: true },
-    { id: "c", origins: ["https://z.com"], isPublic: false },
-  ], { busy: new Set(["c"]) }));
+  const html = String(
+    renderTable(
+      [
+        { id: "a<b", origins: ["https://x.com", "http://y.com"], isPublic: true },
+        { id: "c", origins: ["https://z.com"], isPublic: false },
+      ],
+      { busy: new Set(["c"]) },
+    ),
+  );
   assert.equal(html.match(/<tr data-site=/g).length, 2);
   assert.match(html, /<code>a&lt;b<\/code>/);
   assert.doesNotMatch(html, /a<b/);
@@ -59,7 +88,10 @@ test("setPublic success refreshes and notifies", async () => {
 test("setPublic failure returns the error", async () => {
   const ctx = mockCtx([], "setSitePublic");
   assert.deepEqual(await setPublic(ctx, "s", true), { error: "setSitePublic failed" });
-  assert.deepEqual(ctx.calls.map((c) => c[0]), ["setSitePublic"]);
+  assert.deepEqual(
+    ctx.calls.map((c) => c[0]),
+    ["setSitePublic"],
+  );
 });
 
 test("saveOrigins validates without calling the client", async () => {
@@ -72,7 +104,11 @@ test("saveOrigins validates without calling the client", async () => {
 test("saveOrigins success and failure", async () => {
   const ctx = mockCtx();
   assert.deepEqual(await saveOrigins(ctx, "s", "https://a.com\nhttps://b.com"), { id: "s" });
-  assert.deepEqual(ctx.calls, [["addSite", "s", ["https://a.com", "https://b.com"]], ["refreshSites"], ["notify", "Origins of s saved."]]);
+  assert.deepEqual(ctx.calls, [
+    ["addSite", "s", ["https://a.com", "https://b.com"]],
+    ["refreshSites"],
+    ["notify", "Origins of s saved."],
+  ]);
   const bad = mockCtx([], "addSite");
   assert.deepEqual(await saveOrigins(bad, "s", "https://a.com"), { error: "addSite failed" });
 });
@@ -80,7 +116,10 @@ test("saveOrigins success and failure", async () => {
 test("deleteData success and failure", async () => {
   const ctx = mockCtx();
   assert.deepEqual(await deleteData(ctx, "s"), { id: "s" });
-  assert.deepEqual(ctx.calls, [["deleteSiteData", "s"], ["notify", "All data of s deleted."]]);
+  assert.deepEqual(ctx.calls, [
+    ["deleteSiteData", "s"],
+    ["notify", "All data of s deleted."],
+  ]);
   const bad = mockCtx([], "deleteSiteData");
   assert.deepEqual(await deleteData(bad, "s"), { error: "deleteSiteData failed" });
   assert.deepEqual(bad.calls, [["deleteSiteData", "s"]]);
@@ -95,18 +134,6 @@ test("canConfirm needs an exact untrimmed match", () => {
 
 test("table empty state", () => {
   assert.match(String(renderTable([])), /No sites yet\./);
-});
-
-test("create validation errors", () => {
-  const sites = [{ id: "taken", origins: [], isPublic: false }];
-  const idMsg = "A site ID is 1-64 characters of a-z, 0-9 and -.";
-  assert.equal(validateCreate("Bad ID", "https://a.com", sites).error, idMsg);
-  assert.equal(validateCreate("", "https://a.com", sites).error, idMsg);
-  assert.equal(validateCreate("taken", "https://a.com", sites).error, "A site with this ID already exists.");
-  const bad = validateCreate("ok", "https://a.com ftp://b.com nope", sites).error;
-  assert.match(bad, /ftp:\/\/b\.com/);
-  assert.match(bad, /nope/);
-  assert.equal(validateCreate("ok", "  \n ", sites).error, "A site needs at least one origin.");
 });
 
 test("successful create normalizes origins, refreshes, notifies", async () => {
@@ -128,7 +155,10 @@ test("invalid create does not call the client", async () => {
 test("create shows client error and does not refresh", async () => {
   const ctx = mockCtx([], "addSite");
   assert.deepEqual(await createSite(ctx, "s", "https://a.com"), { error: "addSite failed" });
-  assert.deepEqual(ctx.calls.map((c) => c[0]), ["addSite"]);
+  assert.deepEqual(
+    ctx.calls.map((c) => c[0]),
+    ["addSite"],
+  );
 });
 
 test("remove only calls removeSite, refresh and notify", async () => {
@@ -140,7 +170,10 @@ test("remove only calls removeSite, refresh and notify", async () => {
 test("remove error is returned and stops the sequence", async () => {
   const ctx = mockCtx([], "removeSite");
   assert.deepEqual(await removeSite(ctx, "s"), { error: "removeSite failed" });
-  assert.deepEqual(ctx.calls.map((c) => c[0]), ["removeSite"]);
+  assert.deepEqual(
+    ctx.calls.map((c) => c[0]),
+    ["removeSite"],
+  );
 });
 
 test("remove dialog says the data is deleted and asks for the typed id", () => {
@@ -202,7 +235,10 @@ test("shareLink matches every share-links fixture row", () => {
   for (const row of shareLinks) {
     assert.equal(shareLink(row.site, { origin: row.origin, canister: row.canister ?? undefined }), row.url);
   }
-  assert.equal(shareLink("landing", { origin: "https://abc.icp0.io", canister: "" }), "https://abc.icp0.io/sites/landing");
+  assert.equal(
+    shareLink("landing", { origin: "https://abc.icp0.io", canister: "" }),
+    "https://abc.icp0.io/sites/landing",
+  );
 });
 
 test("public hint appears once when there are sites and not when empty", () => {
@@ -210,11 +246,19 @@ test("public hint appears once when there are sites and not when empty", () => {
   assert.doesNotMatch(empty, /public-hint/);
   assert.doesNotMatch(empty, /Anyone with the link can read the stats\./);
 
-  const html = String(renderTable([
-    { id: "one", origins: ["https://one.example"], isPublic: true },
-    { id: "two", origins: ["https://two.example"], isPublic: false },
-  ], { origin: "https://abc.icp0.io" }));
-  assert.equal(html.match(/<p class="field__hint" id="public-hint">Anyone with the link can read the stats\.<\/p>/g).length, 1);
+  const html = String(
+    renderTable(
+      [
+        { id: "one", origins: ["https://one.example"], isPublic: true },
+        { id: "two", origins: ["https://two.example"], isPublic: false },
+      ],
+      { origin: "https://abc.icp0.io" },
+    ),
+  );
+  assert.equal(
+    html.match(/<p class="field__hint" id="public-hint">Anyone with the link can read the stats\.<\/p>/g).length,
+    1,
+  );
   assert.ok(html.indexOf('id="public-hint"') < html.indexOf('<div class="table-wrap">'));
   assert.equal(html.match(/aria-describedby="public-hint"/g).length, 2);
 });
@@ -233,10 +277,12 @@ test("public site row renders share link and copy button, private row does not",
   assert.doesNotMatch(withoutCanister, /share-link-priv-site/);
   assert.equal(withoutCanister.match(/data-copy=/g).length, 1);
 
-  const withCanister = String(renderTable(sites, {
-    origin: "http://localhost:8000",
-    canister: "rrkah-fqaaa-aaaaa-aaaaq-cai",
-  }));
+  const withCanister = String(
+    renderTable(sites, {
+      origin: "http://localhost:8000",
+      canister: "rrkah-fqaaa-aaaaa-aaaaq-cai",
+    }),
+  );
   assert.match(
     withCanister,
     /<code class="sites__link" id="share-link-pub-site">http:\/\/localhost:8000\/sites\/pub-site\?canister=rrkah-fqaaa-aaaaa-aaaaq-cai<\/code><button type="button" class="button button--ghost button--sm" data-copy="share-link-pub-site" aria-describedby="share-link-pub-site">Copy<\/button>/,
@@ -244,9 +290,9 @@ test("public site row renders share link and copy button, private row does not",
 });
 
 test("public site id needing escaping is escaped in id, data-copy and link", () => {
-  const html = String(renderTable([
-    { id: 'a<"b', origins: ["https://x.com"], isPublic: true },
-  ], { origin: "https://abc.icp0.io" }));
+  const html = String(
+    renderTable([{ id: 'a<"b', origins: ["https://x.com"], isPublic: true }], { origin: "https://abc.icp0.io" }),
+  );
   const escaped = "a&lt;&quot;b";
   assert.ok(html.includes(`id="share-link-${escaped}"`));
   assert.ok(html.includes(`data-copy="share-link-${escaped}"`));
@@ -256,10 +302,12 @@ test("public site id needing escaping is escaped in id, data-copy and link", () 
 });
 
 test("table shows path patterns escaped, one per line, or a muted None", () => {
-  const html = String(renderTable([
-    { id: "a", origins: ["https://x.com"], isPublic: false, pathPatterns: ["/p/:id", "/u/<:x>"] },
-    { id: "b", origins: ["https://y.com"], isPublic: false, pathPatterns: [] },
-  ]));
+  const html = String(
+    renderTable([
+      { id: "a", origins: ["https://x.com"], isPublic: false, pathPatterns: ["/p/:id", "/u/<:x>"] },
+      { id: "b", origins: ["https://y.com"], isPublic: false, pathPatterns: [] },
+    ]),
+  );
   assert.match(html, /<th>Path patterns<\/th>/);
   assert.match(html, /<code>\/p\/:id<\/code><br><code>\/u\/&lt;:x&gt;<\/code>/);
   assert.doesNotMatch(html, /<:x>/);
@@ -269,10 +317,13 @@ test("table shows path patterns escaped, one per line, or a muted None", () => {
 });
 
 test("patterns dialog content", () => {
-  const html = String(renderPatternsDialog({ id: 'a<b', pathPatterns: ["/p/:id", "/q/:x"] }));
+  const html = String(renderPatternsDialog({ id: "a<b", pathPatterns: ["/p/:id", "/q/:x"] }));
   assert.match(html, /Path patterns of a&lt;b<\/h3>/);
   assert.match(html, /<textarea class="input" id="edit-patterns-input" rows="4">\/p\/:id\n\/q\/:x<\/textarea>/);
-  assert.match(html, /One pattern per line, like \/proposal\/:id\. A segment that starts with : matches any one segment, and matching paths are stored as the pattern\. Applies to new page views only\./);
+  assert.match(
+    html,
+    /One pattern per line, like \/proposal\/:id\. A segment that starts with : matches any one segment, and matching paths are stored as the pattern\. Applies to new page views only\./,
+  );
   assert.match(html, /data-dialog-error/);
   assert.match(html, /data-cancel>Cancel/);
   assert.match(html, /data-confirm>Save/);
@@ -290,10 +341,17 @@ test("savePathPatterns rejects invalid input without calling the client", async 
 test("savePathPatterns success, trap text and clearing", async () => {
   const ctx = mockCtx();
   assert.deepEqual(await savePathPatterns(ctx, "s", "/a/:id, /b/:x\n/a/:id"), { id: "s" });
-  assert.deepEqual(ctx.calls, [["setPathPatterns", "s", ["/a/:id", "/b/:x"]], ["refreshSites"], ["notify", "Path patterns of s saved."]]);
+  assert.deepEqual(ctx.calls, [
+    ["setPathPatterns", "s", ["/a/:id", "/b/:x"]],
+    ["refreshSites"],
+    ["notify", "Path patterns of s saved."],
+  ]);
   const bad = mockCtx([], "setPathPatterns");
   assert.deepEqual(await savePathPatterns(bad, "s", "/a/:id"), { error: "setPathPatterns failed" });
-  assert.deepEqual(bad.calls.map((c) => c[0]), ["setPathPatterns"]);
+  assert.deepEqual(
+    bad.calls.map((c) => c[0]),
+    ["setPathPatterns"],
+  );
   const clear = mockCtx();
   assert.deepEqual(await savePathPatterns(clear, "s", " \n"), { id: "s" });
   assert.deepEqual(clear.calls[0], ["setPathPatterns", "s", []]);
