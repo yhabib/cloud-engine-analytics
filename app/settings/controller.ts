@@ -1,28 +1,39 @@
-// @ts-nocheck
 // Settings page logic without any DOM: dependencies come in, `render(state)` goes out.
 // `sections` is a list of { root, mount }; the controller only empties a root with
 // replaceChildren() and toggles root.hidden.
+
+import type {
+  Controller,
+  ControllerDeps,
+  ControllerState,
+  SectionContext,
+  Section,
+  Site,
+  SettingsAuth,
+  SettingsClient,
+} from "./types.ts";
 
 const NO_CANISTER =
   "This app does not know its analytics canister. Build it with ANALYTICS_CANISTER_ID, deploy it with icp deploy next to the analytics canister, or add ?canister=<canister-id> to the address for development.";
 const SIGN_IN = "Sign in with Internet Identity as an owner to manage your sites.";
 
-function errorText(error) {
-  return String((error && error.message) || error || "Something went wrong.");
+function errorText(error: unknown): string {
+  const message = error instanceof Error ? error.message : (error as { message?: unknown } | null)?.message;
+  return String(message || error || "Something went wrong.");
 }
 
-export function createController({ createClient, createAuth, canisterId = null, sections, render }) {
-  let auth = null;
+export function createController({ createClient, createAuth, canisterId = null, sections, render }: ControllerDeps): Controller {
+  let auth: SettingsAuth | null = null;
   let seq = 0;
-  let listeners = new Set();
-  let state = { gate: "", retry: false, signedIn: false, principal: null, busy: true, message: "", notOwner: null, signIn: false };
+  let listeners = new Set<(sites: Site[]) => void>();
+  let state: ControllerState = { gate: "", retry: false, signedIn: false, principal: null, busy: true, message: "", notOwner: null, signIn: false };
 
-  const emit = (patch = {}) => {
+  const emit = (patch: Partial<ControllerState> = {}): void => {
     state = { ...state, ...patch };
     render({ ...state });
   };
 
-  function clearSections() {
+  function clearSections(): void {
     listeners = new Set();
     for (const s of sections) {
       if (typeof s.root.replaceChildren === "function") s.root.replaceChildren();
@@ -30,7 +41,7 @@ export function createController({ createClient, createAuth, canisterId = null, 
     }
   }
 
-  async function start() {
+  async function start(): Promise<void> {
     const id = ++seq;
     clearSections();
     state = { ...state, message: "" };
@@ -48,25 +59,27 @@ export function createController({ createClient, createAuth, canisterId = null, 
       }
       const principal = auth.principal();
       emit({ signedIn: true, principal });
-      const client = createClient({ canisterId, identity: auth.identity() });
-      let sites = await client.listSites();
+      const client: SettingsClient = createClient({ canisterId, identity: auth.identity() });
+      let sites: Site[] = await client.listSites();
       if (id !== seq) return;
-      const ctx = {
+      const ctx: SectionContext = {
         client,
         principal,
         sites: () => sites,
-        async refreshSites() {
+        async refreshSites(): Promise<Site[]> {
           const next = await client.listSites();
           if (id !== seq) return next;
           sites = next;
           for (const l of [...listeners]) l(sites);
           return sites;
         },
-        onSites(listener) {
+        onSites(listener: (sites: Site[]) => void): () => void {
           listeners.add(listener);
-          return () => listeners.delete(listener);
+          return () => {
+            listeners.delete(listener);
+          };
         },
-        notify(text) {
+        notify(text: string): void {
           if (id === seq) emit({ message: String(text ?? "") });
         },
         restart,
@@ -94,7 +107,7 @@ export function createController({ createClient, createAuth, canisterId = null, 
     }
   }
 
-  function restart() {
+  function restart(): Promise<void> {
     return start();
   }
 
@@ -102,7 +115,7 @@ export function createController({ createClient, createAuth, canisterId = null, 
     start,
     restart,
     retry: restart,
-    async signIn() {
+    async signIn(): Promise<void> {
       try {
         if (!auth) auth = await createAuth();
         await auth.login();
@@ -112,7 +125,8 @@ export function createController({ createClient, createAuth, canisterId = null, 
       }
       return start();
     },
-    async signOut() {
+    async signOut(): Promise<void> {
+      if (!auth) return start();
       try {
         await auth.logout();
       } catch {
