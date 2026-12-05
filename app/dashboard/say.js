@@ -1,7 +1,7 @@
 // The sentence at the top of the dashboard.
-// Pure: returns HTML strings. Every value that comes from outside goes through escape.
+// Pure: returns Html.
 
-import { escape } from "../lib/escape.js";
+import { html, raw } from "../ui/html.js";
 import { formatMetric, unitOf } from "./metrics.js";
 import { RANGES, DEFAULT_RANGE } from "./range.js";
 import { hourLabel, hourDay, zoneName } from "./zone.js";
@@ -18,14 +18,15 @@ const isoFormat = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "sh
 const fmtIso = (day) => isoFormat.format(new Date(day * DAY_MS));
 const monthFormat = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "long" });
 
-const CHEVRON =
-  '<svg class="say-chev" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const CHEVRON = raw(
+  '<svg class="say-chev" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+);
 
 // Breaks the sentence after the metric chip; say.css hides it below 900px.
-const BREAK = '<br class="say-br"> ';
+const BREAK = raw('<br class="say-br"> ');
 
 function chip(pick, inner) {
-  return `<button type="button" class="say-tok" data-pick="${pick}" aria-haspopup="menu" aria-expanded="false">${inner}${CHEVRON}</button>`;
+  return html`<button type="button" class="say-tok" data-pick="${pick}" aria-haspopup="menu" aria-expanded="false">${inner}${CHEVRON}</button>`;
 }
 
 // "a 42%", "an 8%": the article follows the spoken number.
@@ -41,32 +42,32 @@ export function pageTitle({ site, rangeId } = {}) {
 }
 
 export function sayHtml({ site, metric, value, rangeId, bucket, kind, from, to, zone, timeZone } = {}) {
-  const siteChip = chip("site", escape(site));
+  const siteChip = chip("site", html`${site}`);
   const noRate = metric === "bounce-rate" && (value === null || value === undefined);
   const metricChip = chip(
     "metric",
-    `<span class="say-num">${noRate ? "no" : escape(formatMetric(value, metric))}</span> ${escape(unitOf(value, metric))}`,
+    html`<span class="say-num">${noRate ? "no" : formatMetric(value, metric)}</span> ${unitOf(value, metric)}`,
   );
   if (bucket) {
     const date = new Date(bucket.start * DAY_MS);
     const hh = (h) => String(h % 24).padStart(2, "0");
     const when =
       bucket.hour != null && zone === "local"
-        ? `from ${escape(hourLabel(bucket.hour, zone, { timeZone }))} to ${escape(hourLabel(bucket.hour + 1, zone, { timeZone }))} on ${escape(hourDay(bucket.hour, zone, { timeZone }))} (${escape(zoneName(zone, { timeZone }))})`
+        ? html`from ${hourLabel(bucket.hour, zone, { timeZone })} to ${hourLabel(bucket.hour + 1, zone, { timeZone })} on ${hourDay(bucket.hour, zone, { timeZone })} (${zoneName(zone, { timeZone })})`
         : bucket.hour != null
-        ? `from ${hh(bucket.hour)}:00 to ${hh(bucket.hour + 1)}:00 UTC`
-        : bucket.minute != null
-          ? `at ${escape(bucket.label)} UTC`
-          : kind === "month" || rangeId === "12m"
-            ? `in ${monthFormat.format(date)}`
-            : `on <span class="say-day">${dayFormat.format(date)}</span>`;
-    return `${siteChip} had ${articleFor(value, metric)}${metricChip}${BREAK}${when}.`;
+          ? html`from ${hh(bucket.hour)}:00 to ${hh(bucket.hour + 1)}:00 UTC`
+          : bucket.minute != null
+            ? html`at ${bucket.label} UTC`
+            : kind === "month" || rangeId === "12m"
+              ? html`in ${monthFormat.format(date)}`
+              : html`on <span class="say-day">${dayFormat.format(date)}</span>`;
+    return html`${siteChip} had ${articleFor(value, metric)}${metricChip}${BREAK}${when}.`;
   }
   if (rangeId === "custom") {
     const phrase =
       from === to ? `on ${fmtIso(from)}` : `from ${fmtIso(from)} to ${fmtIso(to)}`;
-    return `${siteChip} had ${articleFor(value, metric)}${metricChip}${BREAK}${chip("range", escape(phrase))}.`;
+    return html`${siteChip} had ${articleFor(value, metric)}${metricChip}${BREAK}${chip("range", html`${phrase}`)}.`;
   }
   const range = RANGES.find((r) => r.id === rangeId) ?? RANGES.find((r) => r.id === DEFAULT_RANGE);
-  return `${siteChip} had ${articleFor(value, metric)}${metricChip}${BREAK}${IN_THE.has(range.id) ? "in the " : ""}${chip("range", escape(range.phrase))}.`;
+  return html`${siteChip} had ${articleFor(value, metric)}${metricChip}${BREAK}${IN_THE.has(range.id) ? "in the " : ""}${chip("range", html`${range.phrase}`)}.`;
 }
