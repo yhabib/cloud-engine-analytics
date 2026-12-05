@@ -586,7 +586,9 @@ notesEl.addEventListener("input", (e) => {
 });
 
 notesEl.addEventListener("submit", async (e) => {
-  const form = /** @type {HTMLFormElement | null} */ (/** @type {Element} */ (e.target).closest('form[data-form="note"]'));
+  const form = /** @type {HTMLFormElement | null} */ (
+    /** @type {Element} */ (e.target).closest('form[data-form="note"]')
+  );
   if (!form) return;
   e.preventDefault();
   if (noteBusy) return;
