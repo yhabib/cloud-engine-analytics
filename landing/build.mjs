@@ -106,10 +106,20 @@ export async function build(outDir = defaultOutDir, env = process.env) {
   cpSync(resolve(here, "../design/icon.svg"), join(outDir, "icon.svg"));
 
   if (existsSync(uiDir)) {
-    mkdirSync(join(outDir, "ui"), { recursive: true });
-    for (const f of readdirSync(uiDir).filter((f) => f.endsWith(".js"))) {
-      cpSync(join(uiDir, f), join(outDir, "ui", f));
-    }
+    const entryPoints = readdirSync(uiDir)
+      .filter((f) => f.endsWith(".ts") || f.endsWith(".js"))
+      .sort()
+      .map((f) => join(uiDir, f));
+    await bundle({
+      entryPoints,
+      outdir: join(outDir, "ui"),
+      bundle: false,
+      format: "esm",
+      target: "es2020",
+      platform: "browser",
+      minify: false,
+      logLevel: "silent",
+    });
   }
 }
 

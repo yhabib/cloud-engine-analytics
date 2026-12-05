@@ -1,10 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, extname, join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { startTags } from "../app/html-helpers.mjs";
+import { uiDir } from "@cloud-engine-analytics/shared/paths.mjs";
 import { GITHUB_URL } from "@cloud-engine-analytics/shared/shell.mjs";
 import { build, formatKb, renderHtml, trackerFile, trackerKb } from "./build.mjs";
 
@@ -176,4 +177,17 @@ test("%APP_URL% comes from APP_CANISTER_ID, empty when unset or invalid", () => 
 
 test("%GITHUB_URL% becomes the repository URL", () => {
   assert.equal(renderHtml("%GITHUB_URL%|%GITHUB_URL%", {}), `${GITHUB_URL}|${GITHUB_URL}`);
+});
+
+test("dist/ui holds one .js per source in shared/ui and no .ts", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "landing-build-"));
+  try {
+    await build(dir, {});
+    const expected = readdirSync(uiDir)
+      .map((f) => `${basename(f, extname(f))}.js`)
+      .sort();
+    assert.deepEqual(readdirSync(join(dir, "ui")).sort(), expected);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
