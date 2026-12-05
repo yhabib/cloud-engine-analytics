@@ -14,7 +14,7 @@
 //   no longer carries, as simple recognisable drawings: edge, samsung-internet,
 //   windows, bing, linkedin, chatgpt, hacker-news.
 
-import { html, raw } from "../ui/html.js";
+import { html, raw } from "@cloud-engine-analytics/shared/ui/html.js";
 
 /** @type {Record<string, string>} */
 const FILLED = {
@@ -46,7 +46,7 @@ const FILLED = {
 
 // Hand-drawn glyphs. "s" marks stroked glyphs (fill none, stroke currentColor);
 // the others are filled with currentColor.
-/** @type {Record<string, { s?: boolean, d: import("../ui/html.js").Html }>} */
+/** @type {Record<string, { s?: boolean, d: import("@cloud-engine-analytics/shared/ui/html.js").Html }>} */
 const DRAWN = {
   edge: {
     s: true,

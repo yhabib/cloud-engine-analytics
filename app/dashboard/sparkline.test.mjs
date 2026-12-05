@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { renderSparkline } from "./sparkline.js";
-import { isHtml } from "../ui/html.js";
+import { isHtml } from "@cloud-engine-analytics/shared/ui/html.js";
 import { readStyle, hasRawColor } from "../css-helpers.mjs";
 
 const pathD = (svg, cls) => String(svg).match(new RegExp(`class="sparkline__${cls}" d="([^"]*)"`))[1];

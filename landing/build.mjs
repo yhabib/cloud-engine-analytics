@@ -3,8 +3,8 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, write
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
-import { fontsDir, stylesDir as sharedStylesDir } from "@cloud-engine-analytics/shared/paths.mjs";
-import { applyShell, GITHUB_URL } from "../app/shell.mjs";
+import { fontsDir, stylesDir as sharedStylesDir, uiDir } from "@cloud-engine-analytics/shared/paths.mjs";
+import { applyShell, GITHUB_URL } from "@cloud-engine-analytics/shared/shell.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const trackerFile = resolve(here, "../tracker/dist/tracker.js");
@@ -105,7 +105,6 @@ export async function build(outDir = defaultOutDir, env = process.env) {
   }
   cpSync(resolve(here, "../design/icon.svg"), join(outDir, "icon.svg"));
 
-  const uiDir = join(here, "../app/ui");
   if (existsSync(uiDir)) {
     mkdirSync(join(outDir, "ui"), { recursive: true });
     for (const f of readdirSync(uiDir).filter((f) => f.endsWith(".js"))) {

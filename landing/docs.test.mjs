@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "./build.mjs";
-import { GITHUB_URL } from "../app/shell.mjs";
+import { GITHUB_URL } from "@cloud-engine-analytics/shared/shell.mjs";
 import { startTags, visibleText } from "../app/html-helpers.mjs";
 
 const file = join(dirname(fileURLToPath(import.meta.url)), "docs", "index.html");

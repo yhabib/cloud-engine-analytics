@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { stylesDir } from "@cloud-engine-analytics/shared/paths.mjs";
 import { build, renderHtml } from "./build.mjs";
-import { GITHUB_URL } from "./shell.mjs";
+import { GITHUB_URL } from "@cloud-engine-analytics/shared/shell.mjs";
 
 const A = "aaaaa-bbbbb-ccccc-ddddd-cai";
 const L = "rrkah-fqaaa-aaaaa-aaaaq-cai";
