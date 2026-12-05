@@ -5,6 +5,7 @@ import { createController, LIVE_MS, REALTIME_MS } from "./controller.js";
 import { ownerCommand, POLL_MS } from "./onboarding.js";
 import { escape } from "./chart.js";
 import { MAX_CUSTOM_DAYS } from "./range.js";
+import { trapText } from "./fixtures/errors.mjs";
 
 const CANISTER = "aaaaa-aa";
 const TODAY = 20000;
@@ -12,7 +13,7 @@ const NOW = 480000 * 3600000 + 1234;
 const TO_HOUR = 480000;
 const base = `?canister=${CANISTER}`;
 
-function setup({ signedIn = false, search = base, path = "/sites/a", canisterId = CANISTER, sites = ["a", "b"], publicSites = ["p"], stats, listSites, addSite, live, realtime, hourly, isVisible, overview, now = () => NOW, today = TODAY } = {}) {
+function setup({ signedIn = false, search = base, path = "/sites/a", canisterId = CANISTER, sites = ["a", "b"], publicSites = ["p"], stats, listSites, addSite, live, realtime, hourly, isVisible, overview, resources, now = () => NOW, today = TODAY } = {}) {
   const timers = [];
   const cleared = [];
   let visible = true;
@@ -40,6 +41,7 @@ function setup({ signedIn = false, search = base, path = "/sites/a", canisterId 
       const ids = auth.signedIn ? sites : publicSites;
       return ids.map((site, i) => ({ site, hours: [{ hour: to, views: 2, sessions: 1, visitors: i + 1, bounces: 0 }] }));
     }),
+    ...(resources === null ? {} : { resources: resources ?? (async () => { calls.push(["resources"]); return { cycles: 1234567890123, stableMemoryBytes: 1536, memoryBytes: 52428800 }; }) }),
     live: live ?? (async (site) => { calls.push(["live", site]); return 4; }),
   };
   const opts = { identity: undefined };
@@ -266,7 +268,7 @@ test("setQuery and setSort change only the grid", async () => {
 
 test("an overview error shows Retry and Retry starts again", async () => {
   let fail = true;
-  const t = setup({ signedIn: true, path: "/sites", overview: async () => { if (fail) throw new Error("invalid range"); return []; } });
+  const t = setup({ signedIn: true, path: "/sites", overview: async () => { if (fail) throw new Error(trapText("invalidRange")); return []; } });
   await t.c.start();
   assert.match(t.last().html, /invalid range/);
   assert.ok(t.last().html.includes('data-action="retry"'));
@@ -308,6 +310,47 @@ test("a URL site that is not listed is still tried", async () => {
   await t.c.start();
   assert.deepEqual(t.calls.find((x) => x[0] === "stats").slice(0, 2), ["stats", "hidden"]);
   assert.ok(t.last().sites.includes("hidden"));
+});
+
+const DATA_CALLS = ["stats", "hourly", "realtime", "live"];
+
+test("a signed-in owner on a missing site sees the no-site notice and no data calls", async () => {
+  const t = setup({ signedIn: true, sites: ["a", "b"], path: "/sites/missing" });
+  await t.c.start();
+  const { html, busy } = t.last();
+  assert.match(html, /There is no site with this ID\./);
+  assertNotice(html, "link");
+  const href = html.match(/href="([^"]*)"/)[1];
+  assert.match(href, /^\/sites\?/);
+  assert.ok(href.includes(CANISTER));
+  assert.doesNotMatch(href, /site=/);
+  assert.equal(busy, false);
+  assert.deepEqual(t.calls.filter((x) => DATA_CALLS.includes(x[0])), []);
+  assert.deepEqual(t.timers, []);
+  const callsBeforeRetry = t.calls.length;
+  await t.c.retry();
+  assert.deepEqual(names(t.calls.slice(callsBeforeRetry)), ["createClient", "listSites"]);
+  assert.deepEqual(t.timers, []);
+});
+
+test("the no-site notice link has no canister parameter when the address has none", async () => {
+  const t = setup({ signedIn: true, sites: ["a", "b"], path: "/sites/missing", search: "", canisterId: CANISTER });
+  await t.c.start();
+  assert.match(t.last().html, /There is no site with this ID\./);
+  assertNotice(t.last().html, "link");
+  assert.equal(t.last().html.match(/href="([^"]*)"/)[1], "/sites");
+});
+
+test("signed out on an unlisted site still calls stats", async () => {
+  const t = setup({ path: "/sites/hidden" });
+  await t.c.start();
+  assert.ok(t.calls.some((x) => x[0] === "stats" && x[1] === "hidden"));
+});
+
+test("a signed-in owner on a listed site loads stats", async () => {
+  const t = setup({ signedIn: true, sites: ["a", "b"], path: "/sites/a" });
+  await t.c.start();
+  assert.ok(t.calls.some((x) => x[0] === "stats" && x[1] === "a"));
 });
 
 test("from/to for each range", async () => {
@@ -353,21 +396,21 @@ function assertNotice(html, kind) {
 }
 
 test("anonymous not authorized is a sign-in notice", async () => {
-  const t = setup({ stats: async () => { throw new Error("stats: not authorized"); } });
+  const t = setup({ stats: async () => { throw new Error("stats: " + trapText("notAuthorized")); } });
   await t.c.start();
   assert.match(t.last().html, /This site is not public\. Sign in as an owner to see it\./);
   assertNotice(t.last().html, "button");
 });
 
 test("signed in not authorized stays an error with retry", async () => {
-  const t = setup({ signedIn: true, stats: async () => { throw new Error("stats: not authorized"); } });
+  const t = setup({ signedIn: true, stats: async () => { throw new Error("stats: " + trapText("notAuthorized")); } });
   await t.c.start();
   assert.match(t.last().html, /dashboard__state--error/);
   assert.match(t.last().html, /data-action="retry"/);
 });
 
 test("unknown site is a notice linking to all sites", async () => {
-  const t = setup({ stats: async () => { throw new Error("unknown site"); } });
+  const t = setup({ stats: async () => { throw new Error(trapText("unknownSite")); } });
   await t.c.start();
   assert.match(t.last().html, /There is no site with this ID\./);
   assertNotice(t.last().html, "link");
@@ -386,7 +429,7 @@ test("missing canister is a notice linking to the docs", async () => {
 });
 
 test("not an owner shows the principal and the add_owner command", async () => {
-  const t = setup({ signedIn: true, path: "/sites", listSites: async () => { throw new Error("list_sites: not an owner"); } });
+  const t = setup({ signedIn: true, path: "/sites", listSites: async () => { throw new Error("list_sites: " + trapText("notAnOwner")); } });
   await t.c.start();
   const html = t.last().html;
   assert.match(html, /prin-1/);
@@ -403,7 +446,7 @@ test("signed-in viewer opens a site when listSites rejects not an owner", async 
   const t = setup({
     signedIn: true,
     path: "/sites/a",
-    listSites: async () => { throw new Error("list_sites: not an owner"); },
+    listSites: async () => { throw new Error("list_sites: " + trapText("notAnOwner")); },
   });
   await t.c.start();
   const last = t.last();
@@ -422,8 +465,8 @@ test("signed-in non-owner on an unauthorized site shows the not-owner view", asy
   const t = setup({
     signedIn: true,
     path: "/sites/a",
-    listSites: async () => { throw new Error("list_sites: not an owner"); },
-    stats: async () => { throw new Error("stats: not authorized"); },
+    listSites: async () => { throw new Error("list_sites: " + trapText("notAnOwner")); },
+    stats: async () => { throw new Error("stats: " + trapText("notAuthorized")); },
   });
   await t.c.start();
   const html = t.last().html;
@@ -442,8 +485,8 @@ test("signed-in non-owner on a site keeps current handling for other stats error
   const unknown = setup({
     signedIn: true,
     path: "/sites/a",
-    listSites: async () => { throw new Error("list_sites: not an owner"); },
-    stats: async () => { throw new Error("unknown site"); },
+    listSites: async () => { throw new Error("list_sites: " + trapText("notAnOwner")); },
+    stats: async () => { throw new Error(trapText("unknownSite")); },
   });
   await unknown.c.start();
   assert.match(unknown.last().html, /There is no site with this ID\./);
@@ -452,7 +495,7 @@ test("signed-in non-owner on a site keeps current handling for other stats error
   const boom = setup({
     signedIn: true,
     path: "/sites/a",
-    listSites: async () => { throw new Error("list_sites: not an owner"); },
+    listSites: async () => { throw new Error("list_sites: " + trapText("notAnOwner")); },
     stats: async () => { throw new Error("boom"); },
   });
   await boom.c.start();
@@ -464,7 +507,7 @@ test("signed-in non-owner with empty stats gets the report without snippet or po
   const t = setup({
     signedIn: true,
     path: "/sites/a",
-    listSites: async () => { throw new Error("list_sites: not an owner"); },
+    listSites: async () => { throw new Error("list_sites: " + trapText("notAnOwner")); },
     stats: async (site, from, to) => ({ site, from, to, total: { views: 0, sessions: 0, visitors: 0 }, days: [], events: [] }),
   });
   await t.c.start();
@@ -784,7 +827,7 @@ test("stats is set with the report and null for every other page", async () => {
   assert.equal(notice.last().stats, null);
   assert.equal(notice.last().previous, null);
 
-  const owner = setup({ signedIn: true, path: "/sites", listSites: async () => { throw new Error("not an owner"); } });
+  const owner = setup({ signedIn: true, path: "/sites", listSites: async () => { throw new Error(trapText("notAnOwner")); } });
   await owner.c.start();
   assert.equal(owner.last().stats, null);
   assert.equal(owner.last().previous, null);
@@ -1221,4 +1264,49 @@ test("dayTop resolves to null on failure, without a site or client", async () =>
   const s = setup({ path: "/sites" });
   await s.c.start();
   assert.equal(await s.c.dayTop(TODAY - 1), null);
+});
+
+test("an owner on /sites sees the canister block after the grid", async () => {
+  const t = setup({ signedIn: true, path: "/sites" });
+  await t.c.start();
+  const html = t.last().html;
+  assert.ok(html.includes("data-canister-status"));
+  assert.ok(html.includes("1.23 T cycles") && html.includes("50.0 MiB") && html.includes("1.5 KiB"));
+  assert.ok(html.indexOf("data-canister-status") > html.indexOf("data-site-grid"));
+});
+
+test("a signed-out visitor gets no canister block and no resources call", async () => {
+  const t = setup({ path: "/sites" });
+  await t.c.start();
+  assert.ok(!t.last().html.includes("data-canister-status"));
+  assert.ok(!names(t.calls).includes("resources"));
+});
+
+test("a rejecting or missing resources leaves the grid and no block", async () => {
+  for (const resources of [async () => { throw new Error("not implemented"); }, null]) {
+    const t = setup({ signedIn: true, path: "/sites", resources });
+    await t.c.start();
+    const html = t.last().html;
+    assert.ok(html.includes("data-site-grid"));
+    assert.ok(!html.includes("data-canister-status"));
+  }
+});
+
+test("setQuery and setSort keep the canister block", async () => {
+  const t = setup({ signedIn: true, path: "/sites" });
+  await t.c.start();
+  t.c.setQuery("a");
+  t.c.setSort("name");
+  const s = t.last();
+  assert.ok(s.html.includes("data-canister-status"));
+  assert.ok(!s.grid.includes("data-canister-status"));
+});
+
+test("the site page and the create-first-site screen have no canister block", async () => {
+  const a = setup({ signedIn: true, path: "/sites/a" });
+  await a.c.start();
+  assert.ok(!a.last().html.includes("data-canister-status"));
+  const b = setup({ signedIn: true, path: "/sites", sites: [] });
+  await b.c.start();
+  assert.ok(!b.last().html.includes("data-canister-status"));
 });

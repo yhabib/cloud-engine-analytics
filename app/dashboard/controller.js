@@ -3,6 +3,7 @@ import { CUSTOM_RANGE, MAX_CUSTOM_DAYS, RANGES, isoOfDay, parseParams, rangeDays
 import { ZONES } from "./zone.js";
 import { parseRoute, sitePath } from "./routes.js";
 import { SORTS, DEFAULT_SORT, overviewRange, summarize, filterSites, sortSites } from "./overview.js";
+import { renderCanisterStatus } from "./canister-status.js";
 import { renderSitesHeader, renderSiteGrid, renderSitesLoading } from "./site-cards.js";
 import { METRICS } from "./metrics.js";
 import { renderLoading, renderError } from "./panels.js";
@@ -209,12 +210,14 @@ export function createController({
   };
 
   // Missing site and not-public (when signed out) are notices; not authorized as a signed-in non-owner is not-owner; the rest is an error.
+  const noSiteHtml = () => {
+    const href = sitePath(null, { canister: params.canister ?? undefined });
+    return renderNotice({ text: NO_SITE, action: { label: "Show all sites", href } });
+  };
+
   const failureHtml = (error) => {
     const text = String((error && error.message) || error || "");
-    if (/unknown site/i.test(text)) {
-      const href = sitePath(null, { canister: params.canister ?? undefined });
-      return renderNotice({ text: NO_SITE, action: { label: "Show all sites", href } });
-    }
+    if (/unknown site/i.test(text)) return noSiteHtml();
     if (/not authorized/i.test(text)) {
       if (!state.signedIn) return renderNotice({ text: NOT_PUBLIC, action: SIGN_IN });
       if (!isOwner) return renderNotOwner({ principal: state.principal, canisterId });
@@ -229,19 +232,27 @@ export function createController({
       query,
       link: sitesView.link,
     });
+  let statusHtml = "";
   const wrap = (inner) => `<div class="sites" data-sites>${inner}</div>`;
 
   async function showSites(id, ids, link, canister) {
     sitesView = null;
+    statusHtml = "";
     const owner = state.signedIn;
     const head = renderSitesHeader({ query, sort, owner, canister, single: ids.length === 1 });
     emit({ html: wrap(head + renderSitesLoading({ ids })), busy: false });
     try {
       const { fromHour, toHour } = overviewRange(now());
-      const entries = await client.overview(fromHour, toHour);
+      // Only an owner reaches this path signed in; a failed resources call just drops the block.
+      const status =
+        owner && typeof client.resources === "function"
+          ? Promise.resolve().then(() => client.resources()).then((r) => r ?? null, () => null)
+          : Promise.resolve(null);
+      const [entries, resources] = await Promise.all([client.overview(fromHour, toHour), status]);
       if (id !== seq) return;
+      statusHtml = resources ? renderCanisterStatus(resources) : "";
       sitesView = { summary: summarize(entries, toHour), link };
-      emit({ html: wrap(renderSitesHeader({ query, sort, owner, canister, single: ids.length === 1 }) + gridHtml()), busy: false });
+      emit({ html: wrap(renderSitesHeader({ query, sort, owner, canister, single: ids.length === 1 }) + gridHtml() + statusHtml), busy: false });
     } catch (error) {
       if (id !== seq) return;
       emit({ html: renderError(errorMessage(error)), busy: false });
@@ -392,6 +403,13 @@ export function createController({
         return;
       }
       const site = route.site;
+      // An owner can read every site, so a listed set without this one means it does not exist.
+      if (signedIn && isOwner && !ids.includes(site)) {
+        state = { ...state, sites: ids };
+        retryLoad = false;
+        emit({ html: noSiteHtml(), busy: false });
+        return;
+      }
       state = { ...state, sites: sitesWith(ids, site), site };
       retryLoad = true;
       startLive(true);

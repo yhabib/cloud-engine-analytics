@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { IDL } from "@icp-sdk/core/candid";
 import { createClient, idlFactory } from "./api.js";
+import { trapText } from "./fixtures/errors.mjs";
 
 const row = (key) => ({ key, views: 3n, sessions: 2n, visitors: 1n });
 const pageRow = (key) => ({ key, views: 5n, sessions: 3n, exits: 2n, bounces: 1n });
@@ -107,8 +108,8 @@ test("idlFactory has set_path_patterns as an update and pathPatterns in SiteInfo
 });
 
 test("an err of a read method becomes an Error with exactly that message", async () => {
-  const actor = { stats: async () => ({ err: "not authorized" }) };
-  await assert.rejects(createClient({ actor }).stats("s", 1, 2), (e) => e instanceof Error && e.message === "not authorized");
+  const actor = { stats: async () => ({ err: trapText("notAuthorized") }) };
+  await assert.rejects(createClient({ actor }).stats("s", 1, 2), (e) => e instanceof Error && e.message === trapText("notAuthorized"));
 });
 
 test("an err of a unit method becomes an Error with exactly that message", async () => {
@@ -120,8 +121,8 @@ test("an err of a unit method becomes an Error with exactly that message", async
 });
 
 test("a denied listSites rejects with an Error whose message is not an owner", async () => {
-  const actor = { list_sites: async () => ({ err: "not an owner" }) };
-  await assert.rejects(createClient({ actor }).listSites(), (e) => e instanceof Error && e.message === "not an owner");
+  const actor = { list_sites: async () => ({ err: trapText("notAnOwner") }) };
+  await assert.rejects(createClient({ actor }).listSites(), (e) => e instanceof Error && e.message === trapText("notAnOwner"));
 });
 
 test("every method that returns a Result throws the err text", async () => {
@@ -159,16 +160,16 @@ test("a trap message is kept in the thrown Error", async () => {
   const actor = {
     stats: async () => {
       throw new Error(
-        "The replica returned a rejection error:\n  Reject code: 5\n  Reject text: Canister aaaaa-aa trapped: not an owner\n  Error code: IC0503",
+        "The replica returned a rejection error:\n  Reject code: 5\n  Reject text: Canister aaaaa-aa trapped: " + trapText("notAnOwner") + "\n  Error code: IC0503",
       );
     },
     list_sites: async () => {
-      throw new Error("unknown site");
+      throw new Error(trapText("unknownSite"));
     },
   };
   const c = createClient({ actor });
-  await assert.rejects(c.stats("s", 1, 2), (e) => e instanceof Error && e.message.includes("not an owner"));
-  await assert.rejects(c.listSites(), /unknown site/);
+  await assert.rejects(c.stats("s", 1, 2), (e) => e instanceof Error && e.message.includes(trapText("notAnOwner")));
+  await assert.rejects(c.listSites(), { message: trapText("unknownSite") });
 });
 
 const P1 = "aaaaa-aa";
@@ -285,11 +286,11 @@ test("trap messages are kept by the viewer methods", async () => {
     throw new Error(`Reject code: 5\n  Reject text: Canister aaaaa-aa trapped: ${text}\n  Error code: X`);
   };
   const c = createClient({
-    actor: { add_viewer: trap("invalid viewer"), remove_viewer: trap("not an owner"), list_viewers: trap("not an owner") },
+    actor: { add_viewer: trap("invalid viewer"), remove_viewer: trap(trapText("notAnOwner")), list_viewers: trap(trapText("notAnOwner")) },
   });
   await assert.rejects(c.addViewer("s", P1), (e) => e instanceof Error && e.message === "invalid viewer");
-  await assert.rejects(c.removeViewer("s", P1), (e) => e.message === "not an owner");
-  await assert.rejects(c.listViewers("s"), (e) => e.message === "not an owner");
+  await assert.rejects(c.removeViewer("s", P1), (e) => e.message === trapText("notAnOwner"));
+  await assert.rejects(c.listViewers("s"), (e) => e.message === trapText("notAnOwner"));
 });
 
 test("idlFactory has list_viewers as a query and add/remove_viewer as updates", () => {
@@ -317,12 +318,12 @@ test("live passes the site through and returns a Number", async () => {
 test("live rejects with the trap text", async () => {
   const actor = {
     live: async () => {
-      throw new Error("Reject text: Canister trapped: not authorized");
+      throw new Error("Reject text: Canister trapped: " + trapText("notAuthorized"));
     },
   };
   await assert.rejects(createClient({ actor }).live("s1"), (e) => {
     assert.ok(e instanceof Error);
-    assert.equal(e.message, "not authorized");
+    assert.equal(e.message, trapText("notAuthorized"));
     return true;
   });
 });
@@ -363,11 +364,11 @@ test("realtime passes the site and returns only Numbers", async () => {
 
 test("hourly and realtime reject with the trap text", async () => {
   const trap = async () => {
-    throw new Error("Call failed:\n  Reject text: Canister trapped: not authorized\n");
+    throw new Error("Call failed:\n  Reject text: Canister trapped: " + trapText("notAuthorized") + "\n");
   };
   const client = createClient({ actor: { hourly: trap, realtime: trap } });
-  await assert.rejects(client.hourly("s1", 1, 2), { message: "not authorized" });
-  await assert.rejects(client.realtime("s1"), { message: "not authorized" });
+  await assert.rejects(client.hourly("s1", 1, 2), { message: trapText("notAuthorized") });
+  await assert.rejects(client.realtime("s1"), { message: trapText("notAuthorized") });
 });
 
 test("overview passes BigInt arguments and returns only Numbers", async () => {
@@ -395,10 +396,10 @@ test("overview passes BigInt arguments and returns only Numbers", async () => {
 test("overview rejects with the trap text", async () => {
   const actor = {
     overview: async () => {
-      throw new Error("Call failed:\n  Reject text: Canister trapped: invalid range\n");
+      throw new Error("Call failed:\n  Reject text: Canister trapped: " + trapText("invalidRange") + "\n");
     },
   };
-  await assert.rejects(createClient({ actor }).overview(2, 1), { message: "invalid range" });
+  await assert.rejects(createClient({ actor }).overview(2, 1), { message: trapText("invalidRange") });
 });
 
 test("resources converts BigInt fields to Numbers", async () => {
@@ -425,12 +426,12 @@ test("resources converts BigInt fields to Numbers", async () => {
 test("resources rejects with the trap text", async () => {
   const actor = {
     resources: async () => {
-      throw new Error("Call failed:\n  Reject text: Canister trapped: not an owner\n");
+      throw new Error("Call failed:\n  Reject text: Canister trapped: " + trapText("notAnOwner") + "\n");
     },
   };
   await assert.rejects(createClient({ actor }).resources(), (e) => {
     assert.ok(e instanceof Error);
-    assert.equal(e.message, "not an owner");
+    assert.equal(e.message, trapText("notAnOwner"));
     return true;
   });
 });
