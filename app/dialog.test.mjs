@@ -5,7 +5,7 @@ import { cssRules, readStyle, tokenNames, usedVars, hasRawColor } from "./css-he
 const rect = { left: 10, top: 20, right: 110, bottom: 220 };
 
 test("isBackdropClick: inside, on the edge, outside", async () => {
-  const { isBackdropClick } = await import("@cloud-engine-analytics/shared/ui/dialog.js");
+  const { isBackdropClick } = await import("@cloud-engine-analytics/shared/ui/dialog.ts");
   assert.equal(isBackdropClick(rect, 50, 100), false);
   assert.equal(isBackdropClick(rect, 10, 20), false);
   assert.equal(isBackdropClick(rect, 110, 220), false);
@@ -16,7 +16,7 @@ test("isBackdropClick: inside, on the edge, outside", async () => {
 });
 
 test("importing the module in node does not throw", async () => {
-  const mod = await import("@cloud-engine-analytics/shared/ui/dialog.js");
+  const mod = await import("@cloud-engine-analytics/shared/ui/dialog.ts");
   assert.equal(typeof mod.init, "function");
 });
 
