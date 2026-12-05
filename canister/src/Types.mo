@@ -13,6 +13,9 @@ module {
     path : PureMap.Map<Text, KeyCount>;
     referrer : PureMap.Map<Text, KeyCount>; // referrer host
     utmSource : PureMap.Map<Text, KeyCount>;
+    utmMedium : PureMap.Map<Text, KeyCount>;
+    utmCampaign : PureMap.Map<Text, KeyCount>;
+    ref : PureMap.Map<Text, KeyCount>;
     device : PureMap.Map<Text, KeyCount>;
     browser : PureMap.Map<Text, KeyCount>;
     os : PureMap.Map<Text, KeyCount>;

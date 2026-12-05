@@ -45,7 +45,8 @@ persistent actor Analytics {
   // Stable migration chain:
   // - `store`/`rollups` (V1, before `bounces`) upgrade to `days`/`months` (V2, with `bounces`).
   // - `days`/`months` (V2, events as Nat) upgrade to `dayState`/`monthState` (V3, events as KeyCount).
-  // - `dayState`/`monthState` (V3, without `pages` and `lastPath`) upgrade to `dayStateV4`/`monthStateV4` (V4, the live data).
+  // - `dayState`/`monthState` (V3, without `pages` and `lastPath`) upgrade to `dayStateV4`/`monthStateV4` (V4, with per-page counts).
+  // - `dayStateV4`/`monthStateV4` upgrade to `dayStateV5`/`monthStateV5` (V5, with campaign and ref maps).
   // Old vars keep their stored types; their initializers run once on upgrade and `postupgrade` empties them.
   var store : Migration.StoreV1 = Migration.emptyStore();
   var rollups : Migration.RollupV1 = Migration.emptyRollups();
@@ -53,8 +54,10 @@ persistent actor Analytics {
   var months : Migration.RollupV2 = Migration.rollupsV2(rollups);
   var dayState : Migration.StoreV3 = Migration.storeV3(days);
   var monthState : Migration.RollupV3 = Migration.rollupsV3(months);
-  var dayStateV4 : Store.State = Migration.storeV4(dayState);
-  var monthStateV4 : Rollup.State = Migration.rollupsV4(monthState);
+  var dayStateV4 : Migration.StoreV4 = Migration.storeV4(dayState);
+  var monthStateV4 : Migration.RollupV4 = Migration.rollupsV4(monthState);
+  var dayStateV5 : Store.State = Migration.storeV5(dayStateV4);
+  var monthStateV5 : Rollup.State = Migration.rollupsV5(monthStateV4);
 
   // Visitors of the last 5 minutes, for `live`. Added after the first deploy; `store` is unchanged.
   var liveState : Live.State = Live.empty();
@@ -87,8 +90,8 @@ persistent actor Analytics {
   transient var midnightTimer : ?Timer.TimerId = null;
 
   func resetNow() {
-    let s = DailyReset.run({ days = dayStateV4; live = liveState; salt; visitorWindow; siteWindow }, Time.now());
-    dayStateV4 := s.days;
+    let s = DailyReset.run({ days = dayStateV5; live = liveState; salt; visitorWindow; siteWindow }, Time.now());
+    dayStateV5 := s.days;
     liveState := s.live;
     salt := s.salt;
     visitorWindow := s.visitorWindow;
@@ -118,6 +121,8 @@ persistent actor Analytics {
     months := Migration.emptyRollupsV2();
     dayState := Migration.emptyStoreV3();
     monthState := Migration.emptyRollupsV3();
+    dayStateV4 := Migration.emptyStoreV4();
+    monthStateV4 := Migration.emptyRollupsV4();
     resetNow();
     armMidnight<system>();
   };
@@ -180,10 +185,10 @@ persistent actor Analytics {
       let payload = { parsed with path = PathPatterns.apply(patternsOf(site.id), parsed.path) };
       let c = UserAgent.classify(ua);
       let hit : Types.Hit = { payload with device = c.device; browser = c.browser; os = c.os };
-      monthStateV4 := Rollup.close(monthStateV4, dayStateV4, today);
+      monthStateV5 := Rollup.close(monthStateV5, dayStateV5, today);
       let now = Time.now();
-      let (nextDays, counted) = Store.recordCounted(dayStateV4, site.id, keys.visitorKey, now, hit, Store.maxVisitorsPerDay);
-      dayStateV4 := nextDays;
+      let (nextDays, counted) = Store.recordCounted(dayStateV5, site.id, keys.visitorKey, now, hit, Store.maxVisitorsPerDay);
+      dayStateV5 := nextDays;
       if (hit.name == Types.pageview) {
         hourlyState := Hourly.record(hourlyState, site.id, now, counted);
         // Read the visitor's last page view before `Live.record` updates it.
@@ -205,8 +210,8 @@ persistent actor Analytics {
   };
 
   func deleteData(site : Text) {
-    dayStateV4 := Store.deleteSite(dayStateV4, site);
-    monthStateV4 := Rollup.deleteSite(monthStateV4, site);
+    dayStateV5 := Store.deleteSite(dayStateV5, site);
+    monthStateV5 := Rollup.deleteSite(monthStateV5, site);
     liveState := Live.deleteSite(liveState, site);
     minutes := Minutes.deleteSite(minutes, site);
     hourlyState := Hourly.deleteSite(hourlyState, site);
@@ -312,8 +317,8 @@ persistent actor Analytics {
     if (from > to) return #err(Errors.invalidRange);
     let oldest = Store.oldestDay(Visitor.dayOf(Time.now()));
     let f = Nat.max(from, oldest);
-    let ds = Store.days(dayStateV4, site, f, to);
-    #ok { Stats.computeParts(site, from, to, ds, Rollup.parts(monthStateV4, site, f, to, ds)) with
+    let ds = Store.days(dayStateV5, site, f, to);
+    #ok { Stats.computeParts(site, from, to, ds, Rollup.parts(monthStateV5, site, f, to, ds)) with
       rejected = Rejects.total(rejects, site, f, to)
     };
   };
