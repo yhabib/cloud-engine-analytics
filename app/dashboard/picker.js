@@ -1,8 +1,10 @@
 // @ts-check
 // One menu at a time, opened below a button of the sentence.
-// items: [{value, label, note?, key?, group?, checked}]
 
-let current = null; // {button, menu, onDocClick}
+/** @typedef {{ value: string, label: string, note?: string, key?: string, group?: string, checked: boolean }} MenuItem */
+
+/** @type {{ button: Element, menu: HTMLElement, onDocClick: (e: Event) => void, doc: Document } | null} */
+let current = null;
 
 export function isMenuOpen() {
   return current !== null;
@@ -17,6 +19,10 @@ export function closeMenu() {
   menu.remove();
 }
 
+/**
+ * @param {Document} doc
+ * @param {MenuItem} item
+ */
 function itemElement(doc, item) {
   const el = doc.createElement("button");
   el.setAttribute("type", "button");
@@ -42,6 +48,11 @@ function itemElement(doc, item) {
   return el;
 }
 
+/**
+ * @param {Element} button (Element: main.js passes the result of querySelector)
+ * @param {MenuItem[]} items
+ * @param {((value: string) => void) | null | undefined} [onPick]
+ */
 export function openMenu(button, items, onPick) {
   if (current && current.button === button) return closeMenu();
   closeMenu();
@@ -64,14 +75,16 @@ export function openMenu(button, items, onPick) {
     return el;
   });
 
+  /** @param {MenuItem} item */
   function pick(item) {
     closeMenu();
-    button.focus();
+    /** @type {HTMLElement} */ (button).focus();
     onPick?.(item.value);
   }
 
+  /** @param {number} step */
   function move(step) {
-    const at = els.indexOf(doc.activeElement);
+    const at = els.indexOf(/** @type {HTMLButtonElement} */ (doc.activeElement));
     const next = at < 0 ? (step > 0 ? 0 : els.length - 1) : (at + step + els.length) % els.length;
     els[next]?.focus();
   }
@@ -80,18 +93,19 @@ export function openMenu(button, items, onPick) {
     if (e.key === "ArrowDown") move(1);
     else if (e.key === "ArrowUp") move(-1);
     else if (e.key === "Enter") {
-      const at = els.indexOf(doc.activeElement);
+      const at = els.indexOf(/** @type {HTMLButtonElement} */ (doc.activeElement));
       if (at >= 0) pick(items[at]);
     } else if (e.key === "Escape") {
       closeMenu();
-      button.focus();
+      /** @type {HTMLElement} */ (button).focus();
     } else return;
     e.preventDefault();
     e.stopPropagation();
   });
 
+  /** @param {Event} e */
   const onDocClick = (e) => {
-    const t = e.target;
+    const t = /** @type {Node | null} */ (e.target);
     if (t && (t === button || button.contains?.(t) || menu.contains?.(t))) return;
     closeMenu();
   };

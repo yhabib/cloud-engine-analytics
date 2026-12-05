@@ -1,6 +1,14 @@
 // @ts-check
 const SITE_ID = /^[a-z0-9-]{1,64}$/;
 
+/**
+ * @typedef {{ name: "home" } | { name: "sites" } | { name: "site", site: string } | { name: "unknown" }} Route
+ */
+
+/**
+ * @param {string} pathname
+ * @returns {Route}
+ */
 export function parseRoute(pathname) {
   if (pathname === "/" || pathname === "/index.html") return { name: "home" };
   if (pathname === "/sites" || pathname === "/sites/") return { name: "sites" };
