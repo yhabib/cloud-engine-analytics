@@ -73,11 +73,18 @@
 <p class="land-note">You need:</p>
 <ul>
 <li>git</li>
-<li>Node.js</li>
+<li>Node.js (with npm)</li>
 <li>the icp CLI</li>
+<li>mops</li>
+<li>ic-wasm</li>
 <li>an engine admin account, because only an engine admin can create canisters</li>
 <li>the subnet ID, from the Settings page of the engine</li>
 </ul>
+<p class="land-note">This line installs the icp CLI, ic-wasm and mops:</p>
+<div class="land-code">
+<pre class="land-pre"><code id="install-tools">npm install --global @icp-sdk/icp-cli @icp-sdk/ic-wasm ic-mops</code></pre>
+<button type="button" class="land-copy" data-copy="install-tools" aria-live="polite">Copy</button>
+</div>
 </div>
 <ol class="land-steps">
 <li>
@@ -89,7 +96,7 @@ cd cloud-engine-analytics
 git checkout "$(git tag --list 'v*' --sort=-v:refname | head -n 1)"
 icp identity link web <em>&lt;name&gt;</em> --app <em>&lt;engine-console-host&gt;</em>
 icp identity default <em>&lt;name&gt;</em>
-icp deploy -e ic --subnet <em>&lt;subnet-id&gt;</em></code></pre>
+bash scripts/install.sh <em>&lt;subnet-id&gt;</em></code></pre>
 <button type="button" class="land-copy" data-copy="install-commands" aria-live="polite">Copy</button>
 </div>
 </li>

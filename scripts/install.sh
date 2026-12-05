@@ -39,7 +39,7 @@ if [ "$missing" -ne 0 ]; then
 fi
 
 mapping=.icp/data/mappings/ic.ids.json
-# Prints "<app-id> <analytics-id>" when the file holds both IDs.
+# Prints "<your-dashboard-id> <your-backend-id>" when the file holds both IDs.
 read_ids='
 const re = /^[a-z2-7]{5}(-[a-z2-7]{1,5}){1,10}$/;
 try {
