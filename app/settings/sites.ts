@@ -1,18 +1,26 @@
-// @ts-nocheck
 // Settings section: list sites and do everything with them: create, edit origins, switch public, delete data, remove.
 import { sitePath } from "../dashboard/routes.js";
 import { copyFrom } from "../ui/copy.js";
 import { html, setHtml } from "../ui/html.js";
 import { menuHtml } from "../ui/menu.js";
+import type { SectionContext, Site } from "./types.ts";
 import { parseOrigins, parsePathPatterns, validateCreate } from "../lib/validate.ts";
 
-export function shareLink(siteId, { origin = "", canister } = {}) {
+type Result = { error: string } | { id: string };
+type PathSite = Site & { pathPatterns?: string[] };
+type TableState = { busy?: Set<string>; origin?: string; canister?: string | null };
+type PatternsClient = { setPathPatterns(id: string, patterns: string[]): Promise<void> };
+
+export function shareLink(
+  siteId: string,
+  { origin = "", canister }: { origin?: string | null; canister?: string | null } = {},
+): string {
   const opts = typeof canister === "string" && canister !== "" ? { canister } : undefined;
   return `${origin ?? ""}${sitePath(siteId, opts)}`;
 }
 
 /** state: { busy: Set of site ids with a running request, origin: string, canister: string | null }. */
-export function renderTable(sites, state = {}) {
+export function renderTable(sites: PathSite[] | null | undefined, state: TableState = {}) {
   if (!sites || sites.length === 0) return html`<p class="field__hint">No sites yet.</p>`;
   const busy = state.busy || new Set();
   const origin = state.origin ?? "";
@@ -51,11 +59,11 @@ ${rows}
 }
 
 /** The delete button is enabled only for an exact, untrimmed match. */
-export function canConfirm(typed, siteId) {
+export function canConfirm(typed: unknown, siteId: unknown): boolean {
   return typeof siteId === "string" && siteId !== "" && typed === siteId;
 }
 
-export function renderEditDialog(site) {
+export function renderEditDialog(site: Site) {
   return html`<div class="dialog__header"><h3 class="dialog__title">Edit origins of ${site.id}</h3></div>
 <div class="dialog__body">
 <div class="field">
@@ -71,7 +79,7 @@ export function renderEditDialog(site) {
 </div>`;
 }
 
-export function renderPatternsDialog(site) {
+export function renderPatternsDialog(site: PathSite) {
   return html`<div class="dialog__header"><h3 class="dialog__title">Path patterns of ${site.id}</h3></div>
 <div class="dialog__body">
 <div class="field">
@@ -87,7 +95,7 @@ export function renderPatternsDialog(site) {
 </div>`;
 }
 
-export function renderDeleteDataDialog(id) {
+export function renderDeleteDataDialog(id: string) {
   return html`<div class="dialog__header"><h3 class="dialog__title">Delete all data of ${id}?</h3></div>
 <div class="dialog__body">
 <p>This deletes every stored day of the site's stats and cannot be undone. The site, its origins and its public setting stay.</p>
@@ -103,7 +111,7 @@ export function renderDeleteDataDialog(id) {
 </div>`;
 }
 
-export function renderDialogContent(id) {
+export function renderDialogContent(id: string) {
   return html`<div class="dialog__header"><h3 class="dialog__title">Remove site ${id}?</h3></div>
 <div class="dialog__body">
 <p>This also deletes all data of this site. This cannot be undone.</p>
@@ -121,7 +129,7 @@ export function renderDialogContent(id) {
 
 export const ADD_SITE_HASH = "#add-site";
 
-export function opensAddSite(hash) {
+export function opensAddSite(hash: unknown): boolean {
   return hash === ADD_SITE_HASH;
 }
 
@@ -155,9 +163,9 @@ export function renderSection() {
 }
 
 // Resolves to { error } or { id }; never rejects.
-export async function createSite(ctx, idText, originsText) {
+export async function createSite(ctx: SectionContext, idText: unknown, originsText: unknown): Promise<Result> {
   const v = validateCreate(idText, originsText, ctx.sites());
-  if (v.error) return v;
+  if ("error" in v) return v;
   try {
     await ctx.client.addSite(v.id, v.origins);
     await ctx.refreshSites();
@@ -169,7 +177,7 @@ export async function createSite(ctx, idText, originsText) {
 }
 
 // Resolves to { error } or { id }; never rejects.
-export async function removeSite(ctx, id) {
+export async function removeSite(ctx: SectionContext, id: string): Promise<Result> {
   try {
     await ctx.client.removeSite(id);
     await ctx.refreshSites();
@@ -181,7 +189,7 @@ export async function removeSite(ctx, id) {
 }
 
 // Resolves to { error } or { id }; never rejects.
-export async function setPublic(ctx, id, isPublic) {
+export async function setPublic(ctx: SectionContext, id: string, isPublic: boolean): Promise<Result> {
   try {
     await ctx.client.setSitePublic(id, isPublic);
     await ctx.refreshSites();
@@ -193,7 +201,7 @@ export async function setPublic(ctx, id, isPublic) {
 }
 
 // Resolves to { error } or { id }; never rejects.
-export async function saveOrigins(ctx, id, text) {
+export async function saveOrigins(ctx: SectionContext, id: string, text: unknown): Promise<Result> {
   const { origins, invalid } = parseOrigins(text);
   if (invalid.length > 0) return { error: `Invalid origins: ${invalid.join(", ")}` };
   if (origins.length === 0) return { error: "A site needs at least one origin." };
@@ -208,12 +216,12 @@ export async function saveOrigins(ctx, id, text) {
 }
 
 // Resolves to { error } or { id }; never rejects.
-export async function savePathPatterns(ctx, id, text) {
+export async function savePathPatterns(ctx: SectionContext, id: string, text: unknown): Promise<Result> {
   const { patterns, invalid } = parsePathPatterns(text);
   if (invalid.length > 0) return { error: `Invalid path patterns: ${invalid.join(", ")}` };
   if (patterns.length > 50) return { error: "At most 50 path patterns." };
   try {
-    await ctx.client.setPathPatterns(id, patterns);
+    await patternsClient(ctx).setPathPatterns(id, patterns);
     await ctx.refreshSites();
     ctx.notify(`Path patterns of ${id} saved.`);
     return { id };
@@ -223,7 +231,7 @@ export async function savePathPatterns(ctx, id, text) {
 }
 
 // Resolves to { error } or { id }; never rejects.
-export async function deleteData(ctx, id) {
+export async function deleteData(ctx: SectionContext, id: string): Promise<Result> {
   try {
     await ctx.client.deleteSiteData(id);
     ctx.notify(`All data of ${id} deleted.`);
@@ -233,21 +241,40 @@ export async function deleteData(ctx, id) {
   }
 }
 
-function errorText(e) {
-  return e && e.message ? e.message : String(e);
+function errorText(e: unknown): string {
+  if (typeof e === "object" && e !== null && "message" in e && e.message) return String(e.message);
+  return String(e);
 }
 
-export function mount(root, ctx) {
-  setHtml(root, renderSection());
-  const tableEl = root.querySelector("[data-table]");
-  const listError = root.querySelector("[data-list-error]");
-  const form = root.querySelector("[data-form]");
-  const formError = root.querySelector("[data-form-error]");
-  const submit = form.querySelector("button[type=submit]");
-  const dialog = root.querySelector("[data-dialog]");
-  const busy = new Set();
+// The settings client of the app also has setPathPatterns; the shared SettingsClient type does not list it.
+function patternsClient(ctx: SectionContext): PatternsClient {
+  const client: unknown = ctx.client;
+  if (typeof client === "object" && client !== null && "setPathPatterns" in client && typeof client.setPathPatterns === "function") {
+    const setPathPatterns = client.setPathPatterns.bind(client);
+    return { setPathPatterns: (id, patterns) => setPathPatterns(id, patterns) };
+  }
+  throw new Error("The client cannot set path patterns.");
+}
 
-  const renderList = (sites = ctx.sites()) => {
+function need<T extends Element>(scope: ParentNode, selector: string, type: new () => T): T {
+  const el = scope.querySelector(selector);
+  if (!(el instanceof type)) throw new Error(`Missing element ${selector} in the sites section.`);
+  return el;
+}
+
+export function mount(root: HTMLElement, ctx: SectionContext): void {
+  setHtml(root, renderSection());
+  const tableEl = need(root, "[data-table]", HTMLElement);
+  const listError = need(root, "[data-list-error]", HTMLElement);
+  const form = need(root, "[data-form]", HTMLFormElement);
+  const formError = need(root, "[data-form-error]", HTMLElement);
+  const submit = need(form, "button[type=submit]", HTMLButtonElement);
+  const idField = need(form, "[name=id]", HTMLInputElement);
+  const originsField = need(form, "[name=origins]", HTMLTextAreaElement);
+  const dialog = need(root, "[data-dialog]", HTMLDialogElement);
+  const busy = new Set<string>();
+
+  const renderList = (sites: Site[] = ctx.sites()) => {
     const origin = globalThis.location?.origin ?? "";
     const canister = new URLSearchParams(globalThis.location?.search ?? "").get("canister")?.trim() || null;
     setHtml(tableEl, renderTable(sites, { busy, origin, canister }));
@@ -256,7 +283,8 @@ export function mount(root, ctx) {
   if (opensAddSite(globalThis.location?.hash ?? "")) {
     const card = root.querySelector("#add-site");
     if (card && typeof card.scrollIntoView === "function") card.scrollIntoView({ block: "start" });
-    root.querySelector("#site-id-input")?.focus?.();
+    const idInput = root.querySelector("#site-id-input");
+    if (idInput instanceof HTMLElement) idInput.focus();
   }
   ctx.onSites((sites) => renderList(sites));
 
@@ -264,37 +292,38 @@ export function mount(root, ctx) {
     event.preventDefault();
     formError.textContent = "";
     submit.disabled = true;
-    const result = await createSite(ctx, form.elements.id.value, form.elements.origins.value);
+    const result = await createSite(ctx, idField.value, originsField.value);
     submit.disabled = false;
-    if (result.error) formError.textContent = result.error;
+    if ("error" in result) formError.textContent = result.error;
     else form.reset();
   });
 
   tableEl.addEventListener("change", async (event) => {
-    const input = event.target.closest && event.target.closest("[data-public]");
-    if (!input) return;
-    const id = input.getAttribute("data-public");
+    if (!(event.target instanceof Element)) return;
+    const input = event.target.closest("[data-public]");
+    if (!(input instanceof HTMLInputElement)) return;
+    const id = input.getAttribute("data-public") ?? "";
     listError.textContent = "";
     busy.add(id);
     input.disabled = true;
     const result = await setPublic(ctx, id, input.checked);
     busy.delete(id);
-    if (result.error) listError.textContent = result.error;
+    if ("error" in result) listError.textContent = result.error;
     renderList();
   });
 
-  // Opens a dialog; wire(confirmButton, errorEl) returns a promise of a result.
-  const openDialog = (content, run, ready) => {
+  // Opens a dialog; run() returns a promise of a result, ready() tells if the confirm button may be enabled again.
+  const openDialog = (content: ReturnType<typeof html>, run: () => Promise<Result>, ready?: () => boolean) => {
     setHtml(dialog, content);
-    const confirm = dialog.querySelector("[data-confirm]");
-    const cancel = dialog.querySelector("[data-cancel]");
-    const err = dialog.querySelector("[data-dialog-error]");
+    const confirm = need(dialog, "[data-confirm]", HTMLButtonElement);
+    const cancel = need(dialog, "[data-cancel]", HTMLElement);
+    const err = need(dialog, "[data-dialog-error]", HTMLElement);
     cancel.addEventListener("click", () => dialog.close());
     confirm.addEventListener("click", async () => {
       err.textContent = "";
       confirm.disabled = true;
       const result = await run();
-      if (result.error) {
+      if ("error" in result) {
         err.textContent = result.error;
         confirm.disabled = ready ? !ready() : false;
       } else dialog.close();
@@ -302,16 +331,18 @@ export function mount(root, ctx) {
     dialog.showModal();
   };
 
+  const dialogText = () => need(dialog, "textarea", HTMLTextAreaElement).value;
+
   tableEl.addEventListener("click", (event) => {
     const target = event.target;
-    if (!target.closest) return;
+    if (!(target instanceof Element)) return;
     const copyBtn = target.closest("[data-copy]");
-    if (copyBtn) {
+    if (copyBtn instanceof HTMLElement) {
       copyFrom(copyBtn, {
         doc: document,
         clipboard: navigator.clipboard,
-        setTimer: (fn, ms) => setTimeout(fn, ms),
-        clearTimer: (id) => clearTimeout(id),
+        setTimer: (fn: () => void, ms: number) => setTimeout(fn, ms),
+        clearTimer: (id: ReturnType<typeof setTimeout>) => clearTimeout(id),
       });
       return;
     }
@@ -320,30 +351,26 @@ export function mount(root, ctx) {
     if (editBtn) {
       const site = ctx.sites().find((s) => s.id === editBtn.getAttribute("data-edit"));
       if (!site) return;
-      openDialog(renderEditDialog(site), () =>
-        saveOrigins(ctx, site.id, dialog.querySelector("textarea").value),
-      );
+      openDialog(renderEditDialog(site), () => saveOrigins(ctx, site.id, dialogText()));
       return;
     }
     const patternsBtn = target.closest("[data-edit-patterns]");
     if (patternsBtn) {
       const site = ctx.sites().find((s) => s.id === patternsBtn.getAttribute("data-edit-patterns"));
       if (!site) return;
-      openDialog(renderPatternsDialog(site), () =>
-        savePathPatterns(ctx, site.id, dialog.querySelector("textarea").value),
-      );
+      openDialog(renderPatternsDialog(site), () => savePathPatterns(ctx, site.id, dialogText()));
       return;
     }
     if (!actionBtn) return;
     const row = actionBtn.closest("[data-site]");
     if (!row) return;
-    const id = row.getAttribute("data-site");
+    const id = row.getAttribute("data-site") ?? "";
     const action = actionBtn.getAttribute("data-menu-action");
-    const confirmTyped = (content, run) => {
-      const ready = () => canConfirm(dialog.querySelector("[data-typed]").value, id);
+    const confirmTyped = (content: ReturnType<typeof html>, run: () => Promise<Result>) => {
+      const ready = () => canConfirm(need(dialog, "[data-typed]", HTMLInputElement).value, id);
       openDialog(content, run, ready);
-      const typed = dialog.querySelector("[data-typed]");
-      const confirm = dialog.querySelector("[data-confirm]");
+      const typed = need(dialog, "[data-typed]", HTMLInputElement);
+      const confirm = need(dialog, "[data-confirm]", HTMLButtonElement);
       typed.addEventListener("input", () => {
         confirm.disabled = !ready();
       });
