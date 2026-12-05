@@ -3,11 +3,11 @@
 // Pure: returns Html.
 
 import { html, raw } from "@cloud-engine-analytics/shared/ui/html.js";
-import { formatMetric, unitOf } from "./metrics.js";
-import { RANGES, DEFAULT_RANGE, NOTE_RANGE } from "./range.js";
+import { formatMetric, unitOf } from "@cloud-engine-analytics/shared/metrics.js";
+import { RANGES, DEFAULT_RANGE, NOTE_RANGE } from "@cloud-engine-analytics/shared/range.js";
 import { hourLabel, hourDay, zoneName } from "./zone.js";
 
-/** @typedef {import("./range.js").Bucket} Bucket */
+/** @typedef {import("@cloud-engine-analytics/shared/range.js").Bucket} Bucket */
 
 const IN_THE = new Set(["7d", "30d", "12m"]);
 const DAY_MS = 86400000;

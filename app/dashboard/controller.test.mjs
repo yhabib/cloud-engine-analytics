@@ -1,11 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { createController, LIVE_MS, REALTIME_MS } from "./controller.js";
 import { ownerCommand, POLL_MS } from "./onboarding.js";
 import { escape } from "../lib/escape.js";
 import { isHtml } from "@cloud-engine-analytics/shared/ui/html.js";
-import { MAX_CUSTOM_DAYS } from "./range.js";
+import { MAX_CUSTOM_DAYS } from "@cloud-engine-analytics/shared/range.js";
+import { sharedDir } from "@cloud-engine-analytics/shared/paths.mjs";
 import { trapText } from "./fixtures/errors.mjs";
 
 const CANISTER = "aaaaa-aa";
@@ -154,7 +156,7 @@ function setup({
 }
 const names = (calls) => calls.map((x) => x[0]);
 
-const customFixtures = JSON.parse(readFileSync(new URL("./fixtures/custom-range.json", import.meta.url), "utf8"));
+const customFixtures = JSON.parse(readFileSync(join(sharedDir, "fixtures/custom-range.json"), "utf8"));
 const fixtureToday = 20521;
 const searchOf = (path) => new URL(path, "https://example.test").search;
 

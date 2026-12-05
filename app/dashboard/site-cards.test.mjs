@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { cssRules, hasRawColor, readStyle } from "../css-helpers.mjs";
-import { parseRoute } from "./routes.js";
+import { parseRoute } from "@cloud-engine-analytics/shared/routes.js";
 import {
   addSiteHref,
   renderSitesHeader as renderSitesHeaderHtml,

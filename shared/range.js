@@ -5,10 +5,10 @@
 import { METRICS, DEFAULT_METRIC } from "./metrics.js";
 import { CANISTER_ID_PATTERN } from "./canister-id-pattern.js";
 
-/** @typedef {import("./types.js").Count} Count */
-/** @typedef {import("./types.js").DayRow} DayRow */
-/** @typedef {import("./types.js").HourRow} HourRow */
-/** @typedef {import("./types.js").MinuteRow} MinuteRow */
+/** @typedef {import("./metrics.js").Count} Count */
+/** @typedef {Count & { day: number }} DayRow */
+/** @typedef {Count & { hour: number }} HourRow */
+/** @typedef {{ minute: number, views: number, visitors: number }} MinuteRow */
 /**
  * @typedef {Count & {
  *   label: string,

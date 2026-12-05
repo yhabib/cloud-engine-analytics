@@ -1,10 +1,11 @@
 // @ts-check
 // The dashboard bar chart with scrub. Pure helpers first, then mountChart.
-import { seriesKind } from "./range.js";
+import { seriesKind } from "@cloud-engine-analytics/shared/range.js";
 import { hourLabel } from "./zone.js";
-import { metricValue, formatMetric, unitOf } from "./metrics.js";
+import { metricValue, formatMetric, unitOf } from "@cloud-engine-analytics/shared/metrics.js";
+import { indexFromX, stepIndex } from "@cloud-engine-analytics/shared/scrub.js";
 
-/** @typedef {import("./range.js").Bucket} Bucket */
+/** @typedef {import("@cloud-engine-analytics/shared/range.js").Bucket} Bucket */
 /** @typedef {{ kind?: string, zone?: string, timeZone?: string }} AxisOptions */
 /** @typedef {{ day: number, text: string }} Note */
 /** @typedef {AxisOptions & { metric?: string, rangeId?: string, spikes?: boolean[], notes?: Note[], noteHref?: ((day: number) => string | null) | null }} ChartOptions */
@@ -129,33 +130,6 @@ export function chartLabel(metricUnit, rangeId, kind) {
   kind = kind ?? seriesKind(/** @type {string} */ (rangeId));
   const unit = kind === "month" ? "month" : kind === "hour" ? "hour" : kind === "minute" ? "minute" : "day";
   return `${metricUnit} for each ${unit}${kind === "hour" ? " (UTC)" : ""}. Use the arrow keys to read ${unit === "hour" ? "an" : "a"} ${unit}.`;
-}
-
-/**
- * Bar index under a pointer x, or null outside the bar area.
- * @param {number} x
- * @param {number} left
- * @param {number} width
- * @param {number} pad
- * @param {number} n
- */
-export function indexFromX(x, left, width, pad, n) {
-  const area = width - pad;
-  if (!(n > 0) || !(area > 0)) return null;
-  const i = Math.floor(((x - left - pad) / area) * n);
-  return i >= 0 && i < n ? i : null;
-}
-
-/**
- * The bar after a step. From null, -1 goes to the last bar and +1 to the first.
- * @param {number | null} current
- * @param {number} delta
- * @param {number} n
- */
-export function stepIndex(current, delta, n) {
-  if (!(n > 0)) return null;
-  if (current == null) return delta < 0 ? n - 1 : 0;
-  return Math.min(n - 1, Math.max(0, current + delta));
 }
 
 /**
