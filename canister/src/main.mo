@@ -10,9 +10,11 @@ import Live "Live";
 import Migration "Migration";
 import Minutes "Minutes";
 import Owners "Owners";
+import PathPatterns "PathPatterns";
 import Nat "mo:core/Nat";
 import Option "mo:core/Option";
 import Principal "mo:core/Principal";
+import PureMap "mo:core/pure/Map";
 import Random "mo:core/Random";
 import RateLimit "RateLimit";
 import Rejects "Rejects";
@@ -21,6 +23,7 @@ import Runtime "mo:core/Runtime";
 import Sites "Sites";
 import Stats "Stats";
 import Store "Store";
+import Text "mo:core/Text";
 import Time "mo:core/Time";
 import Timer "mo:core/Timer";
 import Types "Types";
@@ -68,6 +71,14 @@ persistent actor Analytics {
   // Viewers per site, for the read-only viewer role. Added after the first deploy: it starts
   // empty on the upgrade that adds it; the other vars are unchanged.
   var siteViewers : Viewers.State = Viewers.empty();
+
+  // Path patterns per site ID. Added after the first deploy: it starts empty on the upgrade that
+  // adds it; the other vars are unchanged. A site without patterns has no entry.
+  var pathPatterns : PureMap.Map<Text, [Text]> = PureMap.empty();
+
+  func patternsOf(site : Text) : [Text] {
+    Option.get(PureMap.get(pathPatterns, Text.compare, site), []);
+  };
 
   // Timers do not survive an upgrade, so this is transient and `postupgrade` arms it again.
   transient var midnightTimer : ?Timer.TimerId = null;
@@ -156,7 +167,8 @@ persistent actor Analytics {
       visitorWindow := d.visitorWindow;
       siteWindow := d.siteWindow;
       if (d.response.status_code != 204) return d.response;
-      let ?payload = Event.parse(req.body, site) else return Http.badRequest();
+      let ?parsed = Event.parse(req.body, site) else return Http.badRequest();
+      let payload = { parsed with path = PathPatterns.apply(patternsOf(site.id), parsed.path) };
       let c = UserAgent.classify(ua);
       let hit : Types.Hit = { payload with device = c.device; browser = c.browser; os = c.os };
       monthStateV4 := Rollup.close(monthStateV4, dayStateV4, today);
@@ -238,7 +250,7 @@ persistent actor Analytics {
     if (not Owners.isOwner(owners, caller)) Runtime.trap(Errors.notAnOwner);
     Array.map<Sites.Site, Types.SiteInfo>(
       sites,
-      func(s) { { id = s.id; origins = s.origins; isPublic = Sites.isPublic(publicSites, s.id); pathPatterns = [] } },
+      func(s) { { id = s.id; origins = s.origins; isPublic = Sites.isPublic(publicSites, s.id); pathPatterns = patternsOf(s.id) } },
     );
   };
 
@@ -246,10 +258,15 @@ persistent actor Analytics {
     Sites.publicIds(sites, publicSites);
   };
 
-  // Stub until the path pattern logic lands.
-  public shared func set_path_patterns(site : Text, patterns : [Text]) : async () {
-    ignore (site, patterns);
-    Runtime.trap("not implemented");
+  public shared ({ caller }) func set_path_patterns(site : Text, patterns : [Text]) : async () {
+    if (not Owners.isOwner(owners, caller)) Runtime.trap(Errors.notAnOwner);
+    if (Sites.find(sites, site) == null) Runtime.trap(Errors.unknownSite);
+    switch (PathPatterns.normalize(patterns)) {
+      case (#err msg) Runtime.trap(msg);
+      case (#ok list) {
+        pathPatterns := if (list.size() == 0) PureMap.remove(pathPatterns, Text.compare, site) else PureMap.add(pathPatterns, Text.compare, site, list);
+      };
+    };
   };
 
   public shared ({ caller }) func remove_site(id : Text) : async () {
@@ -263,6 +280,7 @@ persistent actor Analytics {
     hourlyState := Hourly.deleteSite(hourlyState, id);
     rejects := Rejects.deleteSite(rejects, id);
     siteViewers := Viewers.deleteSite(siteViewers, id);
+    pathPatterns := PureMap.remove(pathPatterns, Text.compare, id);
   };
 
   public shared ({ caller }) func set_site_public(id : Text, isPublic : Bool) : async () {
