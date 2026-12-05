@@ -9,7 +9,7 @@ func kc(v : Nat, s : Nat, u : Nat) : Types.KeyCount = { views = v; sessions = s;
 func m(xs : [(Text, Types.KeyCount)]) : PureMap.Map<Text, Types.KeyCount> = PureMap.fromIter<Text, Types.KeyCount>(xs.vals(), Text.compare);
 func ev(xs : [(Text, Nat)]) : PureMap.Map<Text, Nat> = PureMap.fromIter<Text, Nat>(xs.vals(), Text.compare);
 
-func day(n : Nat) : Migration.DayV1 = {
+func dayV1(n : Nat) : Migration.DayV1 = {
   total = { views = 10 + n; sessions = 4 + n; visitors = 3 + n };
   path = m([("/a", kc(5 + n, 2, 2)), ("/b", kc(5, 2, 1))]);
   referrer = m([("(none)", kc(10 + n, 4 + n, 3 + n))]);
@@ -22,64 +22,175 @@ func day(n : Nat) : Migration.DayV1 = {
   events = ev([("signup", 2 + n), ("buy", 1)]);
 };
 
-func days(ns : [Nat]) : PureMap.Map<Nat, Migration.DayV1> {
+func daysV1(ns : [Nat]) : PureMap.Map<Nat, Migration.DayV1> {
   var r = PureMap.empty<Nat, Migration.DayV1>();
-  for (n in ns.vals()) r := PureMap.add(r, Nat.compare, n, day(n));
+  for (n in ns.vals()) r := PureMap.add(r, Nat.compare, n, dayV1(n));
   r;
 };
 
-func sites() : PureMap.Map<Text, PureMap.Map<Nat, Migration.DayV1>> {
+func sitesV1() : PureMap.Map<Text, PureMap.Map<Nat, Migration.DayV1>> {
   var r = PureMap.empty<Text, PureMap.Map<Nat, Migration.DayV1>>();
-  r := PureMap.add(r, Text.compare, "a", days([100, 101, 103, 107]));
-  r := PureMap.add(r, Text.compare, "b", days([101, 102]));
+  r := PureMap.add(r, Text.compare, "a", daysV1([100, 101, 103, 107]));
+  r := PureMap.add(r, Text.compare, "b", daysV1([101, 102]));
   r;
 };
 
-func same(o : Migration.DayV1, n : Types.Day) : Bool =
+func dayV2(n : Nat) : Migration.DayV2 = {
+  total = { views = 10 + n; sessions = 4 + n; visitors = 3 + n; bounces = 1 + n % 3 };
+  path = m([("/a", kc(5 + n, 2, 2)), ("/b", kc(5, 2, 1))]);
+  referrer = m([("(none)", kc(10 + n, 4 + n, 3 + n))]);
+  utmSource = m([("(none)", kc(10 + n, 4 + n, 3 + n))]);
+  device = m([("desktop", kc(6, 3, 2)), ("mobile", kc(4 + n, 1 + n, 1 + n))]);
+  browser = m([("firefox", kc(10 + n, 4 + n, 3 + n))]);
+  os = m([("linux", kc(10 + n, 4 + n, 3 + n))]);
+  language = m([("en", kc(10 + n, 4 + n, 3 + n))]);
+  timeZone = m([("UTC", kc(10 + n, 4 + n, 3 + n))]);
+  events = ev([("signup", 2 + n), ("buy", 1)]);
+};
+
+func daysV2(ns : [Nat]) : PureMap.Map<Nat, Migration.DayV2> {
+  var r = PureMap.empty<Nat, Migration.DayV2>();
+  for (n in ns.vals()) r := PureMap.add(r, Nat.compare, n, dayV2(n));
+  r;
+};
+
+func sitesV2() : PureMap.Map<Text, PureMap.Map<Nat, Migration.DayV2>> {
+  var r = PureMap.empty<Text, PureMap.Map<Nat, Migration.DayV2>>();
+  r := PureMap.add(r, Text.compare, "a", daysV2([100, 101, 103, 107]));
+  r := PureMap.add(r, Text.compare, "b", daysV2([101, 102]));
+  r;
+};
+
+func sameV1V2(o : Migration.DayV1, n : Migration.DayV2) : Bool =
   o.total.views == n.total.views and o.total.sessions == n.total.sessions and o.total.visitors == n.total.visitors
   and n.total.bounces == 0
   and o.path == n.path and o.referrer == n.referrer and o.utmSource == n.utmSource
   and o.device == n.device and o.browser == n.browser and o.os == n.os
   and o.language == n.language and o.timeZone == n.timeZone and o.events == n.events;
 
-// sameDays: every site and day of `o` is in `n` with the same values, and nothing else
-func sameDays(o : PureMap.Map<Text, PureMap.Map<Nat, Migration.DayV1>>, n : PureMap.Map<Text, PureMap.Map<Nat, Types.Day>>) : Bool {
+func sameDaysV1V2(o : PureMap.Map<Text, PureMap.Map<Nat, Migration.DayV1>>, n : PureMap.Map<Text, PureMap.Map<Nat, Migration.DayV2>>) : Bool {
   if (PureMap.size(o) != PureMap.size(n)) return false;
   for ((site, ods) in PureMap.entries(o)) {
     let ?nds = PureMap.get(n, Text.compare, site) else return false;
     if (PureMap.size(ods) != PureMap.size(nds)) return false;
     for ((d, od) in PureMap.entries(ods)) {
       let ?nd = PureMap.get(nds, Nat.compare, d) else return false;
-      if (not same(od, nd)) return false;
+      if (not sameV1V2(od, nd)) return false;
     };
   };
   true;
 };
 
-// empty values
-let es = Migration.store(Migration.emptyStore());
-assert PureMap.isEmpty(es.sites) and es.day == 0 and PureMap.isEmpty(es.last);
-assert PureSet.isEmpty(es.seen) and PureSet.isEmpty(es.bouncing);
-let er = Migration.rollups(Migration.emptyRollups());
-assert PureMap.isEmpty(er.months) and er.upTo == 0;
+func sameEventsV2V3(o : PureMap.Map<Text, Nat>, n : PureMap.Map<Text, Types.KeyCount>) : Bool {
+  if (PureMap.size(o) != PureMap.size(n)) return false;
+  for ((k, v) in PureMap.entries(o)) {
+    let ?c = PureMap.get(n, Text.compare, k) else return false;
+    if (c != { views = v; sessions = 0; visitors = 0 }) return false;
+  };
+  true;
+};
 
-// store
+func sameV2V3(o : Migration.DayV2, n : Types.Day) : Bool =
+  o.total == n.total
+  and o.path == n.path and o.referrer == n.referrer and o.utmSource == n.utmSource
+  and o.device == n.device and o.browser == n.browser and o.os == n.os
+  and o.language == n.language and o.timeZone == n.timeZone
+  and sameEventsV2V3(o.events, n.events);
+
+func sameDaysV2V3(o : PureMap.Map<Text, PureMap.Map<Nat, Migration.DayV2>>, n : PureMap.Map<Text, PureMap.Map<Nat, Types.Day>>) : Bool {
+  if (PureMap.size(o) != PureMap.size(n)) return false;
+  for ((site, ods) in PureMap.entries(o)) {
+    let ?nds = PureMap.get(n, Text.compare, site) else return false;
+    if (PureMap.size(ods) != PureMap.size(nds)) return false;
+    for ((d, od) in PureMap.entries(ods)) {
+      let ?nd = PureMap.get(nds, Nat.compare, d) else return false;
+      if (not sameV2V3(od, nd)) return false;
+    };
+  };
+  true;
+};
+
+// V1 -> V2: empty values
+let es2 = Migration.storeV2(Migration.emptyStore());
+assert PureMap.isEmpty(es2.sites) and es2.day == 0 and PureMap.isEmpty(es2.last);
+assert PureSet.isEmpty(es2.seen) and PureSet.isEmpty(es2.bouncing);
+let er2 = Migration.rollupsV2(Migration.emptyRollups());
+assert PureMap.isEmpty(er2.months) and er2.upTo == 0;
+
+// V1 -> V2: store
 var last = PureMap.empty<Text, Int>();
 last := PureMap.add(last, Text.compare, "a\nv1", 123);
 last := PureMap.add(last, Text.compare, "b\nv2", 456);
 var seen = PureSet.empty<Text>();
 seen := PureSet.add(seen, Text.compare, "a\nv1\npath\n/a");
 seen := PureSet.add(seen, Text.compare, "b\nv2\ntotal\n");
-let old : Migration.StoreV1 = { sites = sites(); day = 107; last; seen };
-let ns = Migration.store(old);
-assert sameDays(old.sites, ns.sites);
-assert ns.day == 107;
-assert ns.last == old.last and PureMap.size(ns.last) == 2;
-assert ns.seen == old.seen and PureSet.size(ns.seen) == 2;
-assert PureSet.isEmpty(ns.bouncing);
+let old1 : Migration.StoreV1 = { sites = sitesV1(); day = 107; last; seen };
+let ns2 = Migration.storeV2(old1);
+assert sameDaysV1V2(old1.sites, ns2.sites);
+assert ns2.day == 107;
+assert ns2.last == old1.last and PureMap.size(ns2.last) == 2;
+assert ns2.seen == old1.seen and PureSet.size(ns2.seen) == 2;
+assert PureSet.isEmpty(ns2.bouncing);
 
-// rollups
-let oldR : Migration.RollupV1 = { months = sites(); upTo = 105 };
-let nr = Migration.rollups(oldR);
-assert sameDays(oldR.months, nr.months);
-assert nr.upTo == 105;
+// V1 -> V2: rollups
+let oldR1 : Migration.RollupV1 = { months = sitesV1(); upTo = 105 };
+let nr2 = Migration.rollupsV2(oldR1);
+assert sameDaysV1V2(oldR1.months, nr2.months);
+assert nr2.upTo == 105;
+
+// V2 -> V3: empty values
+let es3 = Migration.storeV3(Migration.emptyStoreV2());
+assert PureMap.isEmpty(es3.sites) and es3.day == 0 and PureMap.isEmpty(es3.last);
+assert PureSet.isEmpty(es3.seen) and PureSet.isEmpty(es3.bouncing);
+let er3 = Migration.rollupsV3(Migration.emptyRollupsV2());
+assert PureMap.isEmpty(er3.months) and er3.upTo == 0;
+
+// V2 -> V3: store
+var bouncing = PureSet.empty<Text>();
+bouncing := PureSet.add(bouncing, Text.compare, "a\nv1");
+let old2 : Migration.StoreV2 = { sites = sitesV2(); day = 107; last; seen; bouncing };
+let ns3 = Migration.storeV3(old2);
+assert sameDaysV2V3(old2.sites, ns3.sites);
+assert ns3.day == 107;
+assert ns3.last == old2.last and PureMap.size(ns3.last) == 2;
+assert ns3.seen == old2.seen and PureSet.size(ns3.seen) == 2;
+assert ns3.bouncing == old2.bouncing and PureSet.size(ns3.bouncing) == 1;
+
+// V2 -> V3: rollups
+let oldR2 : Migration.RollupV2 = { months = sitesV2(); upTo = 105 };
+let nr3 = Migration.rollupsV3(oldR2);
+assert sameDaysV2V3(oldR2.months, nr3.months);
+assert nr3.upTo == 105;
+
+// Full chain V1 -> V2 -> V3
+let chainStore = Migration.storeV3(Migration.storeV2(old1));
+assert sameDaysV2V3(ns2.sites, chainStore.sites);
+assert chainStore.day == 107;
+assert chainStore.last == old1.last;
+assert chainStore.seen == old1.seen;
+assert PureSet.isEmpty(chainStore.bouncing);
+let chainRollup = Migration.rollupsV3(Migration.rollupsV2(oldR1));
+assert sameDaysV2V3(nr2.months, chainRollup.months);
+assert chainRollup.upTo == 105;
+
+// Large V2 -> V3 input: 60 days with 1000 events each does not trap
+var bigEvents = PureMap.empty<Text, Nat>();
+for (i in Nat.range(0, 1000)) {
+  bigEvents := PureMap.add(bigEvents, Text.compare, "e" # Nat.toText(i), i + 1);
+};
+let bigDay : Migration.DayV2 = { dayV2(0) with events = bigEvents };
+var bigDays = PureMap.empty<Nat, Migration.DayV2>();
+for (d in Nat.range(0, 60)) {
+  bigDays := PureMap.add(bigDays, Nat.compare, 1000 + d, bigDay);
+};
+let bigStore : Migration.StoreV2 = {
+  Migration.emptyStoreV2() with
+  sites = PureMap.add(PureMap.empty<Text, PureMap.Map<Nat, Migration.DayV2>>(), Text.compare, "big", bigDays);
+  day = 1059;
+};
+let bigOut = Migration.storeV3(bigStore);
+let ?bigSite = PureMap.get(bigOut.sites, Text.compare, "big") else { assert false; loop {} };
+assert PureMap.size(bigSite) == 60;
+let ?firstOut = PureMap.get(bigSite, Nat.compare, 1000) else { assert false; loop {} };
+assert PureMap.size(firstOut.events) == 1000;
+assert PureMap.get(firstOut.events, Text.compare, "e999") == ?{ views = 1000; sessions = 0; visitors = 0 };
