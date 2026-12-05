@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Html } from "../ui/html.js";
 import { readFileSync } from "node:fs";
-import { opensAddSite, renderSection, renderTable, shareLink, validateCreate, createSite, removeSite, setPublic, saveOrigins, deleteData, canConfirm, renderEditDialog, renderDeleteDataDialog, renderDialogContent } from "./sites.js";
+import { opensAddSite, renderSection, renderTable, shareLink, validateCreate, createSite, removeSite, setPublic, saveOrigins, deleteData, canConfirm, renderEditDialog, renderPatternsDialog, savePathPatterns, renderDeleteDataDialog, renderDialogContent } from "./sites.js";
 
 function mockCtx(sites = [], failOn = null) {
   const calls = [];
@@ -15,7 +15,7 @@ function mockCtx(sites = [], failOn = null) {
     sites: () => sites,
     refreshSites: rec("refreshSites"),
     notify: (t) => calls.push(["notify", t]),
-    client: { addSite: rec("addSite"), removeSite: rec("removeSite"), deleteSiteData: rec("deleteSiteData"), setSitePublic: rec("setSitePublic") },
+    client: { addSite: rec("addSite"), removeSite: rec("removeSite"), deleteSiteData: rec("deleteSiteData"), setSitePublic: rec("setSitePublic"), setPathPatterns: rec("setPathPatterns") },
   };
 }
 
@@ -253,4 +253,48 @@ test("public site id needing escaping is escaped in id, data-copy and link", () 
   assert.ok(html.includes(`aria-describedby="share-link-${escaped}"`));
   assert.ok(html.includes(`>https://abc.icp0.io/sites/${escaped}</code>`));
   assert.doesNotMatch(html, /a<"b/);
+});
+
+test("table shows path patterns escaped, one per line, or a muted None", () => {
+  const html = String(renderTable([
+    { id: "a", origins: ["https://x.com"], isPublic: false, pathPatterns: ["/p/:id", "/u/<:x>"] },
+    { id: "b", origins: ["https://y.com"], isPublic: false, pathPatterns: [] },
+  ]));
+  assert.match(html, /<th>Path patterns<\/th>/);
+  assert.match(html, /<code>\/p\/:id<\/code><br><code>\/u\/&lt;:x&gt;<\/code>/);
+  assert.doesNotMatch(html, /<:x>/);
+  assert.equal(html.match(/<span class="sites__none">None<\/span>/g).length, 1);
+  assert.equal(html.match(/data-edit-patterns="/g).length, 2);
+  assert.match(html, /button--ghost button--sm" data-edit-patterns="a">Edit path patterns<\/button>/);
+});
+
+test("patterns dialog content", () => {
+  const html = String(renderPatternsDialog({ id: 'a<b', pathPatterns: ["/p/:id", "/q/:x"] }));
+  assert.match(html, /Path patterns of a&lt;b<\/h3>/);
+  assert.match(html, /<textarea class="input" id="edit-patterns-input" rows="4">\/p\/:id\n\/q\/:x<\/textarea>/);
+  assert.match(html, /One pattern per line, like \/proposal\/:id\. A segment that starts with : matches any one segment, and matching paths are stored as the pattern\. Applies to new page views only\./);
+  assert.match(html, /data-dialog-error/);
+  assert.match(html, /data-cancel>Cancel/);
+  assert.match(html, /data-confirm>Save/);
+  assert.match(String(renderPatternsDialog({ id: "x" })), /rows="4"><\/textarea>/);
+});
+
+test("savePathPatterns rejects invalid input without calling the client", async () => {
+  const ctx = mockCtx();
+  assert.deepEqual(await savePathPatterns(ctx, "s", "/a/:id /b nope"), { error: "Invalid path patterns: /b, nope" });
+  const many = Array.from({ length: 51 }, (_, i) => `/p${i}/:id`).join("\n");
+  assert.deepEqual(await savePathPatterns(ctx, "s", many), { error: "At most 50 path patterns." });
+  assert.deepEqual(ctx.calls, []);
+});
+
+test("savePathPatterns success, trap text and clearing", async () => {
+  const ctx = mockCtx();
+  assert.deepEqual(await savePathPatterns(ctx, "s", "/a/:id, /b/:x\n/a/:id"), { id: "s" });
+  assert.deepEqual(ctx.calls, [["setPathPatterns", "s", ["/a/:id", "/b/:x"]], ["refreshSites"], ["notify", "Path patterns of s saved."]]);
+  const bad = mockCtx([], "setPathPatterns");
+  assert.deepEqual(await savePathPatterns(bad, "s", "/a/:id"), { error: "setPathPatterns failed" });
+  assert.deepEqual(bad.calls.map((c) => c[0]), ["setPathPatterns"]);
+  const clear = mockCtx();
+  assert.deepEqual(await savePathPatterns(clear, "s", " \n"), { id: "s" });
+  assert.deepEqual(clear.calls[0], ["setPathPatterns", "s", []]);
 });
