@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import { start } from "./tracker";
 
-function setup(opts: { hostname?: string; attrs?: boolean; webdriver?: boolean; hash?: string; pathname?: string; hashRoutes?: string; patterns?: string } = {}) {
+function setup(opts: { hostname?: string; attrs?: boolean; webdriver?: boolean; hash?: string; pathname?: string; hashRoutes?: string; patterns?: string; search?: string } = {}) {
   const sent: any[] = [];
   const listeners: Record<string, () => void> = {};
   const location = {
     hostname: opts.hostname ?? "example.com",
     pathname: opts.pathname ?? "/a",
-    search: "?utm_source=x",
+    search: opts.search ?? "?utm_source=x",
     hash: opts.hash ?? "",
   };
   const origPush = vi.fn((_s: unknown, _t: string, url: string) => {
@@ -78,12 +78,18 @@ describe("tracker", () => {
     expect(sent).toHaveLength(1);
   });
 
+  it("sends utm_medium, utm_campaign and ref as m, c and f", () => {
+    const { sent } = setup({ search: "?utm_source=s&utm_medium=email&utm_campaign=c1&ref=ph&utm_term=t" });
+    const b = sent[0][1];
+    expect([b.get("u"), b.get("m"), b.get("c"), b.get("f")]).toEqual(["s", "email", "c1", "ph"]);
+  });
+
   it("sends a pageview on start", () => {
     const { sent } = setup();
     expect(sent).toHaveLength(1);
     const [url, b] = sent[0];
     expect(url).toBe("https://c.icp0.io/e?site=s1");
-    expect([...b.keys()]).toEqual(["n", "p", "r", "u", "l", "z"]);
+    expect([...b.keys()]).toEqual(["n", "p", "r", "u", "m", "c", "f", "l", "z"]);
     expect(b.get("n")).toBe("");
     expect(b.get("p")).toBe("/a");
     expect(b.get("r")).toBe("https://ref.test");
@@ -177,13 +183,13 @@ describe("tracker", () => {
     api.track("click");
     expect(sent[1][1].get("n")).toBe("click");
     expect(sent[1][1].get("p")).toBe("/a");
-    expect([...sent[1][1].keys()]).toEqual(["n", "p", "r", "u", "l", "z"]);
+    expect([...sent[1][1].keys()]).toEqual(["n", "p", "r", "u", "m", "c", "f", "l", "z"]);
   });
 
   it("track sends v as the last key when given a non-empty value", () => {
     const { sent, api } = setup();
     api.track("wallet_connect", "plug");
-    expect([...sent[1][1].keys()]).toEqual(["n", "p", "r", "u", "l", "z", "v"]);
+    expect([...sent[1][1].keys()]).toEqual(["n", "p", "r", "u", "m", "c", "f", "l", "z", "v"]);
     expect(sent[1][1].get("n")).toBe("wallet_connect");
     expect(sent[1][1].get("v")).toBe("plug");
   });
@@ -191,7 +197,7 @@ describe("tracker", () => {
   it("track omits v when value is empty and does not trim non-empty values", () => {
     const { sent, api } = setup();
     api.track("click", "");
-    expect([...sent[1][1].keys()]).toEqual(["n", "p", "r", "u", "l", "z"]);
+    expect([...sent[1][1].keys()]).toEqual(["n", "p", "r", "u", "m", "c", "f", "l", "z"]);
     expect(sent[1][1].has("v")).toBe(false);
     api.track("click", "  plug  ");
     expect(sent[2][1].get("v")).toBe("  plug  ");
@@ -203,7 +209,7 @@ describe("tracker", () => {
     win.history.pushState(null, "", "/b");
     expect(sent[1][1].has("v")).toBe(false);
     api.track("", "plug");
-    expect([...sent[2][1].keys()]).toEqual(["n", "p", "r", "u", "l", "z"]);
+    expect([...sent[2][1].keys()]).toEqual(["n", "p", "r", "u", "m", "c", "f", "l", "z"]);
     expect(sent[2][1].has("v")).toBe(false);
   });
 

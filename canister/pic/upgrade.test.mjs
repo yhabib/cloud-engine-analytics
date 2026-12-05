@@ -21,10 +21,12 @@ import { baseVersions, baseWasm } from './base.mjs';
 // A private temp dir for this process keeps them apart.
 process.env.TMPDIR = mkdtempSync(join(tmpdir(), 'cea-upgrade-'));
 
-// Reduced IDLs: only the methods every base version has, with the older record types.
-// `results`: the base version already returns `variant { ok; err }` from these methods.
-function reducedIdl(withBounces, results = false) {
+// Keep shared record fields for comparisons and decode each baseline's return types.
+function reducedIdl({ withBounces, withResults }) {
   return ({ IDL }) => {
+    const result = (type) => [IDL.Variant({ ok: type, err: IDL.Text })];
+    const update = withResults ? result(IDL.Null) : [];
+    const query = withResults ? result : (type) => [type];
     const b = withBounces ? { bounces: IDL.Nat } : {};
     const Count = IDL.Record({ ...b, sessions: IDL.Nat, views: IDL.Nat, visitors: IDL.Nat });
     const Row = IDL.Record({
@@ -66,17 +68,15 @@ function reducedIdl(withBounces, results = false) {
       status_code: IDL.Nat16,
       upgrade: IDL.Opt(IDL.Bool),
     });
-    const res = (t) => (results ? IDL.Variant({ ok: t, err: IDL.Text }) : t);
-    const done = results ? [IDL.Variant({ ok: IDL.Null, err: IDL.Text })] : [];
     return IDL.Service({
-      add_owner: IDL.Func([IDL.Principal], done, []),
-      add_site: IDL.Func([IDL.Text, IDL.Vec(IDL.Text)], done, []),
-      set_site_public: IDL.Func([IDL.Text, IDL.Bool], done, []),
-      get_owners: IDL.Func([], [res(IDL.Vec(IDL.Principal))], ['query']),
-      list_sites: IDL.Func([], [res(IDL.Vec(SiteInfo))], ['query']),
+      add_owner: IDL.Func([IDL.Principal], update, []),
+      add_site: IDL.Func([IDL.Text, IDL.Vec(IDL.Text)], update, []),
+      set_site_public: IDL.Func([IDL.Text, IDL.Bool], update, []),
+      get_owners: IDL.Func([], query(IDL.Vec(IDL.Principal)), ["query"]),
+      list_sites: IDL.Func([], query(IDL.Vec(SiteInfo)), ["query"]),
       list_public_sites: IDL.Func([], [IDL.Vec(IDL.Text)], ['query']),
       http_request_update: IDL.Func([HttpUpdateRequest], [HttpResponse], []),
-      stats: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat], [res(Stats)], ['query']),
+      stats: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat], query(Stats), ["query"]),
     });
   };
 }
@@ -105,7 +105,8 @@ for (const version of versions) {
     const wasm = await baseWasm(version);
     const did = readFileSync(join(import.meta.dirname, 'dist', 'base', version.name, 'canister', 'analytics.did'), 'utf8');
     const hasBounces = /\bbounces\b/.test(did);
-    const hasResults = /\bget_owners:\s*\(\)\s*->\s*\(Result/.test(did);
+    const withResults = /\bget_owners\s*:\s*\(\)\s*->\s*\(Result(?:_\d+)?\)/.test(did);
+    const readBase = withResults ? okOf : (value) => value;
     const head = await headWasm();
     const { controller, owner } = identities();
     const pic = await startPic();
@@ -113,16 +114,20 @@ for (const version of versions) {
       await pic.setTime(START);
       await pic.tick();
 
-      const { actor: old, canisterId } = await installCanister(pic, wasm, reducedIdl(false, hasResults));
-      const oldB = pic.createActor({ idlFactory: reducedIdl(true, hasResults), canisterId });
+      const { actor: old, canisterId } = await installCanister(
+        pic,
+        wasm,
+        reducedIdl({ withBounces: false, withResults }),
+      );
+      const oldB = pic.createActor({ idlFactory: reducedIdl({ withBounces: true, withResults }), canisterId });
       const asOwner = (a) => a.setIdentity(owner);
       asOwner(oldB);
       old.setIdentity(controller);
-      await old.add_owner(owner.getPrincipal());
+      readBase(await old.add_owner(owner.getPrincipal()));
       asOwner(old);
-      await old.add_site('alpha', [origin('alpha')]);
-      await old.add_site('beta', [origin('beta')]);
-      await old.set_site_public('beta', true);
+      readBase(await old.add_site("alpha", [origin("alpha")]));
+      readBase(await old.add_site("beta", [origin("beta")]));
+      readBase(await old.set_site_public("beta", true));
 
       const send = async (site, ip, ua, o) =>
         assert.equal(await beacon(old, { site, origin: origin(site), ip, userAgent: ua, body: form(o) }), 204);
@@ -149,7 +154,7 @@ for (const version of versions) {
         await send(SITES[i % 2], `10.1.${i >> 8}.${i & 255}`, ua, { p: '/roll' });
       }
 
-      // old versions return the plain record (they trap), newer ones return a Result
+      // Pre-Result baselines return plain records. Newer baselines and HEAD return Results.
       const val = (r) => ('ok' in r || 'err' in r ? okOf(r) : r);
       const read = async (a, extra = {}) => {
         const stats = {};
@@ -157,8 +162,8 @@ for (const version of versions) {
         return { stats, ...extra };
       };
       const before = {
-        owners: val(await old.get_owners()),
-        sites: val(await old.list_sites()),
+        owners: readBase(await old.get_owners()),
+        sites: readBase(await old.list_sites()),
         pub: await old.list_public_sites(),
       };
       const statsBefore = (await read(old)).stats;

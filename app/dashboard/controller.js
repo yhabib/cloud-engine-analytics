@@ -209,12 +209,14 @@ export function createController({
   };
 
   // Missing site and not-public (when signed out) are notices; not authorized as a signed-in non-owner is not-owner; the rest is an error.
+  const noSiteHtml = () => {
+    const href = sitePath(null, { canister: params.canister ?? undefined });
+    return renderNotice({ text: NO_SITE, action: { label: "Show all sites", href } });
+  };
+
   const failureHtml = (error) => {
     const text = String((error && error.message) || error || "");
-    if (/unknown site/i.test(text)) {
-      const href = sitePath(null, { canister: params.canister ?? undefined });
-      return renderNotice({ text: NO_SITE, action: { label: "Show all sites", href } });
-    }
+    if (/unknown site/i.test(text)) return noSiteHtml();
     if (/not authorized/i.test(text)) {
       if (!state.signedIn) return renderNotice({ text: NOT_PUBLIC, action: SIGN_IN });
       if (!isOwner) return renderNotOwner({ principal: state.principal, canisterId });
@@ -392,6 +394,13 @@ export function createController({
         return;
       }
       const site = route.site;
+      // An owner can read every site, so a listed set without this one means it does not exist.
+      if (signedIn && isOwner && !ids.includes(site)) {
+        state = { ...state, sites: ids };
+        retryLoad = false;
+        emit({ html: noSiteHtml(), busy: false });
+        return;
+      }
       state = { ...state, sites: sitesWith(ids, site), site };
       retryLoad = true;
       startLive(true);
