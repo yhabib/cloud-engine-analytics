@@ -48,6 +48,6 @@ module {
     pages : [PageRow];
     exitPages : [PageRow];
   };
-  public type SiteInfo = { id : Text; origins : [Text]; isPublic : Bool };
+  public type SiteInfo = { id : Text; origins : [Text]; isPublic : Bool; pathPatterns : [Text] };
   public type Resources = { cycles : Nat; stableMemoryBytes : Nat; memoryBytes : Nat };
 }

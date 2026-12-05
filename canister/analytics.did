@@ -27,6 +27,7 @@ type SiteInfo =
    id: text;
    isPublic: bool;
    origins: vec text;
+   pathPatterns: vec text;
  };
 type SiteHours = 
  record {
@@ -149,6 +150,7 @@ service : {
   remove_viewer: (site: text, p: principal) -> ();
   resources: () -> (Resources) query;
   set_owners: (list: vec principal) -> ();
+  set_path_patterns: (site: text, patterns: vec text) -> ();
   set_site_public: (id: text, isPublic: bool) -> ();
   stats: (_site: text, _from: nat, _to: nat) -> (Stats) query;
 }
