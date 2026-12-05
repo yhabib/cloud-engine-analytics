@@ -76,14 +76,14 @@ function kindOf(state) {
   return seriesKind(state.range, { from: state.from, to: state.to, today: todayDay() });
 }
 
-function totalHtml(state) {
+function totalHtml(state, kind) {
   return sayHtml({
     site: state.site,
     metric: state.metric,
     value: metricValue(state.stats.total, state.metric),
     rangeId: state.range,
     bucket: null,
-    kind: kindOf(state),
+    kind,
     from: state.from,
     to: state.to,
     zone: state.zone,
@@ -91,13 +91,12 @@ function totalHtml(state) {
 }
 
 // Realtime draws page views per minute, whatever metric is chosen.
-function chartMetric(state) {
-  return kindOf(state) === "minute" ? "views" : state.metric;
+function chartMetric(state, kind) {
+  return kind === "minute" ? "views" : state.metric;
 }
 
-function seriesOf(state) {
+function seriesOf(state, kind) {
   const { stats } = state;
-  const kind = kindOf(state);
   if (kind === "hour") return hourBuckets(state.hours ?? [], state.from, Date.now());
   if (kind === "minute") return minuteBuckets(state.realtime?.minutes ?? []);
   return buckets(stats.days, state.range, stats.from, stats.to);
@@ -107,22 +106,22 @@ const spikeEl = $("spike");
 let spikes = new Map(); // day -> { value, median } of the last drawn chart
 
 // The flags for the chart: only on day ranges, with a baseline and a spike metric.
-function spikeFlags(state) {
+function spikeFlags(state, kind, metric) {
   spikes = new Map();
-  const metric = chartMetric(state);
-  if (kindOf(state) !== "day" || !Array.isArray(state.baseline) || !SPIKE_METRICS.includes(metric)) return undefined;
+  if (kind !== "day" || !Array.isArray(state.baseline) || !SPIKE_METRICS.includes(metric)) return undefined;
   spikes = findSpikes(state.baseline, series.map((b) => b.start), metric);
   return spikes.size ? series.map((b) => spikes.has(b.start)) : undefined;
 }
 
-function chartOptions(state) {
-  const flags = spikeFlags(state);
-  const options = { metric: chartMetric(state), rangeId: state.range, kind: kindOf(state), zone: state.zone };
+function chartOptions(state, kind) {
+  const metric = chartMetric(state, kind);
+  const flags = spikeFlags(state, kind, metric);
+  const options = { metric, rangeId: state.range, kind, zone: state.zone };
   if (flags) options.spikes = flags;
   return options;
 }
 
-function showSpike(i) {
+function showSpike(i, metric) {
   const bucket = i == null ? null : series[i];
   const info = bucket && !bucket.future ? spikes.get(bucket.start) : undefined;
   if (!info || !current?.stats) {
@@ -130,7 +129,6 @@ function showSpike(i) {
     return;
   }
   const day = bucket.start;
-  const metric = chartMetric(current);
   const note = (top) => spikeNoteHtml({ day, value: info.value, median: info.median, metric, top });
   spikeEl.innerHTML = note(undefined);
   const site = current.site;
@@ -148,22 +146,24 @@ function onScrub(i) {
   const bucket = i == null ? null : series[i];
   if (i != null && !bucket) return;
   const shown = bucket && !bucket.future ? bucket : null;
+  const kind = kindOf(current);
+  const metric = chartMetric(current, kind);
   // A minute bar leaves the metric row on the totals.
   row.scrub(shown && bucket.minute == null ? i : null);
-  showSpike(shown ? i : null);
+  showSpike(shown ? i : null, metric);
   say.innerHTML = shown
     ? sayHtml({
         site: current.site,
-        metric: chartMetric(current),
-        value: metricValue(shown, chartMetric(current)),
+        metric,
+        value: metricValue(shown, metric),
         rangeId: current.range,
         bucket: shown,
-        kind: kindOf(current),
+        kind,
         from: current.from,
         to: current.to,
         zone: current.zone,
       })
-    : totalHtml(current);
+    : totalHtml(current, kind);
 }
 
 const metrics = $("metrics");
@@ -210,12 +210,13 @@ function render(state) {
   const liveOnly = !!prev && state.stats && STABLE.every((k) => prev[k] === state[k]) && sameSites(prev.sites, state.sites);
   current = state;
   const { stats } = state;
+  const kind = stats ? kindOf(state) : null;
   live.update(state.site ? state.live : null);
   if (liveOnly) {
     // A 30 s refresh: only the chart and the live element change.
-    series = seriesOf(state);
+    series = seriesOf(state, kind);
     const keep = scrubAt;
-    chart.update(series, chartOptions(state));
+    chart.update(series, chartOptions(state, kind));
     if (keep != null) chart.scrub(keep); // update() clears a scrub; put it back
     return;
   }
@@ -223,22 +224,21 @@ function render(state) {
   closeCustomPicker();
   const focused = document.activeElement?.dataset?.pick;
   if (stats) {
-    say.innerHTML = totalHtml(state);
+    say.innerHTML = totalHtml(state, kind);
     const html = changeHtml({ stats, previous: state.previous, metric: state.metric, rangeId: state.range });
     change.innerHTML = html;
     change.hidden = html === "";
-    series = seriesOf(state);
-    row.update({ total: stats.total, series: kindOf(state) === "minute" ? [] : series, metric: state.metric });
+    series = seriesOf(state, kind);
+    row.update({ total: stats.total, series: kind === "minute" ? [] : series, metric: state.metric });
     metrics.hidden = false;
     plot.hidden = false;
     axis.hidden = false;
-    caption.hidden = kindOf(state) !== "minute";
-    const kind = kindOf(state);
+    caption.hidden = kind !== "minute";
     zoneBox.hidden = kind === "minute";
     zoneSwitchLabel.hidden = kind !== "hour";
     zoneSwitch.checked = state.zone === "utc";
     zoneNoteEl.textContent = zoneNote({ kind, zone: state.zone }) ?? "";
-    chart.update(series, chartOptions(state));
+    chart.update(series, chartOptions(state, kind));
   } else {
     spikes = new Map();
     spikeEl.innerHTML = "";
@@ -312,7 +312,14 @@ function menuItems(kind) {
       group: r.group,
       checked: r.id === state.range,
     })),
-    pick: (v) => (v === CUSTOM_RANGE.id ? openCustom() : controller.selectRange(v)),
+    pick: (v) => {
+      if (v === CUSTOM_RANGE.id) {
+        // Let the menu click finish bubbling before the picker listens for outside clicks.
+        setTimeout(openCustom, 0);
+      } else {
+        controller.selectRange(v);
+      }
+    },
   };
 }
 

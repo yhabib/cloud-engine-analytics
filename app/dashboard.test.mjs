@@ -2,9 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { setTimeout as nextTask } from "node:timers/promises";
+import { runInNewContext } from "node:vm";
+import { build as bundle } from "esbuild";
 import { readStyle, tokenNames, usedVars, hasRawColor, cssRules } from "./css-helpers.mjs";
 import { startTags } from "./html-helpers.mjs";
 import { build } from "./build.mjs";
+import * as customPicker from "./dashboard/custom-picker.js";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -239,7 +243,99 @@ test("the hidden #zone block sits after #axis with the switch and the note insid
   assert.equal(find(tags, "zone-switch").attrs.type, "checkbox");
   assert.equal(find(tags, "zone-switch").attrs.class, "switch");
   assert.equal(find(tags, "zone-note").name, "p");
-  assert.ok(html.indexOf('class="dash-wrap">\n      <div id="axis"') > 0);
+  const divStack = [];
+  const parents = new Map();
+  for (const [tag] of html.matchAll(/<\/?div\b[^>]*>/g)) {
+    if (tag.startsWith("</")) {
+      divStack.pop();
+    } else {
+      const [div] = startTags(tag);
+      if (div.attrs.id) parents.set(div.attrs.id, divStack.at(-1));
+      divStack.push(div);
+    }
+  }
+  const wrap = parents.get("axis");
+  assert.equal(wrap?.attrs.class, "dash-wrap");
+  assert.equal(parents.get("zone"), wrap);
+});
+
+test("clicking Custom range in the range menu leaves the date picker open", async (t) => {
+  const modules = {
+    "./api.js": {},
+    "./controller.js": {
+      createController: ({ render, todayDay }) => ({
+        start() {
+          const to = todayDay();
+          const from = to - 6;
+          render({
+            site: "a", range: "7d", metric: "visitors", from, to, zone: "local",
+            stats: { from, to, total: {}, days: [] }, html: "",
+          });
+        },
+      }),
+    },
+    "./custom-picker.js": customPicker,
+  };
+  const { outputFiles: [script] } = await bundle({
+    entryPoints: [join(here, "dashboard/main.js")],
+    bundle: true, format: "cjs", write: false, external: Object.keys(modules),
+  });
+
+  class Element extends EventTarget {
+    children = [];
+    style = {};
+    classList = { add() {}, remove() {}, toggle() {} };
+    setAttribute() {}
+    removeAttribute() {}
+    querySelector() { return null; }
+    querySelectorAll() { return []; }
+    contains(el) { return this === el || this.children.some((child) => child.contains(el)); }
+    appendChild(el) { el.parent = this; this.children.push(el); }
+    replaceChildren(...children) { this.children = children; }
+    remove() {
+      this.parent.children = this.parent.children.filter((child) => child !== this);
+      this.parent = null;
+    }
+    focus() { document.activeElement = this; }
+    click() {
+      // The browser keeps the propagation path even when a click removes the menu.
+      const path = [];
+      for (let node = this; node; node = node.parent) path.push(node);
+      for (const node of path) {
+        const event = new Event("click");
+        Object.defineProperty(event, "target", { value: this });
+        node.dispatchEvent(event);
+      }
+    }
+  }
+  const document = new Element();
+  const elements = new Map([...idsIn(bt)].map((id) => [id, new Element()]));
+  document.body = new Element();
+  document.appendChild(document.body);
+  document.getElementById = (id) => elements.get(id);
+  document.createElement = () => Object.assign(new Element(), { ownerDocument: document });
+  const say = elements.get("say");
+  const chip = document.createElement("button");
+  chip.dataset = { pick: "range" };
+  chip.closest = () => chip;
+  say.querySelector = (selector) => selector === '[data-pick="range"]' ? chip : null;
+  say.appendChild(chip);
+  document.body.appendChild(say);
+
+  t.after(customPicker.closeCustomPicker);
+  runInNewContext(script.text, {
+    document, window: { location: new URL("https://example.test/sites/a") },
+    URLSearchParams, setTimeout, require: (id) => modules[id],
+  });
+  chip.click();
+  const menu = document.body.children.find((el) => el.className === "pick-menu");
+  const item = menu?.children.find((el) => el.children[0]?.textContent === "Custom range…");
+  assert.ok(item);
+  item.click();
+  await nextTask(0);
+  assert.equal(customPicker.isCustomPickerOpen(), true);
+  document.body.click();
+  assert.equal(customPicker.isCustomPickerOpen(), false);
 });
 
 test("zone.css uses only declared tokens and no raw colour", () => {
