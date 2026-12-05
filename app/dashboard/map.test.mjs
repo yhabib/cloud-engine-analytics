@@ -2,6 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readStyle, tokenNames, usedVars, hasRawColor } from "../css-helpers.mjs";
 
+import { isHtml } from "../ui/html.js";
+
 const { fillShare, readoutText, renderMap, initMap } = await import("./map.js");
 const { SHAPES } = await import("./world.js");
 
@@ -24,7 +26,7 @@ test("readoutText", () => {
 });
 
 test("renderMap draws every country and marks those with visitors", () => {
-  const html = renderMap([row("DE", "Germany", 30), row("FR", "France", 15), row("", "Unknown", 9)]);
+  const html = String(renderMap([row("DE", "Germany", 30), row("FR", "France", 15), row("", "Unknown", 9)]));
   assert.equal((html.match(/<path /g) || []).length, Object.keys(SHAPES).length);
   const de = tagOf(html, "DE");
   assert.match(de, /map-country--on/);
@@ -41,10 +43,10 @@ test("renderMap draws every country and marks those with visitors", () => {
 });
 
 test("renderMap escapes names and handles no data", () => {
-  const html = renderMap([row("DE", "<b>x</b>", 3)]);
+  const html = String(renderMap([row("DE", "<b>x</b>", 3)]));
   assert.ok(!html.includes("<b>"));
   assert.ok(html.includes("&lt;b&gt;x&lt;/b&gt;"));
-  const empty = renderMap([]);
+  const empty = String(renderMap([]));
   assert.equal((empty.match(/<path /g) || []).length, Object.keys(SHAPES).length);
   assert.ok(!empty.includes("map-country--on"));
 });
@@ -98,4 +100,15 @@ test("map.css uses only tokens, no raw colour, and scoped selectors", () => {
   const rule = css.match(/\.map-country--on\s*\{[^}]*\}/)[0];
   assert.match(rule, /--dash-bar/);
   assert.match(rule, /--dash-paper/);
+});
+
+test("renderMap returns Html", () => {
+  assert.ok(isHtml(renderMap([])));
+  assert.ok(isHtml(renderMap([row("DE", "Germany", 3)])));
+});
+
+test("a hostile place name comes out escaped", () => {
+  const out = String(renderMap([row("DE", "<img src=x onerror=alert(1)>", 3)]));
+  assert.ok(!out.includes("<img"));
+  assert.ok(out.includes("&lt;img src=x onerror=alert(1)&gt;"));
 });

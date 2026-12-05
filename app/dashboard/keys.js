@@ -1,4 +1,5 @@
 // Keyboard shortcuts of the dashboard and the help panel that lists them.
+import { html, setHtml } from "../ui/html.js";
 
 const KEYS = {
   s: "site",
@@ -53,13 +54,13 @@ const ROWS = [
 function helpHtml() {
   const rows = ROWS.map(
     ([label, keys]) =>
-      `<dt>${label}</dt><dd>${keys.map((k) => `<kbd class="keys-key">${k}</kbd>`).join("")}</dd>`,
-  ).join("");
-  return `<h3 class="keys-title">Keyboard shortcuts</h3><dl class="keys-list">${rows}</dl>`;
+      html`<dt>${label}</dt><dd>${keys.map((k) => html`<kbd class="keys-key">${k}</kbd>`)}</dd>`,
+  );
+  return html`<h3 class="keys-title">Keyboard shortcuts</h3><dl class="keys-list">${rows}</dl>`;
 }
 
 export function mountHelp(button, panel) {
-  panel.innerHTML = helpHtml();
+  setHtml(panel, helpHtml());
   panel.classList?.add("keys-panel");
   button.classList?.add("keys-btn");
   panel.hidden = true;
