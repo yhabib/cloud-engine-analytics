@@ -3740,6 +3740,24 @@
           "views": 200,
           "sessions": 140,
           "visitors": 120
+        },
+        {
+          "key": "iOS",
+          "views": 120,
+          "sessions": 80,
+          "visitors": 60
+        },
+        {
+          "key": "ChromeOS",
+          "views": 80,
+          "sessions": 50,
+          "visitors": 40
+        },
+        {
+          "key": "FreeBSD",
+          "views": 40,
+          "sessions": 25,
+          "visitors": 20
         }
       ],
       "languages": [
