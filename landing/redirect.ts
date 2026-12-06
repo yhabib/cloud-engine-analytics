@@ -1,6 +1,6 @@
-import { sitePath } from "@cloud-engine-analytics/shared/routes.js";
-import { RANGES } from "@cloud-engine-analytics/shared/range.js";
-import { METRICS } from "@cloud-engine-analytics/shared/metrics.js";
+import { sitePath } from "@cloud-engine-analytics/shared/routes.ts";
+import { RANGES } from "@cloud-engine-analytics/shared/range.ts";
+import { METRICS } from "@cloud-engine-analytics/shared/metrics.ts";
 
 const SITE_RE = /^[a-z0-9-]{1,64}$/;
 

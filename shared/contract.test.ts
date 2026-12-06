@@ -1,8 +1,7 @@
-import test from "node:test";
-import assert from "node:assert/strict";
+import { expect, test } from "vitest";
 import { readFileSync } from "node:fs";
 import { IDL } from "@icp-sdk/core/candid";
-import { idlFactory } from "./api.js";
+import { idlFactory } from "./api.ts";
 
 const did = readFileSync(new URL("../canister/analytics.did", import.meta.url), "utf8");
 const service = idlFactory({ IDL });
@@ -48,13 +47,13 @@ function didMethods(text) {
 
 test("every method of idlFactory exists in the .did with the same mode and arity", () => {
   const methods = didMethods(did);
-  assert.ok(Object.keys(methods).length > 0);
+  expect(Object.keys(methods).length > 0).toBeTruthy();
   for (const f of service._fields) {
     const [name, fn] = f;
     const d = methods[name];
-    assert.ok(d, `${name} missing in analytics.did`);
-    assert.equal(d.query, fn.annotations.includes("query"), `${name} query mode`);
-    assert.equal(d.args, fn.argTypes.length, `${name} argument count`);
+    expect(d, `${name} missing in analytics.did`).toBeTruthy();
+    expect(d.query, `${name} query mode`).toBe(fn.annotations.includes("query"));
+    expect(d.args, `${name} argument count`).toBe(fn.argTypes.length);
   }
 });
 
@@ -78,32 +77,32 @@ test("record field names in the .did equal those in idlFactory", () => {
   ];
   for (const name of names) {
     const m = src.match(new RegExp(`const ${name} = IDL\\.Record\\(\\{([\\s\\S]*?)\\}\\);`));
-    assert.ok(m, `${name} missing in idlFactory`);
+    expect(m, `${name} missing in idlFactory`).toBeTruthy();
     const fields = [...m[1].matchAll(/(?:^|,)\s*(\w+)\s*:/g)].map((x) => x[1]).sort();
-    assert.ok(records[name], `${name} missing in analytics.did`);
-    assert.deepEqual(fields, records[name], `${name} fields`);
+    expect(records[name], `${name} missing in analytics.did`).toBeTruthy();
+    expect(fields, `${name} fields`).toStrictEqual(records[name]);
   }
 });
 
 test("a method of idlFactory returns a variant { ok; err: text } exactly where the .did returns a Result", () => {
   const methods = didMethods(did);
   const results = didResultTypes(did);
-  assert.ok(results.size > 0);
+  expect(results.size > 0).toBeTruthy();
   for (const [name, fn] of service._fields) {
     const isResult = results.has(methods[name].ret);
     const ret = fn.retTypes[0];
     if (!isResult) {
-      assert.notDeepEqual(ret?._fields?.map(([n]) => n).sort(), ["err", "ok"], `${name} must not return ok/err`);
+      expect(ret?._fields?.map(([n]) => n).sort(), `${name} must not return ok/err`).not.toStrictEqual(["err", "ok"]);
       continue;
     }
-    assert.equal(fn.retTypes.length, 1, `${name} return count`);
-    assert.ok(Array.isArray(ret._fields), `${name} returns a variant`);
-    assert.deepEqual(ret._fields.map(([n]) => n).sort(), ["err", "ok"], `${name} variant fields`);
+    expect(fn.retTypes.length, `${name} return count`).toBe(1);
+    expect(Array.isArray(ret._fields), `${name} returns a variant`).toBeTruthy();
+    expect(ret._fields.map(([n]) => n).sort(), `${name} variant fields`).toStrictEqual(["err", "ok"]);
     const err = ret._fields.find(([n]) => n === "err")[1];
-    assert.equal(err.name, "text", `${name} err type`);
+    expect(err.name, `${name} err type`).toBe("text");
     // the .did's `ok` is empty for a () method, which idlFactory writes as null
     const okIsUnit = new RegExp(`type\\s+${methods[name].ret}\\s*=\\s*variant\\s*\\{[^}]*\\bok\\s*;`).test(did);
     const ok = ret._fields.find(([n]) => n === "ok")[1];
-    assert.equal(ok.name === "null", okIsUnit, `${name} ok type`);
+    expect(ok.name === "null", `${name} ok type`).toBe(okIsUnit);
   }
 });

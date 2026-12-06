@@ -1,4 +1,4 @@
-// A stand-in for shared/api.js in the e2e build: the same createClient and createAuth,
+// A stand-in for shared/api.ts in the e2e build: the same createClient and createAuth,
 // answering from fixtures/canister.json. Days, hours and minutes are relative to now.
 import fixture from "./fixtures/canister.json";
 

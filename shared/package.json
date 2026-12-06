@@ -4,8 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test",
-    "check": "node --test"
+    "test": "vitest run && node --test '*.test.mjs'",
+    "check": "vitest run && node --test '*.test.mjs'"
   },
   "dependencies": {
     "@icp-sdk/auth": "11.2.1",
