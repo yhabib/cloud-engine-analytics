@@ -32,6 +32,7 @@
   display: flex;
   align-items: baseline;
   gap: 16px;
+  min-width: 0;
   padding-bottom: 14px;
   border-bottom: 1px solid var(--dash-head);
 }
@@ -44,11 +45,31 @@
 
 .dash .ledger-tabs {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 4px 14px;
-  margin-left: auto;
+  min-width: 0;
+  /* Room for the 2px outline + 3px offset inside the scroll box without shifting layout. */
+  padding: 6px;
+  margin: -6px -6px -6px auto;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-padding-inline: 6px;
+  scrollbar-width: none;
   font-family: var(--font-dash);
   font-size: 14px;
+}
+
+.dash .ledger-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.dash .ledger-tabs .ledger-tab {
+  flex: none;
+  white-space: nowrap;
+}
+
+.dash .ledger-head .ledger-title {
+  flex: none;
 }
 
 .dash .ledger-tab {
@@ -239,12 +260,12 @@
 
 @media (max-width: 900px) {
   .dash .ledger-cols {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 56px;
   }
 
   .dash .ledger-strip {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 44px 28px;
     margin-top: 56px;
   }
