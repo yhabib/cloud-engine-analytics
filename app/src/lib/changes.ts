@@ -1,0 +1,143 @@
+// The "what changed" sentence of the site page. Pure: no DOM, no network.
+import { countries } from "./countries.ts";
+import type { Count, Row } from "./shared.ts";
+
+export type ChangeMetric = "visitors" | "views" | "sessions";
+
+export type ChangeStats = {
+  total?: Partial<Count> | null;
+  paths?: readonly Row[] | null;
+  referrers?: readonly Row[] | null;
+  utmSources?: readonly Row[] | null;
+  devices?: readonly Row[] | null;
+  browsers?: readonly Row[] | null;
+  oses?: readonly Row[] | null;
+  timeZones?: readonly Row[] | null;
+};
+
+export type ChangeContributor = {
+  label: string;
+  delta: number;
+  amount: string;
+};
+
+export type ChangeSummary = {
+  metric: ChangeMetric;
+  name: string;
+  pct: number;
+  direction: "up" | "down" | "same";
+  lead: string;
+  contributors: ChangeContributor[];
+};
+
+const NAMES: Record<ChangeMetric, string> = {
+  visitors: "Visitors",
+  views: "Page views",
+  sessions: "Sessions",
+};
+const UNITS: Record<ChangeMetric, readonly [string, string]> = {
+  visitors: ["visitors", "visitor"],
+  views: ["page views", "page view"],
+  sessions: ["sessions", "session"],
+};
+const DEVICES: Record<string, string> = {
+  desktop: "Desktop",
+  mobile: "Mobile",
+  tablet: "Tablet",
+  unknown: "Unknown",
+};
+const MINUS = "−";
+
+const num = (n: number): string => Number(n).toLocaleString("en-US");
+const val = (row: Partial<Count> | null | undefined, m: ChangeMetric): number => Number(row?.[m]) || 0;
+
+type Dimension<R extends Row = Row> = {
+  rows: (s: ChangeStats) => readonly R[] | null | undefined;
+  skip?: (r: R) => boolean;
+  label: (r: R) => string;
+};
+
+const DIMENSIONS: readonly Dimension<Row & { name?: string }>[] = [
+  { rows: (s) => s.referrers, label: (r) => (r.key === "" || r.key === "(none)" ? "Direct" : r.key) },
+  { rows: (s) => s.paths, label: (r) => r.key },
+  { rows: (s) => s.utmSources, skip: (r) => r.key === "(none)", label: (r) => r.key },
+  { rows: (s) => countries(s.timeZones), label: (r) => r.name ?? r.key },
+  { rows: (s) => s.devices, label: (r) => (Object.hasOwn(DEVICES, r.key) ? DEVICES[r.key] : r.key) },
+  { rows: (s) => s.browsers, label: (r) => r.key },
+  { rows: (s) => s.oses, label: (r) => r.key },
+];
+
+function best(
+  dim: Dimension<Row & { name?: string }>,
+  stats: ChangeStats,
+  previous: ChangeStats,
+  m: ChangeMetric,
+  sign: number,
+): { delta: number; label: string } | null {
+  const cur = (dim.rows(stats) || []).filter((r) => !dim.skip?.(r));
+  const prev = (dim.rows(previous) || []).filter((r) => !dim.skip?.(r));
+  const keys = new Map<
+    string,
+    { cur?: Row & { name?: string }; prev?: Row & { name?: string }; row: Row & { name?: string } }
+  >();
+  for (const r of cur) if (!keys.has(r.key)) keys.set(r.key, { cur: r, row: r });
+  for (const r of prev) {
+    const e = keys.get(r.key);
+    if (e) e.prev = r;
+    else keys.set(r.key, { prev: r, row: r });
+  }
+  let top: { delta: number; label: string } | null = null;
+  for (const e of keys.values()) {
+    const delta = val(e.cur, m) - val(e.prev, m);
+    if (Math.sign(delta) !== sign || Math.abs(delta) < 1) continue;
+    if (!top || Math.abs(delta) > Math.abs(top.delta)) top = { delta, label: dim.label(e.row) };
+  }
+  return top;
+}
+
+export function describeChange({
+  stats,
+  previous,
+  metric,
+  rangeId,
+}: {
+  stats?: ChangeStats | null;
+  previous?: ChangeStats | null;
+  metric?: string;
+  rangeId?: string;
+} = {}): ChangeSummary | null {
+  if (rangeId === "realtime" || !stats || !previous) return null;
+  const m: ChangeMetric = metric === "views" || metric === "sessions" ? metric : "visitors";
+  const base = val(previous.total, m);
+  if (!base) return null;
+  const cur = val(stats.total, m);
+  const pct = Math.round((100 * (cur - base)) / base);
+  const name = NAMES[m];
+  if (pct === 0) {
+    return {
+      metric: m,
+      name,
+      pct: 0,
+      direction: "same",
+      lead: `${name} are about the same as in the previous period.`,
+      contributors: [],
+    };
+  }
+  const direction = pct > 0 ? "up" : "down";
+  const lead = `${name} are ${direction} ${num(Math.abs(pct))}%.`;
+
+  const sign = Math.sign(cur - base);
+  const found: Array<{ delta: number; label: string; i: number }> = [];
+  DIMENSIONS.forEach((dim, i) => {
+    const b = best(dim, stats, previous, m, sign);
+    if (b) found.push({ ...b, i });
+  });
+  found.sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta) || a.i - b.i);
+  const contributors: ChangeContributor[] = found.slice(0, 2).map((f) => {
+    const n = Math.abs(f.delta);
+    const amount = `${f.delta > 0 ? "+" : MINUS}${num(n)} ${UNITS[m][n === 1 ? 1 : 0]}`;
+    return { label: f.label, delta: f.delta, amount };
+  });
+
+  return { metric: m, name, pct, direction, lead, contributors };
+}

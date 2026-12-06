@@ -1,0 +1,72 @@
+[
+  {
+    "site": "landing",
+    "day": 20516,
+    "canister": null,
+    "path": "/site/?id=landing&range=note&day=20516",
+    "from": 20509,
+    "to": 20523
+  },
+  {
+    "site": "my-site",
+    "day": 20500,
+    "canister": "rrkah-fqaaa-aaaaa-aaaaq-cai",
+    "path": "/site/?id=my-site&canister=rrkah-fqaaa-aaaaa-aaaaq-cai&range=note&day=20500",
+    "from": 20493,
+    "to": 20507
+  },
+  {
+    "site": "a",
+    "day": 3,
+    "canister": null,
+    "path": "/site/?id=a&range=note&day=3",
+    "from": 0,
+    "to": 10
+  },
+  {
+    "site": "a",
+    "day": 0,
+    "canister": null,
+    "path": "/site/?id=a&range=note&day=0",
+    "from": 0,
+    "to": 7
+  },
+  {
+    "site": "big",
+    "day": 9999999,
+    "canister": null,
+    "path": "/site/?id=big&range=note&day=9999999",
+    "from": 9999992,
+    "to": 10000006
+  },
+  {
+    "parseOnly": true,
+    "path": "/site/?id=a&range=note",
+    "range": "30d"
+  },
+  {
+    "parseOnly": true,
+    "path": "/site/?id=a&range=note&day=-1",
+    "range": "30d"
+  },
+  {
+    "parseOnly": true,
+    "path": "/site/?id=a&range=note&day=01",
+    "range": "30d"
+  },
+  {
+    "parseOnly": true,
+    "path": "/site/?id=a&range=note&day=1.5",
+    "range": "30d"
+  },
+  {
+    "parseOnly": true,
+    "path": "/site/?id=a&range=note&day=abc",
+    "range": "30d"
+  },
+  {
+    "parseOnly": true,
+    "path": "/site/?id=a&range=note&day=12345678",
+    "range": "30d"
+  }
+]
