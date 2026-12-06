@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { basename, extname, join } from "node:path";
 import { gzipSync } from "node:zlib";
 import type { Plugin, PluginBuild } from "esbuild";
-import { startTags as rawStartTags } from "@cloud-engine-analytics/shared/html-helpers.mjs";
+import { startTags as rawStartTags } from "./html-helpers.mjs";
 import { uiDir } from "@cloud-engine-analytics/shared/paths.mjs";
 import { GITHUB_URL } from "@cloud-engine-analytics/shared/shell.mjs";
 import { build, formatKb, renderHtml, renderLandFooter, renderLandHeader, trackerFile, trackerKb } from "./build.ts";

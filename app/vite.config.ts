@@ -3,7 +3,6 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CANISTER_ID_PATTERN } from "@cloud-engine-analytics/shared/canister-id-pattern.ts";
 import { fontsDir } from "@cloud-engine-analytics/shared/paths.mjs";
-import { applyShell, GITHUB_URL } from "@cloud-engine-analytics/shared/shell.mjs";
 import preact from "@preact/preset-vite";
 import type { Plugin } from "vite";
 import { defineConfig } from "vitest/config";
@@ -11,6 +10,7 @@ import { defineConfig } from "vitest/config";
 const here = dirname(fileURLToPath(import.meta.url));
 const trackerFile = resolve(here, "../tracker/dist/tracker.js");
 const iconFile = resolve(here, "../design/icon.svg");
+const GITHUB_URL = "https://github.com/yhabib/cloud-engine-analytics";
 const E2E_CANISTER_ID = "rrkah-fqaaa-aaaaa-aaaaq-cai";
 
 function canisterId(value: string | undefined): string {
@@ -23,16 +23,15 @@ function docsUrl(env: NodeJS.ProcessEnv): string {
   return id ? `https://${id}.icp.net/docs/index.html` : `${GITHUB_URL}#readme`;
 }
 
-function htmlShellPlugin(env: NodeJS.ProcessEnv): Plugin {
+function htmlPlaceholdersPlugin(env: NodeJS.ProcessEnv): Plugin {
   return {
-    name: "app-html-shell",
+    name: "app-html-placeholders",
     transformIndexHtml: {
       order: "pre",
       handler(html) {
-        const links = { home: "/", dashboard: "/", settings: "/settings/", docs: docsUrl(env) };
-        return applyShell(html, links)
+        return html
           .replaceAll("%ANALYTICS_ID%", () => canisterId(env.ANALYTICS_CANISTER_ID))
-          .replaceAll("%DOCS_URL%", () => links.docs);
+          .replaceAll("%DOCS_URL%", () => docsUrl(env));
       },
     },
   };
@@ -70,7 +69,7 @@ export default defineConfig(({ mode }) => {
 
   return {
     root: here,
-    plugins: [preact(), htmlShellPlugin(env), copyAssetsPlugin()],
+    plugins: [preact(), htmlPlaceholdersPlugin(env), copyAssetsPlugin()],
     resolve: {
       alias: isE2e
         ? [{ find: /^@cloud-engine-analytics\/shared\/api\.(js|ts)$/, replacement: join(here, "e2e/stub-api.ts") }]

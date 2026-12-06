@@ -1,6 +1,6 @@
-import test from "node:test";
 import assert from "node:assert/strict";
-import { reportStatus } from "./status.js";
+import { test } from "vitest";
+import { reportStatus } from "./status.ts";
 
 test("loading", () => assert.equal(reportStatus({ kind: "loading" }), "Loading."));
 

@@ -4,9 +4,8 @@
   "type": "module",
   "scripts": {
     "build": "vite build",
-    "test": "node --test '**/*.test.mjs' && vitest run",
+    "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "coverage": "node --test --experimental-test-coverage",
     "check": "npm run typecheck && npm test && npm run build",
     "build:e2e": "vite build --mode e2e"
   },

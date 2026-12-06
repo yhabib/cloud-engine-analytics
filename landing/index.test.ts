@@ -9,7 +9,7 @@ import { stylesDir, uiDir } from "@cloud-engine-analytics/shared/paths.mjs";
 import { build, trackerFile, formatKb } from "./build.ts";
 import { GITHUB_URL } from "@cloud-engine-analytics/shared/shell.mjs";
 import { readStyle, tokenNames, usedVars, hasRawColor, cssRules } from "./css-helpers.ts";
-import { startTags as rawStartTags, visibleText } from "@cloud-engine-analytics/shared/html-helpers.mjs";
+import { startTags as rawStartTags, visibleText } from "./html-helpers.mjs";
 
 // startTags comes from an untyped .mjs file, so its attrs are inferred as {}; give them their real shape.
 type Tag = { name: string; attrs: Record<string, string | true | undefined> };
