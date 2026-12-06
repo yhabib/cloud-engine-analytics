@@ -91,18 +91,24 @@ icp deploy -e ic</code></pre>
 
 <section aria-labelledby="script-title">
 <h2 class="land-h2" id="script-title">Install with the script tag</h2>
-<p>Add the <a href="#docs-snippet">script tag</a> to every page.</p>
+<p>Add the <a href="#docs-snippet">script tag</a> to every page. It must be a classic script (<code>&lt;script defer ...&gt;</code>), not <code>type="module"</code>, because <code>document.currentScript</code> is null in a module script and the tracker then does nothing.</p>
 <p><code>data-site-id</code> is the site ID you added with <code>add_site</code>. <code>data-canister-url</code> is the URL of your backend canister. The script posts to that URL plus <code>/e?site=</code> followed by the site ID.</p>
-<p>It sends a page view on load and on each route change to a new path (<code>pushState</code>, <code>replaceState</code>, back and forward). It does nothing on localhost.</p>
+<p>It sends one page view when the page is shown (a prerendered page waits until it is shown; a page never shown is not counted), one on <code>pushState</code>, back/forward or a hash route change to a new path, and one on a restore from the back/forward cache. <code>replaceState</code> never counts a page view: for example, a client redirect from <code>/</code> to <code>/en</code> counts one view, of <code>/</code>. It does nothing on localhost. The tracker starts once per site ID and canister URL, so two tags, or the tag plus <code>init()</code>, do not count twice.</p>
 <p>Route hashes count as part of the path. For example, <code>/#/about</code> and <code>/about</code> both report <code>/about</code>. A query or second <code>#</code> in the route hash is dropped. Plain anchors such as <code>#section</code> do not affect the path. To turn off hash route tracking, add <code>data-hash-routes="false"</code>.</p>
 <p>Use <code>data-path-patterns="/proposal/:id /user/:principal"</code> to group paths in the browser. Separate patterns with spaces or commas. A pattern starts with <code>/</code>, has no trailing slash and needs a <code>:name</code> that matches one nonempty segment. The tracker ignores invalid patterns and ignores a path's trailing slash when matching. The first match wins, so <code>/proposal/123</code> is sent as <code>/proposal/:id</code> and the matched ID stays in the browser.</p>
 <p>An owner can also call <code>set_path_patterns(site, patterns)</code> or use "Edit path patterns" in <code>/settings/</code>. The canister accepts up to 50 distinct patterns and traps if any pattern is invalid. With server-side patterns alone, the raw path reaches the canister. For a matching beacon it stores only the grouped path.</p>
-<p>To send a custom event:</p>
+<p>To send a custom event (the optional call does nothing instead of throwing when <code>tracker.js</code> is blocked or has not loaded yet):</p>
 <div class="land-code">
-<pre class="land-pre"><code id="docs-track-signup">cea.track("signup");</code></pre>
+<pre class="land-pre"><code id="docs-track-signup">window.cea?.track("signup");</code></pre>
 <button type="button" class="land-copy" data-copy="docs-track-signup" aria-live="polite">Copy</button>
 </div>
-<p>A custom event may also have one optional value: <code>cea.track("signup", "newsletter")</code>.</p>
+<p>A custom event may also have one optional value: <code>window.cea?.track("signup", "newsletter")</code>.</p>
+<p>To keep calls made before <code>tracker.js</code> runs, put this inline classic script before the tracker tag:</p>
+<div class="land-code">
+<pre class="land-pre"><code id="docs-queue-stub">&lt;script&gt;window.cea=window.cea||{q:[],track:function(n,v){cea.q.push([n,v])}}&lt;/script&gt;</code></pre>
+<button type="button" class="land-copy" data-copy="docs-queue-stub" aria-live="polite">Copy</button>
+</div>
+<p>When <code>tracker.js</code> loads, it sends the queued calls in order after the first page view. A Content Security Policy without <code>'unsafe-inline'</code> must allow this inline script with a hash or nonce in <code>script-src</code>.</p>
 </section>
 
 <section aria-labelledby="package-title">
@@ -114,24 +120,24 @@ icp deploy -e ic</code></pre>
 <div class="land-code">
 <pre class="land-pre"><code id="docs-npm-init">import { init } from "cloud-engine-analytics";
 
-const cea = init({ siteId, canisterUrl, hashRoutes, pathPatterns });
-cea.track(name, value);</code></pre>
+const tracker = init({ siteId, canisterUrl, hashRoutes, pathPatterns });
+tracker.track(name, value);</code></pre>
 <button type="button" class="land-copy" data-copy="docs-npm-init" aria-live="polite">Copy</button>
 </div>
-<p><code>siteId</code> and <code>canisterUrl</code> are the values you would use for <code>data-site-id</code> and <code>data-canister-url</code>. Pass the same browser-side patterns as a list, for example <code>pathPatterns: ["/proposal/:id"]</code>. Set <code>hashRoutes: false</code> to turn off hash route page views.</p>
-<p>The custom events in the recipes below also work with the package's <code>track</code> method.</p>
+<p>The package exports only <code>init</code>, which returns an object with <code>track(name, value?)</code>. <code>siteId</code> and <code>canisterUrl</code> are the values you would use for <code>data-site-id</code> and <code>data-canister-url</code>. Pass the same browser-side patterns as a list, for example <code>pathPatterns: ["/proposal/:id"]</code>. Set <code>hashRoutes: false</code> to turn off hash route page views.</p>
+<p>The custom events in the recipes below also work with the <code>track</code> of the object that <code>init</code> returns.</p>
 </section>
 
 <section aria-labelledby="recipes-title">
 <h2 class="land-h2" id="recipes-title">Recipes for dapps</h2>
 <p>Call this after a wallet or Internet Identity login succeeds:</p>
 <div class="land-code">
-<pre class="land-pre"><code id="docs-track-wallet">cea.track("wallet_connect", "plug");</code></pre>
+<pre class="land-pre"><code id="docs-track-wallet">window.cea?.track("wallet_connect", "plug");</code></pre>
 <button type="button" class="land-copy" data-copy="docs-track-wallet" aria-live="polite">Copy</button>
 </div>
 <p>Call this after an awaited canister call returns without error, with the method name as the value:</p>
 <div class="land-code">
-<pre class="land-pre"><code id="docs-track-call">cea.track("canister_call_ok", "transfer");</code></pre>
+<pre class="land-pre"><code id="docs-track-call">window.cea?.track("canister_call_ok", "transfer");</code></pre>
 <button type="button" class="land-copy" data-copy="docs-track-call" aria-live="polite">Copy</button>
 </div>
 <p>The optional second argument is one value. It is stored as <code>name:value</code> (for example <code>wallet_connect:plug</code>) and counted like any custom event. Each part is cut to 64 characters. The limit of 1000 distinct event keys per day is the same, so values must come from a small fixed set, such as a wallet kind (<code>ii</code>, <code>plug</code>, <code>oisy</code>) or a method name.</p>
@@ -141,7 +147,7 @@ cea.track(name, value);</code></pre>
 <section aria-labelledby="csp-title">
 <h2 class="land-h2" id="csp-title">Content Security Policy</h2>
 <p>If your app sends a Content Security Policy, it needs two entries.</p>
-<p><code>script-src</code> needs the origin of your dashboard, <code>https://&lt;your-dashboard-id&gt;.icp.net</code>. It serves <code>tracker.js</code>.</p>
+<p><code>script-src</code> needs the origin of your dashboard, <code>https://&lt;your-dashboard-id&gt;.icp.net</code>. It serves <code>tracker.js</code>. If you add the optional inline queue stub, allow it with a hash or nonce in <code>script-src</code> when the policy has no <code>'unsafe-inline'</code>.</p>
 <p><code>connect-src</code> needs your backend canister URL, <code>https://&lt;your-backend-id&gt;.icp.net</code>. Beacons are POSTs to <code>&lt;canister-url&gt;/e?site=&lt;site-id&gt;</code>.</p>
 <p>For an asset canister, set the header in <code>.ic-assets.json5</code>:</p>
 <div class="land-code">
