@@ -1,0 +1,150 @@
+// A stand-in for shared/api.js in the e2e build: the same createClient and createAuth,
+// answering from fixtures/canister.json. Days, hours and minutes are relative to now.
+import fixture from "./fixtures/canister.json";
+
+type Row = { key: string; views: number; sessions: number; visitors: number };
+type Count = { views: number; sessions: number; visitors: number; bounces: number };
+type Data = typeof fixture;
+
+const DAY_MS = 86400000;
+const nowMs = () => Date.now();
+const today = () => Math.floor(nowMs() / DAY_MS);
+const thisHour = () => Math.floor(nowMs() / 3600000);
+const thisMinute = () => Math.floor(nowMs() / 60000);
+
+const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
+const data: Data = clone(fixture);
+const sum = (rows: Count[]): Count => ({
+  views: rows.reduce((a, r) => a + r.views, 0),
+  sessions: rows.reduce((a, r) => a + r.sessions, 0),
+  visitors: rows.reduce((a, r) => a + r.visitors, 0),
+  bounces: rows.reduce((a, r) => a + r.bounces, 0),
+});
+const unknownSite = (site: string) => new Error(`unknown site: ${site}`);
+const known = (site: string) => data.sites.some((s) => s.id === site);
+
+function stats(site: string, from: number, to: number) {
+  if (!known(site)) throw unknownSite(site);
+  // A site without its own fixture rows gets the rows of "landing", scaled down.
+  const src = (data.stats as Record<string, (typeof data.stats)["landing"]>)[site] ?? data.stats.landing;
+  const scale = site in data.stats ? 1 : 0.3;
+  const days = src.days
+    .map(({ daysAgo, ...c }) => ({ day: today() - daysAgo, ...c }))
+    .filter((d) => d.day >= from && d.day <= to);
+  const rows = (rs: Row[]) => rs.map((r) => ({ ...r, views: Math.round(r.views * scale) }));
+  return {
+    site,
+    from,
+    to,
+    total: sum(days),
+    days,
+    paths: rows(src.paths),
+    referrers: rows(src.referrers),
+    utmSources: rows(src.utmSources),
+    utmMediums: rows(src.utmMediums),
+    utmCampaigns: rows(src.utmCampaigns),
+    refs: rows(src.refs),
+    devices: rows(src.devices),
+    browsers: rows(src.browsers),
+    oses: rows(src.oses),
+    languages: rows(src.languages),
+    timeZones: rows(src.timeZones),
+    events: src.events,
+    eventDays: src.eventDays
+      .map(({ daysAgo, ...e }) => ({ day: today() - daysAgo, ...e }))
+      .filter((e) => e.day >= from && e.day <= to),
+    rejected: src.rejected,
+    pages: src.pages,
+    exitPages: src.exitPages,
+  };
+}
+
+const hourRows = (rows: ({ hoursAgo: number } & Count)[], from: number, to: number) =>
+  rows
+    .map(({ hoursAgo, ...c }) => ({ hour: thisHour() - hoursAgo, ...c }))
+    .filter((h) => h.hour >= from && h.hour <= to);
+
+const later = <T>(v: T): Promise<T> => Promise.resolve(clone(v));
+
+export function createClient(
+  _options: { canisterId?: string; identity?: unknown; host?: string; actor?: unknown } = {},
+) {
+  return {
+    resources: () => later(data.resources),
+    stats: async (site: string, from: number, to: number) => clone(stats(site, from, to)),
+    hourly: (site: string, from: number, to: number) => {
+      if (!known(site)) return Promise.reject(unknownSite(site));
+      const rows = (data.hourly as Record<string, typeof data.hourly.landing>)[site] ?? data.hourly.landing;
+      return later(hourRows(rows, from, to));
+    },
+    overview: (from: number, to: number) =>
+      later(
+        Object.entries(data.overview).map(([site, rows]) => ({
+          site,
+          hours: hourRows(rows, from, to),
+        })),
+      ),
+    realtime: (site: string) => {
+      if (!known(site)) return Promise.reject(unknownSite(site));
+      const r = (data.realtime as Record<string, (typeof data.realtime)["landing"]>)[site] ?? data.realtime.landing;
+      return later({
+        live: r.live,
+        minutes: r.minutes.map(({ minutesAgo, ...m }) => ({ minute: thisMinute() - minutesAgo, ...m })),
+      });
+    },
+    live: (site: string) => {
+      if (!known(site)) return Promise.reject(unknownSite(site));
+      return later((data.live as Record<string, number>)[site] ?? data.live.landing);
+    },
+    listSites: () => later(data.sites),
+    listPublicSites: () => later(data.sites.filter((s) => s.isPublic).map((s) => s.id)),
+    addSite: async (id: string, origins: string[]) => {
+      if (known(id)) throw new Error("site already exists");
+      data.sites.push({ id, origins, isPublic: false, pathPatterns: [] });
+    },
+    removeSite: async (id: string) => {
+      data.sites = data.sites.filter((s) => s.id !== id);
+    },
+    setPathPatterns: async (id: string, patterns: string[]) => {
+      const s = data.sites.find((x) => x.id === id);
+      if (s) s.pathPatterns = patterns;
+    },
+    setSitePublic: async (id: string, isPublic: boolean) => {
+      const s = data.sites.find((x) => x.id === id);
+      if (s) s.isPublic = isPublic;
+    },
+    deleteSiteData: async (_id: string) => {},
+    getOwners: () => later(data.owners),
+    addOwner: async (principal: string) => {
+      if (!data.owners.includes(principal)) data.owners.push(principal);
+    },
+    removeOwner: async (principal: string) => {
+      data.owners = data.owners.filter((p) => p !== principal);
+    },
+    listViewers: (site: string) => later((data.viewers as Record<string, string[]>)[site] ?? []),
+    addViewer: async (site: string, principal: string) => {
+      const v = data.viewers as Record<string, string[]>;
+      v[site] = [...(v[site] ?? []), principal];
+    },
+    removeViewer: async (site: string, principal: string) => {
+      const v = data.viewers as Record<string, string[]>;
+      v[site] = (v[site] ?? []).filter((p) => p !== principal);
+    },
+  };
+}
+
+export async function createAuth(_options: { identityProvider?: string } = {}) {
+  let signedIn = true;
+  const identity = { getPrincipal: () => ({ toText: () => data.principal }) };
+  return {
+    isAuthenticated: () => signedIn,
+    identity: () => (signedIn ? (identity as never) : null),
+    principal: () => (signedIn ? data.principal : null),
+    async login() {
+      signedIn = true;
+    },
+    async logout() {
+      signedIn = false;
+    },
+  };
+}
