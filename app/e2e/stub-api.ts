@@ -22,9 +22,15 @@ const sum = (rows: Count[]): Count => ({
 });
 const unknownSite = (site: string) => new Error(`unknown site: ${site}`);
 const known = (site: string) => data.sites.some((s) => s.id === site);
+// Shared with createAuth: a signed-out visitor is refused the data of a private site.
+let signedIn = true;
+const guard = (site: string) => {
+  if (!known(site)) throw unknownSite(site);
+  if (!signedIn && !data.sites.some((s) => s.id === site && s.isPublic)) throw new Error("not authorized");
+};
 
 function stats(site: string, from: number, to: number) {
-  if (!known(site)) throw unknownSite(site);
+  guard(site);
   // A site without its own fixture rows gets the rows of "landing", scaled down.
   const src = (data.stats as Record<string, (typeof data.stats)["landing"]>)[site] ?? data.stats.landing;
   const scale = site in data.stats ? 1 : 0.3;
@@ -73,7 +79,11 @@ export function createClient(
     resources: () => later(data.resources),
     stats: async (site: string, from: number, to: number) => clone(stats(site, from, to)),
     hourly: (site: string, from: number, to: number) => {
-      if (!known(site)) return Promise.reject(unknownSite(site));
+      try {
+        guard(site);
+      } catch (e) {
+        return Promise.reject(e);
+      }
       const rows = (data.hourly as Record<string, typeof data.hourly.landing>)[site] ?? data.hourly.landing;
       return later(hourRows(rows, from, to));
     },
@@ -85,7 +95,11 @@ export function createClient(
         })),
       ),
     realtime: (site: string) => {
-      if (!known(site)) return Promise.reject(unknownSite(site));
+      try {
+        guard(site);
+      } catch (e) {
+        return Promise.reject(e);
+      }
       const r = (data.realtime as Record<string, (typeof data.realtime)["landing"]>)[site] ?? data.realtime.landing;
       return later({
         live: r.live,
@@ -93,11 +107,20 @@ export function createClient(
       });
     },
     live: (site: string) => {
-      if (!known(site)) return Promise.reject(unknownSite(site));
+      try {
+        guard(site);
+      } catch (e) {
+        return Promise.reject(e);
+      }
       return later((data.live as Record<string, number>)[site] ?? data.live.landing);
     },
     listSites: () => later(data.sites),
-    listPublicSites: () => later(data.sites.filter((s) => s.isPublic).map((s) => s.id)),
+    listPublicSites: () =>
+      later(
+        localStorage.getItem("e2e-no-public-sites") === "1"
+          ? []
+          : data.sites.filter((s) => s.isPublic).map((s) => s.id),
+      ),
     addSite: async (id: string, origins: string[]) => {
       if (known(id)) throw new Error("site already exists");
       data.sites.push({ id, origins, isPublic: false, pathPatterns: [] });
@@ -134,7 +157,7 @@ export function createClient(
 }
 
 export async function createAuth(_options: { identityProvider?: string } = {}) {
-  let signedIn = true;
+  signedIn = localStorage.getItem("e2e-signed-out") !== "1";
   const identity = { getPrincipal: () => ({ toText: () => data.principal }) };
   return {
     isAuthenticated: () => signedIn,

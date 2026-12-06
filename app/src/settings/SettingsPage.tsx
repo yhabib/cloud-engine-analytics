@@ -63,8 +63,7 @@ export function SettingsPage() {
 
   let gate = null;
   if (!canister) gate = <p>{NO_CANISTER}</p>;
-  else if (auth.ready && !auth.signedIn)
-    gate = <Notice text={SIGN_IN} action={{ label: "Sign in", onClick: () => void auth.signIn() }} />;
+  else if (auth.ready && !auth.signedIn) gate = <Notice text={SIGN_IN} />;
   else if (load.status === "error")
     gate = (
       <>
