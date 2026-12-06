@@ -24,9 +24,25 @@ const unknownSite = (site: string) => new Error(`unknown site: ${site}`);
 const known = (site: string) => data.sites.some((s) => s.id === site);
 // Shared with createAuth: a signed-out visitor is refused the data of a private site.
 let signedIn = true;
+// The viewer mode: a signed-in user who owns nothing and may read the listed sites and the public ones.
+const viewerSites = (): string[] | null => {
+  const raw = localStorage.getItem("e2e-viewer");
+  return raw === null || !signedIn
+    ? null
+    : raw
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+};
+const noPublicSites = () => localStorage.getItem("e2e-no-public-sites") === "1";
+const readable = (site: string, viewer: string[] | null) =>
+  data.sites.some((s) => s.id === site && ((s.isPublic && !noPublicSites()) || viewer?.includes(site)));
 const guard = (site: string) => {
   if (!known(site)) throw unknownSite(site);
   if (!signedIn && !data.sites.some((s) => s.id === site && s.isPublic)) throw new Error("not authorized");
+  const viewer = viewerSites();
+  if (viewer && !readable(site, viewer) && !data.sites.some((s) => s.id === site && s.isPublic))
+    throw new Error("not authorized");
 };
 
 function stats(site: string, from: number, to: number) {
@@ -89,10 +105,15 @@ export function createClient(
     },
     overview: (from: number, to: number) =>
       later(
-        Object.entries(data.overview).map(([site, rows]) => ({
-          site,
-          hours: hourRows(rows, from, to),
-        })),
+        Object.entries(data.overview)
+          .filter(([site]) => {
+            const viewer = viewerSites();
+            return viewer === null || readable(site, viewer);
+          })
+          .map(([site, rows]) => ({
+            site,
+            hours: hourRows(rows, from, to),
+          })),
       ),
     realtime: (site: string) => {
       try {
@@ -114,13 +135,8 @@ export function createClient(
       }
       return later((data.live as Record<string, number>)[site] ?? data.live.landing);
     },
-    listSites: () => later(data.sites),
-    listPublicSites: () =>
-      later(
-        localStorage.getItem("e2e-no-public-sites") === "1"
-          ? []
-          : data.sites.filter((s) => s.isPublic).map((s) => s.id),
-      ),
+    listSites: () => (viewerSites() !== null ? Promise.reject(new Error("not an owner")) : later(data.sites)),
+    listPublicSites: () => later(noPublicSites() ? [] : data.sites.filter((s) => s.isPublic).map((s) => s.id)),
     addSite: async (id: string, origins: string[]) => {
       if (known(id)) throw new Error("site already exists");
       data.sites.push({ id, origins, isPublic: false, pathPatterns: [] });

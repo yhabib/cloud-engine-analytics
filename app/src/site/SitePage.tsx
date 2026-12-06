@@ -70,7 +70,7 @@ function SiteView({ site }: { site: string }) {
   const auth = useAuth();
   const client = useClient(auth);
   const canisterId = pageCanisterId();
-  const canister = parseParams(window.location.search).canister;
+  const canister = canisterParam(window.location.search);
   const { state, actions } = useSite({ client, site, canister, signedIn: auth.signedIn });
 
   // While a new range loads, the report on screen stays as it was, dimmed.

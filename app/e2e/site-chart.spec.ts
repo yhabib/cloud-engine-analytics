@@ -33,6 +33,7 @@ test("pointer and keyboard scrubbing show a day's metrics", async ({ page }) => 
   const total = await visitors.locator(".metric-num").textContent();
   const plot = page.locator("#plot");
   const series = plot.getByRole("img");
+  await series.scrollIntoViewIfNeeded();
   const box = await series.boundingBox();
   if (!box) throw new Error("Chart has no bounds");
   await page.mouse.move(box.x + box.width / 14, box.y + box.height / 2);

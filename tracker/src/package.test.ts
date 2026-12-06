@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { start } from "./tracker";
 
 function setup(hostname = "example.com") {
   const sent: any[] = [];
@@ -52,14 +53,27 @@ describe("init", () => {
     expect(sent).toHaveLength(1);
     expect(win.history.pushState).toBe(patched);
     expect(patched).not.toBe(push);
-    expect(win.addEventListener).toHaveBeenCalledTimes(2);
+    expect(win.addEventListener).toHaveBeenCalledTimes(3);
+  });
+
+  it("shares the start-once guard with a script-tag start on the same window", async () => {
+    const { sent, win } = setup();
+    const fromScript = start(win, {
+      getAttribute: (n) =>
+        n === "data-site-id" ? opts.siteId : n === "data-canister-url" ? opts.canisterUrl + "/" : null,
+    });
+    expect(sent).toHaveLength(1);
+    const init = await load();
+    const fromInit = init(opts);
+    expect(fromInit).toBe(fromScript);
+    expect(sent).toHaveLength(1);
   });
 
   it("registers no hashchange listener with hashRoutes false", async () => {
     const { win } = setup();
     (await load())({ ...opts, hashRoutes: false });
     const types = win.addEventListener.mock.calls.map((c: any[]) => c[0]);
-    expect(types).toEqual(["popstate"]);
+    expect(types).toEqual(["popstate", "pageshow"]);
   });
 
   it("sends nothing for an empty siteId or canisterUrl", async () => {

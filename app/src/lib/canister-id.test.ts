@@ -8,8 +8,13 @@ const E = "qoctq-giaaa-aaaaa-aaaea-cai";
 const env = { "PUBLIC_CANISTER_ID:analytics": E };
 
 describe("resolveCanisterId", () => {
-  test("query wins", () => {
-    expect(resolveCanisterId({ search: `?canister=${Q}`, built: B, env })).toBe(Q);
+  test("query wins when allowed", () => {
+    expect(resolveCanisterId({ search: `?canister=${Q}`, built: B, env, allowQuery: true })).toBe(Q);
+  });
+  test("query is ignored without allowQuery or with false", () => {
+    expect(resolveCanisterId({ search: `?canister=${Q}`, built: B, env })).toBe(B);
+    expect(resolveCanisterId({ search: `?canister=${Q}`, built: B, env, allowQuery: false })).toBe(B);
+    expect(resolveCanisterId({ search: `?canister=${Q}`, built: "", env })).toBe(E);
   });
   test("built wins over env", () => {
     expect(resolveCanisterId({ search: "", built: B, env })).toBe(B);
