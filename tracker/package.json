@@ -1,6 +1,27 @@
 {
   "name": "cloud-engine-analytics",
   "version": "0.1.0",
+  "description": "Privacy-friendly, cookie-free web analytics tracker for sites on the Internet Computer, sending to a self-hosted analytics canister.",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yhabib/cloud-engine-analytics.git",
+    "directory": "tracker"
+  },
+  "homepage": "https://github.com/yhabib/cloud-engine-analytics/tree/main/tracker#readme",
+  "bugs": {
+    "url": "https://github.com/yhabib/cloud-engine-analytics/issues"
+  },
+  "keywords": [
+    "analytics",
+    "web-analytics",
+    "privacy",
+    "internet-computer",
+    "icp",
+    "canister",
+    "tracker"
+  ],
+  "sideEffects": false,
   "type": "module",
   "scripts": {
     "build": "esbuild src/index.ts --bundle --format=iife --minify --target=es2020 --outfile=dist/tracker.js",
@@ -10,9 +31,6 @@
     "build:lib": "esbuild src/package.ts --bundle --format=esm --target=es2020 --outfile=lib/index.js && tsc -p tsconfig.lib.json && cp lib/package.d.ts lib/index.d.ts",
     "prepack": "npm run build:lib",
     "check": "npm run typecheck && npm test && npm run build && npm run size && npm run build:lib"
-  },
-  "engines": {
-    "node": ">=24"
   },
   "devDependencies": {
     "esbuild": "0.28.2",
@@ -27,6 +45,7 @@
     }
   },
   "files": [
-    "lib"
+    "lib/index.js",
+    "lib/index.d.ts"
   ]
 }
