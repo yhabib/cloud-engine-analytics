@@ -40,14 +40,22 @@ export const test = base.extend<Fixtures>({
       const problems: string[] = [];
       seen.set(page, problems);
       page.on("console", (m) => {
-        // The browser logs "Failed to load resource" for every 404; the response handler reports it.
-        if (m.type() === "error" && !(expected404.has(page) && /status of 404/.test(m.text()))) {
-          problems.push(`console error: ${m.text()}`);
-        }
+        if (m.type() !== "error") return;
+        // Chromium also logs a console error for the expected 404 navigation.
+        if (
+          m.location().url === expected404.get(page) &&
+          m.text() === "Failed to load resource: the server responded with a status of 404 (Not Found)"
+        )
+          return;
+        problems.push(`console error: ${m.text()}`);
       });
       page.on("pageerror", (e) => problems.push(`page error: ${e.message}`));
       page.on("response", (r) => {
-        if (r.status() === 404 && !expected404.has(page)) problems.push(`404: ${r.url()}`);
+        if (r.status() !== 404) return;
+        const request = r.request();
+        if (r.url() === expected404.get(page) && request.isNavigationRequest() && request.frame() === page.mainFrame())
+          return;
+        problems.push(`404: ${r.url()}`);
       });
       await use(problems);
       const unnamed = await unnamedButtons(page).catch(() => []);
@@ -58,12 +66,11 @@ export const test = base.extend<Fixtures>({
   ],
 });
 
-// Pages where a test expects a 404 (the 404 page itself, and the "Failed to load resource" it logs).
-const expected404 = new WeakSet<Page>();
+const expected404 = new WeakMap<Page, string>();
 
-// Declares that this test opens a path that does not exist: its 404 is not a problem.
-export function expect404(page: Page) {
-  expected404.add(page);
+// Allow the 404 from a main-frame navigation to this URL.
+export function expect404(page: Page, url: string) {
+  expected404.set(page, url);
 }
 
 const seen = new WeakMap<Page, string[]>();

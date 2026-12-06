@@ -30,7 +30,10 @@ test("dashboard smoke", async ({ page }) => {
         const tab = page.getByRole("tab", { name, exact: true });
         await tab.click();
         await expect(tab).toHaveAttribute("aria-selected", "true");
-        await expect(page.getByRole("tabpanel").filter({ visible: true }).first()).toBeVisible();
+        await expect(page.getByRole("tabpanel", { name, exact: true })).toBeVisible();
+        for (const other of tabs.filter((tabName) => tabName !== name)) {
+          await expect(page.getByRole("tabpanel", { name: other, exact: true, includeHidden: true })).toBeHidden();
+        }
       });
     }
   }
@@ -45,13 +48,17 @@ test("dashboard smoke", async ({ page }) => {
   await step(page, "open the settings from the nav", async () => {
     await page.getByRole("link", { name: "Settings", exact: true }).click();
     await expect(page).toHaveURL(/\/settings\//);
-    await expect(page.getByRole("heading", { name: /settings/i }).first()).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Settings", exact: true, level: 1 })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
   });
 });
 
-test("a missing path shows the 404 page", async ({ page }) => {
-  expect404(page);
-  const response = await page.goto("/no/such/page");
+test("a missing path shows the 404 page", async ({ page, baseURL }) => {
+  const url = new URL("/no/such/page", baseURL).href;
+  expect404(page, url);
+  const response = await page.goto(url);
   expect(response?.status()).toBe(404);
-  await expect(page.getByText("This page does not exist.")).toBeVisible();
+  await expect(
+    page.getByRole("main").getByRole("paragraph").filter({ hasText: "This page does not exist." }),
+  ).toBeVisible();
 });

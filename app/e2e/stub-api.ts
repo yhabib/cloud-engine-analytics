@@ -71,7 +71,7 @@ export function createClient(
 ) {
   return {
     resources: () => later(data.resources),
-    stats: (site: string, from: number, to: number) => later(stats(site, from, to)),
+    stats: async (site: string, from: number, to: number) => clone(stats(site, from, to)),
     hourly: (site: string, from: number, to: number) => {
       if (!known(site)) return Promise.reject(unknownSite(site));
       const rows = (data.hourly as Record<string, typeof data.hourly.landing>)[site] ?? data.hourly.landing;
@@ -85,13 +85,17 @@ export function createClient(
         })),
       ),
     realtime: (site: string) => {
+      if (!known(site)) return Promise.reject(unknownSite(site));
       const r = (data.realtime as Record<string, (typeof data.realtime)["landing"]>)[site] ?? data.realtime.landing;
       return later({
         live: r.live,
         minutes: r.minutes.map(({ minutesAgo, ...m }) => ({ minute: thisMinute() - minutesAgo, ...m })),
       });
     },
-    live: (site: string) => later((data.live as Record<string, number>)[site] ?? data.live.landing),
+    live: (site: string) => {
+      if (!known(site)) return Promise.reject(unknownSite(site));
+      return later((data.live as Record<string, number>)[site] ?? data.live.landing);
+    },
     listSites: () => later(data.sites),
     listPublicSites: () => later(data.sites.filter((s) => s.isPublic).map((s) => s.id)),
     addSite: async (id: string, origins: string[]) => {
