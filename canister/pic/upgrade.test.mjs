@@ -284,6 +284,8 @@ for (const version of versions) {
       okOf(await actor.overview(hour - 24n, hour + 1n));
 
       // Second upgrade: nothing is lost.
+      await pic.advanceTime(5 * 60_000);
+      await pic.tick();
       await upgradeCanister(pic, canisterId, head);
       const again = pic.createActor({ idlFactory, canisterId });
       again.setIdentity(owner);

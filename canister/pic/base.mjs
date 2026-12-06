@@ -1,4 +1,4 @@
-// The released versions of the analytics canister that HEAD must upgrade from.
+// The versions of the analytics canister that HEAD must upgrade from.
 import { execFile } from "node:child_process";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -10,9 +10,7 @@ const run = promisify(execFile);
 const here = dirname(fileURLToPath(import.meta.url));
 const baseDir = join(here, "dist", "base");
 const REPO = "https://github.com/yhabib/cloud-engine-analytics";
-// PR #108, the first commit that stores `days` and `months` with `bounces` (no release tag).
-const BOUNCES = "3bc7d65b6f5ca2cfb48e41bd436bb1ed1b826399";
-const PRE_BOUNCES = "0cf43684f1bc6b80c1b12322d008da3e2f1c7abf";
+export const preCleanup = { name: "pre-cleanup", ref: "758025bd18a5ea21e7fff503808e770b7ab9c6d2" };
 
 const semver = (tag) =>
   tag
@@ -41,12 +39,12 @@ const safeName = (s) => s.replace(/[^A-Za-z0-9._-]/g, "_");
 /** The versions to upgrade from: [{ name, ref }]. */
 export async function baseVersions() {
   const only = process.env.CEA_UPGRADE_FROM;
+  if (only === preCleanup.name) return [preCleanup];
   if (only) return [{ name: safeName(only), ref: only }];
   const versions = [{ name: "main", ref: "main" }];
   const tag = await lastTag();
   if (tag) versions.push({ name: "last-tag", ref: tag });
-  versions.push({ name: "bounces", ref: BOUNCES });
-  versions.push({ name: "pre-bounces", ref: PRE_BOUNCES });
+  versions.push(preCleanup);
   return versions;
 }
 
