@@ -1,0 +1,144 @@
+import { expect, test } from "./helpers.ts";
+
+const SITE = "/site/?id=landing";
+const NOW = new Date("2026-12-06T15:00:40Z");
+
+test("the metric row selects all five chart metrics", async ({ page }) => {
+  await page.goto(SITE);
+  const row = page.getByRole("group", { name: "Metrics" });
+  await expect(row.locator(".sparkline")).toHaveCount(5);
+
+  for (const [id, label] of [
+    ["visitors", "Visitors"],
+    ["views", "Page views"],
+    ["sessions", "Sessions"],
+    ["views-per-session", "Views per session"],
+    ["bounce-rate", "Bounce rate"],
+  ]) {
+    const button = row.getByRole("button", { name: new RegExp(`^${label} `) });
+    await button.click();
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+    await expect(button).toBeFocused();
+    await expect(row.locator('[aria-pressed="true"]')).toHaveCount(1);
+    await expect(page.getByRole("img", { name: new RegExp(`^${label} for each day`) })).toBeVisible();
+    if (id !== "visitors") await expect(page).toHaveURL(new RegExp(`metric=${id}`));
+  }
+});
+
+test("pointer and keyboard scrubbing show a day's metrics", async ({ page }) => {
+  await page.clock.setFixedTime(NOW);
+  await page.goto(`${SITE}&range=7d`);
+  const row = page.getByRole("group", { name: "Metrics" });
+  const visitors = row.getByRole("button", { name: /^Visitors / });
+  const total = await visitors.locator(".metric-num").textContent();
+  const plot = page.locator("#plot");
+  const series = plot.getByRole("img");
+  const box = await series.boundingBox();
+  if (!box) throw new Error("Chart has no bounds");
+  await page.mouse.move(box.x + box.width / 14, box.y + box.height / 2);
+  await expect(page.locator("#say .say-day")).toHaveText("Monday, Nov 30");
+  await expect(visitors.locator(".metric-num")).toHaveText("67");
+  await expect(page.locator("#spike")).toContainText("Top source: news.example · Top page: /");
+
+  await plot.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator("#say .say-day")).toHaveText("Tuesday, Dec 1");
+  await expect(page.locator("#plot + [aria-live]")).toContainText("Tuesday, Dec 1:");
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.locator("#say .say-day")).toHaveText("Monday, Nov 30");
+  await page.keyboard.press("Escape");
+  await expect(visitors.locator(".metric-num")).toHaveText(total ?? "");
+  await expect(page.locator("#spike")).toBeEmpty();
+  await expect(page.locator("#say")).toContainText("last 7 days");
+});
+
+test.describe("hourly chart", () => {
+  test.use({ timezoneId: "America/New_York" });
+
+  test("the hourly range can switch from local time to UTC", async ({ page }) => {
+    await page.clock.setFixedTime(NOW);
+    await page.goto(SITE);
+    await page.getByRole("button", { name: "last 30 days" }).click();
+    await page.getByRole("menuitemradio", { name: /^Today/ }).click();
+    const toggle = page.getByRole("checkbox", { name: "Hours in UTC" });
+    await expect(toggle).not.toBeChecked();
+    await expect(page.locator("#zone-note")).toContainText("America/New_York");
+    await expect(page.locator("#axis")).toContainText("19:00");
+
+    await toggle.check();
+    await expect(page).toHaveURL(/range=today&.*tz=utc/);
+    await expect(page.locator("#zone-note")).toContainText("Hours are in UTC.");
+    await expect(page.locator("#axis")).toContainText("00:00");
+    await expect(page.getByRole("img", { name: /^Visitors for each hour \(UTC\)/ })).toBeVisible();
+
+    await toggle.uncheck();
+    await expect(page).not.toHaveURL(/tz=utc/);
+    await expect(page.locator("#axis")).toContainText("19:00");
+  });
+});
+
+test("Realtime refresh keeps the selected minute", async ({ page }) => {
+  await page.clock.install({ time: NOW });
+  await page.goto(`${SITE}&range=realtime`);
+  await expect(page.getByText("Page views per minute in the last 30 minutes", { exact: false })).toBeVisible();
+  const plot = page.locator("#plot");
+  await expect(plot.getByRole("img", { name: /^Page views for each minute/ })).toBeVisible();
+  await plot.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.locator("#say")).toContainText("at 15:00 UTC");
+  const marker = plot.locator("circle.plot-bar--on");
+  const initialX = await marker.getAttribute("cx");
+  await page.clock.fastForward(30_000);
+  // The new minute shifts the selected one left within the moving window.
+  await expect(marker).not.toHaveAttribute("cx", initialX ?? "");
+  await expect(page.locator("#say")).toContainText("at 15:00 UTC");
+});
+
+test("notes add a marker, can be edited, and link to the note's days", async ({ page }) => {
+  await page.clock.setFixedTime(NOW);
+  await page.goto(`${SITE}&canister=rrkah-fqaaa-aaaaa-aaaaq-cai`);
+  const notes = page.locator("#notes");
+  await notes.getByLabel("Date", { exact: true }).fill("2026-12-03");
+  await notes.getByRole("textbox", { name: "Note", exact: true }).fill("Version 2 launch");
+  await notes.getByRole("button", { name: "Save note" }).click();
+  const marker = page.getByRole("button", { name: "Note on Dec 3: Version 2 launch" });
+  await expect(marker).toBeVisible();
+
+  await notes.getByRole("button", { name: "Edit note of Dec 3, 2026" }).click();
+  const text = notes.getByRole("textbox", { name: "Note", exact: true });
+  await expect(text).toBeFocused();
+  await expect(text).toHaveValue("Version 2 launch");
+  await text.fill("Version 2 shipped");
+  await notes.getByRole("button", { name: "Save note" }).click();
+
+  const updated = page.getByRole("button", { name: "Note on Dec 3: Version 2 shipped" });
+  await updated.hover();
+  const pop = page.getByRole("group", { name: "Note", exact: true });
+  await expect(pop).toContainText("Version 2 shipped");
+  await page.keyboard.press("Escape");
+  await expect(pop).toBeHidden();
+
+  await updated.focus();
+  const link = pop.getByRole("link", { name: "Show 7 days before and after" });
+  await expect(link).toHaveAttribute("href", /canister=rrkah-fqaaa-aaaaa-aaaaq-cai&range=note&day=\d+/);
+  await page.keyboard.press("Tab");
+  await expect(link).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/range=note&day=\d+/);
+  await expect(updated).toBeVisible();
+});
+
+test("the chart, axis, and metrics fit a 360 px viewport", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto(SITE);
+  const row = page.getByRole("group", { name: "Metrics" });
+  const plot = page.getByRole("img", { name: /^Visitors for each day/ });
+  for (const el of [row, plot, page.locator("#axis")]) {
+    await expect(el).toBeVisible();
+    const box = await el.boundingBox();
+    expect(box?.x).toBeGreaterThanOrEqual(0);
+    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(360);
+    expect(await el.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+});
