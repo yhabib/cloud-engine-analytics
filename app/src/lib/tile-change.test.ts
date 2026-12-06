@@ -1,0 +1,73 @@
+import { describe, expect, it } from "vitest";
+import { tileChange } from "./tile-change.ts";
+
+describe("tileChange", () => {
+  it("has no percentage when the previous value is zero", () => {
+    expect(tileChange({ views: 10 }, { views: 0 }, "views")).toBeNull();
+    expect(tileChange({ views: 0 }, { views: 0 }, "views")).toBeNull();
+    expect(tileChange({ sessions: 10, bounces: 3 }, { sessions: 10, bounces: 0 }, "bounce-rate")).toBeNull();
+  });
+
+  it("has no percentage when the previous period is missing", () => {
+    expect(tileChange({ views: 10 }, null, "views")).toBeNull();
+    expect(tileChange({ views: 10 }, undefined, "views")).toBeNull();
+  });
+
+  it("needs previous sessions for bounce rate and views per session, and current sessions for bounce rate", () => {
+    const current = { views: 30, sessions: 10, bounces: 3 };
+    expect(tileChange(current, { views: 20 }, "bounce-rate")).toBeNull();
+    expect(tileChange(current, { views: 20 }, "views-per-session")).toBeNull();
+    expect(tileChange({ views: 20 }, current, "bounce-rate")).toBeNull();
+  });
+
+  it("labels equal values as the same", () => {
+    expect(tileChange({ visitors: 100 }, { visitors: 100 }, "visitors")).toEqual({
+      pct: 0,
+      direction: "same",
+      good: null,
+      text: "→ 0%",
+      label: "Same as the previous period",
+    });
+  });
+
+  it("labels an increase as good and a decrease as bad for counts", () => {
+    expect(tileChange({ views: 112 }, { views: 100 }, "views")).toEqual({
+      pct: 12,
+      direction: "up",
+      good: true,
+      text: "↑ 12%",
+      label: "Up 12% from the previous period",
+    });
+    expect(tileChange({ sessions: 95 }, { sessions: 100 }, "sessions")).toEqual({
+      pct: -5,
+      direction: "down",
+      good: false,
+      text: "↓ 5%",
+      label: "Down 5% from the previous period",
+    });
+  });
+
+  it("uses relative change and favors a lower bounce rate", () => {
+    const lower = { sessions: 10, bounces: 3 };
+    const higher = { sessions: 10, bounces: 4 };
+    expect(tileChange(lower, higher, "bounce-rate")).toMatchObject({ pct: -25, direction: "down", good: true });
+    expect(tileChange(higher, lower, "bounce-rate")).toMatchObject({ pct: 33, direction: "up", good: false });
+  });
+
+  it("rounds to whole percents", () => {
+    expect(tileChange({ views: 507, sessions: 5 }, { views: 100, sessions: 1 }, "views-per-session")).toMatchObject({
+      pct: 1,
+      direction: "up",
+    });
+    for (const views of [99.6, 100.4]) {
+      expect(tileChange({ views }, { views: 100 }, "views")).toMatchObject({ pct: 0, direction: "same", good: null });
+    }
+  });
+
+  it("formats large percentages with en-US grouping", () => {
+    expect(tileChange({ views: 13 }, { views: 1 }, "views")).toMatchObject({
+      text: "↑ 1,200%",
+      label: "Up 1,200% from the previous period",
+    });
+  });
+});

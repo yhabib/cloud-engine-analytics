@@ -30,3 +30,16 @@ export function seriesOf(state: Shown, kind: string | null, today: number, nowMs
   if (state.range === NOTE_RANGE) return noteBuckets(stats.days, state.day as number, today);
   return buckets(stats.days, state.range, stats.from, stats.to);
 }
+
+export function previousSeriesOf(
+  { range, previousRows }: Pick<SiteState, "range" | "previousRows">,
+  kind: string | null,
+): Bucket[] {
+  if ((kind === "day" || kind === "month") && previousRows?.kind === "days") {
+    return buckets(previousRows.days, range, previousRows.from, previousRows.to);
+  }
+  if (kind === "hour" && previousRows?.kind === "hours") {
+    return hourBuckets(previousRows.hours, previousRows.fromHour / 24, Infinity);
+  }
+  return [];
+}

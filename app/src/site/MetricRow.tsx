@@ -1,10 +1,13 @@
 import { Sparkline } from "../components/Sparkline.tsx";
 import { type Bucket, type Count, formatMetric, METRICS, metricValue } from "../lib/shared.ts";
+import { tileChange } from "../lib/tile-change.ts";
 
 const VISITORS_NOTE = "Visitors are the sum of each day's unique visitors: someone who came on two days counts twice.";
 
 export function MetricRow({
   count,
+  current,
+  previous,
   series,
   metric,
   stale,
@@ -13,6 +16,8 @@ export function MetricRow({
   onPick,
 }: {
   count: Count;
+  current: Partial<Count> | null;
+  previous: Partial<Count> | null;
   series: readonly (Bucket | Count)[];
   metric: string;
   stale: boolean;
@@ -24,10 +29,20 @@ export function MetricRow({
   const note = multiDay;
   const tiles = METRICS.map(({ id, unit }) => {
     const visitorsNote = note && id === "visitors" ? { title: VISITORS_NOTE, "aria-describedby": "visitors-note" } : {};
+    const change = tileChange(current, previous, id);
     const inner = (
       <>
         <span class="metric-label">{unit.charAt(0).toUpperCase() + unit.slice(1)}</span>
         <b class="metric-num">{formatMetric(metricValue(count, id), id)}</b>
+        {change && (
+          <span
+            class={`metric-change metric-change--${change.good === null ? "same" : change.good ? "good" : "bad"}`}
+            role="img"
+            aria-label={change.label}
+          >
+            {change.text}
+          </span>
+        )}
         <Sparkline values={elapsed.map((value) => metricValue(value, id) ?? 0)} label="" />
       </>
     );

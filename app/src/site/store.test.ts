@@ -147,6 +147,12 @@ describe("createSiteStore", () => {
     expect(s.stats?.total.views).toBe(10);
     expect(client.stats).toHaveBeenCalledWith("landing", TODAY - 13, TODAY - 7);
     expect(s.previous?.total?.views).toBe(10);
+    expect(s.previousRows).toEqual({
+      kind: "days",
+      from: TODAY - 13,
+      to: TODAY - 7,
+      days: [{ day: TODAY - 7, views: 10, sessions: 10, visitors: 10, bounces: 0 }],
+    });
     expect(s.current).toBeNull();
     expect(s.baseline).toEqual([{ day: TODAY, views: 10, sessions: 10, visitors: 10, bounces: 0 }]);
     expect(s.notes).toEqual([{ day: 20495, text: "launch" }]);
@@ -196,6 +202,7 @@ describe("createSiteStore", () => {
     expect(store.getState().loading).toBe(true);
     expect(store.getState().stats).toBe(oldStats);
     expect(store.getState().previous).toBeNull();
+    expect(store.getState().previousRows).toBeNull();
 
     resolveNext(makeStats("landing", TODAY, TODAY, 12));
     await flush();
@@ -211,6 +218,7 @@ describe("createSiteStore", () => {
     expect(store.getState().realtime).toEqual({ live: 3, minutes: [{ minute: 100, views: 2, visitors: 1 }] });
     expect(store.getState().hours).toBeNull();
     expect(store.getState().previous).toBeNull();
+    expect(store.getState().previousRows).toBeNull();
 
     // Realtime refreshes on 30s timer when visible
     const updatedRealtime: Realtime = { live: 5, minutes: [{ minute: 101, views: 4, visitors: 2 }] };
@@ -538,17 +546,20 @@ describe("change sentence periods", () => {
     (c.stats as ReturnType<typeof vi.fn>).mock.calls.filter(([, f, t]) => t - f < 300);
 
   it("today compares the complete hours with the same hours of yesterday", async () => {
+    const fromHour = (TODAY - 1) * 24;
     const hourly = vi.fn(async (_s: string, from: number): Promise<HourRow[]> => hourRows(from, 24));
     const { client, state } = await load("?id=landing&range=today", NOW_MS, makeClient({ hourly }));
-    expect(hourly).toHaveBeenCalledWith("landing", (TODAY - 1) * 24, (TODAY - 1) * 24 + 23);
+    expect(hourly).toHaveBeenCalledWith("landing", fromHour, fromHour + 23);
     expect(statsCalls(client).some(([, f]) => f === TODAY - 1)).toBe(false);
     expect(state.previous?.total?.visitors).toBe(12);
+    expect(state.previousRows).toEqual({ kind: "hours", fromHour, hours: hourRows(fromHour, 24) });
     expect(state.current?.total?.visitors).toBe(12);
   });
 
   it("today has no previous before 01:00 UTC", async () => {
     const { client, state } = await load("?id=landing&range=today", TODAY * DAY_MS + 30 * 60000);
     expect(state.previous).toBeNull();
+    expect(state.previousRows).toBeNull();
     expect(state.current).toBeNull();
     expect(client.hourly).toHaveBeenCalledTimes(1);
   });
@@ -565,9 +576,11 @@ describe("change sentence periods", () => {
   it("12m and a long custom range load no previous period", async () => {
     const a = await load("?id=landing&range=12m", NOW_MS);
     expect(a.state.previous).toBeNull();
+    expect(a.state.previousRows).toBeNull();
     expect(a.client.stats).not.toHaveBeenCalledWith("landing", TODAY - 729, TODAY - 365);
     const b = await load(`?id=landing&range=custom&from=${isoOfDay(TODAY - 299)}&to=${isoOfDay(TODAY)}`, NOW_MS);
     expect(b.state.previous).toBeNull();
+    expect(b.state.previousRows).toBeNull();
     expect(b.client.stats).not.toHaveBeenCalledWith("landing", TODAY - 598, TODAY - 300);
   });
 });

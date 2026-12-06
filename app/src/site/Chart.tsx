@@ -19,6 +19,7 @@ import type { SiteState } from "./types.ts";
 export function Chart({
   state,
   series,
+  previous,
   kind,
   metric,
   spikes,
@@ -27,6 +28,7 @@ export function Chart({
 }: {
   state: SiteState;
   series: readonly Bucket[];
+  previous: readonly Bucket[];
   kind: string;
   metric: string;
   spikes: ReadonlyMap<number, Spike>;
@@ -53,12 +55,24 @@ export function Chart({
   }, []);
 
   const values = useMemo(() => seriesValues(series, metric), [series, metric]);
-  const top = scaleTop(values, metric);
+  const previousValues = useMemo(
+    () => seriesValues(previous.slice(0, series.length), metric),
+    [previous, series.length, metric],
+  );
+  const top = scaleTop([...values, ...previousValues], metric);
   const { points, line } = useMemo(() => plotCoordinates(values, top, size), [values, top, size]);
+  const previousLine = useMemo(() => {
+    if (previousValues.length === 0) return "";
+    // Pad a shorter comparison with gaps so each point lines up with its current bar.
+    const aligned = values.map((_, i) => previousValues[i] ?? null);
+    return plotCoordinates(aligned, top, size).line;
+  }, [previousValues, values, top, size]);
   const active = index === null ? null : points[index];
   const bucket = index === null ? null : series[index];
   const unit = METRICS.find(({ id }) => id === metric)?.unit ?? METRICS[0].unit;
   const label = chartLabel(unit.charAt(0).toUpperCase() + unit.slice(1), range, kind, zone);
+  const spikeLabel = spikes.size ? " Marked bars are well above the usual for their weekday." : "";
+  const previousLabel = previousLine ? " A faint line shows the previous period." : "";
   const byMinute = kind === "minute";
 
   function scrub(next: number | null, speak = false) {
@@ -128,9 +142,10 @@ export function Chart({
           class="plot-bars"
           viewBox={`0 0 ${size.width} ${size.height}`}
           role="img"
-          aria-label={spikes.size ? `${label} Marked bars are well above the usual for their weekday.` : label}
+          aria-label={`${label}${spikeLabel}${previousLabel}`}
         >
           <title>{label}</title>
+          {previousLine && <path class="plot-line plot-line--previous" d={previousLine} />}
           {byMinute ? (
             <>
               <path class="plot-line" d={line} />
