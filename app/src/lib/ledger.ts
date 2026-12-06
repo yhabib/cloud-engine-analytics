@@ -1,12 +1,19 @@
 // Pure logic of the report lists: shares, bar widths, rates, sorts and labels.
 
-export type LedgerItem = {
-  key: string;
-  value: number;
-  text?: string;
-  rate?: string;
-  unit?: string;
-};
+export function nextTabIndex(current: number, key: string, count: number): number | null {
+  switch (key) {
+    case "ArrowRight":
+      return (current + 1) % count;
+    case "ArrowLeft":
+      return (current - 1 + count) % count;
+    case "Home":
+      return 0;
+    case "End":
+      return count - 1;
+    default:
+      return null;
+  }
+}
 
 const num = (v: unknown): number => Number(v) || 0;
 

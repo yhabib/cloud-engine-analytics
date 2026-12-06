@@ -3,6 +3,7 @@ import {
   barWidth,
   bounceRows,
   deviceName,
+  nextTabIndex,
   eventUnit,
   exitRows,
   grouped,
@@ -94,5 +95,15 @@ describe("ledger", () => {
     expect(rejectedText(0)).toBe("");
     expect(rejectedText(1)).toBe("1 beacon was turned away by the rate limit on these days.");
     expect(rejectedText(1200)).toBe("1,200 beacons were turned away by the rate limit on these days.");
+  });
+});
+
+describe("nextTabIndex", () => {
+  it("wraps arrows and jumps with Home and End", () => {
+    expect(nextTabIndex(2, "ArrowRight", 3)).toBe(0);
+    expect(nextTabIndex(0, "ArrowLeft", 3)).toBe(2);
+    expect(nextTabIndex(1, "Home", 3)).toBe(0);
+    expect(nextTabIndex(1, "End", 3)).toBe(2);
+    expect(nextTabIndex(1, "a", 3)).toBeNull();
   });
 });

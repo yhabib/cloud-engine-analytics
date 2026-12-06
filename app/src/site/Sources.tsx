@@ -1,3 +1,4 @@
+import type { ComponentChildren } from "preact";
 import { Tabs } from "../components/Tabs.tsx";
 import { type BarItem, BarList, FIRST_ROWS } from "./BarList.tsx";
 import { SourceIcon } from "./icons.tsx";
@@ -6,7 +7,7 @@ import type { SiteStats } from "./types.ts";
 
 type Row = { key: string; visitors?: unknown };
 
-function items(rows: unknown, label: (r: Row) => preact.ComponentChildren): BarItem[] {
+function items(rows: unknown, label: (r: Row) => ComponentChildren): BarItem[] {
   return sortBy<Row>(rows, visitorsOf).map((r) => ({ id: r.key, label: label(r), value: visitorsOf(r) }));
 }
 
@@ -14,7 +15,7 @@ const plain = (fallback: string) => (r: Row) => <span>{noneLabel(r.key, fallback
 
 export function Sources(props: { stats: SiteStats }) {
   const s = props.stats;
-  const tab = (id: string, title: string, rows: unknown, label: (r: Row) => preact.ComponentChildren) => ({
+  const tab = (id: string, title: string, rows: unknown, label: (r: Row) => ComponentChildren) => ({
     id,
     title,
     body: <BarList items={items(rows, label)} limit={FIRST_ROWS} />,

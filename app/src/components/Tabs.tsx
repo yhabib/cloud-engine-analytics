@@ -1,6 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { useRef, useState } from "preact/hooks";
-import { nextTabIndex } from "@cloud-engine-analytics/shared/ui/tabs.ts";
+import { nextTabIndex } from "../lib/ledger.ts";
 
 export type TabSpec = { id: string; title: string; body: ComponentChildren; class?: string };
 

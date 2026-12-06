@@ -14,7 +14,7 @@ export function Events(props: { stats: SiteStats; note: string | null }) {
     unit: eventUnit,
     rate: rateOf(e.visitors, total),
   }));
-  const rejected = rejectedText((stats as { rejected?: unknown }).rejected);
+  const rejected = rejectedText(stats.rejected);
   return (
     <>
       {note ? <p class="ledger-note ledger-range-note">{note}</p> : null}
