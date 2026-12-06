@@ -11,7 +11,6 @@ import { Notes } from "./Notes.tsx";
 import { ChartContext } from "./scrub.ts";
 import type { SiteActions, SiteState, SiteStats } from "./types.ts";
 
-const CAPTION = "Page views per minute in the last 30 minutes, whatever metric is chosen above.";
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 export function ChartPanel({ state, actions }: { state: SiteState; actions: SiteActions }) {
@@ -43,11 +42,7 @@ export function ChartPanel({ state, actions }: { state: SiteState; actions: Site
             {stats && kind && (
               <div class="dash-wrap">
                 <ChartAxis series={series} range={range} kind={kind} zone={zone} stale={stale} />
-                {kind === "minute" ? (
-                  <p id="chart-caption" class="dash-caption">
-                    {CAPTION}
-                  </p>
-                ) : (
+                {kind !== "minute" && (
                   <div id="zone" class="dash-zone">
                     {kind === "hour" && (
                       <label class="dash-zone-switch" id="zone-switch-label">
@@ -122,6 +117,7 @@ function ReportChart({
         series={kind === "minute" ? stats.days : series}
         metric={state.metric}
         stale={stale}
+        selectable={kind !== "minute"}
         onPick={actions.selectMetric}
       />
       <p id="spike" class="dash-spike" aria-live="polite">
@@ -135,6 +131,11 @@ function ReportChart({
           />
         )}
       </p>
+      {kind === "minute" && (
+        <h2 id="chart-title" class="dash-chart-title">
+          Page views per minute, last 30 minutes
+        </h2>
+      )}
       <Chart
         state={state}
         series={series}

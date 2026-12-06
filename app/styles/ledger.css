@@ -196,9 +196,13 @@
   font-size: 12.5px;
 }
 
-/* The Realtime range note sits above the lists, so it needs space below. */
-.dash .ledger-range-note {
-  margin: 0 0 24px;
+/* The Realtime time window of the lists, above the first row of panels. */
+.dash .ledger-window {
+  margin: 0 0 16px;
+  font-family: var(--font-dash);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--dash-ink-3);
 }
 
 .dash .ledger-empty {

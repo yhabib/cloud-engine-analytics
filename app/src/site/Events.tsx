@@ -2,9 +2,9 @@ import { type BarItem, BarList } from "./BarList.tsx";
 import { eventUnit, rateOf, rejectedText, sortBy } from "../lib/ledger.ts";
 import type { SiteEventRow, SiteStats } from "./types.ts";
 
-// The events, with the range note above them and the rejected note below.
-export function Events(props: { stats: SiteStats; note: string | null }) {
-  const { stats, note } = props;
+// The events, with the rejected note below.
+export function Events(props: { stats: SiteStats }) {
+  const { stats } = props;
   const rows = sortBy<SiteEventRow>(stats.events, (e) => Number(e.count) || 0);
   const total = stats.total?.visitors;
   const items: BarItem[] = rows.map((e) => ({
@@ -17,7 +17,6 @@ export function Events(props: { stats: SiteStats; note: string | null }) {
   const rejected = rejectedText(stats.rejected);
   return (
     <>
-      {note ? <p class="ledger-note ledger-range-note">{note}</p> : null}
       {items.length ? (
         <section class="ledger-events">
           <div class="ledger-head">
