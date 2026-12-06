@@ -2,6 +2,7 @@ import type { ComponentChildren, Ref } from "preact";
 import { useContext, useEffect } from "preact/hooks";
 import { type MenuHandle, type MenuItem, Menu } from "../components/Menu.tsx";
 import { describeChange } from "../lib/changes.ts";
+import { articleFor, headline } from "../lib/headline.ts";
 import { chartMetric, daysOf, kindOf } from "../lib/series.ts";
 import {
   type Bucket,
@@ -46,12 +47,6 @@ function rangeOf(rangeId: string | undefined) {
 export function pageTitle({ site, rangeId }: { site?: string | null; rangeId?: string } = {}): string {
   if (!site) return "Dashboard";
   return `${site} · ${rangeOf(rangeId).label}`;
-}
-
-// "a 42%", "an 8%": the article follows the spoken number.
-function articleFor(value: number | null | undefined, metric: string): string {
-  if (metric !== "bounce-rate" || value === null || value === undefined) return "";
-  return /^(8\d?|11|18)%$/.test(formatMetric(value, metric)) ? "an " : "a ";
 }
 
 const hh = (h: number) => String(h % 24).padStart(2, "0");
@@ -102,6 +97,8 @@ export function Header(props: {
   );
 
   let sentence: ComponentChildren;
+  let showDot = false;
+  const live = state.live ?? state.realtime?.live ?? 0;
   if (!stats) {
     sentence = site ? siteChip : "Dashboard";
   } else {
@@ -141,7 +138,15 @@ export function Header(props: {
       </>
     );
     const days = daysOf(state);
-    if (bucket) {
+    if (!bucket && state.range === "realtime") {
+      const h = headline({ rangeId: "realtime", metric: state.metric, total: stats.total, live });
+      showDot = true;
+      sentence = (
+        <>
+          {siteChip} {h.verb} <span class="say-num">{h.num}</span> {h.unit} {rangeChip(h.phrase)}.
+        </>
+      );
+    } else if (bucket) {
       sentence = (
         <>
           {had}
@@ -186,9 +191,10 @@ export function Header(props: {
   return (
     <>
       <h1 class="say-h1" id="say">
+        {showDot && <span class="dash-live-dot say-live-dot" aria-hidden="true" />}
         {sentence}
       </h1>
-      {children}
+      {!showDot && children}
       <p class={stale ? "say-change is-stale" : "say-change"} id="change" hidden={!change}>
         {change && (
           <>

@@ -155,8 +155,25 @@ test("site header: a range shortcut changes the range, the live count opens Real
     await expect(live).toBeVisible();
     await live.click();
     await expect(page).toHaveURL(/range=realtime/);
-    await expect(sentence(page).getByRole("button", { name: /so far today/ })).toBeVisible();
+    await expect(sentence(page).getByRole("button", { name: /right now/ })).toBeVisible();
   });
+});
+
+test("site header: the Realtime headline gives the live count", async ({ page }) => {
+  await page.goto(`${SITE}&range=realtime&metric=visitors`);
+  expect((await sentence(page).innerText()).replace(/\s+/g, " ").replace(" .", ".").trim()).toBe(
+    "landing has 3 visitors right now.",
+  );
+  await expect(sentence(page).getByRole("button", { name: /visitors|views|sessions|bounce/i })).toHaveCount(0);
+  await expect(page.locator("#live")).toBeHidden();
+  await expect(page.locator("body")).not.toContainText("so far today");
+
+  await page.keyboard.press("d");
+  await expect(sentence(page)).toContainText(" had ");
+  await expect(page.locator("#live")).toBeVisible();
+
+  await page.keyboard.press("r");
+  await expect(page).toHaveURL(/range=realtime/);
 });
 
 test("site header: the shortcuts dialog opens and closes", async ({ page }) => {
