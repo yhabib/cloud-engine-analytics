@@ -115,8 +115,8 @@ test("the recipes section has both calls and the privacy rule", () => {
   const section = visibleText(sectionOf("recipes-title"));
   assert.ok(section);
   for (const t of [
-    'cea.track("wallet_connect", "plug")',
-    'cea.track("canister_call_ok", "transfer")',
+    'window.cea?.track("wallet_connect", "plug")',
+    'window.cea?.track("canister_call_ok", "transfer")',
     "Never send a principal",
     "name:value",
     "1000",
@@ -165,11 +165,24 @@ test("the package section explains installation and tracking", () => {
     "canisterUrl",
     "pathPatterns",
     "hashRoutes",
-    ".track(",
+    "tracker.track(",
   ]) {
     assert.ok(section.includes(term), term);
   }
   assert.doesNotMatch(visibleText(sectionOf("recipes-title")), /package|cloud-engine-analytics/i);
+});
+
+test("no bare cea.track calls and script section documents stub, classic script and replaceState", () => {
+  assert.doesNotMatch(text, /cea\.track\(/);
+  const scriptSection = visibleText(sectionOf("script-title"));
+  for (const term of [
+    "<script>window.cea=window.cea||{q:[],track:function(n,v){cea.q.push([n,v])}}</script>",
+    "classic",
+    'type="module"',
+    "replaceState",
+  ]) {
+    assert.ok(scriptSection.includes(term), term);
+  }
 });
 
 test("documents site settings and the dashboard route", () => {
