@@ -1,0 +1,140 @@
+[
+  {
+    "notes": [],
+    "stored": "[]"
+  },
+  {
+    "notes": [
+      {
+        "day": 20500,
+        "text": "v2 launch"
+      }
+    ],
+    "stored": "[{\"day\":20500,\"text\":\"v2 launch\"}]"
+  },
+  {
+    "notes": [
+      {
+        "day": 1,
+        "text": "a"
+      },
+      {
+        "day": 2,
+        "text": "b"
+      }
+    ],
+    "stored": "[{\"day\":1,\"text\":\"a\"},{\"day\":2,\"text\":\"b\"}]"
+  },
+  {
+    "notes": [
+      {
+        "day": 0,
+        "text": "épocă 🚀"
+      }
+    ],
+    "stored": "[{\"day\":0,\"text\":\"épocă 🚀\"}]"
+  },
+  {
+    "parseOnly": true,
+    "stored": null,
+    "notes": []
+  },
+  {
+    "parseOnly": true,
+    "stored": "not json",
+    "notes": []
+  },
+  {
+    "parseOnly": true,
+    "stored": "{}",
+    "notes": []
+  },
+  {
+    "parseOnly": true,
+    "stored": "[{\"day\":-1,\"text\":\"a\"},{\"day\":1.5,\"text\":\"b\"},{\"day\":\"3\",\"text\":\"c\"},{\"day\":4,\"text\":\"ok\"}]",
+    "notes": [
+      {
+        "day": 4,
+        "text": "ok"
+      }
+    ]
+  },
+  {
+    "parseOnly": true,
+    "stored": "[{\"day\":1,\"text\":5},{\"day\":2,\"text\":null},{\"day\":3,\"text\":\"ok\"}]",
+    "notes": [
+      {
+        "day": 3,
+        "text": "ok"
+      }
+    ]
+  },
+  {
+    "parseOnly": true,
+    "stored": "[{\"day\":1,\"text\":\"\"},{\"day\":2,\"text\":\"   \"},{\"day\":3,\"text\":\"ok\"}]",
+    "notes": [
+      {
+        "day": 3,
+        "text": "ok"
+      }
+    ]
+  },
+  {
+    "parseOnly": true,
+    "stored": "[{\"day\":1,\"text\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"},{\"day\":2,\"text\":\"ok\"}]",
+    "notes": [
+      {
+        "day": 2,
+        "text": "ok"
+      }
+    ]
+  },
+  {
+    "parseOnly": true,
+    "stored": "[{\"day\":1,\"text\":\"  padded  \"}]",
+    "notes": [
+      {
+        "day": 1,
+        "text": "padded"
+      }
+    ]
+  },
+  {
+    "parseOnly": true,
+    "stored": "[{\"day\":1,\"text\":\"first\"},{\"day\":1,\"text\":\"second\"}]",
+    "notes": [
+      {
+        "day": 1,
+        "text": "second"
+      }
+    ]
+  },
+  {
+    "parseOnly": true,
+    "stored": "[{\"day\":5,\"text\":\"e\"},{\"day\":2,\"text\":\"b\"},{\"day\":9,\"text\":\"i\"}]",
+    "notes": [
+      {
+        "day": 2,
+        "text": "b"
+      },
+      {
+        "day": 5,
+        "text": "e"
+      },
+      {
+        "day": 9,
+        "text": "i"
+      }
+    ]
+  },
+  {
+    "parseOnly": true,
+    "stored": "[{\"day\":7,\"text\":\"<img src=x onerror=alert(1)>\"}]",
+    "notes": [
+      {
+        "day": 7,
+        "text": "<img src=x onerror=alert(1)>"
+      }
+    ]
+  }
+]
