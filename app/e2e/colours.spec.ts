@@ -3,16 +3,6 @@ import { expect, step, test } from "./helpers.ts";
 
 const OLD_BLUE_BACKGROUNDS = ["rgb(43, 87, 201)", "rgb(31, 68, 166)", "rgb(123, 162, 255)", "rgb(155, 185, 255)"];
 
-async function setTheme(page: Page, theme: "light" | "dark") {
-  const button = page.getByRole("button", { name: /^Theme: / });
-  for (let i = 0; i < 3; i++) {
-    const current = await page.locator("html").getAttribute("data-theme");
-    if (current === theme) return;
-    await button.click();
-  }
-  await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-}
-
 async function assertNoBlueBackgrounds(page: Page) {
   const offenders = await page.evaluate((forbidden) => {
     const hits: string[] = [];
@@ -29,10 +19,12 @@ async function assertNoBlueBackgrounds(page: Page) {
 
 for (const theme of ["light", "dark"] as const) {
   test(`colours and primary button styling (${theme} theme)`, async ({ page }) => {
+    await page.addInitScript((theme) => localStorage.setItem("theme", theme), theme);
+
     await step(page, `open / in ${theme} theme and check primary button and spacing`, async () => {
       await page.goto("/");
       await expect(page.locator('[data-site-card="landing"]')).toBeVisible();
-      await setTheme(page, theme);
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
       await assertNoBlueBackgrounds(page);
 
       const addSite = page.getByRole("link", { name: "Add site" });
