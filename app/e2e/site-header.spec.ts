@@ -184,6 +184,8 @@ test("site header: the shortcuts dialog opens and closes", async ({ page }) => {
   await step(page, "open it with the button and close it with Close", async () => {
     await page.getByRole("button", { name: "Keyboard shortcuts" }).click();
     await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText("Show this list");
+    await expect(dialog).not.toContainText("Search sites");
     await dialog.getByRole("button", { name: "Close" }).click();
     await expect(dialog).toBeHidden();
   });
