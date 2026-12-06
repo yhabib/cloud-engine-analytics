@@ -13,11 +13,6 @@ html {
   font-size: 17px;
 }
 
-.land .page {
-  max-width: none;
-  padding-inline: 0;
-}
-
 .land .dash-pill {
   display: inline-flex;
   align-items: center;

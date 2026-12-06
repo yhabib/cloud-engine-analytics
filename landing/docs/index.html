@@ -16,56 +16,80 @@
 <!-- land:header docs -->
 </div></div>
 <div class="dash-wrap">
-<main class="page">
-<h1>Docs</h1>
-
+<main class="docs">
+<h1 class="land-h1">Docs</h1>
+<div class="docs-layout">
+<nav class="docs-toc" aria-label="On this page">
+<ul>
+<li><a href="#install-title">Install the app</a></li>
+<li><a href="#script-title">Install with the script tag</a></li>
+<li><a href="#package-title">Install with the npm package</a></li>
+<li><a href="#recipes-title">Recipes for dapps</a></li>
+<li><a href="#csp-title">Content Security Policy</a></li>
+<li><a href="#origins-title">Allowed origins and custom domains</a></li>
+<li><a href="#stores-title">What the canister stores</a></li>
+<li><a href="#limits-title">Limits and abuse</a></li>
+</ul>
+</nav>
+<div class="docs-body">
 <section aria-labelledby="install-title">
-<h2 class="page__heading" id="install-title">Install the app</h2>
-<div class="card">
-<div class="card__body">
+<h2 class="land-h2" id="install-title">Install the app</h2>
 <p>The app is two canisters: the backend and the dashboard. The engine console shows them as one app, "Analytics". You need git, Node.js (with npm), the icp CLI, mops and ic-wasm. The install script checks that they are installed. This line installs the last three:</p>
-<div class="copy"><pre class="snippet"><code id="docs-tools">npm install --global @icp-sdk/icp-cli @icp-sdk/ic-wasm ic-mops</code></pre><button type="button" class="button copy__button" data-copy="docs-tools" aria-live="polite">Copy</button></div>
+<div class="land-code">
+<pre class="land-pre"><code id="docs-tools">npm install --global @icp-sdk/icp-cli @icp-sdk/ic-wasm ic-mops</code></pre>
+<button type="button" class="land-copy" data-copy="docs-tools" aria-live="polite">Copy</button>
+</div>
 <h3>Install the app on your engine</h3>
 <p>Only an engine admin can create canisters. The subnet ID is on the Settings page of the engine.</p>
-<div class="copy"><pre class="snippet"><code id="docs-install">git clone %GITHUB_URL%
+<div class="land-code">
+<pre class="land-pre"><code id="docs-install">git clone %GITHUB_URL%
 cd cloud-engine-analytics
 git checkout "$(git tag --list 'v*' --sort=-v:refname | head -n 1)"
-icp identity link web &lt;name&gt; --app &lt;engine-console-host&gt;
-icp identity default &lt;name&gt;
-bash scripts/install.sh &lt;subnet-id&gt;</code></pre><button type="button" class="button copy__button" data-copy="docs-install" aria-live="polite">Copy</button></div>
+icp identity link web <em>&lt;name&gt;</em> --app <em>&lt;engine-console-host&gt;</em>
+icp identity default <em>&lt;name&gt;</em>
+bash scripts/install.sh <em>&lt;subnet-id&gt;</em></code></pre>
+<button type="button" class="land-copy" data-copy="docs-install" aria-live="polite">Copy</button>
+</div>
 <p>The checkout line picks the highest version tag. The script deploys both canisters to that subnet. If the project already has both canister IDs, the script points to the upgrade command. The end of its output looks like this:</p>
-<pre class="snippet"><code>Installed Cloud Engine Analytics.
-Dashboard: https://&lt;your-dashboard-id&gt;.icp.net
-Backend: https://&lt;your-backend-id&gt;.icp.net
+<div class="land-code">
+<pre class="land-pre"><code>Installed Cloud Engine Analytics.
+Dashboard: https://<em>&lt;your-dashboard-id&gt;</em>.icp.net
+Backend: https://<em>&lt;your-backend-id&gt;</em>.icp.net
 Next step: open the dashboard, sign in with Internet Identity, and run this once with the principal it shows:
-  icp canister call -e ic analytics add_owner '(principal "&lt;your-principal&gt;")'</code></pre>
+  icp canister call -e ic analytics add_owner '(principal "<em>&lt;your-principal&gt;</em>")'</code></pre>
+</div>
 <h3>Add your site</h3>
 <p>Open the dashboard at the URL the script printed and sign in with Internet Identity.</p>
 <p>A new install has no owners. If the dashboard says "not an owner", it shows your principal. Run this command once from the repo folder, with the identity that deployed. It works because that identity is a controller.</p>
-<div class="copy"><pre class="snippet"><code id="docs-owner">icp canister call -e ic analytics add_owner '(principal "&lt;your-principal&gt;")'</code></pre><button type="button" class="button copy__button" data-copy="docs-owner" aria-live="polite">Copy</button></div>
+<div class="land-code">
+<pre class="land-pre"><code id="docs-owner">icp canister call -e ic analytics add_owner '(principal "<em>&lt;your-principal&gt;</em>")'</code></pre>
+<button type="button" class="land-copy" data-copy="docs-owner" aria-live="polite">Copy</button>
+</div>
 <p>Click "Check again", then add a site with its allowed origins.</p>
 <p>The dashboard has <code>/</code> for all sites you can see, <code>/site/?id=&lt;site-id&gt;</code> for one site, and <code>/settings/</code> for settings. Owners can add dated notes to a site's chart. Notes stay in that browser.</p>
 <h3>Add the script tag</h3>
 <p>Add this tag to every page:</p>
-<div class="copy"><pre class="snippet"><code id="docs-snippet">&lt;script defer
-  src="https://&lt;your-dashboard-id&gt;.icp.net/tracker.js"
-  data-site-id="&lt;your-site-id&gt;"
-  data-canister-url="https://&lt;your-backend-id&gt;.icp.net"&gt;
-&lt;/script&gt;</code></pre><button type="button" class="button copy__button" data-copy="docs-snippet" aria-live="polite">Copy</button></div>
+<div class="land-code">
+<pre class="land-pre"><code id="docs-snippet">&lt;script defer
+  src="https://<em>&lt;your-dashboard-id&gt;</em>.icp.net/tracker.js"
+  data-site-id="<em>&lt;your-site-id&gt;</em>"
+  data-canister-url="https://<em>&lt;your-backend-id&gt;</em>.icp.net"&gt;
+&lt;/script&gt;</code></pre>
+<button type="button" class="land-copy" data-copy="docs-snippet" aria-live="polite">Copy</button>
+</div>
 <h3>Upgrade</h3>
 <p>Run these commands from the repo folder: fetch the tags, check out the newest release and deploy. It keeps the data. See the <a href="%GITHUB_URL%/releases">releases page</a> for what changed.</p>
-<div class="copy"><pre class="snippet"><code id="docs-upgrade">git fetch --tags
+<div class="land-code">
+<pre class="land-pre"><code id="docs-upgrade">git fetch --tags
 git checkout "$(git tag --list 'v*' --sort=-v:refname | head -n 1)"
-icp deploy -e ic</code></pre><button type="button" class="button copy__button" data-copy="docs-upgrade" aria-live="polite">Copy</button></div>
+icp deploy -e ic</code></pre>
+<button type="button" class="land-copy" data-copy="docs-upgrade" aria-live="polite">Copy</button>
+</div>
 <p>Never use reinstall. It deletes all data.</p>
-</div>
-</div>
 </section>
 
 <section aria-labelledby="script-title">
-<h2 class="page__heading" id="script-title">Install with the script tag</h2>
-<div class="card">
-<div class="card__body">
+<h2 class="land-h2" id="script-title">Install with the script tag</h2>
 <p>Add the <a href="#docs-snippet">script tag</a> to every page.</p>
 <p><code>data-site-id</code> is the site ID you added with <code>add_site</code>. <code>data-canister-url</code> is the URL of your backend canister. The script posts to that URL plus <code>/e?site=</code> followed by the site ID.</p>
 <p>It sends a page view on load and on each route change to a new path (<code>pushState</code>, <code>replaceState</code>, back and forward). It does nothing on localhost.</p>
@@ -73,83 +97,84 @@ icp deploy -e ic</code></pre><button type="button" class="button copy__button" d
 <p>Use <code>data-path-patterns="/proposal/:id /user/:principal"</code> to group paths in the browser. Separate patterns with spaces or commas. A pattern starts with <code>/</code>, has no trailing slash and needs a <code>:name</code> that matches one nonempty segment. The tracker ignores invalid patterns and ignores a path's trailing slash when matching. The first match wins, so <code>/proposal/123</code> is sent as <code>/proposal/:id</code> and the matched ID stays in the browser.</p>
 <p>An owner can also call <code>set_path_patterns(site, patterns)</code> or use "Edit path patterns" in <code>/settings/</code>. The canister accepts up to 50 distinct patterns and traps if any pattern is invalid. With server-side patterns alone, the raw path reaches the canister. For a matching beacon it stores only the grouped path.</p>
 <p>To send a custom event:</p>
-<pre class="snippet"><code>cea.track("signup");</code></pre>
+<div class="land-code">
+<pre class="land-pre"><code id="docs-track-signup">cea.track("signup");</code></pre>
+<button type="button" class="land-copy" data-copy="docs-track-signup" aria-live="polite">Copy</button>
+</div>
 <p>A custom event may also have one optional value: <code>cea.track("signup", "newsletter")</code>.</p>
-</div>
-</div>
 </section>
 
 <section aria-labelledby="package-title">
-<h2 class="page__heading" id="package-title">Install with the npm package</h2>
-<div class="card">
-<div class="card__body">
-<pre class="snippet"><code>npm install cloud-engine-analytics</code></pre>
-<pre class="snippet"><code>import { init } from "cloud-engine-analytics";
+<h2 class="land-h2" id="package-title">Install with the npm package</h2>
+<div class="land-code">
+<pre class="land-pre"><code id="docs-npm-install">npm install cloud-engine-analytics</code></pre>
+<button type="button" class="land-copy" data-copy="docs-npm-install" aria-live="polite">Copy</button>
+</div>
+<div class="land-code">
+<pre class="land-pre"><code id="docs-npm-init">import { init } from "cloud-engine-analytics";
 
 const cea = init({ siteId, canisterUrl, hashRoutes, pathPatterns });
 cea.track(name, value);</code></pre>
+<button type="button" class="land-copy" data-copy="docs-npm-init" aria-live="polite">Copy</button>
+</div>
 <p><code>siteId</code> and <code>canisterUrl</code> are the values you would use for <code>data-site-id</code> and <code>data-canister-url</code>. Pass the same browser-side patterns as a list, for example <code>pathPatterns: ["/proposal/:id"]</code>. Set <code>hashRoutes: false</code> to turn off hash route page views.</p>
 <p>The custom events in the recipes below also work with the package's <code>track</code> method.</p>
-</div>
-</div>
 </section>
 
 <section aria-labelledby="recipes-title">
-<h2 class="page__heading" id="recipes-title">Recipes for dapps</h2>
-<div class="card">
-<div class="card__body">
+<h2 class="land-h2" id="recipes-title">Recipes for dapps</h2>
 <p>Call this after a wallet or Internet Identity login succeeds:</p>
-<pre class="snippet"><code>cea.track("wallet_connect", "plug");</code></pre>
+<div class="land-code">
+<pre class="land-pre"><code id="docs-track-wallet">cea.track("wallet_connect", "plug");</code></pre>
+<button type="button" class="land-copy" data-copy="docs-track-wallet" aria-live="polite">Copy</button>
+</div>
 <p>Call this after an awaited canister call returns without error, with the method name as the value:</p>
-<pre class="snippet"><code>cea.track("canister_call_ok", "transfer");</code></pre>
+<div class="land-code">
+<pre class="land-pre"><code id="docs-track-call">cea.track("canister_call_ok", "transfer");</code></pre>
+<button type="button" class="land-copy" data-copy="docs-track-call" aria-live="polite">Copy</button>
+</div>
 <p>The optional second argument is one value. It is stored as <code>name:value</code> (for example <code>wallet_connect:plug</code>) and counted like any custom event. Each part is cut to 64 characters. The limit of 1000 distinct event keys per day is the same, so values must come from a small fixed set, such as a wallet kind (<code>ii</code>, <code>plug</code>, <code>oisy</code>) or a method name.</p>
 <p><strong>Never send a principal, account ID, wallet address or any other user identifier as the name or the value.</strong></p>
-</div>
-</div>
 </section>
 
 <section aria-labelledby="csp-title">
-<h2 class="page__heading" id="csp-title">Content Security Policy</h2>
-<div class="card">
-<div class="card__body">
+<h2 class="land-h2" id="csp-title">Content Security Policy</h2>
 <p>If your app sends a Content Security Policy, it needs two entries.</p>
 <p><code>script-src</code> needs the origin of your dashboard, <code>https://&lt;your-dashboard-id&gt;.icp.net</code>. It serves <code>tracker.js</code>.</p>
 <p><code>connect-src</code> needs your backend canister URL, <code>https://&lt;your-backend-id&gt;.icp.net</code>. Beacons are POSTs to <code>&lt;canister-url&gt;/e?site=&lt;site-id&gt;</code>.</p>
 <p>For an asset canister, set the header in <code>.ic-assets.json5</code>:</p>
-<pre class="snippet"><code>[
+<div class="land-code">
+<pre class="land-pre"><code id="docs-csp">[
   {
     "match": "**/*",
     "headers": {
       // Keep your app's other directives and merge these two in.
-      "Content-Security-Policy": "default-src 'self'; script-src 'self' https://&lt;your-dashboard-id&gt;.icp.net; connect-src 'self' https://&lt;your-backend-id&gt;.icp.net"
+      "Content-Security-Policy": "default-src 'self'; script-src 'self' https://<em>&lt;your-dashboard-id&gt;</em>.icp.net; connect-src 'self' https://<em>&lt;your-backend-id&gt;</em>.icp.net"
     }
   }
 ]</code></pre>
-</div>
+<button type="button" class="land-copy" data-copy="docs-csp" aria-live="polite">Copy</button>
 </div>
 </section>
 
 <section aria-labelledby="origins-title">
-<h2 class="page__heading" id="origins-title">Allowed origins and custom domains</h2>
-<div class="card">
-<div class="card__body">
+<h2 class="land-h2" id="origins-title">Allowed origins and custom domains</h2>
 <p>The canister accepts a beacon only when the browser's <code>Origin</code> header is one of the origins of that site. Otherwise it answers 403.</p>
 <p>Set origins in the Sites section of <code>/settings/</code> or with the command below. Calling it again with the same site ID replaces the whole list. The command needs an owner identity. It returns <code>variant { ok; err: text }</code>, with <code>err "not an owner"</code> for any caller without the owner role, including a controller.</p>
 <p>List at least one origin. Use <code>http://</code> or <code>https://</code> with a host and optional port. The canister lowercases the origin, drops one trailing slash and rejects paths, queries and fragments.</p>
 <p>List every origin that serves the site you are tracking, including its canister URL and any custom domains or subdomains.</p>
-<pre class="snippet"><code>icp canister call -e ic analytics add_site '("my-app", vec { "https://&lt;app-canister-id&gt;.icp.net"; "https://example.com"; "https://www.example.com" })'</code></pre>
+<div class="land-code">
+<pre class="land-pre"><code id="docs-add-site">icp canister call -e ic analytics add_site '("my-app", vec { "https://<em>&lt;app-canister-id&gt;</em>.icp.net"; "https://example.com"; "https://www.example.com" })'</code></pre>
+<button type="button" class="land-copy" data-copy="docs-add-site" aria-live="polite">Copy</button>
+</div>
 <p><code>data-canister-url</code> stays the backend canister URL on every domain.</p>
 <p>A site ID is 1 to 64 characters of <code>a-z</code>, <code>0-9</code> and <code>-</code>.</p>
 <p>An owner can grant read-only access with <code>add_viewer(site, principal)</code> or in the Viewers section of <code>/settings/</code>. Only owners can call <code>add_viewer</code>, <code>remove_viewer(site, principal)</code> or <code>list_viewers(site)</code>. After signing in, a viewer opens <code>/site/?id=&lt;site-id&gt;</code>.</p>
 <p>An owner can make a site's stats readable without sign-in with <code>set_site_public(id, isPublic)</code> or the Public switch in <code>/settings/</code>.</p>
-</div>
-</div>
 </section>
 
 <section aria-labelledby="stores-title">
-<h2 class="page__heading" id="stores-title">What the canister stores</h2>
-<div class="card">
-<div class="card__body">
+<h2 class="land-h2" id="stores-title">What the canister stores</h2>
 <p>For each site and UTC day, the canister stores total page views, sessions, unique visitors and bounces. It breaks down views, sessions and visitors by path, referrer host, <code>utm_source</code>, <code>utm_medium</code>, <code>utm_campaign</code>, <code>ref</code>, device class, browser, OS, language and time zone. It also stores exits and bounces per page, and the daily count of beacons rejected with 429.</p>
 <p>Custom events have a count and a unique visitor count per day and event key (<code>name</code> or <code>name:value</code>). An event contributes to the visitor count only after a counted page view from that visitor on the same site and UTC day.</p>
 <p>The canister keeps 396 days of daily stats and rolls up closed days by month. It also keeps hourly totals for the last 8 days, per-minute views and visitors for the last 30 minutes, and live visitors for the last 5 minutes. Stats return up to 100 rows per ranked list.</p>
@@ -163,14 +188,10 @@ cea.track(name, value);</code></pre>
 </ul>
 <p>The tracker uses no cookies, localStorage or sessionStorage.</p>
 <p>The country is approximate for now and comes from the browser time zone.</p>
-</div>
-</div>
 </section>
 
 <section aria-labelledby="limits-title">
-<h2 class="page__heading" id="limits-title">Limits and abuse</h2>
-<div class="card">
-<div class="card__body">
+<h2 class="land-h2" id="limits-title">Limits and abuse</h2>
 <p>The canister stops these beacons:</p>
 <ul>
 <li>A site ID that does not exist, or an <code>Origin</code> that is not allowed for the site: 403.</li>
@@ -187,9 +208,9 @@ cea.track(name, value);</code></pre>
 <li>A script that changes the User-Agent can also get past the per-visitor limit.</li>
 </ul>
 <p>Accepted forged beacons can inflate counts and use up the site's minute budget. The daily limits are 100000 visitors per site and 1000 keys per list, with new keys beyond the limit counted as "(other)". See <a href="#stores-title">What the canister stores</a> for how to delete a site's stats.</p>
-</div>
-</div>
 </section>
+</div>
+</div>
 </main>
 <!-- land:footer -->
 </div>

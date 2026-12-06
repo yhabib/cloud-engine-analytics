@@ -5,12 +5,18 @@ import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "./build.ts";
+import { readStyle, tokenNames, usedVars, hasRawColor, cssRules } from "./css-helpers.ts";
 import { GITHUB_URL } from "@cloud-engine-analytics/shared/shell.mjs";
-import { startTags as rawStartTags, visibleText } from "@cloud-engine-analytics/shared/html-helpers.mjs";
+import {
+  startTags as rawStartTags,
+  visibleText as rawVisibleText,
+} from "@cloud-engine-analytics/shared/html-helpers.mjs";
 
 // startTags comes from an untyped .mjs file, so its attrs are inferred as {}; give them their real shape.
 type Tag = { name: string; attrs: Record<string, string | true | undefined> };
 const startTags = (html: string): Tag[] => rawStartTags(html) as Tag[];
+// The placeholders in code blocks are wrapped in <em>; the text checks read them without it.
+const visibleText = (html: string): string => rawVisibleText(html.replace(/<\/?em>/g, ""));
 
 const file = join(dirname(fileURLToPath(import.meta.url)), "docs", "index.html");
 
@@ -272,4 +278,77 @@ test("built docs page links the releases page and has no placeholder", async () 
   } finally {
     rmSync(out, { recursive: true, force: true });
   }
+});
+
+test("the page uses the landing look: no old classes, land-h2, table of contents", () => {
+  const classes = (t: Tag): string[] => String(t.attrs.class ?? "").split(/\s+/);
+  for (const old of ["card", "card__body", "snippet", "copy__button", "page__heading"])
+    assert.ok(!tags.some((t) => classes(t).includes(old)), old);
+  const h2s = tags.filter((t) => t.name === "h2");
+  assert.equal(h2s.length, 8);
+  for (const t of h2s) assert.ok(classes(t).includes("land-h2"));
+  const ids = h2s.map((t) => t.attrs.id);
+  assert.deepEqual(ids, [
+    "install-title",
+    "script-title",
+    "package-title",
+    "recipes-title",
+    "csp-title",
+    "origins-title",
+    "stores-title",
+    "limits-title",
+  ]);
+  const navHtml = html.match(/<nav\b[^>]*aria-label="On this page"[^>]*>[\s\S]*?<\/nav>/)?.[0] ?? "";
+  assert.ok(navHtml);
+  assert.deepEqual(
+    startTags(navHtml)
+      .filter((t) => t.name === "a")
+      .map((t) => t.attrs.href),
+    ids.map((id) => `#${id}`),
+  );
+});
+
+test("code blocks: land-code markup, unique ids, copy buttons except the install output", () => {
+  const blocks = html.match(/<div class="land-code">[\s\S]*?<\/div>/g) ?? [];
+  assert.equal(tags.filter((t) => t.name === "pre").length, blocks.length);
+  for (const t of tags.filter((t) => t.name === "pre")) assert.equal(t.attrs.class, "land-pre");
+  assert.ok(blocks.length >= 10);
+  const codeIds: string[] = [];
+  let withoutButton = 0;
+  for (const b of blocks) {
+    assert.match(b, /^<div class="land-code">\s*<pre class="land-pre"><code\b/);
+    const bt = startTags(b);
+    const button = bt.find((t) => t.name === "button");
+    const id = bt.find((t) => t.name === "code")?.attrs.id;
+    if (button) {
+      assert.equal(button.attrs.class, "land-copy");
+      assert.equal(button.attrs.type, "button");
+      assert.equal(button.attrs["data-copy"], id);
+      assert.equal(typeof id, "string");
+      codeIds.push(id as string);
+    } else {
+      withoutButton += 1;
+      assert.ok(visibleText(b).startsWith("Installed Cloud Engine Analytics."));
+    }
+  }
+  assert.equal(withoutButton, 1);
+  assert.equal(new Set(codeIds).size, codeIds.length);
+  const allCodeIds = tags.filter((t) => t.name === "code" && t.attrs.id).map((t) => t.attrs.id);
+  assert.equal(new Set(allCodeIds).size, allCodeIds.length);
+  for (const t of tags.filter((t) => typeof t.attrs["data-copy"] === "string"))
+    assert.ok(allCodeIds.includes(t.attrs["data-copy"]), String(t.attrs["data-copy"]));
+  for (const id of ["docs-tools", "docs-install", "docs-owner", "docs-snippet", "docs-upgrade"])
+    assert.ok(allCodeIds.includes(id), id);
+});
+
+test("docs.css uses only declared tokens and no raw colour", () => {
+  const css = readStyle("docs");
+  const tokens = tokenNames();
+  for (const v of usedVars(css)) assert.ok(tokens.has(v), v);
+  assert.equal(hasRawColor(css), false);
+  const rules = cssRules(css);
+  assert.ok(
+    rules.some((r) => r.selectors.some((s: string) => s.includes(".docs-toc")) && r.decls.position === "sticky"),
+  );
+  assert.ok(rules.some((r) => r.media?.includes("900px") && r.decls.position === "static"));
 });
