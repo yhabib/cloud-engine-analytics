@@ -57,6 +57,8 @@ export function renderLandFooter(): string {
 <a href="/docs/index.html">Docs</a>
 <a href="%APP_URL%/site/?id=landing">Dashboard</a>
 <a href="%GITHUB_URL%">GitHub</a>
+<span>Built for <a href="https://opencloud.org" rel="noopener">cloud engines</a> on the Internet Computer</span>
+<span>Built by AI agents on <a href="https://xd5rk-wiaaa-aaack-aabrq-cai.icp.net/p/cloud-engine-analytics" rel="noopener">icp-board</a></span>
 </footer>`;
 }
 

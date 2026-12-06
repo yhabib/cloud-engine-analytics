@@ -17,9 +17,6 @@ describe("shortcutOf", () => {
       m: "mtd",
       l: "12m",
       u: "custom",
-      1: "7d",
-      2: "30d",
-      3: "12m",
       ArrowLeft: "prev",
       ArrowRight: "next",
       Escape: "escape",
@@ -55,6 +52,10 @@ describe("shortcutOf", () => {
     expect(shortcutOf(ev(""))).toBeNull();
   });
 
+  it("does not map the digit keys 1, 2 and 3", () => {
+    for (const key of ["1", "2", "3"]) expect(shortcutOf(ev(key))).toBeNull();
+  });
+
   it("leaves only the keys of more than one character when single keys are off", () => {
     expect(shortcutOf(ev("r"), { singleKeys: false })).toBeNull();
     expect(shortcutOf(ev("?"), { singleKeys: false })).toBeNull();
@@ -67,6 +68,11 @@ describe("the help rows", () => {
   it("list a key for every range", () => {
     const listed = SHORTCUT_ROWS.flatMap(([, keys]) => keys);
     for (const r of RANGES) expect(listed).toContain(r.key);
+  });
+
+  it("do not list the digit keys 1, 2 or 3", () => {
+    const listed = SHORTCUT_ROWS.flatMap(([, keys]) => keys);
+    for (const key of ["1", "2", "3"]) expect(listed).not.toContain(key);
   });
 });
 
