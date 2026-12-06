@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "preact/hooks";
+import { isSessionExpired } from "../lib/session.ts";
 import { type Auth, createAuth, type Identity } from "../lib/shared.ts";
 
 export type AuthState = {
@@ -33,6 +34,45 @@ const take = (auth: Auth): Snapshot => ({
   identity: auth.identity(),
 });
 
+// Takes the snapshot and remembers whether the page is signed in.
+function update(auth: Auth): Snapshot {
+  const snap = take(auth);
+  signedInNow = snap.signedIn;
+  return snap;
+}
+
+const SIGNED_OUT: Snapshot = { ready: true, signedIn: false, principal: null, identity: null };
+
+// The setters of the mounted useAuth() hooks.
+const mounted = new Set<(snap: Snapshot) => void>();
+let signedInNow = false;
+
+// Call after a failed client call (with its error) or when the page may have been idle (without).
+// When the session has expired, every mounted hook turns signed out.
+export async function checkSession(error?: unknown): Promise<void> {
+  let auth: Auth;
+  try {
+    auth = await pageAuth();
+  } catch {
+    return;
+  }
+  if (!signedInNow) return;
+  if (auth.isAuthenticated() && !isSessionExpired(error)) return;
+  signedInNow = false;
+  try {
+    await auth.logout();
+  } catch {
+    // The page is signed out anyway.
+  }
+  for (const set of mounted) set(SIGNED_OUT);
+}
+
+if (typeof document !== "undefined") {
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") void checkSession();
+  });
+}
+
 export function useAuth(): AuthState {
   const [snap, setSnap] = useState<Snapshot>({ ready: false, signedIn: false, principal: null, identity: null });
   const [busy, setBusy] = useState(false);
@@ -40,13 +80,15 @@ export function useAuth(): AuthState {
 
   useEffect(() => {
     let live = true;
+    mounted.add(setSnap);
     pageAuth().then(
-      (auth) => live && setSnap(take(auth)),
+      (auth) => live && setSnap(update(auth)),
       // Internet Identity is unreachable: the page stays signed out.
-      () => live && setSnap({ ready: true, signedIn: false, principal: null, identity: null }),
+      () => live && setSnap(SIGNED_OUT),
     );
     return () => {
       live = false;
+      mounted.delete(setSnap);
     };
   }, []);
 
@@ -56,7 +98,7 @@ export function useAuth(): AuthState {
     try {
       const auth = await pageAuth();
       await action(auth);
-      setSnap(take(auth));
+      setSnap(update(auth));
     } catch {
       setError(failure);
     }
