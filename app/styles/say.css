@@ -44,6 +44,15 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* The green dot at the start of the Realtime headline */
+.dash .say-live-dot {
+  display: inline-block;
+  width: 0.2em;
+  height: 0.2em;
+  margin-right: 0.3em;
+  vertical-align: middle;
+}
+
 .dash .say-day {
   white-space: nowrap;
 }
