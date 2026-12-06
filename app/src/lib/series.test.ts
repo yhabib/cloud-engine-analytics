@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chartMetric, daysOf, kindOf, seriesOf } from "./series.ts";
+import { chartMetric, daysOf, kindOf, previousSeriesOf, seriesOf } from "./series.ts";
 
 const DAY = 20000;
 const stats = {
@@ -45,5 +45,53 @@ describe("seriesOf", () => {
   });
   it("is empty without a report", () => {
     expect(seriesOf({ ...base, stats: null }, null, DAY, 0)).toEqual([]);
+  });
+});
+
+describe("previousSeriesOf", () => {
+  const counts = { views: 3, sessions: 2, visitors: 2, bounces: 0 };
+  const days = { kind: "days" as const, from: DAY - 13, to: DAY - 7, days: [{ day: DAY - 7, ...counts }] };
+  const fromHour = (DAY - 1) * 24;
+  const hours = { kind: "hours" as const, fromHour, hours: [{ hour: fromHour + 23, ...counts }] };
+
+  it("fills the previous date span with daily buckets", () => {
+    const list = previousSeriesOf({ range: "7d", previousRows: days }, "day");
+    expect(list).toHaveLength(7);
+    expect(list[0]).toMatchObject({ start: days.from, views: 0 });
+    expect(list[6]).toMatchObject({ start: days.to, views: 3 });
+  });
+
+  it("aggregates previous days by calendar month for a monthly chart", () => {
+    const from = Date.UTC(2025, 0, 1) / 86400000;
+    const nextMonth = from + 31;
+    const to = from + 119;
+    const monthly = {
+      ...days,
+      from,
+      to,
+      days: [
+        { day: nextMonth, ...counts },
+        { day: nextMonth + 1, ...counts },
+      ],
+    };
+    const list = previousSeriesOf({ range: "custom", previousRows: monthly }, "month");
+    expect(list).toHaveLength(4);
+    expect(list[1]).toMatchObject({ start: nextMonth, views: 6 });
+  });
+
+  it("fills all 24 previous hours with none marked as future", () => {
+    const list = previousSeriesOf({ range: "today", previousRows: hours }, "hour");
+    expect(list).toHaveLength(24);
+    expect(list[0]).toMatchObject({ hour: fromHour, views: 0 });
+    expect(list[23]).toMatchObject({ hour: fromHour + 23, views: 3 });
+    expect(list.every((bucket) => bucket.future === false)).toBe(true);
+  });
+
+  it("is empty for realtime, a missing chart, or missing or mismatched rows", () => {
+    expect(previousSeriesOf({ range: "realtime", previousRows: hours }, "minute")).toEqual([]);
+    expect(previousSeriesOf({ range: "7d", previousRows: days }, null)).toEqual([]);
+    expect(previousSeriesOf({ range: "7d", previousRows: null }, "day")).toEqual([]);
+    expect(previousSeriesOf({ range: "custom", previousRows: days }, "hour")).toEqual([]);
+    expect(previousSeriesOf({ range: "7d", previousRows: hours }, "day")).toEqual([]);
   });
 });

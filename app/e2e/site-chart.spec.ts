@@ -39,6 +39,7 @@ test("pointer and keyboard scrubbing show a day's metrics", async ({ page }) => 
   await page.mouse.move(box.x + box.width / 14, box.y + box.height / 2);
   await expect(page.locator("#say .say-day")).toHaveText("Monday, Nov 30");
   await expect(visitors.locator(".metric-num")).toHaveText("67");
+  await expect(row.locator(".metric-change")).toHaveCount(0);
   await expect(page.locator("#spike")).toContainText("Top source: news.example · Top page: /");
 
   await plot.focus();
@@ -49,8 +50,32 @@ test("pointer and keyboard scrubbing show a day's metrics", async ({ page }) => 
   await expect(page.locator("#say .say-day")).toHaveText("Monday, Nov 30");
   await page.keyboard.press("Escape");
   await expect(visitors.locator(".metric-num")).toHaveText(total ?? "");
+  await expect(row.locator(".metric-change")).toHaveCount(5);
   await expect(page.locator("#spike")).toBeEmpty();
   await expect(page.locator("#say")).toContainText("last 7 days");
+});
+
+test("Last 7 days compares all tiles and can draw the previous period", async ({ page }) => {
+  await page.clock.setFixedTime(NOW);
+  await page.goto(`${SITE}&range=7d`);
+  const changes = page.locator("#metrics .metric-change");
+  await expect(changes).toHaveCount(5);
+  for (const change of await changes.all()) await expect(change).toHaveAttribute("aria-label", /^(Up|Down|Same) /);
+
+  const toggle = page.getByRole("checkbox", { name: "Previous period" });
+  const line = page.locator(".plot-line--previous");
+  await expect(toggle).not.toBeChecked();
+  await expect(line).toHaveCount(0);
+  await toggle.check();
+  await expect(line).toBeVisible();
+  await expect(page.locator("#plot [role=img]")).toHaveAccessibleName(/A faint line shows the previous period\.$/);
+
+  await page.getByRole("button", { name: "last 7 days" }).click();
+  await page.getByRole("menuitemradio", { name: /^Last 30 days/ }).click();
+  await expect(toggle).toBeChecked();
+  await expect(line).toBeVisible();
+  await toggle.uncheck();
+  await expect(line).toHaveCount(0);
 });
 
 test.describe("hourly chart", () => {
@@ -114,6 +139,9 @@ test("Realtime labels the time windows and its tiles are plain", async ({ page }
   await expect(metrics.locator("button")).toHaveCount(0);
   await expect(metrics.locator("[aria-pressed]")).toHaveCount(0);
   await expect(metrics.locator(".sparkline")).toHaveCount(5);
+  await expect(metrics.locator(".metric-change")).toHaveCount(0);
+  await expect(page.locator("#previous-switch")).toHaveCount(0);
+  await expect(page.locator(".plot-line--previous")).toHaveCount(0);
   await metrics.getByText("Page views", { exact: true }).click();
   await expect(page).toHaveURL(/metric=visitors/);
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
