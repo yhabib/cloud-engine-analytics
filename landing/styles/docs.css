@@ -16,6 +16,10 @@
   align-items: start;
 }
 
+.land .docs-layout > * {
+  min-width: 0;
+}
+
 .land .docs-toc {
   position: sticky;
   top: 24px;
@@ -120,7 +124,7 @@
 }
 
 .land .docs-body .land-code {
-  max-width: 70ch;
+  max-width: min(70ch, 100%);
   margin: 16px 0 0;
 }
 

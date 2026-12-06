@@ -29,7 +29,7 @@ export function Events(props: { stats: SiteStats }) {
         <section class="ledger-events ledger-events--empty">
           <h2 class="ledger-title">Events</h2>
           <p class="ledger-line">
-            No custom events in this period. Send the first one with <code>cea.track("signup")</code>
+            No custom events in this period. Send the first one with <code>window.cea?.track("signup")</code>
           </p>
         </section>
       )}

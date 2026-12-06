@@ -1,12 +1,9 @@
 import { useEffect, useRef, useState } from "preact/hooks";
+import { docsUrl } from "../lib/docs-url.ts";
 import { canisterParam } from "../lib/links.ts";
 import { settingsPath, sitePath } from "../lib/shared.ts";
 import { ThemeToggle } from "./ThemeToggle.tsx";
 import type { AuthState } from "./useAuth.ts";
-
-function docsUrl(): string {
-  return document.querySelector<HTMLMetaElement>('meta[name="docs-url"]')?.content ?? "";
-}
 
 export function AppHeader(props: { page: "dashboard" | "settings"; auth: AuthState; onHelp?: () => void }) {
   const { page, auth, onHelp } = props;

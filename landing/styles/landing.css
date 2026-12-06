@@ -103,6 +103,12 @@ html {
   align-items: start;
 }
 
+.land .land-two > *,
+.land .land-steps,
+.land .land-steps li {
+  min-width: 0;
+}
+
 .land .land-note {
   margin: 20px 0 0;
   max-width: 54ch;
@@ -191,6 +197,8 @@ html {
 
 .land .land-code {
   position: relative;
+  min-width: 0;
+  max-width: 100%;
   margin-top: 16px;
   border-radius: 14px;
   background: var(--dash-code);
@@ -200,9 +208,15 @@ html {
 .land .land-pre {
   margin: 0;
   padding: 18px 96px 18px 20px;
+  max-width: 100%;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   white-space: pre;
   font: 14px / 1.65 var(--font-mono);
+}
+
+.land :not(pre) > code {
+  overflow-wrap: anywhere;
 }
 
 .land .land-pre code {
@@ -360,5 +374,12 @@ html {
 
   .land .land-end-title {
     font-size: 26px;
+  }
+}
+
+@media (max-width: 600px) {
+  /* The Copy button sits above the code, so it never covers a line when the block is scrolled. */
+  .land .land-pre {
+    padding: 52px 20px 18px;
   }
 }

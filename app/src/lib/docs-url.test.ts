@@ -1,0 +1,36 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { docsUrl } from "./docs-url.ts";
+
+const README = "https://github.com/yhabib/cloud-engine-analytics#readme";
+const fake = (content: string | null) =>
+  ({ querySelector: () => (content === null ? null : { content }) }) as unknown as Pick<Document, "querySelector">;
+
+function sources(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    const p = join(dir, e.name);
+    if (e.isDirectory()) return sources(p);
+    return /\.tsx?$/.test(e.name) && !/\.test\.tsx?$/.test(e.name) ? [p] : [];
+  });
+}
+
+describe("docsUrl", () => {
+  it("returns the meta content", () => {
+    expect(docsUrl(fake("https://abc.icp.net/docs/index.html"))).toBe("https://abc.icp.net/docs/index.html");
+  });
+  it("falls back when the meta is missing", () => {
+    expect(docsUrl(fake(null))).toBe(README);
+  });
+  it("falls back when the content is empty", () => {
+    expect(docsUrl(fake(""))).toBe(README);
+  });
+  it("falls back without a document", () => {
+    expect(docsUrl(undefined)).toBe(README);
+  });
+  it("no source links to the dead /docs/index.html path", () => {
+    const root = join(import.meta.dirname, "..");
+    const bad = sources(root).filter((f) => readFileSync(f, "utf8").includes("/docs/index.html"));
+    expect(bad).toEqual([]);
+  });
+});
