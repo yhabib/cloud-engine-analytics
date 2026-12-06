@@ -3,7 +3,9 @@ import Array "mo:core/Array";
 import Nat "mo:core/Nat";
 import Text "mo:core/Text";
 import PureMap "mo:core/pure/Map";
+import Rollup "../src/Rollup";
 import Stats "../src/Stats";
+import Store "../src/Store";
 import Types "../src/Types";
 
 type CM = PureMap.Map<Text, Types.KeyCount>;
@@ -233,5 +235,31 @@ suite("Stats", func() {
     assert rp.eventDays == [{ day = 7; name = "a"; count = 1; visitors = 1 }, { day = 8; name = "a"; count = 2; visitors = 1 }];
     let rp2 = Stats.computeParts("s", 7, 8, [(7, rd1), (8, rd2)], [day(c(0, 0, 0), none, [("b", ev(9, 3))])]);
     assert rp2.eventDays == [{ day = 8; name = "b"; count = 1; visitors = 1 }];
+  });
+
+  test("clampRange limits to the stored days", func() {
+    let today = 20789;
+    let oldest = Store.oldestDay(today);
+    assert Stats.clampRange(20700, today + 5, today) == (20700, today);
+    assert Stats.clampRange(20700, 1_000_000_000, today) == (20700, today);
+    assert Stats.clampRange(0, today, today) == (oldest, today);
+    let (f, t) = Stats.clampRange(today + 3, today + 9, today);
+    assert f > t;
+    assert Stats.clampRange(today + 3, 1_000_000_000, today) == (today + 3, today);
+  });
+
+  test("the clamped range gives the same parts and days as the oldest day to today", func() {
+    let today = 20789;
+    let (f, t) = Stats.clampRange(0, 1_000_000_000, today);
+    assert (f, t) == (Store.oldestDay(today), today);
+    let store = Store.empty();
+    let r = Rollup.empty();
+    let ds = Store.days(store, "s", f, t);
+    assert ds == Store.days(store, "s", Store.oldestDay(today), today);
+    assert Rollup.parts(r, "s", f, t, ds) == Rollup.parts(r, "s", Store.oldestDay(today), today, ds);
+    // an empty clamped range returns empty results without looping
+    let (f2, t2) = Stats.clampRange(today + 3, 1_000_000_000, today);
+    assert Store.days(store, "s", f2, t2) == [];
+    assert Rollup.parts(r, "s", f2, t2, []) == [];
   });
 });

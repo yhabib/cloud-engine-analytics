@@ -1,3 +1,4 @@
+import Event "Event";
 import Http "Http";
 import RateLimit "RateLimit";
 import Sites "Sites";
@@ -14,6 +15,21 @@ module {
     let ?site = Sites.find(sites, siteId) else return null;
     let ?origin = Http.header(headers, "origin") else return null;
     if (Sites.allows(site, origin)) ?site else null;
+  };
+
+  /// Whether an ingress call to `http_request_update` is worth paying for: an
+  /// event post for a known site from an allowed origin, within the body limit,
+  /// with an `x-real-ip` header, while the site window of `minute` is not full.
+  /// Pure; used by `system func inspect`.
+  public func admits(sites : [Sites.Site], siteWindow : RateLimit.Window, minute : Nat, siteLimit : Nat, req : Http.HttpUpdateRequest) : Bool {
+    if (not Http.isEventPost(req.method, req.url)) return false;
+    let ?site = siteFor(sites, req.url, req.headers) else return false;
+    if (req.body.size() > Event.maxBody) return false;
+    switch (Http.header(req.headers, "x-real-ip")) {
+      case (null or ?"") return false;
+      case (?_) {};
+    };
+    RateLimit.count(RateLimit.roll(siteWindow, minute), site.id) < siteLimit;
   };
 
   /// Upgrades only event posts from an allowed origin of a known site.

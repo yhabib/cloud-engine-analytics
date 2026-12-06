@@ -142,6 +142,43 @@ persistent actor Analytics {
     bytes;
   };
 
+  // Refuses abusive direct ingress calls before they are executed (and paid for). It does not
+  // run for calls from other canisters, so `http_request_update` keeps every check.
+  system func inspect({
+    arg = _ : Blob;
+    caller = _ : Principal;
+    msg : {
+      #add_owner : () -> (p : Principal);
+      #add_site : () -> (id : Text, origins : [Text]);
+      #add_viewer : () -> (site : Text, p : Principal);
+      #delete_site_data : () -> (site : Text);
+      #get_owners : () -> ();
+      #health : () -> ();
+      #hourly : () -> (site : Text, fromHour : Nat, toHour : Nat);
+      #http_request : () -> (req : Http.HttpRequest);
+      #http_request_update : () -> (req : Http.HttpUpdateRequest);
+      #list_public_sites : () -> ();
+      #list_sites : () -> ();
+      #list_viewers : () -> (site : Text);
+      #live : () -> (site : Text);
+      #overview : () -> (fromHour : Nat, toHour : Nat);
+      #realtime : () -> (site : Text);
+      #remove_owner : () -> (p : Principal);
+      #remove_site : () -> (id : Text);
+      #remove_viewer : () -> (site : Text, p : Principal);
+      #resources : () -> ();
+      #set_owners : () -> (list : [Principal]);
+      #set_path_patterns : () -> (site : Text, patterns : [Text]);
+      #set_site_public : () -> (id : Text, isPublic : Bool);
+      #stats : () -> (site : Text, from : Nat, to : Nat);
+    };
+  }) : Bool {
+    switch (msg) {
+      case (#http_request_update f) Beacon.admits(sites, siteWindow, RateLimit.minuteOf(Time.now()), siteLimitPerMinute, f());
+      case _ true;
+    };
+  };
+
   public query func health() : async Text {
     Health.status();
   };
@@ -315,25 +352,26 @@ persistent actor Analytics {
   public shared query ({ caller }) func stats(site : Text, from : Nat, to : Nat) : async Result.Result<Types.Stats, Text> {
     if (not Sites.canRead(sites, publicSites, site, Owners.isOwner(owners, caller) or Viewers.isViewer(siteViewers, site, caller))) return #err(Errors.notAuthorized);
     if (from > to) return #err(Errors.invalidRange);
-    let oldest = Store.oldestDay(Visitor.dayOf(Time.now()));
-    let f = Nat.max(from, oldest);
-    let ds = Store.days(dayStateV5, site, f, to);
-    #ok { Stats.computeParts(site, from, to, ds, Rollup.parts(monthStateV5, site, f, to, ds)) with
-      rejected = Rejects.total(rejects, site, f, to)
+    let (f, t) = Stats.clampRange(from, to, Visitor.dayOf(Time.now()));
+    let ds = Store.days(dayStateV5, site, f, t);
+    #ok { Stats.computeParts(site, from, to, ds, Rollup.parts(monthStateV5, site, f, t, ds)) with
+      rejected = Rejects.total(rejects, site, f, t)
     };
   };
 
   public shared query ({ caller }) func hourly(site : Text, fromHour : Nat, toHour : Nat) : async Result.Result<[Types.HourRow], Text> {
     if (not Sites.canRead(sites, publicSites, site, Owners.isOwner(owners, caller) or Viewers.isViewer(siteViewers, site, caller))) return #err(Errors.notAuthorized);
     if (fromHour > toHour) return #err(Errors.invalidRange);
-    #ok(Hourly.rows(hourlyState, site, fromHour, toHour, Hourly.hourOf(Time.now())));
+    let nowHour = Hourly.hourOf(Time.now());
+    #ok(Hourly.rows(hourlyState, site, fromHour, Nat.min(toHour, nowHour), nowHour));
   };
 
   public shared query ({ caller }) func overview(fromHour : Nat, toHour : Nat) : async Result.Result<[Types.SiteHours], Text> {
     let all = Array.map<Sites.Site, Text>(sites, func(s) { s.id });
     let ids = Viewers.readableIds(all, Sites.publicIds(sites, publicSites), siteViewers, caller, Owners.isOwner(owners, caller));
     if (fromHour > toHour) return #err(Errors.invalidRange);
-    #ok(Hourly.overview(hourlyState, ids, fromHour, toHour, Hourly.hourOf(Time.now())));
+    let nowHour = Hourly.hourOf(Time.now());
+    #ok(Hourly.overview(hourlyState, ids, fromHour, Nat.min(toHour, nowHour), nowHour));
   };
 
   public shared query ({ caller }) func realtime(site : Text) : async Result.Result<Types.Realtime, Text> {

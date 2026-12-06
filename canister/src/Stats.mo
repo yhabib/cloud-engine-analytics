@@ -4,6 +4,7 @@ import Nat "mo:core/Nat";
 import Text "mo:core/Text";
 import VarArray "mo:core/VarArray";
 import PureMap "mo:core/pure/Map";
+import Store "Store";
 import Types "Types";
 
 module {
@@ -12,6 +13,12 @@ module {
 
   /// The most event names in the per-day event series (`Stats.eventDays`).
   public let maxSeriesEvents : Nat = 10;
+
+  /// Limits a range to the stored days: `from` is raised to the oldest kept day and
+  /// `to` lowered to today. The result has f > t when nothing is in range.
+  public func clampRange(from : Nat, to : Nat, today : Nat) : (Nat, Nat) {
+    (Nat.max(from, Store.oldestDay(today)), Nat.min(to, today));
+  };
 
   type CountMap = PureMap.Map<Text, Types.KeyCount>;
   type Table = {

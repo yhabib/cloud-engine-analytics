@@ -1,7 +1,10 @@
 import { suite; test } "mo:test";
 import Blob "mo:core/Blob";
 import Nat "mo:core/Nat";
+import Array "mo:core/Array";
 import Beacon "../src/Beacon";
+import Event "../src/Event";
+import Http "../src/Http";
 import RateLimit "../src/RateLimit";
 import Sites "../src/Sites";
 
@@ -158,5 +161,46 @@ suite("Beacon", func() {
     rs := RateLimit.empty();
     for (n in Nat.range(0, 3)) { assert hitKey("2.2.2.2", "agent-" # Nat.toText(n), "shop", 3) == noContent };
     assert hitKey("2.2.2.2", "agent-3", "shop", 3) == tooMany;
+  });
+
+  let goodHeaders = [("Origin", "https://example.com"), ("X-Real-IP", "1.2.3.4")];
+  func req(method : Text, u : Text, headers : [(Text, Text)], size : Nat) : Http.HttpUpdateRequest = {
+    method; url = u; headers; body = Blob.fromArray(Array.tabulate<Nat8>(size, func _ = 65));
+  };
+  func admits(r : Http.HttpUpdateRequest) : Bool = Beacon.admits(sites, e, 7, sMax, r);
+
+  test("admits accepts a valid event post", func() {
+    assert admits(req("POST", url, goodHeaders, 20));
+    assert admits(req("POST", url, goodHeaders, Event.maxBody));
+  });
+
+  test("admits refuses other methods and paths, unknown sites and bad origins", func() {
+    assert not admits(req("GET", url, goodHeaders, 0));
+    assert not admits(req("POST", "/x?site=shop", goodHeaders, 0));
+    assert not admits(req("POST", "/e?site=nope", goodHeaders, 0));
+    assert not admits(req("POST", "/e", goodHeaders, 0));
+    assert not admits(req("POST", url, [("X-Real-IP", "1.2.3.4")], 0));
+    assert not admits(req("POST", url, [("Origin", "https://evil.com"), ("X-Real-IP", "1.2.3.4")], 0));
+  });
+
+  test("admits refuses a body over 2048 bytes", func() {
+    assert Event.maxBody == 2048;
+    assert admits(req("POST", url, goodHeaders, 2048));
+    assert not admits(req("POST", url, goodHeaders, 2049));
+  });
+
+  test("admits refuses a missing or empty x-real-ip", func() {
+    assert not admits(req("POST", url, [("Origin", "https://example.com")], 0));
+    assert not admits(req("POST", url, [("Origin", "https://example.com"), ("x-real-ip", "")], 0));
+  });
+
+  test("admits refuses when the site window of the minute is full", func() {
+    var w = RateLimit.roll(e, 7);
+    for (_ in Nat.range(0, sMax - 1)) w := RateLimit.increment(w, "shop");
+    assert Beacon.admits(sites, w, 7, sMax, req("POST", url, goodHeaders, 0));
+    w := RateLimit.increment(w, "shop");
+    assert not Beacon.admits(sites, w, 7, sMax, req("POST", url, goodHeaders, 0));
+    // a window of another minute does not count
+    assert Beacon.admits(sites, w, 8, sMax, req("POST", url, goodHeaders, 0));
   });
 });
