@@ -323,7 +323,7 @@ The range menu has three groups: Realtime, Today, Yesterday; Last 7 days, Last 3
 
 Today and Yesterday show 24 hourly bars (UTC). Realtime shows 30 minute bars of page views, refreshed every 30 seconds; its lists show all of today, as the page says below them.
 
-Next to the site name, a live count (a green dot and "N current visitors") is refreshed every 30 seconds while the tab is visible; a click opens Realtime.
+Below the headline, a live count (a green dot and "N current visitors") is refreshed every 30 seconds while the tab is visible; a click opens Realtime. In Realtime the live count line is hidden because the headline gives it: "<site> has N visitors right now." (with a green dot in front). In Realtime the metric tiles and the lists are labeled "Today (UTC)", and the chart is titled "Page views per minute, last 30 minutes".
 
 Below the sentence, a row of five metrics (visitors, page views, sessions, views per session, bounce rate) shows the totals of the range, or the values of one day, hour or minute bar while the chart is scrubbed; a click selects that metric. The bounce rate is bounces divided by sessions, shown as a percent, and a day without sessions shows no value and no bar.
 

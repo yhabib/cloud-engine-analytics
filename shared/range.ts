@@ -16,7 +16,7 @@ export type Bucket = Count & {
 const DAY_MS = 86400000;
 
 export const RANGES = [
-  { id: "realtime", label: "Realtime", key: "R", group: 1, phrase: "so far today" },
+  { id: "realtime", label: "Realtime", key: "R", group: 1, phrase: "right now" },
   { id: "today", label: "Today", key: "D", group: 1, phrase: "today" },
   { id: "yesterday", label: "Yesterday", key: "E", group: 1, phrase: "yesterday" },
   { id: "7d", label: "Last 7 days", key: "W", group: 2, phrase: "last 7 days" },

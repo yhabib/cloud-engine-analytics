@@ -15,6 +15,13 @@ test("report uses the range phrase", () => {
   );
 });
 
+test("report in Realtime says right now", () => {
+  assert.equal(
+    reportStatus({ kind: "report", site: "landing", rangeId: "realtime" }),
+    "Report for landing, right now.",
+  );
+});
+
 test("report falls back to the default range", () => {
   assert.equal(reportStatus({ kind: "report", site: "a.com", rangeId: "nope" }), "Report for a.com, last 30 days.");
 });

@@ -4,6 +4,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ## Unreleased
 
+- Dashboard app: the Realtime headline reads "<site> has N visitors right now." with the live count; the metric tiles and lists in Realtime are labeled "Today (UTC)", the chart is titled "Page views per minute, last 30 minutes", the tiles cannot be selected in Realtime, and the live line sits below the headline (hidden in Realtime).
 - Dashboard app: owners can add dated notes to a site. They show as markers on the chart, each with a link to the 7 days before and after. Notes are stored in the browser only and are not shared with other devices or viewers.
 - Analytics canister: `stats` returns `utmMediums`, `utmCampaigns` and `refs`, counted from the utm_medium, utm_campaign and ref the tracker sends. Days recorded before this change have none.
 - Dashboard app: the app canister serves `/sites` and `/sites/<site>` (a `_redirects` rule rewrites them to the dashboard) and shows its own page for unknown paths.
