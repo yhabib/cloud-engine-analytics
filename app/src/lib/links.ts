@@ -1,9 +1,11 @@
+import { QUERY_CANISTER_ALLOWED } from "./canister-id.ts";
 import { settingsPath, sitePath } from "./shared.ts";
 
 export const ADD_SITE_HASH = "#add-site";
 
-// The canister query parameter of the current URL, or null.
-export function canisterParam(search: string): string | null {
+// The canister query parameter of the current URL, or null. It is null when the parameter is not allowed.
+export function canisterParam(search: string, allowed: boolean = QUERY_CANISTER_ALLOWED): string | null {
+  if (!allowed) return null;
   return new URLSearchParams(search).get("canister")?.trim() || null;
 }
 
