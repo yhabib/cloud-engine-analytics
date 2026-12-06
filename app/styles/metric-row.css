@@ -2,7 +2,10 @@
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 32px;
-  margin-top: 40px;
+  min-inline-size: 0;
+  margin: 40px 0 0;
+  padding: 0;
+  border: 0;
 }
 .dash .metric-row[hidden] {
   display: none;
@@ -77,4 +80,9 @@
   .dash .metric-num {
     transition: none;
   }
+}
+
+.dash .metric-btn .sparkline {
+  margin-top: 8px;
+  height: 24px;
 }

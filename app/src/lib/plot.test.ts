@@ -1,0 +1,231 @@
+import assert from "node:assert/strict";
+import { test } from "vitest";
+import {
+  axisLabels,
+  barHeights,
+  barText,
+  chartLabel,
+  gridLines,
+  niceMax,
+  plotCoordinates,
+  scaleTop,
+  seriesValues,
+} from "./plot.ts";
+import { type Bucket, hourBuckets, minuteBuckets } from "./shared.ts";
+
+const D = 86400000;
+const day = (n: number) => Math.floor(Date.UTC(2026, 11, 3) / D) - n;
+const mk = (vals: number[], startFn = (i: number) => day(vals.length - 1 - i)): Bucket[] =>
+  vals.map((v, i) => ({ label: "", start: startFn(i), views: v * 2, sessions: v, visitors: v, bounces: 0 }));
+
+test("niceMax steps, whole halves and ratios", () => {
+  assert.equal(niceMax(21, true), 24);
+  assert.equal(niceMax(9, true), 10);
+  assert.equal(niceMax(76, true), 80);
+  assert.equal(niceMax(0, true), 2);
+  assert.equal(niceMax(0, false), 1);
+  assert.equal(niceMax(1, false), 1);
+  assert.equal(niceMax(2.3, false), 2.4);
+  assert.equal(niceMax(-3, false), 1);
+  assert.equal(niceMax(81, false), 100);
+});
+
+test("barHeights and gridLines", () => {
+  assert.deepEqual(barHeights([0, 50, 100], 200), [0, 25, 50]);
+  assert.deepEqual(barHeights([5], 0), [0]);
+  assert.deepEqual(
+    gridLines(2000, "visitors").map((g) => g.label),
+    ["2,000", "1,000"],
+  );
+  assert.deepEqual(
+    gridLines(1, "views-per-session").map((g) => g.label),
+    ["1.0", "0.5"],
+  );
+});
+
+test("axisLabels for 7d, 30d and 12m", () => {
+  const w = axisLabels(mk([1, 2, 3, 4, 5, 6, 7]), "7d").map((l) => l.text);
+  assert.deepEqual(w, ["Fri", "Sat", "Sun", "Mon", "Tue", "Wed", "Today"]);
+  const m = axisLabels(mk(Array(30).fill(1)), "30d");
+  assert.equal(m[0].text, "Nov 4");
+  assert.equal(m[7].text, "Nov 11");
+  assert.equal(m[21].text, "Nov 25");
+  assert.equal(m[26].text, "");
+  assert.equal(m[28].text, "");
+  assert.equal(m[29].text, "Today");
+  assert.equal(m[29].end, true);
+  const y = axisLabels(
+    mk([1, 2], (i) => Math.floor(Date.UTC(2026, 10 + i, 1) / D)),
+    "12m",
+  ).map((l) => l.text);
+  assert.deepEqual(y, ["Nov", "This month"]);
+});
+
+test("chartLabel", () => {
+  assert.equal(chartLabel("Visitors", "30d"), "Visitors for each day. Use the arrow keys to read a day.");
+  assert.match(chartLabel("Visitors", "12m"), /each month\. .* a month\.$/);
+});
+
+test("barHeights gives null for null values", () => {
+  assert.deepEqual(barHeights([null, 0.5, 0], 1), [null, 50, 0]);
+});
+
+test("gridLines for bounce-rate reads as percents", () => {
+  assert.deepEqual(
+    gridLines(0.5, "bounce-rate").map((g) => g.label),
+    ["50%", "25%"],
+  );
+  assert.deepEqual(
+    gridLines(1, "bounce-rate").map((g) => g.label),
+    ["100%", "50%"],
+  );
+});
+
+test("Today at 10:30 UTC has 11 bars and 13 without", () => {
+  const d = Math.floor(Date.UTC(2026, 11, 3) / D);
+  const hb = hourBuckets(
+    [{ hour: d * 24 + 2, views: 4, sessions: 1, visitors: 1, bounces: 0 }],
+    d,
+    Date.UTC(2026, 11, 3, 10, 30),
+  );
+  const h = barHeights(seriesValues(hb, "views"), 10);
+  assert.equal(h.filter((x) => x != null).length, 11);
+  assert.equal(h.filter((x) => x == null).length, 13);
+  assert.equal(h[10] != null && h[11] == null, true);
+});
+
+test("axis and chart labels for hour and minute ranges", () => {
+  const d = Math.floor(Date.UTC(2026, 11, 3) / D);
+  const hb = hourBuckets([], d, Date.UTC(2026, 11, 3, 10));
+  for (const rangeId of ["today", "yesterday"]) {
+    const labels = axisLabels(hb, rangeId);
+    const texts = labels.map((l) => l.text);
+    assert.deepEqual(texts.filter(Boolean), ["00:00 UTC", "06:00", "12:00", "18:00"]);
+    assert.equal(texts[6], "06:00");
+    assert.equal(
+      labels.every((l) => !l.end),
+      true,
+    );
+  }
+  const mb = minuteBuckets(Array.from({ length: 30 }, (_, i) => ({ minute: 1000 + i, views: 0, visitors: 0 })));
+  const r = axisLabels(mb, "realtime");
+  assert.deepEqual(
+    r.map((l, i) => [i, l.text, l.end]).filter((x) => x[1]),
+    [
+      [0, "-30 min", false],
+      [10, "-20 min", false],
+      [20, "-10 min", false],
+      [29, "Now", true],
+    ],
+  );
+  const days = mk([1, 2, 3, 4]);
+  const m = axisLabels(days, "mtd");
+  assert.equal(m[3].text, "Today");
+  assert.equal(m[3].end, true);
+  assert.equal(chartLabel("Visitors", "today"), "Visitors for each hour (UTC). Use the arrow keys to read an hour.");
+  assert.equal(
+    chartLabel("Visitors", "yesterday"),
+    "Visitors for each hour (UTC). Use the arrow keys to read an hour.",
+  );
+  assert.match(chartLabel("Visitors", "realtime"), /each minute\./);
+  assert.match(chartLabel("Visitors", "mtd"), /each day\./);
+  for (const [rangeId, series] of [
+    ["7d", mk(Array(7).fill(1))],
+    ["30d", mk(Array(30).fill(1))],
+    ["12m", mk([1, 2], (i) => Math.floor(Date.UTC(2026, 10 + i, 1) / D))],
+    ["realtime", mb],
+  ] as const) {
+    assert.equal(
+      axisLabels(series, rangeId).some((l) => l.text.includes("UTC")),
+      false,
+    );
+    assert.equal(chartLabel("Visitors", rangeId).includes("UTC"), false);
+  }
+});
+
+test("barText for a day, an hour, a minute, a month, a future bucket and null", () => {
+  assert.equal(
+    barText({ start: Math.floor(Date.UTC(2026, 11, 1) / D), visitors: 42 }, "visitors", "30d"),
+    "Tuesday, Dec 1: 42 visitors.",
+  );
+  assert.equal(
+    barText({ start: Math.floor(Date.UTC(2026, 11, 1) / D), visitors: 1 }, "visitors", "7d"),
+    "Tuesday, Dec 1: 1 visitor.",
+  );
+  const d = Math.floor(Date.UTC(2026, 11, 3) / D);
+  const hb = hourBuckets(
+    [
+      { hour: d * 24 + 9, views: 4, sessions: 1, visitors: 1, bounces: 0 },
+      { hour: d * 24 + 23, views: 2, sessions: 1, visitors: 1, bounces: 0 },
+    ],
+    d,
+    Date.UTC(2026, 11, 3, 23, 30),
+  );
+  assert.equal(barText(hb[9], "views", "today"), "09:00 to 10:00 UTC: 4 page views.");
+  assert.equal(barText(hb[23], "views", "today"), "23:00 to 00:00 UTC: 2 page views.");
+  const mb = minuteBuckets([{ minute: 9 * 60 + 5, views: 3, visitors: 2 }]);
+  assert.equal(barText(mb[0], "visitors", "realtime"), "09:05 UTC: 2 visitors.");
+  const m = { start: Math.floor(Date.UTC(2026, 11, 1) / D), visitors: 5, sessions: 5, views: 5 };
+  assert.equal(barText(m, "visitors", "12m"), "December: 5 visitors.");
+  assert.equal(barText({ ...m, future: true }, "visitors", "30d"), "Tuesday, Dec 1: no data.");
+  assert.equal(barText({ ...m, sessions: 0, bounces: 0 }, "bounce-rate", "30d"), "Tuesday, Dec 1: no data.");
+  assert.equal(barText({ ...m, sessions: 4, bounces: 1 }, "bounce-rate", "30d"), "Tuesday, Dec 1: 25% bounce rate.");
+});
+
+test("scale labels follow the data and bounce rates stay within 100%", () => {
+  for (const [max, top, half] of [
+    [21, "24", "12"],
+    [9, "10", "5"],
+    [76, "80", "40"],
+  ] as const) {
+    assert.deepEqual(
+      gridLines(scaleTop([max, 1], "visitors"), "visitors").map(({ label }) => label),
+      [top, half],
+    );
+  }
+  assert.equal(scaleTop([0.9, 1.1], "bounce-rate"), 1);
+  assert.equal(scaleTop([null, null], "bounce-rate"), 1);
+  assert.equal(scaleTop([2.3], "views-per-session"), 2.4);
+});
+
+test("bar coordinates align with their buckets and keep zeros and gaps distinct", () => {
+  const { points } = plotCoordinates([10, 0, null, 0.1], 20, { width: 40, height: 100 });
+  assert.deepEqual(
+    points.map((point) => point?.bar ?? null),
+    [
+      { x: 1, y: 50, width: 8, height: 50 },
+      { x: 11, y: 100, width: 8, height: 0 },
+      null,
+      { x: 31, y: 98, width: 8, height: 2 },
+    ],
+  );
+});
+
+test("line coordinates leave a gap for a missing value", () => {
+  const size = { width: 50, height: 100 };
+  assert.equal(
+    plotCoordinates([10, 5, null, 0, 20], 20, size).line,
+    "M5.00 50.00 L5.00 50.00 L15.00 75.00 M35.00 100.00 L35.00 100.00 L45.00 0.00",
+  );
+  assert.equal(plotCoordinates([], 20, size).line, "");
+});
+
+test("custom and note ranges label actual dates, and hourly ticks follow the selected zone", () => {
+  assert.deepEqual(
+    axisLabels(mk([1, 2]), "custom", { kind: "day" }).map(({ text }) => text),
+    ["Dec 2", "Dec 3"],
+  );
+  assert.deepEqual(
+    axisLabels(mk(Array(8).fill(1)), "note", { kind: "day" })
+      .filter(({ text }) => text)
+      .map(({ text }) => text),
+    ["Nov 26", "Dec 3"],
+  );
+  const hours = hourBuckets([], day(0), Date.UTC(2026, 11, 4));
+  const labels = (zone: "local" | "utc") =>
+    axisLabels(hours, "today", { kind: "hour", zone, timeZone: "America/New_York" })
+      .filter(({ text }) => text)
+      .map(({ text }) => text);
+  assert.deepEqual(labels("local"), ["19:00", "01:00", "07:00", "13:00"]);
+  assert.deepEqual(labels("utc"), ["00:00", "06:00", "12:00", "18:00"]);
+});
