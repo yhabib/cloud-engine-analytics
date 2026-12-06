@@ -4,6 +4,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ## Unreleased
 
+- Dashboard app: the change sentence compares equal periods. Today compares the complete hours with the same hours of yesterday; Month to date compares with the same days of the previous month; no sentence is shown when the previous period is older than the stored days.
 - Analytics canister: direct calls to `http_request_update` that cannot be a valid beacon (not an event post, unknown site or origin, body over 2048 bytes, no `x-real-ip`, or the site's per-minute window full) are now rejected before execution by `system func inspect`, so they cost no cycles; a beacon refused because the site window is full is therefore no longer counted in `rejected` (the per-visitor 429 still is). `stats`, `hourly` and `overview` clamp the range to the stored days, so a huge `to` no longer traps.
 - Dashboard app: the keys 1, 2 and 3 no longer pick a range on the site page; use W, T and L for Last 7 days, Last 30 days and Last 12 months.
 - Dashboard app: the Realtime headline reads "<site> has N visitors right now." with the live count; the metric tiles and lists in Realtime are labeled "Today (UTC)", the chart is titled "Page views per minute, last 30 minutes", the tiles cannot be selected in Realtime, and the live line sits below the headline (hidden in Realtime).

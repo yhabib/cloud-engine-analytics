@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { NoteStorage } from "../lib/notes.ts";
-import type { DayRow, FullClient, HourRow, Realtime } from "../lib/shared.ts";
+import { type DayRow, type FullClient, type HourRow, isoOfDay, type Realtime } from "../lib/shared.ts";
 import { createSiteStore, LIVE_MS, POLL_MS, REALTIME_MS, RETENTION_DAYS } from "./store.ts";
 import type { SiteStats } from "./types.ts";
 
@@ -145,8 +145,9 @@ describe("createSiteStore", () => {
     expect(s.sites).toEqual(["landing", "blog"]);
     expect(s.live).toBe(7);
     expect(s.stats?.total.views).toBe(10);
-    expect(s.previous?.from).toBe(TODAY - 13);
-    expect(s.previous?.to).toBe(TODAY - 7);
+    expect(client.stats).toHaveBeenCalledWith("landing", TODAY - 13, TODAY - 7);
+    expect(s.previous?.total?.views).toBe(10);
+    expect(s.current).toBeNull();
     expect(s.baseline).toEqual([{ day: TODAY, views: 10, sessions: 10, visitors: 10, bounces: 0 }]);
     expect(s.notes).toEqual([{ day: 20495, text: "launch" }]);
     expect(listener).toHaveBeenCalled();
@@ -168,8 +169,7 @@ describe("createSiteStore", () => {
           new Promise<SiteStats>((resolve) => {
             resolveNext = resolve;
           }),
-      ) // today stats (deferred)
-      .mockResolvedValueOnce(makeStats("landing", TODAY - 1, TODAY - 1, 5)); // today previous
+      ); // today stats (deferred)
 
     const client = makeClient({ stats: statsMock });
     const urls: string[] = [];
@@ -510,5 +510,64 @@ describe("createSiteStore", () => {
     await flush();
     expect(await store.saveNote(TODAY, "nope")).toEqual({ error: "Only owners can change notes." });
     store.dispose();
+  });
+});
+
+describe("change sentence periods", () => {
+  async function load(search: string, nowMs: number, client = makeClient()) {
+    const timers = makeFakeTimers();
+    const store = createSiteStore({
+      client,
+      site: "landing",
+      canister: "rrkah-fqaaa-aaaaa-aaaaq-cai",
+      signedIn: true,
+      search,
+      now: () => nowMs,
+      setTimer: timers.setTimer,
+      clearTimer: timers.clearTimer,
+    });
+    await store.start();
+    await flush();
+    const state = store.getState();
+    store.dispose();
+    return { client, state };
+  }
+  const hourRows = (from: number, n: number): HourRow[] =>
+    Array.from({ length: n }, (_, i) => ({ hour: from + i, views: 2, sessions: 2, visitors: 1, bounces: 0 }));
+  const statsCalls = (c: FullClient) =>
+    (c.stats as ReturnType<typeof vi.fn>).mock.calls.filter(([, f, t]) => t - f < 300);
+
+  it("today compares the complete hours with the same hours of yesterday", async () => {
+    const hourly = vi.fn(async (_s: string, from: number): Promise<HourRow[]> => hourRows(from, 24));
+    const { client, state } = await load("?id=landing&range=today", NOW_MS, makeClient({ hourly }));
+    expect(hourly).toHaveBeenCalledWith("landing", (TODAY - 1) * 24, (TODAY - 1) * 24 + 23);
+    expect(statsCalls(client).some(([, f]) => f === TODAY - 1)).toBe(false);
+    expect(state.previous?.total?.visitors).toBe(12);
+    expect(state.current?.total?.visitors).toBe(12);
+  });
+
+  it("today has no previous before 01:00 UTC", async () => {
+    const { client, state } = await load("?id=landing&range=today", TODAY * DAY_MS + 30 * 60000);
+    expect(state.previous).toBeNull();
+    expect(state.current).toBeNull();
+    expect(client.hourly).toHaveBeenCalledTimes(1);
+  });
+
+  it("month to date loads the first days of the previous month", async () => {
+    const first = Math.floor(Date.UTC(2026, 2, 1) / DAY_MS);
+    const { client, state } = await load("?id=landing&range=mtd", (first + 9) * DAY_MS + 3600000);
+    const prevFirst = Math.floor(Date.UTC(2026, 1, 1) / DAY_MS);
+    expect(client.stats).toHaveBeenCalledWith("landing", prevFirst, prevFirst + 9);
+    expect(state.previous).not.toBeNull();
+    expect(state.current).toBeNull();
+  });
+
+  it("12m and a long custom range load no previous period", async () => {
+    const a = await load("?id=landing&range=12m", NOW_MS);
+    expect(a.state.previous).toBeNull();
+    expect(a.client.stats).not.toHaveBeenCalledWith("landing", TODAY - 729, TODAY - 365);
+    const b = await load(`?id=landing&range=custom&from=${isoOfDay(TODAY - 299)}&to=${isoOfDay(TODAY)}`, NOW_MS);
+    expect(b.state.previous).toBeNull();
+    expect(b.client.stats).not.toHaveBeenCalledWith("landing", TODAY - 598, TODAY - 300);
   });
 });

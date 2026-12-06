@@ -1,3 +1,4 @@
+import { type ChangeStats, hourTotals, previousPeriod } from "../lib/changes.ts";
 import { errorMessage, isNotAuthorized, isUnknownSite, NO_SITE } from "../lib/errors.ts";
 import { createNoteStore, type NoteStorage } from "../lib/notes.ts";
 import {
@@ -111,6 +112,7 @@ export function createSiteStore({
     loading: false,
     stats: null,
     previous: null,
+    current: null,
     hours: null,
     realtime: null,
     baseline: null,
@@ -299,11 +301,18 @@ export function createSiteStore({
             );
       const kind = seriesKind(range, { from, to, today });
       if (state.stats !== null) {
-        emit({ from, to, loading: true, previous: null });
+        emit({ from, to, loading: true, previous: null, current: null });
       } else {
         emit({ from, to, status: "loading", error: "", loading: false });
       }
-      const span = to - from + 1;
+      const prevPeriod = previousPeriod({
+        rangeId: range,
+        from,
+        to,
+        today,
+        nowMs: now(),
+        oldestDay: today - (RETENTION_DAYS - 1),
+      });
       const [stats, extra, previous] = await Promise.all([
         client.stats(site, from, to),
         kind === "hour"
@@ -311,14 +320,21 @@ export function createSiteStore({
           : range === "realtime"
             ? client.realtime(site)
             : null,
-        range === "realtime" || range === NOTE_RANGE
+        !prevPeriod
           ? null
-          : Promise.resolve()
-              .then(() => client.stats(site, from - span, from - 1))
-              .then(
-                (p) => p ?? null,
-                () => null,
-              ),
+          : prevPeriod.kind === "days"
+            ? Promise.resolve()
+                .then(() => client.stats(site, prevPeriod.from, prevPeriod.to))
+                .then(
+                  (p) => p ?? null,
+                  () => null,
+                )
+            : Promise.resolve()
+                .then(() => client.hourly(site, prevPeriod.prevFromHour, prevPeriod.prevFromHour + 23))
+                .then(
+                  (p) => p ?? null,
+                  () => null,
+                ),
       ]);
       if (id !== seq) return;
       if (!hasData(stats) && isOwner) {
@@ -331,6 +347,7 @@ export function createSiteStore({
             loading: false,
             stats: null,
             previous: null,
+            current: null,
             hours: null,
             realtime: null,
           });
@@ -338,12 +355,21 @@ export function createSiteStore({
           return;
         }
       }
+      let prev: ChangeStats | null = null;
+      let cur: ChangeStats | null = null;
+      if (prevPeriod?.kind === "days") {
+        prev = (previous as SiteStats | null) ?? null;
+      } else if (prevPeriod?.kind === "hours" && previous) {
+        prev = hourTotals(previous as HourRow[], prevPeriod.prevFromHour, prevPeriod.prevToHour);
+        cur = hourTotals((extra as HourRow[] | null) ?? [], prevPeriod.fromHour, prevPeriod.toHour);
+      }
       emit({
         status: "ready",
         error: "",
         loading: false,
         stats: stats as SiteStats,
-        previous: (previous as SiteStats | null) ?? null,
+        previous: prev,
+        current: cur,
         hours: kind === "hour" ? (extra as HourRow[]) : null,
         realtime: range === "realtime" ? (extra as Realtime) : null,
       });
@@ -358,6 +384,7 @@ export function createSiteStore({
           loading: false,
           stats: null,
           previous: null,
+          current: null,
           hours: null,
           realtime: null,
         });
@@ -372,6 +399,7 @@ export function createSiteStore({
         loading: false,
         stats: null,
         previous: null,
+        current: null,
         hours: null,
         realtime: null,
       });
@@ -404,6 +432,7 @@ export function createSiteStore({
       loading: false,
       stats: null,
       previous: null,
+      current: null,
       hours: null,
       realtime: null,
       baseline: null,

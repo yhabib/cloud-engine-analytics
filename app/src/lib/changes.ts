@@ -1,6 +1,6 @@
 // The "what changed" sentence of the site page. Pure: no DOM, no network.
 import { countries } from "./countries.ts";
-import type { Count, Row } from "./shared.ts";
+import { type Count, type HourRow, NOTE_RANGE, type Row } from "./shared.ts";
 
 export type ChangeMetric = "visitors" | "views" | "sessions";
 
@@ -140,4 +140,78 @@ export function describeChange({
   });
 
   return { metric: m, name, pct, direction, lead, contributors };
+}
+
+export type PreviousPeriod =
+  | { kind: "days"; from: number; to: number }
+  | { kind: "hours"; fromHour: number; toHour: number; prevFromHour: number; prevToHour: number };
+
+const DAY_MS = 86400000;
+const HOUR_MS = 3600000;
+
+function monthStart(day: number): number {
+  const d = new Date(day * DAY_MS);
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) / DAY_MS;
+}
+
+// The period the change sentence compares with, or null when there is no equal, fully stored one.
+export function previousPeriod({
+  rangeId,
+  from,
+  to,
+  today,
+  nowMs,
+  oldestDay,
+}: {
+  rangeId: string;
+  from: number;
+  to: number;
+  today: number;
+  nowMs: number;
+  oldestDay: number;
+}): PreviousPeriod | null {
+  if (rangeId === "realtime" || rangeId === NOTE_RANGE) return null;
+  if (from === today && to === today && (rangeId === "today" || rangeId === "custom")) {
+    const k = Math.floor(nowMs / HOUR_MS) - today * 24;
+    if (k <= 0) return null;
+    return {
+      kind: "hours",
+      fromHour: today * 24,
+      toHour: today * 24 + k - 1,
+      prevFromHour: (today - 1) * 24,
+      prevToHour: (today - 1) * 24 + k - 1,
+    };
+  }
+  let prevFrom: number;
+  let prevTo: number;
+  if (rangeId === "mtd") {
+    if (monthStart(from) !== from) return null;
+    const n = to - from + 1;
+    prevFrom = monthStart(from - 1);
+    prevTo = prevFrom + n - 1;
+    if (prevTo >= from) return null;
+  } else {
+    const span = to - from + 1;
+    prevFrom = from - span;
+    prevTo = from - 1;
+  }
+  if (prevFrom < oldestDay) return null;
+  return { kind: "days", from: prevFrom, to: prevTo };
+}
+
+const FIELDS = ["views", "sessions", "visitors", "bounces"] as const;
+
+// Sum of the hour rows inside fromHour..toHour. A missing hour counts as zero.
+export function hourTotals(rows: readonly HourRow[], fromHour: number, toHour: number): ChangeStats {
+  const total: Partial<Count> = {};
+  for (const f of FIELDS) {
+    if (rows.some((r) => Number.isFinite(r[f]))) total[f] = 0;
+  }
+  for (const r of rows) {
+    if (!(r.hour >= fromHour && r.hour <= toHour)) continue;
+    for (const f of FIELDS) {
+      if (Number.isFinite(r[f])) total[f] = (total[f] ?? 0) + r[f];
+    }
+  }
+  return { total };
 }

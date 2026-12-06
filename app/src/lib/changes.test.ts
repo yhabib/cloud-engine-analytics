@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type ChangeStats, describeChange } from "./changes.ts";
+import { type ChangeStats, describeChange, hourTotals, previousPeriod } from "./changes.ts";
 
 const row = (key: string, visitors: number, views = visitors, sessions = visitors) => ({
   key,
@@ -138,5 +138,87 @@ describe("describeChange", () => {
   it("returns raw label strings without HTML markup", () => {
     const out = run(mk(150, { referrers: [row("<img src=x onerror=alert(1)>", 50)] }), mk(100));
     expect(out?.contributors[0]?.label).toBe("<img src=x onerror=alert(1)>");
+  });
+});
+
+describe("previousPeriod", () => {
+  const DAY = 86400000;
+  const d = (y: number, m: number, day: number) => Date.UTC(y, m - 1, day) / DAY;
+  const today = 20500;
+  const oldestDay = today - 395;
+  const base = { today, oldestDay, nowMs: today * DAY + 9.5 * 3600000 };
+  const p = (rangeId: string, from: number, to: number, extra: Partial<typeof base> = {}) =>
+    previousPeriod({ ...base, ...extra, rangeId, from, to });
+
+  it("today compares complete hours", () => {
+    const hours = {
+      kind: "hours",
+      fromHour: today * 24,
+      toHour: today * 24 + 8,
+      prevFromHour: (today - 1) * 24,
+      prevToHour: (today - 1) * 24 + 8,
+    };
+    expect(p("today", today, today)).toEqual(hours);
+    expect(p("custom", today, today)).toEqual(hours);
+    expect(p("today", today, today, { nowMs: today * DAY + 30 * 60000 })).toBeNull();
+  });
+
+  it("month to date uses the first days of the previous month", () => {
+    expect(p("mtd", d(2026, 3, 1), d(2026, 3, 10), { oldestDay: 0 })).toEqual({
+      kind: "days",
+      from: d(2026, 2, 1),
+      to: d(2026, 2, 10),
+    });
+    expect(p("mtd", d(2026, 1, 1), d(2026, 1, 10), { oldestDay: 0 })).toEqual({
+      kind: "days",
+      from: d(2025, 12, 1),
+      to: d(2025, 12, 10),
+    });
+    expect(p("mtd", d(2026, 5, 1), d(2026, 5, 31), { oldestDay: 0 })).toBeNull();
+    expect(p("mtd", d(2026, 3, 1), d(2026, 3, 29), { oldestDay: 0 })).toBeNull();
+  });
+
+  it("applies retention", () => {
+    expect(p("12m", today - 364, today)).toBeNull();
+    const span = 10;
+    const from = oldestDay + span;
+    expect(p("custom", from, from + span - 1)).toEqual({ kind: "days", from: oldestDay, to: from - 1 });
+    expect(p("custom", from - 1, from + span - 2)).toBeNull();
+  });
+
+  it("uses the span before from for other ranges", () => {
+    expect(p("7d", today - 6, today)).toEqual({ kind: "days", from: today - 13, to: today - 7 });
+    expect(p("30d", today - 29, today)).toEqual({ kind: "days", from: today - 59, to: today - 30 });
+    expect(p("yesterday", today - 1, today - 1)).toEqual({ kind: "days", from: today - 2, to: today - 2 });
+  });
+
+  it("gives null for realtime and note", () => {
+    expect(p("realtime", today, today)).toBeNull();
+    expect(p("note", today - 3, today + 3)).toBeNull();
+  });
+});
+
+describe("hourTotals", () => {
+  const rows = [
+    { hour: 9, views: 5, sessions: 3, visitors: 2, bounces: 1 },
+    { hour: 11, views: 1, sessions: 1, visitors: 1, bounces: 0 },
+    { hour: 20, views: 100, sessions: 100, visitors: 100, bounces: 0 },
+  ];
+  it("sums only the window and treats missing hours as zero", () => {
+    expect(hourTotals(rows, 8, 12).total).toEqual({ views: 6, sessions: 4, visitors: 3, bounces: 1 });
+    expect(hourTotals(rows, 12, 15).total).toEqual({ views: 0, sessions: 0, visitors: 0, bounces: 0 });
+  });
+  it("leaves out fields the rows do not have", () => {
+    const partial = [{ hour: 9, views: 5, sessions: 3, visitors: 2 }] as never;
+    expect(hourTotals(partial, 8, 12).total).toEqual({ views: 5, sessions: 3, visitors: 2 });
+  });
+  it("feeds describeChange with a lead and no contributors", () => {
+    const cur = hourTotals(rows, 8, 12);
+    const prev = hourTotals([{ hour: 1, views: 2, sessions: 2, visitors: 2, bounces: 0 }], 0, 5);
+    const out = describeChange({ stats: cur, previous: prev, metric: "visitors", rangeId: "today" });
+    expect(out?.pct).toBe(50);
+    expect(out?.contributors).toEqual([]);
+    const noViews = hourTotals([{ hour: 9, visitors: 2 }] as never, 8, 12);
+    expect(describeChange({ stats: cur, previous: noViews, metric: "views", rangeId: "today" })).toBeNull();
   });
 });

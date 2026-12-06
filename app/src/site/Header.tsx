@@ -182,7 +182,12 @@ export function Header(props: {
   }
 
   const change = stats
-    ? describeChange({ stats, previous: state.previous, metric: state.metric, rangeId: state.range })
+    ? describeChange({
+        stats: state.current ?? stats,
+        previous: state.previous,
+        metric: state.metric,
+        rangeId: state.range,
+      })
     : null;
   const [first, second] = change?.contributors ?? [];
   const key = (label: string) => <span class="say-change-key">{label}</span>;

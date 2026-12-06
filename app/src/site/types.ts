@@ -1,3 +1,4 @@
+import type { ChangeStats } from "../lib/changes.ts";
 import type { Count, DayRow, HourRow, Realtime, Row } from "../lib/shared.ts";
 
 export type PageRow = {
@@ -62,7 +63,8 @@ export type SiteState = {
   error: string;
   loading: boolean;
   stats: SiteStats | null;
-  previous: SiteStats | null;
+  previous: ChangeStats | null;
+  current: ChangeStats | null;
   hours: HourRow[] | null;
   realtime: Realtime | null;
   baseline: DayRow[] | null;
