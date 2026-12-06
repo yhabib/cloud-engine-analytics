@@ -1,12 +1,13 @@
 const RESET_MS = 1600;
 type CopyButton = Pick<HTMLElement, "dataset" | "textContent">;
-const timers = new WeakMap<CopyButton, number>();
+type TimerId = ReturnType<typeof setTimeout>;
+const timers = new WeakMap<CopyButton, TimerId>();
 
 export interface CopyDeps {
   doc: Pick<Document, "getElementById">;
   clipboard: Pick<Clipboard, "writeText">;
-  setTimer: (fn: () => void, ms: number) => number;
-  clearTimer: (id: number) => void;
+  setTimer: (fn: () => void, ms: number) => TimerId;
+  clearTimer: (id: TimerId) => void;
 }
 
 export async function copyFrom(button: CopyButton, { doc, clipboard, setTimer, clearTimer }: CopyDeps) {
