@@ -2,7 +2,17 @@ import type { ComponentChildren } from "preact";
 import { useRef, useState } from "preact/hooks";
 import { nextTabIndex } from "../lib/ledger.ts";
 
-export type TabSpec = { id: string; title: string; body: ComponentChildren; class?: string };
+export type TabSpec = {
+  id: string;
+  title: string;
+  body: ComponentChildren;
+  class?: string;
+  action?: ComponentChildren;
+};
+
+function TabAction({ action }: { action: ComponentChildren }) {
+  return <>{action}</>;
+}
 
 // A ledger section with a heading and an accessible tab list: roving tabindex, arrow keys, Home and End. Panels stay mounted, hidden.
 export function Tabs(props: { title: string; name: string; tabs: TabSpec[]; after?: ComponentChildren }) {
@@ -10,6 +20,7 @@ export function Tabs(props: { title: string; name: string; tabs: TabSpec[]; afte
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const prefix = "ledger";
   const count = props.tabs.length;
+  const active = props.tabs[selected];
   const choose = (index: number, focus: boolean) => {
     setSelected(index);
     if (focus) refs.current[index]?.focus();
@@ -44,6 +55,7 @@ export function Tabs(props: { title: string; name: string; tabs: TabSpec[]; afte
             </button>
           ))}
         </div>
+        {active?.action && <TabAction key={active.id} action={active.action} />}
       </div>
       {props.tabs.map((tab, i) => (
         <TabPanel key={tab.id} tab={tab} prefix={prefix} shown={i === selected} />
