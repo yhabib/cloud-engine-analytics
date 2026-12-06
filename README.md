@@ -142,6 +142,9 @@ For each UTC day it counts page views, sessions and unique visitors, in total an
 - path
 - referrer host
 - UTM source
+- UTM medium
+- UTM campaign
+- ref
 - device class
 - browser
 - OS
@@ -166,7 +169,7 @@ Custom events keep a count and unique visitors per name and UTC day. A visitor i
 
 One site counts at most 100000 distinct visitors per UTC day. After that, page views of new visitors are still counted, but not as new visitors or sessions.
 
-The body of a beacon is UTF-8 text in `application/x-www-form-urlencoded` form, at most 2048 bytes. The keys are `n` (event name, empty or `pageview` for a page view), `p` (path), `r` (referrer origin, e.g. https://news.ycombinator.com), `u` (`utm_source`), `l` (browser language) and `z` (IANA time zone) and the optional `v` (event value, ignored on page views). The canister also accepts a full referrer URL and stores only its host, up to 100 characters. Unknown keys are ignored. A body that does not parse gets a 400.
+The body of a beacon is UTF-8 text in `application/x-www-form-urlencoded` form, at most 2048 bytes. The keys are `n` (event name, empty or `pageview` for a page view), `p` (path), `r` (referrer origin, e.g. https://news.ycombinator.com), `u` (`utm_source`), `m` (`utm_medium`), `c` (`utm_campaign`), `f` (`ref`), `l` (browser language) and `z` (IANA time zone), plus the optional `v` (event value, ignored on page views). The canister also accepts a full referrer URL and stores only its host, up to 100 characters. Unknown keys are ignored. A body that does not parse gets a 400.
 
 Device class, browser and OS come from the `User-Agent` header.
 
@@ -266,39 +269,56 @@ Add the script to every page of the app:
 
 The tracker groups the path with these patterns before it sends the beacon, so the raw ID never leaves the browser. The canister applies its own list afterwards.
 
-The script sends one beacon on page load and one more on each route change to a new path (`pushState`, `replaceState` and back/forward). A change that keeps the path sends nothing. It does nothing on localhost.
+The tag must be a classic script (`<script defer ...>`), not `type="module"`, because `document.currentScript` is null in a module script and the tracker then does nothing.
+
+The script sends one page view when the page is shown (a prerendered page waits until it is shown; a page never shown is not counted), one on `pushState`, back/forward or a hash route change to a new path, and one on a restore from the back/forward cache. `replaceState` never counts a page view: for example, a client redirect from `/` to `/en` counts one view, of `/`. A change that keeps the path sends nothing. It does nothing on localhost. The tracker starts once per site ID and canister URL, so two tags, or the tag plus `init()`, do not count twice.
 
 A hash change to a route hash (`#/...`) sends a page view whose path is the pathname joined with the route, without the `#` and without any query or second `#` in the fragment: `/#/about` is recorded as `/about`, and `/app/#/about?token=x` as `/app/about`. A plain anchor like `#section` sends nothing. Custom events use the same path. To turn this off, add `data-hash-routes="false"` to the script tag: the script then ignores the hash and records only the pathname. Known limit: a hash route `/#/about` and a real page `/about` on the same site are recorded as the same path.
 
-### With the package
+To keep custom event calls made before `tracker.js` runs, put this inline classic script before the tracker tag:
 
-`init({ siteId, canisterUrl })` starts the same tracker. Pass `hashRoutes: false` to turn off hash route page views, like `data-hash-routes="false"`. Pass `pathPatterns: ["/proposal/:id"]` for the same list as `data-path-patterns`.
-
-The body of a beacon is URL-encoded text sent as `text/plain`, with the keys `n` (event name, empty for a page view), `p` (path), `r` (referrer origin), `u` (UTM source), `l` (language) and `z` (time zone), plus `v` (event value) as the last key, only when it is not empty. It uses no cookie, no `localStorage` and no `sessionStorage`.
-
-To record a custom event, call `cea.track(name)`:
-
-```js
-cea.track("signup");
+```html
+<script>window.cea=window.cea||{q:[],track:function(n,v){cea.q.push([n,v])}}</script>
 ```
 
-`cea.track(name, value)` takes an optional second argument, one string. It is sent as the key `v` (the last key, only when it is not empty) and the canister stores the event as `name:value`, for example `wallet_connect:plug`. With the package, the same call is `track(name, value?)`.
+When `tracker.js` loads, it sends the queued calls in order after the first page view. A Content Security Policy without `'unsafe-inline'` must allow this inline script with a hash or nonce in `script-src`.
+
+### With the package
+
+The package exports only `init`. `init({ siteId, canisterUrl })` starts the same tracker and returns an object with `track(name, value?)`:
+
+```js
+const tracker = init({ siteId, canisterUrl });
+tracker.track("signup");
+```
+
+Pass `hashRoutes: false` to turn off hash route page views, like `data-hash-routes="false"`. Pass `pathPatterns: ["/proposal/:id"]` for the same list as `data-path-patterns`.
+
+The body of a beacon is URL-encoded text sent as `text/plain`, with the keys `n` (event name, empty for a page view), `p` (path), `r` (referrer origin), `u` (`utm_source`), `m` (`utm_medium`), `c` (`utm_campaign`), `f` (`ref`), `l` (language) and `z` (time zone), plus `v` (event value) as the last key, only when it is not empty. It uses no cookie, no `localStorage` and no `sessionStorage`.
+
+To record a custom event, call `window.cea?.track(name)`. The optional call does nothing instead of throwing when `tracker.js` is blocked or has not loaded yet:
+
+```js
+window.cea?.track("signup");
+```
+
+`window.cea?.track(name, value)` takes an optional second argument, one string. It is sent as the key `v` (the last key, only when it is not empty) and the canister stores the event as `name:value`, for example `wallet_connect:plug`. With the package, call `tracker.track(name, value?)` on the object that `init` returns.
 
 ### Recipes for dapps
 
 After a wallet or Internet Identity login succeeds:
 
 ```js
-cea.track("wallet_connect", "plug");
+window.cea?.track("wallet_connect", "plug");
 ```
 
 After an awaited canister call returns without error, with the method name as the value:
 
 ```js
-cea.track("canister_call_ok", "transfer");
+window.cea?.track("canister_call_ok", "transfer");
 ```
 
-The same works with `track` from the package. Never send a principal, account ID, wallet address or any other user identifier as the name or the value. Values must come from a small fixed set, such as a wallet kind (`ii`, `plug`, `oisy`) or a method name.
+The same works with the `track` of the object that `init` returns. Never send a principal, account ID, wallet address or any other user identifier as the name or the value. Values must come from a small fixed set, such as a wallet kind (`ii`, `plug`, `oisy`) or a method name.
 
 ## Dashboard
 
