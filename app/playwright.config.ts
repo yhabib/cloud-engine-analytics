@@ -1,0 +1,21 @@
+import { defineConfig, devices } from "@playwright/test";
+
+const port = 4173;
+declare const process: { env: Record<string, string | undefined> };
+
+export default defineConfig({
+  testDir: "e2e",
+  testMatch: "**/*.spec.ts",
+  outputDir: "test-results",
+  reporter: [["list"], ["html", { open: "never", outputFolder: "playwright-report" }]],
+  fullyParallel: true,
+  forbidOnly: !!process.env.CI,
+  retries: 0,
+  use: { baseURL: `http://127.0.0.1:${port}`, trace: "retain-on-failure" },
+  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  webServer: {
+    command: `node e2e/serve.mjs dist-e2e ${port}`,
+    url: `http://127.0.0.1:${port}/`,
+    reuseExistingServer: !process.env.CI,
+  },
+});

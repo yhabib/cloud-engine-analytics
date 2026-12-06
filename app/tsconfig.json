@@ -8,10 +8,11 @@
     "allowJs": true,
     "checkJs": false,
     "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
     "verbatimModuleSyntax": true,
     "erasableSyntaxOnly": true,
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["settings/**/*.ts", "dashboard/**/*.js", "../shared/ui/**/*.ts"]
+  "include": ["settings/**/*.ts", "dashboard/**/*.js", "../shared/ui/**/*.ts", "e2e/**/*.ts", "playwright.config.ts"]
 }

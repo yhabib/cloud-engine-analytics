@@ -1,0 +1,4376 @@
+{
+  "principal": "rdmx6-jaaaa-aaaaa-aaadq-cai",
+  "sites": [
+    {
+      "id": "landing",
+      "origins": ["https://landing.example"],
+      "isPublic": true,
+      "pathPatterns": ["/docs/*"]
+    },
+    {
+      "id": "shop",
+      "origins": ["https://shop.example"],
+      "isPublic": false,
+      "pathPatterns": []
+    }
+  ],
+  "overview": {
+    "landing": [
+      {
+        "hoursAgo": 47,
+        "views": 15,
+        "sessions": 11,
+        "visitors": 9,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 46,
+        "views": 8,
+        "sessions": 6,
+        "visitors": 5,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 45,
+        "views": 12,
+        "sessions": 8,
+        "visitors": 7,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 44,
+        "views": 5,
+        "sessions": 4,
+        "visitors": 3,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 43,
+        "views": 9,
+        "sessions": 6,
+        "visitors": 5,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 42,
+        "views": 13,
+        "sessions": 9,
+        "visitors": 8,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 41,
+        "views": 6,
+        "sessions": 4,
+        "visitors": 4,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 40,
+        "views": 10,
+        "sessions": 7,
+        "visitors": 6,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 39,
+        "views": 14,
+        "sessions": 10,
+        "visitors": 8,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 38,
+        "views": 7,
+        "sessions": 5,
+        "visitors": 4,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 37,
+        "views": 11,
+        "sessions": 8,
+        "visitors": 7,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 36,
+        "views": 15,
+        "sessions": 11,
+        "visitors": 9,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 35,
+        "views": 8,
+        "sessions": 6,
+        "visitors": 5,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 34,
+        "views": 12,
+        "sessions": 8,
+        "visitors": 7,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 33,
+        "views": 5,
+        "sessions": 4,
+        "visitors": 3,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 32,
+        "views": 9,
+        "sessions": 6,
+        "visitors": 5,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 31,
+        "views": 13,
+        "sessions": 9,
+        "visitors": 8,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 30,
+        "views": 6,
+        "sessions": 4,
+        "visitors": 4,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 29,
+        "views": 10,
+        "sessions": 7,
+        "visitors": 6,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 28,
+        "views": 14,
+        "sessions": 10,
+        "visitors": 8,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 27,
+        "views": 7,
+        "sessions": 5,
+        "visitors": 4,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 26,
+        "views": 11,
+        "sessions": 8,
+        "visitors": 7,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 25,
+        "views": 15,
+        "sessions": 11,
+        "visitors": 9,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 24,
+        "views": 8,
+        "sessions": 6,
+        "visitors": 5,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 23,
+        "views": 12,
+        "sessions": 8,
+        "visitors": 7,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 22,
+        "views": 5,
+        "sessions": 4,
+        "visitors": 3,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 21,
+        "views": 9,
+        "sessions": 6,
+        "visitors": 5,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 20,
+        "views": 13,
+        "sessions": 9,
+        "visitors": 8,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 19,
+        "views": 6,
+        "sessions": 4,
+        "visitors": 4,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 18,
+        "views": 10,
+        "sessions": 7,
+        "visitors": 6,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 17,
+        "views": 14,
+        "sessions": 10,
+        "visitors": 8,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 16,
+        "views": 7,
+        "sessions": 5,
+        "visitors": 4,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 15,
+        "views": 11,
+        "sessions": 8,
+        "visitors": 7,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 14,
+        "views": 15,
+        "sessions": 11,
+        "visitors": 9,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 13,
+        "views": 8,
+        "sessions": 6,
+        "visitors": 5,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 12,
+        "views": 12,
+        "sessions": 8,
+        "visitors": 7,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 11,
+        "views": 5,
+        "sessions": 4,
+        "visitors": 3,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 10,
+        "views": 9,
+        "sessions": 6,
+        "visitors": 5,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 9,
+        "views": 13,
+        "sessions": 9,
+        "visitors": 8,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 8,
+        "views": 6,
+        "sessions": 4,
+        "visitors": 4,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 7,
+        "views": 10,
+        "sessions": 7,
+        "visitors": 6,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 6,
+        "views": 14,
+        "sessions": 10,
+        "visitors": 8,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 5,
+        "views": 7,
+        "sessions": 5,
+        "visitors": 4,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 4,
+        "views": 11,
+        "sessions": 8,
+        "visitors": 7,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 3,
+        "views": 15,
+        "sessions": 11,
+        "visitors": 9,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 2,
+        "views": 8,
+        "sessions": 6,
+        "visitors": 5,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 1,
+        "views": 12,
+        "sessions": 8,
+        "visitors": 7,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 0,
+        "views": 5,
+        "sessions": 4,
+        "visitors": 3,
+        "bounces": 1
+      }
+    ],
+    "shop": [
+      {
+        "hoursAgo": 59,
+        "views": 6,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      },
+      {
+        "hoursAgo": 58,
+        "views": 5,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      },
+      {
+        "hoursAgo": 57,
+        "views": 4,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      },
+      {
+        "hoursAgo": 56,
+        "views": 3,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      },
+      {
+        "hoursAgo": 55,
+        "views": 2,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      },
+      {
+        "hoursAgo": 54,
+        "views": 6,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      },
+      {
+        "hoursAgo": 53,
+        "views": 5,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      },
+      {
+        "hoursAgo": 52,
+        "views": 4,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      },
+      {
+        "hoursAgo": 51,
+        "views": 3,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      },
+      {
+        "hoursAgo": 50,
+        "views": 2,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      },
+      {
+        "hoursAgo": 49,
+        "views": 6,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      },
+      {
+        "hoursAgo": 48,
+        "views": 5,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      },
+      {
+        "hoursAgo": 47,
+        "views": 4,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      },
+      {
+        "hoursAgo": 46,
+        "views": 3,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      },
+      {
+        "hoursAgo": 45,
+        "views": 2,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      },
+      {
+        "hoursAgo": 44,
+        "views": 6,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      },
+      {
+        "hoursAgo": 43,
+        "views": 5,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      },
+      {
+        "hoursAgo": 42,
+        "views": 4,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      },
+      {
+        "hoursAgo": 41,
+        "views": 3,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      },
+      {
+        "hoursAgo": 40,
+        "views": 2,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      },
+      {
+        "hoursAgo": 39,
+        "views": 6,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      },
+      {
+        "hoursAgo": 38,
+        "views": 5,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      },
+      {
+        "hoursAgo": 37,
+        "views": 4,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      },
+      {
+        "hoursAgo": 36,
+        "views": 3,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      },
+      {
+        "hoursAgo": 35,
+        "views": 2,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      },
+      {
+        "hoursAgo": 34,
+        "views": 6,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      },
+      {
+        "hoursAgo": 33,
+        "views": 5,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      },
+      {
+        "hoursAgo": 32,
+        "views": 4,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      },
+      {
+        "hoursAgo": 31,
+        "views": 3,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      },
+      {
+        "hoursAgo": 30,
+        "views": 2,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      },
+      {
+        "hoursAgo": 29,
+        "views": 6,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      },
+      {
+        "hoursAgo": 28,
+        "views": 5,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      },
+      {
+        "hoursAgo": 27,
+        "views": 4,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      },
+      {
+        "hoursAgo": 26,
+        "views": 3,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      },
+      {
+        "hoursAgo": 25,
+        "views": 2,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      },
+      {
+        "hoursAgo": 24,
+        "views": 6,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      },
+      {
+        "hoursAgo": 23,
+        "views": 5,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      },
+      {
+        "hoursAgo": 22,
+        "views": 4,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      },
+      {
+        "hoursAgo": 21,
+        "views": 3,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      },
+      {
+        "hoursAgo": 20,
+        "views": 2,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      },
+      {
+        "hoursAgo": 19,
+        "views": 6,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      },
+      {
+        "hoursAgo": 18,
+        "views": 5,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      },
+      {
+        "hoursAgo": 17,
+        "views": 4,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      },
+      {
+        "hoursAgo": 16,
+        "views": 3,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      },
+      {
+        "hoursAgo": 15,
+        "views": 2,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      },
+      {
+        "hoursAgo": 14,
+        "views": 6,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      },
+      {
+        "hoursAgo": 13,
+        "views": 5,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      },
+      {
+        "hoursAgo": 12,
+        "views": 4,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      },
+      {
+        "hoursAgo": 11,
+        "views": 3,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      },
+      {
+        "hoursAgo": 10,
+        "views": 2,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      },
+      {
+        "hoursAgo": 9,
+        "views": 6,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      },
+      {
+        "hoursAgo": 8,
+        "views": 5,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      },
+      {
+        "hoursAgo": 7,
+        "views": 4,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      },
+      {
+        "hoursAgo": 6,
+        "views": 3,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      },
+      {
+        "hoursAgo": 5,
+        "views": 2,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      },
+      {
+        "hoursAgo": 4,
+        "views": 6,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      },
+      {
+        "hoursAgo": 3,
+        "views": 5,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      },
+      {
+        "hoursAgo": 2,
+        "views": 4,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      },
+      {
+        "hoursAgo": 1,
+        "views": 3,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      },
+      {
+        "hoursAgo": 0,
+        "views": 2,
+        "sessions": 2,
+        "visitors": 2,
+        "bounces": 0
+      }
+    ]
+  },
+  "stats": {
+    "landing": {
+      "days": [
+        {
+          "daysAgo": 399,
+          "views": 43,
+          "sessions": 30,
+          "visitors": 26,
+          "bounces": 9
+        },
+        {
+          "daysAgo": 398,
+          "views": 66,
+          "sessions": 46,
+          "visitors": 40,
+          "bounces": 13
+        },
+        {
+          "daysAgo": 397,
+          "views": 89,
+          "sessions": 62,
+          "visitors": 53,
+          "bounces": 18
+        },
+        {
+          "daysAgo": 396,
+          "views": 52,
+          "sessions": 36,
+          "visitors": 31,
+          "bounces": 10
+        },
+        {
+          "daysAgo": 395,
+          "views": 75,
+          "sessions": 53,
+          "visitors": 45,
+          "bounces": 15
+        },
+        {
+          "daysAgo": 394,
+          "views": 98,
+          "sessions": 69,
+          "visitors": 59,
+          "bounces": 20
+        },
+        {
+          "daysAgo": 393,
+          "views": 61,
+          "sessions": 43,
+          "visitors": 37,
+          "bounces": 12
+        },
+        {
+          "daysAgo": 392,
+          "views": 84,
+          "sessions": 59,
+          "visitors": 50,
+          "bounces": 17
+        },
+        {
+          "daysAgo": 391,
+          "views": 47,
+          "sessions": 33,
+          "visitors": 28,
+          "bounces": 9
+        },
+        {
+          "daysAgo": 390,
+          "views": 70,
+          "sessions": 49,
+          "visitors": 42,
+          "bounces": 14
+        },
+        {
+          "daysAgo": 389,
+          "views": 93,
+          "sessions": 65,
+          "visitors": 56,
+          "bounces": 19
+        },
+        {
+          "daysAgo": 388,
+          "views": 56,
+          "sessions": 39,
+          "visitors": 34,
+          "bounces": 11
+        },
+        {
+          "daysAgo": 387,
+          "views": 79,
+          "sessions": 55,
+          "visitors": 47,
+          "bounces": 16
+        },
+        {
+          "daysAgo": 386,
+          "views": 42,
+          "sessions": 29,
+          "visitors": 25,
+          "bounces": 8
+        },
+        {
+          "daysAgo": 385,
+          "views": 65,
+          "sessions": 46,
+          "visitors": 39,
+          "bounces": 13
+        },
+        {
+          "daysAgo": 384,
+          "views": 88,
+          "sessions": 62,
+          "visitors": 53,
+          "bounces": 18
+        },
+        {
+          "daysAgo": 383,
+          "views": 51,
+          "sessions": 36,
+          "visitors": 31,
+          "bounces": 10
+        },
+        {
+          "daysAgo": 382,
+          "views": 74,
+          "sessions": 52,
+          "visitors": 44,
+          "bounces": 15
+        },
+        {
+          "daysAgo": 381,
+          "views": 97,
+          "sessions": 68,
+          "visitors": 58,
+          "bounces": 19
+        },
+        {
+          "daysAgo": 380,
+          "views": 60,
+          "sessions": 42,
+          "visitors": 36,
+          "bounces": 12
+        },
+        {
+          "daysAgo": 379,
+          "views": 83,
+          "sessions": 58,
+          "visitors": 50,
+          "bounces": 17
+        },
+        {
+          "daysAgo": 378,
+          "views": 46,
+          "sessions": 32,
+          "visitors": 28,
+          "bounces": 9
+        },
+        {
+          "daysAgo": 377,
+          "views": 69,
+          "sessions": 48,
+          "visitors": 41,
+          "bounces": 14
+        },
+        {
+          "daysAgo": 376,
+          "views": 92,
+          "sessions": 64,
+          "visitors": 55,
+          "bounces": 18
+        },
+        {
+          "daysAgo": 375,
+          "views": 55,
+          "sessions": 39,
+          "visitors": 33,
+          "bounces": 11
+        },
+        {
+          "daysAgo": 374,
+          "views": 78,
+          "sessions": 55,
+          "visitors": 47,
+          "bounces": 16
+        },
+        {
+          "daysAgo": 373,
+          "views": 41,
+          "sessions": 29,
+          "visitors": 25,
+          "bounces": 8
+        },
+        {
+          "daysAgo": 372,
+          "views": 64,
+          "sessions": 45,
+          "visitors": 38,
+          "bounces": 13
+        },
+        {
+          "daysAgo": 371,
+          "views": 87,
+          "sessions": 61,
+          "visitors": 52,
+          "bounces": 17
+        },
+        {
+          "daysAgo": 370,
+          "views": 50,
+          "sessions": 35,
+          "visitors": 30,
+          "bounces": 10
+        },
+        {
+          "daysAgo": 369,
+          "views": 73,
+          "sessions": 51,
+          "visitors": 44,
+          "bounces": 15
+        },
+        {
+          "daysAgo": 368,
+          "views": 96,
+          "sessions": 67,
+          "visitors": 58,
+          "bounces": 19
+        },
+        {
+          "daysAgo": 367,
+          "views": 59,
+          "sessions": 41,
+          "visitors": 35,
+          "bounces": 12
+        },
+        {
+          "daysAgo": 366,
+          "views": 82,
+          "sessions": 57,
+          "visitors": 49,
+          "bounces": 16
+        },
+        {
+          "daysAgo": 365,
+          "views": 45,
+          "sessions": 31,
+          "visitors": 27,
+          "bounces": 9
+        },
+        {
+          "daysAgo": 364,
+          "views": 68,
+          "sessions": 48,
+          "visitors": 41,
+          "bounces": 14
+        },
+        {
+          "daysAgo": 363,
+          "views": 91,
+          "sessions": 64,
+          "visitors": 55,
+          "bounces": 18
+        },
+        {
+          "daysAgo": 362,
+          "views": 54,
+          "sessions": 38,
+          "visitors": 32,
+          "bounces": 11
+        },
+        {
+          "daysAgo": 361,
+          "views": 77,
+          "sessions": 54,
+          "visitors": 46,
+          "bounces": 15
+        },
+        {
+          "daysAgo": 360,
+          "views": 40,
+          "sessions": 28,
+          "visitors": 24,
+          "bounces": 8
+        },
+        {
+          "daysAgo": 359,
+          "views": 63,
+          "sessions": 44,
+          "visitors": 38,
+          "bounces": 13
+        },
+        {
+          "daysAgo": 358,
+          "views": 86,
+          "sessions": 60,
+          "visitors": 52,
+          "bounces": 17
+        },
+        {
+          "daysAgo": 357,
+          "views": 49,
+          "sessions": 34,
+          "visitors": 29,
+          "bounces": 10
+        },
+        {
+          "daysAgo": 356,
+          "views": 72,
+          "sessions": 50,
+          "visitors": 43,
+          "bounces": 14
+        },
+        {
+          "daysAgo": 355,
+          "views": 95,
+          "sessions": 67,
+          "visitors": 57,
+          "bounces": 19
+        },
+        {
+          "daysAgo": 354,
+          "views": 58,
+          "sessions": 41,
+          "visitors": 35,
+          "bounces": 12
+        },
+        {
+          "daysAgo": 353,
+          "views": 81,
+          "sessions": 57,
+          "visitors": 49,
+          "bounces": 16
+        },
+        {
+          "daysAgo": 352,
+          "views": 44,
+          "sessions": 31,
+          "visitors": 26,
+          "bounces": 9
+        },
+        {
+          "daysAgo": 351,
+          "views": 67,
+          "sessions": 47,
+          "visitors": 40,
+          "bounces": 13
+        },
+        {
+          "daysAgo": 350,
+          "views": 90,
+          "sessions": 63,
+          "visitors": 54,
+          "bounces": 18
+        },
+        {
+          "daysAgo": 349,
+          "views": 53,
+          "sessions": 37,
+          "visitors": 32,
+          "bounces": 11
+        },
+        {
+          "daysAgo": 348,
+          "views": 76,
+          "sessions": 53,
+          "visitors": 46,
+          "bounces": 15
+        },
+        {
+          "daysAgo": 347,
+          "views": 99,
+          "sessions": 69,
+          "visitors": 59,
+          "bounces": 20
+        },
+        {
+          "daysAgo": 346,
+          "views": 62,
+          "sessions": 43,
+          "visitors": 37,
+          "bounces": 12
+        },
+        {
+          "daysAgo": 345,
+          "views": 85,
+          "sessions": 59,
+          "visitors": 51,
+          "bounces": 17
+        },
+        {
+          "daysAgo": 344,
+          "views": 48,
+          "sessions": 34,
+          "visitors": 29,
+          "bounces": 10
+        },
+        {
+          "daysAgo": 343,
+          "views": 71,
+          "sessions": 50,
+          "visitors": 43,
+          "bounces": 14
+        },
+        {
+          "daysAgo": 342,
+          "views": 94,
+          "sessions": 66,
+          "visitors": 56,
+          "bounces": 19
+        },
+        {
+          "daysAgo": 341,
+          "views": 57,
+          "sessions": 40,
+          "visitors": 34,
+          "bounces": 11
+        },
+        {
+          "daysAgo": 340,
+          "views": 80,
+          "sessions": 56,
+          "visitors": 48,
+          "bounces": 16
+        },
+        {
+          "daysAgo": 339,
+          "views": 43,
+          "sessions": 30,
+          "visitors": 26,
+          "bounces": 9
+        },
+        {
+          "daysAgo": 338,
+          "views": 66,
+          "sessions": 46,
+          "visitors": 40,
+          "bounces": 13
+        },
+        {
+          "daysAgo": 337,
+          "views": 89,
+          "sessions": 62,
+          "visitors": 53,
+          "bounces": 18
+        },
+        {
+          "daysAgo": 336,
+          "views": 52,
+          "sessions": 36,
+          "visitors": 31,
+          "bounces": 10
+        },
+        {
+          "daysAgo": 335,
+          "views": 75,
+          "sessions": 53,
+          "visitors": 45,
+          "bounces": 15
+        },
+        {
+          "daysAgo": 334,
+          "views": 98,
+          "sessions": 69,
+          "visitors": 59,
+          "bounces": 20
+        },
+        {
+          "daysAgo": 333,
+          "views": 61,
+          "sessions": 43,
+          "visitors": 37,
+          "bounces": 12
+        },
+        {
+          "daysAgo": 332,
+          "views": 84,
+          "sessions": 59,
+          "visitors": 50,
+          "bounces": 17
+        },
+        {
+          "daysAgo": 331,
+          "views": 47,
+          "sessions": 33,
+          "visitors": 28,
+          "bounces": 9
+        },
+        {
+          "daysAgo": 330,
+          "views": 70,
+          "sessions": 49,
+          "visitors": 42,
+          "bounces": 14
+        },
+        {
+          "daysAgo": 329,
+          "views": 93,
+          "sessions": 65,
+          "visitors": 56,
+          "bounces": 19
+        },
+        {
+          "daysAgo": 328,
+          "views": 56,
+          "sessions": 39,
+          "visitors": 34,
+          "bounces": 11
+        },
+        {
+          "daysAgo": 327,
+          "views": 79,
+          "sessions": 55,
+          "visitors": 47,
+          "bounces": 16
+        },
+        {
+          "daysAgo": 326,
+          "views": 42,
+          "sessions": 29,
+          "visitors": 25,
+          "bounces": 8
+        },
+        {
+          "daysAgo": 325,
+          "views": 65,
+          "sessions": 46,
+          "visitors": 39,
+          "bounces": 13
+        },
+        {
+          "daysAgo": 324,
+          "views": 88,
+          "sessions": 62,
+          "visitors": 53,
+          "bounces": 18
+        },
+        {
+          "daysAgo": 323,
+          "views": 51,
+          "sessions": 36,
+          "visitors": 31,
+          "bounces": 10
+        },
+        {
+          "daysAgo": 322,
+          "views": 74,
+          "sessions": 52,
+          "visitors": 44,
+          "bounces": 15
+        },
+        {
+          "daysAgo": 321,
+          "views": 97,
+          "sessions": 68,
+          "visitors": 58,
+          "bounces": 19
+        },
+        {
+          "daysAgo": 320,
+          "views": 60,
+          "sessions": 42,
+          "visitors": 36,
+          "bounces": 12
+        },
+        {
+          "daysAgo": 319,
+          "views": 83,
+          "sessions": 58,
+          "visitors": 50,
+          "bounces": 17
+        },
+        {
+          "daysAgo": 318,
+          "views": 46,
+          "sessions": 32,
+          "visitors": 28,
+          "bounces": 9
+        },
+        {
+          "daysAgo": 317,
+          "views": 69,
+          "sessions": 48,
+          "visitors": 41,
+          "bounces": 14
+        },
+        {
+          "daysAgo": 316,
+          "views": 92,
+          "sessions": 64,
+          "visitors": 55,
+          "bounces": 18
+        },
+        {
+          "daysAgo": 315,
+          "views": 55,
+          "sessions": 39,
+          "visitors": 33,
+          "bounces": 11
+        },
+        {
+          "daysAgo": 314,
+          "views": 78,
+          "sessions": 55,
+          "visitors": 47,
+          "bounces": 16
+        },
+        {
+          "daysAgo": 313,
+          "views": 41,
+          "sessions": 29,
+          "visitors": 25,
+          "bounces": 8
+        },
+        {
+          "daysAgo": 312,
+          "views": 64,
+          "sessions": 45,
+          "visitors": 38,
+          "bounces": 13
+        },
+        {
+          "daysAgo": 311,
+          "views": 87,
+          "sessions": 61,
+          "visitors": 52,
+          "bounces": 17
+        },
+        {
+          "daysAgo": 310,
+          "views": 50,
+          "sessions": 35,
+          "visitors": 30,
+          "bounces": 10
+        },
+        {
+          "daysAgo": 309,
+          "views": 73,
+          "sessions": 51,
+          "visitors": 44,
+          "bounces": 15
+        },
+        {
+          "daysAgo": 308,
+          "views": 96,
+          "sessions": 67,
+          "visitors": 58,
+          "bounces": 19
+        },
+        {
+          "daysAgo": 307,
+          "views": 59,
+          "sessions": 41,
+          "visitors": 35,
+          "bounces": 12
+        },
+        {
+          "daysAgo": 306,
+          "views": 82,
+          "sessions": 57,
+          "visitors": 49,
+          "bounces": 16
+        },
+        {
+          "daysAgo": 305,
+          "views": 45,
+          "sessions": 31,
+          "visitors": 27,
+          "bounces": 9
+        },
+        {
+          "daysAgo": 304,
+          "views": 68,
+          "sessions": 48,
+          "visitors": 41,
+          "bounces": 14
+        },
+        {
+          "daysAgo": 303,
+          "views": 91,
+          "sessions": 64,
+          "visitors": 55,
+          "bounces": 18
+        },
+        {
+          "daysAgo": 302,
+          "views": 54,
+          "sessions": 38,
+          "visitors": 32,
+          "bounces": 11
+        },
+        {
+          "daysAgo": 301,
+          "views": 77,
+          "sessions": 54,
+          "visitors": 46,
+          "bounces": 15
+        },
+        {
+          "daysAgo": 300,
+          "views": 40,
+          "sessions": 28,
+          "visitors": 24,
+          "bounces": 8
+        },
+        {
+          "daysAgo": 299,
+          "views": 63,
+          "sessions": 44,
+          "visitors": 38,
+          "bounces": 13
+        },
+        {
+          "daysAgo": 298,
+          "views": 86,
+          "sessions": 60,
+          "visitors": 52,
+          "bounces": 17
+        },
+        {
+          "daysAgo": 297,
+          "views": 49,
+          "sessions": 34,
+          "visitors": 29,
+          "bounces": 10
+        },
+        {
+          "daysAgo": 296,
+          "views": 72,
+          "sessions": 50,
+          "visitors": 43,
+          "bounces": 14
+        },
+        {
+          "daysAgo": 295,
+          "views": 95,
+          "sessions": 67,
+          "visitors": 57,
+          "bounces": 19
+        },
+        {
+          "daysAgo": 294,
+          "views": 58,
+          "sessions": 41,
+          "visitors": 35,
+          "bounces": 12
+        },
+        {
+          "daysAgo": 293,
+          "views": 81,
+          "sessions": 57,
+          "visitors": 49,
+          "bounces": 16
+        },
+        {
+          "daysAgo": 292,
+          "views": 44,
+          "sessions": 31,
+          "visitors": 26,
+          "bounces": 9
+        },
+        {
+          "daysAgo": 291,
+          "views": 67,
+          "sessions": 47,
+          "visitors": 40,
+          "bounces": 13
+        },
+        {
+          "daysAgo": 290,
+          "views": 90,
+          "sessions": 63,
+          "visitors": 54,
+          "bounces": 18
+        },
+        {
+          "daysAgo": 289,
+          "views": 53,
+          "sessions": 37,
+          "visitors": 32,
+          "bounces": 11
+        },
+        {
+          "daysAgo": 288,
+          "views": 76,
+          "sessions": 53,
+          "visitors": 46,
+          "bounces": 15
+        },
+        {
+          "daysAgo": 287,
+          "views": 99,
+          "sessions": 69,
+          "visitors": 59,
+          "bounces": 20
+        },
+        {
+          "daysAgo": 286,
+          "views": 62,
+          "sessions": 43,
+          "visitors": 37,
+          "bounces": 12
+        },
+        {
+          "daysAgo": 285,
+          "views": 85,
+          "sessions": 59,
+          "visitors": 51,
+          "bounces": 17
+        },
+        {
+          "daysAgo": 284,
+          "views": 48,
+          "sessions": 34,
+          "visitors": 29,
+          "bounces": 10
+        },
+        {
+          "daysAgo": 283,
+          "views": 71,
+          "sessions": 50,
+          "visitors": 43,
+          "bounces": 14
+        },
+        {
+          "daysAgo": 282,
+          "views": 94,
+          "sessions": 66,
+          "visitors": 56,
+          "bounces": 19
+        },
+        {
+          "daysAgo": 281,
+          "views": 57,
+          "sessions": 40,
+          "visitors": 34,
+          "bounces": 11
+        },
+        {
+          "daysAgo": 280,
+          "views": 80,
+          "sessions": 56,
+          "visitors": 48,
+          "bounces": 16
+        },
+        {
+          "daysAgo": 279,
+          "views": 43,
+          "sessions": 30,
+          "visitors": 26,
+          "bounces": 9
+        },
+        {
+          "daysAgo": 278,
+          "views": 66,
+          "sessions": 46,
+          "visitors": 40,
+          "bounces": 13
+        },
+        {
+          "daysAgo": 277,
+          "views": 89,
+          "sessions": 62,
+          "visitors": 53,
+          "bounces": 18
+        },
+        {
+          "daysAgo": 276,
+          "views": 52,
+          "sessions": 36,
+          "visitors": 31,
+          "bounces": 10
+        },
+        {
+          "daysAgo": 275,
+          "views": 75,
+          "sessions": 53,
+          "visitors": 45,
+          "bounces": 15
+        },
+        {
+          "daysAgo": 274,
+          "views": 98,
+          "sessions": 69,
+          "visitors": 59,
+          "bounces": 20
+        },
+        {
+          "daysAgo": 273,
+          "views": 61,
+          "sessions": 43,
+          "visitors": 37,
+          "bounces": 12
+        },
+        {
+          "daysAgo": 272,
+          "views": 84,
+          "sessions": 59,
+          "visitors": 50,
+          "bounces": 17
+        },
+        {
+          "daysAgo": 271,
+          "views": 47,
+          "sessions": 33,
+          "visitors": 28,
+          "bounces": 9
+        },
+        {
+          "daysAgo": 270,
+          "views": 70,
+          "sessions": 49,
+          "visitors": 42,
+          "bounces": 14
+        },
+        {
+          "daysAgo": 269,
+          "views": 93,
+          "sessions": 65,
+          "visitors": 56,
+          "bounces": 19
+        },
+        {
+          "daysAgo": 268,
+          "views": 56,
+          "sessions": 39,
+          "visitors": 34,
+          "bounces": 11
+        },
+        {
+          "daysAgo": 267,
+          "views": 79,
+          "sessions": 55,
+          "visitors": 47,
+          "bounces": 16
+        },
+        {
+          "daysAgo": 266,
+          "views": 42,
+          "sessions": 29,
+          "visitors": 25,
+          "bounces": 8
+        },
+        {
+          "daysAgo": 265,
+          "views": 65,
+          "sessions": 46,
+          "visitors": 39,
+          "bounces": 13
+        },
+        {
+          "daysAgo": 264,
+          "views": 88,
+          "sessions": 62,
+          "visitors": 53,
+          "bounces": 18
+        },
+        {
+          "daysAgo": 263,
+          "views": 51,
+          "sessions": 36,
+          "visitors": 31,
+          "bounces": 10
+        },
+        {
+          "daysAgo": 262,
+          "views": 74,
+          "sessions": 52,
+          "visitors": 44,
+          "bounces": 15
+        },
+        {
+          "daysAgo": 261,
+          "views": 97,
+          "sessions": 68,
+          "visitors": 58,
+          "bounces": 19
+        },
+        {
+          "daysAgo": 260,
+          "views": 60,
+          "sessions": 42,
+          "visitors": 36,
+          "bounces": 12
+        },
+        {
+          "daysAgo": 259,
+          "views": 83,
+          "sessions": 58,
+          "visitors": 50,
+          "bounces": 17
+        },
+        {
+          "daysAgo": 258,
+          "views": 46,
+          "sessions": 32,
+          "visitors": 28,
+          "bounces": 9
+        },
+        {
+          "daysAgo": 257,
+          "views": 69,
+          "sessions": 48,
+          "visitors": 41,
+          "bounces": 14
+        },
+        {
+          "daysAgo": 256,
+          "views": 92,
+          "sessions": 64,
+          "visitors": 55,
+          "bounces": 18
+        },
+        {
+          "daysAgo": 255,
+          "views": 55,
+          "sessions": 39,
+          "visitors": 33,
+          "bounces": 11
+        },
+        {
+          "daysAgo": 254,
+          "views": 78,
+          "sessions": 55,
+          "visitors": 47,
+          "bounces": 16
+        },
+        {
+          "daysAgo": 253,
+          "views": 41,
+          "sessions": 29,
+          "visitors": 25,
+          "bounces": 8
+        },
+        {
+          "daysAgo": 252,
+          "views": 64,
+          "sessions": 45,
+          "visitors": 38,
+          "bounces": 13
+        },
+        {
+          "daysAgo": 251,
+          "views": 87,
+          "sessions": 61,
+          "visitors": 52,
+          "bounces": 17
+        },
+        {
+          "daysAgo": 250,
+          "views": 50,
+          "sessions": 35,
+          "visitors": 30,
+          "bounces": 10
+        },
+        {
+          "daysAgo": 249,
+          "views": 73,
+          "sessions": 51,
+          "visitors": 44,
+          "bounces": 15
+        },
+        {
+          "daysAgo": 248,
+          "views": 96,
+          "sessions": 67,
+          "visitors": 58,
+          "bounces": 19
+        },
+        {
+          "daysAgo": 247,
+          "views": 59,
+          "sessions": 41,
+          "visitors": 35,
+          "bounces": 12
+        },
+        {
+          "daysAgo": 246,
+          "views": 82,
+          "sessions": 57,
+          "visitors": 49,
+          "bounces": 16
+        },
+        {
+          "daysAgo": 245,
+          "views": 45,
+          "sessions": 31,
+          "visitors": 27,
+          "bounces": 9
+        },
+        {
+          "daysAgo": 244,
+          "views": 68,
+          "sessions": 48,
+          "visitors": 41,
+          "bounces": 14
+        },
+        {
+          "daysAgo": 243,
+          "views": 91,
+          "sessions": 64,
+          "visitors": 55,
+          "bounces": 18
+        },
+        {
+          "daysAgo": 242,
+          "views": 54,
+          "sessions": 38,
+          "visitors": 32,
+          "bounces": 11
+        },
+        {
+          "daysAgo": 241,
+          "views": 77,
+          "sessions": 54,
+          "visitors": 46,
+          "bounces": 15
+        },
+        {
+          "daysAgo": 240,
+          "views": 40,
+          "sessions": 28,
+          "visitors": 24,
+          "bounces": 8
+        },
+        {
+          "daysAgo": 239,
+          "views": 63,
+          "sessions": 44,
+          "visitors": 38,
+          "bounces": 13
+        },
+        {
+          "daysAgo": 238,
+          "views": 86,
+          "sessions": 60,
+          "visitors": 52,
+          "bounces": 17
+        },
+        {
+          "daysAgo": 237,
+          "views": 49,
+          "sessions": 34,
+          "visitors": 29,
+          "bounces": 10
+        },
+        {
+          "daysAgo": 236,
+          "views": 72,
+          "sessions": 50,
+          "visitors": 43,
+          "bounces": 14
+        },
+        {
+          "daysAgo": 235,
+          "views": 95,
+          "sessions": 67,
+          "visitors": 57,
+          "bounces": 19
+        },
+        {
+          "daysAgo": 234,
+          "views": 58,
+          "sessions": 41,
+          "visitors": 35,
+          "bounces": 12
+        },
+        {
+          "daysAgo": 233,
+          "views": 81,
+          "sessions": 57,
+          "visitors": 49,
+          "bounces": 16
+        },
+        {
+          "daysAgo": 232,
+          "views": 44,
+          "sessions": 31,
+          "visitors": 26,
+          "bounces": 9
+        },
+        {
+          "daysAgo": 231,
+          "views": 67,
+          "sessions": 47,
+          "visitors": 40,
+          "bounces": 13
+        },
+        {
+          "daysAgo": 230,
+          "views": 90,
+          "sessions": 63,
+          "visitors": 54,
+          "bounces": 18
+        },
+        {
+          "daysAgo": 229,
+          "views": 53,
+          "sessions": 37,
+          "visitors": 32,
+          "bounces": 11
+        },
+        {
+          "daysAgo": 228,
+          "views": 76,
+          "sessions": 53,
+          "visitors": 46,
+          "bounces": 15
+        },
+        {
+          "daysAgo": 227,
+          "views": 99,
+          "sessions": 69,
+          "visitors": 59,
+          "bounces": 20
+        },
+        {
+          "daysAgo": 226,
+          "views": 62,
+          "sessions": 43,
+          "visitors": 37,
+          "bounces": 12
+        },
+        {
+          "daysAgo": 225,
+          "views": 85,
+          "sessions": 59,
+          "visitors": 51,
+          "bounces": 17
+        },
+        {
+          "daysAgo": 224,
+          "views": 48,
+          "sessions": 34,
+          "visitors": 29,
+          "bounces": 10
+        },
+        {
+          "daysAgo": 223,
+          "views": 71,
+          "sessions": 50,
+          "visitors": 43,
+          "bounces": 14
+        },
+        {
+          "daysAgo": 222,
+          "views": 94,
+          "sessions": 66,
+          "visitors": 56,
+          "bounces": 19
+        },
+        {
+          "daysAgo": 221,
+          "views": 57,
+          "sessions": 40,
+          "visitors": 34,
+          "bounces": 11
+        },
+        {
+          "daysAgo": 220,
+          "views": 80,
+          "sessions": 56,
+          "visitors": 48,
+          "bounces": 16
+        },
+        {
+          "daysAgo": 219,
+          "views": 43,
+          "sessions": 30,
+          "visitors": 26,
+          "bounces": 9
+        },
+        {
+          "daysAgo": 218,
+          "views": 66,
+          "sessions": 46,
+          "visitors": 40,
+          "bounces": 13
+        },
+        {
+          "daysAgo": 217,
+          "views": 89,
+          "sessions": 62,
+          "visitors": 53,
+          "bounces": 18
+        },
+        {
+          "daysAgo": 216,
+          "views": 52,
+          "sessions": 36,
+          "visitors": 31,
+          "bounces": 10
+        },
+        {
+          "daysAgo": 215,
+          "views": 75,
+          "sessions": 53,
+          "visitors": 45,
+          "bounces": 15
+        },
+        {
+          "daysAgo": 214,
+          "views": 98,
+          "sessions": 69,
+          "visitors": 59,
+          "bounces": 20
+        },
+        {
+          "daysAgo": 213,
+          "views": 61,
+          "sessions": 43,
+          "visitors": 37,
+          "bounces": 12
+        },
+        {
+          "daysAgo": 212,
+          "views": 84,
+          "sessions": 59,
+          "visitors": 50,
+          "bounces": 17
+        },
+        {
+          "daysAgo": 211,
+          "views": 47,
+          "sessions": 33,
+          "visitors": 28,
+          "bounces": 9
+        },
+        {
+          "daysAgo": 210,
+          "views": 70,
+          "sessions": 49,
+          "visitors": 42,
+          "bounces": 14
+        },
+        {
+          "daysAgo": 209,
+          "views": 93,
+          "sessions": 65,
+          "visitors": 56,
+          "bounces": 19
+        },
+        {
+          "daysAgo": 208,
+          "views": 56,
+          "sessions": 39,
+          "visitors": 34,
+          "bounces": 11
+        },
+        {
+          "daysAgo": 207,
+          "views": 79,
+          "sessions": 55,
+          "visitors": 47,
+          "bounces": 16
+        },
+        {
+          "daysAgo": 206,
+          "views": 42,
+          "sessions": 29,
+          "visitors": 25,
+          "bounces": 8
+        },
+        {
+          "daysAgo": 205,
+          "views": 65,
+          "sessions": 46,
+          "visitors": 39,
+          "bounces": 13
+        },
+        {
+          "daysAgo": 204,
+          "views": 88,
+          "sessions": 62,
+          "visitors": 53,
+          "bounces": 18
+        },
+        {
+          "daysAgo": 203,
+          "views": 51,
+          "sessions": 36,
+          "visitors": 31,
+          "bounces": 10
+        },
+        {
+          "daysAgo": 202,
+          "views": 74,
+          "sessions": 52,
+          "visitors": 44,
+          "bounces": 15
+        },
+        {
+          "daysAgo": 201,
+          "views": 97,
+          "sessions": 68,
+          "visitors": 58,
+          "bounces": 19
+        },
+        {
+          "daysAgo": 200,
+          "views": 60,
+          "sessions": 42,
+          "visitors": 36,
+          "bounces": 12
+        },
+        {
+          "daysAgo": 199,
+          "views": 83,
+          "sessions": 58,
+          "visitors": 50,
+          "bounces": 17
+        },
+        {
+          "daysAgo": 198,
+          "views": 46,
+          "sessions": 32,
+          "visitors": 28,
+          "bounces": 9
+        },
+        {
+          "daysAgo": 197,
+          "views": 69,
+          "sessions": 48,
+          "visitors": 41,
+          "bounces": 14
+        },
+        {
+          "daysAgo": 196,
+          "views": 92,
+          "sessions": 64,
+          "visitors": 55,
+          "bounces": 18
+        },
+        {
+          "daysAgo": 195,
+          "views": 55,
+          "sessions": 39,
+          "visitors": 33,
+          "bounces": 11
+        },
+        {
+          "daysAgo": 194,
+          "views": 78,
+          "sessions": 55,
+          "visitors": 47,
+          "bounces": 16
+        },
+        {
+          "daysAgo": 193,
+          "views": 41,
+          "sessions": 29,
+          "visitors": 25,
+          "bounces": 8
+        },
+        {
+          "daysAgo": 192,
+          "views": 64,
+          "sessions": 45,
+          "visitors": 38,
+          "bounces": 13
+        },
+        {
+          "daysAgo": 191,
+          "views": 87,
+          "sessions": 61,
+          "visitors": 52,
+          "bounces": 17
+        },
+        {
+          "daysAgo": 190,
+          "views": 50,
+          "sessions": 35,
+          "visitors": 30,
+          "bounces": 10
+        },
+        {
+          "daysAgo": 189,
+          "views": 73,
+          "sessions": 51,
+          "visitors": 44,
+          "bounces": 15
+        },
+        {
+          "daysAgo": 188,
+          "views": 96,
+          "sessions": 67,
+          "visitors": 58,
+          "bounces": 19
+        },
+        {
+          "daysAgo": 187,
+          "views": 59,
+          "sessions": 41,
+          "visitors": 35,
+          "bounces": 12
+        },
+        {
+          "daysAgo": 186,
+          "views": 82,
+          "sessions": 57,
+          "visitors": 49,
+          "bounces": 16
+        },
+        {
+          "daysAgo": 185,
+          "views": 45,
+          "sessions": 31,
+          "visitors": 27,
+          "bounces": 9
+        },
+        {
+          "daysAgo": 184,
+          "views": 68,
+          "sessions": 48,
+          "visitors": 41,
+          "bounces": 14
+        },
+        {
+          "daysAgo": 183,
+          "views": 91,
+          "sessions": 64,
+          "visitors": 55,
+          "bounces": 18
+        },
+        {
+          "daysAgo": 182,
+          "views": 54,
+          "sessions": 38,
+          "visitors": 32,
+          "bounces": 11
+        },
+        {
+          "daysAgo": 181,
+          "views": 77,
+          "sessions": 54,
+          "visitors": 46,
+          "bounces": 15
+        },
+        {
+          "daysAgo": 180,
+          "views": 40,
+          "sessions": 28,
+          "visitors": 24,
+          "bounces": 8
+        },
+        {
+          "daysAgo": 179,
+          "views": 63,
+          "sessions": 44,
+          "visitors": 38,
+          "bounces": 13
+        },
+        {
+          "daysAgo": 178,
+          "views": 86,
+          "sessions": 60,
+          "visitors": 52,
+          "bounces": 17
+        },
+        {
+          "daysAgo": 177,
+          "views": 49,
+          "sessions": 34,
+          "visitors": 29,
+          "bounces": 10
+        },
+        {
+          "daysAgo": 176,
+          "views": 72,
+          "sessions": 50,
+          "visitors": 43,
+          "bounces": 14
+        },
+        {
+          "daysAgo": 175,
+          "views": 95,
+          "sessions": 67,
+          "visitors": 57,
+          "bounces": 19
+        },
+        {
+          "daysAgo": 174,
+          "views": 58,
+          "sessions": 41,
+          "visitors": 35,
+          "bounces": 12
+        },
+        {
+          "daysAgo": 173,
+          "views": 81,
+          "sessions": 57,
+          "visitors": 49,
+          "bounces": 16
+        },
+        {
+          "daysAgo": 172,
+          "views": 44,
+          "sessions": 31,
+          "visitors": 26,
+          "bounces": 9
+        },
+        {
+          "daysAgo": 171,
+          "views": 67,
+          "sessions": 47,
+          "visitors": 40,
+          "bounces": 13
+        },
+        {
+          "daysAgo": 170,
+          "views": 90,
+          "sessions": 63,
+          "visitors": 54,
+          "bounces": 18
+        },
+        {
+          "daysAgo": 169,
+          "views": 53,
+          "sessions": 37,
+          "visitors": 32,
+          "bounces": 11
+        },
+        {
+          "daysAgo": 168,
+          "views": 76,
+          "sessions": 53,
+          "visitors": 46,
+          "bounces": 15
+        },
+        {
+          "daysAgo": 167,
+          "views": 99,
+          "sessions": 69,
+          "visitors": 59,
+          "bounces": 20
+        },
+        {
+          "daysAgo": 166,
+          "views": 62,
+          "sessions": 43,
+          "visitors": 37,
+          "bounces": 12
+        },
+        {
+          "daysAgo": 165,
+          "views": 85,
+          "sessions": 59,
+          "visitors": 51,
+          "bounces": 17
+        },
+        {
+          "daysAgo": 164,
+          "views": 48,
+          "sessions": 34,
+          "visitors": 29,
+          "bounces": 10
+        },
+        {
+          "daysAgo": 163,
+          "views": 71,
+          "sessions": 50,
+          "visitors": 43,
+          "bounces": 14
+        },
+        {
+          "daysAgo": 162,
+          "views": 94,
+          "sessions": 66,
+          "visitors": 56,
+          "bounces": 19
+        },
+        {
+          "daysAgo": 161,
+          "views": 57,
+          "sessions": 40,
+          "visitors": 34,
+          "bounces": 11
+        },
+        {
+          "daysAgo": 160,
+          "views": 80,
+          "sessions": 56,
+          "visitors": 48,
+          "bounces": 16
+        },
+        {
+          "daysAgo": 159,
+          "views": 43,
+          "sessions": 30,
+          "visitors": 26,
+          "bounces": 9
+        },
+        {
+          "daysAgo": 158,
+          "views": 66,
+          "sessions": 46,
+          "visitors": 40,
+          "bounces": 13
+        },
+        {
+          "daysAgo": 157,
+          "views": 89,
+          "sessions": 62,
+          "visitors": 53,
+          "bounces": 18
+        },
+        {
+          "daysAgo": 156,
+          "views": 52,
+          "sessions": 36,
+          "visitors": 31,
+          "bounces": 10
+        },
+        {
+          "daysAgo": 155,
+          "views": 75,
+          "sessions": 53,
+          "visitors": 45,
+          "bounces": 15
+        },
+        {
+          "daysAgo": 154,
+          "views": 98,
+          "sessions": 69,
+          "visitors": 59,
+          "bounces": 20
+        },
+        {
+          "daysAgo": 153,
+          "views": 61,
+          "sessions": 43,
+          "visitors": 37,
+          "bounces": 12
+        },
+        {
+          "daysAgo": 152,
+          "views": 84,
+          "sessions": 59,
+          "visitors": 50,
+          "bounces": 17
+        },
+        {
+          "daysAgo": 151,
+          "views": 47,
+          "sessions": 33,
+          "visitors": 28,
+          "bounces": 9
+        },
+        {
+          "daysAgo": 150,
+          "views": 70,
+          "sessions": 49,
+          "visitors": 42,
+          "bounces": 14
+        },
+        {
+          "daysAgo": 149,
+          "views": 93,
+          "sessions": 65,
+          "visitors": 56,
+          "bounces": 19
+        },
+        {
+          "daysAgo": 148,
+          "views": 56,
+          "sessions": 39,
+          "visitors": 34,
+          "bounces": 11
+        },
+        {
+          "daysAgo": 147,
+          "views": 79,
+          "sessions": 55,
+          "visitors": 47,
+          "bounces": 16
+        },
+        {
+          "daysAgo": 146,
+          "views": 42,
+          "sessions": 29,
+          "visitors": 25,
+          "bounces": 8
+        },
+        {
+          "daysAgo": 145,
+          "views": 65,
+          "sessions": 46,
+          "visitors": 39,
+          "bounces": 13
+        },
+        {
+          "daysAgo": 144,
+          "views": 88,
+          "sessions": 62,
+          "visitors": 53,
+          "bounces": 18
+        },
+        {
+          "daysAgo": 143,
+          "views": 51,
+          "sessions": 36,
+          "visitors": 31,
+          "bounces": 10
+        },
+        {
+          "daysAgo": 142,
+          "views": 74,
+          "sessions": 52,
+          "visitors": 44,
+          "bounces": 15
+        },
+        {
+          "daysAgo": 141,
+          "views": 97,
+          "sessions": 68,
+          "visitors": 58,
+          "bounces": 19
+        },
+        {
+          "daysAgo": 140,
+          "views": 60,
+          "sessions": 42,
+          "visitors": 36,
+          "bounces": 12
+        },
+        {
+          "daysAgo": 139,
+          "views": 83,
+          "sessions": 58,
+          "visitors": 50,
+          "bounces": 17
+        },
+        {
+          "daysAgo": 138,
+          "views": 46,
+          "sessions": 32,
+          "visitors": 28,
+          "bounces": 9
+        },
+        {
+          "daysAgo": 137,
+          "views": 69,
+          "sessions": 48,
+          "visitors": 41,
+          "bounces": 14
+        },
+        {
+          "daysAgo": 136,
+          "views": 92,
+          "sessions": 64,
+          "visitors": 55,
+          "bounces": 18
+        },
+        {
+          "daysAgo": 135,
+          "views": 55,
+          "sessions": 39,
+          "visitors": 33,
+          "bounces": 11
+        },
+        {
+          "daysAgo": 134,
+          "views": 78,
+          "sessions": 55,
+          "visitors": 47,
+          "bounces": 16
+        },
+        {
+          "daysAgo": 133,
+          "views": 41,
+          "sessions": 29,
+          "visitors": 25,
+          "bounces": 8
+        },
+        {
+          "daysAgo": 132,
+          "views": 64,
+          "sessions": 45,
+          "visitors": 38,
+          "bounces": 13
+        },
+        {
+          "daysAgo": 131,
+          "views": 87,
+          "sessions": 61,
+          "visitors": 52,
+          "bounces": 17
+        },
+        {
+          "daysAgo": 130,
+          "views": 50,
+          "sessions": 35,
+          "visitors": 30,
+          "bounces": 10
+        },
+        {
+          "daysAgo": 129,
+          "views": 73,
+          "sessions": 51,
+          "visitors": 44,
+          "bounces": 15
+        },
+        {
+          "daysAgo": 128,
+          "views": 96,
+          "sessions": 67,
+          "visitors": 58,
+          "bounces": 19
+        },
+        {
+          "daysAgo": 127,
+          "views": 59,
+          "sessions": 41,
+          "visitors": 35,
+          "bounces": 12
+        },
+        {
+          "daysAgo": 126,
+          "views": 82,
+          "sessions": 57,
+          "visitors": 49,
+          "bounces": 16
+        },
+        {
+          "daysAgo": 125,
+          "views": 45,
+          "sessions": 31,
+          "visitors": 27,
+          "bounces": 9
+        },
+        {
+          "daysAgo": 124,
+          "views": 68,
+          "sessions": 48,
+          "visitors": 41,
+          "bounces": 14
+        },
+        {
+          "daysAgo": 123,
+          "views": 91,
+          "sessions": 64,
+          "visitors": 55,
+          "bounces": 18
+        },
+        {
+          "daysAgo": 122,
+          "views": 54,
+          "sessions": 38,
+          "visitors": 32,
+          "bounces": 11
+        },
+        {
+          "daysAgo": 121,
+          "views": 77,
+          "sessions": 54,
+          "visitors": 46,
+          "bounces": 15
+        },
+        {
+          "daysAgo": 120,
+          "views": 40,
+          "sessions": 28,
+          "visitors": 24,
+          "bounces": 8
+        },
+        {
+          "daysAgo": 119,
+          "views": 63,
+          "sessions": 44,
+          "visitors": 38,
+          "bounces": 13
+        },
+        {
+          "daysAgo": 118,
+          "views": 86,
+          "sessions": 60,
+          "visitors": 52,
+          "bounces": 17
+        },
+        {
+          "daysAgo": 117,
+          "views": 49,
+          "sessions": 34,
+          "visitors": 29,
+          "bounces": 10
+        },
+        {
+          "daysAgo": 116,
+          "views": 72,
+          "sessions": 50,
+          "visitors": 43,
+          "bounces": 14
+        },
+        {
+          "daysAgo": 115,
+          "views": 95,
+          "sessions": 67,
+          "visitors": 57,
+          "bounces": 19
+        },
+        {
+          "daysAgo": 114,
+          "views": 58,
+          "sessions": 41,
+          "visitors": 35,
+          "bounces": 12
+        },
+        {
+          "daysAgo": 113,
+          "views": 81,
+          "sessions": 57,
+          "visitors": 49,
+          "bounces": 16
+        },
+        {
+          "daysAgo": 112,
+          "views": 44,
+          "sessions": 31,
+          "visitors": 26,
+          "bounces": 9
+        },
+        {
+          "daysAgo": 111,
+          "views": 67,
+          "sessions": 47,
+          "visitors": 40,
+          "bounces": 13
+        },
+        {
+          "daysAgo": 110,
+          "views": 90,
+          "sessions": 63,
+          "visitors": 54,
+          "bounces": 18
+        },
+        {
+          "daysAgo": 109,
+          "views": 53,
+          "sessions": 37,
+          "visitors": 32,
+          "bounces": 11
+        },
+        {
+          "daysAgo": 108,
+          "views": 76,
+          "sessions": 53,
+          "visitors": 46,
+          "bounces": 15
+        },
+        {
+          "daysAgo": 107,
+          "views": 99,
+          "sessions": 69,
+          "visitors": 59,
+          "bounces": 20
+        },
+        {
+          "daysAgo": 106,
+          "views": 62,
+          "sessions": 43,
+          "visitors": 37,
+          "bounces": 12
+        },
+        {
+          "daysAgo": 105,
+          "views": 85,
+          "sessions": 59,
+          "visitors": 51,
+          "bounces": 17
+        },
+        {
+          "daysAgo": 104,
+          "views": 48,
+          "sessions": 34,
+          "visitors": 29,
+          "bounces": 10
+        },
+        {
+          "daysAgo": 103,
+          "views": 71,
+          "sessions": 50,
+          "visitors": 43,
+          "bounces": 14
+        },
+        {
+          "daysAgo": 102,
+          "views": 94,
+          "sessions": 66,
+          "visitors": 56,
+          "bounces": 19
+        },
+        {
+          "daysAgo": 101,
+          "views": 57,
+          "sessions": 40,
+          "visitors": 34,
+          "bounces": 11
+        },
+        {
+          "daysAgo": 100,
+          "views": 80,
+          "sessions": 56,
+          "visitors": 48,
+          "bounces": 16
+        },
+        {
+          "daysAgo": 99,
+          "views": 43,
+          "sessions": 30,
+          "visitors": 26,
+          "bounces": 9
+        },
+        {
+          "daysAgo": 98,
+          "views": 66,
+          "sessions": 46,
+          "visitors": 40,
+          "bounces": 13
+        },
+        {
+          "daysAgo": 97,
+          "views": 89,
+          "sessions": 62,
+          "visitors": 53,
+          "bounces": 18
+        },
+        {
+          "daysAgo": 96,
+          "views": 52,
+          "sessions": 36,
+          "visitors": 31,
+          "bounces": 10
+        },
+        {
+          "daysAgo": 95,
+          "views": 75,
+          "sessions": 53,
+          "visitors": 45,
+          "bounces": 15
+        },
+        {
+          "daysAgo": 94,
+          "views": 98,
+          "sessions": 69,
+          "visitors": 59,
+          "bounces": 20
+        },
+        {
+          "daysAgo": 93,
+          "views": 61,
+          "sessions": 43,
+          "visitors": 37,
+          "bounces": 12
+        },
+        {
+          "daysAgo": 92,
+          "views": 84,
+          "sessions": 59,
+          "visitors": 50,
+          "bounces": 17
+        },
+        {
+          "daysAgo": 91,
+          "views": 47,
+          "sessions": 33,
+          "visitors": 28,
+          "bounces": 9
+        },
+        {
+          "daysAgo": 90,
+          "views": 70,
+          "sessions": 49,
+          "visitors": 42,
+          "bounces": 14
+        },
+        {
+          "daysAgo": 89,
+          "views": 93,
+          "sessions": 65,
+          "visitors": 56,
+          "bounces": 19
+        },
+        {
+          "daysAgo": 88,
+          "views": 56,
+          "sessions": 39,
+          "visitors": 34,
+          "bounces": 11
+        },
+        {
+          "daysAgo": 87,
+          "views": 79,
+          "sessions": 55,
+          "visitors": 47,
+          "bounces": 16
+        },
+        {
+          "daysAgo": 86,
+          "views": 42,
+          "sessions": 29,
+          "visitors": 25,
+          "bounces": 8
+        },
+        {
+          "daysAgo": 85,
+          "views": 65,
+          "sessions": 46,
+          "visitors": 39,
+          "bounces": 13
+        },
+        {
+          "daysAgo": 84,
+          "views": 88,
+          "sessions": 62,
+          "visitors": 53,
+          "bounces": 18
+        },
+        {
+          "daysAgo": 83,
+          "views": 51,
+          "sessions": 36,
+          "visitors": 31,
+          "bounces": 10
+        },
+        {
+          "daysAgo": 82,
+          "views": 74,
+          "sessions": 52,
+          "visitors": 44,
+          "bounces": 15
+        },
+        {
+          "daysAgo": 81,
+          "views": 97,
+          "sessions": 68,
+          "visitors": 58,
+          "bounces": 19
+        },
+        {
+          "daysAgo": 80,
+          "views": 60,
+          "sessions": 42,
+          "visitors": 36,
+          "bounces": 12
+        },
+        {
+          "daysAgo": 79,
+          "views": 83,
+          "sessions": 58,
+          "visitors": 50,
+          "bounces": 17
+        },
+        {
+          "daysAgo": 78,
+          "views": 46,
+          "sessions": 32,
+          "visitors": 28,
+          "bounces": 9
+        },
+        {
+          "daysAgo": 77,
+          "views": 69,
+          "sessions": 48,
+          "visitors": 41,
+          "bounces": 14
+        },
+        {
+          "daysAgo": 76,
+          "views": 92,
+          "sessions": 64,
+          "visitors": 55,
+          "bounces": 18
+        },
+        {
+          "daysAgo": 75,
+          "views": 55,
+          "sessions": 39,
+          "visitors": 33,
+          "bounces": 11
+        },
+        {
+          "daysAgo": 74,
+          "views": 78,
+          "sessions": 55,
+          "visitors": 47,
+          "bounces": 16
+        },
+        {
+          "daysAgo": 73,
+          "views": 41,
+          "sessions": 29,
+          "visitors": 25,
+          "bounces": 8
+        },
+        {
+          "daysAgo": 72,
+          "views": 64,
+          "sessions": 45,
+          "visitors": 38,
+          "bounces": 13
+        },
+        {
+          "daysAgo": 71,
+          "views": 87,
+          "sessions": 61,
+          "visitors": 52,
+          "bounces": 17
+        },
+        {
+          "daysAgo": 70,
+          "views": 50,
+          "sessions": 35,
+          "visitors": 30,
+          "bounces": 10
+        },
+        {
+          "daysAgo": 69,
+          "views": 73,
+          "sessions": 51,
+          "visitors": 44,
+          "bounces": 15
+        },
+        {
+          "daysAgo": 68,
+          "views": 96,
+          "sessions": 67,
+          "visitors": 58,
+          "bounces": 19
+        },
+        {
+          "daysAgo": 67,
+          "views": 59,
+          "sessions": 41,
+          "visitors": 35,
+          "bounces": 12
+        },
+        {
+          "daysAgo": 66,
+          "views": 82,
+          "sessions": 57,
+          "visitors": 49,
+          "bounces": 16
+        },
+        {
+          "daysAgo": 65,
+          "views": 45,
+          "sessions": 31,
+          "visitors": 27,
+          "bounces": 9
+        },
+        {
+          "daysAgo": 64,
+          "views": 68,
+          "sessions": 48,
+          "visitors": 41,
+          "bounces": 14
+        },
+        {
+          "daysAgo": 63,
+          "views": 91,
+          "sessions": 64,
+          "visitors": 55,
+          "bounces": 18
+        },
+        {
+          "daysAgo": 62,
+          "views": 54,
+          "sessions": 38,
+          "visitors": 32,
+          "bounces": 11
+        },
+        {
+          "daysAgo": 61,
+          "views": 77,
+          "sessions": 54,
+          "visitors": 46,
+          "bounces": 15
+        },
+        {
+          "daysAgo": 60,
+          "views": 40,
+          "sessions": 28,
+          "visitors": 24,
+          "bounces": 8
+        },
+        {
+          "daysAgo": 59,
+          "views": 63,
+          "sessions": 44,
+          "visitors": 38,
+          "bounces": 13
+        },
+        {
+          "daysAgo": 58,
+          "views": 86,
+          "sessions": 60,
+          "visitors": 52,
+          "bounces": 17
+        },
+        {
+          "daysAgo": 57,
+          "views": 49,
+          "sessions": 34,
+          "visitors": 29,
+          "bounces": 10
+        },
+        {
+          "daysAgo": 56,
+          "views": 72,
+          "sessions": 50,
+          "visitors": 43,
+          "bounces": 14
+        },
+        {
+          "daysAgo": 55,
+          "views": 95,
+          "sessions": 67,
+          "visitors": 57,
+          "bounces": 19
+        },
+        {
+          "daysAgo": 54,
+          "views": 58,
+          "sessions": 41,
+          "visitors": 35,
+          "bounces": 12
+        },
+        {
+          "daysAgo": 53,
+          "views": 81,
+          "sessions": 57,
+          "visitors": 49,
+          "bounces": 16
+        },
+        {
+          "daysAgo": 52,
+          "views": 44,
+          "sessions": 31,
+          "visitors": 26,
+          "bounces": 9
+        },
+        {
+          "daysAgo": 51,
+          "views": 67,
+          "sessions": 47,
+          "visitors": 40,
+          "bounces": 13
+        },
+        {
+          "daysAgo": 50,
+          "views": 90,
+          "sessions": 63,
+          "visitors": 54,
+          "bounces": 18
+        },
+        {
+          "daysAgo": 49,
+          "views": 53,
+          "sessions": 37,
+          "visitors": 32,
+          "bounces": 11
+        },
+        {
+          "daysAgo": 48,
+          "views": 76,
+          "sessions": 53,
+          "visitors": 46,
+          "bounces": 15
+        },
+        {
+          "daysAgo": 47,
+          "views": 99,
+          "sessions": 69,
+          "visitors": 59,
+          "bounces": 20
+        },
+        {
+          "daysAgo": 46,
+          "views": 62,
+          "sessions": 43,
+          "visitors": 37,
+          "bounces": 12
+        },
+        {
+          "daysAgo": 45,
+          "views": 85,
+          "sessions": 59,
+          "visitors": 51,
+          "bounces": 17
+        },
+        {
+          "daysAgo": 44,
+          "views": 48,
+          "sessions": 34,
+          "visitors": 29,
+          "bounces": 10
+        },
+        {
+          "daysAgo": 43,
+          "views": 71,
+          "sessions": 50,
+          "visitors": 43,
+          "bounces": 14
+        },
+        {
+          "daysAgo": 42,
+          "views": 94,
+          "sessions": 66,
+          "visitors": 56,
+          "bounces": 19
+        },
+        {
+          "daysAgo": 41,
+          "views": 57,
+          "sessions": 40,
+          "visitors": 34,
+          "bounces": 11
+        },
+        {
+          "daysAgo": 40,
+          "views": 80,
+          "sessions": 56,
+          "visitors": 48,
+          "bounces": 16
+        },
+        {
+          "daysAgo": 39,
+          "views": 43,
+          "sessions": 30,
+          "visitors": 26,
+          "bounces": 9
+        },
+        {
+          "daysAgo": 38,
+          "views": 66,
+          "sessions": 46,
+          "visitors": 40,
+          "bounces": 13
+        },
+        {
+          "daysAgo": 37,
+          "views": 89,
+          "sessions": 62,
+          "visitors": 53,
+          "bounces": 18
+        },
+        {
+          "daysAgo": 36,
+          "views": 52,
+          "sessions": 36,
+          "visitors": 31,
+          "bounces": 10
+        },
+        {
+          "daysAgo": 35,
+          "views": 75,
+          "sessions": 53,
+          "visitors": 45,
+          "bounces": 15
+        },
+        {
+          "daysAgo": 34,
+          "views": 98,
+          "sessions": 69,
+          "visitors": 59,
+          "bounces": 20
+        },
+        {
+          "daysAgo": 33,
+          "views": 61,
+          "sessions": 43,
+          "visitors": 37,
+          "bounces": 12
+        },
+        {
+          "daysAgo": 32,
+          "views": 84,
+          "sessions": 59,
+          "visitors": 50,
+          "bounces": 17
+        },
+        {
+          "daysAgo": 31,
+          "views": 47,
+          "sessions": 33,
+          "visitors": 28,
+          "bounces": 9
+        },
+        {
+          "daysAgo": 30,
+          "views": 70,
+          "sessions": 49,
+          "visitors": 42,
+          "bounces": 14
+        },
+        {
+          "daysAgo": 29,
+          "views": 123,
+          "sessions": 86,
+          "visitors": 74,
+          "bounces": 25
+        },
+        {
+          "daysAgo": 28,
+          "views": 86,
+          "sessions": 60,
+          "visitors": 52,
+          "bounces": 17
+        },
+        {
+          "daysAgo": 27,
+          "views": 109,
+          "sessions": 76,
+          "visitors": 65,
+          "bounces": 22
+        },
+        {
+          "daysAgo": 26,
+          "views": 72,
+          "sessions": 50,
+          "visitors": 43,
+          "bounces": 14
+        },
+        {
+          "daysAgo": 25,
+          "views": 95,
+          "sessions": 67,
+          "visitors": 57,
+          "bounces": 19
+        },
+        {
+          "daysAgo": 24,
+          "views": 118,
+          "sessions": 83,
+          "visitors": 71,
+          "bounces": 24
+        },
+        {
+          "daysAgo": 23,
+          "views": 81,
+          "sessions": 57,
+          "visitors": 49,
+          "bounces": 16
+        },
+        {
+          "daysAgo": 22,
+          "views": 104,
+          "sessions": 73,
+          "visitors": 62,
+          "bounces": 21
+        },
+        {
+          "daysAgo": 21,
+          "views": 127,
+          "sessions": 89,
+          "visitors": 76,
+          "bounces": 25
+        },
+        {
+          "daysAgo": 20,
+          "views": 90,
+          "sessions": 63,
+          "visitors": 54,
+          "bounces": 18
+        },
+        {
+          "daysAgo": 19,
+          "views": 113,
+          "sessions": 79,
+          "visitors": 68,
+          "bounces": 23
+        },
+        {
+          "daysAgo": 18,
+          "views": 76,
+          "sessions": 53,
+          "visitors": 46,
+          "bounces": 15
+        },
+        {
+          "daysAgo": 17,
+          "views": 99,
+          "sessions": 69,
+          "visitors": 59,
+          "bounces": 20
+        },
+        {
+          "daysAgo": 16,
+          "views": 122,
+          "sessions": 85,
+          "visitors": 73,
+          "bounces": 24
+        },
+        {
+          "daysAgo": 15,
+          "views": 85,
+          "sessions": 59,
+          "visitors": 51,
+          "bounces": 17
+        },
+        {
+          "daysAgo": 14,
+          "views": 108,
+          "sessions": 76,
+          "visitors": 65,
+          "bounces": 22
+        },
+        {
+          "daysAgo": 13,
+          "views": 71,
+          "sessions": 50,
+          "visitors": 43,
+          "bounces": 14
+        },
+        {
+          "daysAgo": 12,
+          "views": 94,
+          "sessions": 66,
+          "visitors": 56,
+          "bounces": 19
+        },
+        {
+          "daysAgo": 11,
+          "views": 117,
+          "sessions": 82,
+          "visitors": 70,
+          "bounces": 23
+        },
+        {
+          "daysAgo": 10,
+          "views": 80,
+          "sessions": 56,
+          "visitors": 48,
+          "bounces": 16
+        },
+        {
+          "daysAgo": 9,
+          "views": 103,
+          "sessions": 72,
+          "visitors": 62,
+          "bounces": 21
+        },
+        {
+          "daysAgo": 8,
+          "views": 126,
+          "sessions": 88,
+          "visitors": 76,
+          "bounces": 25
+        },
+        {
+          "daysAgo": 7,
+          "views": 89,
+          "sessions": 62,
+          "visitors": 53,
+          "bounces": 18
+        },
+        {
+          "daysAgo": 6,
+          "views": 112,
+          "sessions": 78,
+          "visitors": 67,
+          "bounces": 22
+        },
+        {
+          "daysAgo": 5,
+          "views": 75,
+          "sessions": 53,
+          "visitors": 45,
+          "bounces": 15
+        },
+        {
+          "daysAgo": 4,
+          "views": 98,
+          "sessions": 69,
+          "visitors": 59,
+          "bounces": 20
+        },
+        {
+          "daysAgo": 3,
+          "views": 121,
+          "sessions": 85,
+          "visitors": 73,
+          "bounces": 24
+        },
+        {
+          "daysAgo": 2,
+          "views": 84,
+          "sessions": 59,
+          "visitors": 50,
+          "bounces": 17
+        },
+        {
+          "daysAgo": 1,
+          "views": 107,
+          "sessions": 75,
+          "visitors": 64,
+          "bounces": 21
+        },
+        {
+          "daysAgo": 0,
+          "views": 70,
+          "sessions": 49,
+          "visitors": 42,
+          "bounces": 14
+        }
+      ],
+      "paths": [
+        {
+          "key": "/",
+          "views": 900,
+          "sessions": 630,
+          "visitors": 540
+        },
+        {
+          "key": "/docs/",
+          "views": 500,
+          "sessions": 350,
+          "visitors": 300
+        },
+        {
+          "key": "/pricing",
+          "views": 300,
+          "sessions": 210,
+          "visitors": 180
+        }
+      ],
+      "referrers": [
+        {
+          "key": "news.example",
+          "views": 300,
+          "sessions": 210,
+          "visitors": 180
+        },
+        {
+          "key": "search.example",
+          "views": 250,
+          "sessions": 175,
+          "visitors": 150
+        },
+        {
+          "key": "social.example",
+          "views": 120,
+          "sessions": 84,
+          "visitors": 72
+        }
+      ],
+      "utmSources": [
+        {
+          "key": "newsletter",
+          "views": 120,
+          "sessions": 84,
+          "visitors": 72
+        },
+        {
+          "key": "twitter",
+          "views": 80,
+          "sessions": 56,
+          "visitors": 48
+        }
+      ],
+      "utmMediums": [
+        {
+          "key": "email",
+          "views": 120,
+          "sessions": 84,
+          "visitors": 72
+        },
+        {
+          "key": "social",
+          "views": 80,
+          "sessions": 56,
+          "visitors": 48
+        }
+      ],
+      "utmCampaigns": [
+        {
+          "key": "spring",
+          "views": 100,
+          "sessions": 70,
+          "visitors": 60
+        },
+        {
+          "key": "launch",
+          "views": 60,
+          "sessions": 42,
+          "visitors": 36
+        }
+      ],
+      "refs": [
+        {
+          "key": "friend",
+          "views": 40,
+          "sessions": 28,
+          "visitors": 24
+        },
+        {
+          "key": "partner",
+          "views": 25,
+          "sessions": 18,
+          "visitors": 15
+        }
+      ],
+      "devices": [
+        {
+          "key": "Desktop",
+          "views": 700,
+          "sessions": 490,
+          "visitors": 420
+        },
+        {
+          "key": "Mobile",
+          "views": 450,
+          "sessions": 315,
+          "visitors": 270
+        },
+        {
+          "key": "Tablet",
+          "views": 60,
+          "sessions": 42,
+          "visitors": 36
+        }
+      ],
+      "browsers": [
+        {
+          "key": "Firefox",
+          "views": 400,
+          "sessions": 280,
+          "visitors": 240
+        },
+        {
+          "key": "Chrome",
+          "views": 600,
+          "sessions": 420,
+          "visitors": 360
+        },
+        {
+          "key": "Safari",
+          "views": 300,
+          "sessions": 210,
+          "visitors": 180
+        }
+      ],
+      "oses": [
+        {
+          "key": "Linux",
+          "views": 300,
+          "sessions": 210,
+          "visitors": 180
+        },
+        {
+          "key": "Windows",
+          "views": 500,
+          "sessions": 350,
+          "visitors": 300
+        },
+        {
+          "key": "macOS",
+          "views": 250,
+          "sessions": 175,
+          "visitors": 150
+        },
+        {
+          "key": "Android",
+          "views": 200,
+          "sessions": 140,
+          "visitors": 120
+        }
+      ],
+      "languages": [
+        {
+          "key": "en",
+          "views": 800,
+          "sessions": 560,
+          "visitors": 480
+        },
+        {
+          "key": "de",
+          "views": 300,
+          "sessions": 210,
+          "visitors": 180
+        },
+        {
+          "key": "fr",
+          "views": 100,
+          "sessions": 70,
+          "visitors": 60
+        }
+      ],
+      "timeZones": [
+        {
+          "key": "Europe/Zurich",
+          "views": 400,
+          "sessions": 280,
+          "visitors": 240
+        },
+        {
+          "key": "America/New_York",
+          "views": 350,
+          "sessions": 245,
+          "visitors": 210
+        },
+        {
+          "key": "Asia/Tokyo",
+          "views": 200,
+          "sessions": 140,
+          "visitors": 120
+        },
+        {
+          "key": "Europe/Paris",
+          "views": 100,
+          "sessions": 70,
+          "visitors": 60
+        }
+      ],
+      "events": [
+        {
+          "name": "signup",
+          "count": 120,
+          "visitors": 90
+        },
+        {
+          "name": "download",
+          "count": 60,
+          "visitors": 50
+        }
+      ],
+      "eventDays": [
+        {
+          "daysAgo": 1,
+          "name": "signup",
+          "count": 12,
+          "visitors": 10
+        },
+        {
+          "daysAgo": 2,
+          "name": "download",
+          "count": 6,
+          "visitors": 5
+        }
+      ],
+      "rejected": 7,
+      "pages": [
+        {
+          "key": "/",
+          "views": 900,
+          "sessions": 630,
+          "exits": 360,
+          "bounces": 180
+        },
+        {
+          "key": "/docs/",
+          "views": 500,
+          "sessions": 350,
+          "exits": 200,
+          "bounces": 100
+        },
+        {
+          "key": "/pricing",
+          "views": 300,
+          "sessions": 210,
+          "exits": 120,
+          "bounces": 60
+        }
+      ],
+      "exitPages": [
+        {
+          "key": "/pricing",
+          "views": 300,
+          "sessions": 210,
+          "exits": 120,
+          "bounces": 60
+        },
+        {
+          "key": "/docs/",
+          "views": 200,
+          "sessions": 140,
+          "exits": 80,
+          "bounces": 40
+        },
+        {
+          "key": "/",
+          "views": 100,
+          "sessions": 70,
+          "exits": 40,
+          "bounces": 20
+        }
+      ]
+    }
+  },
+  "hourly": {
+    "landing": [
+      {
+        "hoursAgo": 47,
+        "views": 15,
+        "sessions": 11,
+        "visitors": 9,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 46,
+        "views": 8,
+        "sessions": 6,
+        "visitors": 5,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 45,
+        "views": 12,
+        "sessions": 8,
+        "visitors": 7,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 44,
+        "views": 5,
+        "sessions": 4,
+        "visitors": 3,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 43,
+        "views": 9,
+        "sessions": 6,
+        "visitors": 5,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 42,
+        "views": 13,
+        "sessions": 9,
+        "visitors": 8,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 41,
+        "views": 6,
+        "sessions": 4,
+        "visitors": 4,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 40,
+        "views": 10,
+        "sessions": 7,
+        "visitors": 6,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 39,
+        "views": 14,
+        "sessions": 10,
+        "visitors": 8,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 38,
+        "views": 7,
+        "sessions": 5,
+        "visitors": 4,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 37,
+        "views": 11,
+        "sessions": 8,
+        "visitors": 7,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 36,
+        "views": 15,
+        "sessions": 11,
+        "visitors": 9,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 35,
+        "views": 8,
+        "sessions": 6,
+        "visitors": 5,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 34,
+        "views": 12,
+        "sessions": 8,
+        "visitors": 7,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 33,
+        "views": 5,
+        "sessions": 4,
+        "visitors": 3,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 32,
+        "views": 9,
+        "sessions": 6,
+        "visitors": 5,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 31,
+        "views": 13,
+        "sessions": 9,
+        "visitors": 8,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 30,
+        "views": 6,
+        "sessions": 4,
+        "visitors": 4,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 29,
+        "views": 10,
+        "sessions": 7,
+        "visitors": 6,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 28,
+        "views": 14,
+        "sessions": 10,
+        "visitors": 8,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 27,
+        "views": 7,
+        "sessions": 5,
+        "visitors": 4,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 26,
+        "views": 11,
+        "sessions": 8,
+        "visitors": 7,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 25,
+        "views": 15,
+        "sessions": 11,
+        "visitors": 9,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 24,
+        "views": 8,
+        "sessions": 6,
+        "visitors": 5,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 23,
+        "views": 12,
+        "sessions": 8,
+        "visitors": 7,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 22,
+        "views": 5,
+        "sessions": 4,
+        "visitors": 3,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 21,
+        "views": 9,
+        "sessions": 6,
+        "visitors": 5,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 20,
+        "views": 13,
+        "sessions": 9,
+        "visitors": 8,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 19,
+        "views": 6,
+        "sessions": 4,
+        "visitors": 4,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 18,
+        "views": 10,
+        "sessions": 7,
+        "visitors": 6,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 17,
+        "views": 14,
+        "sessions": 10,
+        "visitors": 8,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 16,
+        "views": 7,
+        "sessions": 5,
+        "visitors": 4,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 15,
+        "views": 11,
+        "sessions": 8,
+        "visitors": 7,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 14,
+        "views": 15,
+        "sessions": 11,
+        "visitors": 9,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 13,
+        "views": 8,
+        "sessions": 6,
+        "visitors": 5,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 12,
+        "views": 12,
+        "sessions": 8,
+        "visitors": 7,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 11,
+        "views": 5,
+        "sessions": 4,
+        "visitors": 3,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 10,
+        "views": 9,
+        "sessions": 6,
+        "visitors": 5,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 9,
+        "views": 13,
+        "sessions": 9,
+        "visitors": 8,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 8,
+        "views": 6,
+        "sessions": 4,
+        "visitors": 4,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 7,
+        "views": 10,
+        "sessions": 7,
+        "visitors": 6,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 6,
+        "views": 14,
+        "sessions": 10,
+        "visitors": 8,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 5,
+        "views": 7,
+        "sessions": 5,
+        "visitors": 4,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 4,
+        "views": 11,
+        "sessions": 8,
+        "visitors": 7,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 3,
+        "views": 15,
+        "sessions": 11,
+        "visitors": 9,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 2,
+        "views": 8,
+        "sessions": 6,
+        "visitors": 5,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 1,
+        "views": 12,
+        "sessions": 8,
+        "visitors": 7,
+        "bounces": 1
+      },
+      {
+        "hoursAgo": 0,
+        "views": 5,
+        "sessions": 4,
+        "visitors": 3,
+        "bounces": 1
+      }
+    ]
+  },
+  "realtime": {
+    "landing": {
+      "live": 3,
+      "minutes": [
+        {
+          "minutesAgo": 29,
+          "views": 3,
+          "visitors": 2
+        },
+        {
+          "minutesAgo": 28,
+          "views": 2,
+          "visitors": 1
+        },
+        {
+          "minutesAgo": 27,
+          "views": 1,
+          "visitors": 2
+        },
+        {
+          "minutesAgo": 26,
+          "views": 3,
+          "visitors": 1
+        },
+        {
+          "minutesAgo": 25,
+          "views": 2,
+          "visitors": 2
+        },
+        {
+          "minutesAgo": 24,
+          "views": 1,
+          "visitors": 1
+        },
+        {
+          "minutesAgo": 23,
+          "views": 3,
+          "visitors": 2
+        },
+        {
+          "minutesAgo": 22,
+          "views": 2,
+          "visitors": 1
+        },
+        {
+          "minutesAgo": 21,
+          "views": 1,
+          "visitors": 2
+        },
+        {
+          "minutesAgo": 20,
+          "views": 3,
+          "visitors": 1
+        },
+        {
+          "minutesAgo": 19,
+          "views": 2,
+          "visitors": 2
+        },
+        {
+          "minutesAgo": 18,
+          "views": 1,
+          "visitors": 1
+        },
+        {
+          "minutesAgo": 17,
+          "views": 3,
+          "visitors": 2
+        },
+        {
+          "minutesAgo": 16,
+          "views": 2,
+          "visitors": 1
+        },
+        {
+          "minutesAgo": 15,
+          "views": 1,
+          "visitors": 2
+        },
+        {
+          "minutesAgo": 14,
+          "views": 3,
+          "visitors": 1
+        },
+        {
+          "minutesAgo": 13,
+          "views": 2,
+          "visitors": 2
+        },
+        {
+          "minutesAgo": 12,
+          "views": 1,
+          "visitors": 1
+        },
+        {
+          "minutesAgo": 11,
+          "views": 3,
+          "visitors": 2
+        },
+        {
+          "minutesAgo": 10,
+          "views": 2,
+          "visitors": 1
+        },
+        {
+          "minutesAgo": 9,
+          "views": 1,
+          "visitors": 2
+        },
+        {
+          "minutesAgo": 8,
+          "views": 3,
+          "visitors": 1
+        },
+        {
+          "minutesAgo": 7,
+          "views": 2,
+          "visitors": 2
+        },
+        {
+          "minutesAgo": 6,
+          "views": 1,
+          "visitors": 1
+        },
+        {
+          "minutesAgo": 5,
+          "views": 3,
+          "visitors": 2
+        },
+        {
+          "minutesAgo": 4,
+          "views": 2,
+          "visitors": 1
+        },
+        {
+          "minutesAgo": 3,
+          "views": 1,
+          "visitors": 2
+        },
+        {
+          "minutesAgo": 2,
+          "views": 3,
+          "visitors": 1
+        },
+        {
+          "minutesAgo": 1,
+          "views": 2,
+          "visitors": 2
+        },
+        {
+          "minutesAgo": 0,
+          "views": 1,
+          "visitors": 1
+        }
+      ]
+    }
+  },
+  "live": {
+    "landing": 3
+  },
+  "resources": {
+    "cycles": 5000000000000,
+    "stableMemoryBytes": 1048576,
+    "memoryBytes": 4194304
+  },
+  "owners": ["rdmx6-jaaaa-aaaaa-aaadq-cai", "aaaaa-aa"],
+  "viewers": {
+    "landing": ["2vxsx-fae"],
+    "shop": []
+  }
+}

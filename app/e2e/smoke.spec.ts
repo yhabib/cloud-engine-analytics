@@ -1,0 +1,57 @@
+import { expect, expect404, step, test } from "./helpers.ts";
+
+test("dashboard smoke", async ({ page }) => {
+  await step(page, "open the sites grid", async () => {
+    await page.goto("/");
+    await expect(page.getByRole("link", { name: "landing" })).toBeVisible();
+  });
+
+  await step(page, "open the landing site", async () => {
+    await page.getByRole("link", { name: "landing" }).click();
+    await expect(page).toHaveURL(/\/site\/\?.*id=landing/);
+    await expect(page.getByRole("button", { name: /last 30 days/i })).toBeVisible();
+  });
+
+  await step(page, "change the range to the last 7 days", async () => {
+    await page.getByRole("button", { name: /last 30 days/i }).click();
+    await page.getByRole("menuitemradio", { name: "Last 7 days" }).click();
+    await expect(page).toHaveURL(/range=7d/);
+  });
+
+  const panels: Record<string, string[]> = {
+    Sources: ["Referrers", "Source", "Medium", "Campaign", "Ref"],
+    Pages: ["Top pages", "Exit pages", "Bounce rate"],
+    Countries: ["Map", "Countries"],
+    Devices: ["Browsers", "Systems", "Screens"],
+  };
+  for (const [panel, tabs] of Object.entries(panels)) {
+    for (const name of tabs) {
+      await step(page, `select the ${panel} tab "${name}"`, async () => {
+        const tab = page.getByRole("tab", { name, exact: true });
+        await tab.click();
+        await expect(tab).toHaveAttribute("aria-selected", "true");
+        await expect(page.getByRole("tabpanel").filter({ visible: true }).first()).toBeVisible();
+      });
+    }
+  }
+
+  await step(page, "toggle the theme", async () => {
+    const html = page.locator("html");
+    const before = await html.getAttribute("data-theme");
+    await page.getByRole("button", { name: /^Theme: / }).click();
+    await expect(html).not.toHaveAttribute("data-theme", before ?? "");
+  });
+
+  await step(page, "open the settings from the nav", async () => {
+    await page.getByRole("link", { name: "Settings", exact: true }).click();
+    await expect(page).toHaveURL(/\/settings\//);
+    await expect(page.getByRole("heading", { name: /settings/i }).first()).toBeVisible();
+  });
+});
+
+test("a missing path shows the 404 page", async ({ page }) => {
+  expect404(page);
+  const response = await page.goto("/no/such/page");
+  expect(response?.status()).toBe(404);
+  await expect(page.getByText("This page does not exist.")).toBeVisible();
+});
