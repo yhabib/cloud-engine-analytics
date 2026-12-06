@@ -8,27 +8,10 @@
     <meta name="docs-url" content="%DOCS_URL%">
     <title>Settings</title>
     <script>try{let t=localStorage.theme;if(t!=="dark"&&t!=="system")t="light";if(t==="system")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t}catch{document.documentElement.dataset.theme="light"}</script>
-    <script type="module" src="/src/theme.ts"></script>
     <link rel="stylesheet" href="/src/styles.css" />
   </head>
   <body class="dash">
-    <div class="dash-sky">
-      <div class="dash-wrap">
-        <!-- shell:app-header settings -->
-        <p class="dash-message" id="message" role="status"></p>
-        <div class="dash-say">
-          <h1 class="say-h1">Settings</h1>
-          <span id="principal"></span>
-        </div>
-      </div>
-    </div>
-    <main class="dash-wrap dash-main settings-main">
-      <div id="gate" aria-live="polite"></div>
-      <section id="sites-section" class="settings__section" hidden></section>
-      <section id="viewers-section" class="settings__section" hidden></section>
-      <section id="owners-section" class="settings__section" hidden></section>
-    </main>
-    <!-- shell:footer -->
-    <script type="module" src="/settings/main.ts"></script>
+    <div id="app"></div>
+    <script type="module" src="/src/settings/main.tsx"></script>
   </body>
 </html>

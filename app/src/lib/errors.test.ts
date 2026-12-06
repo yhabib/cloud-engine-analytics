@@ -1,6 +1,6 @@
 import { errorExamples, trapText } from "@cloud-engine-analytics/shared/fixtures/errors.mjs";
 import { describe, expect, it } from "vitest";
-import { errorMessage, isNotAuthorized, isUnknownSite } from "./errors.ts";
+import { errorMessage, errorText, isNotAuthorized, isUnknownSite } from "./errors.ts";
 import { createClient } from "./shared.ts";
 
 const SHAPES = [
@@ -42,6 +42,10 @@ describe("errors contract", () => {
     it(`errorMessage shows the dashboard text for ${example.title}`, () => {
       expect(errorMessage(new Error(example.text))).toBe(example.message);
     });
+
+    it(`errorText preserves the settings text for ${example.title}`, () => {
+      expect(errorText(new Error(example.text))).toBe(example.text);
+    });
   }
 
   it("helpers classify auth and unknown site errors", () => {
@@ -50,5 +54,19 @@ describe("errors contract", () => {
     expect(isUnknownSite(new Error("unknown site"))).toBe(true);
     expect(isUnknownSite(new Error("boom"))).toBe(false);
     expect(errorMessage(null)).toBe("Something went wrong.");
+  });
+});
+
+describe("errorText", () => {
+  it("reads the message of an error or of an object", () => {
+    expect(errorText(new Error("boom"))).toBe("boom");
+    expect(errorText({ message: "from object" })).toBe("from object");
+  });
+
+  it("falls back to the value or a generic text", () => {
+    expect(errorText("plain")).toBe("plain");
+    expect(errorText(new Error(""))).toBe("Error");
+    expect(errorText(null)).toBe("Something went wrong.");
+    expect(errorText(undefined)).toBe("Something went wrong.");
   });
 });

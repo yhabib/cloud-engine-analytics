@@ -3,6 +3,7 @@ dist/
 .mops/
 .icp/
 lib/
+!app/src/lib/
 app/dist-e2e/
 app/test-results/
 app/playwright-report/

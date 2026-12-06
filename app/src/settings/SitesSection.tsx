@@ -1,0 +1,547 @@
+import type { ComponentChildren } from "preact";
+import { useEffect, useId, useRef, useState } from "preact/hooks";
+import { Dialog } from "../components/Dialog.tsx";
+import { errorText } from "../lib/errors.ts";
+import { opensAddSite, shareLink } from "../lib/links.ts";
+import type { FullClient, SiteInfo } from "../lib/shared.ts";
+import { parseOrigins, parsePathPatterns, validateCreate } from "../lib/validate.ts";
+
+export type Site = SiteInfo & { pathPatterns?: string[] };
+type Result = { error: string } | { id: string };
+type Props = {
+  client: FullClient;
+  sites: Site[];
+  canister: string | null;
+  refreshSites: () => Promise<unknown>;
+  notify: (text: string) => void;
+};
+type Dialogs = { kind: "origins" | "patterns" | "delete-data" | "remove"; site: Site };
+
+const COPY_RESET_MS = 1600;
+
+function CopyButton({ text, describedBy }: { text: string; describedBy: string }) {
+  const [label, setLabel] = useState("Copy");
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  return (
+    <button
+      type="button"
+      class="button button--ghost button--sm"
+      aria-describedby={describedBy}
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(text);
+          setLabel("Copied");
+        } catch {
+          setLabel("Copy failed");
+        }
+        clearTimeout(timer.current);
+        timer.current = setTimeout(() => setLabel("Copy"), COPY_RESET_MS);
+      }}
+    >
+      {label}
+    </button>
+  );
+}
+
+// An actions menu on the Popover API: the browser handles open, close, Escape and a click outside.
+function RowMenu(props: { label: string; items: { text: string; onSelect: () => void }[] }) {
+  const id = useId();
+  const list = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+
+  // A fixed menu would drift from its button, so it closes on scroll and resize.
+  useEffect(() => {
+    if (!open) return;
+    const close = () => list.current?.hidePopover();
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => {
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+    };
+  }, [open]);
+
+  return (
+    <div class="menu">
+      <button
+        type="button"
+        ref={trigger}
+        class="button button--ghost button--sm menu__trigger"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={id}
+        aria-label={props.label}
+        popovertarget={id}
+      >
+        …
+      </button>
+      <div
+        ref={list}
+        id={id}
+        popover="auto"
+        class="menu__list"
+        role="menu"
+        style={{ position: "fixed", inset: "auto", margin: 0 }}
+        onToggle={(event) => {
+          const isOpen = (event as ToggleEvent).newState === "open";
+          setOpen(isOpen);
+          const box = list.current;
+          const rect = trigger.current?.getBoundingClientRect();
+          if (!isOpen || !box || !rect) return;
+          box.style.top = `${rect.bottom + 4}px`;
+          box.style.right = `${document.documentElement.clientWidth - rect.right}px`;
+          box.querySelector<HTMLElement>("[role=menuitem]")?.focus();
+        }}
+        onKeyDown={(event) => {
+          const items = [...(list.current?.querySelectorAll<HTMLElement>("[role=menuitem]") ?? [])];
+          const at = items.indexOf(document.activeElement as HTMLElement);
+          const next: Record<string, number> = {
+            ArrowDown: (at + 1) % items.length,
+            ArrowUp: (at - 1 + items.length) % items.length,
+            Home: 0,
+            End: items.length - 1,
+          };
+          if (!(event.key in next)) return;
+          event.preventDefault();
+          items[next[event.key]]?.focus();
+        }}
+      >
+        {props.items.map((item) => (
+          <button
+            key={item.text}
+            type="button"
+            role="menuitem"
+            class="menu__item menu__item--danger"
+            onClick={() => {
+              list.current?.hidePopover();
+              item.onSelect();
+            }}
+          >
+            {item.text}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function ConfirmFooter(props: {
+  onCancel: () => void;
+  onConfirm: () => void;
+  label: string;
+  disabled: boolean;
+  danger?: boolean;
+}) {
+  return (
+    <div class="dialog__footer settings__actions">
+      <button type="button" class="button button--secondary" onClick={props.onCancel}>
+        Cancel
+      </button>
+      <button
+        type="button"
+        class={`button ${props.danger ? "button--danger" : "button--primary"}`}
+        disabled={props.disabled}
+        onClick={props.onConfirm}
+      >
+        {props.label}
+      </button>
+    </div>
+  );
+}
+
+// Origins or path patterns, one per line.
+function TextDialog(props: {
+  label: string;
+  hint: string;
+  initial: string;
+  run: (text: string) => Promise<Result>;
+  onClose: () => void;
+}) {
+  const [text, setText] = useState(props.initial);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const inputId = useId();
+  async function save() {
+    setError("");
+    setBusy(true);
+    const result = await props.run(text);
+    setBusy(false);
+    if ("error" in result) setError(result.error);
+    else props.onClose();
+  }
+  return (
+    <>
+      <div class="dialog__body">
+        <div class="field">
+          <label class="field__label" for={inputId}>
+            {props.label}
+          </label>
+          <textarea class="input" id={inputId} rows={4} value={text} onInput={(e) => setText(e.currentTarget.value)} />
+          <span class="field__hint">{props.hint}</span>
+        </div>
+        <p class="settings__error" role="alert">
+          {error}
+        </p>
+      </div>
+      <ConfirmFooter onCancel={props.onClose} onConfirm={save} label="Save" disabled={busy} />
+    </>
+  );
+}
+
+// The delete button is enabled only for an exact, untrimmed match.
+function TypedDialog(props: {
+  id: string;
+  text: ComponentChildren;
+  label: string;
+  run: () => Promise<Result>;
+  onClose: () => void;
+}) {
+  const [typed, setTyped] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const inputId = useId();
+  async function confirm() {
+    setError("");
+    setBusy(true);
+    const result = await props.run();
+    if ("error" in result) {
+      setError(result.error);
+      setBusy(false);
+    } else props.onClose();
+  }
+  return (
+    <>
+      <div class="dialog__body">
+        <p>{props.text}</p>
+        <div class="field">
+          <label class="field__label" for={inputId}>
+            Type <strong>{props.id}</strong> to confirm
+          </label>
+          <input
+            class="input"
+            id={inputId}
+            type="text"
+            autocomplete="off"
+            spellcheck={false}
+            value={typed}
+            onInput={(e) => setTyped(e.currentTarget.value)}
+          />
+        </div>
+        <p class="settings__error" role="alert">
+          {error}
+        </p>
+      </div>
+      <ConfirmFooter
+        onCancel={props.onClose}
+        onConfirm={confirm}
+        label={props.label}
+        disabled={busy || typed !== props.id}
+        danger
+      />
+    </>
+  );
+}
+
+export function SitesSection({ client, sites, canister, refreshSites, notify }: Props) {
+  const [listError, setListError] = useState("");
+  const [busy, setBusy] = useState<string[]>([]);
+  const [formError, setFormError] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [id, setId] = useState("");
+  const [origins, setOrigins] = useState("");
+  const [dialog, setDialog] = useState<Dialogs | null>(null);
+  const addCard = useRef<HTMLDivElement>(null);
+  const idInput = useRef<HTMLInputElement>(null);
+
+  // The #add-site address opens the add-site form, on load and when the hash changes later.
+  useEffect(() => {
+    const open = () => {
+      if (!opensAddSite(location.hash)) return;
+      addCard.current?.scrollIntoView({ block: "start" });
+      idInput.current?.focus();
+    };
+    open();
+    window.addEventListener("hashchange", open);
+    return () => window.removeEventListener("hashchange", open);
+  }, []);
+
+  // Runs a request that resolves to a result and never rejects.
+  async function attempt(call: () => Promise<unknown>, done: string, refresh = true): Promise<string | null> {
+    try {
+      await call();
+      if (refresh) await refreshSites();
+      notify(done);
+      return null;
+    } catch (e) {
+      return errorText(e);
+    }
+  }
+  const toResult = (siteId: string, error: string | null): Result => (error === null ? { id: siteId } : { error });
+
+  async function create(event: Event) {
+    event.preventDefault();
+    setFormError("");
+    const v = validateCreate(id, origins, sites);
+    if ("error" in v) {
+      setFormError(v.error);
+      return;
+    }
+    setCreating(true);
+    const error = await attempt(() => client.addSite(v.id, v.origins), `Site ${v.id} created.`);
+    setCreating(false);
+    if (error === null) {
+      setId("");
+      setOrigins("");
+    } else setFormError(error);
+  }
+
+  async function setPublic(site: string, isPublic: boolean) {
+    setListError("");
+    setBusy((b) => [...b, site]);
+    const error = await attempt(
+      () => client.setSitePublic(site, isPublic),
+      `${site} is now ${isPublic ? "public" : "private"}.`,
+    );
+    setBusy((b) => b.filter((x) => x !== site));
+    if (error !== null) setListError(error);
+  }
+
+  async function saveOrigins(site: string, text: string): Promise<Result> {
+    const parsed = parseOrigins(text);
+    if (parsed.invalid.length > 0) return { error: `Invalid origins: ${parsed.invalid.join(", ")}` };
+    if (parsed.origins.length === 0) return { error: "A site needs at least one origin." };
+    return toResult(site, await attempt(() => client.addSite(site, parsed.origins), `Origins of ${site} saved.`));
+  }
+
+  async function savePatterns(site: string, text: string): Promise<Result> {
+    const parsed = parsePathPatterns(text);
+    if (parsed.invalid.length > 0) return { error: `Invalid path patterns: ${parsed.invalid.join(", ")}` };
+    if (parsed.patterns.length > 50) return { error: "At most 50 path patterns." };
+    return toResult(
+      site,
+      await attempt(() => client.setPathPatterns(site, parsed.patterns), `Path patterns of ${site} saved.`),
+    );
+  }
+
+  const close = () => setDialog(null);
+  const d = dialog;
+  const origin = location.origin;
+  let title = "";
+  let content: ComponentChildren = null;
+  if (d?.kind === "origins") {
+    title = `Edit origins of ${d.site.id}`;
+    content = (
+      <TextDialog
+        label="Origins"
+        hint="One origin per line, like https://example.com"
+        initial={d.site.origins.join("\n")}
+        run={(text) => saveOrigins(d.site.id, text)}
+        onClose={close}
+      />
+    );
+  } else if (d?.kind === "patterns") {
+    title = `Path patterns of ${d.site.id}`;
+    content = (
+      <TextDialog
+        label="Path patterns"
+        hint="One pattern per line, like /proposal/:id. A segment that starts with : matches any one segment, and matching paths are stored as the pattern. Applies to new page views only."
+        initial={(d.site.pathPatterns ?? []).join("\n")}
+        run={(text) => savePatterns(d.site.id, text)}
+        onClose={close}
+      />
+    );
+  } else if (d?.kind === "delete-data") {
+    title = `Delete all data of ${d.site.id}?`;
+    content = (
+      <TypedDialog
+        id={d.site.id}
+        text="This deletes every stored day of the site's stats and cannot be undone. The site, its origins and its public setting stay."
+        label="Delete all data"
+        run={async () =>
+          toResult(
+            d.site.id,
+            await attempt(() => client.deleteSiteData(d.site.id), `All data of ${d.site.id} deleted.`, false),
+          )
+        }
+        onClose={close}
+      />
+    );
+  } else if (d?.kind === "remove") {
+    title = `Remove site ${d.site.id}?`;
+    content = (
+      <TypedDialog
+        id={d.site.id}
+        text="This also deletes all data of this site. This cannot be undone."
+        label="Remove"
+        run={async () =>
+          toResult(d.site.id, await attempt(() => client.removeSite(d.site.id), `Site ${d.site.id} removed.`))
+        }
+        onClose={close}
+      />
+    );
+  }
+
+  return (
+    <section id="sites-section" class="settings__section">
+      <h2 class="settings__heading">Sites</h2>
+      <div class="card">
+        <div class="card__body">
+          <p class="settings__error" role="alert">
+            {listError}
+          </p>
+          {sites.length === 0 ? (
+            <p class="field__hint">No sites yet.</p>
+          ) : (
+            <>
+              <p class="field__hint" id="public-hint">
+                Anyone with the link can read the stats.
+              </p>
+              <div class="table-wrap">
+                <table class="table">
+                  <thead>
+                    <tr>
+                      <th>ID</th>
+                      <th>Origins</th>
+                      <th>Path patterns</th>
+                      <th>Public</th>
+                      <th />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {sites.map((s) => (
+                      <tr key={s.id} data-site={s.id}>
+                        <td>
+                          <code>{s.id}</code>
+                        </td>
+                        <td>
+                          {s.origins.map((o, i) => (
+                            <>
+                              {i > 0 && <br />}
+                              {o}
+                            </>
+                          ))}
+                        </td>
+                        <td class="sites__patterns">
+                          {s.pathPatterns?.length ? (
+                            s.pathPatterns.map((p, i) => (
+                              <>
+                                {i > 0 && <br />}
+                                <code>{p}</code>
+                              </>
+                            ))
+                          ) : (
+                            <span class="sites__none">None</span>
+                          )}
+                        </td>
+                        <td>
+                          <div class="sites__public">
+                            <input
+                              type="checkbox"
+                              role="switch"
+                              class="switch"
+                              aria-label={`Public: ${s.id}`}
+                              aria-describedby="public-hint"
+                              checked={s.isPublic}
+                              aria-checked={s.isPublic}
+                              disabled={busy.includes(s.id)}
+                              onChange={(e) => void setPublic(s.id, e.currentTarget.checked)}
+                            />
+                            {s.isPublic && (
+                              <>
+                                <code class="sites__link" id={`share-link-${s.id}`}>
+                                  {shareLink(s.id, { origin, canister })}
+                                </code>
+                                <CopyButton
+                                  text={shareLink(s.id, { origin, canister })}
+                                  describedBy={`share-link-${s.id}`}
+                                />
+                              </>
+                            )}
+                          </div>
+                        </td>
+                        <td class="sites__actions">
+                          <button
+                            type="button"
+                            class="button button--ghost button--sm"
+                            onClick={() => setDialog({ kind: "origins", site: s })}
+                          >
+                            Edit origins
+                          </button>
+                          <button
+                            type="button"
+                            class="button button--ghost button--sm"
+                            onClick={() => setDialog({ kind: "patterns", site: s })}
+                          >
+                            Edit path patterns
+                          </button>
+                          <RowMenu
+                            label={`Actions for ${s.id}`}
+                            items={[
+                              { text: "Delete all data", onSelect: () => setDialog({ kind: "delete-data", site: s }) },
+                              { text: "Remove site", onSelect: () => setDialog({ kind: "remove", site: s }) },
+                            ]}
+                          />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+      <div class="card" id="add-site" ref={addCard}>
+        <div class="card__header">
+          <h3 class="card__title">Add a site</h3>
+        </div>
+        <div class="card__body">
+          <form class="settings__form" noValidate onSubmit={create}>
+            <div class="field">
+              <label class="field__label" for="site-id-input">
+                Site ID
+              </label>
+              <input
+                class="input"
+                id="site-id-input"
+                name="id"
+                autocomplete="off"
+                required
+                ref={idInput}
+                value={id}
+                onInput={(e) => setId(e.currentTarget.value)}
+              />
+            </div>
+            <div class="field">
+              <label class="field__label" for="site-origins-input">
+                Origins
+              </label>
+              <textarea
+                class="input"
+                id="site-origins-input"
+                name="origins"
+                rows={3}
+                value={origins}
+                onInput={(e) => setOrigins(e.currentTarget.value)}
+              />
+              <span class="field__hint">One origin per line, like https://example.com</span>
+            </div>
+            <p class="settings__error" role="alert">
+              {formError}
+            </p>
+            <div class="settings__actions">
+              <button type="submit" class="button button--primary" disabled={creating}>
+                Create site
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+      <Dialog open={dialog !== null} onClose={close} title={title}>
+        {content}
+      </Dialog>
+    </section>
+  );
+}

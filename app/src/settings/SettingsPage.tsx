@@ -1,0 +1,129 @@
+import { useCallback, useEffect, useState } from "preact/hooks";
+import { AppHeader } from "../components/AppHeader.tsx";
+import { Footer } from "../components/Footer.tsx";
+import { Notice } from "../components/Notice.tsx";
+import { useAuth } from "../components/useAuth.ts";
+import { useClient } from "../components/useClient.ts";
+import { pageCanisterId } from "../lib/canister-id.ts";
+import type { SiteInfo } from "../lib/shared.ts";
+import { errorText } from "../lib/errors.ts";
+import { OwnersSection } from "./OwnersSection.tsx";
+import { SitesSection, type Site } from "./SitesSection.tsx";
+import { ViewersSection } from "./ViewersSection.tsx";
+
+const NO_CANISTER =
+  "This app does not know its analytics canister. Build it with ANALYTICS_CANISTER_ID, deploy it with icp deploy next to the analytics canister, or add ?canister=<canister-id> to the address for development.";
+const SIGN_IN = "Sign in with Internet Identity as an owner to manage your sites.";
+
+type Load =
+  | { status: "idle" | "loading" | "not-owner" }
+  | { status: "error"; error: string }
+  | { status: "ready"; sites: Site[] };
+
+export function SettingsPage() {
+  const auth = useAuth();
+  const client = useClient(auth);
+  const canister = pageCanisterId();
+  const [message, setMessage] = useState("");
+  const [load, setLoad] = useState<Load>({ status: "idle" });
+  const [attempt, setAttempt] = useState(0);
+  const retry = useCallback(() => setAttempt((n) => n + 1), []);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new sign-in state clears the old message
+  useEffect(() => setMessage(""), [auth.signedIn]);
+
+  // attempt: Retry and Check again load the sites once more.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: attempt only triggers the load
+  useEffect(() => {
+    if (!client || !auth.signedIn) {
+      setLoad({ status: "idle" });
+      return;
+    }
+    let live = true;
+    setLoad({ status: "loading" });
+    client.listSites().then(
+      (sites) => live && setLoad({ status: "ready", sites }),
+      (error) => {
+        if (!live) return;
+        const text = errorText(error);
+        setLoad(/not an owner/i.test(text) ? { status: "not-owner" } : { status: "error", error: text });
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [client, auth.signedIn, attempt]);
+
+  const refreshSites = useCallback(async (): Promise<SiteInfo[]> => {
+    if (!client) return [];
+    const next: Site[] = await client.listSites();
+    setLoad((l) => (l.status === "ready" ? { status: "ready", sites: next } : l));
+    return next;
+  }, [client]);
+
+  let gate = null;
+  if (!canister) gate = <p>{NO_CANISTER}</p>;
+  else if (auth.ready && !auth.signedIn)
+    gate = <Notice text={SIGN_IN} action={{ label: "Sign in", onClick: () => void auth.signIn() }} />;
+  else if (load.status === "error")
+    gate = (
+      <>
+        <p>{load.error}</p>
+        <button type="button" class="button button--secondary" onClick={retry}>
+          Retry
+        </button>
+      </>
+    );
+  else if (load.status === "not-owner")
+    gate = (
+      <div class="dashboard__state onboarding">
+        <p>This Internet Identity is not an owner yet.</p>
+        <p>
+          Your principal: <code data-principal>{auth.principal}</code>
+        </p>
+        <p>An owner or a controller of the canister can add it with this command:</p>
+        <pre class="snippet">
+          <code data-command>{`icp canister call -e ic ${canister} add_owner '(principal "${auth.principal}")'`}</code>
+        </pre>
+        <button type="button" class="button" onClick={retry}>
+          Check again
+        </button>
+      </div>
+    );
+
+  return (
+    <>
+      <div class="dash-sky">
+        <div class="dash-wrap">
+          <AppHeader page="settings" auth={auth} />
+          <p class="dash-message" id="message" role="status">
+            {message || auth.error}
+          </p>
+          <div class="dash-say">
+            <h1 class="say-h1">Settings</h1>
+            <span id="principal">{auth.signedIn ? (auth.principal ?? "") : ""}</span>
+          </div>
+        </div>
+      </div>
+      <main class="dash-wrap dash-main settings-main">
+        <div id="gate" aria-live="polite">
+          {gate}
+        </div>
+        {client && load.status === "ready" && (
+          <>
+            <SitesSection
+              client={client}
+              sites={load.sites}
+              canister={new URLSearchParams(location.search).get("canister")?.trim() || null}
+              refreshSites={refreshSites}
+              notify={setMessage}
+            />
+            <ViewersSection client={client} sites={load.sites} />
+            <OwnersSection client={client} principal={auth.principal} notify={setMessage} restart={retry} />
+          </>
+        )}
+      </main>
+      <Footer />
+    </>
+  );
+}

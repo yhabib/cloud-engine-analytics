@@ -1,0 +1,74 @@
+// Input validation of the settings forms.
+
+export function isValidSiteId(id: unknown): id is string {
+  return typeof id === "string" && /^[a-z0-9-]{1,64}$/.test(id);
+}
+
+// Same rules as the canister: lowercase, drop one trailing '/', http(s) scheme,
+// a non-empty host without '/', '?' or '#'.
+export function normalizeOrigin(text: unknown): string | null {
+  if (typeof text !== "string") return null;
+  let s = text.trim().toLowerCase();
+  if (s.endsWith("/")) s = s.slice(0, -1);
+  let host: string;
+  if (s.startsWith("https://")) host = s.slice(8);
+  else if (s.startsWith("http://")) host = s.slice(7);
+  else return null;
+  if (host === "" || /[/?#\s]/.test(host)) return null;
+  return s;
+}
+
+export function parseOrigins(text: unknown): { origins: string[]; invalid: string[] } {
+  const origins: string[] = [];
+  const invalid: string[] = [];
+  for (const part of String(text ?? "").split(/[\s,]+/)) {
+    if (part === "") continue;
+    const origin = normalizeOrigin(part);
+    if (origin === null) invalid.push(part);
+    else if (!origins.includes(origin)) origins.push(origin);
+  }
+  return { origins, invalid };
+}
+
+// Path pattern rule: 2-200 characters, "/" first and not last, non-empty segments, each a
+// parameter (":" and 1-32 of A-Za-z0-9_) or a literal (no leading ":", none of ? # , space tab CR LF),
+// and at least one parameter.
+export function isValidPathPattern(text: unknown): boolean {
+  if (typeof text !== "string" || text.length < 2 || text.length > 200) return false;
+  if (!text.startsWith("/") || text.endsWith("/")) return false;
+  let hasParam = false;
+  for (const seg of text.slice(1).split("/")) {
+    if (seg === "") return false;
+    if (seg.startsWith(":")) {
+      if (!/^:[A-Za-z0-9_]{1,32}$/.test(seg)) return false;
+      hasParam = true;
+    } else if (/[?#, \t\n\r]/.test(seg)) return false;
+  }
+  return hasParam;
+}
+
+export function parsePathPatterns(text: unknown): { patterns: string[]; invalid: string[] } {
+  const patterns: string[] = [];
+  const invalid: string[] = [];
+  for (const part of String(text ?? "").split(/[\s,]+/)) {
+    if (part === "") continue;
+    if (!isValidPathPattern(part)) invalid.push(part);
+    else if (!patterns.includes(part)) patterns.push(part);
+  }
+  return { patterns, invalid };
+}
+
+// Returns { error } or { id, origins }.
+export function validateCreate(
+  idText: unknown,
+  originsText: unknown,
+  sites?: ReadonlyArray<{ id: string }> | null,
+): { error: string } | { id: string; origins: string[] } {
+  const id = String(idText ?? "").trim();
+  if (!isValidSiteId(id)) return { error: "A site ID is 1-64 characters of a-z, 0-9 and -." };
+  if ((sites || []).some((s) => s.id === id)) return { error: "A site with this ID already exists." };
+  const { origins, invalid } = parseOrigins(originsText);
+  if (invalid.length > 0) return { error: `Invalid origins: ${invalid.join(", ")}` };
+  if (origins.length === 0) return { error: "A site needs at least one origin." };
+  return { id, origins };
+}

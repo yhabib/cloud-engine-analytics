@@ -1,6 +1,12 @@
 export const NOT_PUBLIC = "This site is not public. Sign in as an owner to see it.";
 export const NO_SITE = "There is no site with this ID.";
 
+// Settings shows the original error from a failed operation.
+export function errorText(error: unknown): string {
+  const message = error instanceof Error ? error.message : (error as { message?: unknown } | null)?.message;
+  return String(message || error || "Something went wrong.");
+}
+
 function rawText(error: unknown): string {
   const message =
     error !== null && typeof error === "object" && "message" in error

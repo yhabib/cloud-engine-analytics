@@ -119,11 +119,14 @@ test("startTags includes self-closing tags and skips end tags and script text", 
   assert.equal(tags[1].attrs.src, "a.png");
 });
 
-for (const page of ["index.html", "settings/index.html"]) {
-  test(`startTags parses app/${page} and finds id "message"`, () => {
+for (const [page, id] of [
+  ["index.html", "message"],
+  ["settings/index.html", "app"],
+]) {
+  test(`startTags parses app/${page} and finds id "${id}"`, () => {
     const tags = startTags(readFileSync(join(here, page), "utf8"));
     assert.ok(tags.length > 0);
-    assert.ok(tags.some((t) => t.attrs.id === "message"));
+    assert.ok(tags.some((t) => t.attrs.id === id));
   });
 }
 
