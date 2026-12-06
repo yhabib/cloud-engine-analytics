@@ -120,7 +120,7 @@ test("startTags includes self-closing tags and skips end tags and script text", 
 });
 
 for (const [page, id] of [
-  ["index.html", "message"],
+  ["index.html", "app"],
   ["settings/index.html", "app"],
 ]) {
   test(`startTags parses app/${page} and finds id "${id}"`, () => {
