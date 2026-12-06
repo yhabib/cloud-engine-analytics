@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { basename, extname, join } from "node:path";
 import { gzipSync } from "node:zlib";
 import type { Plugin, PluginBuild } from "esbuild";
-import { startTags as rawStartTags } from "./html-helpers.mjs";
+import { startTags as rawStartTags, visibleText } from "./html-helpers.mjs";
 import { uiDir } from "@cloud-engine-analytics/shared/paths.mjs";
 import { GITHUB_URL } from "@cloud-engine-analytics/shared/shell.mjs";
 import { build, formatKb, renderHtml, renderLandFooter, renderLandHeader, trackerFile, trackerKb } from "./build.ts";
@@ -276,15 +276,45 @@ test("renderLandHeader(docs) links Install to the landing page and marks Docs cu
   assert.equal(pill?.attrs.href, "%APP_URL%/site/?id=landing");
 });
 
+const openCloudUrl = "https://opencloud.org";
+const boardPagePrefix = "https://xd5rk-wiaaa-aaack-aabrq-cai.icp.net/p/";
+const boardUrl = `${boardPagePrefix}cloud-engine-analytics`;
+
 test("renderLandFooter has the shared footer", () => {
   const out = renderLandFooter();
   const tags = startTags(out);
   assert.equal(tags.filter((t) => t.name === "footer" && t.attrs.class === "land-footer").length, 1);
   assert.deepEqual(
     tags.filter((t) => t.name === "a").map((t) => t.attrs.href),
-    ["/docs/index.html", "%APP_URL%/site/?id=landing", "%GITHUB_URL%"],
+    ["/docs/index.html", "%APP_URL%/site/?id=landing", "%GITHUB_URL%", openCloudUrl, boardUrl],
   );
-  assert.ok(out.includes("Cloud Engine Analytics"));
+  const text = visibleText(out);
+  assert.ok(text.includes("Cloud Engine Analytics"));
+  assert.ok(text.includes("Built for cloud engines on the Internet Computer"));
+  assert.ok(text.includes("Built by AI agents on icp-board"));
+});
+
+test("both built pages use canonical Open Cloud and icp-board links in the same tab", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "landing-build-"));
+  try {
+    await build(dir, {});
+    for (const page of ["index.html", "docs/index.html"]) {
+      const out = readFileSync(join(dir, page), "utf8");
+      const hrefs = new Set<string>();
+      for (const { name, attrs } of startTags(out)) {
+        const { href, rel, target } = attrs;
+        if (name !== "a" || typeof href !== "string") continue;
+        if (!href.startsWith(openCloudUrl) && !href.startsWith(boardPagePrefix)) continue;
+        hrefs.add(href);
+        assert.doesNotMatch(href, /[?#]/, page);
+        assert.ok(typeof rel === "string" && rel.split(/\s+/).includes("noopener"), `${page}: ${href}`);
+        assert.equal(target, undefined, `${page}: ${href}`);
+      }
+      assert.deepEqual(hrefs, new Set([openCloudUrl, boardUrl]), page);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("renderLandHeader throws for an unknown page", () => {
