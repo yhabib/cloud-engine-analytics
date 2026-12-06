@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Request the app routes after a deploy and fail when one does not answer 200.
+# Request the app routes (/, /site/, /settings/ and the old /sites addresses) after a deploy and fail when one does not answer 200.
 # Usage: check-app-routes.sh <base-url>
 # ROUTE_CHECK_TRIES (default 5) and ROUTE_CHECK_WAIT (default 10 seconds)
 # allow for the time a new asset certificate takes to spread.
@@ -15,7 +15,7 @@ tries="${ROUTE_CHECK_TRIES:-5}"
 wait_seconds="${ROUTE_CHECK_WAIT:-10}"
 failed=0
 
-for path in '/' '/site/?id=landing' '/settings/'; do
+for path in '/' '/site/?id=landing' '/settings/' '/sites' '/sites/landing' '/sites/landing?range=7d'; do
   url="${base}${path}"
   code=000
   attempt=1
