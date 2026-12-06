@@ -87,14 +87,10 @@ export function SitesPage() {
           </Menu>
         </>
       )}
-      {owner ? (
+      {owner && (
         <a class="button button--primary" data-add-site href={addSiteLink(canister)}>
           Add site
         </a>
-      ) : (
-        <button type="button" class="button button--primary" onClick={() => void auth.signIn()}>
-          Sign in
-        </button>
       )}
     </div>
   );
@@ -137,12 +133,7 @@ export function SitesPage() {
   } else if (state.status === "empty-owner" && client) {
     body = <CreateSite client={client} canister={canister} />;
   } else if (state.status === "empty-guest") {
-    body = (
-      <Notice
-        text="No public sites yet. Sign in to see your sites."
-        action={{ label: "Sign in", onClick: () => void auth.signIn() }}
-      />
-    );
+    body = <Notice text="Sign in to see your sites." />;
   } else if (state.status === "not-owner") {
     body = (
       <div class="dashboard__state onboarding">

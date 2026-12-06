@@ -145,7 +145,7 @@ function SiteView({ site }: { site: string }) {
     body = <Waiting site={site} canisterId={canisterId} />;
   } else if (status === "error") {
     if (state.error === NOT_PUBLIC && !auth.signedIn) {
-      body = <Notice text={NOT_PUBLIC} action={{ label: "Sign in", onClick: () => void auth.signIn() }} />;
+      body = <Notice text={NOT_PUBLIC} />;
     } else if (state.error === NOT_PUBLIC && !state.owner) {
       body = (
         <div class="dashboard__state onboarding">
