@@ -1,3 +1,4 @@
+import type { Locator, Page } from "@playwright/test";
 import { expect, step, test } from "./helpers.ts";
 
 const VIEWPORTS = [
@@ -9,21 +10,49 @@ const VIEWPORTS = [
 const PAGES = [
   {
     path: "/",
-    ready: (p: import("@playwright/test").Page) => p.getByRole("link", { name: /landing/ }).first(),
+    ready: (p: Page) => p.getByRole("link", { name: /landing/ }).first(),
   },
   {
     path: "/sites/",
-    ready: (p: import("@playwright/test").Page) => p.getByRole("link", { name: /landing/ }).first(),
+    ready: (p: Page) => p.getByRole("link", { name: /landing/ }).first(),
   },
   {
     path: "/site/?id=landing",
-    ready: (p: import("@playwright/test").Page) => p.getByRole("tablist", { name: "Sources" }),
+    ready: (p: Page) => p.getByRole("tablist", { name: "Sources" }),
   },
   {
     path: "/settings/",
-    ready: (p: import("@playwright/test").Page) => p.getByRole("heading", { name: "Settings", exact: true, level: 1 }),
+    ready: (p: Page) => p.getByRole("heading", { name: "Settings", exact: true, level: 1 }),
   },
 ];
+
+async function expectFocusRingInsideTablist(tablist: Locator, tab: Locator) {
+  await expect(tab).toBeFocused();
+  const [listRect, tabMetrics] = await Promise.all([
+    tablist.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+    }),
+    tab.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const s = getComputedStyle(el);
+      const width = s.outlineStyle === "none" ? 0 : parseFloat(s.outlineWidth);
+      const offset = parseFloat(s.outlineOffset);
+      return {
+        left: r.left,
+        right: r.right,
+        top: r.top,
+        bottom: r.bottom,
+        spread: width + offset,
+      };
+    }),
+  ]);
+  expect(tabMetrics.spread).toBeGreaterThan(0);
+  expect(tabMetrics.left - tabMetrics.spread).toBeGreaterThanOrEqual(listRect.left - 0.5);
+  expect(tabMetrics.right + tabMetrics.spread).toBeLessThanOrEqual(listRect.right + 0.5);
+  expect(tabMetrics.top - tabMetrics.spread).toBeGreaterThanOrEqual(listRect.top - 0.5);
+  expect(tabMetrics.bottom + tabMetrics.spread).toBeLessThanOrEqual(listRect.bottom + 0.5);
+}
 
 for (const viewport of VIEWPORTS) {
   for (const { path, ready } of PAGES) {
@@ -62,11 +91,46 @@ test("the Sources tabs stay on one line and scroll inside their row at 360 px", 
     expect(bar).toBe(0);
   });
 
+  await step(page, "keyboard focus rings fit inside the tablist", async () => {
+    const referrers = tablist.getByRole("tab", { name: "Referrers", exact: true });
+    const source = tablist.getByRole("tab", { name: "Source", exact: true });
+    const ref = tablist.getByRole("tab", { name: "Ref", exact: true });
+    await referrers.focus();
+    await page.keyboard.press("ArrowRight");
+    await expectFocusRingInsideTablist(tablist, source);
+    await page.keyboard.press("ArrowLeft");
+    await expectFocusRingInsideTablist(tablist, referrers);
+    await page.keyboard.press("End");
+    await expectFocusRingInsideTablist(tablist, ref);
+    await page.keyboard.press("Home");
+  });
+
   await step(page, "Ref can be clicked and shows its panel", async () => {
     const ref = tablist.getByRole("tab", { name: "Ref", exact: true });
     await ref.scrollIntoViewIfNeeded();
     await ref.click();
     await expect(ref).toHaveAttribute("aria-selected", "true");
     await expect(page.locator(`#${await ref.getAttribute("aria-controls")}`)).toBeVisible();
+  });
+});
+
+test("the Sources tab focus rings are not clipped on desktop (1280 px)", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/site/?id=landing");
+  const tablist = page.getByRole("tablist", { name: "Sources" });
+  await expect(tablist).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+
+  await step(page, "keyboard focus rings fit inside the tablist", async () => {
+    const referrers = tablist.getByRole("tab", { name: "Referrers", exact: true });
+    const source = tablist.getByRole("tab", { name: "Source", exact: true });
+    const ref = tablist.getByRole("tab", { name: "Ref", exact: true });
+    await referrers.focus();
+    await page.keyboard.press("ArrowRight");
+    await expectFocusRingInsideTablist(tablist, source);
+    await page.keyboard.press("ArrowLeft");
+    await expectFocusRingInsideTablist(tablist, referrers);
+    await page.keyboard.press("End");
+    await expectFocusRingInsideTablist(tablist, ref);
   });
 });
