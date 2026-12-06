@@ -67,6 +67,26 @@ test("the built docs page has the shared header and footer", async () => {
   }
 });
 
+test("the built docs page links to Open Cloud before the table of contents", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "landing-docs-"));
+  try {
+    await build(dir, {});
+    const built = readFileSync(join(dir, "docs", "index.html"), "utf8");
+    const note = built.match(/<\/h1>\s*<p class="land-note">([\s\S]*?)<\/p>\s*<div class="docs-layout">/)?.[1];
+    assert.ok(note);
+    const link = note.match(/<a\b[^>]*>([\s\S]*?)<\/a>/);
+    assert.ok(link);
+    assert.equal(startTags(link[0])[0].attrs.href, "https://opencloud.org");
+    assert.equal(visibleText(link[1]), "Open Cloud");
+    assert.equal(
+      visibleText(note.replace(link[0], link[1])),
+      "You need a cloud engine to install the app. Get one at Open Cloud.",
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("has the tracker tag for the landing site", () => {
   const tag = tags.find((t) => t.name === "script" && t.attrs.src === "/tracker.js");
   assert.ok(tag);

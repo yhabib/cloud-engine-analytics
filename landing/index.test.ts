@@ -409,10 +409,14 @@ test("built index.html has one header, one footer, the nav and the theme button"
   assert.ok(!built.includes("%"));
 });
 
-test("hero has the headline, the paragraph and both actions", () => {
-  assert.deepEqual(elements(html, "h1").map(elementText), ["Know your visitors. Keep their data."]);
-  const hero = elements(html, "div").find(({ attrs }) => classes(attrs).includes("land-hero"));
+test("built hero has the cloud engine badge, the headline, the paragraph and both actions", async () => {
+  const built = await builtIndex();
+  assert.deepEqual(elements(built, "h1").map(elementText), ["Know your visitors. Keep their data."]);
+  const hero = elements(built, "div").find(({ attrs }) => classes(attrs).includes("land-hero"));
   assert.ok(hero, "Hero");
+  const badge = elements(hero.content, "p").find(({ attrs }) => classes(attrs).includes("land-badge"));
+  assert.ok(badge);
+  assert.equal(elementText(badge), "Built for cloud engines on the Internet Computer");
   assert.ok(
     elements(hero.content, "p")
       .map(elementText)
@@ -421,9 +425,17 @@ test("hero has the headline, the paragraph and both actions", () => {
       ),
   );
   assert.deepEqual(links(hero.content), [
+    ["https://opencloud.org", "cloud engines"],
     ["#install", "Add it to your app"],
     ["/docs/index.html", "Read the docs"],
   ]);
+});
+
+test("the built audience section links its cloud engine definition to Open Cloud", async () => {
+  const built = await builtIndex();
+  const audience = elements(built, "section").find(({ attrs }) => attrs["aria-labelledby"] === "for-title");
+  assert.ok(audience);
+  assert.deepEqual(links(audience.content), [["https://opencloud.org", "cloud engine"]]);
 });
 
 test("the traffic mount is in the sky and #install exists", () => {
