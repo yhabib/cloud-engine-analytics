@@ -455,7 +455,7 @@ sha256sum -c SHA256SUMS
 To make a release, a maintainer:
 
 1. Adds the changelog section `## X.Y.Z` to `CHANGELOG.md`.
-2. Sets the version in `tracker/package.json` and `tracker/package-lock.json`.
+2. Sets the version in `tracker/package.json` and in the `tracker` entry of `package-lock.json`.
 3. Merges the change to main.
 4. Tags that commit with `vX.Y.Z` and pushes the tag.
 
