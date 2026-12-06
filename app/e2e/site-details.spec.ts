@@ -82,3 +82,30 @@ test("Languages shows language names and opens the language report", async ({ pa
   await expect(dialog.locator("tbody").getByRole("row").first()).toContainText("English");
   await expect(dialog.getByRole("status")).toHaveText("3 of 3 rows");
 });
+
+test("Events details list the events and download them as CSV", async ({ page }) => {
+  await page.goto("/site/?id=landing");
+  const panel = page.locator(".ledger-events");
+  const trigger = panel.getByRole("button", { name: "Details: Events" });
+  await trigger.click();
+  const dialog = page.getByRole("dialog", { name: "Events" });
+  const rows = dialog.locator("tbody").getByRole("row");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.filter({ hasText: "signup" })).toHaveCount(1);
+  await expect(rows.filter({ hasText: "download" })).toHaveCount(1);
+
+  await dialog.getByRole("searchbox", { name: "Search" }).fill("sign");
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText("signup");
+
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    dialog.getByRole("button", { name: "Download CSV" }).click(),
+  ]);
+  expect(download.suggestedFilename()).toMatch(/^landing-events-\d{4}-\d{2}-\d{2}-\d{4}-\d{2}-\d{2}\.csv$/);
+  expect(await readFile(await download.path(), "utf8")).toMatch(/^﻿Event,Times,Share \(%\)\r\n/);
+
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
+});

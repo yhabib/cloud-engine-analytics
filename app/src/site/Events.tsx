@@ -3,6 +3,7 @@ import { Sparkline } from "../components/Sparkline.tsx";
 import { eventTrend } from "../lib/event-trend.ts";
 import { eventUnit, grouped, rateOf, rejectedText, sortBy } from "../lib/ledger.ts";
 import { isoOfDay } from "../lib/shared.ts";
+import { Details } from "./Details.tsx";
 import { type BarItem, BarList } from "./BarList.tsx";
 import type { SiteEventRow, SiteStats } from "./types.ts";
 
@@ -46,6 +47,16 @@ export function Events(props: { stats: SiteStats }) {
           <div class="ledger-head">
             <h2 class="ledger-title">Events</h2>
             <span class="ledger-of">percent of visitors who sent the event</span>
+            <Details
+              title="Events"
+              dimension="events"
+              nameLabel="Event"
+              valueLabel="Times"
+              rows={items.map((i) => ({ name: i.id, value: i.value }))}
+              site={stats.site}
+              from={stats.from}
+              to={stats.to}
+            />
           </div>
           <BarList items={items} limit={items.length} shared={false} rates />
           {active !== null && counts ? (
