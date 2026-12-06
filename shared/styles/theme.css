@@ -19,7 +19,7 @@
 }
 
 .shell-header__theme:focus-visible {
-  outline: 2px solid var(--color-focus);
+  outline: 2px solid var(--dash-accent);
   outline-offset: 2px;
 }
 
