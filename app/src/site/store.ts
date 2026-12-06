@@ -112,6 +112,7 @@ export function createSiteStore({
     loading: false,
     stats: null,
     previous: null,
+    previousRows: null,
     current: null,
     hours: null,
     realtime: null,
@@ -301,7 +302,7 @@ export function createSiteStore({
             );
       const kind = seriesKind(range, { from, to, today });
       if (state.stats !== null) {
-        emit({ from, to, loading: true, previous: null, current: null });
+        emit({ from, to, loading: true, previous: null, previousRows: null, current: null });
       } else {
         emit({ from, to, status: "loading", error: "", loading: false });
       }
@@ -347,6 +348,7 @@ export function createSiteStore({
             loading: false,
             stats: null,
             previous: null,
+            previousRows: null,
             current: null,
             hours: null,
             realtime: null,
@@ -356,11 +358,17 @@ export function createSiteStore({
         }
       }
       let prev: ChangeStats | null = null;
+      let previousRows: SiteState["previousRows"] = null;
       let cur: ChangeStats | null = null;
-      if (prevPeriod?.kind === "days") {
-        prev = (previous as SiteStats | null) ?? null;
+      if (prevPeriod?.kind === "days" && previous) {
+        const previousStats = previous as SiteStats;
+        prev = previousStats;
+        previousRows = { ...prevPeriod, days: previousStats.days };
       } else if (prevPeriod?.kind === "hours" && previous) {
-        prev = hourTotals(previous as HourRow[], prevPeriod.prevFromHour, prevPeriod.prevToHour);
+        const hours = previous as HourRow[];
+        const { prevFromHour, prevToHour } = prevPeriod;
+        prev = hourTotals(hours, prevFromHour, prevToHour);
+        previousRows = { kind: "hours", fromHour: prevFromHour, hours };
         cur = hourTotals((extra as HourRow[] | null) ?? [], prevPeriod.fromHour, prevPeriod.toHour);
       }
       emit({
@@ -369,6 +377,7 @@ export function createSiteStore({
         loading: false,
         stats: stats as SiteStats,
         previous: prev,
+        previousRows,
         current: cur,
         hours: kind === "hour" ? (extra as HourRow[]) : null,
         realtime: range === "realtime" ? (extra as Realtime) : null,
@@ -384,6 +393,7 @@ export function createSiteStore({
           loading: false,
           stats: null,
           previous: null,
+          previousRows: null,
           current: null,
           hours: null,
           realtime: null,
@@ -399,6 +409,7 @@ export function createSiteStore({
         loading: false,
         stats: null,
         previous: null,
+        previousRows: null,
         current: null,
         hours: null,
         realtime: null,
@@ -432,6 +443,7 @@ export function createSiteStore({
       loading: false,
       stats: null,
       previous: null,
+      previousRows: null,
       current: null,
       hours: null,
       realtime: null,

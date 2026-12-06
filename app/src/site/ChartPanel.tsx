@@ -1,7 +1,7 @@
 import { createPortal } from "preact/compat";
 import { useContext, useEffect, useLayoutEffect, useMemo, useState } from "preact/hooks";
 import { bucketKey } from "../lib/plot.ts";
-import { chartMetric, kindOf, seriesOf } from "../lib/series.ts";
+import { chartMetric, kindOf, previousSeriesOf, seriesOf } from "../lib/series.ts";
 import { type Bucket, formatMetric, todayDay, unitOf } from "../lib/shared.ts";
 import { type DayTop, findSpikes, type Spike, weekdayOf } from "../lib/spikes.ts";
 import { zoneNote } from "../lib/zone.ts";
@@ -15,6 +15,7 @@ const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Frida
 
 export function ChartPanel({ state, actions }: { state: SiteState; actions: SiteActions }) {
   const { lower } = useContext(ChartContext);
+  const [showPrevious, setShowPrevious] = useState(false);
   const today = todayDay();
   const { day, from, to, hours, realtime, stats, range, zone, loading: stale } = state;
   const kind = kindOf(state, today);
@@ -22,6 +23,10 @@ export function ChartPanel({ state, actions }: { state: SiteState; actions: Site
   const series = useMemo(
     () => seriesOf({ range, day, from, to, hours, realtime, stats, metric }, kind, today, Date.now()),
     [range, day, from, to, hours, realtime, stats, metric, kind, today],
+  );
+  const previous = useMemo(
+    () => previousSeriesOf({ range, previousRows: state.previousRows }, kind),
+    [range, state.previousRows, kind],
   );
   return (
     <>
@@ -34,6 +39,7 @@ export function ChartPanel({ state, actions }: { state: SiteState; actions: Site
           kind={kind}
           metric={metric}
           series={series}
+          previous={showPrevious ? previous : []}
         />
       )}
       {lower &&
@@ -54,6 +60,18 @@ export function ChartPanel({ state, actions }: { state: SiteState; actions: Site
                           onChange={(event) => actions.selectZone(event.currentTarget.checked ? "utc" : "local")}
                         />{" "}
                         Hours in UTC
+                      </label>
+                    )}
+                    {previous.length > 0 && (
+                      <label class="dash-zone-switch" id="previous-switch-label">
+                        <input
+                          type="checkbox"
+                          class="switch"
+                          id="previous-switch"
+                          checked={showPrevious}
+                          onChange={(event) => setShowPrevious(event.currentTarget.checked)}
+                        />{" "}
+                        Previous period
                       </label>
                     )}
                     <p class="dash-zone-note" id="zone-note">
@@ -78,6 +96,7 @@ function ReportChart({
   kind,
   metric,
   series,
+  previous,
 }: {
   state: SiteState;
   actions: SiteActions;
@@ -85,6 +104,7 @@ function ReportChart({
   kind: string;
   metric: string;
   series: readonly Bucket[];
+  previous: readonly Bucket[];
 }) {
   const { setBucket } = useContext(ChartContext);
   const { baseline, loading: stale } = state;
@@ -116,6 +136,8 @@ function ReportChart({
     <>
       <MetricRow
         count={kind === "minute" ? stats.total : (bucket ?? stats.total)}
+        current={(state.current ?? stats).total ?? null}
+        previous={kind === "minute" || bucket ? null : (state.previous?.total ?? null)}
         series={kind === "minute" ? stats.days : series}
         metric={state.metric}
         stale={stale}
@@ -142,6 +164,7 @@ function ReportChart({
       <Chart
         state={state}
         series={series}
+        previous={previous}
         kind={kind}
         metric={metric}
         spikes={spikes}

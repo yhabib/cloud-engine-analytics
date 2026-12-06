@@ -61,10 +61,20 @@
   transform: scaleX(1);
 }
 
-.dash .metric-label {
+.dash :is(.metric-label, .metric-change) {
   display: block;
   font-size: 13px;
   font-weight: 500;
+}
+.dash .metric-change {
+  margin-top: 3px;
+  color: var(--dash-ink-3);
+}
+.dash .metric-change--good {
+  color: var(--dash-up);
+}
+.dash .metric-change--bad {
+  color: var(--dash-down);
 }
 .dash .metric-num {
   display: block;

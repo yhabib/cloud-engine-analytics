@@ -64,6 +64,10 @@ export type SiteState = {
   loading: boolean;
   stats: SiteStats | null;
   previous: ChangeStats | null;
+  previousRows:
+    | { kind: "days"; from: number; to: number; days: DayRow[] }
+    | { kind: "hours"; fromHour: number; hours: HourRow[] }
+    | null;
   current: ChangeStats | null;
   hours: HourRow[] | null;
   realtime: Realtime | null;
