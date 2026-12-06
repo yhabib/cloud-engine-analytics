@@ -82,7 +82,6 @@ export default defineConfig(({ mode }) => {
         input: {
           index: join(here, "index.html"),
           site: join(here, "site/index.html"),
-          sites: join(here, "sites/index.html"),
           settings: join(here, "settings/index.html"),
           404: join(here, "404.html"),
         },

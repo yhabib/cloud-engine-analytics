@@ -11,10 +11,12 @@ function setup(
     hashRoutes?: string;
     patterns?: string;
     search?: string;
+    prerendering?: boolean;
   } = {},
 ) {
   const sent: any[] = [];
-  const listeners: Record<string, () => void> = {};
+  const listeners: Record<string, (e?: any) => void> = {};
+  const docListeners: Record<string, { fn: () => void; opts?: { once?: boolean } }> = {};
   const location = {
     hostname: opts.hostname ?? "example.com",
     pathname: opts.pathname ?? "/a",
@@ -31,12 +33,18 @@ function setup(
   const win: any = {
     location,
     history,
-    addEventListener: (t: string, f: () => void) => (listeners[t] = f),
+    addEventListener: (t: string, f: (e?: any) => void) => (listeners[t] = f),
   };
   const fail = (n: string) => () => {
     throw new Error(n + " accessed");
   };
-  win.document = { referrer: "https://ref.test/" };
+  win.document = {
+    referrer: "https://ref.test/",
+    ...(opts.prerendering === undefined ? {} : { prerendering: opts.prerendering }),
+    addEventListener: (t: string, fn: () => void, o?: { once?: boolean }) => {
+      docListeners[t] = { fn, opts: o };
+    },
+  };
   Object.defineProperty(win.document, "cookie", { get: fail("cookie") });
   Object.defineProperty(win, "localStorage", { get: fail("localStorage") });
   Object.defineProperty(win, "sessionStorage", { get: fail("sessionStorage") });
@@ -59,7 +67,7 @@ function setup(
                   : "https://c.icp0.io//",
         };
   const api = start(win, script);
-  return { api, sent, win, location, listeners, history, origPush, origReplace };
+  return { api, sent, win, location, listeners, docListeners, history, origPush, origReplace, script };
 }
 
 describe("tracker", () => {
@@ -238,5 +246,67 @@ describe("tracker", () => {
     api.track("x");
     expect(sent).toHaveLength(0);
     expect(history.pushState).toBe(origPush);
+  });
+
+  it("replaceState sends nothing and updates the remembered path", () => {
+    const { sent, win, api } = setup({ pathname: "/a" });
+    expect(sent).toHaveLength(1);
+    win.history.replaceState(null, "", "/b");
+    expect(sent).toHaveLength(1);
+    api.track("after_replace");
+    expect(sent).toHaveLength(2);
+    expect(sent[1][1].get("p")).toBe("/b");
+    win.history.pushState(null, "", "/a");
+    expect(sent).toHaveLength(3);
+    expect(sent[2][1].get("n")).toBe("");
+    expect(sent[2][1].get("p")).toBe("/a");
+  });
+
+  it("starts once per site ID and canister URL on the same window", () => {
+    const { api, sent, win, script } = setup();
+    const firstPush = win.history.pushState;
+    const second = start(win, script);
+    expect(second).toBe(api);
+    expect(sent).toHaveLength(1);
+    expect(win.history.pushState).toBe(firstPush);
+    expect(Object.keys(win)).not.toContain("__cea");
+  });
+
+  it("starts a separate tracker for a different site ID", () => {
+    const { api, sent, win } = setup();
+    const other = start(win, {
+      getAttribute: (n) => (n === "data-site-id" ? "s2" : n === "data-canister-url" ? "https://c.icp0.io" : null),
+    });
+    expect(other).not.toBe(api);
+    expect(sent).toHaveLength(2);
+    expect(sent[1][0]).toBe("https://c.icp0.io/e?site=s2");
+  });
+
+  it("waits for prerenderingchange before sending the first view and queued tracks", () => {
+    const { api, sent, docListeners } = setup({ prerendering: true });
+    expect(sent).toHaveLength(0);
+    expect(docListeners.prerenderingchange?.opts).toEqual({ once: true });
+    api.track("early", "v1");
+    expect(sent).toHaveLength(0);
+    docListeners.prerenderingchange.fn();
+    expect(sent).toHaveLength(2);
+    expect(sent[0][1].get("n")).toBe("");
+    expect(sent[0][1].get("p")).toBe("/a");
+    expect(sent[1][1].get("n")).toBe("early");
+    expect(sent[1][1].get("v")).toBe("v1");
+    // Firing again does nothing
+    docListeners.prerenderingchange.fn();
+    expect(sent).toHaveLength(2);
+  });
+
+  it("sends a page view on pageshow only when persisted is true", () => {
+    const { sent, listeners } = setup();
+    expect(sent).toHaveLength(1);
+    listeners.pageshow({ persisted: false });
+    expect(sent).toHaveLength(1);
+    listeners.pageshow({ persisted: true });
+    expect(sent).toHaveLength(2);
+    expect(sent[1][1].get("n")).toBe("");
+    expect(sent[1][1].get("p")).toBe("/a");
   });
 });
