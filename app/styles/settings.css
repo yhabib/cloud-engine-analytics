@@ -1,3 +1,8 @@
+/* The Preact root takes no box: the header, the main part and the footer stay children of the body. */
+#app {
+  display: contents;
+}
+
 .settings__section {
   display: grid;
   gap: var(--space-4);
@@ -342,18 +347,4 @@
 
 .dash .settings-main .settings__error:empty {
   display: none;
-}
-
-@media (max-width: 900px) {
-  .dash .dash-top:not(:has(.dash-nav-toggle)) {
-    flex-wrap: wrap;
-    height: auto;
-    min-height: 68px;
-    padding-block: var(--space-2);
-  }
-
-  .dash .dash-top:not(:has(.dash-nav-toggle)) .dash-nav {
-    display: flex;
-    gap: var(--space-4);
-  }
 }

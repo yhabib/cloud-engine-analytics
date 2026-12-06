@@ -1,0 +1,61 @@
+import { expect, step, test } from "./helpers.ts";
+
+test("settings: sites, add a site, confirm and cancel", async ({ page }) => {
+  await step(page, "open the settings and see the sites of the fixture", async () => {
+    await page.goto("/settings/");
+    await expect(page.getByRole("heading", { name: "Settings", exact: true, level: 1 })).toBeVisible();
+    const sites = page.locator("#sites-section");
+    await expect(sites.getByRole("cell", { name: "landing", exact: true })).toBeVisible();
+    await expect(sites.getByRole("cell", { name: "shop", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Viewers" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Owners" })).toBeVisible();
+  });
+
+  await step(page, "open the add-site form through #add-site", async () => {
+    await page.goto("/settings/#add-site");
+    await expect(page.getByRole("heading", { name: "Add a site" })).toBeVisible();
+    await expect(page.getByLabel("Site ID")).toBeFocused();
+  });
+
+  await step(page, "add a site and see it listed", async () => {
+    await page.getByLabel("Site ID").fill("blog");
+    await page.locator("#site-origins-input").fill("https://blog.example");
+    await page.getByRole("button", { name: "Create site" }).click();
+    await expect(page.getByRole("status")).toHaveText("Site blog created.");
+    await expect(page.locator("#sites-section").getByRole("cell", { name: "blog", exact: true })).toBeVisible();
+  });
+
+  await step(page, "reject an invalid site ID", async () => {
+    await page.getByLabel("Site ID").fill("Not Valid");
+    await page.getByRole("button", { name: "Create site" }).click();
+    await expect(page.getByText("A site ID is 1-64 characters of a-z, 0-9 and -.")).toBeVisible();
+  });
+
+  await step(page, "open a confirmation dialog and cancel it", async () => {
+    await page.getByRole("button", { name: "Actions for blog" }).click();
+    await page.getByRole("menuitem", { name: "Remove site" }).click();
+    const dialog = page.getByRole("dialog", { name: "Remove site blog?" });
+    await expect(dialog).toBeVisible();
+    const remove = dialog.getByRole("button", { name: "Remove", exact: true });
+    await expect(remove).toBeDisabled();
+    await dialog.getByLabel("Type blog to confirm").fill("blog");
+    await expect(remove).toBeEnabled();
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.locator("#sites-section").getByRole("cell", { name: "blog", exact: true })).toBeVisible();
+  });
+});
+
+test("settings: nothing overflows at 360 px", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/settings/");
+  await expect(page.locator("#sites-section").getByRole("cell", { name: "landing", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Menu" })).toBeVisible();
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+
+  await page.getByRole("button", { name: "Menu" }).click();
+  await expect(page.getByRole("link", { name: "Settings", exact: true })).toBeVisible();
+});

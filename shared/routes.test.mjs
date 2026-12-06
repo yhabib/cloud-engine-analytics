@@ -105,7 +105,7 @@ test("sitePath writes every custom-range fixture entry", () => {
 });
 
 const shareLinks = JSON.parse(
-  readFileSync(new URL("../app/settings/fixtures/share-links.json", import.meta.url), "utf8"),
+  readFileSync(new URL("../app/src/lib/fixtures/share-links.json", import.meta.url), "utf8"),
 );
 
 test("parseRoute reads every share-links fixture entry", () => {

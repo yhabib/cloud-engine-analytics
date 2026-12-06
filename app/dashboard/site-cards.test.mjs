@@ -70,7 +70,7 @@ test("a single site hides label, search and sort but keeps the action", () => {
 });
 
 test("addSiteHref matches the contract fixture", () => {
-  const rows = JSON.parse(read("../settings/fixtures/add-site-links.json"));
+  const rows = JSON.parse(read("../src/lib/fixtures/add-site-links.json"));
   for (const { canister, href } of rows) assert.equal(addSiteHref(canister ?? undefined), href);
 });
 
