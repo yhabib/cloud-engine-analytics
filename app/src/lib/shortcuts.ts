@@ -63,8 +63,8 @@ export function shortcutOf(
   return Object.hasOwn(KEYS, key) ? (KEYS[key] ?? null) : null;
 }
 
-// The rows of the help dialog: a label and the keys.
-export const SHORTCUT_ROWS: readonly (readonly [string, readonly string[]])[] = [
+// The rows of the help dialog of the site page: a label and the keys. "/" is left out: only the grid page uses it.
+export const SITE_SHORTCUT_ROWS: readonly (readonly [string, readonly string[]])[] = [
   ["Change the site", ["S"]],
   ["Change the metric", ["C"]],
   ["Realtime, today, yesterday", ["R", "D", "E"]],
@@ -73,7 +73,6 @@ export const SHORTCUT_ROWS: readonly (readonly [string, readonly string[]])[] = 
   ["Custom range", ["U"]],
   ["Read one bar", ["←", "→"]],
   ["Back to the total", ["Esc"]],
-  ["Search sites", ["/"]],
   ["Show this list", ["?"]],
 ];
 

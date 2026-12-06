@@ -21,7 +21,7 @@ test("dashboard smoke", async ({ page }) => {
   const panels: Record<string, string[]> = {
     Sources: ["Referrers", "Source", "Medium", "Campaign", "Ref"],
     Pages: ["Top pages", "Exit pages", "Bounce rate"],
-    Countries: ["Map", "Countries"],
+    Countries: ["Map", "Countries", "Languages"],
     Devices: ["Browsers", "Systems", "Screens"],
   };
   for (const [panel, tabs] of Object.entries(panels)) {

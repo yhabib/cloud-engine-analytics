@@ -1,6 +1,9 @@
 import { Tabs } from "../components/Tabs.tsx";
 import { type CountryRow, countries, flagOf } from "../lib/countries.ts";
-import { type BarItem, BarList, Empty, SECOND_ROWS } from "./BarList.tsx";
+import { languageName } from "../lib/languages.ts";
+import { sortBy, visitorsOf } from "../lib/ledger.ts";
+import { BarList, Empty, SECOND_ROWS } from "./BarList.tsx";
+import { Details } from "./Details.tsx";
 import type { SiteStats } from "./types.ts";
 import { WorldMap } from "./WorldMap.tsx";
 
@@ -19,13 +22,30 @@ function label(c: CountryRow) {
   );
 }
 
-// The map and the list of countries, both from the time zones of the visitors.
 export function Places(props: { stats: SiteStats }) {
-  const rows = countries(props.stats.timeZones);
-  const items: BarItem[] = rows
-    .map((c) => ({ id: c.key || "unknown", label: label(c), value: Number(c.visitors) || 0 }))
-    .sort((a, b) => b.value - a.value);
-  const empty = items.length === 0;
+  const { site, from, to, timeZones, languages } = props.stats;
+  const places = countries(timeZones);
+  const countryRows = sortBy<CountryRow>(places, visitorsOf).map((c) => ({ ...c, value: visitorsOf(c) }));
+  const countryItems = countryRows.map((c) => ({ id: c.key || "unknown", label: label(c), value: c.value }));
+  const languageRows = sortBy<SiteStats["languages"][number]>(languages, visitorsOf).map((r) => ({
+    key: r.key,
+    name: languageName(r.key),
+    value: visitorsOf(r),
+  }));
+  const languageItems = languageRows.map((r) => ({ id: r.key, label: <span>{r.name}</span>, value: r.value }));
+  const note = countryRows.length ? <p class="ledger-note">{COUNTRIES_NOTE}</p> : null;
+  const countryDetails = (
+    <Details
+      title="Countries"
+      dimension="countries"
+      nameLabel="Country"
+      valueLabel="Visitors"
+      rows={countryRows}
+      site={site}
+      from={from}
+      to={to}
+    />
+  );
   return (
     <Tabs
       title="Countries"
@@ -37,14 +57,37 @@ export function Places(props: { stats: SiteStats }) {
           class: "ledger-map",
           body: (
             <>
-              <WorldMap places={rows} />
-              {empty ? <Empty /> : null}
+              <WorldMap places={places} />
+              {countryRows.length === 0 && <Empty />}
             </>
           ),
+          action: countryDetails,
         },
-        { id: "countries", title: "Countries", body: <BarList items={items} limit={SECOND_ROWS} /> },
+        {
+          id: "countries",
+          title: "Countries",
+          body: <BarList items={countryItems} limit={SECOND_ROWS} />,
+          action: countryDetails,
+        },
+        {
+          id: "languages",
+          title: "Languages",
+          body: <BarList items={languageItems} limit={SECOND_ROWS} />,
+          action: (
+            <Details
+              title="Languages"
+              dimension="languages"
+              nameLabel="Language"
+              valueLabel="Visitors"
+              rows={languageRows}
+              site={site}
+              from={from}
+              to={to}
+            />
+          ),
+        },
       ]}
-      after={empty ? null : <p class="ledger-note">{COUNTRIES_NOTE}</p>}
+      after={note}
     />
   );
 }

@@ -1,5 +1,5 @@
 import { Dialog } from "../components/Dialog.tsx";
-import { SHORTCUT_ROWS } from "../lib/shortcuts.ts";
+import { SITE_SHORTCUT_ROWS } from "../lib/shortcuts.ts";
 
 // The list of shortcuts, with the switch for the single keys.
 export function Help(props: {
@@ -13,7 +13,7 @@ export function Help(props: {
     <Dialog open={open} onClose={onClose} title="Keyboard shortcuts">
       <div class="dialog__body">
         <dl class="keys-list">
-          {SHORTCUT_ROWS.map(([label, keys]) => (
+          {SITE_SHORTCUT_ROWS.map(([label, keys]) => (
             <>
               <dt>{label}</dt>
               <dd>
