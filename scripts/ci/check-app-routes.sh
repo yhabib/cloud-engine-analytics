@@ -7,10 +7,12 @@ bash -n scripts/check-app-routes.sh
 
 server_js='
 const http = require("node:http");
-const broken = process.argv[1] === "broken";
-const good = new Set(["/", "/site/?id=landing", "/settings/"]);
+const mode = process.argv[1];
+const broken = mode === "broken";
+const good = new Set(["/", "/site/?id=landing", "/settings/", "/sites", "/sites/landing", "/sites/landing?range=7d"]);
 const server = http.createServer((req, res) => {
-  const ok = good.has(req.url) && !(broken && req.url.startsWith("/site/"));
+  const ok = good.has(req.url) && !(broken && (req.url.startsWith("/site/") || req.url.startsWith("/sites/"))) &&
+    !(mode === "sites-landing-broken" && req.url === "/sites/landing");
   res.statusCode = ok ? 200 : 404;
   res.end(ok ? "<html></html>" : "not found");
 });
@@ -57,6 +59,8 @@ expect() {
 start good
 expect 0
 start broken
+expect 1
+start sites-landing-broken
 expect 1
 
 status=0
