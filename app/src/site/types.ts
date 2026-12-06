@@ -1,0 +1,85 @@
+import type { Count, DayRow, HourRow, Realtime, Row } from "../lib/shared.ts";
+
+export type PageRow = {
+  key: string;
+  views: number;
+  sessions: number;
+  exits: number;
+  bounces: number;
+};
+
+export type SiteEventRow = {
+  name: string;
+  count: number;
+  visitors: number;
+};
+
+export type EventDayRow = {
+  day: number;
+  name: string;
+  count: number;
+  visitors: number;
+};
+
+export type SiteStats = {
+  site: string;
+  from: number;
+  to: number;
+  total: Count;
+  days: DayRow[];
+  paths: Row[];
+  referrers: Row[];
+  utmSources: Row[];
+  utmMediums: Row[];
+  utmCampaigns: Row[];
+  refs: Row[];
+  devices: Row[];
+  browsers: Row[];
+  oses: Row[];
+  languages: Row[];
+  timeZones: Row[];
+  events: SiteEventRow[];
+  eventDays: EventDayRow[];
+  rejected: number;
+  pages: PageRow[];
+  exitPages: PageRow[];
+};
+
+export type Note = { day: number; text: string };
+
+export type SiteStatus = "loading" | "ready" | "waiting" | "error" | "not-found";
+
+export type SiteState = {
+  site: string;
+  canister: string | null;
+  range: string;
+  day: number | null;
+  from: number | null;
+  to: number | null;
+  zone: "local" | "utc";
+  metric: string;
+  status: SiteStatus;
+  error: string;
+  loading: boolean;
+  stats: SiteStats | null;
+  previous: SiteStats | null;
+  hours: HourRow[] | null;
+  realtime: Realtime | null;
+  baseline: DayRow[] | null;
+  live: number | null;
+  sites: string[];
+  owner: boolean;
+  notes: Note[];
+  noteError: string;
+};
+
+export type SiteActions = {
+  selectSite(id: string): void;
+  selectRange(id: string): void;
+  selectCustomRange(from: number, to: number): void;
+  selectMetric(id: string): void;
+  selectZone(zone: "local" | "utc"): void;
+  retry(): void;
+  dayTop(day: number): Promise<{ source: string | null; page: string | null } | null>;
+  saveNote(day: number, text: string): Promise<{ error?: string }>;
+};
