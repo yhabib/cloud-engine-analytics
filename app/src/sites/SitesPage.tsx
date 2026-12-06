@@ -7,6 +7,7 @@ import { Notice } from "../components/Notice.tsx";
 import { useAuth } from "../components/useAuth.ts";
 import { useClient } from "../components/useClient.ts";
 import { pageCanisterId } from "../lib/canister-id.ts";
+import { docsUrl } from "../lib/docs-url.ts";
 import { addSiteLink, canisterParam } from "../lib/links.ts";
 import { ownerCommand } from "../lib/onboarding.ts";
 import { DEFAULT_SORT, filterSites, SORTS, type SortId, sortSites } from "../lib/overview.ts";
@@ -97,7 +98,7 @@ export function SitesPage() {
 
   let body: ComponentChildren = null;
   if (!canisterId) {
-    body = <Notice text={NO_CANISTER} action={{ label: "Read the docs", href: "/docs/index.html" }} />;
+    body = <Notice text={NO_CANISTER} action={{ label: "Read the docs", href: docsUrl() }} />;
   } else if (state.status === "loading") {
     body = (
       <div class="dashboard__state" aria-busy="true">

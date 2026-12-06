@@ -7,6 +7,7 @@ import { Notice } from "../components/Notice.tsx";
 import { useAuth } from "../components/useAuth.ts";
 import { useClient } from "../components/useClient.ts";
 import { pageCanisterId } from "../lib/canister-id.ts";
+import { docsUrl } from "../lib/docs-url.ts";
 import { NO_SITE, NOT_PUBLIC } from "../lib/errors.ts";
 import { canisterParam } from "../lib/links.ts";
 import { reportStatus } from "../lib/status.ts";
@@ -135,7 +136,7 @@ function SiteView({ site }: { site: string }) {
 
   let body: ComponentChildren = null;
   if (!canisterId) {
-    body = <Notice text={NO_CANISTER} action={{ label: "Read the docs", href: "/docs/index.html" }} />;
+    body = <Notice text={NO_CANISTER} action={{ label: "Read the docs", href: docsUrl() }} />;
   } else if (stats) {
     body = <Report state={view} />;
   } else if (status === "not-found") {
