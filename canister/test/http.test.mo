@@ -17,7 +17,7 @@ suite("Http", func() {
   test("upgrade asks the gateway to upgrade the call with an empty body", func() {
     let u = Http.upgrade();
     assert u.status_code == 200;
-    assert u.headers.size() == 0;
+    assert u.headers == Http.corsHeaders;
     assert u.body.size() == 0;
     assert u.upgrade == ?true;
   });
@@ -25,7 +25,7 @@ suite("Http", func() {
   test("noContent is an empty 204 without upgrade", func() {
     let n = Http.noContent();
     assert n.status_code == 204;
-    assert n.headers.size() == 0;
+    assert n.headers == Http.corsHeaders;
     assert n.body.size() == 0;
     assert n.upgrade == null;
   });
@@ -33,7 +33,7 @@ suite("Http", func() {
   test("notFound is a plain text 404", func() {
     let f = Http.notFound();
     assert f.status_code == 404;
-    assert f.headers == [("content-type", "text/plain")];
+    assert f.headers == [("content-type", "text/plain"), ("access-control-allow-origin", "*")];
     assert f.body == Text.encodeUtf8("not found");
     assert f.upgrade == null;
   });
@@ -41,7 +41,7 @@ suite("Http", func() {
   test("forbidden is a plain text 403", func() {
     let fb = Http.forbidden();
     assert fb.status_code == 403;
-    assert fb.headers == [("content-type", "text/plain")];
+    assert fb.headers == [("content-type", "text/plain"), ("access-control-allow-origin", "*")];
     assert fb.body == Text.encodeUtf8("forbidden");
     assert fb.upgrade == null;
   });
@@ -49,7 +49,7 @@ suite("Http", func() {
   test("tooManyRequests is a plain text 429", func() {
     let tm = Http.tooManyRequests();
     assert tm.status_code == 429;
-    assert tm.headers == [("content-type", "text/plain")];
+    assert tm.headers == [("content-type", "text/plain"), ("access-control-allow-origin", "*")];
     assert tm.body == Text.encodeUtf8("too many requests");
     assert tm.upgrade == null;
   });
@@ -78,7 +78,7 @@ suite("Http", func() {
   test("badRequest is a plain text 400", func() {
     let br = Http.badRequest();
     assert br.status_code == 400;
-    assert br.headers == [("content-type", "text/plain")];
+    assert br.headers == [("content-type", "text/plain"), ("access-control-allow-origin", "*")];
     assert br.body == Text.encodeUtf8("bad request");
     assert br.upgrade == null;
   });

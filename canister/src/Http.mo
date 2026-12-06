@@ -26,6 +26,12 @@ module {
     upgrade : ?Bool;
   };
 
+  /// Sent on every response: the tracker's beacon is a simple CORS request (POST, text/plain body,
+  /// no credentials), so the browser checks only this header. No preflight, no other CORS header.
+  public let corsHeaders : [HeaderField] = [("access-control-allow-origin", "*")];
+
+  let textHeaders : [HeaderField] = [("content-type", "text/plain"), ("access-control-allow-origin", "*")];
+
   /// True only for method "POST" and a url whose path (without "?query" or "#fragment") is "/e".
   public func isEventPost(method : Text, url : Text) : Bool {
     if (method != "POST") { return false };
@@ -37,17 +43,17 @@ module {
   };
 
   public func upgrade() : HttpResponse {
-    { status_code = 200; headers = []; body = Array.toBlob([]); upgrade = ?true };
+    { status_code = 200; headers = corsHeaders; body = Array.toBlob([]); upgrade = ?true };
   };
 
   public func noContent() : HttpResponse {
-    { status_code = 204; headers = []; body = Array.toBlob([]); upgrade = null };
+    { status_code = 204; headers = corsHeaders; body = Array.toBlob([]); upgrade = null };
   };
 
   public func notFound() : HttpResponse {
     {
       status_code = 404;
-      headers = [("content-type", "text/plain")];
+      headers = textHeaders;
       body = Text.encodeUtf8("not found");
       upgrade = null;
     };
@@ -56,7 +62,7 @@ module {
   public func forbidden() : HttpResponse {
     {
       status_code = 403;
-      headers = [("content-type", "text/plain")];
+      headers = textHeaders;
       body = Text.encodeUtf8("forbidden");
       upgrade = null;
     };
@@ -65,7 +71,7 @@ module {
   public func badRequest() : HttpResponse {
     {
       status_code = 400;
-      headers = [("content-type", "text/plain")];
+      headers = textHeaders;
       body = Text.encodeUtf8("bad request");
       upgrade = null;
     };
@@ -74,7 +80,7 @@ module {
   public func tooManyRequests() : HttpResponse {
     {
       status_code = 429;
-      headers = [("content-type", "text/plain")];
+      headers = textHeaders;
       body = Text.encodeUtf8("too many requests");
       upgrade = null;
     };
