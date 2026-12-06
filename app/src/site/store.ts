@@ -25,7 +25,10 @@ import type { Note, SiteActions, SiteState, SiteStats } from "./types.ts";
 
 export const LIVE_MS = 30000;
 export const REALTIME_MS = 30000;
+export const TODAY_MS = 120000;
 export const POLL_MS = 5000;
+export const POLL_FAST_MS = 300000;
+export const POLL_MAX_MS = 60000;
 export const RETENTION_DAYS = 396;
 
 const NOT_OWNER_NOTES = "Only owners can change notes.";
@@ -128,13 +131,17 @@ export function createSiteStore({
   let session = 0;
   let retryLoad = false;
   let isOwner = false;
+  let ownerListing: ReturnType<FullClient["listSites"]> | null = null;
   let baselineSite: string | null = null;
   const topCache = new Map<string, { source: string | null; page: string | null }>();
 
   let pollTimer: unknown = null;
+  let waitingSince = 0;
+  let pollDelay = POLL_MS;
   let liveTimer: unknown = null;
   let liveToken = 0;
   let realtimeTimer: unknown = null;
+  let todayTimer: unknown = null;
   let realtimeToken = 0;
 
   const notify = () => {
@@ -147,6 +154,7 @@ export function createSiteStore({
   };
 
   const stopPoll = () => {
+    pollDelay = POLL_MS;
     if (pollTimer !== null) {
       clearTimer(pollTimer);
       pollTimer = null;
@@ -166,6 +174,10 @@ export function createSiteStore({
     if (realtimeTimer !== null) {
       clearTimer(realtimeTimer);
       realtimeTimer = null;
+    }
+    if (todayTimer !== null) {
+      clearTimer(todayTimer);
+      todayTimer = null;
     }
   };
 
@@ -228,6 +240,24 @@ export function createSiteStore({
     }, REALTIME_MS);
   }
 
+  function scheduleToday(): void {
+    if (!client) return;
+    todayTimer = setTimer(async () => {
+      todayTimer = null;
+      const token = realtimeToken;
+      if (state.status === "ready" && state.range === "realtime" && isVisible()) {
+        try {
+          const today = todayDay(now());
+          const stats = await client.stats(site, today, today);
+          if (token === realtimeToken) emit({ stats, from: today, to: today });
+        } catch {
+          // keep the last data
+        }
+      }
+      if (token === realtimeToken && todayTimer === null) scheduleToday();
+    }, TODAY_MS);
+  }
+
   function loadBaseline(): void {
     if (!client || baselineSite === site) return;
     const activeClient = client;
@@ -246,17 +276,20 @@ export function createSiteStore({
 
   function schedulePoll(): void {
     pollTimer = setTimer(() => {
-      void check();
-    }, POLL_MS);
+      pollTimer = null;
+      if (now() - waitingSince >= POLL_FAST_MS) pollDelay = Math.min(pollDelay * 2, POLL_MAX_MS);
+      if (isVisible()) void check();
+      else schedulePoll();
+    }, pollDelay);
   }
 
   async function check(): Promise<void> {
-    pollTimer = null;
     if (!client) return;
-    const id = ++seq;
+    const id = seq;
     let found = false;
     try {
-      found = hasData(await retentionStats(client));
+      const today = todayDay(now());
+      found = hasData(await client.stats(site, today - 1, today));
     } catch {
       found = false;
     }
@@ -337,10 +370,17 @@ export function createSiteStore({
                 ),
       ]);
       if (id !== seq) return;
-      if (!hasData(stats) && isOwner) {
+      const empty = !hasData(stats);
+      if (empty && ownerListing) {
+        // A range shortcut can return empty stats before start knows whether the site is owned.
+        await ownerListing.catch(() => {});
+        if (id !== seq) return;
+      }
+      if (empty && isOwner) {
         const wide = await retentionStats(client);
         if (id !== seq) return;
         if (!hasData(wide)) {
+          waitingSince = now();
           emit({
             status: "waiting",
             error: "",
@@ -351,7 +391,7 @@ export function createSiteStore({
             hours: null,
             realtime: null,
           });
-          schedulePoll();
+          if (id === seq) schedulePoll();
           return;
         }
       }
@@ -373,7 +413,11 @@ export function createSiteStore({
         hours: kind === "hour" ? (extra as HourRow[]) : null,
         realtime: range === "realtime" ? (extra as Realtime) : null,
       });
-      if (range === "realtime") scheduleRealtime();
+      if (id !== seq) return;
+      if (range === "realtime") {
+        scheduleRealtime();
+        scheduleToday();
+      }
       if (kind === "day") loadBaseline();
     } catch (error) {
       if (id !== seq) return;
@@ -415,6 +459,7 @@ export function createSiteStore({
     baselineSite = null;
     retryLoad = false;
     isOwner = false;
+    ownerListing = null;
 
     const currentSearch = readSearch();
     const params = parseParams(currentSearch);
@@ -447,21 +492,37 @@ export function createSiteStore({
       let ids: string[] = [];
       try {
         if (signedIn) {
-          const listed = await client.listSites();
-          if (id !== seq) return;
+          ownerListing = client.listSites();
+          const listed = await ownerListing;
+          if (started !== session) return;
           ids = listed.map((s) => s.id);
           isOwner = true;
         } else {
           ids = await client.listPublicSites();
-          if (id !== seq) return;
+          if (started !== session) return;
         }
       } catch {
-        if (id !== seq) return;
+        if (started !== session) return;
       }
+      ownerListing = null;
 
       if (signedIn && isOwner && !ids.includes(site)) {
+        seq++;
+        stopPoll();
+        stopRefresh();
         retryLoad = false;
-        emit({ sites: ids, owner: true, status: "not-found", error: NO_SITE, loading: false });
+        emit({
+          sites: ids,
+          owner: true,
+          status: "not-found",
+          error: NO_SITE,
+          loading: false,
+          stats: null,
+          previous: null,
+          current: null,
+          hours: null,
+          realtime: null,
+        });
         return;
       }
 
@@ -472,17 +533,16 @@ export function createSiteStore({
       } catch {
         siteNotes = [];
       }
-      if (id !== seq) return;
+      if (started !== session) return;
 
-      state = { ...state, sites: sitesWith(ids, site), notes: siteNotes, owner: isOwner };
       retryLoad = true;
+      emit({ sites: sitesWith(ids, site), notes: siteNotes, owner: isOwner });
+      if (started !== session) return;
       startLive(true);
-      await load();
+      if (id === seq) await load();
     } catch (error) {
-      if (id !== seq) return;
+      if (started !== session) return;
       emit({ status: "error", error: errorMessage(error), loading: false });
-    } finally {
-      if (started === session && isOwner && !state.owner) emit({ owner: true });
     }
   }
 
@@ -574,11 +634,18 @@ export function createSiteStore({
       stopRefresh();
       seq++;
       session++;
+      ownerListing = null;
       listeners.clear();
     },
-    refreshLive() {
-      if (!client || !isVisible()) return Promise.resolve();
-      return fetchLive();
+    async refreshLive() {
+      if (!client || !isVisible()) return;
+      if (state.status === "waiting" && pollTimer !== null) {
+        clearTimer(pollTimer);
+        pollTimer = null;
+        await Promise.all([fetchLive(), check()]);
+      } else {
+        await fetchLive();
+      }
     },
   };
 }

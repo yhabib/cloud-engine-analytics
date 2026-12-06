@@ -1,7 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
-import type { NoteStorage } from "../lib/notes.ts";
+import { type NoteStorage, storageKey } from "../lib/notes.ts";
 import { type DayRow, type FullClient, type HourRow, isoOfDay, type Realtime } from "../lib/shared.ts";
-import { createSiteStore, LIVE_MS, POLL_MS, REALTIME_MS, RETENTION_DAYS } from "./store.ts";
+import {
+  createSiteStore,
+  LIVE_MS,
+  POLL_FAST_MS,
+  POLL_MAX_MS,
+  POLL_MS,
+  REALTIME_MS,
+  RETENTION_DAYS,
+  TODAY_MS,
+} from "./store.ts";
 import type { SiteStats } from "./types.ts";
 
 const DAY_MS = 86400000;
@@ -76,6 +85,14 @@ async function flush() {
   for (let i = 0; i < 6; i++) {
     await Promise.resolve();
   }
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
 }
 
 function makeClient(overrides: Partial<FullClient> = {}): FullClient {
@@ -341,11 +358,297 @@ describe("createSiteStore", () => {
     store.dispose();
   });
 
-  it("enters waiting status for owner site with no data and polls every 5s until data arrives", async () => {
+  it("polls the last two UTC days every 5s while waiting for the first visit", async () => {
     let hasVisits = false;
+    let now = (TODAY + 1) * DAY_MS - POLL_MS;
     const client = makeClient({
       stats: vi.fn(async (site: string, from: number, to: number) => makeStats(site, from, to, hasVisits ? 5 : 0)),
     });
+    const timers = makeFakeTimers();
+    const store = createSiteStore({
+      client,
+      site: "landing",
+      canister: null,
+      signedIn: true,
+      now: () => now,
+      setTimer: timers.setTimer,
+      clearTimer: timers.clearTimer,
+    });
+
+    await store.start();
+    await flush();
+    expect(store.getState().status).toBe("waiting");
+    expect(store.getState().stats).toBeNull();
+    const stats = vi.mocked(client.stats);
+    expect(stats).toHaveBeenCalledWith("landing", TODAY - (RETENTION_DAYS - 1), TODAY);
+    stats.mockClear();
+
+    now += POLL_MS;
+    await timers.fireAll(POLL_MS);
+    expect(stats.mock.calls).toEqual([["landing", TODAY, TODAY + 1]]);
+    expect(store.getState().status).toBe("waiting");
+
+    hasVisits = true;
+    now += POLL_MS;
+    await timers.fireAll(POLL_MS);
+    expect(store.getState().status).toBe("ready");
+    expect(store.getState().stats?.total.views).toBe(5);
+
+    store.dispose();
+  });
+
+  it("skips waiting polls while hidden and checks immediately when visible", async () => {
+    let visible = false;
+    const stats = vi.fn(async (site: string, from: number, to: number) => makeStats(site, from, to, 0));
+    const timers = makeFakeTimers();
+    const store = createSiteStore({
+      client: makeClient({ stats }),
+      site: "landing",
+      canister: null,
+      signedIn: true,
+      now: () => NOW_MS,
+      setTimer: timers.setTimer,
+      clearTimer: timers.clearTimer,
+      isVisible: () => visible,
+    });
+    await store.start();
+    stats.mockClear();
+
+    for (let i = 0; i < 3; i++) await timers.fireAll(POLL_MS);
+    expect(stats).not.toHaveBeenCalled();
+
+    visible = true;
+    await store.refreshLive();
+    expect(stats.mock.calls).toEqual([["landing", TODAY - 1, TODAY]]);
+
+    await timers.fireAll(POLL_MS);
+    expect(stats).toHaveBeenCalledTimes(2);
+    store.dispose();
+  });
+
+  it("backs off after five minutes of waiting and keeps polling at the cap", async () => {
+    let now = NOW_MS;
+    const stats = vi.fn(async (site: string, from: number, to: number) => makeStats(site, from, to, 0));
+    const timers = makeFakeTimers();
+    const store = createSiteStore({
+      client: makeClient({ stats }),
+      site: "landing",
+      canister: null,
+      signedIn: true,
+      now: () => now,
+      setTimer: timers.setTimer,
+      clearTimer: timers.clearTimer,
+    });
+    await store.start();
+    stats.mockClear();
+
+    for (let elapsed = POLL_MS; elapsed < POLL_FAST_MS; elapsed += POLL_MS) {
+      now = NOW_MS + elapsed;
+      await timers.fireAll(POLL_MS);
+    }
+    expect(stats).toHaveBeenCalledTimes(POLL_FAST_MS / POLL_MS - 1);
+    stats.mockClear();
+
+    const delays = [POLL_MS, 10000, 20000, 40000, POLL_MAX_MS, POLL_MAX_MS];
+    for (const [index, delay] of delays.entries()) {
+      now += delay;
+      await timers.fireAll(delay);
+      expect(stats).toHaveBeenCalledTimes(index + 1);
+    }
+
+    await store.start();
+    stats.mockClear();
+    now += POLL_MS;
+    await timers.fireAll(POLL_MS);
+    expect(stats).toHaveBeenCalledTimes(1);
+    store.dispose();
+  });
+
+  it("refreshes Realtime Today stats every two minutes using the current UTC day", async () => {
+    let now = (TODAY + 1) * DAY_MS - TODAY_MS;
+    const client = makeClient();
+    const timers = makeFakeTimers();
+    const store = createSiteStore({
+      client,
+      site: "landing",
+      canister: null,
+      signedIn: false,
+      search: "?range=realtime",
+      now: () => now,
+      setTimer: timers.setTimer,
+      clearTimer: timers.clearTimer,
+    });
+    await store.start();
+    const stats = vi.mocked(client.stats);
+    stats.mockClear();
+
+    for (let elapsed = REALTIME_MS; elapsed < TODAY_MS; elapsed += REALTIME_MS) {
+      now += REALTIME_MS;
+      await timers.fireAll(REALTIME_MS);
+    }
+    expect(stats).not.toHaveBeenCalled();
+
+    const updated = makeStats("landing", TODAY + 1, TODAY + 1, 20);
+    stats.mockResolvedValueOnce(updated);
+    now += REALTIME_MS;
+    await timers.fireAll(TODAY_MS);
+    expect(stats.mock.calls).toEqual([["landing", TODAY + 1, TODAY + 1]]);
+    expect(store.getState()).toMatchObject({ stats: updated, from: TODAY + 1, to: TODAY + 1, loading: false });
+
+    stats.mockRejectedValueOnce(new Error("offline"));
+    now += TODAY_MS;
+    await timers.fireAll(TODAY_MS);
+    expect(stats).toHaveBeenCalledTimes(2);
+    expect(store.getState()).toMatchObject({ status: "ready", stats: updated });
+    store.dispose();
+  });
+
+  it("skips Realtime Today refreshes while hidden and stops them when the range changes", async () => {
+    let visible = false;
+    const client = makeClient();
+    const timers = makeFakeTimers();
+    const store = createSiteStore({
+      client,
+      site: "landing",
+      canister: null,
+      signedIn: false,
+      search: "?range=realtime",
+      now: () => NOW_MS,
+      setTimer: timers.setTimer,
+      clearTimer: timers.clearTimer,
+      isVisible: () => visible,
+    });
+    await store.start();
+    const stats = vi.mocked(client.stats);
+    stats.mockClear();
+
+    await timers.fireAll(TODAY_MS);
+    expect(stats).not.toHaveBeenCalled();
+
+    visible = true;
+    await timers.fireAll(TODAY_MS);
+    expect(stats.mock.calls).toEqual([["landing", TODAY, TODAY]]);
+
+    store.selectRange("7d");
+    await flush();
+    stats.mockClear();
+    await timers.fireAll(TODAY_MS);
+    expect(stats).not.toHaveBeenCalled();
+    store.dispose();
+  });
+
+  it("drops a late Today refresh after leaving and reentering Realtime", async () => {
+    const client = makeClient();
+    const timers = makeFakeTimers();
+    const store = createSiteStore({
+      client,
+      site: "landing",
+      canister: null,
+      signedIn: false,
+      search: "?range=realtime",
+      now: () => NOW_MS,
+      setTimer: timers.setTimer,
+      clearTimer: timers.clearTimer,
+    });
+    await store.start();
+    const late = deferred<SiteStats>();
+    vi.mocked(client.stats).mockReturnValueOnce(late.promise);
+    await timers.fireAll(TODAY_MS);
+    expect(store.getState().loading).toBe(false);
+
+    store.selectRange("7d");
+    await flush();
+    store.selectRange("realtime");
+    await flush();
+    const current = store.getState().stats;
+    expect(store.getState().status).toBe("ready");
+
+    late.resolve(makeStats("landing", TODAY, TODAY, 30));
+    await flush();
+    expect(store.getState().stats).toBe(current);
+    store.dispose();
+  });
+
+  it("publishes the owner site menu after an early range selection without reloading the report", async () => {
+    const client = makeClient();
+    const sites = await client.listSites();
+    const listing = deferred<typeof sites>();
+    vi.mocked(client.listSites).mockReturnValueOnce(listing.promise);
+    const notes = [{ day: TODAY, text: "New landing page" }];
+    const storage = makeFakeStorage({ [storageKey("landing")]: JSON.stringify(notes) });
+    const timers = makeFakeTimers();
+    const store = createSiteStore({
+      client,
+      site: "landing",
+      canister: null,
+      signedIn: true,
+      now: () => NOW_MS,
+      setTimer: timers.setTimer,
+      clearTimer: timers.clearTimer,
+      storage,
+    });
+    const starting = store.start();
+    store.actions.selectRange("7d");
+    await flush();
+    const report = store.getState().stats;
+    expect(report).toMatchObject({ from: TODAY - 6, to: TODAY });
+    const stats = vi.mocked(client.stats);
+    const calls = stats.mock.calls.length;
+
+    const listener = vi.fn(() => store.getState().sites);
+    store.subscribe(listener);
+    listing.resolve(sites);
+    await starting;
+    expect(store.getState()).toMatchObject({
+      sites: ["landing", "blog"],
+      notes,
+      owner: true,
+      range: "7d",
+      status: "ready",
+    });
+    expect(listener).toHaveReturnedWith(["landing", "blog"]);
+    expect(store.getState().stats).toBe(report);
+    expect(stats).toHaveBeenCalledTimes(calls);
+    expect(client.live).toHaveBeenCalledWith("landing");
+    store.dispose();
+  });
+
+  it("keeps the owner's missing-site result when an early range request resolves late", async () => {
+    const client = makeClient();
+    const sites = await client.listSites();
+    const listing = deferred<typeof sites>();
+    vi.mocked(client.listSites).mockReturnValueOnce(listing.promise);
+    const range = deferred<SiteStats>();
+    vi.mocked(client.stats).mockReturnValueOnce(range.promise);
+    const timers = makeFakeTimers();
+    const store = createSiteStore({
+      client,
+      site: "ghost",
+      canister: null,
+      signedIn: true,
+      now: () => NOW_MS,
+      setTimer: timers.setTimer,
+      clearTimer: timers.clearTimer,
+    });
+
+    const starting = store.start();
+    store.actions.selectRange("7d");
+    listing.resolve(sites);
+    await starting;
+    range.resolve(makeStats("ghost", TODAY - 6, TODAY));
+    await flush();
+
+    expect(store.getState()).toMatchObject({ status: "not-found", stats: null });
+    store.dispose();
+  });
+
+  it("enters waiting when an early range request for an empty owner site resolves before the listing", async () => {
+    const client = makeClient({
+      stats: vi.fn(async (site: string, from: number, to: number) => makeStats(site, from, to, 0)),
+    });
+    const sites = await client.listSites();
+    const listing = deferred<typeof sites>();
+    vi.mocked(client.listSites).mockReturnValueOnce(listing.promise);
     const timers = makeFakeTimers();
     const store = createSiteStore({
       client,
@@ -357,21 +660,16 @@ describe("createSiteStore", () => {
       clearTimer: timers.clearTimer,
     });
 
-    await store.start();
+    const starting = store.start();
+    store.actions.selectRange("7d");
     await flush();
-    expect(store.getState().status).toBe("waiting");
-    expect(store.getState().stats).toBeNull();
+    expect(store.getState().status).toBe("loading");
+    listing.resolve(sites);
+    await starting;
+    await flush();
 
-    // First poll: still empty
-    await timers.fireAll(POLL_MS);
-    expect(store.getState().status).toBe("waiting");
-
-    // Second poll: data arrives -> transitions to ready
-    hasVisits = true;
-    await timers.fireAll(POLL_MS);
-    expect(store.getState().status).toBe("ready");
-    expect(store.getState().stats?.total.views).toBe(5);
-
+    expect(store.getState()).toMatchObject({ range: "7d", owner: true, status: "waiting" });
+    expect(client.stats).toHaveBeenCalledTimes(3);
     store.dispose();
   });
 
