@@ -1,0 +1,108 @@
+import { describe, expect, it } from "vitest";
+import { RANGES } from "./shared.ts";
+import { KEYS, readSingleKeys, SHORTCUT_ROWS, shortcutOf, writeSingleKeys } from "./shortcuts.ts";
+
+const ev = (key: string, extra: Record<string, unknown> = {}) => ({ key, target: { tagName: "BODY" }, ...extra });
+
+describe("shortcutOf", () => {
+  it("maps every key", () => {
+    const want: Record<string, string> = {
+      s: "site",
+      c: "metric",
+      r: "realtime",
+      d: "today",
+      e: "yesterday",
+      w: "7d",
+      t: "30d",
+      m: "mtd",
+      l: "12m",
+      u: "custom",
+      1: "7d",
+      2: "30d",
+      3: "12m",
+      ArrowLeft: "prev",
+      ArrowRight: "next",
+      Escape: "escape",
+      "?": "help",
+      "/": "search",
+    };
+    for (const [key, name] of Object.entries(want)) expect(shortcutOf(ev(key))).toBe(name);
+    expect(Object.keys(KEYS)).toHaveLength(Object.keys(want).length);
+  });
+
+  it("takes the letter of every range from RANGES, in both cases", () => {
+    for (const r of RANGES) {
+      expect(shortcutOf(ev(r.key.toLowerCase()))).toBe(r.id);
+      expect(shortcutOf(ev(r.key.toUpperCase()))).toBe(r.id);
+    }
+  });
+
+  it("ignores modifiers, text fields and handled events", () => {
+    expect(shortcutOf(ev("r", { metaKey: true }))).toBeNull();
+    expect(shortcutOf(ev("r", { ctrlKey: true }))).toBeNull();
+    expect(shortcutOf(ev("r", { altKey: true }))).toBeNull();
+    expect(shortcutOf(ev("r", { defaultPrevented: true }))).toBeNull();
+    expect(shortcutOf({ key: "r", target: { tagName: "INPUT" } })).toBeNull();
+    expect(shortcutOf({ key: "r", target: { tagName: "textarea" } })).toBeNull();
+    expect(shortcutOf({ key: "r", target: { tagName: "DIV", isContentEditable: true } })).toBeNull();
+    expect(shortcutOf({ key: "r", target: { tagName: "DIV", getAttribute: () => "" } })).toBeNull();
+    expect(shortcutOf({ key: "r", target: { tagName: "DIV", getAttribute: () => "false" } })).toBe("realtime");
+  });
+
+  it("ignores unknown keys", () => {
+    expect(shortcutOf(ev("x"))).toBeNull();
+    expect(shortcutOf(ev("constructor"))).toBeNull();
+    expect(shortcutOf(ev(""))).toBeNull();
+  });
+
+  it("leaves only the keys of more than one character when single keys are off", () => {
+    expect(shortcutOf(ev("r"), { singleKeys: false })).toBeNull();
+    expect(shortcutOf(ev("?"), { singleKeys: false })).toBeNull();
+    expect(shortcutOf(ev("ArrowLeft"), { singleKeys: false })).toBe("prev");
+    expect(shortcutOf(ev("Escape"), { singleKeys: false })).toBe("escape");
+  });
+});
+
+describe("the help rows", () => {
+  it("list a key for every range", () => {
+    const listed = SHORTCUT_ROWS.flatMap(([, keys]) => keys);
+    for (const r of RANGES) expect(listed).toContain(r.key);
+  });
+});
+
+describe("the stored choice", () => {
+  const memory = () => {
+    const data = new Map<string, string>();
+    return {
+      getItem: (k: string) => data.get(k) ?? null,
+      setItem: (k: string, v: string) => void data.set(k, v),
+      removeItem: (k: string) => void data.delete(k),
+    };
+  };
+
+  it("is on by default and after the choice is cleared", () => {
+    const store = memory();
+    expect(readSingleKeys(store)).toBe(true);
+    writeSingleKeys(store, false);
+    expect(readSingleKeys(store)).toBe(false);
+    writeSingleKeys(store, true);
+    expect(readSingleKeys(store)).toBe(true);
+  });
+
+  it("survives a missing or throwing storage", () => {
+    const broken = {
+      getItem: () => {
+        throw new Error("denied");
+      },
+      setItem: () => {
+        throw new Error("denied");
+      },
+      removeItem: () => {
+        throw new Error("denied");
+      },
+    };
+    expect(readSingleKeys(null)).toBe(true);
+    expect(readSingleKeys(broken)).toBe(true);
+    expect(() => writeSingleKeys(broken, false)).not.toThrow();
+  });
+});

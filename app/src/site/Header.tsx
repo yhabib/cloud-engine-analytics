@@ -1,0 +1,208 @@
+import type { ComponentChildren, Ref } from "preact";
+import { useContext, useEffect } from "preact/hooks";
+import { type MenuHandle, type MenuItem, Menu } from "../components/Menu.tsx";
+import { describeChange } from "../lib/changes.ts";
+import { chartMetric, daysOf, kindOf } from "../lib/series.ts";
+import {
+  type Bucket,
+  CUSTOM_RANGE,
+  DEFAULT_RANGE,
+  formatMetric,
+  METRICS,
+  metricValue,
+  NOTE_RANGE,
+  RANGES,
+  todayDay,
+  unitOf,
+} from "../lib/shared.ts";
+import { hourDay, hourLabel, zoneName } from "../lib/zone.ts";
+import { ChartContext } from "./scrub.ts";
+import type { SiteActions, SiteState } from "./types.ts";
+
+const IN_THE = new Set(["7d", "30d", "12m"]);
+const DAY_MS = 86400000;
+const dayFormat = new Intl.DateTimeFormat("en-US", {
+  timeZone: "UTC",
+  weekday: "long",
+  month: "short",
+  day: "numeric",
+});
+const isoFormat = new Intl.DateTimeFormat("en-US", {
+  timeZone: "UTC",
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+});
+const shortDay = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric" });
+const monthFormat = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "long" });
+const fmtIso = (day: number) => isoFormat.format(new Date(day * DAY_MS));
+
+function rangeOf(rangeId: string | undefined) {
+  return (
+    RANGES.find((r) => r.id === rangeId) ?? (RANGES.find((r) => r.id === DEFAULT_RANGE) as (typeof RANGES)[number])
+  );
+}
+
+export function pageTitle({ site, rangeId }: { site?: string | null; rangeId?: string } = {}): string {
+  if (!site) return "Dashboard";
+  return `${site} · ${rangeOf(rangeId).label}`;
+}
+
+// "a 42%", "an 8%": the article follows the spoken number.
+function articleFor(value: number | null | undefined, metric: string): string {
+  if (metric !== "bounce-rate" || value === null || value === undefined) return "";
+  return /^(8\d?|11|18)%$/.test(formatMetric(value, metric)) ? "an " : "a ";
+}
+
+const hh = (h: number) => String(h % 24).padStart(2, "0");
+
+// The words after the metric for one bar.
+function when(bucket: Bucket, kind: string | null, rangeId: string, zone: "local" | "utc") {
+  const date = new Date((bucket.start as number) * DAY_MS);
+  if (bucket.hour != null && zone === "local") {
+    return `from ${hourLabel(bucket.hour, zone)} to ${hourLabel(bucket.hour + 1, zone)} on ${hourDay(bucket.hour, zone)} (${zoneName(zone)})`;
+  }
+  if (bucket.hour != null) return `from ${hh(bucket.hour)}:00 to ${hh(bucket.hour + 1)}:00 UTC`;
+  if (bucket.minute != null) return `at ${bucket.label} UTC`;
+  if (kind === "month" || rangeId === "12m") return `in ${monthFormat.format(date)}`;
+  return (
+    <>
+      on <span class="say-day">{dayFormat.format(date)}</span>
+    </>
+  );
+}
+
+export function Header(props: {
+  state: SiteState;
+  actions: SiteActions;
+  // Opens the custom range dialog.
+  onCustom: () => void;
+  siteMenu?: Ref<MenuHandle>;
+  metricMenu?: Ref<MenuHandle>;
+  rangeMenu?: Ref<MenuHandle>;
+  stale?: boolean;
+  // Goes between the sentence and the change sentence: the live count.
+  children?: ComponentChildren;
+}) {
+  const { state, actions, onCustom, siteMenu, metricMenu, rangeMenu, stale, children } = props;
+  const { bucket } = useContext(ChartContext);
+  const { stats, site } = state;
+  const today = todayDay();
+  const kind = kindOf(state, today);
+
+  useEffect(() => {
+    document.title = pageTitle({ site, rangeId: state.range });
+  }, [site, state.range]);
+
+  const siteItems: MenuItem[] = state.sites.map((s) => ({ value: s, label: s, checked: s === site }));
+  const siteChip = (
+    <Menu items={siteItems} onPick={actions.selectSite} handle={siteMenu} label="Site">
+      {site}
+    </Menu>
+  );
+
+  let sentence: ComponentChildren;
+  if (!stats) {
+    sentence = site ? siteChip : "Dashboard";
+  } else {
+    const metric = bucket ? chartMetric(state, kind) : state.metric;
+    const shown = bucket ?? stats.total;
+    const value = metricValue(shown, metric);
+    const noRate = metric === "bounce-rate" && (value === null || value === undefined);
+    const metricItems: MenuItem[] = METRICS.map((m) => ({
+      value: m.id,
+      label: m.unit[0]?.toUpperCase() + m.unit.slice(1),
+      note: formatMetric(metricValue(stats.total, m.id), m.id),
+      checked: m.id === state.metric,
+    }));
+    const metricChip = (
+      <Menu items={metricItems} onPick={actions.selectMetric} handle={metricMenu} label="Metric">
+        <span class="say-num">{noRate ? "no" : formatMetric(value, metric)}</span> {unitOf(value, metric)}
+      </Menu>
+    );
+    const rangeItems: MenuItem[] = [...RANGES, CUSTOM_RANGE].map((r) => ({
+      value: r.id,
+      label: r.label,
+      key: r.key,
+      group: r.group,
+      checked: r.id === state.range,
+    }));
+    const pickRange = (id: string) => (id === CUSTOM_RANGE.id ? onCustom() : actions.selectRange(id));
+    const rangeChip = (phrase: string) => (
+      <Menu items={rangeItems} onPick={pickRange} handle={rangeMenu} label="Range">
+        {phrase}
+      </Menu>
+    );
+    const had = (
+      <>
+        {siteChip} had {articleFor(value, metric)}
+        {metricChip}
+        <br class="say-br" />{" "}
+      </>
+    );
+    const days = daysOf(state);
+    if (bucket) {
+      sentence = (
+        <>
+          {had}
+          {when(bucket, kind, state.range, state.zone)}.
+        </>
+      );
+    } else if (state.range === CUSTOM_RANGE.id && state.from !== null && state.to !== null) {
+      const phrase =
+        state.from === state.to ? `on ${fmtIso(state.from)}` : `from ${fmtIso(state.from)} to ${fmtIso(state.to)}`;
+      sentence = (
+        <>
+          {had}
+          {rangeChip(phrase)}.
+        </>
+      );
+    } else if (state.range === NOTE_RANGE && days) {
+      const phrase = `${shortDay.format(new Date(days.from * DAY_MS))} to ${shortDay.format(new Date(days.to * DAY_MS))}`;
+      sentence = (
+        <>
+          {had}from {rangeChip(phrase)}.
+        </>
+      );
+    } else {
+      const range = rangeOf(state.range);
+      sentence = (
+        <>
+          {had}
+          {IN_THE.has(range.id) ? "in the " : ""}
+          {rangeChip(range.phrase)}.
+        </>
+      );
+    }
+  }
+
+  const change = stats
+    ? describeChange({ stats, previous: state.previous, metric: state.metric, rangeId: state.range })
+    : null;
+  const [first, second] = change?.contributors ?? [];
+  const key = (label: string) => <span class="say-change-key">{label}</span>;
+  const num = (amount: string) => <span class="say-change-num">{amount}</span>;
+
+  return (
+    <>
+      <h1 class="say-h1" id="say">
+        {sentence}
+      </h1>
+      {children}
+      <p class={stale ? "say-change is-stale" : "say-change"} id="change" hidden={!change}>
+        {change && (
+          <>
+            {change.lead}
+            {first && (
+              <>
+                {" "}
+                Most of it comes from {key(first.label)} ({num(first.amount)})
+                {second ? <> and {key(second.label)}</> : null}.
+              </>
+            )}
+          </>
+        )}
+      </p>
+    </>
+  );
+}
