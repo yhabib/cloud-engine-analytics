@@ -1,23 +1,17 @@
-// @ts-check
 // Date ranges, time buckets and URL parameters for the dashboard.
-// Pure module: no DOM; depends only on ./metrics.js. Day numbers are UTC days since the Unix epoch.
+// Pure module: no DOM; depends only on ./metrics.ts. Day numbers are UTC days since the Unix epoch.
 
-import { METRICS, DEFAULT_METRIC } from "./metrics.js";
-import { CANISTER_ID_PATTERN } from "./canister-id-pattern.js";
+import type { Count, DayRow, HourRow, MinuteRow } from "./api-types.ts";
+import { CANISTER_ID_PATTERN } from "./canister-id-pattern.ts";
+import { DEFAULT_METRIC, METRICS } from "./metrics.ts";
 
-/** @typedef {import("./metrics.js").Count} Count */
-/** @typedef {Count & { day: number }} DayRow */
-/** @typedef {Count & { hour: number }} HourRow */
-/** @typedef {{ minute: number, views: number, visitors: number }} MinuteRow */
-/**
- * @typedef {Count & {
- *   label: string,
- *   start?: number,
- *   hour?: number,
- *   minute?: number,
- *   future?: boolean,
- * }} Bucket
- */
+export type Bucket = Count & {
+  label: string;
+  start?: number;
+  hour?: number;
+  minute?: number;
+  future?: boolean;
+};
 
 const DAY_MS = 86400000;
 
@@ -39,21 +33,13 @@ export const NOTE_RANGE = "note";
 export const NOTE_SPAN = 7;
 const DAY_RE = /^(0|[1-9]\d{0,6})$/;
 
-/**
- * The day of a note link, or null when it is missing or not a plain decimal of at most 7 digits.
- * @param {string | null | undefined} search
- * @returns {number | null}
- */
-export function parseDay(search) {
+/** The day of a note link, or null when it is missing or not a plain decimal of at most 7 digits. */
+export function parseDay(search: string | null | undefined): number | null {
   const value = new URLSearchParams(String(search ?? "")).get("day");
   return value !== null && DAY_RE.test(value) ? Number(value) : null;
 }
 
-/**
- * @param {number} day
- * @returns {{ from: number, to: number }}
- */
-export function noteDays(day) {
+export function noteDays(day: number): { from: number; to: number } {
   return { from: Math.max(0, day - NOTE_SPAN), to: day + NOTE_SPAN };
 }
 
@@ -64,16 +50,11 @@ const MONTH_FROM_DAYS = 92;
 
 const ISO_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
-/** @param {number} day */
-export function isoOfDay(day) {
+export function isoOfDay(day: number): string {
   return new Date(day * DAY_MS).toISOString().slice(0, 10);
 }
 
-/**
- * @param {string | null | undefined} text
- * @returns {number | null}
- */
-export function dayOfIso(text) {
+export function dayOfIso(text: string | null | undefined): number | null {
   const m = ISO_RE.exec(String(text ?? ""));
   if (!m) return null;
   const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
@@ -84,8 +65,7 @@ export function dayOfIso(text) {
   return date.getTime() / DAY_MS;
 }
 
-/** @type {Record<string, number>} */
-const SPAN = { realtime: 1, today: 1, "7d": 7, "30d": 30, "12m": 365 };
+const SPAN: Record<string, number> = { realtime: 1, today: 1, "7d": 7, "30d": 30, "12m": 365 };
 
 const SITE_RE = /^[a-z0-9-]{1,64}$/;
 
@@ -101,17 +81,15 @@ const monthFormat = new Intl.DateTimeFormat("en-US", {
 });
 const numberFormat = new Intl.NumberFormat("en-US");
 
-export function todayDay(nowMs = Date.now()) {
+export function todayDay(nowMs = Date.now()): number {
   return Math.floor(nowMs / DAY_MS);
 }
 
-/**
- * @param {string} rangeId
- * @param {number} today
- * @param {{ from: number, to: number } | null} [custom]
- * @returns {{ from: number, to: number }}
- */
-export function rangeDays(rangeId, today, custom) {
+export function rangeDays(
+  rangeId: string,
+  today: number,
+  custom?: { from: number; to: number } | null,
+): { from: number; to: number } {
   if (rangeId === "custom" && custom) return { from: custom.from, to: custom.to };
   if (rangeId === "yesterday") return { from: today - 1, to: today - 1 };
   if (rangeId === "mtd") return { from: monthStart(today), to: today };
@@ -119,23 +97,17 @@ export function rangeDays(rangeId, today, custom) {
   return { from: today - (span - 1), to: today };
 }
 
-/** @param {number} day */
-function monthStart(day) {
+function monthStart(day: number): number {
   const d = new Date(day * DAY_MS);
   return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) / DAY_MS;
 }
 
-/** @param {number} day */
-function nextMonthStart(day) {
+function nextMonthStart(day: number): number {
   const d = new Date(day * DAY_MS);
   return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) / DAY_MS;
 }
 
-/**
- * @param {string} rangeId
- * @param {{ from: number, to: number, today: number } | null} [span]
- */
-export function seriesKind(rangeId, span) {
+export function seriesKind(rangeId: string, span?: { from: number; to: number; today: number } | null): string {
   if (rangeId === "custom") {
     if (!span) return "day";
     const { from, to, today } = span;
@@ -148,20 +120,11 @@ export function seriesKind(rangeId, span) {
   return "day";
 }
 
-/**
- * @param {string} label
- * @param {number} start
- * @returns {Bucket}
- */
-function empty(label, start) {
+function empty(label: string, start: number): Bucket {
   return { label, start, views: 0, sessions: 0, visitors: 0, bounces: 0 };
 }
 
-/**
- * @param {Bucket} bucket
- * @param {Partial<Count>} row
- */
-function add(bucket, row) {
+function add(bucket: Bucket, row: Partial<Count>): void {
   bucket.views += Number(row.views) || 0;
   bucket.sessions += Number(row.sessions) || 0;
   bucket.visitors += Number(row.visitors) || 0;
@@ -170,22 +133,13 @@ function add(bucket, row) {
 
 // For 12m, `start` is the first day of the calendar month (even when the
 // range begins mid-month); only days inside from..to are summed.
-/**
- * @param {DayRow[] | null | undefined} days
- * @param {string} rangeId
- * @param {number} from
- * @param {number} to
- * @returns {Bucket[]}
- */
-export function buckets(days, rangeId, from, to) {
+export function buckets(days: DayRow[] | null | undefined, rangeId: string, from: number, to: number): Bucket[] {
   const rows = Array.isArray(days) ? days : [];
-  /** @type {Bucket[]} */
-  const out = [];
+  const out: Bucket[] = [];
   if (!(to >= from)) return out;
   const inRange = rows.filter((r) => r.day >= from && r.day <= to);
   const monthly = rangeId === "12m" || (rangeId === "custom" && to - from + 1 > MONTH_FROM_DAYS);
-  /** @type {Map<number, Bucket>} */
-  const index = new Map();
+  const index = new Map<number, Bucket>();
 
   if (monthly) {
     for (let s = monthStart(from); s <= to; s = nextMonthStart(s)) {
@@ -200,39 +154,24 @@ export function buckets(days, rangeId, from, to) {
       out.push(b);
     }
   }
-  for (const r of inRange) add(/** @type {Bucket} */ (index.get(monthly ? monthStart(r.day) : r.day)), r);
+  for (const r of inRange) add(index.get(monthly ? monthStart(r.day) : r.day) as Bucket, r);
   return out;
 }
 
-/**
- * Daily buckets of the note view; days after today are future (no bar).
- * @param {DayRow[] | null | undefined} days
- * @param {number} day
- * @param {number} today
- * @returns {Bucket[]}
- */
-export function noteBuckets(days, day, today) {
+/** Daily buckets of the note view; days after today are future (no bar). */
+export function noteBuckets(days: DayRow[] | null | undefined, day: number, today: number): Bucket[] {
   const { from, to } = noteDays(day);
-  return buckets(days, NOTE_RANGE, from, to).map((b) => ({ ...b, future: /** @type {number} */ (b.start) > today }));
+  return buckets(days, NOTE_RANGE, from, to).map((b) => ({ ...b, future: (b.start as number) > today }));
 }
 
-/** @param {number} n */
-const pad2 = (n) => String(n).padStart(2, "0");
+const pad2 = (n: number): string => String(n).padStart(2, "0");
 const HOUR_MS = 3600000;
 
-/**
- * @param {HourRow[] | null | undefined} rows
- * @param {number} day
- * @param {number} [nowMs]
- * @returns {Bucket[]}
- */
-export function hourBuckets(rows, day, nowMs = Date.now()) {
-  /** @type {Map<number, HourRow>} */
-  const byHour = new Map();
+export function hourBuckets(rows: HourRow[] | null | undefined, day: number, nowMs = Date.now()): Bucket[] {
+  const byHour = new Map<number, HourRow>();
   for (const r of Array.isArray(rows) ? rows : []) byHour.set(Number(r.hour), r);
   const nowHour = Math.floor(nowMs / HOUR_MS);
-  /** @type {Bucket[]} */
-  const out = [];
+  const out: Bucket[] = [];
   for (let i = 0; i < 24; i++) {
     const hour = day * 24 + i;
     const future = hour > nowHour;
@@ -244,11 +183,7 @@ export function hourBuckets(rows, day, nowMs = Date.now()) {
   return out;
 }
 
-/**
- * @param {MinuteRow[] | null | undefined} minutes
- * @returns {Bucket[]}
- */
-export function minuteBuckets(minutes) {
+export function minuteBuckets(minutes: MinuteRow[] | null | undefined): Bucket[] {
   return (Array.isArray(minutes) ? minutes : []).map((m) => {
     const minute = Number(m.minute);
     const mod = ((minute % 1440) + 1440) % 1440;
@@ -264,18 +199,25 @@ export function minuteBuckets(minutes) {
   });
 }
 
-/** @param {string | null | undefined} [search] */
-export function parseParams(search) {
+export type Params = {
+  canister: string | null;
+  site: string | null;
+  range: string;
+  metric: string;
+  from: number | null;
+  to: number | null;
+  tz: "utc" | "local";
+};
+
+export function parseParams(search?: string | null): Params {
   const params = new URLSearchParams(String(search ?? ""));
   const canister = params.get("canister");
   const site = params.get("site");
   const range = params.get("range");
   const metric = params.get("metric");
-  /** @type {number | null} */
-  let from = null;
-  /** @type {number | null} */
-  let to = null;
-  let rangeId = RANGES.some((r) => r.id === range) ? /** @type {string} */ (range) : DEFAULT_RANGE;
+  let from: number | null = null;
+  let to: number | null = null;
+  let rangeId = RANGES.some((r) => r.id === range) ? (range as string) : DEFAULT_RANGE;
   const day = parseDay(search);
   if (range === NOTE_RANGE && day !== null) rangeId = NOTE_RANGE;
   if (range === "custom") {
@@ -291,14 +233,13 @@ export function parseParams(search) {
     canister: canister !== null && CANISTER_ID_PATTERN.test(canister) ? canister : null,
     site: site !== null && SITE_RE.test(site) ? site : null,
     range: rangeId,
-    metric: METRICS.some((m) => m.id === metric) ? /** @type {string} */ (metric) : DEFAULT_METRIC,
+    metric: METRICS.some((m) => m.id === metric) ? (metric as string) : DEFAULT_METRIC,
     from,
     to,
     tz: params.get("tz") === "utc" ? "utc" : "local",
   };
 }
 
-/** @param {number} n */
-export function formatNumber(n) {
+export function formatNumber(n: number): string {
   return numberFormat.format(n);
 }

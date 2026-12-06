@@ -1,20 +1,15 @@
-// @ts-check
 const SITE_ID = /^[a-z0-9-]{1,64}$/;
 
-/**
- * @typedef {{ name: "sites" } | { name: "site", site: string } | { name: "legacy", to: string } | { name: "unknown" }} Route
- */
+export type Route =
+  | { name: "sites" }
+  | { name: "site"; site: string }
+  | { name: "legacy"; to: string }
+  | { name: "unknown" };
 
-/** @param {string | null | undefined} v */
-const validId = (v) => (v != null && SITE_ID.test(v) ? v : null);
+const validId = (v: string | null | undefined): string | null => (v != null && SITE_ID.test(v) ? v : null);
 
-/**
- * Where an old `/sites...` address goes.
- * @param {string} pathname
- * @param {string} search
- * @returns {string}
- */
-export function legacySitesTarget(pathname, search) {
+/** Where an old `/sites...` address goes. */
+export function legacySitesTarget(pathname: string, search: string): string {
   const q = new URLSearchParams(search);
   const m = /^\/sites\/([^/]+)\/?$/.exec(pathname);
   const site = (m && validId(m[1])) || validId(q.get("id")) || validId(q.get("site"));
@@ -25,12 +20,7 @@ export function legacySitesTarget(pathname, search) {
   return rest ? `/?${rest}` : "/";
 }
 
-/**
- * @param {string} pathname
- * @param {string} [search]
- * @returns {Route}
- */
-export function parseRoute(pathname, search = "") {
+export function parseRoute(pathname: string, search = ""): Route {
   if (pathname === "/" || pathname === "/index.html") return { name: "sites" };
   if (pathname === "/site" || pathname === "/site/" || pathname === "/site/index.html") {
     const id = validId(new URLSearchParams(search).get("id"));
@@ -47,11 +37,20 @@ export function parseRoute(pathname, search = "") {
   return { name: "unknown" };
 }
 
-/**
- * @param {string | null | undefined} site
- * @param {{ canister?: string, range?: string, from?: string, to?: string, metric?: string, tz?: string, day?: number | null }} [options]
- */
-export function sitePath(site, { canister, range, from, to, metric, tz, day } = {}) {
+export type SitePathOptions = {
+  canister?: string;
+  range?: string;
+  from?: string;
+  to?: string;
+  metric?: string;
+  tz?: string;
+  day?: number | null;
+};
+
+export function sitePath(
+  site: string | null | undefined,
+  { canister, range, from, to, metric, tz, day }: SitePathOptions = {},
+): string {
   const base = site == null ? "/" : "/site/";
   const q = new URLSearchParams();
   if (site != null) q.set("id", site);
@@ -68,17 +67,11 @@ export function sitePath(site, { canister, range, from, to, metric, tz, day } = 
   return s ? `${base}?${s}` : base;
 }
 
-/** @param {string | null | undefined} canister */
-export function settingsPath(canister) {
+export function settingsPath(canister?: string | null): string {
   return canister ? `/settings/?canister=${encodeURIComponent(canister)}` : "/settings/";
 }
 
-/**
- * The link of the note view (agreement A5).
- * @param {string} site
- * @param {number} day
- * @param {{ canister?: string }} [options]
- */
-export function noteHref(site, day, { canister } = {}) {
+/** The link of the note view. */
+export function noteHref(site: string, day: number, { canister }: { canister?: string } = {}): string {
   return sitePath(site, { canister, range: "note", day });
 }

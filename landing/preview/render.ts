@@ -1,6 +1,6 @@
 // Traffic sentence and bar chart for the landing page. Pure functions that return Html; no DOM access.
 import { html } from "@cloud-engine-analytics/shared/ui/html.ts";
-import { buckets, formatNumber } from "@cloud-engine-analytics/shared/range.js";
+import { buckets, formatNumber } from "@cloud-engine-analytics/shared/range.ts";
 
 /** The stats the preview reads. Fields may be missing. */
 export type Stats = {

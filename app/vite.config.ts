@@ -1,7 +1,7 @@
 import { cpSync, existsSync, mkdirSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { CANISTER_ID_PATTERN } from "@cloud-engine-analytics/shared/canister-id-pattern.js";
+import { CANISTER_ID_PATTERN } from "@cloud-engine-analytics/shared/canister-id-pattern.ts";
 import { fontsDir } from "@cloud-engine-analytics/shared/paths.mjs";
 import { applyShell, GITHUB_URL } from "@cloud-engine-analytics/shared/shell.mjs";
 import preact from "@preact/preset-vite";

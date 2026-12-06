@@ -1,0 +1,73 @@
+// Shared types for the dashboard and the settings page. Types only: no runtime code.
+import type { Identity } from "@icp-sdk/core/agent";
+
+export type { Identity };
+
+export type Count = { views: number; sessions: number; visitors: number; bounces: number };
+export type Row = { key: string; views: number; sessions: number; visitors: number };
+export type PageRow = { key: string; views: number; sessions: number; exits: number; bounces: number };
+export type DayRow = Count & { day: number };
+export type HourRow = Count & { hour: number };
+export type EventRow = { name: string; count: number; visitors: number };
+export type EventDayRow = { day: number; name: string; count: number; visitors: number };
+export type MinuteRow = { minute: number; views: number; visitors: number };
+export type Stats = {
+  site: string;
+  from: number;
+  to: number;
+  total: Count;
+  days: DayRow[];
+  paths: Row[];
+  referrers: Row[];
+  utmSources: Row[];
+  utmMediums: Row[];
+  utmCampaigns: Row[];
+  refs: Row[];
+  devices: Row[];
+  browsers: Row[];
+  oses: Row[];
+  languages: Row[];
+  timeZones: Row[];
+  events: EventRow[];
+  eventDays: EventDayRow[];
+  rejected: number;
+  pages: PageRow[];
+  exitPages: PageRow[];
+};
+export type Realtime = { live: number; minutes: MinuteRow[] };
+export type SiteInfo = { id: string; origins: string[]; isPublic: boolean; pathPatterns?: string[] };
+export type SiteHours = { site: string; hours: HourRow[] };
+
+export type Client = {
+  stats(site: string, from: number, to: number): Promise<Stats>;
+  hourly(site: string, fromHour: number, toHour: number): Promise<HourRow[]>;
+  overview(fromHour: number, toHour: number): Promise<SiteHours[]>;
+  realtime(site: string): Promise<Realtime>;
+  live(site: string): Promise<number>;
+  listSites(): Promise<SiteInfo[]>;
+  listPublicSites(): Promise<string[]>;
+  addSite(id: string, origins: string[]): Promise<void>;
+  removeSite(id: string): Promise<void>;
+  setSitePublic(id: string, isPublic: boolean): Promise<void>;
+  deleteSiteData(id: string): Promise<void>;
+  getOwners(): Promise<string[]>;
+  addOwner(principal: string): Promise<void>;
+  removeOwner(principal: string): Promise<void>;
+};
+
+export type Auth = {
+  isAuthenticated(): boolean;
+  identity(): Identity | null;
+  principal(): string | null;
+  login(): Promise<void>;
+  logout(): Promise<void>;
+};
+
+/** The client of the dashboard plus the methods only the settings page uses. */
+export type FullClient = Client & {
+  resources(): Promise<{ cycles: number; stableMemoryBytes: number; memoryBytes: number }>;
+  setPathPatterns(id: string, patterns: string[]): Promise<void>;
+  listViewers(site: string): Promise<string[]>;
+  addViewer(site: string, principal: string): Promise<void>;
+  removeViewer(site: string, principal: string): Promise<void>;
+};

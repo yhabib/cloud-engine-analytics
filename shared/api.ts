@@ -1,86 +1,76 @@
-// @ts-check
 import { Actor, HttpAgent } from "@icp-sdk/core/agent";
+import type { Identity } from "@icp-sdk/core/agent";
+import type { IDL as IDLNamespace } from "@icp-sdk/core/candid";
 import { Principal } from "@icp-sdk/core/principal";
 import { AuthClient } from "@icp-sdk/auth/client";
+import type { Auth, FullClient, HourRow, PageRow, Realtime, SiteInfo, Stats } from "./api-types.ts";
+
+export type { FullClient };
 
 const II_CANISTER_ID = "rdmx6-jaaaa-aaaaa-aaadq-cai";
 const DEFAULT_PROVIDER = "https://id.ai";
 
-/** @typedef {import("./api-types.js").Client} Client */
-/** @typedef {import("./api-types.js").Auth} Auth */
-/** @typedef {import("./api-types.js").Stats} Stats */
-/** @typedef {import("./api-types.js").HourRow} HourRow */
-/** @typedef {import("./api-types.js").Realtime} Realtime */
-/** @typedef {import("./api-types.js").SiteInfo} SiteInfo */
-/** @typedef {import("./api-types.js").Identity} Identity */
-/** @typedef {import("@icp-sdk/core/principal").Principal} PrincipalT */
-
 // Raw canister replies: Nat fields arrive as bigint.
-/** @typedef {{ key: string, views: bigint, sessions: bigint, visitors: bigint }} RawRow */
-/** @typedef {{ views: bigint, sessions: bigint, visitors: bigint, bounces: bigint }} RawCount */
-/** @typedef {{ key: string, views: bigint, sessions: bigint, exits: bigint, bounces: bigint }} RawPageRow */
-/** @typedef {RawCount & { hour: bigint }} RawHourRow */
-/** @typedef {{ site: string, hours: RawHourRow[] }} RawSiteHours */
-/** @typedef {{ minute: bigint, views: bigint, visitors: bigint }} RawMinuteRow */
-/** @typedef {{ live: bigint, minutes: RawMinuteRow[] }} RawRealtime */
-/** @typedef {{ id: string, origins: string[], isPublic: boolean, pathPatterns?: string[] }} RawSite */
-/** @typedef {{ name: string, count: bigint, visitors: bigint }} RawEventRow */
-/** @typedef {{ day: bigint, name: string, count: bigint, visitors: bigint }} RawEventDayRow */
-/**
- * @typedef {{
- *   site: string, from: bigint, to: bigint, total: RawCount,
- *   days: (RawCount & { day: bigint })[],
- *   paths: RawRow[], referrers: RawRow[], utmSources: RawRow[], utmMediums: RawRow[],
- *   utmCampaigns: RawRow[], refs: RawRow[], devices: RawRow[], browsers: RawRow[],
- *   oses: RawRow[], languages: RawRow[], timeZones: RawRow[],
- *   events: RawEventRow[], eventDays: RawEventDayRow[], rejected: bigint,
- *   pages: RawPageRow[], exitPages: RawPageRow[],
- * }} RawStats
- */
-/**
- * @template T
- * @typedef {{ ok: T } | { err: string }} Result
- */
+type RawRow = { key: string; views: bigint; sessions: bigint; visitors: bigint };
+type RawCount = { views: bigint; sessions: bigint; visitors: bigint; bounces: bigint };
+type RawPageRow = { key: string; views: bigint; sessions: bigint; exits: bigint; bounces: bigint };
+type RawHourRow = RawCount & { hour: bigint };
+type RawSiteHours = { site: string; hours: RawHourRow[] };
+type RawMinuteRow = { minute: bigint; views: bigint; visitors: bigint };
+type RawRealtime = { live: bigint; minutes: RawMinuteRow[] };
+type RawSite = { id: string; origins: string[]; isPublic: boolean; pathPatterns?: string[] };
+type RawEventRow = { name: string; count: bigint; visitors: bigint };
+type RawEventDayRow = { day: bigint; name: string; count: bigint; visitors: bigint };
+type RawStats = {
+  site: string;
+  from: bigint;
+  to: bigint;
+  total: RawCount;
+  days: (RawCount & { day: bigint })[];
+  paths: RawRow[];
+  referrers: RawRow[];
+  utmSources: RawRow[];
+  utmMediums: RawRow[];
+  utmCampaigns: RawRow[];
+  refs: RawRow[];
+  devices: RawRow[];
+  browsers: RawRow[];
+  oses: RawRow[];
+  languages: RawRow[];
+  timeZones: RawRow[];
+  events: RawEventRow[];
+  eventDays: RawEventDayRow[];
+  rejected: bigint;
+  pages: RawPageRow[];
+  exitPages: RawPageRow[];
+};
+type Result<T> = { ok: T } | { err: string };
 
-/**
- * The methods of the actor that the client calls (Actor.createActor returns an untyped actor).
- * @typedef {{
- *   resources(): Promise<{ cycles: bigint, stableMemoryBytes: bigint, memoryBytes: bigint }>,
- *   stats(site: string, from: bigint, to: bigint): Promise<Result<RawStats>>,
- *   hourly(site: string, from: bigint, to: bigint): Promise<Result<RawHourRow[]>>,
- *   overview(from: bigint, to: bigint): Promise<Result<RawSiteHours[]>>,
- *   realtime(site: string): Promise<Result<RawRealtime>>,
- *   live(site: string): Promise<Result<bigint>>,
- *   list_sites(): Promise<Result<RawSite[]>>,
- *   list_public_sites(): Promise<string[]>,
- *   add_site(id: string, origins: string[]): Promise<Result<null>>,
- *   remove_site(id: string): Promise<Result<null>>,
- *   set_path_patterns(id: string, patterns: string[]): Promise<void>,
- *   set_site_public(id: string, isPublic: boolean): Promise<Result<null>>,
- *   delete_site_data(id: string): Promise<Result<null>>,
- *   get_owners(): Promise<Result<PrincipalT[]>>,
- *   add_owner(p: PrincipalT): Promise<Result<null>>,
- *   remove_owner(p: PrincipalT): Promise<Result<null>>,
- *   list_viewers(site: string): Promise<PrincipalT[]>,
- *   add_viewer(site: string, p: PrincipalT): Promise<void>,
- *   remove_viewer(site: string, p: PrincipalT): Promise<void>,
- * }} CanisterActor
- */
-
-/**
- * The client of the dashboard (`Client`) plus the methods only the settings page uses.
- * @typedef {Client & {
- *   resources(): Promise<{ cycles: number, stableMemoryBytes: number, memoryBytes: number }>,
- *   setPathPatterns(id: string, patterns: string[]): Promise<void>,
- *   listViewers(site: string): Promise<string[]>,
- *   addViewer(site: string, principal: string): Promise<void>,
- *   removeViewer(site: string, principal: string): Promise<void>,
- * }} FullClient
- */
+/** The methods of the actor that the client calls (Actor.createActor returns an untyped actor). */
+type CanisterActor = {
+  resources(): Promise<{ cycles: bigint; stableMemoryBytes: bigint; memoryBytes: bigint }>;
+  stats(site: string, from: bigint, to: bigint): Promise<Result<RawStats>>;
+  hourly(site: string, from: bigint, to: bigint): Promise<Result<RawHourRow[]>>;
+  overview(from: bigint, to: bigint): Promise<Result<RawSiteHours[]>>;
+  realtime(site: string): Promise<Result<RawRealtime>>;
+  live(site: string): Promise<Result<bigint>>;
+  list_sites(): Promise<Result<RawSite[]>>;
+  list_public_sites(): Promise<string[]>;
+  add_site(id: string, origins: string[]): Promise<Result<null>>;
+  remove_site(id: string): Promise<Result<null>>;
+  set_path_patterns(id: string, patterns: string[]): Promise<void>;
+  set_site_public(id: string, isPublic: boolean): Promise<Result<null>>;
+  delete_site_data(id: string): Promise<Result<null>>;
+  get_owners(): Promise<Result<Principal[]>>;
+  add_owner(p: Principal): Promise<Result<null>>;
+  remove_owner(p: Principal): Promise<Result<null>>;
+  list_viewers(site: string): Promise<Principal[]>;
+  add_viewer(site: string, p: Principal): Promise<void>;
+  remove_viewer(site: string, p: Principal): Promise<void>;
+};
 
 // Hand-written to match canister/analytics.did (only the methods the dashboard calls).
-/** @param {{ IDL: typeof import("@icp-sdk/core/candid").IDL }} deps */
-export const idlFactory = ({ IDL }) => {
+export const idlFactory = ({ IDL }: { IDL: typeof IDLNamespace }) => {
   const Count = IDL.Record({
     bounces: IDL.Nat,
     sessions: IDL.Nat,
@@ -166,8 +156,7 @@ export const idlFactory = ({ IDL }) => {
     memoryBytes: IDL.Nat,
     stableMemoryBytes: IDL.Nat,
   });
-  /** @param {import("@icp-sdk/core/candid").IDL.Type} T */
-  const Result = (T) => IDL.Variant({ ok: T, err: IDL.Text });
+  const Result = (T: IDLNamespace.Type) => IDL.Variant({ ok: T, err: IDL.Text });
   return IDL.Service({
     resources: IDL.Func([], [Resources], ["query"]),
     stats: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat], [Result(Stats)], ["query"]),
@@ -191,25 +180,21 @@ export const idlFactory = ({ IDL }) => {
   });
 };
 
-/** @param {bigint | number} n */
-const num = (n) => Number(n);
-/** @param {RawRow} r */
-const row = (r) => ({
+const num = (n: bigint | number): number => Number(n);
+const row = (r: RawRow) => ({
   key: r.key,
   views: num(r.views),
   sessions: num(r.sessions),
   visitors: num(r.visitors),
 });
-/** @param {RawCount} c */
-const count = (c) => ({
+const count = (c: RawCount) => ({
   views: num(c.views),
   sessions: num(c.sessions),
   visitors: num(c.visitors),
   bounces: num(c.bounces),
 });
 
-/** @param {RawPageRow} p */
-const pageRow = (p) => ({
+const pageRow = (p: RawPageRow): PageRow => ({
   key: p.key,
   views: num(p.views),
   sessions: num(p.sessions),
@@ -217,12 +202,7 @@ const pageRow = (p) => ({
   bounces: num(p.bounces),
 });
 
-/**
- * The result has more fields than `Stats` (utmMediums, pages, ...): the code is right, `Stats` is narrower.
- * @param {RawStats} s
- * @returns {Stats & Record<string, unknown>}
- */
-function toStats(s) {
+function toStats(s: RawStats): Stats {
   return {
     site: s.site,
     from: num(s.from),
@@ -257,16 +237,14 @@ function toStats(s) {
   };
 }
 
-/** @param {RawHourRow} h @returns {HourRow} */
-const hourRow = (h) => ({
+const hourRow = (h: RawHourRow): HourRow => ({
   hour: num(h.hour),
   views: num(h.views),
   sessions: num(h.sessions),
   visitors: num(h.visitors),
   bounces: num(h.bounces),
 });
-/** @param {RawRealtime} r @returns {Realtime} */
-const toRealtime = (r) => ({
+const toRealtime = (r: RawRealtime): Realtime => ({
   live: num(r.live),
   minutes: r.minutes.map((m) => ({
     minute: num(m.minute),
@@ -275,12 +253,7 @@ const toRealtime = (r) => ({
   })),
 });
 
-/**
- * Also returns pathPatterns, which `SiteInfo` does not list.
- * @param {RawSite} s
- * @returns {SiteInfo & { pathPatterns: string[] }}
- */
-const toSite = (s) => ({
+const toSite = (s: RawSite): SiteInfo => ({
   id: s.id,
   origins: [...s.origins],
   isPublic: Boolean(s.isPublic),
@@ -290,10 +263,9 @@ const toSite = (s) => ({
 // A canister error comes from the `err` of a Result (see `unwrap`). `toError` is for real
 // call failures (network errors, or a trap for any other reason): it keeps the trap text, e.g. from
 // `... Reject text: Canister trapped: some reason`.
-/** @param {unknown} e */
-function toError(e) {
+function toError(e: unknown): Error {
   // An unknown thrown value: read message / reject_message when present.
-  const err = /** @type {{ message?: unknown, reject_message?: unknown } | null | undefined} */ (e);
+  const err = e as { message?: unknown; reject_message?: unknown } | null | undefined;
   const raw = String((err && (err.message ?? err.reject_message)) ?? e ?? "");
   const m = raw.match(/Reject text:\s*([\s\S]*?)(?:\n|$)/i);
   let text = (m ? m[1] : raw).trim();
@@ -303,22 +275,12 @@ function toError(e) {
 }
 
 // Returns the value of `{ ok }`; throws an Error with the text of `{ err }`.
-/**
- * @template T
- * @param {Result<T>} result
- * @returns {T}
- */
-function unwrap(result) {
+function unwrap<T>(result: Result<T>): T {
   if ("ok" in result) return result.ok;
   throw new Error(result.err);
 }
 
-/**
- * @template T
- * @param {() => Promise<T>} fn
- * @returns {Promise<T>}
- */
-async function call(fn) {
+async function call<T>(fn: () => Promise<T>): Promise<T> {
   try {
     return await fn();
   } catch (e) {
@@ -326,8 +288,7 @@ async function call(fn) {
   }
 }
 
-/** @param {unknown} text */
-function parsePrincipal(text) {
+function parsePrincipal(text: unknown): Principal {
   try {
     return Principal.fromText(String(text));
   } catch {
@@ -335,29 +296,31 @@ function parsePrincipal(text) {
   }
 }
 
-/**
- * @param {{ canisterId?: string, identity?: unknown, host?: string, actor?: unknown }} [options]
- * @returns {FullClient}
- */
-export function createClient({ canisterId, identity, host, actor } = {}) {
+export function createClient({
+  canisterId,
+  identity,
+  host,
+  actor,
+}: {
+  canisterId?: string;
+  identity?: unknown;
+  host?: string;
+  actor?: unknown;
+} = {}): FullClient {
   // A fake actor (tests) or the real one; typed by the methods the client calls.
-  let real = /** @type {CanisterActor | undefined} */ (actor);
+  let real = actor as CanisterActor | undefined;
   const getActor = async () => {
     if (!real) {
       const agent = await HttpAgent.create({
         host: host ?? window.location.origin,
         // Callers (settings) pass the identity as unknown; it is an Identity at runtime.
-        ...(identity ? { identity: /** @type {Identity} */ (identity) } : {}),
+        ...(identity ? { identity: identity as Identity } : {}),
       });
       // The actor from createActor is untyped: cast it to the methods used here.
-      real = /** @type {CanisterActor} */ (
-        /** @type {unknown} */ (
-          Actor.createActor(
-            /** @type {import("@icp-sdk/core/candid").IDL.InterfaceFactory} */ (/** @type {unknown} */ (idlFactory)),
-            { agent, canisterId: /** @type {string} */ (canisterId) },
-          )
-        )
-      );
+      real = Actor.createActor(idlFactory as unknown as IDLNamespace.InterfaceFactory, {
+        agent,
+        canisterId: canisterId as string,
+      }) as unknown as CanisterActor;
     }
     return real;
   };
@@ -431,8 +394,7 @@ export function createClient({ canisterId, identity, host, actor } = {}) {
   };
 }
 
-/** @returns {Promise<Auth>} */
-export async function createAuth({ identityProvider = DEFAULT_PROVIDER } = {}) {
+export async function createAuth({ identityProvider = DEFAULT_PROVIDER } = {}): Promise<Auth> {
   const options =
     identityProvider === DEFAULT_PROVIDER
       ? {}
@@ -453,7 +415,7 @@ export async function createAuth({ identityProvider = DEFAULT_PROVIDER } = {}) {
       try {
         current = await client.signIn();
       } catch (e) {
-        throw new Error(String((e && /** @type {Error} */ (e).message) || "Sign-in failed"));
+        throw new Error(String((e && (e as Error).message) || "Sign-in failed"));
       }
     },
     async logout() {

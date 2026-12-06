@@ -1,5 +1,5 @@
-export { createAuth, createClient } from "@cloud-engine-analytics/shared/api.js";
-export type { FullClient } from "@cloud-engine-analytics/shared/api.js";
+export { createAuth, createClient } from "@cloud-engine-analytics/shared/api.ts";
+export type { FullClient } from "@cloud-engine-analytics/shared/api.ts";
 export type {
   Auth,
   Client,
@@ -14,7 +14,7 @@ export type {
   SiteHours,
   SiteInfo,
   Stats,
-} from "@cloud-engine-analytics/shared/api-types.js";
+} from "@cloud-engine-analytics/shared/api-types.ts";
 export {
   buckets,
   CUSTOM_RANGE,
@@ -36,19 +36,19 @@ export {
   RANGES,
   seriesKind,
   todayDay,
-} from "@cloud-engine-analytics/shared/range.js";
-export type { Bucket } from "@cloud-engine-analytics/shared/range.js";
+} from "@cloud-engine-analytics/shared/range.ts";
+export type { Bucket } from "@cloud-engine-analytics/shared/range.ts";
 export {
   legacySitesTarget,
   noteHref,
   parseRoute,
   settingsPath,
   sitePath,
-} from "@cloud-engine-analytics/shared/routes.js";
-export type { Route } from "@cloud-engine-analytics/shared/routes.js";
-export { DEFAULT_METRIC, formatMetric, METRICS, metricValue, unitOf } from "@cloud-engine-analytics/shared/metrics.js";
-export { indexFromX, stepIndex } from "@cloud-engine-analytics/shared/scrub.js";
-export { CANISTER_ID_PATTERN } from "@cloud-engine-analytics/shared/canister-id-pattern.js";
+} from "@cloud-engine-analytics/shared/routes.ts";
+export type { Route } from "@cloud-engine-analytics/shared/routes.ts";
+export { DEFAULT_METRIC, formatMetric, METRICS, metricValue, unitOf } from "@cloud-engine-analytics/shared/metrics.ts";
+export { indexFromX, stepIndex } from "@cloud-engine-analytics/shared/scrub.ts";
+export { CANISTER_ID_PATTERN } from "@cloud-engine-analytics/shared/canister-id-pattern.ts";
 export { mountTheme, nextTheme, readTheme, resolveTheme } from "@cloud-engine-analytics/shared/ui/theme.ts";
 export type {
   MediaQueryLike,

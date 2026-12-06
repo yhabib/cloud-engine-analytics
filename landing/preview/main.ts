@@ -1,5 +1,5 @@
-import { createClient } from "@cloud-engine-analytics/shared/api.js";
-import { todayDay } from "@cloud-engine-analytics/shared/range.js";
+import { createClient } from "@cloud-engine-analytics/shared/api.ts";
+import { todayDay } from "@cloud-engine-analytics/shared/range.ts";
 import { loadPreview } from "./load.ts";
 import type { Stats } from "./render.ts";
 import { dailyVisitors } from "./render.ts";
