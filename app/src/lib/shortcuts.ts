@@ -6,14 +6,11 @@ export const SHORTCUT_STORE_KEY = "dash-shortcuts";
 // What a key press does: open a menu, a range, a chart step, and so on.
 export type ShortcutAction = string;
 
-// The ranges take their letter from RANGES; the digits are extra ways to a range.
+// The ranges take their letter from RANGES; these are the other shortcuts.
 const FIXED: Record<string, ShortcutAction> = {
   s: "site",
   c: "metric",
   u: "custom",
-  1: "7d",
-  2: "30d",
-  3: "12m",
   arrowleft: "prev",
   arrowright: "next",
   escape: "escape",
@@ -73,7 +70,6 @@ export const SHORTCUT_ROWS: readonly (readonly [string, readonly string[]])[] = 
   ["Realtime, today, yesterday", ["R", "D", "E"]],
   ["Last 7 days, last 30 days", ["W", "T"]],
   ["Month to date, last 12 months", ["M", "L"]],
-  ["Last 7 days, 30 days, 12 months", ["1", "2", "3"]],
   ["Custom range", ["U"]],
   ["Read one bar", ["←", "→"]],
   ["Back to the total", ["Esc"]],
