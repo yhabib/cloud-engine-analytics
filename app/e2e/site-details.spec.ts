@@ -1,0 +1,84 @@
+import { readFile } from "node:fs/promises";
+import { expect, test } from "./helpers.ts";
+
+test("Systems details show the full report and keep keyboard focus in the dialog", async ({ page }) => {
+  await page.goto("/site/?id=landing");
+  await page.getByRole("tab", { name: "Systems" }).click();
+  const panel = page.getByRole("tabpanel", { name: "Systems" });
+  await expect(panel.getByRole("listitem")).toHaveCount(5);
+
+  const trigger = page.getByRole("button", { name: "Details: Systems" });
+  await trigger.click();
+  const dialog = page.getByRole("dialog", { name: "Systems" });
+  const search = dialog.getByRole("searchbox", { name: "Search" });
+  const rows = dialog.locator("tbody").getByRole("row");
+  const status = dialog.getByRole("status");
+  await expect(rows).toHaveCount(7);
+  await expect(status).toHaveText("7 of 7 rows");
+  await expect(search).toBeFocused();
+
+  const windowsShare = await rows.filter({ hasText: "Windows" }).getByRole("cell").last().textContent();
+  await search.pressSequentially("WIN");
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText("Windows");
+  await expect(rows.first().getByRole("cell").last()).toHaveText(windowsShare ?? "");
+  await expect(status).toHaveText("1 of 7 rows");
+
+  const download = dialog.getByRole("button", { name: "Download CSV" });
+  const close = dialog.getByRole("button", { name: "Close" });
+  await page.keyboard.press("Tab");
+  await expect(download).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(close).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(search).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(close).toBeFocused();
+
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
+
+  await trigger.click();
+  await expect(search).toBeFocused();
+  await expect(status).toHaveText("7 of 7 rows");
+  await close.click();
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
+
+  await trigger.click();
+  await expect(dialog).toBeVisible();
+  await page.mouse.click(2, 2);
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
+});
+
+test("Systems CSV downloads the filtered rows with unfiltered shares", async ({ page }) => {
+  await page.goto("/site/?id=landing");
+  await page.getByRole("tab", { name: "Systems" }).click();
+  await page.getByRole("button", { name: "Details: Systems" }).click();
+  const dialog = page.getByRole("dialog", { name: "Systems" });
+  await dialog.getByRole("searchbox", { name: "Search" }).fill("freebsd");
+  await expect(dialog.getByRole("status")).toHaveText("1 of 7 rows");
+
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    dialog.getByRole("button", { name: "Download CSV" }).click(),
+  ]);
+  expect(download.suggestedFilename()).toMatch(/^landing-systems-\d{4}-\d{2}-\d{2}-\d{4}-\d{2}-\d{2}\.csv$/);
+  expect(await readFile(await download.path(), "utf8")).toBe("\uFEFFSystem,Visitors,Share (%)\r\nFreeBSD,20,2\r\n");
+});
+
+test("Languages shows language names and opens the language report", async ({ page }) => {
+  await page.goto("/site/?id=landing");
+  await page.getByRole("tab", { name: "Languages" }).click();
+  const panel = page.getByRole("tabpanel", { name: "Languages" });
+  await expect(panel.locator(".ledger-key").first()).toHaveText("English");
+  await expect(page.locator(".ledger-section--countries .ledger-note:visible")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Details: Languages" }).click();
+  const dialog = page.getByRole("dialog", { name: "Languages" });
+  await expect(dialog.getByRole("columnheader", { name: "Language", exact: true })).toBeVisible();
+  await expect(dialog.locator("tbody").getByRole("row").first()).toContainText("English");
+  await expect(dialog.getByRole("status")).toHaveText("3 of 3 rows");
+});

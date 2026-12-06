@@ -1,43 +1,55 @@
 import { Tabs } from "../components/Tabs.tsx";
-import { BarList, FIRST_ROWS } from "./BarList.tsx";
 import { bounceRows, exitRows, sortBy, visitorsOf } from "../lib/ledger.ts";
+import { BarList, FIRST_ROWS } from "./BarList.tsx";
+import { Details } from "./Details.tsx";
 import type { SiteStats } from "./types.ts";
-
-const PATH = "ledger-path";
 
 export function Pages(props: { stats: SiteStats }) {
   const s = props.stats;
-  const top = sortBy<{ key: string; visitors?: unknown }>(s.paths, visitorsOf).map((r) => ({
-    id: r.key,
-    label: <span>{r.key}</span>,
+  const top = sortBy<SiteStats["paths"][number]>(s.paths, visitorsOf).map((r) => ({
+    key: r.key,
     value: visitorsOf(r),
-    keyClass: PATH,
   }));
-  const exits = exitRows(s.exitPages).map((r) => ({
-    id: r.key,
-    label: <span>{r.key}</span>,
-    value: r.value,
-    keyClass: PATH,
-  }));
-  const bounces = bounceRows(s.pages).map((r) => ({
-    id: r.key,
-    label: <span>{r.key}</span>,
-    value: r.value,
-    text: `${r.value}%`,
-    keyClass: PATH,
-  }));
+  const tab = (id: string, title: string, valueLabel: string, rows: typeof top, percent = false) => ({
+    id,
+    title,
+    body: (
+      <BarList
+        items={rows.map(({ key, value }) => ({
+          id: key,
+          label: <span>{key}</span>,
+          value,
+          keyClass: "ledger-path",
+          text: percent ? `${value}%` : undefined,
+        }))}
+        limit={FIRST_ROWS}
+        shared={!percent}
+        fixedMax={percent ? 100 : undefined}
+      />
+    ),
+    action: (
+      <Details
+        title={title}
+        dimension={id}
+        nameLabel="Page"
+        valueLabel={valueLabel}
+        rows={rows.map(({ key, value }) => ({ name: key, value }))}
+        shared={!percent}
+        percent={percent}
+        site={s.site}
+        from={s.from}
+        to={s.to}
+      />
+    ),
+  });
   return (
     <Tabs
       title="Pages"
       name="pages"
       tabs={[
-        { id: "top-pages", title: "Top pages", body: <BarList items={top} limit={FIRST_ROWS} /> },
-        { id: "exit-pages", title: "Exit pages", body: <BarList items={exits} limit={FIRST_ROWS} /> },
-        {
-          id: "bounce-pages",
-          title: "Bounce rate",
-          body: <BarList items={bounces} limit={FIRST_ROWS} shared={false} fixedMax={100} />,
-        },
+        tab("top-pages", "Top pages", "Visitors", top),
+        tab("exit-pages", "Exit pages", "Exits", exitRows(s.exitPages)),
+        tab("bounce-pages", "Bounce rate", "Bounce rate (%)", bounceRows(s.pages), true),
       ]}
     />
   );
