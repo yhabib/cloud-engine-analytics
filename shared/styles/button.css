@@ -24,7 +24,7 @@
 
 .button--primary,
 .button--primary:hover {
-  color: var(--color-on-accent);
+  color: var(--dash-pill-ink);
 }
 
 .button--danger,
@@ -46,13 +46,19 @@
 }
 
 .button--primary {
-  background: var(--color-accent);
-  border-color: var(--color-accent);
+  background: var(--dash-pill);
+  border-color: var(--dash-pill);
+  border-radius: var(--radius-full);
+  transition: transform 150ms var(--ease-out);
 }
 
 .button--primary:not([disabled]):not([aria-disabled="true"]):hover {
-  background: var(--color-accent-hover);
-  border-color: var(--color-accent-hover);
+  background: var(--dash-pill);
+  border-color: var(--dash-pill);
+}
+
+.button--primary:not([disabled]):not([aria-disabled="true"]):active {
+  transform: scale(0.97);
 }
 
 .button--danger {
@@ -80,7 +86,7 @@
 }
 
 .button:focus-visible {
-  outline: 2px solid var(--color-focus);
+  outline: 2px solid var(--dash-accent);
   outline-offset: 2px;
 }
 

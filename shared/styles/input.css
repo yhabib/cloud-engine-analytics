@@ -37,8 +37,8 @@ textarea.input {
 
 .input:focus-visible {
   outline: none;
-  border-color: var(--color-focus);
-  box-shadow: 0 0 0 2px var(--color-focus);
+  border-color: var(--dash-accent);
+  box-shadow: 0 0 0 2px var(--dash-accent);
 }
 
 .input[aria-invalid="true"] {

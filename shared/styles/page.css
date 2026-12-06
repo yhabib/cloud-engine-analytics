@@ -87,7 +87,7 @@
 .features__icon {
   width: var(--space-6);
   height: var(--space-6);
-  color: var(--color-accent);
+  color: var(--dash-accent);
 }
 
 .features__title {
