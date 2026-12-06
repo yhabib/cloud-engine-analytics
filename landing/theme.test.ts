@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { build } from "./build.ts";
 import { hasRawColor, readStyle, tokenNames, usedVars } from "./css-helpers.ts";
-import { startTags as rawStartTags } from "@cloud-engine-analytics/shared/html-helpers.mjs";
+import { startTags as rawStartTags } from "./html-helpers.mjs";
 import { renderTheme } from "@cloud-engine-analytics/shared/shell.mjs";
 import { mountTheme, nextTheme, readTheme, resolveTheme } from "@cloud-engine-analytics/shared/ui/theme.ts";
 
