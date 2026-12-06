@@ -5,9 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <meta name="analytics-canister-id" content="%ANALYTICS_ID%">
+    <meta name="docs-url" content="%DOCS_URL%">
     <title>Settings</title>
-    <!-- shell:theme -->
-    <link rel="stylesheet" href="/styles.css" />
+    <script>try{let t=localStorage.theme;if(t!=="dark"&&t!=="system")t="light";if(t==="system")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t}catch{document.documentElement.dataset.theme="light"}</script>
+    <script type="module" src="/src/theme.ts"></script>
+    <link rel="stylesheet" href="/src/styles.css" />
   </head>
   <body class="dash">
     <div class="dash-sky">
@@ -27,6 +29,6 @@
       <section id="owners-section" class="settings__section" hidden></section>
     </main>
     <!-- shell:footer -->
-    <script type="module" src="/settings.js"></script>
+    <script type="module" src="/settings/main.ts"></script>
   </body>
 </html>
