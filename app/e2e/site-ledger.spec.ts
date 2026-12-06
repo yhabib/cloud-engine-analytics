@@ -1,0 +1,121 @@
+import type { Locator, Page } from "@playwright/test";
+import { expect, test } from "./helpers.ts";
+
+const SITE = "/site/?id=landing";
+
+// Each panel: its tabs in order, and the first row label of each tab in the fixture.
+const PANELS = [
+  {
+    name: "Sources",
+    tabs: [
+      ["Referrers", "news.example"],
+      ["Source", "newsletter"],
+      ["Medium", "email"],
+      ["Campaign", "spring"],
+      ["Ref", "friend"],
+    ],
+  },
+  {
+    name: "Pages",
+    tabs: [
+      ["Top pages", "/"],
+      ["Exit pages", "/pricing"],
+      ["Bounce rate", "/"],
+    ],
+  },
+  {
+    name: "Devices",
+    tabs: [
+      ["Browsers", "Chrome"],
+      ["Systems", "Windows"],
+      ["Screens", "Desktop"],
+    ],
+  },
+] as const;
+
+async function expectSelected(page: Page, tablist: Locator, title: string, firstRow: string) {
+  const tab = tablist.getByRole("tab", { name: title, exact: true });
+  await expect(tab).toHaveAttribute("aria-selected", "true");
+  await expect(tab).toHaveAttribute("tabindex", "0");
+  const panelId = await tab.getAttribute("aria-controls");
+  const panel = page.locator(`[id="${panelId}"]`);
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole("tabpanel")).toHaveCount(0);
+  await expect(panel.locator(".ledger-row").first().locator(".ledger-key")).toHaveText(firstRow);
+}
+
+for (const panel of PANELS) {
+  test(`${panel.name}: select every tab with the mouse`, async ({ page }) => {
+    await page.goto(SITE);
+    const tablist = page.getByRole("tablist", { name: panel.name, exact: true });
+    for (const [title, first] of panel.tabs) {
+      await tablist.getByRole("tab", { name: title, exact: true }).click();
+      await expectSelected(page, tablist, title, first);
+      await expect(tablist.getByRole("tab", { selected: true })).toHaveCount(1);
+    }
+  });
+
+  test(`${panel.name}: select every tab with the arrow keys, Home and End`, async ({ page }) => {
+    await page.goto(SITE);
+    const tablist = page.getByRole("tablist", { name: panel.name, exact: true });
+    await tablist.getByRole("tab").first().focus();
+    for (const [title, first] of panel.tabs.slice(1)) {
+      await page.keyboard.press("ArrowRight");
+      await expectSelected(page, tablist, title, first);
+      await expect(tablist.getByRole("tab", { name: title, exact: true })).toBeFocused();
+    }
+    const [firstTab, firstRow] = panel.tabs[0];
+    await page.keyboard.press("ArrowRight");
+    await expectSelected(page, tablist, firstTab, firstRow);
+    await page.keyboard.press("ArrowLeft");
+    const last = panel.tabs[panel.tabs.length - 1];
+    await expectSelected(page, tablist, last[0], last[1]);
+    await page.keyboard.press("Home");
+    await expectSelected(page, tablist, firstTab, firstRow);
+    await page.keyboard.press("End");
+    await expectSelected(page, tablist, last[0], last[1]);
+  });
+}
+
+test("pages: bounce rates are percentages", async ({ page }) => {
+  await page.goto(SITE);
+  await page.getByRole("tab", { name: "Bounce rate", exact: true }).click();
+  const panel = page.locator("#ledger-panel-bounce-pages");
+  await expect(panel.locator(".ledger-value").first()).toHaveText("29%");
+});
+
+test("events: names, counts and rates of visitors", async ({ page }) => {
+  await page.goto(SITE);
+  const events = page.locator(".ledger-events");
+  await expect(events.getByRole("heading", { name: "Events" })).toBeVisible();
+  const rows = events.locator(".ledger-row");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0).locator(".ledger-key")).toHaveText("signup");
+  await expect(rows.nth(0).locator(".ledger-value")).toHaveText("120 times");
+  await expect(rows.nth(0).locator(".ledger-share")).toHaveAttribute("aria-label", /\d+% of visitors/);
+  await expect(rows.nth(1).locator(".ledger-key")).toHaveText("download");
+  await expect(page.locator(".ledger-rejected-note")).toContainText("7 beacons were turned away");
+});
+
+for (const width of [360, 1280]) {
+  test(`panels fit the width at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 740 });
+    await page.goto(SITE);
+    const view = page.viewportSize()!;
+    for (const selector of [
+      ".ledger-section--sources",
+      ".ledger-section--pages",
+      ".ledger-section--devices",
+      ".ledger-events",
+    ]) {
+      const box = await page.locator(selector).boundingBox();
+      expect(box, selector).not.toBeNull();
+      expect(box!.x, selector).toBeGreaterThanOrEqual(0);
+      expect(box!.x + box!.width, selector).toBeLessThanOrEqual(view.width);
+    }
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+  });
+}
