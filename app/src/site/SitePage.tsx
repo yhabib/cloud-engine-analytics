@@ -24,7 +24,6 @@ import { Places } from "./Places.tsx";
 import { RangeDialog } from "./RangeDialog.tsx";
 import { ChartContext, type ChartLink } from "./scrub.ts";
 import { Sources } from "./Sources.tsx";
-import { REALTIME_NOTE } from "./store.ts";
 import type { SiteState } from "./types.ts";
 import { useSite } from "./useSite.ts";
 import { Waiting } from "./Waiting.tsx";
@@ -240,6 +239,7 @@ function Report({ state }: { state: SiteState }) {
   return (
     <div class="ledger-parts">
       <div class="ledger">
+        {state.range === "realtime" && <p class="ledger-window">Today (UTC)</p>}
         <div class="ledger-cols">
           <Pages stats={stats} />
           <Sources stats={stats} />
@@ -248,7 +248,7 @@ function Report({ state }: { state: SiteState }) {
           <Places stats={stats} />
           <Devices stats={stats} />
         </div>
-        <Events stats={stats} note={state.range === "realtime" ? REALTIME_NOTE : null} />
+        <Events stats={stats} />
       </div>
     </div>
   );

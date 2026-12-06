@@ -11,6 +11,27 @@
   display: none;
 }
 
+.dash .metric-window {
+  margin: 40px 0 0;
+  font-family: var(--font-dash);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--dash-ink-3);
+}
+.dash .metric-row--plain {
+  margin-top: 12px;
+}
+.dash .metric-tile {
+  padding: 14px 0 0;
+  border-top: 1px solid var(--dash-rule);
+  color: var(--dash-ink-2);
+  cursor: default;
+}
+.dash .metric-tile .sparkline {
+  margin-top: 8px;
+  height: 24px;
+}
+
 .dash .metric-btn {
   position: relative;
   display: block;
@@ -68,6 +89,12 @@
     grid-template-columns: 1fr 1fr;
     gap: 22px 28px;
     margin-top: 28px;
+  }
+  .dash .metric-window {
+    margin-top: 28px;
+  }
+  .dash .metric-row--plain {
+    margin-top: 12px;
   }
   .dash .metric-num {
     font-size: 24px;

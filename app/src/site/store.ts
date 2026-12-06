@@ -26,7 +26,6 @@ export const LIVE_MS = 30000;
 export const REALTIME_MS = 30000;
 export const POLL_MS = 5000;
 export const RETENTION_DAYS = 396;
-export const REALTIME_NOTE = "The lists show all of today (UTC), not only the last 30 minutes.";
 
 const NOT_OWNER_NOTES = "Only owners can change notes.";
 

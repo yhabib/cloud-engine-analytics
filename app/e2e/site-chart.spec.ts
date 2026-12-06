@@ -80,7 +80,7 @@ test.describe("hourly chart", () => {
 test("Realtime refresh keeps the selected minute", async ({ page }) => {
   await page.clock.install({ time: NOW });
   await page.goto(`${SITE}&range=realtime`);
-  await expect(page.getByText("Page views per minute in the last 30 minutes", { exact: false })).toBeVisible();
+  await expect(page.locator("#chart-title")).toBeVisible();
   const plot = page.locator("#plot");
   await expect(plot.getByRole("img", { name: /^Page views for each minute/ })).toBeVisible();
   await plot.focus();
@@ -92,6 +92,44 @@ test("Realtime refresh keeps the selected minute", async ({ page }) => {
   // The new minute shifts the selected one left within the moving window.
   await expect(marker).not.toHaveAttribute("cx", initialX ?? "");
   await expect(page.locator("#say")).toContainText("at 15:00 UTC");
+});
+
+test("Realtime labels the time windows and its tiles are plain", async ({ page }) => {
+  await page.clock.setFixedTime(NOW);
+  await page.goto(`${SITE}&range=realtime&metric=visitors`);
+  const title = page.getByText("Page views per minute, last 30 minutes", { exact: true });
+  await expect(title).toBeVisible();
+  const labels = page.getByText("Today (UTC)", { exact: true });
+  await expect(labels).toHaveCount(2);
+  const metrics = page.locator("#metrics");
+  const metricsBox = await metrics.boundingBox();
+  const lists = await page.locator(".ledger-cols").boundingBox();
+  const first = await labels.nth(0).boundingBox();
+  const second = await labels.nth(1).boundingBox();
+  expect(first && metricsBox && first.y + first.height <= metricsBox.y + 1).toBe(true);
+  expect(second && lists && second.y + second.height <= lists.y + 1).toBe(true);
+  await expect(page.getByText("whatever metric is chosen above")).toHaveCount(0);
+  await expect(page.getByText("not only the last 30 minutes")).toHaveCount(0);
+  await expect(metrics.locator("button")).toHaveCount(0);
+  await expect(metrics.locator("[aria-pressed]")).toHaveCount(0);
+  await expect(metrics.locator(".sparkline")).toHaveCount(5);
+  await metrics.getByText("Page views", { exact: true }).click();
+  await expect(page).toHaveURL(/metric=visitors/);
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  for (let i = 0; i < 6; i++) {
+    await page.keyboard.press("Tab");
+    expect(await page.evaluate(() => !!document.activeElement?.closest("#metrics"))).toBe(false);
+  }
+});
+
+test("Last 30 days keeps selectable tiles and no Realtime labels", async ({ page }) => {
+  await page.clock.setFixedTime(NOW);
+  await page.goto(`${SITE}&range=30d`);
+  const metrics = page.locator("#metrics");
+  await expect(metrics.getByRole("button")).toHaveCount(5);
+  await expect(metrics.locator('[aria-pressed="true"]')).toHaveCount(1);
+  await expect(page.getByText("Today (UTC)", { exact: true })).toHaveCount(0);
+  await expect(page.locator("#chart-title")).toHaveCount(0);
 });
 
 test("notes add a marker, can be edited, and link to the note's days", async ({ page }) => {
