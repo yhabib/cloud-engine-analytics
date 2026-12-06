@@ -33,15 +33,17 @@ test("a beacon with an empty x-real-ip header is rejected", async () => {
 });
 
 test("a beacon without an x-real-ip header is rejected", async () => {
-  await assert.rejects(actor.http_request_update({
-    method: "POST",
-    url: `/e?site=${SITE}`,
-    headers: [
-      ["origin", ORIGIN],
-      ["user-agent", USER_AGENT],
-      ["content-type", "text/plain"],
-    ],
-    body: new TextEncoder().encode(BODY),
-    certificate_version: [],
-  }));
+  await assert.rejects(
+    actor.http_request_update({
+      method: "POST",
+      url: `/e?site=${SITE}`,
+      headers: [
+        ["origin", ORIGIN],
+        ["user-agent", USER_AGENT],
+        ["content-type", "text/plain"],
+      ],
+      body: new TextEncoder().encode(BODY),
+      certificate_version: [],
+    }),
+  );
 });

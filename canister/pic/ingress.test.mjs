@@ -31,7 +31,13 @@ after(async () => {
   await pic?.tearDown();
 });
 
-const call = ({ method = "POST", url = `/e?site=${SITE}`, origin = ORIGIN, ip = "1.2.3.4", size = BODY.length } = {}) => {
+const call = ({
+  method = "POST",
+  url = `/e?site=${SITE}`,
+  origin = ORIGIN,
+  ip = "1.2.3.4",
+  size = BODY.length,
+} = {}) => {
   const headers = [["user-agent", USER_AGENT]];
   if (origin !== null) headers.push(["origin", origin]);
   if (ip !== null) headers.push(["x-real-ip", ip]);
@@ -65,7 +71,14 @@ test("a body of 2048 bytes passes inspect", async () => {
 });
 
 test("a full site window is rejected until the next minute", async () => {
-  const send = (i) => beacon(actor, { site: SITE, origin: ORIGIN, ip: `10.0.${Math.floor(i / 150)}.${i % 150}`, userAgent: USER_AGENT, body: BODY });
+  const send = (i) =>
+    beacon(actor, {
+      site: SITE,
+      origin: ORIGIN,
+      ip: `10.0.${Math.floor(i / 150)}.${i % 150}`,
+      userAgent: USER_AGENT,
+      body: BODY,
+    });
   // beacons of earlier tests already count, so send until inspect refuses one
   let accepted = 0;
   let i = 0;
