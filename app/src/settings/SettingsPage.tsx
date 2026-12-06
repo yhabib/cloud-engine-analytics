@@ -5,6 +5,7 @@ import { Notice } from "../components/Notice.tsx";
 import { useAuth } from "../components/useAuth.ts";
 import { useClient } from "../components/useClient.ts";
 import { pageCanisterId } from "../lib/canister-id.ts";
+import { canisterParam } from "../lib/links.ts";
 import type { SiteInfo } from "../lib/shared.ts";
 import { errorText } from "../lib/errors.ts";
 import { OwnersSection } from "./OwnersSection.tsx";
@@ -113,7 +114,7 @@ export function SettingsPage() {
             <SitesSection
               client={client}
               sites={load.sites}
-              canister={new URLSearchParams(location.search).get("canister")?.trim() || null}
+              canister={canisterParam(location.search)}
               refreshSites={refreshSites}
               notify={setMessage}
             />

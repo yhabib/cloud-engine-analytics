@@ -43,7 +43,11 @@ describe("share link", () => {
 });
 
 test("canisterParam reads a trimmed canister parameter", () => {
-  expect(canisterParam("")).toBeNull();
-  expect(canisterParam("?canister=")).toBeNull();
-  expect(canisterParam("?id=x&canister=%20aaaaa-aa%20")).toBe("aaaaa-aa");
+  expect(canisterParam("", true)).toBeNull();
+  expect(canisterParam("?canister=", true)).toBeNull();
+  expect(canisterParam("?id=x&canister=%20aaaaa-aa%20", true)).toBe("aaaaa-aa");
+});
+
+test("canisterParam is null when the parameter is not allowed", () => {
+  expect(canisterParam("?canister=aaaaa-aa", false)).toBeNull();
 });
