@@ -108,6 +108,8 @@ function ReportChart({
         : new Map<number, Spike>(),
     [baseline, series, kind, metric],
   );
+  const { from, to } = state;
+  const multiDay = bucket ? kind === "month" : kind !== "minute" && from !== null && to !== null && to > from;
   const scrubbedDay = kind === "day" ? bucket?.start : undefined;
 
   return (
@@ -118,6 +120,7 @@ function ReportChart({
         metric={state.metric}
         stale={stale}
         selectable={kind !== "minute"}
+        multiDay={multiDay}
         onPick={actions.selectMetric}
       />
       <p id="spike" class="dash-spike" aria-live="polite">
