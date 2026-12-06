@@ -1,0 +1,88 @@
+import { useCallback, useEffect, useState } from "preact/hooks";
+import type { CanisterResources } from "../lib/canister-status.ts";
+import { errorMessage } from "../lib/errors.ts";
+import { type AllSummary, overviewRange, type SiteSummary, summarize } from "../lib/overview.ts";
+import type { FullClient } from "../lib/shared.ts";
+
+export type OverviewState =
+  | { status: "loading" }
+  | { status: "loading-overview"; ids: string[]; owner: boolean }
+  | { status: "ready"; sites: SiteSummary[]; all: AllSummary; owner: boolean; resources: CanisterResources | null }
+  | { status: "empty-owner" }
+  | { status: "empty-guest" }
+  | { status: "not-owner" }
+  | { status: "error"; error: string };
+
+export function useOverview(client: FullClient | null, signedIn: boolean): { state: OverviewState; retry: () => void } {
+  const [state, setState] = useState<OverviewState>({ status: "loading" });
+  const [attempt, setAttempt] = useState(0);
+
+  const retry = useCallback(() => {
+    setAttempt((n) => n + 1);
+  }, []);
+
+  useEffect(() => {
+    if (!client) return;
+    let cancelled = false;
+    setState({ status: "loading" });
+
+    (async () => {
+      let ids: string[];
+      let owner = false;
+      try {
+        if (signedIn) {
+          const listed = await client.listSites();
+          if (cancelled) return;
+          ids = listed.map((s) => s.id);
+          owner = true;
+        } else {
+          ids = await client.listPublicSites();
+          if (cancelled) return;
+        }
+      } catch (error) {
+        if (cancelled) return;
+        const raw = String((error && (error as { message?: unknown }).message) || error || "");
+        if (signedIn && /not an owner/i.test(raw)) {
+          setState({ status: "not-owner" });
+        } else {
+          setState({ status: "error", error: errorMessage(error) });
+        }
+        return;
+      }
+
+      if (ids.length === 0) {
+        setState(signedIn ? { status: "empty-owner" } : { status: "empty-guest" });
+        return;
+      }
+
+      setState({ status: "loading-overview", ids, owner });
+
+      try {
+        const { fromHour, toHour } = overviewRange(Date.now());
+        // Only an owner reaches this path signed in; a failed resources call just drops the block.
+        const resourcesPromise: Promise<CanisterResources | null> =
+          owner && typeof client.resources === "function"
+            ? Promise.resolve()
+                .then(() => client.resources())
+                .then(
+                  (r) => r ?? null,
+                  () => null,
+                )
+            : Promise.resolve(null);
+        const [entries, resources] = await Promise.all([client.overview(fromHour, toHour), resourcesPromise]);
+        if (cancelled) return;
+        const summary = summarize(entries, toHour);
+        setState({ status: "ready", sites: summary.sites, all: summary.all, owner, resources });
+      } catch (error) {
+        if (cancelled) return;
+        setState({ status: "error", error: errorMessage(error) });
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [client, signedIn, attempt]);
+
+  return { state, retry };
+}

@@ -8,35 +8,10 @@
     <title>Dashboard</title>
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <script>try{let t=localStorage.theme;if(t!=="dark"&&t!=="system")t="light";if(t==="system")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t}catch{document.documentElement.dataset.theme="light"}</script>
-    <script type="module" src="/src/theme.ts"></script>
     <link rel="stylesheet" href="/src/styles.css" />
   </head>
   <body class="dash">
-    <div class="dash-sky">
-      <div class="dash-wrap">
-        <!-- shell:app-header dashboard -->
-        <p class="dash-message" id="message" role="status"></p>
-        <div class="dash-say">
-          <h1 class="say-h1" id="say">Dashboard</h1>
-          <button type="button" id="live" class="dash-live" hidden></button>
-          <p class="say-change" id="change" hidden></p>
-          <div id="metrics" hidden></div>
-          <p id="spike" class="dash-spike" aria-live="polite"></p>
-        </div>
-        <div id="plot" class="dash-plot" hidden></div>
-      </div>
-    </div>
-    <div class="dash-wrap">
-      <div id="axis" class="dash-axis" hidden></div>
-      <div id="zone" class="dash-zone" hidden><label class="dash-zone-switch" id="zone-switch-label" hidden><input type="checkbox" class="switch" id="zone-switch" /> Hours in UTC</label><p class="dash-zone-note" id="zone-note"></p></div>
-      <p id="chart-caption" class="dash-caption" hidden>Page views per minute in the last 30 minutes, whatever metric is chosen above.</p>
-    </div>
-    <section id="notes" class="dash-wrap" hidden></section>
-    <main class="dash-wrap dash-main">
-      <p id="report-status" class="visually-hidden" role="status"></p>
-      <div id="report"></div>
-    </main>
-    <!-- shell:footer -->
-    <script type="module" src="/dashboard/main.js"></script>
+    <div id="app"></div>
+    <script type="module" src="/src/sites/main.tsx"></script>
   </body>
 </html>
