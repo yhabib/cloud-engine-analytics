@@ -267,18 +267,40 @@ function pagesSection(s) {
   return section("pages", heading("Pages", head), panels);
 }
 
+/** @param {any} s any: see renderGround */
+function placesSection(s) {
+  const rows = countries(s.timeZones);
+  const places = rows
+    .map((c) => ({ label: countryLabel(c), value: Number(c.visitors) || 0 }))
+    .sort((a, b) => b.value - a.value);
+  return section("countries", heading("Countries", countryTabs()), countryPanels(rows, places));
+}
+
+/** @param {unknown} note */
+const rangeNote = (note) => (note ? html`<p class="ledger-note ledger-range-note">${note}</p>` : "");
+
+// One part of the report each, for the Preact page. Same markup as inside renderGround.
+/** @param {any} stats any: see renderGround */
+export const renderSources = (stats) => sources(stats || {});
+/** @param {any} stats any: see renderGround */
+export const renderPages = (stats) => pagesSection(stats || {});
+/** @param {any} stats any: see renderGround */
+export const renderDevices = (stats) => devices(stats || {});
+/** @param {any} stats any: see renderGround */
+export const renderPlaces = (stats) => placesSection(stats || {});
+/**
+ * The events, with the range note above them and the rejected note below.
+ * @param {any} stats any: see renderGround
+ * @param {{ note?: unknown }} [options]
+ */
+export const renderEvents = (stats, { note } = {}) =>
+  html`${rangeNote(note)}${events(stats || {})}${rejectedNote((stats || {}).rejected)}`;
+
 /**
  * @param {any} stats any: the report also carries `rejected`, which Stats does not list
  * @param {{ note?: unknown }} [options]
  */
 export function renderGround(stats, { note } = {}) {
   const s = stats || {};
-  const rows = countries(s.timeZones);
-  const places = rows
-    .map((c) => ({ label: countryLabel(c), value: Number(c.visitors) || 0 }))
-    .sort((a, b) => b.value - a.value);
-
-  const pages = pagesSection(s);
-  const countriesSection = section("countries", heading("Countries", countryTabs()), countryPanels(rows, places));
-  return html`<div class="ledger">${note ? html`<p class="ledger-note ledger-range-note">${note}</p>` : ""}<div class="ledger-cols">${pages}${sources(s)}</div><div class="ledger-strip">${countriesSection}${devices(s)}</div>${events(s)}${rejectedNote(s.rejected)}</div>`;
+  return html`<div class="ledger">${rangeNote(note)}<div class="ledger-cols">${pagesSection(s)}${sources(s)}</div><div class="ledger-strip">${placesSection(s)}${devices(s)}</div>${events(s)}${rejectedNote(s.rejected)}</div>`;
 }

@@ -1,0 +1,189 @@
+import type { Locator, Page } from "@playwright/test";
+import { expect, step, test } from "./helpers.ts";
+
+const SITE = "/site/?id=landing";
+const SIZES = [
+  { name: "360 px", width: 360, height: 740 },
+  { name: "1280 px", width: 1280, height: 800 },
+];
+
+// The sentence names its three menus by their text; the menu itself has role menu.
+function sentence(page: Page) {
+  return page.locator("#say");
+}
+
+async function inViewport(page: Page, box: Locator) {
+  const rect = await box.boundingBox();
+  const view = page.viewportSize();
+  expect(rect, "the menu has a box").not.toBeNull();
+  if (!rect || !view) return;
+  expect(rect.x).toBeGreaterThanOrEqual(0);
+  expect(rect.y).toBeGreaterThanOrEqual(0);
+  expect(rect.x + rect.width).toBeLessThanOrEqual(view.width);
+  expect(rect.y + rect.height).toBeLessThanOrEqual(view.height);
+}
+
+for (const size of SIZES) {
+  test(`site header: every menu stays inside the viewport at ${size.name}`, async ({ page }) => {
+    await page.setViewportSize({ width: size.width, height: size.height });
+    await page.goto(SITE);
+    const chips = [
+      sentence(page).getByRole("button", { name: "landing", exact: true }),
+      sentence(page).getByRole("button", { name: /visitors|page views|sessions/ }),
+      sentence(page).getByRole("button", { name: /last 30 days/ }),
+    ];
+    for (const chip of chips) {
+      await expect(chip).toBeVisible();
+      await expect(chip).toHaveAttribute("aria-haspopup", "menu");
+    }
+    for (const chip of chips) {
+      await step(page, `open ${await chip.innerText()}`, async () => {
+        await chip.click();
+        await expect(chip).toHaveAttribute("aria-expanded", "true");
+        const menu = page.getByRole("menu");
+        await expect(menu).toBeVisible();
+        await inViewport(page, menu);
+        await page.keyboard.press("Escape");
+        await expect(menu).toBeHidden();
+        await expect(chip).toBeFocused();
+      });
+    }
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+  });
+}
+
+test("site header: pick a metric and a range with the keyboard", async ({ page }) => {
+  await page.goto(SITE);
+  const metric = sentence(page).getByRole("button", { name: /visitors/ });
+
+  await step(page, "pick the page views metric", async () => {
+    await metric.focus();
+    await page.keyboard.press("Enter");
+    const menu = page.getByRole("menu");
+    await expect(menu).toBeVisible();
+    await expect(menu.getByRole("menuitemradio", { name: /^Visitors/ })).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(menu.getByRole("menuitemradio", { name: /^Page views/ })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/metric=views/);
+    await expect(sentence(page).getByRole("button", { name: /page views/ })).toBeFocused();
+  });
+
+  await step(page, "pick last 7 days with Home, End and arrows", async () => {
+    await sentence(page)
+      .getByRole("button", { name: /last 30 days/ })
+      .focus();
+    await page.keyboard.press("Enter");
+    const menu = page.getByRole("menu");
+    await expect(menu.getByRole("menuitemradio", { name: /^Last 30 days/ })).toBeFocused();
+    await page.keyboard.press("Home");
+    await expect(menu.getByRole("menuitemradio", { name: /^Realtime/ })).toBeFocused();
+    await page.keyboard.press("End");
+    await expect(menu.getByRole("menuitemradio", { name: /^Custom range/ })).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(menu.getByRole("menuitemradio", { name: /^Realtime/ })).toBeFocused();
+    await page.keyboard.type("w");
+    await expect(menu.getByRole("menuitemradio", { name: /^Last 7 days/ })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/range=7d/);
+    await expect(sentence(page).getByRole("button", { name: /last 7 days/ })).toBeVisible();
+  });
+
+  await step(page, "the menu has groups with separators and checked items", async () => {
+    await sentence(page)
+      .getByRole("button", { name: /last 7 days/ })
+      .click();
+    await expect(page.getByRole("menu").getByRole("separator")).toHaveCount(3);
+    await expect(page.getByRole("menuitemradio", { name: "Last 7 days" })).toHaveAttribute("aria-checked", "true");
+    await page.keyboard.press("Escape");
+  });
+});
+
+test("site header: the custom range dialog sets range, from and to", async ({ page }) => {
+  await page.goto(SITE);
+  await sentence(page)
+    .getByRole("button", { name: /last 30 days/ })
+    .click();
+  await page.getByRole("menuitemradio", { name: /^Custom range/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Custom range" });
+  await expect(dialog).toBeVisible();
+
+  await step(page, "a bad range shows an error", async () => {
+    await dialog.getByLabel("From").fill("2026-02-10");
+    await dialog.getByLabel("To").fill("2026-02-01");
+    await dialog.getByRole("button", { name: "Apply" }).click();
+    await expect(dialog.getByRole("alert")).toHaveText("Pick a start date on or before the end date.");
+    await expect(dialog).toBeVisible();
+  });
+
+  await step(page, "apply a range", async () => {
+    const today = await page.evaluate(() => new Date().toISOString().slice(0, 10));
+    const from = await page.evaluate(() => new Date(Date.now() - 9 * 86400000).toISOString().slice(0, 10));
+    const to = await page.evaluate(() => new Date(Date.now() - 3 * 86400000).toISOString().slice(0, 10));
+    expect(to < today).toBe(true);
+    await dialog.getByLabel("From").fill(from);
+    await dialog.getByLabel("To").fill(to);
+    await dialog.getByRole("button", { name: "Apply" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page).toHaveURL(new RegExp(`range=custom&from=${from}&to=${to}`));
+    await expect(sentence(page)).toContainText(/from .* to /);
+  });
+});
+
+test("site header: a range shortcut changes the range, the live count opens Realtime", async ({ page }) => {
+  await page.goto(SITE);
+  await expect(sentence(page).getByRole("button", { name: /last 30 days/ })).toBeVisible();
+
+  await step(page, "press W", async () => {
+    await page.keyboard.press("w");
+    await expect(page).toHaveURL(/range=7d/);
+    await expect(sentence(page).getByRole("button", { name: /last 7 days/ })).toBeVisible();
+  });
+
+  await step(page, "press S to open the site menu", async () => {
+    await page.keyboard.press("s");
+    await expect(page.getByRole("menu")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toBeHidden();
+  });
+
+  await step(page, "click the live count", async () => {
+    const live = page.getByRole("button", { name: /current visitors?$/ });
+    await expect(live).toBeVisible();
+    await live.click();
+    await expect(page).toHaveURL(/range=realtime/);
+    await expect(sentence(page).getByRole("button", { name: /so far today/ })).toBeVisible();
+  });
+});
+
+test("site header: the shortcuts dialog opens and closes", async ({ page }) => {
+  await page.goto(SITE);
+  await expect(sentence(page).getByRole("button", { name: /last 30 days/ })).toBeVisible();
+  const dialog = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+
+  await step(page, "open it with the button and close it with Close", async () => {
+    await page.getByRole("button", { name: "Keyboard shortcuts" }).click();
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "Close" }).click();
+    await expect(dialog).toBeHidden();
+  });
+
+  await step(page, "open it with ? and close it with Escape", async () => {
+    await page.keyboard.press("?");
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+  });
+
+  await step(page, "switching single keys off stops the letters", async () => {
+    await page.getByRole("button", { name: "Keyboard shortcuts" }).click();
+    await dialog.getByRole("switch", { name: "Single-key shortcuts" }).uncheck();
+    await dialog.getByRole("button", { name: "Close" }).click();
+    await page.keyboard.press("w");
+    await expect(page).not.toHaveURL(/range=7d/);
+    await expect(sentence(page).getByRole("button", { name: /last 30 days/ })).toBeVisible();
+  });
+});

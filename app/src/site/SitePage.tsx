@@ -1,0 +1,263 @@
+import type { ComponentChildren } from "preact";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { AppHeader } from "../components/AppHeader.tsx";
+import { Footer } from "../components/Footer.tsx";
+import type { MenuHandle } from "../components/Menu.tsx";
+import { Notice } from "../components/Notice.tsx";
+import { useAuth } from "../components/useAuth.ts";
+import { useClient } from "../components/useClient.ts";
+import { reportStatus } from "../../dashboard/status.js";
+import { pageCanisterId } from "../lib/canister-id.ts";
+import { NO_SITE, NOT_PUBLIC } from "../lib/errors.ts";
+import { canisterParam } from "../lib/links.ts";
+import { ownerCommand } from "../lib/onboarding.ts";
+import { type Bucket, parseParams, parseRoute, RANGES, sitePath } from "../lib/shared.ts";
+import { readSingleKeys, shortcutOf, writeSingleKeys } from "../lib/shortcuts.ts";
+import { ChartPanel } from "./ChartPanel.tsx";
+import { Devices } from "./Devices.tsx";
+import { Events } from "./Events.tsx";
+import { Header } from "./Header.tsx";
+import { Help } from "./Help.tsx";
+import { Live } from "./Live.tsx";
+import { Pages } from "./Pages.tsx";
+import { Places } from "./Places.tsx";
+import { RangeDialog } from "./RangeDialog.tsx";
+import { ChartContext, type ChartLink } from "./scrub.ts";
+import { Sources } from "./Sources.tsx";
+import { REALTIME_NOTE } from "./store.ts";
+import type { SiteState } from "./types.ts";
+import { useSite } from "./useSite.ts";
+import { Waiting } from "./Waiting.tsx";
+
+const NO_CANISTER =
+  "This app does not know its analytics canister. Build it with ANALYTICS_CANISTER_ID, deploy it with icp deploy next to the analytics canister, or add ?canister=<canister-id> to the address for development.";
+const NO_PAGE = "This page does not exist.";
+
+// The route decides; the hooks of a site live in SiteView.
+export function SitePage() {
+  const route = parseRoute(window.location.pathname, window.location.search);
+  if (route.name !== "site") {
+    const canister = canisterParam(window.location.search) ?? undefined;
+    return (
+      <Frame>
+        <Notice text={NO_PAGE} action={{ label: "Show all sites", href: sitePath(null, { canister }) }} />
+      </Frame>
+    );
+  }
+  return <SiteView site={route.site} />;
+}
+
+// The page without a site: the header, a message and the footer.
+function Frame({ children }: { children: ComponentChildren }) {
+  const auth = useAuth();
+  return (
+    <>
+      <div class="dash-sky">
+        <div class="dash-wrap">
+          <AppHeader page="dashboard" auth={auth} />
+          <div class="dash-say">
+            <h1 class="say-h1">Dashboard</h1>
+          </div>
+        </div>
+      </div>
+      <main class="dash-wrap dash-main">{children}</main>
+      <Footer />
+    </>
+  );
+}
+
+function SiteView({ site }: { site: string }) {
+  const auth = useAuth();
+  const client = useClient(auth);
+  const canisterId = pageCanisterId();
+  const canister = parseParams(window.location.search).canister;
+  const { state, actions } = useSite({ client, site, canister, signedIn: auth.signedIn });
+
+  // While a new range loads, the report on screen stays as it was, dimmed.
+  const stale = state.loading && state.stats !== null;
+  const shown = useRef(state);
+  if (!stale) shown.current = state;
+  const view: SiteState = stale ? { ...shown.current, live: state.live } : state;
+
+  const [bucket, setBucket] = useState<Bucket | null>(null);
+  const [lower, setLower] = useState<HTMLElement | null>(null);
+  const controls = useRef<ChartLink["controls"]["current"]>(null);
+  const link = useMemo<ChartLink>(() => ({ bucket, setBucket, lower, controls }), [bucket, lower]);
+
+  const [help, setHelp] = useState(false);
+  const [custom, setCustom] = useState(false);
+  const [singleKeys, setSingleKeys] = useState(() => readSingleKeys(safeStorage()));
+  const siteMenu = useRef<MenuHandle>(null);
+  const metricMenu = useRef<MenuHandle>(null);
+
+  const now = useRef({ view, actions, stale, singleKeys });
+  now.current = { view, actions, stale, singleKeys };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (document.querySelector(".pick-menu:popover-open, dialog[open]")) return;
+      const { view: v, actions: a, stale: frozen, singleKeys: single } = now.current;
+      const action = shortcutOf(e, { singleKeys: single });
+      if (!action) return;
+      if (action === "site" || action === "metric") {
+        const menu = action === "site" ? siteMenu.current : metricMenu.current;
+        if (menu) {
+          e.preventDefault();
+          menu.open();
+        }
+      } else if (action === "custom") {
+        if (!frozen && v.stats && v.from !== null && v.to !== null) {
+          e.preventDefault();
+          setCustom(true);
+        }
+      } else if (RANGES.some((r) => r.id === action)) {
+        a.selectRange(action);
+      } else if (action === "prev" || action === "next") {
+        if (!frozen && v.stats) controls.current?.step(action === "prev" ? -1 : 1);
+      } else if (action === "escape") {
+        controls.current?.reset();
+      } else if (action === "help") {
+        setHelp((open) => !open);
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
+
+  const { stats } = view;
+  const status = state.status;
+  const text = stats
+    ? stale
+      ? reportStatus({ kind: "loading" })
+      : reportStatus({ kind: "report", site, rangeId: view.range })
+    : status === "loading"
+      ? reportStatus({ kind: "loading" })
+      : "";
+
+  let body: ComponentChildren = null;
+  if (!canisterId) {
+    body = <Notice text={NO_CANISTER} action={{ label: "Read the docs", href: "/docs/index.html" }} />;
+  } else if (stats) {
+    body = <Report state={view} />;
+  } else if (status === "not-found") {
+    const href = sitePath(null, { canister: canisterParam(window.location.search) ?? undefined });
+    body = <Notice text={NO_SITE} action={{ label: "Show all sites", href }} />;
+  } else if (status === "waiting") {
+    body = <Waiting site={site} canisterId={canisterId} />;
+  } else if (status === "error") {
+    if (state.error === NOT_PUBLIC && !auth.signedIn) {
+      body = <Notice text={NOT_PUBLIC} action={{ label: "Sign in", onClick: () => void auth.signIn() }} />;
+    } else if (state.error === NOT_PUBLIC && !state.owner) {
+      body = (
+        <div class="dashboard__state onboarding">
+          <p>This Internet Identity is not an owner yet.</p>
+          <p>
+            Your principal: <code data-principal>{auth.principal}</code>
+          </p>
+          <p>An owner or a controller of the canister can add it with this command:</p>
+          <pre class="snippet">
+            <code data-command>{ownerCommand(canisterId, auth.principal)}</code>
+          </pre>
+          <button type="button" class="button" onClick={actions.retry}>
+            Check again
+          </button>
+        </div>
+      );
+    } else {
+      body = (
+        <div class="dashboard__state dashboard__state--error" role="alert">
+          <p>{state.error}</p>
+          <button type="button" class="button" onClick={actions.retry}>
+            Retry
+          </button>
+        </div>
+      );
+    }
+  } else {
+    body = (
+      <div class="dashboard__state" aria-busy="true">
+        <p>Loading…</p>
+      </div>
+    );
+  }
+
+  return (
+    <ChartContext.Provider value={link}>
+      <div class="dash-sky">
+        <div class="dash-wrap">
+          <AppHeader page="dashboard" auth={auth} onHelp={() => setHelp(true)} />
+          <p class="dash-message" id="message" role="status">
+            {auth.error}
+          </p>
+          <div class="dash-say">
+            <Header
+              state={view}
+              actions={actions}
+              onCustom={() => setCustom(true)}
+              siteMenu={siteMenu}
+              metricMenu={metricMenu}
+              stale={stale}
+            >
+              <Live count={view.site ? view.live : null} onOpen={() => actions.selectRange("realtime")} />
+            </Header>
+          </div>
+          <ChartPanel state={view} actions={actions} />
+        </div>
+      </div>
+      <div style="display: contents" ref={setLower} />
+      <main class="dash-wrap dash-main">
+        <p id="report-status" class="visually-hidden" role="status">
+          {text}
+        </p>
+        <div id="report" class={stale ? "is-stale" : undefined} aria-busy={stale ? "true" : undefined}>
+          {body}
+        </div>
+      </main>
+      <Footer />
+      <Help
+        open={help}
+        onClose={() => setHelp(false)}
+        singleKeys={singleKeys}
+        onSingleKeys={(on) => {
+          setSingleKeys(on);
+          writeSingleKeys(safeStorage(), on);
+        }}
+      />
+      <RangeDialog
+        open={custom}
+        onClose={() => setCustom(false)}
+        from={view.from}
+        to={view.to}
+        onApply={actions.selectCustomRange}
+      />
+    </ChartContext.Provider>
+  );
+}
+
+function Report({ state }: { state: SiteState }) {
+  const { stats } = state;
+  if (!stats) return null;
+  return (
+    <div class="ledger-parts">
+      <div class="ledger">
+        <div class="ledger-cols">
+          <Pages stats={stats} />
+          <Sources stats={stats} />
+        </div>
+        <div class="ledger-strip">
+          <Places stats={stats} />
+          <Devices stats={stats} />
+        </div>
+        <Events stats={stats} note={state.range === "realtime" ? REALTIME_NOTE : null} />
+      </div>
+    </div>
+  );
+}
+
+function safeStorage(): Storage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
