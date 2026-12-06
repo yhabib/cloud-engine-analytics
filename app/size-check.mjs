@@ -3,7 +3,7 @@ import { dirname, join, resolve } from "node:path";
 import { gzipSync } from "node:zlib";
 
 // Baseline on Vite is ~167 kB gzipped for index.html / site/index.html
-// (@icp-sdk/core + @icp-sdk/auth ~83 kB, dashboard/world.js ~48 kB, rest ~36 kB;
+// (@icp-sdk/core + @icp-sdk/auth ~83 kB, src/lib/world.ts ~48 kB, rest ~36 kB;
 // down from ~170 kB under esbuild). Keep headroom for upcoming Preact pages while
 // catching accidental bundle regressions.
 const MAX_JS_BYTES = 200 * 1024;

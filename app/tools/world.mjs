@@ -1,5 +1,5 @@
-// Converts the Natural Earth 1:110m Admin 0 Countries GeoJSON into app/dashboard/world.js.
-// Usage: node app/tools/world.mjs <ne_110m_admin_0_countries.geojson> app/dashboard/world.js
+// Converts the Natural Earth 1:110m Admin 0 Countries GeoJSON into app/src/lib/world.ts.
+// Usage: node app/tools/world.mjs <ne_110m_admin_0_countries.geojson> app/src/lib/world.ts
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
@@ -89,9 +89,9 @@ export function render({ viewBox, shapes }, inputName = "ne_110m_admin_0_countri
 // Equirectangular projection, ${WIDTH} units wide, one decimal.
 // To make it again, from the repository root:
 //   curl -L -o ${inputName} ${SOURCE_URL}
-//   node app/tools/world.mjs ${inputName} app/dashboard/world.js
+//   node app/tools/world.mjs ${inputName} app/src/lib/world.ts
 export const VIEWBOX = ${JSON.stringify(viewBox)};
-export const SHAPES = {
+export const SHAPES: Record<string, string> = {
 ${lines.join("\n")}
 };
 `;
@@ -100,7 +100,7 @@ ${lines.join("\n")}
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const [input, output] = process.argv.slice(2);
   if (!input || !output) {
-    console.error("Usage: node app/tools/world.mjs <ne_110m_admin_0_countries.geojson> app/dashboard/world.js");
+    console.error("Usage: node app/tools/world.mjs <ne_110m_admin_0_countries.geojson> app/src/lib/world.ts");
     process.exit(1);
   }
   const geojson = JSON.parse(readFileSync(input, "utf8"));

@@ -1,0 +1,12 @@
+// Pure logic of the world map: the fill scale and the readout text.
+
+// Fill share (percent of the bar colour) of a country with `value` visitors; 0 for none.
+export function fillShare(value: number, max: number): number {
+  if (!Number.isFinite(value) || !Number.isFinite(max) || value <= 0 || max <= 0) return 0;
+  return Math.round(20 + (80 * Math.min(value, max)) / max);
+}
+
+export function readoutText(name: string | null, visitors: unknown): string {
+  const n = Number(visitors) || 0;
+  return `${name}: ${n.toLocaleString("en-US")} ${n === 1 ? "visitor" : "visitors"}`;
+}
