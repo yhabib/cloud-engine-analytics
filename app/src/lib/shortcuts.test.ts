@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { RANGES } from "./shared.ts";
-import { KEYS, readSingleKeys, SHORTCUT_ROWS, shortcutOf, writeSingleKeys } from "./shortcuts.ts";
+import { KEYS, readSingleKeys, SITE_SHORTCUT_ROWS, shortcutOf, writeSingleKeys } from "./shortcuts.ts";
 
 const ev = (key: string, extra: Record<string, unknown> = {}) => ({ key, target: { tagName: "BODY" }, ...extra });
 
@@ -66,13 +66,26 @@ describe("shortcutOf", () => {
 
 describe("the help rows", () => {
   it("list a key for every range", () => {
-    const listed = SHORTCUT_ROWS.flatMap(([, keys]) => keys);
+    const listed = SITE_SHORTCUT_ROWS.flatMap(([, keys]) => keys);
     for (const r of RANGES) expect(listed).toContain(r.key);
   });
 
   it("do not list the digit keys 1, 2 or 3", () => {
-    const listed = SHORTCUT_ROWS.flatMap(([, keys]) => keys);
+    const listed = SITE_SHORTCUT_ROWS.flatMap(([, keys]) => keys);
     for (const key of ["1", "2", "3"]) expect(listed).not.toContain(key);
+  });
+});
+
+describe("the site page help rows", () => {
+  it("list only keys that do something on the site page", () => {
+    const names: Record<string, string> = { "←": "arrowleft", "→": "arrowright", Esc: "escape" };
+    const listed = SITE_SHORTCUT_ROWS.flatMap(([, keys]) => keys);
+    expect(listed).not.toContain("/");
+    for (const key of listed) {
+      const action = KEYS[(names[key] ?? key).toLowerCase()];
+      expect(action, key).toBeDefined();
+      expect(action, key).not.toBe("search");
+    }
   });
 });
 
