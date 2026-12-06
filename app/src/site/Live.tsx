@@ -1,4 +1,4 @@
-// The live count next to the site name: a button that opens Realtime.
+// The live count below the headline: a button that opens Realtime.
 export function liveText(n: number): string {
   return n === 1 ? "1 current visitor" : `${n.toLocaleString("en-US")} current visitors`;
 }
