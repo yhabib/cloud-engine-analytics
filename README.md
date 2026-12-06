@@ -322,20 +322,19 @@ The same works with the `track` of the object that `init` returns. Never send a 
 
 ## Dashboard
 
-The dashboard is part of the app (`app/`), a static site served by the `app` canister. It needs no canister parameter: it finds the analytics canister ID from the `ANALYTICS_CANISTER_ID` set at build time, or else from the `PUBLIC_CANISTER_ID:analytics` variable of the asset canister. `?canister=<canister-id>` is an optional override for development, accepted on every page and carried along in the links.
+The dashboard is part of the app (`app/`), a static site served by the `app` canister. It needs no canister parameter: it finds the analytics canister ID from the `ANALYTICS_CANISTER_ID` set at build time, or else from the `PUBLIC_CANISTER_ID:analytics` variable of the asset canister. `?canister=<canister-id>` is an optional override accepted only in a development build (the Vite dev server and the e2e build), on every page and carried along in the links. A production build ignores it.
 
 The Countries panel shows a world map (default tab) and the list, and the Devices panel groups browsers, systems and screens in tabs. The Pages panel has three tabs: Top pages (by visitors), Exit pages (by exits) and Bounce rate (per page).
 
-The build writes `app/dist/_redirects`, which rewrites `/sites` and `/sites/*` to `index.html` (status 200, so the URL stays the same), and `app/dist/404.html`, the page the canister shows for an unknown path.
+The build writes `app/dist/_redirects`, which rewrites `/sites`, `/sites/` and `/sites/*` to `index.html` with status 200. The URL stays the same until the dashboard opens the corresponding route below. The build also writes `app/dist/404.html`, which the canister shows for an unknown path.
 
 Routes:
 
-The asset canister serves only paths that exist as files (a path ending in `/` serves its `index.html`), so the app uses only such paths.
-
-- `/` is a grid of site cards. A search field (press `/` to focus it) filters by site ID, and a menu sorts by Most visitors or Name. Owners get an Add site button that opens the add-site form of `/settings/`. With two sites or more, an All sites card comes first. Each card shows the visitors of the last 24 hours, a sparkline and the change against the 24 hours before; the whole page loads with one `overview` call. A signed-out visitor sees the public sites and a Sign in button. With no site, an owner still sees the form to create the first one, and a signed-out visitor a note that there are none. Owners see the backend cycle balance and memory below the grid (see [Cycles](#cycles)).
-- `/site/?id=<site-id>&range=<realtime|today|yesterday|7d|30d|mtd|12m>&metric=<visitors|views|sessions|views-per-session|bounce-rate>` shows one site. `range` defaults to `30d` and `metric` to `visitors`; a value that is not valid falls back to the default. Changing the site, range or metric updates the address too.
-- `/sites/` and the old `/sites/<site-id>` links redirect to these (only `/sites/` exists as a file, so `/sites/<site-id>` cannot be served).
-- Any other path says the page does not exist and links to `/`.
+- `/` is a grid of site cards. A search field (press `/` to focus it) filters by site ID, and a menu sorts by Most visitors or Name. Owners get an Add site button that opens the add-site form of `/settings/`. With two sites or more, an All sites card comes first. Each card shows the visitors of the last 24 hours, a sparkline and the change against the 24 hours before; the whole page loads with one `overview` call. A signed-out visitor sees the public sites and a Sign in button. A signed-in viewer sees the sites they may read and the public sites, with no Add site button and no cycle balance; only a signed-in user who can read no site sees their principal and the `add_owner` command. With no site, an owner still sees the form to create the first one, and a signed-out visitor a note that there are none. Owners see the backend cycle balance and memory below the grid (see [Cycles](#cycles)).
+- `/site/?id=<site-id>&range=<realtime|today|yesterday|7d|30d|mtd|12m>&metric=<visitors|views|sessions|views-per-session|bounce-rate>` shows one site. `range` defaults to `30d` and `metric` to `visitors`; a value that is not valid falls back to the default. `range=custom&from=<YYYY-MM-DD>&to=<YYYY-MM-DD>` shows a custom range of days: both are needed and `from` must not be after `to`, otherwise the range falls back to the default. `tz=utc` shows the days in UTC; the default is the local time zone, and any other value means local. Changing the site, range or metric updates the address too.
+- `/settings/` is where owners manage sites and their viewers.
+- The dashboard opens the grid at `/` for `/sites` and `/sites/`, and opens `/site/?id=<site-id>` for `/sites/<site-id>`. An `id` or `site` query parameter on a legacy grid link can also open a site. The dashboard keeps the other query parameters.
+- Unknown paths show a page that links to `/`.
 
 On day ranges (Last 7 days, Last 30 days, Month to date) and the metrics visitors, page views and sessions, a dot marks a day that is at least twice the median of the same UTC weekday over the stored days (at least 5 more, and at least 3 other such days stored). Hovering or tapping that bar shows the top source (referrer) and top page of that day, read with `stats(site, day, day)`. The dashboard loads the stored days once per site page for this.
 
@@ -349,9 +348,9 @@ Below the sentence, a row of five metrics (visitors, page views, sessions, views
 
 Owners sign in with Internet Identity. The identity must be in the canister's owner list; if it is not, the dashboard says so and shows the principal to add. Public sites open without signing in.
 
-A viewer signs in with Internet Identity and opens `/site/?id=<site-id>` directly, because `/` still says they are not an owner. To get added, the viewer sends their principal to an owner; the dashboard shows it. A viewer does not see the script tag for a site without data.
+A viewer signs in with Internet Identity and opens the sites they may read from `/`, or `/site/?id=<site-id>` directly. To get added, the viewer sends their principal to an owner; the dashboard shows it. A viewer does not see the script tag for a site without data.
 
-A signed-in user who is not an owner sees their principal and the `add_owner` command to run. A site that has never received data shows the script tag with its site ID; the dashboard opens by itself when the first page view arrives (it checks every 5 seconds).
+A signed-in user who is not an owner and cannot read any site sees their principal and the `add_owner` command to run. A site that has never received data shows the script tag with its site ID; the dashboard opens by itself when the first page view arrives (it checks every 5 seconds).
 
 Countries are approximate: they come from the visitor's time zone, not from an IP address.
 

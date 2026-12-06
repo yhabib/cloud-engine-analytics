@@ -43,7 +43,21 @@ export function useOverview(client: FullClient | null, signedIn: boolean): { sta
         if (cancelled) return;
         const raw = String((error && (error as { message?: unknown }).message) || error || "");
         if (signedIn && /not an owner/i.test(raw)) {
-          setState({ status: "not-owner" });
+          // A viewer is not an owner, but the overview lists the sites the caller may read.
+          try {
+            const { fromHour, toHour } = overviewRange(Date.now());
+            const entries = await client.overview(fromHour, toHour);
+            if (cancelled) return;
+            if (entries.length === 0) {
+              setState({ status: "not-owner" });
+            } else {
+              const summary = summarize(entries, toHour);
+              setState({ status: "ready", sites: summary.sites, all: summary.all, owner: false, resources: null });
+            }
+          } catch (overviewError) {
+            if (cancelled) return;
+            setState({ status: "error", error: errorMessage(overviewError) });
+          }
         } else {
           setState({ status: "error", error: errorMessage(error) });
         }

@@ -4,13 +4,14 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ## Unreleased
 
+- Tracker: sets a plain `window.cea`, sends calls queued by the stub, starts once per site ID and canister URL, waits for a prerendered page to be shown, counts a restore from the back/forward cache, and no longer counts `replaceState` as a page view.
 - Dashboard app: the change sentence compares equal periods. Today compares the complete hours with the same hours of yesterday; Month to date compares with the same days of the previous month; no sentence is shown when the previous period is older than the stored days.
 - Analytics canister: direct calls to `http_request_update` that cannot be a valid beacon (not an event post, unknown site or origin, body over 2048 bytes, no `x-real-ip`, or the site's per-minute window full) are now rejected before execution by `system func inspect`, so they cost no cycles; a beacon refused because the site window is full is therefore no longer counted in `rejected` (the per-visitor 429 still is). `stats`, `hourly` and `overview` clamp the range to the stored days, so a huge `to` no longer traps.
 - Dashboard app: the keys 1, 2 and 3 no longer pick a range on the site page; use W, T and L for Last 7 days, Last 30 days and Last 12 months.
 - Dashboard app: the Realtime headline reads "<site> has N visitors right now." with the live count; the metric tiles and lists in Realtime are labeled "Today (UTC)", the chart is titled "Page views per minute, last 30 minutes", the tiles cannot be selected in Realtime, and the live line sits below the headline (hidden in Realtime).
 - Dashboard app: owners can add dated notes to a site. They show as markers on the chart, each with a link to the 7 days before and after. Notes are stored in the browser only and are not shared with other devices or viewers.
 - Analytics canister: `stats` returns `utmMediums`, `utmCampaigns` and `refs`, counted from the utm_medium, utm_campaign and ref the tracker sends. Days recorded before this change have none.
-- Dashboard app: the app canister serves `/sites` and `/sites/<site>` (a `_redirects` rule rewrites them to the dashboard) and shows its own page for unknown paths.
+- Dashboard app: `/sites/<site-id>` opens that site's page and keeps the other query parameters. `/sites` opens the grid. The app canister shows its own page for unknown paths.
 - The tracker sends a page view on a hash route change (`/#/about` is recorded as `/about`). Turn it off with `data-hash-routes="false"` or `hashRoutes: false` in the package.
 - `scripts/install.sh <subnet-id>` checks the tools, deploys both canisters to the subnet and prints the dashboard URL and the next step.
 - Analytics canister: a read-only viewer role per site. An owner adds a principal with `add_viewer(site, p)`, removes it with `remove_viewer(site, p)` and lists them with `list_viewers(site)`. A viewer can read that site with `stats`, `hourly`, `live`, `realtime` and `overview`, and can change nothing. `remove_site` removes the viewers of the site. The viewers are kept in a new stable var; upgrades keep them and existing data is unchanged.

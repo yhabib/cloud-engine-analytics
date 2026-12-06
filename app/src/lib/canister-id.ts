@@ -15,11 +15,16 @@ export type CanisterSources = {
   search?: string;
   built?: string | null;
   env?: Record<string, string | undefined> | null;
+  allowQuery?: boolean;
 };
 
-// A valid ?canister= wins, then the id built into the page, then the canister environment.
-export function resolveCanisterId({ search, built, env }: CanisterSources = {}): string | null {
-  const fromQuery = new URLSearchParams(search || "").get("canister");
+// ?canister= counts only in a development build: the dev server and the e2e build.
+export const QUERY_CANISTER_ALLOWED: boolean = import.meta.env.DEV || import.meta.env.MODE === "e2e";
+
+// The id built into the page wins, then the canister environment. A valid ?canister= goes first,
+// but only when allowQuery is true.
+export function resolveCanisterId({ search, built, env, allowQuery = false }: CanisterSources = {}): string | null {
+  const fromQuery = allowQuery ? new URLSearchParams(search || "").get("canister") : null;
   return valid(fromQuery) || valid(built) || valid(env?.["PUBLIC_CANISTER_ID:analytics"]) || null;
 }
 
@@ -31,9 +36,14 @@ export function readCanisterEnv(): Record<string, string | undefined> {
   }
 }
 
-// The canister ID of the page: the query parameter, else the meta tag of the build.
+// The canister ID of the page: the query parameter (development only), else the meta tag of the build.
 export function pageCanisterId(): string | null {
   const search = globalThis.location?.search ?? "";
   const meta = globalThis.document?.querySelector<HTMLMetaElement>('meta[name="analytics-canister-id"]');
-  return resolveCanisterId({ search, built: meta?.content ?? "", env: readCanisterEnv() });
+  return resolveCanisterId({
+    search,
+    built: meta?.content ?? "",
+    env: readCanisterEnv(),
+    allowQuery: QUERY_CANISTER_ALLOWED,
+  });
 }
