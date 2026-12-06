@@ -9,7 +9,8 @@ import Sites "Sites";
 import Types "Types";
 
 module {
-  let maxBody : Nat = 2048;
+  /// The largest accepted body of an event, in bytes.
+  public let maxBody : Nat = 2048;
   let maxReferrer : Nat = 100;
   let none : Text = "(none)";
 

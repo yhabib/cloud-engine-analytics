@@ -1,4 +1,5 @@
-// The x-real-ip header of the beacon endpoint: missing or empty gives 400, any other value goes on.
+// The x-real-ip header of the beacon endpoint: `system func inspect` rejects a direct call with a
+// missing or empty header, any other value goes on.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { beacon, headWasm, identities, installCanister, startPic, okOf } from "./setup.mjs";
@@ -27,21 +28,22 @@ test("a beacon with an x-real-ip header is accepted", async () => {
   assert.equal(await send("1.2.3.4"), 204);
 });
 
-test("a beacon with an empty x-real-ip header is a bad request", async () => {
-  assert.equal(await send(""), 400);
+test("a beacon with an empty x-real-ip header is rejected", async () => {
+  await assert.rejects(send(""));
 });
 
-test("a beacon without an x-real-ip header is a bad request", async () => {
-  const res = await actor.http_request_update({
-    method: "POST",
-    url: `/e?site=${SITE}`,
-    headers: [
-      ["origin", ORIGIN],
-      ["user-agent", USER_AGENT],
-      ["content-type", "text/plain"],
-    ],
-    body: new TextEncoder().encode(BODY),
-    certificate_version: [],
-  });
-  assert.equal(Number(res.status_code), 400);
+test("a beacon without an x-real-ip header is rejected", async () => {
+  await assert.rejects(
+    actor.http_request_update({
+      method: "POST",
+      url: `/e?site=${SITE}`,
+      headers: [
+        ["origin", ORIGIN],
+        ["user-agent", USER_AGENT],
+        ["content-type", "text/plain"],
+      ],
+      body: new TextEncoder().encode(BODY),
+      certificate_version: [],
+    }),
+  );
 });
