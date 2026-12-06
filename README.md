@@ -326,16 +326,15 @@ The dashboard is part of the app (`app/`), a static site served by the `app` can
 
 The Countries panel shows a world map (default tab) and the list, and the Devices panel groups browsers, systems and screens in tabs. The Pages panel has three tabs: Top pages (by visitors), Exit pages (by exits) and Bounce rate (per page).
 
-The build writes `app/dist/_redirects`, which rewrites `/sites` and `/sites/*` to `index.html` (status 200, so the URL stays the same), and `app/dist/404.html`, the page the canister shows for an unknown path.
+The build writes `app/dist/_redirects`, which rewrites `/sites`, `/sites/` and `/sites/*` to `index.html` with status 200. The URL stays the same until the dashboard opens the corresponding route below. The build also writes `app/dist/404.html`, which the canister shows for an unknown path.
 
 Routes:
 
-The asset canister serves only paths that exist as files (a path ending in `/` serves its `index.html`), so the app uses only such paths.
-
 - `/` is a grid of site cards. A search field (press `/` to focus it) filters by site ID, and a menu sorts by Most visitors or Name. Owners get an Add site button that opens the add-site form of `/settings/`. With two sites or more, an All sites card comes first. Each card shows the visitors of the last 24 hours, a sparkline and the change against the 24 hours before; the whole page loads with one `overview` call. A signed-out visitor sees the public sites and a Sign in button. With no site, an owner still sees the form to create the first one, and a signed-out visitor a note that there are none. Owners see the backend cycle balance and memory below the grid (see [Cycles](#cycles)).
 - `/site/?id=<site-id>&range=<realtime|today|yesterday|7d|30d|mtd|12m>&metric=<visitors|views|sessions|views-per-session|bounce-rate>` shows one site. `range` defaults to `30d` and `metric` to `visitors`; a value that is not valid falls back to the default. Changing the site, range or metric updates the address too.
-- `/sites/` and the old `/sites/<site-id>` links redirect to these (only `/sites/` exists as a file, so `/sites/<site-id>` cannot be served).
-- Any other path says the page does not exist and links to `/`.
+- `/settings/` is where owners manage sites and their viewers.
+- The dashboard opens the grid at `/` for `/sites` and `/sites/`, and opens `/site/?id=<site-id>` for `/sites/<site-id>`. An `id` or `site` query parameter on a legacy grid link can also open a site. The dashboard keeps the other query parameters.
+- Unknown paths show a page that links to `/`.
 
 On day ranges (Last 7 days, Last 30 days, Month to date) and the metrics visitors, page views and sessions, a dot marks a day that is at least twice the median of the same UTC weekday over the stored days (at least 5 more, and at least 3 other such days stored). Hovering or tapping that bar shows the top source (referrer) and top page of that day, read with `stats(site, day, day)`. The dashboard loads the stored days once per site page for this.
 
