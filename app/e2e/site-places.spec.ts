@@ -62,3 +62,19 @@ test("at 360 px the map fits the width", async ({ page }) => {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
   expect(overflow).toBe(false);
 });
+
+test("the world map loads in a lazy JS chunk", async ({ page }) => {
+  const jsUrls: string[] = [];
+  page.on("request", (req) => {
+    const pathname = new URL(req.url()).pathname;
+    if (pathname.endsWith(".js")) jsUrls.push(pathname);
+  });
+  const res = await page.goto(SITE);
+  const html = await res?.text();
+  expect(html).not.toMatch(/WorldMap/i);
+  await expect(page.locator(".map-country--on")).not.toHaveCount(0);
+  const entryIndex = jsUrls.findIndex((url) => /\/assets\/site-.*\.js$/.test(url));
+  const mapIndex = jsUrls.findIndex((url) => /\/assets\/WorldMap-.*\.js$/i.test(url));
+  expect(entryIndex).toBeGreaterThanOrEqual(0);
+  expect(mapIndex).toBeGreaterThan(entryIndex);
+});

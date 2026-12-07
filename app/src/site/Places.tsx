@@ -4,8 +4,8 @@ import { languageName } from "../lib/languages.ts";
 import { sortBy, visitorsOf } from "../lib/ledger.ts";
 import { BarList, Empty, SECOND_ROWS } from "./BarList.tsx";
 import { Details } from "./Details.tsx";
+import { LazyWorldMap } from "./LazyWorldMap.tsx";
 import type { SiteStats } from "./types.ts";
-import { WorldMap } from "./WorldMap.tsx";
 
 const COUNTRIES_NOTE = "Approximate, from the time zone.";
 
@@ -57,7 +57,7 @@ export function Places(props: { stats: SiteStats }) {
           class: "ledger-map",
           body: (
             <>
-              <WorldMap places={places} />
+              <LazyWorldMap places={places} />
               {countryRows.length === 0 && <Empty />}
             </>
           ),
