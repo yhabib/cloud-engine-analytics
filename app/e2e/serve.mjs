@@ -1,5 +1,5 @@
 // Serves a folder like the asset canister: existing files (including dir/index.html
-// for dir/) win, then the first matching _redirects rule, then 404.html.
+// for dir/) win, then the first matching _redirects rule, then an optional 404.html.
 // Usage: node serve.mjs <dir> [port]
 import { createServer } from "node:http";
 import { existsSync, readFileSync, statSync } from "node:fs";
@@ -16,7 +16,9 @@ const TYPES = {
 
 const root = resolve(process.argv[2] ?? "dist-e2e");
 const port = Number(process.argv[3] ?? process.env.PORT ?? 4173);
+const plainText = "text/plain; charset=utf-8";
 const isFile = (p) => existsSync(p) && statSync(p).isFile();
+const notFoundFile = join(root, "404.html");
 const redirectsFile = join(root, "_redirects");
 const redirects = isFile(redirectsFile)
   ? readFileSync(redirectsFile, "utf8")
@@ -43,7 +45,7 @@ function lookup(pathname) {
   return isFile(file) ? file : null;
 }
 
-createServer((req, res) => {
+function serve(req, res) {
   const { pathname, search } = new URL(req.url ?? "/", "http://localhost");
   let file = lookup(pathname);
   if (!file && pathname !== "/_redirects") {
@@ -59,7 +61,25 @@ createServer((req, res) => {
     }
   }
   const status = file ? 200 : 404;
-  const target = file ?? join(root, "404.html");
-  res.writeHead(status, { "content-type": TYPES[extname(target)] ?? "application/octet-stream" });
-  res.end(req.method === "HEAD" ? undefined : readFileSync(target));
-}).listen(port, "127.0.0.1", () => console.log(`serving ${root} on http://127.0.0.1:${port}`));
+  const target = file ?? (isFile(notFoundFile) ? notFoundFile : null);
+  const type = target ? (TYPES[extname(target)] ?? "application/octet-stream") : plainText;
+  let body;
+  if (req.method !== "HEAD") body = target ? readFileSync(target) : "not found";
+  res.writeHead(status, { "content-type": type });
+  res.end(body);
+}
+
+const server = createServer((req, res) => {
+  try {
+    serve(req, res);
+  } catch (error) {
+    console.error(error);
+    if (res.headersSent) {
+      res.destroy();
+      return;
+    }
+    res.writeHead(500, { "content-type": plainText });
+    res.end(req.method === "HEAD" ? undefined : "internal server error");
+  }
+});
+server.listen(port, "127.0.0.1", () => console.log(`serving ${root} on http://127.0.0.1:${server.address().port}`));
