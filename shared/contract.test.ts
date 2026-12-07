@@ -68,6 +68,8 @@ test("record field names in the .did equal those in idlFactory", () => {
     "EventDayRow",
     "PageRow",
     "Stats",
+    "Filter",
+    "FilteredStats",
     "SiteInfo",
     "HourRow",
     "SiteHours",

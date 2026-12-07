@@ -8,6 +8,8 @@ let constants : [(Text, Text)] = [
   ("notAnOwner", Errors.notAnOwner),
   ("unknownSite", Errors.unknownSite),
   ("invalidRange", Errors.invalidRange),
+  ("invalidFilter", Errors.invalidFilter),
+  ("rangeTooLarge", Errors.rangeTooLarge),
 ];
 
 assert Fixtures.examples.size() == constants.size();

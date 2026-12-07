@@ -81,6 +81,13 @@ function stats(site: string, from: number, to: number) {
   };
 }
 
+function filteredStats(site: string, from: number, to: number, _filters: unknown[]) {
+  const { eventDays: _eventDays, rejected: _rejected, ...rest } = stats(site, from, to);
+  const src = (data.stats as Record<string, (typeof data.stats)["landing"]>)[site] ?? data.stats.landing;
+  const oldest = src.days.length === 0 ? null : today() - Math.max(...src.days.map((d) => d.daysAgo));
+  return { ...rest, hours: [], partial: false, firstDay: oldest };
+}
+
 const hourRows = (rows: ({ hoursAgo: number } & Count)[], from: number, to: number) =>
   rows
     .map(({ hoursAgo, ...c }) => ({ hour: thisHour() - hoursAgo, ...c }))
@@ -95,6 +102,8 @@ export function createClient(
     version: () => later("0.1.0"),
     resources: () => later(data.resources),
     stats: async (site: string, from: number, to: number) => clone(stats(site, from, to)),
+    filteredStats: async (site: string, from: number, to: number, filters: unknown[]) =>
+      clone(filteredStats(site, from, to, filters)),
     hourly: (site: string, from: number, to: number) => {
       try {
         guard(site);

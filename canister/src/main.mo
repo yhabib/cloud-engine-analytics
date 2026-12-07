@@ -136,6 +136,7 @@ persistent actor Analytics {
       #add_viewer : () -> (site : Text, p : Principal);
       #delete_site_data : () -> (site : Text);
       #get_owners : () -> ();
+      #filtered_stats : () -> (site : Text, from : Nat, to : Nat, filters : [Types.Filter]);
       #health : () -> ();
       #hourly : () -> (site : Text, fromHour : Nat, toHour : Nat);
       #http_request : () -> (req : Http.HttpRequest);
@@ -359,6 +360,37 @@ persistent actor Analytics {
     let ds = Store.days(dayStateV5, site, f, t);
     #ok { Stats.computeParts(site, from, to, ds, Rollup.parts(monthStateV5, site, f, t, ds)) with
       rejected = Rejects.total(rejects, site, f, t)
+    };
+  };
+
+  // Interface stub: runs the access and range checks and returns an empty result.
+  public shared query ({ caller }) func filtered_stats(site : Text, from : Nat, to : Nat, filters : [Types.Filter]) : async Result.Result<Types.FilteredStats, Text> {
+    if (not Sites.canRead(sites, publicSites, site, Owners.isOwner(owners, caller) or Viewers.isViewer(siteViewers, site, caller))) return #err(Errors.notAuthorized);
+    if (from > to) return #err(Errors.invalidRange);
+    ignore filters;
+    #ok {
+      site;
+      from;
+      to;
+      firstDay = null;
+      partial = false;
+      total = { views = 0; sessions = 0; visitors = 0; bounces = 0 };
+      days = [];
+      hours = [];
+      paths = [];
+      referrers = [];
+      utmSources = [];
+      utmMediums = [];
+      utmCampaigns = [];
+      refs = [];
+      devices = [];
+      browsers = [];
+      oses = [];
+      languages = [];
+      timeZones = [];
+      events = [];
+      pages = [];
+      exitPages = [];
     };
   };
 

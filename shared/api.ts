@@ -3,7 +3,17 @@ import type { Identity } from "@icp-sdk/core/agent";
 import type { IDL as IDLNamespace } from "@icp-sdk/core/candid";
 import { Principal } from "@icp-sdk/core/principal";
 import { AuthClient } from "@icp-sdk/auth/client";
-import type { Auth, FullClient, HourRow, PageRow, Realtime, SiteInfo, Stats } from "./api-types.ts";
+import type {
+  Auth,
+  Filter as FilterArg,
+  FilteredStats as FilteredStatsResult,
+  FullClient,
+  HourRow,
+  PageRow,
+  Realtime,
+  SiteInfo,
+  Stats,
+} from "./api-types.ts";
 
 export type { FullClient };
 
@@ -44,6 +54,30 @@ type RawStats = {
   pages: RawPageRow[];
   exitPages: RawPageRow[];
 };
+type RawFilteredStats = {
+  site: string;
+  from: bigint;
+  to: bigint;
+  firstDay: [] | [bigint];
+  partial: boolean;
+  total: RawCount;
+  days: (RawCount & { day: bigint })[];
+  hours: RawHourRow[];
+  paths: RawRow[];
+  referrers: RawRow[];
+  utmSources: RawRow[];
+  utmMediums: RawRow[];
+  utmCampaigns: RawRow[];
+  refs: RawRow[];
+  devices: RawRow[];
+  browsers: RawRow[];
+  oses: RawRow[];
+  languages: RawRow[];
+  timeZones: RawRow[];
+  events: RawEventRow[];
+  pages: RawPageRow[];
+  exitPages: RawPageRow[];
+};
 type RawHitDay = { day: bigint; rows: bigint; full: boolean };
 type Result<T> = { ok: T } | { err: string };
 
@@ -52,6 +86,7 @@ type CanisterActor = {
   version(): Promise<string>;
   resources(): Promise<{ cycles: bigint; stableMemoryBytes: bigint; memoryBytes: bigint }>;
   stats(site: string, from: bigint, to: bigint): Promise<Result<RawStats>>;
+  filtered_stats(site: string, from: bigint, to: bigint, filters: FilterArg[]): Promise<Result<RawFilteredStats>>;
   hourly(site: string, from: bigint, to: bigint): Promise<Result<RawHourRow[]>>;
   overview(from: bigint, to: bigint): Promise<Result<RawSiteHours[]>>;
   realtime(site: string): Promise<Result<RawRealtime>>;
@@ -134,6 +169,7 @@ export const idlFactory = ({ IDL }: { IDL: typeof IDLNamespace }) => {
     utmCampaigns: IDL.Vec(Row),
     refs: IDL.Vec(Row),
   });
+  const Filter = IDL.Record({ dimension: IDL.Text, keys: IDL.Vec(IDL.Text) });
   const SiteInfo = IDL.Record({
     id: IDL.Text,
     isPublic: IDL.Bool,
@@ -146,6 +182,30 @@ export const idlFactory = ({ IDL }: { IDL: typeof IDLNamespace }) => {
     sessions: IDL.Nat,
     views: IDL.Nat,
     visitors: IDL.Nat,
+  });
+  const FilteredStats = IDL.Record({
+    browsers: IDL.Vec(Row),
+    days: IDL.Vec(DayRow),
+    devices: IDL.Vec(Row),
+    events: IDL.Vec(EventRow),
+    exitPages: IDL.Vec(PageRow),
+    firstDay: IDL.Opt(IDL.Nat),
+    from: IDL.Nat,
+    hours: IDL.Vec(HourRow),
+    languages: IDL.Vec(Row),
+    oses: IDL.Vec(Row),
+    pages: IDL.Vec(PageRow),
+    partial: IDL.Bool,
+    paths: IDL.Vec(Row),
+    referrers: IDL.Vec(Row),
+    refs: IDL.Vec(Row),
+    site: IDL.Text,
+    timeZones: IDL.Vec(Row),
+    to: IDL.Nat,
+    total: Count,
+    utmSources: IDL.Vec(Row),
+    utmMediums: IDL.Vec(Row),
+    utmCampaigns: IDL.Vec(Row),
   });
   const RawHitDay = IDL.Record({ day: IDL.Nat, full: IDL.Bool, rows: IDL.Nat });
   const SiteHours = IDL.Record({ site: IDL.Text, hours: IDL.Vec(HourRow) });
@@ -165,6 +225,7 @@ export const idlFactory = ({ IDL }: { IDL: typeof IDLNamespace }) => {
     resources: IDL.Func([], [Resources], ["query"]),
     version: IDL.Func([], [IDL.Text], ["query"]),
     stats: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat], [Result(Stats)], ["query"]),
+    filtered_stats: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat, IDL.Vec(Filter)], [Result(FilteredStats)], ["query"]),
     hourly: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat], [Result(IDL.Vec(HourRow))], ["query"]),
     overview: IDL.Func([IDL.Nat, IDL.Nat], [Result(IDL.Vec(SiteHours))], ["query"]),
     realtime: IDL.Func([IDL.Text], [Result(Realtime)], ["query"]),
@@ -238,6 +299,33 @@ function toStats(s: RawStats): Stats {
       visitors: num(e.visitors),
     })),
     rejected: num(s.rejected),
+    pages: s.pages.map(pageRow),
+    exitPages: s.exitPages.map(pageRow),
+  };
+}
+
+function toFilteredStats(s: RawFilteredStats): FilteredStatsResult {
+  return {
+    site: s.site,
+    from: num(s.from),
+    to: num(s.to),
+    firstDay: s.firstDay.length === 0 ? null : num(s.firstDay[0]),
+    partial: s.partial,
+    total: count(s.total),
+    days: s.days.map((d) => ({ day: num(d.day), ...count(d) })),
+    hours: s.hours.map(hourRow),
+    paths: s.paths.map(row),
+    referrers: s.referrers.map(row),
+    utmSources: s.utmSources.map(row),
+    utmMediums: s.utmMediums.map(row),
+    utmCampaigns: s.utmCampaigns.map(row),
+    refs: s.refs.map(row),
+    devices: s.devices.map(row),
+    browsers: s.browsers.map(row),
+    oses: s.oses.map(row),
+    languages: s.languages.map(row),
+    timeZones: s.timeZones.map(row),
+    events: s.events.map((e) => ({ name: e.name, count: num(e.count), visitors: num(e.visitors) })),
     pages: s.pages.map(pageRow),
     exitPages: s.exitPages.map(pageRow),
   };
@@ -343,6 +431,10 @@ export function createClient({
       }),
     stats: (site, from, to) =>
       call(async () => toStats(unwrap(await (await getActor()).stats(site, BigInt(from), BigInt(to))))),
+    filteredStats: (site, from, to, filters) =>
+      call(async () =>
+        toFilteredStats(unwrap(await (await getActor()).filtered_stats(site, BigInt(from), BigInt(to), filters))),
+      ),
     hourly: (site, fromHour, toHour) =>
       call(async () => unwrap(await (await getActor()).hourly(site, BigInt(fromHour), BigInt(toHour))).map(hourRow)),
     overview: (fromHour, toHour) =>

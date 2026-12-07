@@ -41,6 +41,11 @@ type Row =
    views: nat;
    visitors: nat;
  };
+type Result_9 = 
+ variant {
+   err: text;
+   ok: FilteredStats;
+ };
 type Result_8 = 
  variant {
    err: text;
@@ -152,6 +157,36 @@ type HeaderField =
    text;
    text;
  };
+type FilteredStats = 
+ record {
+   browsers: vec Row;
+   days: vec DayRow;
+   devices: vec Row;
+   events: vec EventRow;
+   exitPages: vec PageRow;
+   firstDay: opt nat;
+   from: nat;
+   hours: vec HourRow;
+   languages: vec Row;
+   oses: vec Row;
+   pages: vec PageRow;
+   partial: bool;
+   paths: vec Row;
+   referrers: vec Row;
+   refs: vec Row;
+   site: text;
+   timeZones: vec Row;
+   to: nat;
+   total: Count;
+   utmCampaigns: vec Row;
+   utmMediums: vec Row;
+   utmSources: vec Row;
+ };
+type Filter = 
+ record {
+   dimension: text;
+   keys: vec text;
+ };
 type EventRow = 
  record {
    count: nat;
@@ -185,6 +220,8 @@ service : {
   add_site: (id: text, origins: vec text) -> (Result_1);
   add_viewer: (site: text, p: principal) -> ();
   delete_site_data: (site: text) -> (Result_1);
+  filtered_stats: (site: text, from: nat, to: nat, filters: vec Filter) ->
+   (Result_9) query;
   get_owners: () -> (Result_8) query;
   health: () -> (text) query;
   hourly: (site: text, fromHour: nat, toHour: nat) -> (Result_7) query;

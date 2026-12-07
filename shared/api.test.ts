@@ -122,6 +122,47 @@ test("idlFactory has set_path_patterns as an update and pathPatterns in SiteInfo
   expect(f.retTypes.length).toBe(0);
 });
 
+test("filteredStats gets BigInt from/to and the filters as given, and maps the reply", async () => {
+  let args;
+  const hour = { hour: 480000n, views: 2n, sessions: 1n, visitors: 1n, bounces: 0n };
+  const reply = (firstDay) => ({
+    ...fullStats,
+    firstDay,
+    partial: true,
+    hours: [hour],
+    eventDays: undefined,
+    rejected: undefined,
+  });
+  const filters = [{ dimension: "path", keys: ["/a", "/b"] }];
+  const actor = {
+    filtered_stats: async (...a) => {
+      args = a;
+      return { ok: reply(a[1] === 10n ? [] : [7n]) };
+    },
+  };
+  const c = createClient({ actor });
+  const none = await c.filteredStats("s1", 10, 20, filters);
+  expect(args).toStrictEqual(["s1", 10n, 20n, filters]);
+  expect(none.firstDay).toBeNull();
+  expect(none.partial).toBe(true);
+  expect(!hasBigInt(none)).toBeTruthy();
+  expect(none.hours).toStrictEqual([{ hour: 480000, views: 2, sessions: 1, visitors: 1, bounces: 0 }]);
+  expect(none.total).toStrictEqual({ views: 9, sessions: 5, visitors: 4, bounces: 2 });
+  expect(none.exitPages).toStrictEqual([{ key: "/bye", views: 5, sessions: 3, exits: 2, bounces: 1 }]);
+  expect(none.events).toStrictEqual([{ name: "signup", count: 7, visitors: 5 }]);
+  expect(none).not.toHaveProperty("eventDays");
+  expect(none).not.toHaveProperty("rejected");
+  const some = await c.filteredStats("s1", 11, 20, []);
+  expect(some.firstDay).toBe(7);
+});
+
+test("filteredStats throws the err text", async () => {
+  const actor = { filtered_stats: async () => ({ err: "invalid filter" }) };
+  await expect(createClient({ actor }).filteredStats("s", 1, 2, [])).rejects.toSatisfy(
+    (e) => e instanceof Error && e.message === "invalid filter",
+  );
+});
+
 test("an err of a read method becomes an Error with exactly that message", async () => {
   const actor = { stats: async () => ({ err: trapText("notAuthorized") }) };
   await expect(createClient({ actor }).stats("s", 1, 2)).rejects.toSatisfy(
@@ -147,6 +188,7 @@ test("every method that returns a Result throws the err text", async () => {
   const err = async () => ({ err: "boom" });
   const actor = {
     stats: err,
+    filtered_stats: err,
     hourly: err,
     overview: err,
     realtime: err,
@@ -163,6 +205,7 @@ test("every method that returns a Result throws the err text", async () => {
   const c = createClient({ actor });
   const calls = [
     () => c.stats("s", 1, 2),
+    () => c.filteredStats("s", 1, 2, []),
     () => c.hourly("s", 1, 2),
     () => c.overview(1, 2),
     () => c.realtime("s"),

@@ -9,7 +9,7 @@ module {
     {
       title = "notAuthorized";
       text = "not authorized";
-      methods = "get_owners,stats,hourly,realtime,live";
+      methods = "get_owners,stats,hourly,realtime,live,filtered_stats";
       message = "This site is not public. Sign in as an owner to see it.";
     },
     {
@@ -33,8 +33,20 @@ module {
     {
       title = "invalidRange";
       text = "invalid range";
-      methods = "stats,hourly,overview";
+      methods = "stats,hourly,overview,filtered_stats";
       message = "invalid range";
+    },
+    {
+      title = "invalidFilter";
+      text = "invalid filter";
+      methods = "filtered_stats";
+      message = "invalid filter";
+    },
+    {
+      title = "rangeTooLarge";
+      text = "range too large for a filter";
+      methods = "filtered_stats";
+      message = "range too large for a filter";
     },
   ];
 };
