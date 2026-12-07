@@ -1,7 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 import type { NoteStorage } from "../lib/notes.ts";
 import { type DayRow, type FullClient, type HourRow, isoOfDay, type Realtime } from "../lib/shared.ts";
-import { createSiteStore, LIVE_MS, POLL_MS, REALTIME_MS, RETENTION_DAYS } from "./store.ts";
+import {
+  createSiteStore,
+  LIVE_MS,
+  POLL_FAST_FOR_MS,
+  POLL_MS,
+  POLL_SLOW_MS,
+  REALTIME_MS,
+  RETENTION_DAYS,
+} from "./store.ts";
 import type { SiteStats } from "./types.ts";
 
 const DAY_MS = 86400000;
@@ -223,8 +231,53 @@ describe("createSiteStore", () => {
     // Realtime refreshes on 30s timer when visible
     const updatedRealtime: Realtime = { live: 5, minutes: [{ minute: 101, views: 4, visitors: 2 }] };
     vi.mocked(client.realtime).mockResolvedValueOnce(updatedRealtime);
+    statsMock.mockResolvedValueOnce(makeStats("landing", TODAY, TODAY, 20));
     await timers.fireAll(REALTIME_MS);
     expect(store.getState().realtime).toEqual(updatedRealtime);
+    // The Today (UTC) tiles refresh with the chart, without dimming
+    expect(store.getState().stats?.total.views).toBe(20);
+    expect(store.getState().loading).toBe(false);
+
+    store.dispose();
+  });
+
+  it("refreshes today's stats with the realtime chart and keeps old stats if stats fails", async () => {
+    const client = makeClient();
+    const timers = makeFakeTimers();
+    const store = createSiteStore({
+      client,
+      site: "landing",
+      canister: null,
+      signedIn: false,
+      search: "?id=landing&range=realtime",
+      now: () => NOW_MS,
+      setTimer: timers.setTimer,
+      clearTimer: timers.clearTimer,
+    });
+    await store.start();
+    await flush();
+    expect(store.getState().status).toBe("ready");
+    expect(store.getState().stats?.total.views).toBe(10);
+
+    const next: Realtime = { live: 5, minutes: [{ minute: 101, views: 4, visitors: 2 }] };
+    vi.mocked(client.realtime).mockResolvedValueOnce(next);
+    vi.mocked(client.stats).mockResolvedValueOnce(makeStats("landing", TODAY, TODAY, 21));
+    await timers.fireAll(REALTIME_MS);
+    expect(client.stats).toHaveBeenLastCalledWith("landing", TODAY, TODAY);
+    expect(store.getState().stats?.total.views).toBe(21);
+    expect(store.getState().from).toBe(TODAY);
+    expect(store.getState().to).toBe(TODAY);
+    expect(store.getState().realtime).toEqual(next);
+    expect(store.getState().loading).toBe(false);
+
+    const failed = store.getState().stats;
+    const next2: Realtime = { live: 6, minutes: [{ minute: 102, views: 1, visitors: 1 }] };
+    vi.mocked(client.realtime).mockResolvedValueOnce(next2);
+    vi.mocked(client.stats).mockRejectedValueOnce(new Error("boom"));
+    await timers.fireAll(REALTIME_MS);
+    expect(store.getState().stats).toBe(failed);
+    expect(store.getState().realtime).toEqual(next2);
+    expect(store.getState().status).toBe("ready");
 
     store.dispose();
   });
@@ -370,9 +423,10 @@ describe("createSiteStore", () => {
     expect(store.getState().status).toBe("waiting");
     expect(store.getState().stats).toBeNull();
 
-    // First poll: still empty
+    // First poll: still empty, asks only for the last two days
     await timers.fireAll(POLL_MS);
     expect(store.getState().status).toBe("waiting");
+    expect(client.stats).toHaveBeenLastCalledWith("landing", TODAY - 1, TODAY);
 
     // Second poll: data arrives -> transitions to ready
     hasVisits = true;
@@ -381,6 +435,103 @@ describe("createSiteStore", () => {
     expect(store.getState().stats?.total.views).toBe(5);
 
     store.dispose();
+  });
+
+  it("does not poll while hidden and polls again when visible", async () => {
+    let visible = false;
+    const client = makeClient({
+      stats: vi.fn(async (site: string, from: number, to: number) => makeStats(site, from, to, 0)),
+    });
+    const timers = makeFakeTimers();
+    const store = createSiteStore({
+      client,
+      site: "landing",
+      canister: null,
+      signedIn: true,
+      now: () => NOW_MS,
+      isVisible: () => visible,
+      setTimer: timers.setTimer,
+      clearTimer: timers.clearTimer,
+    });
+    await store.start();
+    await flush();
+    expect(store.getState().status).toBe("waiting");
+    const calls = vi.mocked(client.stats).mock.calls.length;
+
+    await timers.fireAll(POLL_MS);
+    expect(vi.mocked(client.stats).mock.calls.length).toBe(calls);
+    expect([...timers.scheduled.values()].some((t) => t.ms === POLL_MS)).toBe(true);
+
+    visible = true;
+    await timers.fireAll(POLL_MS);
+    expect(vi.mocked(client.stats).mock.calls.length).toBe(calls + 1);
+    expect(client.stats).toHaveBeenLastCalledWith("landing", TODAY - 1, TODAY);
+    store.dispose();
+  });
+
+  it("slows the waiting poll after POLL_FAST_FOR_MS", async () => {
+    let nowMs = NOW_MS;
+    const client = makeClient({
+      stats: vi.fn(async (site: string, from: number, to: number) => makeStats(site, from, to, 0)),
+    });
+    const timers = makeFakeTimers();
+    const store = createSiteStore({
+      client,
+      site: "landing",
+      canister: null,
+      signedIn: true,
+      now: () => nowMs,
+      setTimer: timers.setTimer,
+      clearTimer: timers.clearTimer,
+    });
+    await store.start();
+    await flush();
+    expect(store.getState().status).toBe("waiting");
+    expect([...timers.scheduled.values()].some((t) => t.ms === POLL_MS)).toBe(true);
+
+    nowMs += POLL_FAST_FOR_MS;
+    await timers.fireAll(POLL_MS);
+    expect([...timers.scheduled.values()].some((t) => t.ms === POLL_SLOW_MS)).toBe(true);
+    expect([...timers.scheduled.values()].some((t) => t.ms === POLL_MS)).toBe(false);
+    store.dispose();
+  });
+
+  it("keeps the site menu when a range is selected before the site list answers", async () => {
+    for (const signedIn of [true, false]) {
+      let resolveList!: (v: never) => void;
+      const pending = new Promise<never>((resolve) => {
+        resolveList = resolve;
+      });
+      const client = makeClient(
+        signedIn ? { listSites: vi.fn(() => pending) } : { listPublicSites: vi.fn(() => pending) },
+      );
+      const timers = makeFakeTimers();
+      const store = createSiteStore({
+        client,
+        site: "landing",
+        canister: null,
+        signedIn,
+        now: () => NOW_MS,
+        setTimer: timers.setTimer,
+        clearTimer: timers.clearTimer,
+      });
+      const started = store.start();
+      store.selectRange("7d");
+      await flush();
+      const before = vi.mocked(client.stats).mock.calls.length;
+      resolveList((signedIn ? [{ id: "landing", origins: [], isPublic: true }] : ["landing"]) as never);
+      await started;
+      await flush();
+
+      const s = store.getState();
+      expect(s.sites).toEqual(["landing"]);
+      expect(s.owner).toBe(signedIn);
+      expect(s.range).toBe("7d");
+      expect(s.status).toBe("ready");
+      const after = vi.mocked(client.stats).mock.calls.slice(before);
+      expect(after.some(([, from, to]) => to - from === 29)).toBe(false);
+      store.dispose();
+    }
   });
 
   it("sets not-found for unknown sites and error for failures, with retry", async () => {
