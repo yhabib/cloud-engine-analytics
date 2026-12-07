@@ -136,7 +136,7 @@ test("install section: commands, snippet and Copy buttons", () => {
   assert.ok(!cmds.some((l) => l.includes("--subnet")));
   assert.equal(
     visibleText(codeText(html, "install-tools")),
-    "npm install --global @icp-sdk/icp-cli @icp-sdk/ic-wasm ic-mops",
+    "npm install --global @icp-sdk/icp-cli@1.8.0 @icp-sdk/ic-wasm@0.11.1 ic-mops",
   );
   const owner = visibleText(codeText(html, "install-owner").replace(/<\/?em>/g, ""));
   assert.equal(owner, `icp canister call -e ic analytics add_owner '(principal "<your-principal>")'`);

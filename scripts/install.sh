@@ -34,7 +34,7 @@ for tool in git node npm icp mops ic-wasm; do
   fi
 done
 if [ "$missing" -ne 0 ]; then
-  echo "Install icp, ic-wasm and mops with: npm install --global @icp-sdk/icp-cli @icp-sdk/ic-wasm ic-mops" >&2
+  echo "Install icp, ic-wasm and mops with: npm install --global @icp-sdk/icp-cli@1.8.0 @icp-sdk/ic-wasm@0.11.1 ic-mops" >&2
   exit 1
 fi
 
