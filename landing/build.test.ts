@@ -395,3 +395,17 @@ test("renderHtml replaces the land markers and fills their placeholders", () => 
   assert.ok(out.includes(`href="${GITHUB_URL}"`));
   assert.throws(() => renderHtml("<!-- land:header nope -->", {}), /Unknown landing page/);
 });
+
+test("built styles.css keeps the shell header rules and drops the deleted ones", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "landing-build-"));
+  try {
+    await build(dir, {});
+    const css = readFileSync(join(dir, "styles.css"), "utf8");
+    assert.ok(css.includes(".shell-header"));
+    for (const gone of [".tabs__tab", ".hero__title", ".card__footer"]) {
+      assert.ok(!css.includes(gone), `${gone} is still in styles.css`);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
