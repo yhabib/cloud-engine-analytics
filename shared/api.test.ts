@@ -457,6 +457,16 @@ test("overview rejects with the trap text", async () => {
   await expect(createClient({ actor }).overview(2, 1)).rejects.toMatchObject({ message: trapText("invalidRange") });
 });
 
+test("version returns the actor's text unchanged", async () => {
+  const actor = {
+    version: async (...args) => {
+      expect(args).toStrictEqual([]);
+      return "1.2.3-rc.1";
+    },
+  };
+  expect(await createClient({ actor }).version()).toBe("1.2.3-rc.1");
+});
+
 test("resources converts BigInt fields to Numbers", async () => {
   let called = 0;
   const actor = {

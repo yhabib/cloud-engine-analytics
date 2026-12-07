@@ -148,6 +148,7 @@ persistent actor Analytics {
       #set_path_patterns : () -> (site : Text, patterns : [Text]);
       #set_site_public : () -> (id : Text, isPublic : Bool);
       #stats : () -> (site : Text, from : Nat, to : Nat);
+      #version : () -> ();
     };
   }) : Bool {
     switch (msg) {
@@ -158,6 +159,10 @@ persistent actor Analytics {
 
   public query func health() : async Text {
     Health.status();
+  };
+
+  public query func version() : async Text {
+    Health.version();
   };
 
   public shared query ({ caller }) func resources() : async Types.Resources {
