@@ -1,0 +1,258 @@
+{
+  "canonical": [
+    {
+      "filters": [
+        {
+          "dimension": "path",
+          "keys": ["/docs/"]
+        }
+      ],
+      "search": "f.path=%2Fdocs%2F"
+    },
+    {
+      "filters": [
+        {
+          "dimension": "path",
+          "keys": ["/docs/"]
+        },
+        {
+          "dimension": "browser",
+          "keys": ["Chrome"]
+        }
+      ],
+      "search": "f.path=%2Fdocs%2F&f.browser=Chrome"
+    },
+    {
+      "filters": [
+        {
+          "dimension": "timeZone",
+          "keys": ["Europe/Berlin", "Europe/Busingen"]
+        }
+      ],
+      "search": "f.timeZone=Europe%2FBerlin&f.timeZone=Europe%2FBusingen"
+    },
+    {
+      "filters": [
+        {
+          "dimension": "event",
+          "keys": ["signup:pro plan"]
+        }
+      ],
+      "search": "f.event=signup%3Apro+plan"
+    },
+    {
+      "filters": [
+        {
+          "dimension": "path",
+          "keys": ["/docs/"]
+        },
+        {
+          "dimension": "referrer",
+          "keys": ["(none)"]
+        },
+        {
+          "dimension": "utmSource",
+          "keys": ["news"]
+        },
+        {
+          "dimension": "utmMedium",
+          "keys": ["email"]
+        },
+        {
+          "dimension": "utmCampaign",
+          "keys": ["spring sale"]
+        },
+        {
+          "dimension": "ref",
+          "keys": ["abc"]
+        },
+        {
+          "dimension": "device",
+          "keys": ["desktop"]
+        },
+        {
+          "dimension": "browser",
+          "keys": ["Firefox"]
+        },
+        {
+          "dimension": "os",
+          "keys": ["Linux"]
+        },
+        {
+          "dimension": "language",
+          "keys": ["de-DE"]
+        },
+        {
+          "dimension": "timeZone",
+          "keys": ["Europe/Berlin", "Europe/Busingen"]
+        },
+        {
+          "dimension": "event",
+          "keys": ["signup:pro plan"]
+        }
+      ],
+      "search": "f.path=%2Fdocs%2F&f.referrer=%28none%29&f.utmSource=news&f.utmMedium=email&f.utmCampaign=spring+sale&f.ref=abc&f.device=desktop&f.browser=Firefox&f.os=Linux&f.language=de-DE&f.timeZone=Europe%2FBerlin&f.timeZone=Europe%2FBusingen&f.event=signup%3Apro+plan"
+    }
+  ],
+  "read": [
+    {
+      "search": "f.path=/docs/",
+      "filters": [
+        {
+          "dimension": "path",
+          "keys": ["/docs/"]
+        }
+      ]
+    },
+    {
+      "search": "?f.path=/docs/",
+      "filters": [
+        {
+          "dimension": "path",
+          "keys": ["/docs/"]
+        }
+      ]
+    },
+    {
+      "search": "f.browser=Chrome&f.path=/docs/",
+      "filters": [
+        {
+          "dimension": "path",
+          "keys": ["/docs/"]
+        },
+        {
+          "dimension": "browser",
+          "keys": ["Chrome"]
+        }
+      ]
+    },
+    {
+      "search": "f.path=",
+      "filters": []
+    },
+    {
+      "search": "f.path=a%00b",
+      "filters": []
+    },
+    {
+      "search": "f.path=ok&f.path=a%1Fb&f.path=del%7F",
+      "filters": [
+        {
+          "dimension": "path",
+          "keys": ["ok"]
+        }
+      ]
+    },
+    {
+      "search": "f.path=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "filters": []
+    },
+    {
+      "search": "f.path=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "filters": [
+        {
+          "dimension": "path",
+          "keys": [
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          ]
+        }
+      ]
+    },
+    {
+      "search": "f.path=/a&f.path=/b&f.path=/a",
+      "filters": [
+        {
+          "dimension": "path",
+          "keys": ["/a", "/b"]
+        }
+      ]
+    },
+    {
+      "search": "f.path=k0&f.path=k1&f.path=k2&f.path=k3&f.path=k4&f.path=k5&f.path=k6&f.path=k7&f.path=k8&f.path=k9&f.path=k10&f.path=k11&f.path=k12&f.path=k13&f.path=k14&f.path=k15&f.path=k16&f.path=k17&f.path=k18&f.path=k19&f.path=k20&f.path=k21&f.path=k22&f.path=k23&f.path=k24&f.path=k25&f.path=k26&f.path=k27&f.path=k28&f.path=k29&f.path=k30&f.path=k31&f.path=k32&f.path=k33&f.path=k34&f.path=k35&f.path=k36&f.path=k37&f.path=k38&f.path=k39&f.path=k40&f.path=k41&f.path=k42&f.path=k43&f.path=k44&f.path=k45&f.path=k46&f.path=k47&f.path=k48&f.path=k49&f.path=k50&f.path=k51&f.path=k52&f.path=k53&f.path=k54&f.path=k55&f.path=k56&f.path=k57&f.path=k58&f.path=k59&f.path=k60&f.path=k61&f.path=k62&f.path=k63&f.path=k64",
+      "filters": [
+        {
+          "dimension": "path",
+          "keys": [
+            "k0",
+            "k1",
+            "k2",
+            "k3",
+            "k4",
+            "k5",
+            "k6",
+            "k7",
+            "k8",
+            "k9",
+            "k10",
+            "k11",
+            "k12",
+            "k13",
+            "k14",
+            "k15",
+            "k16",
+            "k17",
+            "k18",
+            "k19",
+            "k20",
+            "k21",
+            "k22",
+            "k23",
+            "k24",
+            "k25",
+            "k26",
+            "k27",
+            "k28",
+            "k29",
+            "k30",
+            "k31",
+            "k32",
+            "k33",
+            "k34",
+            "k35",
+            "k36",
+            "k37",
+            "k38",
+            "k39",
+            "k40",
+            "k41",
+            "k42",
+            "k43",
+            "k44",
+            "k45",
+            "k46",
+            "k47",
+            "k48",
+            "k49",
+            "k50",
+            "k51",
+            "k52",
+            "k53",
+            "k54",
+            "k55",
+            "k56",
+            "k57",
+            "k58",
+            "k59",
+            "k60",
+            "k61",
+            "k62",
+            "k63"
+          ]
+        }
+      ]
+    },
+    {
+      "search": "f.PATH=/x&f.country=DE&range=7d&id=abc",
+      "filters": []
+    },
+    {
+      "search": "id=abc&range=7d&f.os=Linux",
+      "filters": [
+        {
+          "dimension": "os",
+          "keys": ["Linux"]
+        }
+      ]
+    }
+  ]
+}
