@@ -39,6 +39,7 @@ export type SiteInfo = { id: string; origins: string[]; isPublic: boolean; pathP
 export type SiteHours = { site: string; hours: HourRow[] };
 
 export type Client = {
+  version(): Promise<string>;
   stats(site: string, from: number, to: number): Promise<Stats>;
   hourly(site: string, fromHour: number, toHour: number): Promise<HourRow[]>;
   overview(fromHour: number, toHour: number): Promise<SiteHours[]>;
