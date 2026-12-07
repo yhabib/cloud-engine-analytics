@@ -2,6 +2,7 @@ import Array "mo:core/Array";
 import Blob "mo:core/Blob";
 import Int "mo:core/Int";
 import Iter "mo:core/Iter";
+import List "mo:core/List";
 import Nat "mo:core/Nat";
 import Nat8 "mo:core/Nat8";
 import Nat64 "mo:core/Nat64";
@@ -17,6 +18,9 @@ module {
   public let retentionDays : Nat = 90;
   /// Most distinct event-name ids, and most distinct event-value ids, in one block before "(other)".
   public let maxEventIds : Nat = 1000;
+  /// Most rows a `filtered_stats` call may scan in the blocks of its read range (provisional;
+  /// a later bench task sets the final value so the scan fits its instruction budget).
+  public let maxScanRows : Nat = 1_000_000;
 
   /// Largest value stored in the minute field (clamped).
   public let maxMinute : Nat = 1560;
@@ -69,23 +73,23 @@ module {
   let chunkRows : Nat = 2840;
   let firstChunkRows : Nat = 8;
 
-  let dimPath : Nat = 0;
-  let dimReferrer : Nat = 1;
-  let dimUtmSource : Nat = 2;
-  let dimUtmMedium : Nat = 3;
-  let dimUtmCampaign : Nat = 4;
-  let dimRef : Nat = 5;
-  let dimDevice : Nat = 6;
-  let dimBrowser : Nat = 7;
-  let dimOs : Nat = 8;
-  let dimLanguage : Nat = 9;
-  let dimTimeZone : Nat = 10;
-  let dimEventName : Nat = 11;
-  let dimEventValue : Nat = 12;
+  public let dimPath : Nat = 0;
+  public let dimReferrer : Nat = 1;
+  public let dimUtmSource : Nat = 2;
+  public let dimUtmMedium : Nat = 3;
+  public let dimUtmCampaign : Nat = 4;
+  public let dimRef : Nat = 5;
+  public let dimDevice : Nat = 6;
+  public let dimBrowser : Nat = 7;
+  public let dimOs : Nat = 8;
+  public let dimLanguage : Nat = 9;
+  public let dimTimeZone : Nat = 10;
+  public let dimEventName : Nat = 11;
+  public let dimEventValue : Nat = 12;
 
   type Tables = PureMap.Map<Nat, PureMap.Map<Text, Nat>>;
 
-  type Block = {
+  public type Block = {
     start : Nat;
     version : Nat;
     count : Nat;
@@ -379,6 +383,117 @@ module {
         );
       };
     };
+  };
+
+  /// One kept block of a site: its day, row count, `full` flag and the block itself.
+  public type BlockRef = { day : Nat; count : Nat; full : Bool; block : Block };
+
+  /// The oldest kept block day of `site`; null when the site has no block.
+  public func firstDay(s : State, site : Text) : ?Nat {
+    switch (PureMap.get(s.sites, Text.compare, site)) {
+      case null null;
+      case (?ds) switch (PureMap.entries(ds).next()) {
+        case (?(d, _)) ?d;
+        case null null;
+      };
+    };
+  };
+
+  /// The blocks of `site` with day in [from, to], ascending by day.
+  public func blocksIn(s : State, site : Text, from : Nat, to : Nat) : [BlockRef] {
+    switch (PureMap.get(s.sites, Text.compare, site)) {
+      case null [];
+      case (?ds) {
+        let out = List.empty<BlockRef>();
+        for ((d, b) in PureMap.entries(ds)) {
+          if (d >= from and d <= to) List.add(out, { day = d; count = b.count; full = b.full; block = b });
+        };
+        List.toArray(out);
+      };
+    };
+  };
+
+  /// The id of `key` in dimension table `dim` of the block; null when the table does not hold it.
+  public func idOf(b : Block, dim : Nat, key : Text) : ?Nat {
+    switch (PureMap.get(b.tables, Nat.compare, dim)) {
+      case null null;
+      case (?t) PureMap.get(t, Text.compare, key);
+    };
+  };
+
+  /// The number of ids of dimension table `dim` (the largest id).
+  public func tableSize(b : Block, dim : Nat) : Nat {
+    switch (PureMap.get(b.tables, Nat.compare, dim)) {
+      case null 0;
+      case (?t) PureMap.size(t);
+    };
+  };
+
+  /// The text of `id` in dimension table `dim`; "" for id 0 or an unknown id.
+  public func textOf(b : Block, dim : Nat, id : Nat) : Text = lookup(invertTable(b.tables, dim), id);
+
+  /// The texts of dimension table `dim` indexed by id (index 0 is "").
+  public func textsOf(b : Block, dim : Nat) : [Text] {
+    let out = VarArray.repeat<Text>("", tableSize(b, dim) + 1);
+    switch (PureMap.get(b.tables, Nat.compare, dim)) {
+      case null {};
+      case (?t) for ((k, id) in PureMap.entries(t)) { if (id < out.size()) out[id] := k };
+    };
+    VarArray.toArray(out);
+  };
+
+  /// The rows of a block as three columns of packed words (row i is `w0[i], w1[i], w2[i]`;
+  /// each word is below 2^60, so it is an unboxed `Nat`). Read fields with the `*Of` functions.
+  public type Columns = { w0 : [var Nat]; w1 : [var Nat]; w2 : [var Nat] };
+
+  /// Decodes all rows of the block, one frozen chunk at a time, into columns. One pass over
+  /// the bytes; no allocation per row.
+  public func columns(b : Block) : Columns {
+    let n = b.count;
+    let w0 = VarArray.repeat<Nat>(0, n);
+    let w1 = VarArray.repeat<Nat>(0, n);
+    let w2 = VarArray.repeat<Nat>(0, n);
+    var i = 0;
+    var c = 0;
+    while (c < b.chunks.size() and i < n) {
+      let bytes = Blob.toArray(b.chunks[c]);
+      var off = 0;
+      var k = 0;
+      while (k < chunkRows and i < n) {
+        w0[i] := Nat64.toNat(readLE(bytes, off, 8));
+        w1[i] := Nat64.toNat(readLE(bytes, off + 8, 8));
+        w2[i] := Nat64.toNat(readLE(bytes, off + 16, 7));
+        off += bytesPerRowV1;
+        i += 1;
+        k += 1;
+      };
+      c += 1;
+    };
+    var off = 0;
+    while (i < n) {
+      w0[i] := Nat64.toNat(readLEVar(b.active, off, 8));
+      w1[i] := Nat64.toNat(readLEVar(b.active, off + 8, 8));
+      w2[i] := Nat64.toNat(readLEVar(b.active, off + 16, 7));
+      off += bytesPerRowV1;
+      i += 1;
+    };
+    { w0; w1; w2 };
+  };
+
+  /// Minute of a word 0.
+  public func minuteOfWord(w0 : Nat) : Nat = Nat64.toNat(Nat.toNat64(w0) & 0x7FF);
+  /// Visitor number of a word 0 (0 = no session).
+  public func visitorOfWord(w0 : Nat) : Nat = Nat64.toNat((Nat.toNat64(w0) >> 11) & 0x1FFFF);
+  /// Session number of a word 0.
+  public func sessionOfWord(w0 : Nat) : Nat = Nat64.toNat((Nat.toNat64(w0) >> 28) & 0xFFF);
+  /// Event-name id of a word 2 (0 = page view).
+  public func eventNameOfWord(w2 : Nat) : Nat = Nat64.toNat((Nat.toNat64(w2) >> 30) & 0x3FF);
+  /// Event-value id of a word 2 (0 = no value).
+  public func eventValueOfWord(w2 : Nat) : Nat = Nat64.toNat((Nat.toNat64(w2) >> 40) & 0x3FF);
+  /// The id of dimension `dim` (0..10) of a row, from its three words.
+  public func dimOfWords(dim : Nat, w0 : Nat, w1 : Nat, w2 : Nat) : Nat {
+    let w : Nat64 = if (dim < 2) Nat.toNat64(w0) >> Nat.toNat64(40 + dim * 10) else if (dim < 8) Nat.toNat64(w1) >> Nat.toNat64((dim - 2) * 10) else Nat.toNat64(w2) >> Nat.toNat64((dim - 8) * 10);
+    Nat64.toNat(w & 0x3FF);
   };
 
   /// Records one raw hit row. Mutates the active chunk buffer in place: callers must
