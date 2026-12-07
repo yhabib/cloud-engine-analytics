@@ -57,8 +57,8 @@ export function renderLandFooter(): string {
 <a href="/docs/index.html">Docs</a>
 <a href="%APP_URL%/site/?id=landing">Dashboard</a>
 <a href="%GITHUB_URL%">GitHub</a>
-<span>Built for <a href="https://opencloud.org" rel="noopener">cloud engines</a> on the Internet Computer</span>
-<span>Built by AI agents on <a href="https://xd5rk-wiaaa-aaack-aabrq-cai.icp.net/p/cloud-engine-analytics" rel="noopener">icp-board</a></span>
+<span>Built for <a href="https://opencloud.org">cloud engines</a> on the Internet Computer</span>
+<span>Built by AI agents on <a href="https://xd5rk-wiaaa-aaack-aabrq-cai.icp.net/p/cloud-engine-analytics">icp-board</a></span>
 </footer>`;
 }
 
@@ -66,6 +66,33 @@ function applyLand(html: string): string {
   return html.replace(/<!--\s*land:(header|footer)(?:\s+(\S+))?\s*-->/g, (_m, kind: string, page?: string) =>
     kind === "footer" ? renderLandFooter() : renderLandHeader(page as LandPage),
   );
+}
+
+const attrPattern = /([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
+
+function setAttr(attrs: string, name: string, value: string): string {
+  const re = new RegExp(`(^|\\s)${name}(?:\\s*=\\s*(?:"[^"]*"|'[^']*'|[^\\s"'=<>\`]+))?(?=\\s|$)`, "i");
+  const next = `${name}="${value}"`;
+  return re.test(attrs) ? attrs.replace(re, (_m, lead: string) => `${lead}${next}`) : `${attrs.trimEnd()} ${next}`;
+}
+
+// Opens each link with an absolute http(s) href in a new tab. All links of the landing site are
+// relative, so an absolute one goes to another host.
+export function openOutsideLinks(html: string): string {
+  return html.replace(/<a(\s(?:"[^"]*"|'[^']*'|[^>"'])*)>/gi, (tag: string, attrs: string) => {
+    let href: string | undefined;
+    let rel = "";
+    for (const m of attrs.matchAll(attrPattern)) {
+      const key = m[1].toLowerCase();
+      const value = m[2] ?? m[3] ?? m[4] ?? "";
+      if (key === "href" && href === undefined) href = value;
+      else if (key === "rel") rel = value;
+    }
+    if (href === undefined || !/^https?:\/\//i.test(href.trim())) return tag;
+    const tokens = rel.split(/\s+/).filter(Boolean);
+    if (!tokens.includes("noopener")) tokens.push("noopener");
+    return `<a${setAttr(setAttr(attrs, "target", "_blank"), "rel", tokens.join(" "))}>`;
+  });
 }
 
 export function renderHtml(
@@ -76,7 +103,11 @@ export function renderHtml(
   const analytics = canisterUrl(env.ANALYTICS_CANISTER_ID);
   const analyticsId = canisterId(env.ANALYTICS_CANISTER_ID);
   const landing = canisterUrl(env.LANDING_CANISTER_ID);
-  const links = { home: "/index.html", docs: "/docs/index.html", dashboard: "%APP_URL%/site/?id=landing" };
+  const links = {
+    home: "/index.html",
+    docs: "/docs/index.html",
+    dashboard: "%APP_URL%/site/?id=landing",
+  };
   return applyShell(applyLand(html), links)
     .replaceAll("%APP_URL%", () => canisterUrl(env.APP_CANISTER_ID))
     .replaceAll("%ANALYTICS_ID%", () => analyticsId)
@@ -100,17 +131,22 @@ export async function build(
   rmSync(outDir, { recursive: true, force: true });
   mkdirSync(outDir, { recursive: true });
   const html = readFileSync(join(here, "index.html"), "utf8");
-  writeFileSync(join(outDir, "index.html"), renderHtml(html, env, { trackerKb: kb }));
+  writeFileSync(join(outDir, "index.html"), openOutsideLinks(renderHtml(html, env, { trackerKb: kb })));
   const docsFile = join(here, "docs", "index.html");
   if (existsSync(docsFile)) {
     mkdirSync(join(outDir, "docs"), { recursive: true });
     writeFileSync(
       join(outDir, "docs", "index.html"),
-      renderHtml(readFileSync(docsFile, "utf8"), env, { trackerKb: kb }),
+      openOutsideLinks(renderHtml(readFileSync(docsFile, "utf8"), env, { trackerKb: kb })),
     );
   }
   for (const page of ["dashboard.html", "settings.html"]) {
-    writeFileSync(join(outDir, page), renderHtml(readFileSync(join(here, page), "utf8"), env, { trackerKb: kb }));
+    writeFileSync(
+      join(outDir, page),
+      renderHtml(readFileSync(join(here, page), "utf8"), env, {
+        trackerKb: kb,
+      }),
+    );
   }
   cpSync(trackerFile, join(outDir, "tracker.js"));
 
