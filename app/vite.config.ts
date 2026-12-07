@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdirSync, readdirSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CANISTER_ID_PATTERN } from "@cloud-engine-analytics/shared/canister-id-pattern.ts";
@@ -69,9 +69,11 @@ function copyAssetsPlugin(): Plugin {
 export default defineConfig(({ mode }) => {
   const isE2e = mode === "e2e";
   const env: NodeJS.ProcessEnv = isE2e ? { ...process.env, ANALYTICS_CANISTER_ID: E2E_CANISTER_ID } : process.env;
+  const { version } = JSON.parse(readFileSync(join(here, "../tracker/package.json"), "utf8"));
 
   return {
     root: here,
+    define: { __APP_VERSION__: JSON.stringify(version) },
     plugins: [preact(), htmlPlaceholdersPlugin(env), copyAssetsPlugin()],
     resolve: {
       alias: isE2e

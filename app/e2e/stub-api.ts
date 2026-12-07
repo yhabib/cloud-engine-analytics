@@ -92,6 +92,7 @@ export function createClient(
   _options: { canisterId?: string; identity?: unknown; host?: string; actor?: unknown } = {},
 ) {
   return {
+    version: () => later("0.1.0"),
     resources: () => later(data.resources),
     stats: async (site: string, from: number, to: number) => clone(stats(site, from, to)),
     hourly: (site: string, from: number, to: number) => {
