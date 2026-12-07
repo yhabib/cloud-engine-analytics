@@ -4,8 +4,6 @@ Fixture in the format of the repo CHANGELOG.md, used by scripts/release-test.sh.
 
 ## Unreleased
 
-- Nothing yet.
-
 ## 0.2.0
 
 Second release.
