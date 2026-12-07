@@ -25,6 +25,7 @@
   "type": "module",
   "scripts": {
     "build": "esbuild src/index.ts --bundle --format=iife --minify --target=es2020 --outfile=dist/tracker.js",
+    "build:probe": "esbuild src/beacon.ts --bundle --format=iife --global-name=ceaBeacon --target=es2020 --outfile=probe-dist/beacon.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "size": "node scripts/check-size.mjs",
