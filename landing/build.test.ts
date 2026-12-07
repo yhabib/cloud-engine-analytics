@@ -93,7 +93,7 @@ test("build writes docs/index.html with both URLs filled", async () => {
     const tracker = tags.find((t) => t.name === "script" && t.attrs.src === "/tracker.js");
     assert.equal(tracker?.attrs["data-canister-url"], `https://${A}.icp.net`);
     assert.ok(!out.includes(`https://${L}.icp.net`));
-    assert.ok(!out.includes("%"));
+    assert.doesNotMatch(out, /%[A-Z_]+%/);
     const hrefs = tags.filter((t) => t.name === "a").map((t) => t.attrs.href);
     assert.ok(hrefs.includes("/index.html"));
     assert.ok(hrefs.includes("/docs/index.html"));

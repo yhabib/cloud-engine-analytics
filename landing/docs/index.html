@@ -37,7 +37,7 @@
 <h2 class="land-h2" id="install-title">Install the app</h2>
 <p>The app is two canisters: the backend and the dashboard. The engine console shows them as one app, "Analytics". You need git, Node.js (with npm), the icp CLI, mops and ic-wasm. The install script checks that they are installed. This line installs the last three:</p>
 <div class="land-code">
-<pre class="land-pre"><code id="docs-tools">npm install --global @icp-sdk/icp-cli @icp-sdk/ic-wasm ic-mops</code></pre>
+<pre class="land-pre"><code id="docs-tools">npm install --global @icp-sdk/icp-cli@1.8.0 @icp-sdk/ic-wasm@0.11.1 ic-mops</code></pre>
 <button type="button" class="land-copy" data-copy="docs-tools" aria-live="polite">Copy</button>
 </div>
 <h3>Install the app on your engine</h3>
@@ -87,6 +87,12 @@ icp deploy -e ic</code></pre>
 <button type="button" class="land-copy" data-copy="docs-upgrade" aria-live="polite">Copy</button>
 </div>
 <p>Never use reinstall. It deletes all data.</p>
+<p>The IDs of the installed canisters live only in the clone that installed them, in <code>.icp/data/mappings/ic.ids.json</code>. In a new clone without that file, <code>icp deploy -e ic</code> does not upgrade the existing canisters. Restore the file before the upgrade, with the IDs from the engine console (in the app "Analytics", Backend is <code>analytics</code> and Dashboard is <code>app</code>):</p>
+<div class="land-code">
+<pre class="land-pre"><code id="docs-restore-ids">mkdir -p .icp/data/mappings
+printf '{"analytics":"%s","app":"%s"}\n' '<em>&lt;analytics-id&gt;</em>' '<em>&lt;app-id&gt;</em>' &gt; .icp/data/mappings/ic.ids.json</code></pre>
+<button type="button" class="land-copy" data-copy="docs-restore-ids" aria-live="polite">Copy</button>
+</div>
 </section>
 
 <section aria-labelledby="script-title">
@@ -196,7 +202,7 @@ tracker.track(name, value);</code></pre>
 
 <section aria-labelledby="origins-title">
 <h2 class="land-h2" id="origins-title">Allowed origins and custom domains</h2>
-<p>The canister accepts a beacon only when the browser's <code>Origin</code> header is one of the origins of that site. Otherwise it answers 403.</p>
+<p>The canister accepts a beacon only when the browser's <code>Origin</code> header is one of the origins of that site. Otherwise the canister refuses with 403. Through the production gateway on the IC mainnet the client sees 503 with the header <code>x-ic-error-cause: backend_response_verification</code> instead. Either way nothing is counted and no update call runs.</p>
 <p>Set origins in the Sites section of <code>/settings/</code> or with the command below. Calling it again with the same site ID replaces the whole list. The command needs an owner identity. It returns <code>variant { ok; err: text }</code>, with <code>err "not an owner"</code> for any caller without the owner role, including a controller.</p>
 <p>List at least one origin. Use <code>http://</code> or <code>https://</code> with a host and optional port. The canister lowercases the origin, drops one trailing slash and rejects paths, queries and fragments.</p>
 <p>List every origin that serves the site you are tracking, including its canister URL and any custom domains or subdomains.</p>
@@ -231,7 +237,7 @@ tracker.track(name, value);</code></pre>
 <h2 class="land-h2" id="limits-title">Limits and abuse</h2>
 <p>The canister stops these beacons:</p>
 <ul>
-<li>A site ID that does not exist, or an <code>Origin</code> that is not allowed for the site: 403.</li>
+<li>A site ID that does not exist, or an <code>Origin</code> that is not allowed for the site: the canister answers 403 (through the production gateway the client sees 503 with the header <code>x-ic-error-cause: backend_response_verification</code>). Either way nothing is counted and no update call runs.</li>
 <li>No <code>X-Real-IP</code>, or an empty one: 400.</li>
 <li>A body that does not parse, or is over 2048 bytes: 400.</li>
 <li>More than 30 beacons per minute per visitor (IP and User-Agent) and site: 429.</li>
