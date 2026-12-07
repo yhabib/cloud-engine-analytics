@@ -96,5 +96,54 @@ fi
 # A bad tag must fail before any build or output directory.
 if bash scripts/release.sh 0.1.0 "$tmp/out" 2>/dev/null || [ -e "$tmp/out" ]; then bad "bad tag built something"; else ok "no output on a bad tag"; fi
 
+mkdir "$tmp/bin"
+cat > "$tmp/bin/icp" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$ICP_CALLS"
+case "$ICP_REPLY" in
+  match) echo '("0.1.0")' ;;
+  mismatch) echo '("0.2.0")' ;;
+  stale)
+    if [ "$(wc -l < "$ICP_CALLS")" -eq 1 ]; then echo '("0.2.0")'; else echo '("0.1.0")'; fi
+    ;;
+  empty) ;;
+  fail) echo 'query failed' >&2; exit 1 ;;
+esac
+EOF
+chmod +x "$tmp/bin/icp"
+
+expect_live() {
+  local name="$1" tag="$2" reply="$3" expected_status="$4" expected_output="$5"
+  local call_log="$tmp/icp-calls" status=0 output expected_calls
+  shift 5
+  expected_calls="$(printf '%s\n' "$@")"
+  : > "$call_log"
+  output="$(PATH="$tmp/bin:$PATH" ICP_CALLS="$call_log" ICP_REPLY="$reply" \
+    RELEASE_LIVE_TRIES=3 RELEASE_LIVE_WAIT=0 bash scripts/release.sh --live "$tag" 2>&1)" || status=$?
+  if [ "$status" -ne "$expected_status" ] || [ "$output" != "$expected_output" ]; then
+    bad "$name: got status $status and output [$output]"
+  elif [ "$(cat "$call_log")" != "$expected_calls" ]; then
+    bad "$name: got calls [$(cat "$call_log")]"
+  else
+    ok "$name"
+  fi
+}
+
+analytics_call="canister call analytics version () --query -e ic"
+match_message="live version 0.1.0 matches v0.1.0"
+read_error="error: the live version could not be read."
+unset ANALYTICS_CANISTER_ID
+expect_live "live version matches" v0.1.0 match 0 "$match_message" "$analytics_call"
+expect_live "live version mismatch retries three times" v0.1.0 mismatch 1 \
+  "error: the live version 0.2.0 does not match the tag v0.1.0." "$analytics_call" "$analytics_call" "$analytics_call"
+expect_live "stale live version catches up" v0.1.0 stale 0 "$match_message" "$analytics_call" "$analytics_call"
+expect_live "failing live query" v0.1.0 fail 1 "$read_error" "$analytics_call" "$analytics_call" "$analytics_call"
+expect_live "empty live response" v0.1.0 empty 1 "$read_error" "$analytics_call" "$analytics_call" "$analytics_call"
+expect_live "bad live tag" 0.1.0 match 1 "error: the tag '0.1.0' must look like v1.2.3."
+ANALYTICS_CANISTER_ID=rrkah-fqaaa-aaaaa-aaaaq-cai expect_live "live query by id" v0.1.0 match 0 "$match_message" \
+  "canister call rrkah-fqaaa-aaaaa-aaaaq-cai version () --query -n ic"
+ANALYTICS_CANISTER_ID=bad-id expect_live "bad analytics id" v0.1.0 match 1 "error: set ANALYTICS_CANISTER_ID to a canister id."
+ANALYTICS_CANISTER_ID='' expect_live "empty analytics id" v0.1.0 match 1 "error: set ANALYTICS_CANISTER_ID to a canister id."
+
 if [ "$failures" -gt 0 ]; then echo "$failures test(s) failed" >&2; exit 1; fi
 echo "all release tests passed"

@@ -193,4 +193,5 @@ service : {
   set_path_patterns: (site: text, patterns: vec text) -> ();
   set_site_public: (id: text, isPublic: bool) -> (Result_1);
   stats: (site: text, from: nat, to: nat) -> (Result) query;
+  version: () -> (text) query;
 }

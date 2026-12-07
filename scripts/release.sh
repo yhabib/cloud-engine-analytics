@@ -4,6 +4,7 @@
 #
 # Usage: bash scripts/release.sh <tag> <out-dir>
 #        bash scripts/release.sh --check <tag>    (checks only: no build, no files)
+#        bash scripts/release.sh --live <tag>     (checks the deployed analytics version)
 #
 # Fails if the "## Unreleased" section of CHANGELOG.md has any non-blank line;
 # set RELEASE_ALLOW_UNRELEASED=1 to skip this check (used by scripts/ci/release.sh).
@@ -39,10 +40,15 @@ changelog_has_heading() {
   grep -Fxq -- "## $2" "$1"
 }
 
+check_tag() {
+  local tag="$1"
+  [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "the tag '$tag' must look like v1.2.3."
+}
+
 # check_release <tag>: runs every check, sets RELEASE_VERSION and RELEASE_NOTES.
 check_release() {
   local tag="$1" changelog="${RELEASE_CHANGELOG:-CHANGELOG.md}" package="${RELEASE_PACKAGE_JSON:-tracker/package.json}"
-  [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "the tag '$tag' must look like v1.2.3."
+  check_tag "$tag"
   [ -f "$package" ] || fail "$package not found."
   local version
   version="$(node -p "require(require('path').resolve(process.argv[1])).version" "$package" 2>/dev/null)" ||
@@ -59,6 +65,39 @@ check_release() {
     [ -z "$unreleased" ] ||
       fail "the '## Unreleased' section of $changelog has entries; move them into '## $RELEASE_VERSION' before tagging $tag."
   fi
+}
+
+check_live() {
+  local tag="$1"
+  check_tag "$tag"
+
+  local target=analytics network_flag=-e
+  if [[ -v ANALYTICS_CANISTER_ID ]]; then
+    local id='^[a-z2-7]{5}(-[a-z2-7]{1,5}){1,10}$' # Same pattern as deploy.sh.
+    [[ "$ANALYTICS_CANISTER_ID" =~ $id ]] || fail "set ANALYTICS_CANISTER_ID to a canister id."
+    target="$ANALYTICS_CANISTER_ID"
+    network_flag=-n
+  fi
+
+  local tries="${RELEASE_LIVE_TRIES:-5}" wait="${RELEASE_LIVE_WAIT:-10}"
+  local candid='^[[:space:]]*\([[:space:]]*"([^"[:cntrl:]]+)"[[:space:]]*\)[[:space:]]*$'
+  local attempt output version=""
+  for ((attempt = 1; attempt <= tries; attempt++)); do
+    if output="$(icp canister call "$target" version '()' --query "$network_flag" ic 2>/dev/null)" &&
+      [[ "$output" =~ $candid ]]; then
+      version="${BASH_REMATCH[1]}"
+      if [ "$version" = "${tag#v}" ]; then
+        echo "live version $version matches $tag"
+        return 0
+      fi
+    fi
+    if ((attempt < tries)); then
+      sleep "$wait"
+    fi
+  done
+
+  [ -n "$version" ] || fail "the live version could not be read."
+  fail "the live version $version does not match the tag $tag."
 }
 
 # stage_wasm <canister> <out-dir>: copies the built artifact of icp build under
@@ -86,6 +125,11 @@ main() {
     [ "$#" -eq 2 ] || fail "usage: bash scripts/release.sh --check <tag>"
     check_release "$2"
     echo "release checks passed for $2"
+    exit 0
+  fi
+  if [ "${1:-}" = "--live" ]; then
+    [ "$#" -eq 2 ] || fail "usage: bash scripts/release.sh --live <tag>"
+    check_live "$2"
     exit 0
   fi
   [ "$#" -eq 2 ] || fail "usage: bash scripts/release.sh <tag> <out-dir>"
