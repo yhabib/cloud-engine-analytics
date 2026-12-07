@@ -4,6 +4,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ## Unreleased
 
+- Dashboard app: a site that waits for its first data polls only the last two days, pauses while the tab is hidden and slows to once a minute after 5 minutes; Realtime refreshes the Today (UTC) tiles and lists with the chart; a range key pressed before the site list loads no longer leaves the site menu empty.
 - Landing page and docs: links to other sites (Open Cloud, icp-board, GitHub, the live dashboard) open in a new tab.
 - Tracker: sends each beacon with a CORS `fetch` (keepalive, no credentials), so sites with a strict Referrer-Policy keep their page views; `sendBeacon` is the second path.
 - Analytics canister: every HTTP response carries `Access-Control-Allow-Origin: *`, so the tracker can send its beacon with a CORS fetch.

@@ -26,6 +26,8 @@ import type { Note, SiteActions, SiteState, SiteStats } from "./types.ts";
 export const LIVE_MS = 30000;
 export const REALTIME_MS = 30000;
 export const POLL_MS = 5000;
+export const POLL_FAST_FOR_MS = 300000;
+export const POLL_SLOW_MS = 60000;
 export const RETENTION_DAYS = 396;
 
 const NOT_OWNER_NOTES = "Only owners can change notes.";
@@ -133,6 +135,7 @@ export function createSiteStore({
   const topCache = new Map<string, { source: string | null; page: string | null }>();
 
   let pollTimer: unknown = null;
+  let waitingSince = 0;
   let liveTimer: unknown = null;
   let liveToken = 0;
   let realtimeTimer: unknown = null;
@@ -212,17 +215,19 @@ export function createSiteStore({
 
   function scheduleRealtime(): void {
     if (!client) return;
+    const activeClient = client;
     realtimeTimer = setTimer(async () => {
       realtimeTimer = null;
       const token = realtimeToken;
       if (isVisible()) {
-        try {
-          const realtime = await client.realtime(site);
-          if (token === realtimeToken && state.status === "ready" && state.range === "realtime") {
-            emit({ realtime });
-          }
-        } catch {
-          // keep the last data
+        const today = todayDay(now());
+        const [realtime, stats] = await Promise.allSettled([
+          Promise.resolve().then(() => activeClient.realtime(site)),
+          Promise.resolve().then(() => activeClient.stats(site, today, today)),
+        ]);
+        if (token === realtimeToken && state.status === "ready" && state.range === "realtime") {
+          if (realtime.status === "fulfilled") emit({ realtime: realtime.value });
+          if (stats.status === "fulfilled") emit({ stats: stats.value, from: today, to: today });
         }
       }
       if (token === realtimeToken && realtimeTimer === null) scheduleRealtime();
@@ -246,18 +251,27 @@ export function createSiteStore({
   }
 
   function schedulePoll(): void {
-    pollTimer = setTimer(() => {
-      void check();
-    }, POLL_MS);
+    const waited = now() - waitingSince;
+    pollTimer = setTimer(
+      () => {
+        void check();
+      },
+      waited < POLL_FAST_FOR_MS ? POLL_MS : POLL_SLOW_MS,
+    );
   }
 
   async function check(): Promise<void> {
     pollTimer = null;
     if (!client) return;
+    if (!isVisible()) {
+      schedulePoll();
+      return;
+    }
     const id = ++seq;
     let found = false;
     try {
-      found = hasData(await retentionStats(client));
+      const today = todayDay(now());
+      found = hasData(await client.stats(site, today - 1, today));
     } catch {
       found = false;
     }
@@ -353,6 +367,7 @@ export function createSiteStore({
             hours: null,
             realtime: null,
           });
+          waitingSince = now();
           schedulePoll();
           return;
         }
@@ -460,17 +475,18 @@ export function createSiteStore({
       try {
         if (signedIn) {
           const listed = await client.listSites();
-          if (id !== seq) return;
+          if (started !== session) return;
           ids = listed.map((s) => s.id);
           isOwner = true;
         } else {
           ids = await client.listPublicSites();
-          if (id !== seq) return;
+          if (started !== session) return;
         }
       } catch {
-        if (id !== seq) return;
+        if (started !== session) return;
       }
 
+      if (started !== session) return;
       if (signedIn && isOwner && !ids.includes(site)) {
         retryLoad = false;
         emit({ sites: ids, owner: true, status: "not-found", error: NO_SITE, loading: false });
@@ -484,12 +500,12 @@ export function createSiteStore({
       } catch {
         siteNotes = [];
       }
-      if (id !== seq) return;
+      if (started !== session) return;
 
-      state = { ...state, sites: sitesWith(ids, site), notes: siteNotes, owner: isOwner };
+      emit({ sites: sitesWith(ids, site), notes: siteNotes, owner: isOwner });
       retryLoad = true;
       startLive(true);
-      await load();
+      if (id === seq) await load();
     } catch (error) {
       if (id !== seq) return;
       emit({ status: "error", error: errorMessage(error), loading: false });
