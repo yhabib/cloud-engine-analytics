@@ -3,12 +3,12 @@ import { start } from "./tracker";
 
 function setup(hostname = "example.com", ignore: string | null = null) {
   const sent: any[] = [];
-  const location = { hostname, pathname: "/a", search: "" };
+  const location = { hostname, host: hostname, pathname: "/a", search: "" };
   const history = { pushState: vi.fn(), replaceState: vi.fn() };
   const win = {
     location,
     history,
-    document: { referrer: "" },
+    document: { referrer: "", addEventListener: vi.fn() },
     addEventListener: vi.fn(),
   };
   vi.stubGlobal("window", win);
@@ -34,9 +34,10 @@ describe("init", () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it("sends one page view to the canister", async () => {
-    const { sent } = setup();
+    const { sent, win } = setup();
     (await load())(opts);
     expect(sent).toHaveLength(1);
+    expect(win.document.addEventListener).not.toHaveBeenCalled();
     expect(sent[0][0]).toBe("https://c.icp0.io/e?site=s1");
     expect(sent[0][1].get("n")).toBe("");
     expect(sent[0][1].get("p")).toBe("/a");
@@ -141,6 +142,32 @@ describe("init", () => {
     expect(sent).toHaveLength(3);
     expect(sent[2][1].get("n")).toBe("signup");
     expect(sent[2][1].get("v")).toBe("x");
+  });
+
+  it("sends opted-in beacons through track once after repeated init", async () => {
+    const { sent, win } = setup();
+    const init = await load();
+    const options: Parameters<typeof init>[0] = { ...opts, autoEvents: ["outbound", "downloads"] };
+    init(options);
+    init(options);
+    expect(win.document.addEventListener).toHaveBeenCalledTimes(2);
+    const [, click] = win.document.addEventListener.mock.calls[0];
+    for (const href of ["https://docs.example.org/a", "https://example.com/a.pdf"]) {
+      click({ type: "click", button: 0, target: { closest: () => ({ href }) } });
+    }
+    expect(sent.map(([, body]) => [body.get("n"), body.get("v")])).toEqual([
+      ["", null],
+      ["outbound", "docs.example.org"],
+      ["download", "a.pdf"],
+    ]);
+  });
+
+  it("does not attach or send automatic events when start is disabled", async () => {
+    const { sent, win } = setup("localhost");
+    const t = (await load())({ ...opts, autoEvents: ["outbound", "downloads"] });
+    t.track("x");
+    expect(win.document.addEventListener).not.toHaveBeenCalled();
+    expect(sent).toHaveLength(0);
   });
 
   it("is a no-op without a window", async () => {

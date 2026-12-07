@@ -19,12 +19,13 @@ const tracker = init({
 });
 ```
 
-`init({ siteId, canisterUrl, hashRoutes?, pathPatterns?, allowLocalhost? })`:
+`init({ siteId, canisterUrl, hashRoutes?, pathPatterns?, allowLocalhost?, autoEvents? })`:
 
 - `siteId` and `canisterUrl` are the values of `data-site-id` and `data-canister-url` of the script tag.
 - `hashRoutes` defaults to `true`. `false` turns off page views on hash route changes (`/#/about` counts as `/about`).
 - `allowLocalhost` defaults to `false`. `true` sends from localhost while you test, like `data-allow-localhost="true"` of the script tag.
 - `pathPatterns` is a list like `["/proposal/:id"]` that groups matching paths.
+- `autoEvents` accepts `["outbound", "downloads"]` or either option on its own. It sends no automatic events by default.
 
 `init` returns an object with `track`. Calling `init` again with the same site ID and canister URL returns the tracker already started.
 
@@ -52,6 +53,13 @@ With `allowLocalhost: true` the tracker sends from localhost. The localhost orig
 tracker.track("wallet_connect", "plug"); // stored as "wallet_connect:plug"
 tracker.track("signup");
 ```
+
+With `autoEvents` enabled, primary and middle clicks on HTTP or HTTPS links can record these custom events.
+
+- `outbound` sends an `outbound` event when the destination host differs from the page host. The value is the destination host, including its port if present.
+- `downloads` sends a `download` event for links with recognized file extensions, such as PDF or ZIP. The value is the last path segment, decoded when possible and cut to 64 characters. Downloads on any host count.
+
+When both options are enabled, a download link records only the `download` event.
 
 ## Server-rendered apps
 

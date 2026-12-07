@@ -2,7 +2,7 @@ name: landing
 recipe:
   type: "@dfinity/static-site@v1.0.0"
   configuration:
-    # The page serves the tracker at /tracker.js, so the tracker builds first.
+    # The site serves /tracker.js and /tracker.auto.js, so the tracker builds first.
     build:
       - cd .. && npm ci --no-audit --no-fund --loglevel=error && npm run build -w tracker
       - npm run build
