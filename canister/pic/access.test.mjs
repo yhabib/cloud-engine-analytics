@@ -63,6 +63,15 @@ const ownerOrController = (msg) => ({ controller: OK, owner: OK, stranger: msg, 
 // state) how to put the state back after an allowed call.
 const rules = {
   health: { rule: all, call: (a) => a.health() },
+  version: {
+    rule: {
+      controller: "not implemented",
+      owner: "not implemented",
+      stranger: "not implemented",
+      anonymous: "not implemented",
+    },
+    call: (a) => a.version(),
+  },
   resources: { rule: ownerOnly(trapText("notAnOwner")), call: (a) => a.resources() },
   add_viewer: {
     rule: ownerOnly(trapText("notAnOwner")),
