@@ -109,6 +109,27 @@ icp deploy -e ic</code></pre>
 <button type="button" class="land-copy" data-copy="docs-queue-stub" aria-live="polite">Copy</button>
 </div>
 <p>When <code>tracker.js</code> loads, it sends the queued calls in order after the first page view. A Content Security Policy without <code>'unsafe-inline'</code> must allow this inline script with a hash or nonce in <code>script-src</code>.</p>
+<h3 id="docs-auto-events">Outbound links and downloads</h3>
+<p>There are two scripts. <code>tracker.js</code> is the default (about 1.5 kB gzipped, unchanged) and ignores <code>data-auto-events</code>. <code>tracker.auto.js</code> is the same tracker plus automatic events (limit 2 kB gzipped). The dashboard serves both, at <code>https://&lt;your-dashboard-id&gt;.icp.net/tracker.js</code> and <code>https://&lt;your-dashboard-id&gt;.icp.net/tracker.auto.js</code>.</p>
+<p>Automatic events are off by default. To turn them on, swap the <code>src</code> to <code>tracker.auto.js</code> and add <code>data-auto-events="outbound,downloads"</code>:</p>
+<div class="land-code">
+<pre class="land-pre"><code id="docs-auto-snippet">&lt;script defer
+  src="https://<em>&lt;your-dashboard-id&gt;</em>.icp.net/tracker.auto.js"
+  data-site-id="<em>&lt;your-site-id&gt;</em>"
+  data-canister-url="https://<em>&lt;your-backend-id&gt;</em>.icp.net"
+  data-auto-events="outbound,downloads"&gt;
+&lt;/script&gt;</code></pre>
+<button type="button" class="land-copy" data-copy="docs-auto-snippet" aria-live="polite">Copy</button>
+</div>
+<p>The tokens are separated by commas or spaces. Either one alone works, for example <code>data-auto-events="downloads"</code>.</p>
+<p>What counts: a left click or a middle click on a link to an <code>http</code> or <code>https</code> URL. A right click never counts, and neither do <code>mailto:</code>, <code>tel:</code> and similar links.</p>
+<ul>
+<li><code>outbound</code> with the link host as value, when the host differs from the host of the page. The value has no path and no query.</li>
+<li><code>download</code> with the file name as value (cut to 64 characters), when the path of the link ends with one of these extensions: <code>pdf</code>, <code>csv</code>, <code>txt</code>, <code>rtf</code>, <code>doc</code>, <code>docx</code>, <code>xls</code>, <code>xlsx</code>, <code>ppt</code>, <code>pptx</code>, <code>odt</code>, <code>ods</code>, <code>odp</code>, <code>epub</code>, <code>zip</code>, <code>7z</code>, <code>rar</code>, <code>gz</code>, <code>tgz</code>, <code>bz2</code>, <code>xz</code>, <code>dmg</code>, <code>exe</code>, <code>msi</code>, <code>pkg</code>, <code>deb</code>, <code>rpm</code>, <code>apk</code>, <code>iso</code>, <code>mp3</code>, <code>wav</code>, <code>flac</code>, <code>m4a</code>, <code>ogg</code>, <code>mp4</code>, <code>mov</code>, <code>avi</code>, <code>mkv</code>, <code>webm</code>.</li>
+<li>A download link to another host counts as <code>download</code> only. One click sends one event.</li>
+</ul>
+<p>The events are stored as <code>outbound:docs.example.org</code> and <code>download:report.pdf</code>, and show with the other custom events in the dashboard.</p>
+<p>The feature sets no cookie and writes no <code>localStorage</code> or <code>sessionStorage</code>. The path and query of an outbound link are never sent. Nothing is sent where the tracker sends nothing (localhost without <code>data-allow-localhost</code>, and <code>cea_ignore</code>).</p>
 <h3 id="optout-title">Keep your own visits out</h3>
 <p>To keep your own visits out of the statistics, run this once per browser and origin in the browser console on the site's own origin:</p>
 <div class="land-code">
@@ -129,11 +150,11 @@ icp deploy -e ic</code></pre>
 <div class="land-code">
 <pre class="land-pre"><code id="docs-npm-init">import { init } from "cloud-engine-analytics";
 
-const tracker = init({ siteId, canisterUrl, hashRoutes, pathPatterns, allowLocalhost });
+const tracker = init({ siteId, canisterUrl, hashRoutes, pathPatterns, allowLocalhost, autoEvents });
 tracker.track(name, value);</code></pre>
 <button type="button" class="land-copy" data-copy="docs-npm-init" aria-live="polite">Copy</button>
 </div>
-<p>The package exports only <code>init</code>, which returns an object with <code>track(name, value?)</code>. <code>siteId</code> and <code>canisterUrl</code> are the values you would use for <code>data-site-id</code> and <code>data-canister-url</code>. Pass the same browser-side patterns as a list, for example <code>pathPatterns: ["/proposal/:id"]</code>. Set <code>hashRoutes: false</code> to turn off hash route page views.</p>
+<p>The package exports only <code>init</code>, which returns an object with <code>track(name, value?)</code>. <code>siteId</code> and <code>canisterUrl</code> are the values you would use for <code>data-site-id</code> and <code>data-canister-url</code>. Pass the same browser-side patterns as a list, for example <code>pathPatterns: ["/proposal/:id"]</code>. Set <code>hashRoutes: false</code> to turn off hash route page views. Pass <code>autoEvents: ["outbound", "downloads"]</code> for the automatic outbound link and download events, like <code>data-auto-events</code> (off by default).</p>
 <p>The custom events in the recipes below also work with the <code>track</code> of the object that <code>init</code> returns.</p>
 </section>
 
