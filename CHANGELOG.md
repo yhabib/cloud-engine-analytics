@@ -6,6 +6,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ### Added
 
+- Analytics canister: stores one small row for each accepted page view and custom event of the last 90 days (at most 500000 for each site and day), with no visitor hash, IP or User-Agent, and the owner-only query `raw_hit_days(site)`; `delete_site_data` and `remove_site` delete the rows.
 - Analytics canister: the public query `version()` returns the release version, the `version` of `tracker/package.json`, generated into `canister/src/Version.mo` by `scripts/canister-version.sh` (CI fails while it is stale).
 - Dashboard app: the footer shows the app version and the backend version.
 - Analytics canister: `system func inspect` rejects the admin update calls with "not an owner" before they run when the caller is neither an owner nor a controller.

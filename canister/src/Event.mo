@@ -89,6 +89,16 @@ module {
 
   /// Parses the beacon body; null means a bad body.
   public func parse(body : Blob, site : Sites.Site) : ?Types.Payload {
+    switch (parseWithValue(body, site)) {
+      case (?r) ?r.payload;
+      case null null;
+    };
+  };
+
+  /// Like `parse`, plus the event name and the event value apart: `eventName` is "" for a page
+  /// view, else the name cut to 64 characters; `eventValue` is "" for a page view or no value,
+  /// else the value cut to 64 characters.
+  public func parseWithValue(body : Blob, site : Sites.Site) : ?{ payload : Types.Payload; eventName : Text; eventValue : Text } {
     if (body.size() > maxBody) { return null };
     let text = switch (Text.decodeUtf8(body)) {
       case (?t) t;
@@ -123,6 +133,9 @@ module {
 
     let n = get("n");
     let v = get("v");
+    let isView = n == "" or n == Types.pageview;
+    let eventName = if isView "" else cut(n, 64);
+    let eventValue = if (isView or v == "") "" else cut(v, 64);
     let name = if (n == "" or n == Types.pageview) {
       Types.pageview;
     } else if (v == "") {
@@ -159,15 +172,19 @@ module {
     };
 
     ?{
-      name;
-      path;
-      referrer;
-      utmSource = orNone(cut(Text.toLower(get("u")), 100));
-      utmMedium = orNone(cut(Text.toLower(get("m")), 100));
-      utmCampaign = orNone(cut(Text.toLower(get("c")), 100));
-      ref = orNone(cut(Text.toLower(get("f")), 100));
-      language = orNone(cut(get("l"), 64));
-      timeZone = orNone(cut(get("z"), 64));
+      payload = {
+        name;
+        path;
+        referrer;
+        utmSource = orNone(cut(Text.toLower(get("u")), 100));
+        utmMedium = orNone(cut(Text.toLower(get("m")), 100));
+        utmCampaign = orNone(cut(Text.toLower(get("c")), 100));
+        ref = orNone(cut(Text.toLower(get("f")), 100));
+        language = orNone(cut(get("l"), 64));
+        timeZone = orNone(cut(get("z"), 64));
+      };
+      eventName;
+      eventValue;
     };
   };
 };

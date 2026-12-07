@@ -44,6 +44,7 @@ type RawStats = {
   pages: RawPageRow[];
   exitPages: RawPageRow[];
 };
+type RawHitDay = { day: bigint; rows: bigint; full: boolean };
 type Result<T> = { ok: T } | { err: string };
 
 /** The methods of the actor that the client calls (Actor.createActor returns an untyped actor). */
@@ -55,6 +56,7 @@ type CanisterActor = {
   overview(from: bigint, to: bigint): Promise<Result<RawSiteHours[]>>;
   realtime(site: string): Promise<Result<RawRealtime>>;
   live(site: string): Promise<Result<bigint>>;
+  raw_hit_days(site: string): Promise<Result<RawHitDay[]>>;
   list_sites(): Promise<Result<RawSite[]>>;
   list_public_sites(): Promise<string[]>;
   add_site(id: string, origins: string[]): Promise<Result<null>>;
@@ -145,6 +147,7 @@ export const idlFactory = ({ IDL }: { IDL: typeof IDLNamespace }) => {
     views: IDL.Nat,
     visitors: IDL.Nat,
   });
+  const RawHitDay = IDL.Record({ day: IDL.Nat, full: IDL.Bool, rows: IDL.Nat });
   const SiteHours = IDL.Record({ site: IDL.Text, hours: IDL.Vec(HourRow) });
   const MinuteRow = IDL.Record({
     minute: IDL.Nat,
@@ -166,6 +169,7 @@ export const idlFactory = ({ IDL }: { IDL: typeof IDLNamespace }) => {
     overview: IDL.Func([IDL.Nat, IDL.Nat], [Result(IDL.Vec(SiteHours))], ["query"]),
     realtime: IDL.Func([IDL.Text], [Result(Realtime)], ["query"]),
     live: IDL.Func([IDL.Text], [Result(IDL.Nat)], ["query"]),
+    raw_hit_days: IDL.Func([IDL.Text], [Result(IDL.Vec(RawHitDay))], ["query"]),
     list_sites: IDL.Func([], [Result(IDL.Vec(SiteInfo))], ["query"]),
     list_public_sites: IDL.Func([], [IDL.Vec(IDL.Text)], ["query"]),
     add_site: IDL.Func([IDL.Text, IDL.Vec(IDL.Text)], [Result(IDL.Null)], []),

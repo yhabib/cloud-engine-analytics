@@ -6,6 +6,7 @@ import DailyReset "DailyReset";
 import Errors "Errors";
 import Event "Event";
 import Health "Health";
+import Hits "Hits";
 import Hourly "Hourly";
 import Http "Http";
 import Live "Live";
@@ -67,6 +68,10 @@ persistent actor Analytics {
   // adds it; the other vars are unchanged. A site without patterns has no entry.
   var pathPatterns : PureMap.Map<Text, [Text]> = PureMap.empty();
 
+  // Raw hit rows of the last 90 days, one block for each site and day. Added after the first
+  // deploy: it starts empty on the upgrade that adds it; the other vars are unchanged.
+  var hits : Hits.State = Hits.empty();
+
   func patternsOf(site : Text) : [Text] {
     Option.get(PureMap.get(pathPatterns, Text.compare, site), []);
   };
@@ -75,9 +80,10 @@ persistent actor Analytics {
   transient var midnightTimer : ?Timer.TimerId = null;
 
   func resetNow() {
-    let s = DailyReset.run({ days = dayStateV5; live = liveState; salt; visitorWindow; siteWindow }, Time.now());
+    let s = DailyReset.run({ days = dayStateV5; live = liveState; hits; salt; visitorWindow; siteWindow }, Time.now());
     dayStateV5 := s.days;
     liveState := s.live;
+    hits := s.hits;
     salt := s.salt;
     visitorWindow := s.visitorWindow;
     siteWindow := s.siteWindow;
@@ -139,6 +145,7 @@ persistent actor Analytics {
       #list_viewers : () -> (site : Text);
       #live : () -> (site : Text);
       #overview : () -> (fromHour : Nat, toHour : Nat);
+      #raw_hit_days : () -> (site : Text);
       #realtime : () -> (site : Text);
       #remove_owner : () -> (p : Principal);
       #remove_site : () -> (id : Text);
@@ -204,7 +211,8 @@ persistent actor Analytics {
       visitorWindow := d.visitorWindow;
       siteWindow := d.siteWindow;
       if (d.response.status_code != 204) return d.response;
-      let ?parsed = Event.parse(req.body, site) else return Http.badRequest();
+      let ?pv = Event.parseWithValue(req.body, site) else return Http.badRequest();
+      let parsed = pv.payload;
       let payload = { parsed with path = PathPatterns.apply(patternsOf(site.id), parsed.path) };
       let c = UserAgent.classify(ua);
       let hit : Types.Hit = { payload with device = c.device; browser = c.browser; os = c.os };
@@ -212,6 +220,14 @@ persistent actor Analytics {
       let now = Time.now();
       let (nextDays, counted) = Store.recordCounted(dayStateV5, site.id, keys.visitorKey, now, hit, Store.maxVisitorsPerDay);
       dayStateV5 := nextDays;
+      let stored = Store.storedHit(dayStateV5, site.id, Visitor.dayOf(now), hit);
+      let (eventName, eventValue) = if (hit.name == Types.pageview) ("", "") else if (stored.name == "(other)") ("(other)", "") else (pv.eventName, pv.eventValue);
+      let input : Hits.Input = {
+        path = stored.path; referrer = stored.referrer; utmSource = stored.utmSource; utmMedium = stored.utmMedium;
+        utmCampaign = stored.utmCampaign; ref = stored.ref; device = stored.device; browser = stored.browser;
+        os = stored.os; language = stored.language; timeZone = stored.timeZone; eventName; eventValue;
+      };
+      hits := Hits.record(hits, site.id, keys.visitorKey, now, input, counted.sessions == 1 and hit.name == Types.pageview, Hits.maxRowsPerDay);
       if (hit.name == Types.pageview) {
         hourlyState := Hourly.record(hourlyState, site.id, now, counted);
         // Read the visitor's last page view before `Live.record` updates it.
@@ -239,6 +255,7 @@ persistent actor Analytics {
     minutes := Minutes.deleteSite(minutes, site);
     hourlyState := Hourly.deleteSite(hourlyState, site);
     rejects := Rejects.deleteSite(rejects, site);
+    hits := Hits.deleteSite(hits, site);
   };
 
   public shared query ({ caller }) func get_owners() : async Result.Result<[Principal], Text> {
@@ -379,5 +396,10 @@ persistent actor Analytics {
     if (not Owners.isOwner(owners, caller)) return #err(Errors.notAnOwner);
     deleteData(site);
     #ok;
+  };
+
+  public shared query ({ caller }) func raw_hit_days(site : Text) : async Result.Result<[Hits.RawHitDay], Text> {
+    if (not Owners.isOwner(owners, caller)) return #err(Errors.notAnOwner);
+    #ok(Hits.days(hits, site));
   };
 };

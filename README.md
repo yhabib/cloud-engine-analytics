@@ -103,7 +103,7 @@ On newer engines the engine operator holds the app record, so after the deploy y
 
 Each page view is one update call to your backend canister. It is paid in cycles from the engine. There is no other bill.
 
-A page view costs about 66 million cycles. 1 million page views cost about 66 trillion cycles.
+A page view costs about 69 million cycles. 1 million page views cost about 69 trillion cycles.
 
 1 trillion cycles is 1 XDR, a fixed rate.
 
@@ -123,7 +123,7 @@ The canister stops these beacons:
 - More than 30 beacons per minute from one IP (only when the IP is real): 429.
 - More than 3000 beacons per minute for one site: 429.
 
-It stores no IPs and no single hits, so forged beacons cannot leak data of real visitors.
+It stores no IPs, no visitor hashes of past days and no User-Agent in its rows, so forged beacons cannot leak data of real visitors.
 
 The canister cannot stop these:
 
@@ -142,7 +142,9 @@ There is no filter for forged beacons yet.
 
 ## What the canister stores
 
-The canister stores daily aggregates per site. It never stores single hits, IPs or visitor hashes of past days. A timer at 00:00 UTC drops the salt, the visitor hashes and the session state of the day before, even when no beacon arrives, and it runs again after each upgrade.
+The canister stores daily aggregates per site, and one small row for each accepted page view and custom event of the last 90 days. It never stores IPs or visitor hashes of past days. A timer at 00:00 UTC drops the salt, the visitor hashes and the session state of the day before, even when no beacon arrives, and it runs again after each upgrade.
+
+A row holds the minute since 00:00 UTC of its day; one integer id for each of path, referrer, `utm_source`, `utm_medium`, `utm_campaign`, `ref`, device, browser, OS, language, time zone, event name and event value; and a visitor number and a session number, both counted from 1 on that site and day. The ids point to lookup tables of the block of that site and day (text key to id). A row never holds the visitor hash, the IP or the User-Agent. Rows are kept 90 days and dropped at the 00:00 UTC reset. A site stores at most 500000 rows for each UTC day. Over that, the aggregates still count the hit, no row is stored, and the day is marked `full`. A row takes about 35 bytes of heap (measured for 1 million rows with `mops bench` and `canister/bench/hits-size.bench.mo`). Only an owner can call `raw_hit_days(site)`, a query that returns `day`, `rows` and `full` for each kept day of the site. `delete_site_data` and `remove_site` delete the rows of the site. Nothing reads the rows yet.
 
 For each UTC day it counts page views, sessions and unique visitors, in total and by:
 

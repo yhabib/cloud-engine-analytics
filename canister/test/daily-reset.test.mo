@@ -4,6 +4,7 @@ import Text "mo:core/Text";
 import PureMap "mo:core/pure/Map";
 import PureSet "mo:core/pure/Set";
 import DailyReset "../src/DailyReset";
+import Hits "../src/Hits";
 import Live "../src/Live";
 import RateLimit "../src/RateLimit";
 import Store "../src/Store";
@@ -28,6 +29,13 @@ func same(x : Types.Count, y : Types.Count) : Bool =
 
 func record(s : Store.State, site : Text, v : Text, t : Int, h : Types.Hit) : Store.State = Store.recordCounted(s, site, v, t, h, Store.maxVisitorsPerDay).0;
 
+let anyInput : Hits.Input = {
+  path = "/"; referrer = "(none)"; utmSource = "(none)"; utmMedium = "(none)"; utmCampaign = "(none)"; ref = "(none)";
+  device = "desktop"; browser = "firefox"; os = "linux"; language = "en"; timeZone = "UTC"; eventName = ""; eventValue = "";
+};
+func hitsOf(day : Nat) : Hits.State =
+  Hits.record(Hits.empty(), "a", "v1", day * dayNs + 10 * minNs, anyInput, true, Hits.maxRowsPerDay);
+
 func build(salt : ?{ day : Nat; bytes : Blob }) : DailyReset.State {
   var d = record(Store.empty(), "a", "v1", t100 + 10 * minNs, hit("/"));
   d := record(d, "a", "v2", t100 + 11 * minNs, hit("/x"));
@@ -35,7 +43,7 @@ func build(salt : ?{ day : Nat; bytes : Blob }) : DailyReset.State {
   let l = Live.record(Live.empty(), "a", "v1", t100 + 10 * minNs);
   let m = RateLimit.minuteOf(late);
   {
-    days = d; live = l; salt;
+    days = d; live = l; hits = hitsOf(100); salt;
     visitorWindow = RateLimit.increment(RateLimit.roll(RateLimit.empty(), m), "h");
     siteWindow = RateLimit.increment(RateLimit.roll(RateLimit.empty(), m), "s");
   };
@@ -117,5 +125,24 @@ suite("DailyReset", func() {
     let withPath : DailyReset.State = { st with days = { st.days with lastPath = PureMap.add(PureMap.empty<Text, Text>(), Text.compare, "a\nv1", "/") } };
     assert PureMap.size(DailyReset.run(withPath, late).days.lastPath) == 1;
     assert PureMap.size(DailyReset.run(withPath, 101 * dayNs).days.lastPath) == 0;
+  });
+
+  test("the visitor map is dropped: a visitor of yesterday gets a new number", func() {
+    var h = hitsOf(100);
+    h := Hits.record(h, "a", "v2", t100 + 11 * minNs, anyInput, true, Hits.maxRowsPerDay);
+    let r = DailyReset.run({ st with hits = h }, 101 * dayNs);
+    assert PureMap.size(r.hits.visitors) == 0;
+    // v2 was visitor 2 on day 100; on day 101 it is the first visitor.
+    let h2 = Hits.record(r.hits, "a", "v2", 101 * dayNs + 5 * minNs, anyInput, true, Hits.maxRowsPerDay);
+    let rows = Hits.rawRowsOf(h2, "a", 101);
+    assert rows.size() == 1 and rows[0].visitor == 1 and rows[0].session == 1;
+    assert Hits.rawRowsOf(h2, "a", 100).size() == 2;
+  });
+
+  test("a block of day d is dropped on day d + 90", func() {
+    let keep = DailyReset.run(st, (100 + Hits.retentionDays - 1 : Nat) * dayNs);
+    assert Hits.days(keep.hits, "a").size() == 1;
+    let gone = DailyReset.run(st, (100 + Hits.retentionDays : Nat) * dayNs);
+    assert Hits.days(gone.hits, "a").size() == 0;
   });
 });

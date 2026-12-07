@@ -150,6 +150,7 @@ const rules = {
     prepare: async () => okOf(await asCaller("controller").add_owner(extra)),
     restore: () => asCaller("controller").remove_owner(extra),
   },
+  raw_hit_days: { result: true, rule: ownerOnly(trapText("notAnOwner")), call: (a) => a.raw_hit_days(PRIVATE) },
   add_site: {
     result: true,
     rule: ownerOnly(trapText("notAnOwner")),
