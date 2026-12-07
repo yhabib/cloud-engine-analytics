@@ -5,6 +5,7 @@ import Beacon "Beacon";
 import DailyReset "DailyReset";
 import Errors "Errors";
 import Event "Event";
+import FilteredStats "FilteredStats";
 import Health "Health";
 import Hits "Hits";
 import Hourly "Hourly";
@@ -363,35 +364,11 @@ persistent actor Analytics {
     };
   };
 
-  // Interface stub: runs the access and range checks and returns an empty result.
+  // Totals, days and hours of the raw hits that match the filters (the lists come in a later change).
   public shared query ({ caller }) func filtered_stats(site : Text, from : Nat, to : Nat, filters : [Types.Filter]) : async Result.Result<Types.FilteredStats, Text> {
     if (not Sites.canRead(sites, publicSites, site, Owners.isOwner(owners, caller) or Viewers.isViewer(siteViewers, site, caller))) return #err(Errors.notAuthorized);
     if (from > to) return #err(Errors.invalidRange);
-    ignore filters;
-    #ok {
-      site;
-      from;
-      to;
-      firstDay = null;
-      partial = false;
-      total = { views = 0; sessions = 0; visitors = 0; bounces = 0 };
-      days = [];
-      hours = [];
-      paths = [];
-      referrers = [];
-      utmSources = [];
-      utmMediums = [];
-      utmCampaigns = [];
-      refs = [];
-      devices = [];
-      browsers = [];
-      oses = [];
-      languages = [];
-      timeZones = [];
-      events = [];
-      pages = [];
-      exitPages = [];
-    };
+    FilteredStats.compute(hits, site, from, to, filters, Time.now(), Hits.maxScanRows);
   };
 
   public shared query ({ caller }) func hourly(site : Text, fromHour : Nat, toHour : Nat) : async Result.Result<[Types.HourRow], Text> {

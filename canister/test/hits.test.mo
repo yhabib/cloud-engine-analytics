@@ -1,4 +1,5 @@
 import { suite; test } "mo:test";
+import Int "mo:core/Int";
 import Nat "mo:core/Nat";
 import PureMap "mo:core/pure/Map";
 import Text "mo:core/Text";
@@ -374,6 +375,73 @@ suite("Hits", func() {
       assert Hits.rowsOf(s, "g9", 0) == before[1];
       assert Hits.rowsOf(s, "g2900", 0) == before[2];
       assert Hits.days(s, "g9") == [{ day = 0; rows = 9; full = false }];
+    });
+  });
+
+  suite("read helpers", func() {
+    func build() : Hits.State {
+      var s = Hits.empty();
+      s := Hits.record(s, "a", "v1", 3 * dayNs, pv("/x"), true, Hits.maxRowsPerDay);
+      s := Hits.record(s, "a", "v1", 3 * dayNs + minNs, ev("signup", "pro"), false, Hits.maxRowsPerDay);
+      s := Hits.record(s, "a", "v2", 5 * dayNs, pv("/y"), true, 1);
+      s := Hits.record(s, "a", "v2", 5 * dayNs + minNs, pv("/y"), false, 1);
+      s;
+    };
+
+    test("maxScanRows is provisional 1_000_000", func() {
+      assert Hits.maxScanRows == 1_000_000;
+    });
+
+    test("firstDay is the oldest block day, null without blocks", func() {
+      assert Hits.firstDay(build(), "a") == ?3;
+      assert Hits.firstDay(build(), "b") == null;
+      assert Hits.firstDay(Hits.empty(), "a") == null;
+    });
+
+    test("blocksIn gives day, count and full for the days of the range", func() {
+      let s = build();
+      let all = Hits.blocksIn(s, "a", 0, 100);
+      assert all.size() == 2;
+      assert all[0].day == 3 and all[0].count == 2 and not all[0].full;
+      assert all[1].day == 5 and all[1].count == 1 and all[1].full;
+      assert Hits.blocksIn(s, "a", 4, 5).size() == 1;
+      assert Hits.blocksIn(s, "a", 6, 9).size() == 0;
+      assert Hits.blocksIn(s, "b", 0, 100).size() == 0;
+    });
+
+    test("idOf, textOf and textsOf follow the lookup table", func() {
+      let b = Hits.blocksIn(build(), "a", 3, 3)[0].block;
+      assert Hits.idOf(b, Hits.dimPath, "/x") == ?1;
+      assert Hits.idOf(b, Hits.dimPath, "/nope") == null;
+      assert Hits.idOf(b, Hits.dimEventName, "signup") == ?1;
+      assert Hits.textOf(b, Hits.dimEventValue, 1) == "pro";
+      assert Hits.textOf(b, Hits.dimPath, 0) == "" and Hits.textOf(b, Hits.dimPath, 99) == "";
+      assert Hits.tableSize(b, Hits.dimPath) == 2;
+      assert Hits.textsOf(b, Hits.dimPath) == ["", "/x", "/"];
+    });
+
+    test("columns and field readers agree with rawRowsOf, across frozen chunks", func() {
+      var s = Hits.empty();
+      var i = 0;
+      while (i < 6000) {
+        s := Hits.record(s, "a", "v" # Nat.toText(i % 7), 2 * dayNs + Int.fromNat(i) * 1_000_000_000, if (i % 5 == 0) ev("e" # Nat.toText(i % 3), "x") else pv("/p" # Nat.toText(i % 11)), i % 4 == 0, Hits.maxRowsPerDay);
+        i += 1;
+      };
+      let b = Hits.blocksIn(s, "a", 2, 2)[0].block;
+      let cols = Hits.columns(b);
+      let raw = Hits.rawRowsOf(s, "a", 2);
+      assert cols.w0.size() == raw.size();
+      i := 0;
+      while (i < raw.size()) {
+        let r = raw[i];
+        let (w0, w1, w2) = (cols.w0[i], cols.w1[i], cols.w2[i]);
+        assert Hits.minuteOfWord(w0) == r.minute and Hits.visitorOfWord(w0) == r.visitor and Hits.sessionOfWord(w0) == r.session;
+        assert Hits.eventNameOfWord(w2) == r.eventName and Hits.eventValueOfWord(w2) == r.eventValue;
+        let ids = [r.path, r.referrer, r.utmSource, r.utmMedium, r.utmCampaign, r.ref, r.device, r.browser, r.os, r.language, r.timeZone];
+        var d = 0;
+        while (d < 11) { assert Hits.dimOfWords(d, w0, w1, w2) == ids[d]; d += 1 };
+        i += 1;
+      };
     });
   });
 });
