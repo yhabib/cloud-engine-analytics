@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { docsUrl } from "../lib/docs-url.ts";
 import { canisterParam } from "../lib/links.ts";
+import { outsideLinkAttrs } from "../lib/outside-link.ts";
 import { settingsPath, sitePath } from "../lib/shared.ts";
 import { ThemeToggle } from "./ThemeToggle.tsx";
 import type { AuthState } from "./useAuth.ts";
@@ -12,6 +13,7 @@ export function AppHeader(props: { page: "dashboard" | "settings"; auth: AuthSta
   const nav = useRef<HTMLElement>(null);
   const canister = canisterParam(globalThis.location?.search ?? "") ?? undefined;
   const home = sitePath(null, { canister });
+  const docs = docsUrl();
   const current = (name: string) => (page === name ? "page" : undefined);
 
   // The compact menu closes on Escape and on a click outside of it.
@@ -71,7 +73,9 @@ export function AppHeader(props: { page: "dashboard" | "settings"; auth: AuthSta
         <a href={settingsPath(canister)} aria-current={current("settings")}>
           Settings
         </a>
-        <a href={docsUrl()}>Docs</a>
+        <a href={docs} {...outsideLinkAttrs(docs)}>
+          Docs
+        </a>
       </nav>
       <span class="dash-spacer" />
       <ThemeToggle />
