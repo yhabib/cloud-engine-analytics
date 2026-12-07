@@ -59,10 +59,8 @@ export function axisLabels(series: readonly Bucket[], rangeId: string, { kind, z
   const n = series.length;
   const k = kind ?? seriesKind(rangeId);
   if (k === "hour") {
-    // Without a zone or kind, a preset keeps its plain UTC labels.
-    const legacy = zone === undefined && kind === undefined;
     return series.map((b, i) => ({
-      text: legacy && i === 0 ? "00:00 UTC" : i % 6 === 0 ? hourLabel(b.hour ?? 0, zone ?? "utc", { timeZone }) : "",
+      text: i % 6 === 0 ? hourLabel(b.hour ?? 0, zone ?? "utc", { timeZone }) : "",
       end: false,
     }));
   }

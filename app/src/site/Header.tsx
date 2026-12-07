@@ -74,12 +74,11 @@ export function Header(props: {
   onCustom: () => void;
   siteMenu?: Ref<MenuHandle>;
   metricMenu?: Ref<MenuHandle>;
-  rangeMenu?: Ref<MenuHandle>;
   stale?: boolean;
   // Goes between the sentence and the change sentence: the live count.
   children?: ComponentChildren;
 }) {
-  const { state, actions, onCustom, siteMenu, metricMenu, rangeMenu, stale, children } = props;
+  const { state, actions, onCustom, siteMenu, metricMenu, stale, children } = props;
   const { bucket } = useContext(ChartContext);
   const { stats, site } = state;
   const today = todayDay();
@@ -126,7 +125,7 @@ export function Header(props: {
     }));
     const pickRange = (id: string) => (id === CUSTOM_RANGE.id ? onCustom() : actions.selectRange(id));
     const rangeChip = (phrase: string) => (
-      <Menu items={rangeItems} onPick={pickRange} handle={rangeMenu} label="Range">
+      <Menu items={rangeItems} onPick={pickRange} label="Range">
         {phrase}
       </Menu>
     );

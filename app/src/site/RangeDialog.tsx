@@ -3,7 +3,7 @@ import { Dialog } from "../components/Dialog.tsx";
 import { checkRange } from "../lib/custom-range.ts";
 import { dayOfIso, isoOfDay, MAX_CUSTOM_DAYS, todayDay } from "../lib/shared.ts";
 
-// The custom range: two UTC dates, checked as the legacy picker did.
+// The custom range: two UTC dates, checked by checkRange.
 export function RangeDialog(props: {
   open: boolean;
   onClose: () => void;

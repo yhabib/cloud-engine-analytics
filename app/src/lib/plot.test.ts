@@ -98,9 +98,9 @@ test("axis and chart labels for hour and minute ranges", () => {
   const d = Math.floor(Date.UTC(2026, 11, 3) / D);
   const hb = hourBuckets([], d, Date.UTC(2026, 11, 3, 10));
   for (const rangeId of ["today", "yesterday"]) {
-    const labels = axisLabels(hb, rangeId);
+    const labels = axisLabels(hb, rangeId, { kind: "hour", zone: "utc" });
     const texts = labels.map((l) => l.text);
-    assert.deepEqual(texts.filter(Boolean), ["00:00 UTC", "06:00", "12:00", "18:00"]);
+    assert.deepEqual(texts.filter(Boolean), ["00:00", "06:00", "12:00", "18:00"]);
     assert.equal(texts[6], "06:00");
     assert.equal(
       labels.every((l) => !l.end),
