@@ -27,7 +27,8 @@ export const RANGES = [
 
 export const DEFAULT_RANGE = "30d";
 
-// The note view: the days around one date, opened by /sites/<site>?range=note&day=<utc-day>.
+// The note view: the days around one date, opened by /site/?id=<site>&range=note&day=<utc-day>
+// (other query parameters such as canister and metric are kept).
 // Not part of RANGES, so no menu item and no shortcut.
 export const NOTE_RANGE = "note";
 export const NOTE_SPAN = 7;
