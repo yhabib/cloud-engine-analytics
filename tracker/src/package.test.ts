@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { start } from "./tracker";
 
-function setup(hostname = "example.com") {
+function setup(hostname = "example.com", ignore: string | null = null) {
   const sent: any[] = [];
   const location = { hostname, pathname: "/a", search: "" };
   const history = { pushState: vi.fn(), replaceState: vi.fn() };
@@ -12,6 +12,8 @@ function setup(hostname = "example.com") {
     addEventListener: vi.fn(),
   };
   vi.stubGlobal("window", win);
+  const storage = { getItem: vi.fn(() => ignore), setItem: vi.fn(), removeItem: vi.fn(), clear: vi.fn() };
+  vi.stubGlobal("localStorage", storage);
   vi.stubGlobal("navigator", {
     language: "en",
   });
@@ -21,7 +23,7 @@ function setup(hostname = "example.com") {
       sent.push([u, new URLSearchParams(init.body)]), Promise.resolve(new Response(null, { status: 204 }))
     ),
   );
-  return { sent, win, history };
+  return { sent, win, history, storage };
 }
 
 const load = async () => (await import("./package")).init;
@@ -97,6 +99,33 @@ describe("init", () => {
     const t = (await load())(opts);
     t.track("x");
     expect(sent).toHaveLength(0);
+  });
+
+  it("sends from localhost with allowLocalhost: true", async () => {
+    const { sent } = setup("localhost");
+    const t = (await load())({ ...opts, allowLocalhost: true });
+    t.track("x");
+    expect(sent).toHaveLength(2);
+  });
+
+  it("still sends nothing on localhost with allowLocalhost: false", async () => {
+    const { sent } = setup("localhost");
+    (await load())({ ...opts, allowLocalhost: false });
+    expect(sent).toHaveLength(0);
+  });
+
+  it("sends nothing when the cea_ignore opt-out is set", async () => {
+    const { sent, win, history, storage } = setup("localhost", "true");
+    const push = history.pushState;
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const t = (await load())({ ...opts, allowLocalhost: true });
+    t.track("x");
+    expect(sent).toHaveLength(0);
+    expect(win.history.pushState).toBe(push);
+    expect(log).toHaveBeenCalledTimes(1);
+    expect(log).toHaveBeenCalledWith("cea: ignored (cea_ignore)");
+    expect(storage.setItem).not.toHaveBeenCalled();
+    log.mockRestore();
   });
 
   it("sends an event beacon from track", async () => {

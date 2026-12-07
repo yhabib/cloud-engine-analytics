@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { start } from "./tracker";
 
 function setup(
@@ -12,6 +12,8 @@ function setup(
     patterns?: string;
     search?: string;
     prerendering?: boolean;
+    allowLocalhost?: string;
+    ignore?: string | null | "throw";
   } = {},
 ) {
   const sent: any[] = [];
@@ -47,6 +49,17 @@ function setup(
   };
   Object.defineProperty(win.document, "cookie", { get: fail("cookie") });
   Object.defineProperty(win, "localStorage", { get: fail("localStorage") });
+  const storage = {
+    getItem: vi.fn((k: string) => {
+      if (opts.ignore === "throw") throw new Error("blocked");
+      return k === "cea_ignore" ? (opts.ignore ?? null) : null;
+    }),
+    setItem: vi.fn(),
+    removeItem: vi.fn(),
+    clear: vi.fn(),
+  };
+  vi.stubGlobal("localStorage", storage);
+  const log = vi.spyOn(console, "log").mockImplementation(() => {});
   Object.defineProperty(win, "sessionStorage", { get: fail("sessionStorage") });
   vi.stubGlobal("navigator", {
     language: "de-CH",
@@ -69,13 +82,20 @@ function setup(
                 ? (opts.hashRoutes ?? null)
                 : n === "data-path-patterns"
                   ? (opts.patterns ?? null)
-                  : "https://c.icp0.io//",
+                  : n === "data-allow-localhost"
+                    ? (opts.allowLocalhost ?? null)
+                    : "https://c.icp0.io//",
         };
   const api = start(win, script);
-  return { api, sent, win, location, listeners, docListeners, history, origPush, origReplace, script };
+  return { api, sent, win, location, listeners, docListeners, history, origPush, origReplace, script, storage, log };
 }
 
 describe("tracker", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
   it("sends the grouped path and still sends a page view on a route change", () => {
     const { sent, origPush, history, api } = setup({ pathname: "/proposal/42", patterns: "/proposal/:id" });
     expect(sent[0][1].get("p")).toBe("/proposal/:id");
@@ -313,5 +333,83 @@ describe("tracker", () => {
     expect(sent).toHaveLength(2);
     expect(sent[1][1].get("n")).toBe("");
     expect(sent[1][1].get("p")).toBe("/a");
+  });
+
+  describe("opt-out (cea_ignore)", () => {
+    it('sends nothing and logs once when the flag is "true"', () => {
+      const { api, sent, history, origPush, origReplace, listeners, docListeners, win, log, storage } = setup({
+        ignore: "true",
+      });
+      api.track("x");
+      expect(sent).toHaveLength(0);
+      expect(history.pushState).toBe(origPush);
+      expect(history.replaceState).toBe(origReplace);
+      expect(Object.keys(listeners)).toHaveLength(0);
+      expect(Object.keys(docListeners)).toHaveLength(0);
+      expect(win.__cea).toBeUndefined();
+      expect(log).toHaveBeenCalledTimes(1);
+      expect(log).toHaveBeenCalledWith("cea: ignored (cea_ignore)");
+      expect(storage.getItem).toHaveBeenCalledWith("cea_ignore");
+    });
+
+    it.each(["false", null, "1", "TRUE"])("changes nothing for %j", (v) => {
+      const { sent, log } = setup({ ignore: v });
+      expect(sent).toHaveLength(1);
+      expect(log).not.toHaveBeenCalled();
+    });
+
+    it("sends normally when getItem throws", () => {
+      const { sent, log } = setup({ ignore: "throw" });
+      expect(sent).toHaveLength(1);
+      expect(log).not.toHaveBeenCalled();
+    });
+
+    it("stays silent without a config", () => {
+      const { sent, log } = setup({ attrs: false, ignore: "true" });
+      expect(sent).toHaveLength(0);
+      expect(log).not.toHaveBeenCalled();
+    });
+
+    it("never writes to storage", () => {
+      for (const ignore of ["true", "false", null, "throw"] as const) {
+        const { api, win, storage } = setup({ ignore });
+        api.track("x");
+        win.history.pushState(null, "", "/b");
+        expect(storage.setItem).not.toHaveBeenCalled();
+        expect(storage.removeItem).not.toHaveBeenCalled();
+        expect(storage.clear).not.toHaveBeenCalled();
+      }
+    });
+  });
+
+  describe("data-allow-localhost", () => {
+    it.each(["localhost", "127.0.0.1", "app.localhost", "[::1]"])("sends the page view on %s", (hostname) => {
+      const { sent, api } = setup({ hostname, allowLocalhost: "true" });
+      expect(sent).toHaveLength(1);
+      api.track("x");
+      expect(sent).toHaveLength(2);
+    });
+
+    it.each([undefined, "false"])("sends nothing on localhost when the attribute is %j", (allowLocalhost) => {
+      const { sent } = setup({ hostname: "localhost", allowLocalhost });
+      expect(sent).toHaveLength(0);
+    });
+
+    it("sends nothing with an empty hostname", () => {
+      const { sent, api } = setup({ hostname: "", allowLocalhost: "true" });
+      api.track("x");
+      expect(sent).toHaveLength(0);
+    });
+
+    it("sends nothing when navigator.webdriver is true", () => {
+      const { sent } = setup({ hostname: "localhost", allowLocalhost: "true", webdriver: true });
+      expect(sent).toHaveLength(0);
+    });
+
+    it("sends nothing when the opt-out is set", () => {
+      const { sent, log } = setup({ hostname: "localhost", allowLocalhost: "true", ignore: "true" });
+      expect(sent).toHaveLength(0);
+      expect(log).toHaveBeenCalledTimes(1);
+    });
   });
 });

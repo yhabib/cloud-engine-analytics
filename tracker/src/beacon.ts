@@ -12,35 +12,24 @@ export type Beacon = {
 };
 
 export function encode(b: Beacon): string {
-  const pairs: [string, string][] = [
-    ["n", b.n],
-    ["p", b.p],
-    ["r", b.r],
-    ["u", b.u],
-    ["m", b.m],
-    ["c", b.c],
-    ["f", b.f],
-    ["l", b.l],
-    ["z", b.z],
-  ];
-  if (typeof b.v === "string" && b.v !== "") pairs.push(["v", b.v]);
-  return new URLSearchParams(pairs).toString();
+  const pairs: [string, string][] = [..."nprumcflz"].map((k) => [k, b[k as "n"]]);
+  if (b.v && typeof b.v === "string") pairs.push(["v", b.v]);
+  return "" + new URLSearchParams(pairs);
 }
 
 export function send(endpoint: string, beacon: Beacon): boolean {
   const body = encode(beacon);
-  const fallback = (): void => {
+  const fallback = (): boolean => {
     try {
-      navigator.sendBeacon(endpoint, body);
-    } catch {}
+      return navigator.sendBeacon(endpoint, body);
+    } catch {
+      return false;
+    }
   };
   try {
     fetch(endpoint, { method: "POST", body, keepalive: true, mode: "cors", credentials: "omit" }).catch(fallback);
     return true;
-  } catch {}
-  try {
-    return navigator.sendBeacon(endpoint, body);
   } catch {
-    return false;
+    return fallback();
   }
 }
