@@ -6,6 +6,7 @@ export function init(options: {
   siteId: string;
   canisterUrl: string;
   hashRoutes?: boolean;
+  allowLocalhost?: boolean;
   pathPatterns?: string[];
 }): Tracker {
   if (typeof window === "undefined") return { track() {} };
@@ -14,6 +15,7 @@ export function init(options: {
     "data-canister-url": options.canisterUrl,
   };
   if (options.hashRoutes === false) attrs["data-hash-routes"] = "false";
+  if (options.allowLocalhost === true) attrs["data-allow-localhost"] = "true";
   if (options.pathPatterns?.length) attrs["data-path-patterns"] = options.pathPatterns.join(" ");
   return start(window, {
     getAttribute: (name) => attrs[name] ?? null,

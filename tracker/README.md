@@ -1,6 +1,6 @@
 # cloud-engine-analytics
 
-Privacy-friendly web analytics for sites on the Internet Computer. This package sends page views and custom events to your own analytics canister, with no cookie, no localStorage and no sessionStorage.
+Privacy-friendly web analytics for sites on the Internet Computer. This package sends page views and custom events to your own analytics canister, The tracker sets no cookie and writes no localStorage or sessionStorage; it only reads the `cea_ignore` opt-out flag that the owner sets by hand.
 
 ## Install
 
@@ -19,15 +19,30 @@ const tracker = init({
 });
 ```
 
-`init({ siteId, canisterUrl, hashRoutes?, pathPatterns? })`:
+`init({ siteId, canisterUrl, hashRoutes?, pathPatterns?, allowLocalhost? })`:
 
 - `siteId` and `canisterUrl` are the values of `data-site-id` and `data-canister-url` of the script tag.
 - `hashRoutes` defaults to `true`. `false` turns off page views on hash route changes (`/#/about` counts as `/about`).
+- `allowLocalhost` defaults to `false`. `true` sends from localhost while you test, like `data-allow-localhost="true"` of the script tag.
 - `pathPatterns` is a list like `["/proposal/:id"]` that groups matching paths.
 
 `init` returns an object with `track`. Calling `init` again with the same site ID and canister URL returns the tracker already started.
 
-Nothing is sent on localhost (`localhost`, `*.localhost`, `127.*`, `0.0.0.0`, `::1`) or when `navigator.webdriver` is true.
+Nothing is sent on localhost (`localhost`, `*.localhost`, `127.*`, `0.0.0.0`, `::1`) unless you pass `allowLocalhost: true`, or when `navigator.webdriver` is true.
+
+## Keep your own visits out
+
+Run this once per browser and origin in the browser console on the site's own origin:
+
+```js
+localStorage.cea_ignore = "true";
+```
+
+The tracker then sends nothing and logs one line (`cea: ignored (cea_ignore)`) to the console. Undo it with `localStorage.removeItem("cea_ignore")`. The tracker only reads the flag.
+
+## Test on localhost
+
+With `allowLocalhost: true` the tracker sends from localhost. The localhost origin, with its port (for example `http://localhost:5173`), must be in the allowed origins of the site (add it with `add_site`, or use a separate test site), or the canister refuses the beacons. A `file://` page still sends nothing, so serve the page with a local HTTP server. Remove the option, or the origin, for production.
 
 ## Custom events
 
