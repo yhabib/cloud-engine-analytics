@@ -51,6 +51,10 @@ expect_error() {
 pkg() { printf '{ "name": "x", "version": "%s" }\n' "$1" > "$tmp/package-$1.json"; echo "$tmp/package-$1.json"; }
 
 printf '# Changelog\n\n## 0.3.0\n\nNo bullets here.\n\n## 0.2.0\n\n- x\n' > "$tmp/nobullet.md"
+printf '# Changelog\n\n## Unreleased\n\n- Pending change.\n\n## 0.1.0\n\n- First release.\n' > "$tmp/unreleased-bullet.md"
+printf '# Changelog\n\n## Unreleased\n\n### Added\n\n## 0.1.0\n\n- First release.\n' > "$tmp/unreleased-heading.md"
+printf '# Changelog\n\n## Unreleased\n\n   \n\t\n\n## 0.1.0\n\n- First release.\n' > "$tmp/unreleased-blank.md"
+printf '# Changelog\n\n## 0.1.0\n\n- First release.\n' > "$tmp/no-unreleased.md"
 
 expect_error "missing version" v0.3.0 "$fixture" "$(pkg 0.3.0)"
 expect_error "section without a bullet" v0.3.0 "$tmp/nobullet.md" "$(pkg 0.3.0)"
@@ -59,6 +63,8 @@ expect_error "short tag" v0.1 "$fixture" "$(pkg 0.1.0)"
 expect_error "pre-release tag" v0.1.0-rc.1 "$fixture" "$(pkg 0.1.0)"
 expect_error "tag differs from package.json" v0.1.0 "$fixture" "$(pkg 0.2.0)"
 expect_error "missing changelog file" v0.2.0 "$tmp/none.md" "$(pkg 0.2.0)"
+expect_error "unreleased has a bullet" v0.1.0 "$tmp/unreleased-bullet.md" "$(pkg 0.1.0)"
+expect_error "unreleased has a subsection heading" v0.1.0 "$tmp/unreleased-heading.md" "$(pkg 0.1.0)"
 
 # Passing cases.
 for v in 0.1.0 0.2.0 0.10.0; do
@@ -68,6 +74,24 @@ for v in 0.1.0 0.2.0 0.10.0; do
     bad "check fails for v$v"
   fi
 done
+
+if RELEASE_ALLOW_UNRELEASED=1 RELEASE_CHANGELOG="$tmp/unreleased-bullet.md" RELEASE_PACKAGE_JSON="$(pkg 0.1.0)" bash scripts/release.sh --check v0.1.0 >/dev/null; then
+  ok "unreleased bullet passes with RELEASE_ALLOW_UNRELEASED=1"
+else
+  bad "unreleased bullet failed with RELEASE_ALLOW_UNRELEASED=1"
+fi
+
+if RELEASE_CHANGELOG="$tmp/unreleased-blank.md" RELEASE_PACKAGE_JSON="$(pkg 0.1.0)" bash scripts/release.sh --check v0.1.0 >/dev/null; then
+  ok "unreleased with only blank lines passes"
+else
+  bad "unreleased with only blank lines failed"
+fi
+
+if RELEASE_CHANGELOG="$tmp/no-unreleased.md" RELEASE_PACKAGE_JSON="$(pkg 0.1.0)" bash scripts/release.sh --check v0.1.0 >/dev/null; then
+  ok "changelog without Unreleased heading passes"
+else
+  bad "changelog without Unreleased heading failed"
+fi
 
 # A bad tag must fail before any build or output directory.
 if bash scripts/release.sh 0.1.0 "$tmp/out" 2>/dev/null || [ -e "$tmp/out" ]; then bad "bad tag built something"; else ok "no output on a bad tag"; fi

@@ -5,6 +5,8 @@
 # Usage: bash scripts/release.sh <tag> <out-dir>
 #        bash scripts/release.sh --check <tag>    (checks only: no build, no files)
 #
+# Fails if the "## Unreleased" section of CHANGELOG.md has any non-blank line;
+# set RELEASE_ALLOW_UNRELEASED=1 to skip this check (used by scripts/ci/release.sh).
 # RELEASE_CHANGELOG and RELEASE_PACKAGE_JSON override the files that are read
 # (used by scripts/release-test.sh). When sourced, it only defines functions.
 set -euo pipefail
@@ -51,6 +53,12 @@ check_release() {
   RELEASE_VERSION="${tag#v}"
   RELEASE_NOTES="$(changelog_section "$changelog" "$RELEASE_VERSION")"
   printf '%s\n' "$RELEASE_NOTES" | grep -q '^- ' || fail "the '## $RELEASE_VERSION' section of $changelog has no '- ' line."
+  if [ "${RELEASE_ALLOW_UNRELEASED:-}" != "1" ]; then
+    local unreleased
+    unreleased="$(changelog_section "$changelog" Unreleased)"
+    [ -z "$unreleased" ] ||
+      fail "the '## Unreleased' section of $changelog has entries; move them into '## $RELEASE_VERSION' before tagging $tag."
+  fi
 }
 
 # stage_wasm <canister> <out-dir>: copies the built artifact of icp build under
