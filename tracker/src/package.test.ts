@@ -14,8 +14,13 @@ function setup(hostname = "example.com") {
   vi.stubGlobal("window", win);
   vi.stubGlobal("navigator", {
     language: "en",
-    sendBeacon: (u: string, d: string) => (sent.push([u, new URLSearchParams(d)]), true),
   });
+  vi.stubGlobal(
+    "fetch",
+    (u: string, init: { body: string }) => (
+      sent.push([u, new URLSearchParams(init.body)]), Promise.resolve(new Response(null, { status: 204 }))
+    ),
+  );
   return { sent, win, history };
 }
 

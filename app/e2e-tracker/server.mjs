@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const trackerDistDir = resolve(here, "../../tracker/dist");
+const beaconBundlePath = resolve(here, "../../tracker/probe-dist/beacon.js");
 const corsFixturePath = resolve(here, "../../canister/test/fixtures/cors.mo");
 
 const PROBE_PORT = 4180;
@@ -67,8 +68,49 @@ ${meta}
 </html>`;
 }
 
+// Probe page that runs the real `send` from src/beacon.ts (bundled as the global `ceaBeacon`).
+function renderSendHtml(id) {
+  const endpoint = `http://localhost:${CANISTER_PORT}/e?site=s&id=${encodeURIComponent(id)}`;
+  const beacon = { n: "", p: "/a b", r: "", u: "x", m: "", c: "", f: "", l: "en", z: "Europe/Zurich" };
+  return `<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<title>send</title>
+<script src="/beacon.js"></script>
+</head>
+<body>
+<script>window.sendResult = ceaBeacon.send(${JSON.stringify(endpoint)}, ${JSON.stringify(beacon)});</script>
+</body>
+</html>`;
+}
+
 const probeServer = createServer((req, res) => {
   const url = new URL(req.url ?? "/", `http://127.0.0.1:${PROBE_PORT}`);
+
+  if (req.method === "GET" && url.pathname === "/send") {
+    const id = url.searchParams.get("id") ?? "";
+    if (!id) {
+      res.writeHead(400, { "content-type": "text/plain; charset=utf-8" });
+      res.end("invalid query parameters");
+      return;
+    }
+    res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+    res.end(renderSendHtml(id));
+    return;
+  }
+
+  if (req.method === "GET" && url.pathname === "/beacon.js") {
+    if (!existsSync(beaconBundlePath)) {
+      res.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
+      res.end("run `npm run build:probe -w tracker` first");
+      return;
+    }
+    res.writeHead(200, { "content-type": TYPES[".js"] });
+    res.end(readFileSync(beaconBundlePath));
+    return;
+  }
 
   if (req.method === "GET" && url.pathname === "/health") {
     res.writeHead(200, { "content-type": "text/plain; charset=utf-8" });
@@ -124,9 +166,11 @@ const canisterServer = createServer((req, res) => {
   }
 
   const id = url.searchParams.get("id") ?? "";
-  req.resume();
+  const chunks = [];
+  req.on("data", (chunk) => chunks.push(chunk));
   req.on("end", () => {
     const entry = {
+      body: Buffer.concat(chunks).toString("utf8"),
       method: req.method ?? "",
       url: req.url ?? "",
       origin: req.headers.origin ?? null,

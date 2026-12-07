@@ -22,40 +22,96 @@ describe("encode", () => {
 });
 
 describe("send", () => {
-  it("calls sendBeacon once with the endpoint and the encoded string", () => {
+  const url = "https://c.icp0.io/e?site=s";
+  const body = "n=&p=%2Fa+b&r=&u=x&m=&c=&f=&l=en&z=Europe%2FZurich";
+  const flush = () => new Promise((r) => setTimeout(r, 0));
+  const ok = () => Promise.resolve(new Response(null, { status: 204 }));
+
+  it("calls fetch once with the exact init and does not call sendBeacon", async () => {
+    const fetchMock = vi.fn((_u: string, _i: RequestInit) => ok());
     const sendBeacon = vi.fn(() => true);
+    vi.stubGlobal("fetch", fetchMock);
     vi.stubGlobal("navigator", { sendBeacon });
-    send("https://c.icp0.io/e?site=s", beacon);
+    expect(send(url, beacon)).toBe(true);
+    await flush();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledWith(url, {
+      method: "POST",
+      body,
+      keepalive: true,
+      mode: "cors",
+      credentials: "omit",
+    });
+    expect(Object.keys(fetchMock.mock.calls[0]![1])).not.toContain("headers");
+    expect(sendBeacon).not.toHaveBeenCalled();
+  });
+
+  it("falls back to sendBeacon when fetch is missing", () => {
+    const sendBeacon = vi.fn(() => true);
+    vi.stubGlobal("fetch", undefined);
+    vi.stubGlobal("navigator", { sendBeacon });
+    expect(send(url, beacon)).toBe(true);
     expect(sendBeacon).toHaveBeenCalledTimes(1);
-    expect(sendBeacon).toHaveBeenCalledWith(
-      "https://c.icp0.io/e?site=s",
-      "n=&p=%2Fa+b&r=&u=x&m=&c=&f=&l=en&z=Europe%2FZurich",
+    expect(sendBeacon).toHaveBeenCalledWith(url, body);
+  });
+
+  it("falls back to sendBeacon when fetch throws, and returns its result", () => {
+    const sendBeacon = vi.fn(() => false);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => {
+        throw new Error("boom");
+      }),
     );
+    vi.stubGlobal("navigator", { sendBeacon });
+    expect(send(url, beacon)).toBe(false);
+    expect(sendBeacon).toHaveBeenCalledWith(url, body);
   });
 
-  it("passes the return value through", () => {
-    vi.stubGlobal("navigator", { sendBeacon: () => true });
-    expect(send("/e", beacon)).toBe(true);
-    vi.stubGlobal("navigator", { sendBeacon: () => false });
-    expect(send("/e", beacon)).toBe(false);
+  it("falls back to sendBeacon once when the fetch promise rejects", async () => {
+    const sendBeacon = vi.fn(() => true);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.reject(new TypeError("network"))),
+    );
+    vi.stubGlobal("navigator", { sendBeacon });
+    expect(send(url, beacon)).toBe(true);
+    expect(sendBeacon).not.toHaveBeenCalled();
+    await flush();
+    expect(sendBeacon).toHaveBeenCalledTimes(1);
+    expect(sendBeacon).toHaveBeenCalledWith(url, body);
   });
 
-  it("returns false when sendBeacon is missing", () => {
-    vi.stubGlobal("navigator", {});
-    expect(send("/e", beacon)).toBe(false);
-  });
-
-  it("returns false when navigator is missing", () => {
-    vi.stubGlobal("navigator", undefined);
-    expect(send("/e", beacon)).toBe(false);
-  });
-
-  it("returns false when sendBeacon throws", () => {
+  it("swallows errors (vitest fails the run on an unhandled rejection) when the fetch promise rejects and sendBeacon throws or is missing", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.reject(new TypeError("network"))),
+    );
     vi.stubGlobal("navigator", {
       sendBeacon: () => {
         throw new Error("boom");
       },
     });
-    expect(send("/e", beacon)).toBe(false);
+    expect(send(url, beacon)).toBe(true);
+    vi.stubGlobal("navigator", undefined);
+    expect(send(url, beacon)).toBe(true);
+    await flush();
+    await flush();
+  });
+
+  it("returns false when no path can start", () => {
+    vi.stubGlobal("fetch", undefined);
+    vi.stubGlobal("navigator", {});
+    expect(send(url, beacon)).toBe(false);
+    vi.stubGlobal("navigator", undefined);
+    expect(send(url, beacon)).toBe(false);
+    vi.stubGlobal("navigator", {
+      sendBeacon: () => {
+        throw new Error("boom");
+      },
+    });
+    expect(send(url, beacon)).toBe(false);
+    vi.stubGlobal("navigator", { sendBeacon: () => false });
+    expect(send(url, beacon)).toBe(false);
   });
 });

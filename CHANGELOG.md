@@ -4,6 +4,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ## Unreleased
 
+- Tracker: sends each beacon with a CORS `fetch` (keepalive, no credentials), so sites with a strict Referrer-Policy keep their page views; `sendBeacon` is the second path.
 - Analytics canister: every HTTP response carries `Access-Control-Allow-Origin: *`, so the tracker can send its beacon with a CORS fetch.
 - Dashboard app: each metric tile shows its change against the previous period (lower is better for the bounce rate), and a Previous period switch draws the previous period as a faint line on the chart. No change and no line in Realtime or when the previous period is not fully stored.
 - Tracker npm package: `cloud-engine-analytics` now ships a README, the LICENSE, only the public type declarations, package metadata and `sideEffects: false`, and no longer declares `engines` (the Node.js 24 requirement moved to the repository root).

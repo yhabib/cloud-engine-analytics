@@ -62,10 +62,10 @@ describe("beacon contract fixture", () => {
       const sent = [];
       vi.stubGlobal("navigator", {
         language: ex.browserLanguage,
-        sendBeacon: (url, data) => {
-          sent.push({ url, data });
-          return true;
-        },
+      });
+      vi.stubGlobal("fetch", (url, init) => {
+        sent.push({ url, data: init.body });
+        return Promise.resolve(new Response(null, { status: 204 }));
       });
       vi.spyOn(Intl, "DateTimeFormat").mockImplementation(() => ({
         resolvedOptions: () => ({ timeZone: ex.browserTimeZone }),

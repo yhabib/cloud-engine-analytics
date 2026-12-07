@@ -28,8 +28,18 @@ export function encode(b: Beacon): string {
 }
 
 export function send(endpoint: string, beacon: Beacon): boolean {
+  const body = encode(beacon);
+  const fallback = (): void => {
+    try {
+      navigator.sendBeacon(endpoint, body);
+    } catch {}
+  };
   try {
-    return navigator.sendBeacon(endpoint, encode(beacon));
+    fetch(endpoint, { method: "POST", body, keepalive: true, mode: "cors", credentials: "omit" }).catch(fallback);
+    return true;
+  } catch {}
+  try {
+    return navigator.sendBeacon(endpoint, body);
   } catch {
     return false;
   }

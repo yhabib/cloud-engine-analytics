@@ -5,6 +5,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
 npm ci
 npm run build -w tracker
+npm run build:probe -w tracker
 cd app
 
 if [ "$(uname -s)" != "Linux" ] || [ "$(id -u)" -eq 0 ] || sudo -n true 2>/dev/null; then
