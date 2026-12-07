@@ -1,6 +1,6 @@
 import { build as bundle, type Plugin } from "esbuild";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import { fontsDir, stylesDir as sharedStylesDir, uiDir } from "@cloud-engine-analytics/shared/paths.mjs";
@@ -9,6 +9,7 @@ import { applyShell, GITHUB_URL } from "@cloud-engine-analytics/shared/shell.mjs
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const trackerFile = resolve(here, "../tracker/dist/tracker.js");
+const autoTrackerFile = resolve(here, "../tracker/dist/tracker.auto.js");
 export const defaultOutDir = join(here, "dist");
 
 const canisterIdPattern = /^[a-z2-7]{5}(-[a-z2-7]{1,5}){1,10}$/;
@@ -122,10 +123,12 @@ export async function build(
   env: NodeJS.ProcessEnv = process.env,
   { plugins = [] }: { plugins?: Plugin[] } = {},
 ): Promise<void> {
-  if (!existsSync(trackerFile)) {
-    throw new Error(
-      "tracker/dist/tracker.js not found: run `npm ci && npm run build -w tracker` in the repo root first.",
-    );
+  for (const file of [trackerFile, autoTrackerFile]) {
+    if (!existsSync(file)) {
+      throw new Error(
+        `tracker/dist/${basename(file)} not found: run \`npm ci && npm run build -w tracker\` in the repo root first.`,
+      );
+    }
   }
   const kb = trackerKb();
   rmSync(outDir, { recursive: true, force: true });
@@ -149,6 +152,7 @@ export async function build(
     );
   }
   cpSync(trackerFile, join(outDir, "tracker.js"));
+  cpSync(autoTrackerFile, join(outDir, "tracker.auto.js"));
 
   await bundle({
     entryPoints: [join(here, "redirect.ts")],

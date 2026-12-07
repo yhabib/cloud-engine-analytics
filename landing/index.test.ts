@@ -330,12 +330,14 @@ test("build output has the ui modules the pages load and none of the removed one
   }
 });
 
-test("build writes index.html and a byte-identical tracker.js", async () => {
+test("build writes index.html and byte-identical tracker scripts", async () => {
   const out = mkdtempSync(join(tmpdir(), "landing-"));
   try {
     await build(out);
     assert.ok(existsSync(join(out, "index.html")));
-    assert.ok(readFileSync(join(out, "tracker.js")).equals(readFileSync(trackerFile)));
+    for (const file of ["tracker.js", "tracker.auto.js"]) {
+      assert.deepEqual(readFileSync(join(out, file)), readFileSync(join(dirname(trackerFile), file)));
+    }
   } finally {
     rmSync(out, { recursive: true, force: true });
   }

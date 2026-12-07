@@ -86,8 +86,38 @@ function renderSendHtml(id) {
 </html>`;
 }
 
+function renderAutoEventsHtml(site) {
+  return `<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Automatic events</title>
+<script defer src="/tracker/tracker.auto.js" data-site-id="${site}"
+  data-canister-url="http://localhost:${CANISTER_PORT}" data-allow-localhost="true"
+  data-auto-events="outbound,downloads"></script>
+</head>
+<body>
+<a href="https://Docs.Example.org/a?b=1"><span>External documentation</span></a>
+<a href="/files/Report%202026.PDF?x=1">Download report</a>
+<script>document.addEventListener("click", (event) => event.preventDefault());</script>
+</body>
+</html>`;
+}
+
 const probeServer = createServer((req, res) => {
   const url = new URL(req.url ?? "/", `http://127.0.0.1:${PROBE_PORT}`);
+
+  if (req.method === "GET" && url.pathname === "/auto-events") {
+    const site = url.searchParams.get("id") ?? "";
+    if (!/^[a-z0-9-]+$/.test(site)) {
+      res.writeHead(400, { "content-type": "text/plain; charset=utf-8" });
+      res.end("invalid query parameters");
+      return;
+    }
+    res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+    res.end(renderAutoEventsHtml(site));
+    return;
+  }
 
   if (req.method === "GET" && url.pathname === "/send") {
     const id = url.searchParams.get("id") ?? "";
@@ -165,7 +195,7 @@ const canisterServer = createServer((req, res) => {
     return;
   }
 
-  const id = url.searchParams.get("id") ?? "";
+  const id = url.searchParams.get("id") ?? url.searchParams.get("site") ?? "";
   const chunks = [];
   req.on("data", (chunk) => chunks.push(chunk));
   req.on("end", () => {

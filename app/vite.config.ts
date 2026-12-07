@@ -8,7 +8,8 @@ import type { Plugin } from "vite";
 import { defineConfig } from "vitest/config";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const trackerFile = resolve(here, "../tracker/dist/tracker.js");
+const trackerFiles = ["tracker.js", "tracker.auto.js"];
+const trackerDist = resolve(here, "../tracker/dist");
 const iconFile = resolve(here, "../design/icon.svg");
 const GITHUB_URL = "https://github.com/yhabib/cloud-engine-analytics";
 const E2E_CANISTER_ID = "rrkah-fqaaa-aaaaa-aaaaq-cai";
@@ -46,19 +47,21 @@ function copyAssetsPlugin(): Plugin {
       outDir = resolve(config.root, config.build.outDir);
     },
     buildStart() {
-      if (!existsSync(trackerFile)) {
-        throw new Error(
-          "tracker/dist/tracker.js not found: run `npm ci && npm run build -w tracker` in the repo root first.",
-        );
+      for (const file of trackerFiles) {
+        if (!existsSync(join(trackerDist, file))) {
+          throw new Error(
+            `tracker/dist/${file} not found: run \`npm ci && npm run build -w tracker\` in the repo root first.`,
+          );
+        }
       }
     },
-    closeBundle() {
+    writeBundle() {
       mkdirSync(join(outDir, "fonts"), { recursive: true });
       for (const f of readdirSync(fontsDir).filter((file) => file.endsWith(".woff2"))) {
         cpSync(join(fontsDir, f), join(outDir, "fonts", f));
       }
       cpSync(iconFile, join(outDir, "icon.svg"));
-      cpSync(trackerFile, join(outDir, "tracker.js"));
+      for (const file of trackerFiles) cpSync(join(trackerDist, file), join(outDir, file));
     },
   };
 }

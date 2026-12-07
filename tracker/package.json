@@ -24,7 +24,7 @@
   "sideEffects": false,
   "type": "module",
   "scripts": {
-    "build": "esbuild src/index.ts --bundle --format=iife --minify --target=es2020 --outfile=dist/tracker.js",
+    "build": "esbuild src/index.ts --bundle --format=iife --minify --target=es2020 --outfile=dist/tracker.js && esbuild src/auto-index.ts --bundle --format=iife --minify --target=es2020 --outfile=dist/tracker.auto.js",
     "build:probe": "esbuild src/beacon.ts --bundle --format=iife --global-name=ceaBeacon --target=es2020 --outfile=probe-dist/beacon.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

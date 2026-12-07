@@ -2,9 +2,10 @@ import { readdirSync, readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 
-import { SIZE_LIMIT } from "./size-limit.mjs";
+import { AUTO_SIZE_LIMIT, SIZE_LIMIT } from "./size-limit.mjs";
 
 const dist = fileURLToPath(new URL("../dist/", import.meta.url));
+const limits = { "tracker.js": SIZE_LIMIT, "tracker.auto.js": AUTO_SIZE_LIMIT };
 
 let files;
 try {
@@ -13,13 +14,15 @@ try {
   console.error("dist/ not found: run `npm run build` first");
   process.exit(1);
 }
-if (files.length !== 1 || files[0] !== "tracker.js") {
-  console.error(`dist/ must contain only tracker.js, found: ${files.join(", ") || "nothing"}`);
+if (files.length !== 2 || !Object.keys(limits).every((file) => files.includes(file))) {
+  console.error(`dist/ must contain only tracker.js and tracker.auto.js, found: ${files.join(", ") || "nothing"}`);
   process.exit(1);
 }
-const size = gzipSync(readFileSync(dist + "tracker.js")).length;
-console.log(`tracker.js: ${size} bytes gzipped (limit ${SIZE_LIMIT})`);
-if (size >= SIZE_LIMIT) {
-  console.error("tracker.js is too large");
-  process.exit(1);
+for (const [file, limit] of Object.entries(limits)) {
+  const size = gzipSync(readFileSync(dist + file)).length;
+  console.log(`${file}: ${size} bytes gzipped (limit ${limit})`);
+  if (size >= limit) {
+    console.error(`${file} is too large`);
+    process.exitCode = 1;
+  }
 }
