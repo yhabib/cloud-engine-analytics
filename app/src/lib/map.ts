@@ -1,4 +1,6 @@
-// Pure logic of the world map: the fill scale and the readout text.
+// Pure logic of the world map: the viewBox, the fill scale and the readout text.
+
+export const MAP_VIEWBOX = "0 0 1000 386.8";
 
 // Fill share (percent of the bar colour) of a country with `value` visitors; 0 for none.
 export function fillShare(value: number, max: number): number {

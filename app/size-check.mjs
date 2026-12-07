@@ -1,12 +1,14 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 
-// Baseline on Vite is ~167 kB gzipped for index.html / site/index.html
-// (@icp-sdk/core + @icp-sdk/auth ~83 kB, src/lib/world.ts ~48 kB, rest ~36 kB;
-// down from ~170 kB under esbuild). Keep headroom for upcoming Preact pages while
-// catching accidental bundle regressions.
-const MAX_JS_BYTES = 200 * 1024;
+// Baseline on Vite is ~134.3 kB gzipped start JS for site/index.html (the largest page:
+// shared runtime + @icp-sdk/core ~95 kB, site entry ~39 kB), with WorldMap + world.ts
+// loaded lazily (~40.9 kB gzipped; ~175.1 kB total). Keep ~5 kB headroom on start JS
+// and 200 kB on total JS to catch accidental bundle regressions.
+const MAX_JS_BYTES = 140 * 1024;
+const MAX_TOTAL_JS_BYTES = 200 * 1024;
 const MAX_CSS_BYTES = 30 * 1024;
 
 function htmlFiles(dir, prefix = "") {
@@ -29,25 +31,29 @@ function resolveRef(distDir, fromFile, ref) {
   return resolve(dirname(fromFile), clean);
 }
 
-function collectJsImports(code) {
-  const specs = [];
-  const patterns = [
-    /\b(?:import|export)\s+(?:[^"'`]*?\s+from\s+)?["']([^"']+)["']/g,
-    /\bimport\s*\(\s*["']([^"']+)["']\s*\)/g,
+export function collectJsImports(code) {
+  const staticImports = [];
+  const dynamicImports = [];
+  const staticPatterns = [
+    /(?<![.$\w])(?:import|export)(?:\s*\*(?:\s*\bas\s+[$\w]+)?|\s*\{[^}]*\}|\s+[$\w]+(?:\s*,\s*(?:\*\s*\bas\s+[$\w]+|\{[^}]*\}))?)\s*\bfrom\s*["']([^"']+)["']/g,
+    /(?<![.$\w])import\s*["']([^"']+)["']/g,
   ];
-  for (const re of patterns) {
-    for (const match of code.matchAll(re)) specs.push(match[1]);
+  for (const re of staticPatterns) {
+    for (const match of code.matchAll(re)) staticImports.push(match[1]);
   }
-  return specs;
+  const dynamicPattern = /(?<![.$\w])import\s*\(\s*(?:["']([^"']+)["']|`([^`$]+)`)\s*\)/g;
+  for (const match of code.matchAll(dynamicPattern)) dynamicImports.push(match[1] ?? match[2]);
+  return { staticImports, dynamicImports };
 }
 
-function parsePageAssets(distDir, htmlFile) {
+export function parsePageAssets(distDir, htmlFile) {
   const html = readFileSync(htmlFile, "utf8");
-  const jsQueue = [];
+  const startQueue = [];
+  const lazyQueue = [];
   const cssFiles = new Set();
 
   for (const match of html.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["'][^>]*>/gi)) {
-    if (isLocal(match[1])) jsQueue.push(resolveRef(distDir, htmlFile, match[1]));
+    if (isLocal(match[1])) startQueue.push(resolveRef(distDir, htmlFile, match[1]));
   }
   for (const match of html.matchAll(/<link\b[^>]*>/gi)) {
     const tag = match[0];
@@ -55,18 +61,35 @@ function parsePageAssets(distDir, htmlFile) {
     const href = /\bhref=["']([^"']+)["']/i.exec(tag)?.[1];
     if (!href || !isLocal(href)) continue;
     if (rel === "stylesheet") cssFiles.add(resolveRef(distDir, htmlFile, href));
-    else if (rel === "modulepreload") jsQueue.push(resolveRef(distDir, htmlFile, href));
+    else if (rel === "modulepreload") startQueue.push(resolveRef(distDir, htmlFile, href));
   }
 
   const jsFiles = new Set();
-  while (jsQueue.length > 0) {
-    const file = jsQueue.pop();
+  while (startQueue.length > 0) {
+    const file = startQueue.pop();
     if (jsFiles.has(file)) continue;
     if (!existsSync(file)) throw new Error(`missing JS asset referenced by ${htmlFile}: ${file}`);
     jsFiles.add(file);
     const code = readFileSync(file, "utf8");
-    for (const spec of collectJsImports(code)) {
-      if (isLocal(spec)) jsQueue.push(resolveRef(distDir, file, spec));
+    const { staticImports, dynamicImports } = collectJsImports(code);
+    for (const spec of staticImports) {
+      if (isLocal(spec)) startQueue.push(resolveRef(distDir, file, spec));
+    }
+    for (const spec of dynamicImports) {
+      if (isLocal(spec)) lazyQueue.push(resolveRef(distDir, file, spec));
+    }
+  }
+
+  const lazyJsFiles = new Set();
+  while (lazyQueue.length > 0) {
+    const file = lazyQueue.pop();
+    if (jsFiles.has(file) || lazyJsFiles.has(file)) continue;
+    if (!existsSync(file)) throw new Error(`missing lazy JS asset referenced by ${htmlFile}: ${file}`);
+    lazyJsFiles.add(file);
+    const code = readFileSync(file, "utf8");
+    const { staticImports, dynamicImports } = collectJsImports(code);
+    for (const spec of [...staticImports, ...dynamicImports]) {
+      if (isLocal(spec)) lazyQueue.push(resolveRef(distDir, file, spec));
     }
   }
 
@@ -74,7 +97,7 @@ function parsePageAssets(distDir, htmlFile) {
     if (!existsSync(file)) throw new Error(`missing CSS asset referenced by ${htmlFile}: ${file}`);
   }
 
-  return { jsFiles, cssFiles };
+  return { jsFiles, lazyJsFiles, cssFiles };
 }
 
 function gzipSize(file) {
@@ -85,36 +108,57 @@ function fmtKb(bytes) {
   return `${(bytes / 1024).toFixed(1)} kB`;
 }
 
-const distArg = process.argv[2];
-if (!distArg) {
-  console.error("usage: node app/size-check.mjs <dist>");
-  process.exit(2);
-}
-
-const distDir = resolve(distArg);
-const pages = htmlFiles(distDir);
-if (pages.length === 0) {
-  console.error(`no HTML files found in ${distDir}`);
-  process.exit(1);
-}
-
-const failures = [];
-for (const page of pages) {
-  const { jsFiles, cssFiles } = parsePageAssets(distDir, join(distDir, page));
-  const jsBytes = [...jsFiles].reduce((sum, f) => sum + gzipSize(f), 0);
-  const cssBytes = [...cssFiles].reduce((sum, f) => sum + gzipSize(f), 0);
-  console.log(
-    `${page}: JS ${fmtKb(jsBytes)} (max ${fmtKb(MAX_JS_BYTES)}), CSS ${fmtKb(cssBytes)} (max ${fmtKb(MAX_CSS_BYTES)})`,
-  );
-  if (jsBytes > MAX_JS_BYTES) {
-    failures.push(`${page}: gzipped JS ${fmtKb(jsBytes)} exceeds ${fmtKb(MAX_JS_BYTES)}`);
+function main() {
+  const distArg = process.argv[2];
+  if (!distArg) {
+    console.error("usage: node app/size-check.mjs <dist>");
+    process.exit(2);
   }
-  if (cssBytes > MAX_CSS_BYTES) {
-    failures.push(`${page}: gzipped CSS ${fmtKb(cssBytes)} exceeds ${fmtKb(MAX_CSS_BYTES)}`);
+
+  const distDir = resolve(distArg);
+  const pages = htmlFiles(distDir);
+  if (pages.length === 0) {
+    console.error(`no HTML files found in ${distDir}`);
+    process.exit(1);
+  }
+
+  const failures = [];
+  for (const page of pages) {
+    const { jsFiles, lazyJsFiles, cssFiles } = parsePageAssets(distDir, join(distDir, page));
+    const jsBytes = [...jsFiles].reduce((sum, f) => sum + gzipSize(f), 0);
+    const lazyChunks = [...lazyJsFiles]
+      .map((f) => ({ path: relative(distDir, f), bytes: gzipSize(f) }))
+      .sort((a, b) => a.path.localeCompare(b.path));
+    const lazyJsBytes = lazyChunks.reduce((sum, c) => sum + c.bytes, 0);
+    const totalJsBytes = jsBytes + lazyJsBytes;
+    const cssBytes = [...cssFiles].reduce((sum, f) => sum + gzipSize(f), 0);
+    const lazySummary =
+      lazyChunks.length > 0
+        ? `, lazy JS ${fmtKb(lazyJsBytes)} (total ${fmtKb(totalJsBytes)}, max ${fmtKb(MAX_TOTAL_JS_BYTES)})`
+        : "";
+    console.log(
+      `${page}: JS ${fmtKb(jsBytes)} (max ${fmtKb(MAX_JS_BYTES)})${lazySummary}, CSS ${fmtKb(cssBytes)} (max ${fmtKb(MAX_CSS_BYTES)})`,
+    );
+    for (const chunk of lazyChunks) {
+      console.log(`  lazy: ${chunk.path} ${fmtKb(chunk.bytes)}`);
+    }
+    if (jsBytes > MAX_JS_BYTES) {
+      failures.push(`${page}: gzipped start JS ${fmtKb(jsBytes)} exceeds ${fmtKb(MAX_JS_BYTES)}`);
+    }
+    if (totalJsBytes > MAX_TOTAL_JS_BYTES) {
+      failures.push(`${page}: gzipped total JS ${fmtKb(totalJsBytes)} exceeds ${fmtKb(MAX_TOTAL_JS_BYTES)}`);
+    }
+    if (cssBytes > MAX_CSS_BYTES) {
+      failures.push(`${page}: gzipped CSS ${fmtKb(cssBytes)} exceeds ${fmtKb(MAX_CSS_BYTES)}`);
+    }
+  }
+
+  if (failures.length > 0) {
+    for (const msg of failures) console.error(`ERROR: ${msg}`);
+    process.exit(1);
   }
 }
 
-if (failures.length > 0) {
-  for (const msg of failures) console.error(`ERROR: ${msg}`);
-  process.exit(1);
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main();
 }

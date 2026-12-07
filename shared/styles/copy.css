@@ -8,10 +8,3 @@
   /* Room for the widest label ("Copy failed", about 113px) plus the button offset and a gap. */
   padding-right: calc(var(--space-12) * 3);
 }
-
-.copy__button {
-  position: absolute;
-  top: var(--space-2);
-  right: var(--space-2);
-  font-size: var(--text-sm);
-}
