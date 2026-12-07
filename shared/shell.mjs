@@ -4,9 +4,6 @@ export const GITHUB_URL = "https://github.com/yhabib/cloud-engine-analytics";
 
 const PAGES = ["landing", "docs", "dashboard", "settings"];
 
-// Internal links (those that start with "/") carry ?canister= on the pages that load ui/shell.js.
-const carry = (href) => (href.startsWith("/") ? " data-canister-link" : "");
-
 export function renderHeader(page, links) {
   if (!PAGES.includes(page)) {
     throw new Error(`Unknown shell page: ${String(page)}`);
@@ -23,10 +20,10 @@ export function renderHeader(page, links) {
   const theme = '<button type="button" class="shell-header__theme" data-theme-toggle></button>';
   return (
     '<header class="shell-header"><div class="shell__inner shell-header__inner">' +
-    `<a class="shell-header__brand" href="${href("home")}"${carry(links.home)}>cloud-engine-analytics</a>` +
+    `<a class="shell-header__brand" href="${href("home")}">cloud-engine-analytics</a>` +
     '<nav class="shell-header__nav" aria-label="Main">' +
-    `<a class="shell-header__link" href="${href("docs")}"${carry(links.docs)}${current("docs")}>Docs</a>` +
-    `<a class="shell-header__link" href="${href("dashboard")}"${carry(links.dashboard)}${current("dashboard")}>Dashboard</a>` +
+    `<a class="shell-header__link" href="${href("docs")}"${current("docs")}>Docs</a>` +
+    `<a class="shell-header__link" href="${href("dashboard")}"${current("dashboard")}>Dashboard</a>` +
     "</nav>" +
     theme +
     auth +
@@ -53,11 +50,11 @@ export function renderAppHeader(page, links) {
   const dash = page === "dashboard";
   return (
     '<header class="dash-top">' +
-    `<a class="dash-brand" href="${href("home")}" data-canister-link><img src="/icon.svg" width="28" height="28" alt="" />Analytics</a>` +
+    `<a class="dash-brand" href="${href("home")}"><img src="/icon.svg" width="28" height="28" alt="" />Analytics</a>` +
     (dash ? NAV_TOGGLE : "") +
     `<nav class="dash-nav"${dash ? ' id="dash-nav"' : ""} aria-label="Main">` +
-    `<a href="${href("dashboard")}" data-canister-link${current("dashboard")}>Dashboard</a>` +
-    `<a id="settings-link" href="${href("settings")}" data-canister-link${current("settings")}>Settings</a>` +
+    `<a href="${href("dashboard")}"${current("dashboard")}>Dashboard</a>` +
+    `<a id="settings-link" href="${href("settings")}"${current("settings")}>Settings</a>` +
     `<a href="${href("docs")}">Docs</a>` +
     "</nav>" +
     '<span class="dash-spacer"></span>' +
