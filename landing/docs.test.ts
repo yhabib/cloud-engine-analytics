@@ -202,7 +202,8 @@ test("documents site settings and the dashboard route", () => {
 });
 
 test("links to the script snippet and deletion instructions without repeating them", () => {
-  assert.equal(text.split('data-site-id="<your-site-id>"').length - 1, 1);
+  // The default snippet once, plus the tracker.auto.js snippet in its own section.
+  assert.equal(text.split('data-site-id="<your-site-id>"').length - 1, 2);
   assert.match(sectionOf("script-title"), /<a href="#docs-snippet">/);
   assert.match(sectionOf("stores-title"), /delete_site_data/);
   assert.equal(
@@ -387,4 +388,15 @@ test("documents the cea_ignore opt-out and the localhost test mode", () => {
   assert.ok(html.includes('localStorage.cea_ignore = "true"'));
   assert.ok(html.includes("data-allow-localhost"));
   assert.ok(html.includes('id="docs-opt-out"'));
+});
+
+test("documents the automatic outbound link and download events", () => {
+  assert.ok(html.includes('data-auto-events="outbound,downloads"'));
+  assert.ok(text.includes("https://<your-dashboard-id>.icp.net/tracker.auto.js"));
+  assert.ok(text.includes("autoEvents"));
+  assert.ok(tags.some((t) => t.name === "h3" && t.attrs.id === "docs-auto-events"));
+  const ids = new Set(tags.map((t) => t.attrs.id));
+  const copies = tags.filter((t) => typeof t.attrs["data-copy"] === "string");
+  assert.ok(copies.length > 0);
+  for (const t of copies) assert.ok(ids.has(t.attrs["data-copy"]), String(t.attrs["data-copy"]));
 });

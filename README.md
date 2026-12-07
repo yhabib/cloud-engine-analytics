@@ -283,6 +283,29 @@ To keep custom event calls made before `tracker.js` runs, put this inline classi
 
 When `tracker.js` loads, it sends the queued calls in order after the first page view. A Content Security Policy without `'unsafe-inline'` must allow this inline script with a hash or nonce in `script-src`.
 
+### Outbound links and downloads
+
+There are two scripts. `tracker.js` is the default (about 1.5 kB gzipped, unchanged) and ignores `data-auto-events`. `tracker.auto.js` is the same tracker plus automatic events (limit 2 kB gzipped). The dashboard serves both, at `https://<your-dashboard-id>.icp.net/tracker.js` and `https://<your-dashboard-id>.icp.net/tracker.auto.js`.
+
+Automatic events are off by default. To turn them on, swap the `src` to `tracker.auto.js` and add `data-auto-events="outbound,downloads"`:
+
+```html
+<script defer src="https://<your-dashboard-id>.icp.net/tracker.auto.js" data-site-id="SITE" data-canister-url="https://<your-backend-id>.icp.net" data-auto-events="outbound,downloads"></script>
+```
+
+The tokens are separated by commas or spaces. Either one alone works, for example `data-auto-events="downloads"`.
+
+What counts:
+
+- A left click or a middle click on a link to an `http` or `https` URL. A right click never counts, and neither do `mailto:`, `tel:` and similar links.
+- `outbound` with the link host as value, when the host differs from the host of the page. The value has no path and no query.
+- `download` with the file name as value (cut to 64 characters), when the path of the link ends with one of these extensions: `pdf`, `csv`, `txt`, `rtf`, `doc`, `docx`, `xls`, `xlsx`, `ppt`, `pptx`, `odt`, `ods`, `odp`, `epub`, `zip`, `7z`, `rar`, `gz`, `tgz`, `bz2`, `xz`, `dmg`, `exe`, `msi`, `pkg`, `deb`, `rpm`, `apk`, `iso`, `mp3`, `wav`, `flac`, `m4a`, `ogg`, `mp4`, `mov`, `avi`, `mkv`, `webm`.
+- A download link to another host counts as `download` only. One click sends one event.
+
+The events are stored as `outbound:docs.example.org` and `download:report.pdf`, and show with the other custom events in the dashboard.
+
+The feature sets no cookie and writes no `localStorage` or `sessionStorage`. The path and query of an outbound link are never sent. Nothing is sent where the tracker sends nothing (localhost without `data-allow-localhost`, and `cea_ignore`).
+
 ### Keep your own visits out
 
 To keep your own visits out of the statistics, run this once per browser and origin in the browser console on the site's own origin:
@@ -306,7 +329,7 @@ const tracker = init({ siteId, canisterUrl });
 tracker.track("signup");
 ```
 
-Pass `hashRoutes: false` to turn off hash route page views, like `data-hash-routes="false"`. Pass `allowLocalhost: true` to send from localhost while you test, like `data-allow-localhost="true"`. The `cea_ignore` opt-out applies to `init` too. Pass `pathPatterns: ["/proposal/:id"]` for the same list as `data-path-patterns`.
+Pass `hashRoutes: false` to turn off hash route page views, like `data-hash-routes="false"`. Pass `allowLocalhost: true` to send from localhost while you test, like `data-allow-localhost="true"`. The `cea_ignore` opt-out applies to `init` too. Pass `pathPatterns: ["/proposal/:id"]` for the same list as `data-path-patterns`. Pass `autoEvents: ["outbound", "downloads"]` for the automatic outbound link and download events, like `data-auto-events` (off by default; the package has no size limit).
 
 The body of a beacon is URL-encoded text sent as `text/plain`, with the keys `n` (event name, empty for a page view), `p` (path), `r` (referrer origin), `u` (`utm_source`), `m` (`utm_medium`), `c` (`utm_campaign`), `f` (`ref`), `l` (language) and `z` (time zone), plus `v` (event value) as the last key, only when it is not empty. It sets no cookie and writes no `localStorage` or `sessionStorage`; it only reads the `cea_ignore` opt-out flag that you set by hand.
 
