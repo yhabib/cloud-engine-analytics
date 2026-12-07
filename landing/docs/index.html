@@ -68,6 +68,7 @@ Next step: open the dashboard, sign in with Internet Identity, and run this once
 </div>
 <p>Click "Check again", then add a site with its allowed origins.</p>
 <p>The dashboard has <code>/</code> for all sites you can see, <code>/site/?id=&lt;site-id&gt;</code> for one site, and <code>/settings/</code> for settings. Owners can add dated notes to a site's chart. Notes stay in that browser.</p>
+<p>Click a row of Pages, Sources, Countries, Languages, Devices or Events to filter the site page to that segment. A filter bar above the metric tiles shows one chip per filter, with a remove button and Clear all. The filters live in the address as <code>f.&lt;dimension&gt;</code> parameters, for example <code>/site/?id=&lt;site-id&gt;&amp;f.path=/docs/&amp;f.browser=Firefox</code>, so a reload or a shared link shows the same segment. Filters count the raw hits of the last 90 days only: a range that starts earlier shows the notice "Filters use the last 90 days. Remove the filters to see older days." Realtime does not use filters.</p>
 <h3>Add the script tag</h3>
 <p>Add this tag to every page:</p>
 <div class="land-code">

@@ -6,6 +6,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ### Added
 
+- Dashboard app: a click on a row of Pages, Sources, Countries, Languages, Devices or Events filters the site page with `filtered_stats` (raw hits of the last 90 days); the filters are kept in the address as `f.<dimension>` parameters and shown as chips above the metric tiles.
 - Analytics canister: stores one small row for each accepted page view and custom event of the last 90 days (at most 500000 for each site and day), with no visitor hash, IP or User-Agent, and the owner-only query `raw_hit_days(site)`; `delete_site_data` and `remove_site` delete the rows.
 - Analytics canister: the query `filtered_stats(site, from, to, filters)` counts the raw rows of the last 90 days that match up to 12 filters (the 11 dimensions and `event`), and returns the total, days, hours, the dimension lists, events, pages and exit pages, with `firstDay` and `partial`; it gives "range too large for a filter" above `Hits.maxScanRows` (100000) rows.
 - Analytics canister: the public query `version()` returns the release version, the `version` of `tracker/package.json`, generated into `canister/src/Version.mo` by `scripts/canister-version.sh` (CI fails while it is stale).
