@@ -33,9 +33,3 @@
 .custom-picker__error:empty {
   display: none;
 }
-
-.custom-picker__actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-2);
-}
