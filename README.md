@@ -271,7 +271,7 @@ The tracker groups the path with these patterns before it sends the beacon, so t
 
 The tag must be a classic script (`<script defer ...>`), not `type="module"`, because `document.currentScript` is null in a module script and the tracker then does nothing.
 
-The script sends one page view when the page is shown (a prerendered page waits until it is shown; a page never shown is not counted), one on `pushState`, back/forward or a hash route change to a new path, and one on a restore from the back/forward cache. `replaceState` never counts a page view: for example, a client redirect from `/` to `/en` counts one view, of `/`. A change that keeps the path sends nothing. It does nothing on localhost. The tracker starts once per site ID and canister URL, so two tags, or the tag plus `init()`, do not count twice.
+The script sends one page view when the page is shown (a prerendered page waits until it is shown; a page never shown is not counted), one on `pushState`, back/forward or a hash route change to a new path, and one on a restore from the back/forward cache. `replaceState` never counts a page view: for example, a client redirect from `/` to `/en` counts one view, of `/`. A change that keeps the path sends nothing. It does nothing on localhost unless you set `data-allow-localhost="true"` (see Test on localhost below). The tracker starts once per site ID and canister URL, so two tags, or the tag plus `init()`, do not count twice.
 
 A hash change to a route hash (`#/...`) sends a page view whose path is the pathname joined with the route, without the `#` and without any query or second `#` in the fragment: `/#/about` is recorded as `/about`, and `/app/#/about?token=x` as `/app/about`. A plain anchor like `#section` sends nothing. Custom events use the same path. To turn this off, add `data-hash-routes="false"` to the script tag: the script then ignores the hash and records only the pathname. Known limit: a hash route `/#/about` and a real page `/about` on the same site are recorded as the same path.
 
@@ -283,6 +283,20 @@ To keep custom event calls made before `tracker.js` runs, put this inline classi
 
 When `tracker.js` loads, it sends the queued calls in order after the first page view. A Content Security Policy without `'unsafe-inline'` must allow this inline script with a hash or nonce in `script-src`.
 
+### Keep your own visits out
+
+To keep your own visits out of the statistics, run this once per browser and origin in the browser console on the site's own origin:
+
+```js
+localStorage.cea_ignore = "true";
+```
+
+The tracker then sends nothing and logs one line (`cea: ignored (cea_ignore)`) to the console. To undo it, run `localStorage.removeItem("cea_ignore")`. The tracker only reads the flag; you set it by hand.
+
+### Test on localhost
+
+Add `data-allow-localhost="true"` to the script tag to send from `localhost`, `*.localhost`, `127.*`, `0.0.0.0` and `::1` while you test. The localhost origin, with its port (for example `http://localhost:5173`), must be in the allowed origins of the site (add it with `add_site`, or use a separate test site), or the canister refuses the beacons. A `file://` page still sends nothing, so serve the page with a local HTTP server. Remove the attribute, or the origin, for production.
+
 ### With the package
 
 The package exports only `init`. `init({ siteId, canisterUrl })` starts the same tracker and returns an object with `track(name, value?)`:
@@ -292,9 +306,9 @@ const tracker = init({ siteId, canisterUrl });
 tracker.track("signup");
 ```
 
-Pass `hashRoutes: false` to turn off hash route page views, like `data-hash-routes="false"`. Pass `pathPatterns: ["/proposal/:id"]` for the same list as `data-path-patterns`.
+Pass `hashRoutes: false` to turn off hash route page views, like `data-hash-routes="false"`. Pass `allowLocalhost: true` to send from localhost while you test, like `data-allow-localhost="true"`. The `cea_ignore` opt-out applies to `init` too. Pass `pathPatterns: ["/proposal/:id"]` for the same list as `data-path-patterns`.
 
-The body of a beacon is URL-encoded text sent as `text/plain`, with the keys `n` (event name, empty for a page view), `p` (path), `r` (referrer origin), `u` (`utm_source`), `m` (`utm_medium`), `c` (`utm_campaign`), `f` (`ref`), `l` (language) and `z` (time zone), plus `v` (event value) as the last key, only when it is not empty. It uses no cookie, no `localStorage` and no `sessionStorage`.
+The body of a beacon is URL-encoded text sent as `text/plain`, with the keys `n` (event name, empty for a page view), `p` (path), `r` (referrer origin), `u` (`utm_source`), `m` (`utm_medium`), `c` (`utm_campaign`), `f` (`ref`), `l` (language) and `z` (time zone), plus `v` (event value) as the last key, only when it is not empty. It sets no cookie and writes no `localStorage` or `sessionStorage`; it only reads the `cea_ignore` opt-out flag that you set by hand.
 
 To record a custom event, call `window.cea?.track(name)`. The optional call does nothing instead of throwing when `tracker.js` is blocked or has not loaded yet:
 

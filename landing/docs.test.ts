@@ -382,3 +382,9 @@ test("docs.css uses only declared tokens and no raw colour", () => {
   );
   assert.ok(rules.some((r) => r.media?.includes("900px") && r.decls.position === "static"));
 });
+
+test("documents the cea_ignore opt-out and the localhost test mode", () => {
+  assert.ok(html.includes('localStorage.cea_ignore = "true"'));
+  assert.ok(html.includes("data-allow-localhost"));
+  assert.ok(html.includes('id="docs-opt-out"'));
+});

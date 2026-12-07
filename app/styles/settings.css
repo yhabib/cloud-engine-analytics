@@ -124,8 +124,7 @@
   color: var(--dash-ink);
 }
 
-.dash .settings-main .card__header,
-.dash .settings-main .card__footer {
+.dash .settings-main .card__header {
   border-color: var(--dash-rule);
 }
 

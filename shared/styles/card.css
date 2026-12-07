@@ -6,17 +6,12 @@
   overflow: hidden;
 }
 
-.card__header,
-.card__footer {
+.card__header {
   padding: var(--space-4) var(--space-6);
 }
 
 .card__header {
   border-bottom: 1px solid var(--color-border);
-}
-
-.card__footer {
-  border-top: 1px solid var(--color-border);
 }
 
 .card__title {

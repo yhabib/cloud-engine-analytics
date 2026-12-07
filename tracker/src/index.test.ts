@@ -6,6 +6,7 @@ function setup(
     script?: { getAttribute(name: string): string | null } | null;
     stubQueue?: [string, string?][];
     prerendering?: boolean;
+    ignore?: string;
   } = {},
 ) {
   const sent: [string, URLSearchParams][] = [];
@@ -34,6 +35,7 @@ function setup(
     win.cea = { q: opts.stubQueue, track() {} };
   }
   vi.stubGlobal("window", win);
+  if (opts.ignore !== undefined) vi.stubGlobal("localStorage", { getItem: () => opts.ignore });
   vi.stubGlobal("document", doc);
   vi.stubGlobal("navigator", {
     language: "en",
@@ -92,6 +94,20 @@ describe("index", () => {
     expect(win.cea.q).toBeUndefined();
     win.cea.track("click");
     expect(sent).toHaveLength(0);
+  });
+
+  it("sets a no-op window.cea.track with the opt-out and sends nothing", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const { sent, win } = setup({ ignore: "true", stubQueue: [["signup", undefined]] });
+
+    await import("./index");
+
+    expect(typeof win.cea?.track).toBe("function");
+    win.cea.track("click");
+    expect(sent).toHaveLength(0);
+    expect(log).toHaveBeenCalledTimes(1);
+    expect(log).toHaveBeenCalledWith("cea: ignored (cea_ignore)");
+    log.mockRestore();
   });
 
   it("does not throw when document.currentScript is null", async () => {

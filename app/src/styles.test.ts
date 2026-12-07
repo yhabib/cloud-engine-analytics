@@ -42,4 +42,19 @@ describe("design tokens and primary button styles", () => {
     expect(primaryDecls).toContain("var(--dash-pill-ink)");
     expect(primaryDecls).toContain("var(--radius-full)");
   });
+
+  test("app/src/styles.css does not import tabs.css and no stylesheet has a selector of a deleted class", () => {
+    const entry = readFileSync(join(here, "styles.css"), "utf8");
+    expect(entry).not.toMatch(/tabs\.css/);
+
+    const deleted =
+      /\.(?:dashboard__tile|dashboard__legend|chart__|tabs__|card__footer\b|copy__button\b|hero\b|hero__|features\b|features__|keys-panel\b|keys-title\b|keys-btn--help\b|custom-picker__actions\b)/;
+    for (const file of [...cssFiles(sharedStylesDir), ...cssFiles(appStylesDir)]) {
+      const css = readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+      const selectors = [...css.matchAll(/([^{}]+)\{/g)].map((m) => m[1]).filter((s) => !s.trim().startsWith("@"));
+      for (const selector of selectors) {
+        expect(selector, `${file} still has a selector of a deleted class`).not.toMatch(deleted);
+      }
+    }
+  });
 });

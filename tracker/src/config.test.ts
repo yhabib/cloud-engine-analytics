@@ -25,6 +25,7 @@ describe("readConfig", () => {
       site: "s",
       endpoint: "https://abc.icp0.io/e?site=s",
       hashRoutes: true,
+      allowLocalhost: false,
       patterns: [],
     });
   });
@@ -38,6 +39,19 @@ describe("readConfig", () => {
     const attrs: Record<string, string> = { "data-site-id": "s", "data-canister-url": "https://abc.icp0.io" };
     if (v !== undefined) attrs["data-hash-routes"] = v;
     expect(readConfig(el(attrs))?.hashRoutes).toBe(want);
+  });
+
+  it.each([
+    [undefined, false],
+    ["true", true],
+    [" true ", true],
+    ["false", false],
+    ["1", false],
+    ["", false],
+  ])("reads data-allow-localhost %j as %j", (v, want) => {
+    const attrs: Record<string, string> = { "data-site-id": "s", "data-canister-url": "https://abc.icp0.io" };
+    if (v !== undefined) attrs["data-allow-localhost"] = v;
+    expect(readConfig(el(attrs))?.allowLocalhost).toBe(want);
   });
 
   it("removes trailing slashes", () => {
