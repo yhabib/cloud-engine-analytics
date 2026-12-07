@@ -88,6 +88,7 @@ async function flush() {
 
 function makeClient(overrides: Partial<FullClient> = {}): FullClient {
   return {
+    version: vi.fn(async () => "0.1.0"),
     stats: vi.fn(async (site: string, from: number, to: number) => makeStats(site, from, to, 10)),
     hourly: vi.fn(
       async (_site: string, fromHour: number): Promise<HourRow[]> => [

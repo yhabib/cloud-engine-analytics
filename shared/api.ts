@@ -327,6 +327,7 @@ export function createClient({
     return real;
   };
   return {
+    version: () => call(async () => (await getActor()).version()),
     resources: () =>
       call(async () => {
         const r = await (await getActor()).resources();
