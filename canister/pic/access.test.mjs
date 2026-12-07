@@ -131,8 +131,8 @@ const rules = {
     rule: {
       controller: OK,
       owner: trapText("onlyController"),
-      stranger: trapText("onlyController"),
-      anonymous: trapText("onlyController"),
+      stranger: trapText("notAnOwner"),
+      anonymous: trapText("notAnOwner"),
     },
     call: (a) => a.set_owners(ownerList),
   },
