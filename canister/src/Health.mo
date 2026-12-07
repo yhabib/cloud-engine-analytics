@@ -1,5 +1,5 @@
-import Runtime "mo:core/Runtime";
 import Types "Types";
+import Version "Version";
 
 module {
   public func status() : Text {
@@ -7,7 +7,7 @@ module {
   };
 
   public func version() : Text {
-    Runtime.trap("not implemented");
+    Version.version;
   };
 
   let pageBytes : Nat = 65536;

@@ -123,7 +123,7 @@ persistent actor Analytics {
   // run for calls from other canisters, so `http_request_update` keeps every check.
   system func inspect({
     arg = _ : Blob;
-    caller = _ : Principal;
+    caller : Principal;
     msg : {
       #add_owner : () -> (p : Principal);
       #add_site : () -> (id : Text, origins : [Text]);
@@ -153,6 +153,10 @@ persistent actor Analytics {
   }) : Bool {
     switch (msg) {
       case (#http_request_update f) Beacon.admits(sites, siteWindow, RateLimit.minuteOf(Time.now()), siteLimitPerMinute, f());
+      case (#add_owner _ or #remove_owner _ or #set_owners _ or #add_site _ or #remove_site _ or #set_site_public _ or #set_path_patterns _ or #delete_site_data _ or #add_viewer _ or #remove_viewer _) {
+        if (not Owners.isOwner(owners, caller) and not Principal.isController(caller)) Runtime.trap(Errors.notAnOwner);
+        true;
+      };
       case _ true;
     };
   };
