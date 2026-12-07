@@ -35,6 +35,8 @@ case "\$1" in
     [ -z "\${ICP_FAIL:-}" ] || { echo "icp: deploy failed" >&2; exit 3; }
     mkdir -p .icp/data/mappings
     printf '{"analytics":"$analytics_id","app":"$app_id"}\n' > .icp/data/mappings/ic.ids.json ;;
+  canister)
+    [ -z "\${ICP_SETTINGS_FAIL:-}" ] || { echo "icp: settings update failed" >&2; exit 4; } ;;
 esac
 STUB
 chmod +x "$bin/icp"
@@ -42,6 +44,7 @@ chmod +x "$bin/icp"
 mapping="$repo/.icp/data/mappings/ic.ids.json"
 reset() { rm -rf "$repo/.icp" "$log"; touch "$log"; }
 deploys() { grep -c '^deploy' "$log" || true; }
+settings_updates() { grep -c '^canister settings update' "$log" || true; }
 
 # run <args...>: sets out, err and code from install.sh with only the stub PATH.
 run() {
@@ -93,13 +96,17 @@ fi
 # Success.
 reset
 run "$subnet"
-expected="Installed Cloud Engine Analytics.
+expected="Freezing threshold of analytics: 90 days.
+Installed Cloud Engine Analytics.
 Dashboard: https://$app_id.icp.net
 Backend: https://$analytics_id.icp.net
 Next step: open the dashboard, sign in with Internet Identity, and run this once with the principal it shows:
   icp canister call -e ic analytics add_owner '(principal \"<your-principal>\")'"
-if [ "$code" -eq 0 ] && [ "$(tail -n 5 "$tmp/out")" = "$expected" ] && grep -q "$principal_id" "$tmp/out" \
-  && [ "$(grep '^deploy' "$log")" = "deploy -e ic --subnet $subnet" ] && [ "$(deploys)" -eq 1 ]; then
+expected_log="identity principal
+deploy -e ic --subnet $subnet
+canister settings update analytics -e ic --freezing-threshold 90d"
+if [ "$code" -eq 0 ] && [ "$(tail -n 6 "$tmp/out")" = "$expected" ] && grep -q "$principal_id" "$tmp/out" \
+  && [ "$(cat "$log")" = "$expected_log" ] && [ "$(deploys)" -eq 1 ] && [ "$(settings_updates)" -eq 1 ]; then
   ok "success"
 else
   bad "success: $code [$out] [$(cat "$log")]"
@@ -108,7 +115,27 @@ fi
 # Failing deploy.
 reset
 ICP_FAIL=1 run "$subnet"
-if [ "$code" -ne 0 ] && [[ "$err" == *"deploy failed"* ]] && ! grep -q Installed "$tmp/out"; then ok "failing deploy"; else bad "failing deploy: $code [$out]"; fi
+if [ "$code" -ne 0 ] && [[ "$err" == *"deploy failed"* ]] && ! grep -q Installed "$tmp/out" \
+  && [ "$(settings_updates)" -eq 0 ]; then
+  ok "failing deploy"
+else
+  bad "failing deploy: $code [$out] [$(cat "$log")]"
+fi
+
+# Failing freezing-threshold update.
+reset
+ICP_SETTINGS_FAIL=1 run "$subnet"
+if [ "$code" -eq 1 ] \
+  && [[ "$out" == *"Dashboard: https://$app_id.icp.net"* ]] \
+  && [[ "$out" == *"Backend: https://$analytics_id.icp.net"* ]] \
+  && ! grep -q Installed "$tmp/out" \
+  && [[ "$err" == *"error: "* ]] \
+  && [[ "$err" == *"icp canister settings update analytics -e ic --freezing-threshold 90d"* ]] \
+  && [ "$(deploys)" -eq 1 ] && [ "$(settings_updates)" -eq 1 ]; then
+  ok "failing settings update"
+else
+  bad "failing settings update: $code [$out] [$err]"
+fi
 
 if [ "$failures" -gt 0 ]; then echo "$failures test(s) failed" >&2; exit 1; fi
 echo "all install tests passed"
