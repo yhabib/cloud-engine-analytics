@@ -101,14 +101,15 @@ test("a viewer cannot change anything; non-owners cannot manage viewers", async 
     }
   }
   as(actor, viewer);
+  assert.match(errOf(await actor.list_sites()), /not an owner/);
+  // inspect rejects the admin update calls of a caller that is neither an owner nor a controller
   for (const call of [
-    () => actor.list_sites(),
     () => actor.set_site_public("a", true),
     () => actor.add_site("c", ["https://c.example"]),
     () => actor.remove_site("a"),
     () => actor.delete_site_data("a"),
   ]) {
-    assert.match(errOf(await call()), /not an owner/);
+    assert.match(await trapMessage(call()), /not an owner/);
   }
 });
 

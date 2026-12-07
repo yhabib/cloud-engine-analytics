@@ -1,7 +1,9 @@
 // Access rules of every public method of the analytics canister (canister/src/main.mo).
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { Principal } from "@icp-sdk/core/principal";
 import {
   beacon,
@@ -28,6 +30,27 @@ function trapText(title) {
   if (!e) throw new Error(`no example titled ${title} in errors.mo`);
   return e.text;
 }
+
+// The version query returns the version field of tracker/package.json.
+const packageVersion = execFileSync("node", ["-p", "require('./tracker/package.json').version"], {
+  cwd: fileURLToPath(new URL("../..", import.meta.url)),
+  encoding: "utf8",
+}).trim();
+
+// The admin calls that `inspect` guards: a caller that is neither an owner nor a controller is
+// rejected before the call runs, with the notAnOwner text in the reject message.
+const GUARDED = new Set([
+  "add_owner",
+  "remove_owner",
+  "set_owners",
+  "add_site",
+  "remove_site",
+  "set_site_public",
+  "set_path_patterns",
+  "delete_site_data",
+  "add_viewer",
+  "remove_viewer",
+]);
 
 const PRIVATE = "private-site";
 const PUBLIC = "public-site";
@@ -64,13 +87,9 @@ const ownerOrController = (msg) => ({ controller: OK, owner: OK, stranger: msg, 
 const rules = {
   health: { rule: all, call: (a) => a.health() },
   version: {
-    rule: {
-      controller: "not implemented",
-      owner: "not implemented",
-      stranger: "not implemented",
-      anonymous: "not implemented",
-    },
+    rule: all,
     call: (a) => a.version(),
+    check: (r) => assert.equal(r, packageVersion),
   },
   resources: { rule: ownerOnly(trapText("notAnOwner")), call: (a) => a.resources() },
   add_viewer: {
@@ -112,8 +131,8 @@ const rules = {
     rule: {
       controller: OK,
       owner: trapText("onlyController"),
-      stranger: trapText("onlyController"),
-      anonymous: trapText("onlyController"),
+      stranger: trapText("notAnOwner"),
+      anonymous: trapText("notAnOwner"),
     },
     call: (a) => a.set_owners(ownerList),
   },
@@ -261,9 +280,15 @@ function addCase(name, method, who, site, expected, def) {
         def.check?.(result, who, site);
       } else {
         const before = await snapshot();
-        const msg = def.result
-          ? errOf(await def.call(asCaller(who), site))
-          : await trapMessage(Promise.resolve(def.call(asCaller(who), site)));
+        // a Result method answers with err, unless inspect rejects the call (guarded method, caller
+        // that is neither an owner nor a controller)
+        const rejected = !def.result || (GUARDED.has(method) && (who === "stranger" || who === "anonymous"));
+        if (GUARDED.has(method) && (who === "stranger" || who === "anonymous")) {
+          assert.equal(expected, trapText("notAnOwner"), `${method} as ${who} must expect the notAnOwner text`);
+        }
+        const msg = rejected
+          ? await trapMessage(Promise.resolve(def.call(asCaller(who), site)))
+          : errOf(await def.call(asCaller(who), site));
         assert.ok(msg.includes(expected), `${method} as ${who}: expected "${expected}" in: ${msg}`);
         assert.deepEqual(await snapshot(), before, `${method} as ${who} changed the state`);
       }
