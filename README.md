@@ -243,6 +243,14 @@ For this count only, the canister keeps the visitor hashes of the last minutes, 
 
 An owner adds a site with an ID and its allowed origins using `add_site`. Calling it again with an existing ID replaces the origins of that site. `list_sites` lists the sites and `remove_site` removes one, together with its public flag, its path patterns, its viewers and all its stored data. `add_owner(p)` and `remove_owner(p)` change the owner list. An owner or a controller can call them; anyone else gets `err` with "not an owner". `add_owner` rejects the anonymous principal (`err` "invalid owner") and does nothing if the principal is already an owner. `remove_owner` does nothing if the principal is not an owner, and the last owner cannot be removed (`err` "cannot remove the last owner"). An owner may remove themself. Only a controller can replace the whole list with `set_owners`; anyone else gets `err` with "only a controller can set owners". `add_site` returns `err` for an invalid ID or origin, and `list_sites`, `remove_site`, `set_site_public` ("unknown site" for a missing site) and `delete_site_data` return `err` with "not an owner" for a caller that is not an owner.
 
+`system func inspect` rejects the admin update calls (`add_owner`, `remove_owner`, `set_owners`, `add_site`, `remove_site`, `set_site_public`, `set_path_patterns`, `delete_site_data`, `add_viewer` and `remove_viewer`) with "not an owner" before they run when the caller is neither an owner nor a controller. The beacon endpoint (`http_request_update`, with its beacon check) and the queries stay open.
+
+The public query `version()` returns the release version, the `version` of `tracker/package.json` (for example `0.1.0`, without a leading `v`). The file `canister/src/Version.mo` carries it into the canister.
+
+```sh
+icp canister call -e ic analytics version '()' --query
+```
+
 An owner can mark a site public with `set_site_public`. `list_sites` shows the flag, and the stats of a public site are open to every caller.
 
 An owner sets the path patterns of a site with `set_path_patterns(site, patterns)`. It replaces the whole list (an empty list clears it) and `list_sites` shows the list as `pathPatterns`. It traps "not an owner" for a caller that is not an owner, "unknown site" for a missing site, "invalid path pattern: <pattern>" for the first invalid pattern, and "too many path patterns" when more than 50 remain after exact duplicates are dropped (the first one is kept). `add_site` on an existing site and `delete_site_data` keep the patterns; `remove_site` drops them. The rules are in "What the canister stores".
@@ -368,6 +376,8 @@ The same works with the `track` of the object that `init` returns. Never send a 
 
 The dashboard is part of the app (`app/`), a static site served by the `app` canister. It needs no canister parameter: it finds the analytics canister ID from the `ANALYTICS_CANISTER_ID` set at build time, or else from the `PUBLIC_CANISTER_ID:analytics` variable of the asset canister. `?canister=<canister-id>` is an optional override accepted only in a development build (the Vite dev server and the e2e build), on every page and carried along in the links. A production build ignores it.
 
+The footer of every page shows the app version and, once the `version` query answers, the backend version ("App 0.1.0 · Backend 0.1.0"). It shows "Backend unknown" when the query fails, and only the app version when there is no canister ID.
+
 The Countries panel shows a world map (default tab) and the list, and the Devices panel groups browsers, systems and screens in tabs. The Pages panel has three tabs: Top pages (by visitors), Exit pages (by exits) and Bounce rate (per page).
 
 The build writes `app/dist/_redirects`, which rewrites `/sites`, `/sites/` and `/sites/*` to `index.html` with status 200. The URL stays the same until the dashboard opens the corresponding route below. The build also writes `app/dist/404.html`, which the canister shows for an unknown path.
@@ -483,13 +493,17 @@ icp canister call <engine-operator-id> setApp '(record { key = "cloud-engine-ana
 
 `setApp` replaces the whole record, so always pass every field and every canister. The field types here follow the console's app metadata; check them against the Candid of your engine operator, which is not in this repo.
 
+## Security headers
+
+The app sends a `Content-Security-Policy`, `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin` from `app/public/.ic-assets.json5`. A change that loads from a new origin must add it there, or the browser blocks it.
+
 ## Cycles
 
 Every canister pays for its work and storage in cycles. The backend (`analytics`) pays for each beacon (an update call) and for the data it stores, so it uses more cycles as traffic grows. The dashboard (`app`) and the landing page pay mainly for storage and HTTP queries.
 
 When a canister's balance falls to its freezing threshold, the IC freezes it and rejects calls. Beacons fail silently, nothing is counted, and the dashboard cannot load. If the balance then reaches zero, the canister is deleted along with all its data.
 
-The freezing threshold is a duration. The canister freezes while it still has enough cycles to pay for that much time in idle storage and memory costs. Set the threshold to 90 days on `analytics` (the default is 30 days) so a missed top-up leaves months to refill before you lose data. A higher threshold freezes the canister earlier, so keep the balance well above it.
+The freezing threshold is a duration. The canister freezes while it still has enough cycles to pay for that much time in idle storage and memory costs. `scripts/install.sh` sets the threshold to 90 days on `analytics` (the default is 30 days) for a new install, so a missed top-up leaves months to refill before you lose data. A higher threshold freezes the canister earlier, so keep the balance well above it. An existing install keeps its threshold; set it by hand:
 
 ```sh
 icp canister settings update analytics -e ic --freezing-threshold 90d
@@ -519,9 +533,10 @@ sha256sum -c SHA256SUMS
 To make a release, a maintainer:
 
 1. Moves the entries under `## Unreleased` in `CHANGELOG.md` into a new `## X.Y.Z` section and leaves `## Unreleased` empty. `scripts/release.sh --check vX.Y.Z` fails while `## Unreleased` has entries (CI's own check sets `RELEASE_ALLOW_UNRELEASED=1`, so pull requests can keep adding entries there).
-2. Sets the version in `tracker/package.json` and in the `tracker` entry of `package-lock.json`.
+2. Sets the version in `tracker/package.json` and in the `tracker` entry of `package-lock.json`, runs `bash scripts/canister-version.sh` and commits `canister/src/Version.mo`. CI fails while that file is stale (`bash scripts/canister-version.sh --check`).
 3. Merges the change to main.
 4. Tags that commit with `vX.Y.Z` and pushes the tag.
+5. Deploys the tagged commit, then runs `bash scripts/release.sh --live vX.Y.Z`. It checks that the live backend reports the version of the tag. Set `ANALYTICS_CANISTER_ID`, or run it where the `ic` mapping exists.
 
 ## Contributing
 

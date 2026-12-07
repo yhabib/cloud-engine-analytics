@@ -4,6 +4,15 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ## Unreleased
 
+### Added
+
+- Analytics canister: the public query `version()` returns the release version, the `version` of `tracker/package.json`, generated into `canister/src/Version.mo` by `scripts/canister-version.sh` (CI fails while it is stale).
+- Dashboard app: the footer shows the app version and the backend version.
+- Analytics canister: `system func inspect` rejects the admin update calls with "not an owner" before they run when the caller is neither an owner nor a controller.
+- Dashboard app: sends a Content-Security-Policy, `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin`.
+- Install: `scripts/install.sh` sets the 90-day freezing threshold on `analytics`.
+- Releases: `scripts/release.sh --live vX.Y.Z` checks that the live backend reports the version of the tag.
+
 ## 0.1.0
 
 The first tagged release.
