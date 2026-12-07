@@ -71,7 +71,8 @@ module {
         };
         case "verify" {
           let heapAfterDrop = Prim.rts_heap_size();
-          let usedBytes : Nat = if (heapWithHits > heapAfterDrop) heapWithHits - heapAfterDrop else 0;
+          if (heapAfterDrop >= heapWithHits) Runtime.trap("GC did not reclaim the dropped state: the measure is void");
+          let usedBytes : Nat = heapWithHits - heapAfterDrop;
           let tenthsPerRow = (usedBytes * 10) / totalRows;
           Debug.print(
             "Hits 1M rows: "

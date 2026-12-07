@@ -326,10 +326,11 @@ module {
   /// Always drops every block with `day + retentionDays <= today`, and sites left empty.
   /// Idempotent.
   public func resetDay(s : State, today : Nat) : State {
-    let s1 = if (today > s.day) {
-      { s with day = today; visitors = PureMap.empty<Text, (Nat, Nat)>() };
-    } else s;
-    freezeOld(prune(s1, today), today);
+    if (today > s.day) {
+      // Day change: the only time past-day buffers need freezing (not on every hit).
+      let s1 = { s with day = today; visitors = PureMap.empty<Text, (Nat, Nat)>() };
+      freezeOld(prune(s1, today), today);
+    } else prune(s, today);
   };
 
   // Freezes the partial buffer of every block of a past day into a Blob trimmed to its
