@@ -347,7 +347,7 @@ module {
           let rem = b.count % chunkRows;
           let chunks = if (rem == 0) b.chunks else {
             let bytes = Array.tabulate<Nat8>(rem * bytesPerRowV1, func(i) = b.active[i]);
-            Array.concat(b.chunks, [Blob.fromArray(bytes)]);
+            Array.concat(b.chunks, [Array.toBlob(bytes)]);
           };
           { b with chunks; active = [var] };
         },
