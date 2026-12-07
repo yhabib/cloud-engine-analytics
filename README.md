@@ -21,7 +21,7 @@ The country is approximate for now. The gateway computes it but does not forward
 
 ## Install on your engine
 
-The app is two canisters: the backend (`analytics`) and the dashboard (`app`). The engine console shows them as one app, "Analytics". You need git, Node.js 24 or later (with npm; the landing build runs `build.ts` directly), the icp CLI, mops and ic-wasm. Install the last three with `npm install --global @icp-sdk/icp-cli @icp-sdk/ic-wasm ic-mops`. The install script checks that all of them are on your PATH.
+The engine console shows them as one app, "Analytics". You need git, Node.js 24 or later (with npm; the landing build runs `build.ts` directly), the icp CLI, mops and ic-wasm. Install the last three with `npm install --global @icp-sdk/icp-cli@1.8.0 @icp-sdk/ic-wasm@0.11.1 ic-mops`. These are the versions CI tests with. The install script checks that all of them are on your PATH.
 
 ### Install the app on your engine
 
@@ -88,6 +88,13 @@ icp deploy -e ic
 
 Never use reinstall. It deletes all data.
 
+`.icp/` is git-ignored, so the IDs of the installed canisters live only in the clone that installed them, in `.icp/data/mappings/ic.ids.json`. In a new clone without that file, `icp deploy -e ic` does not upgrade the existing canisters. Restore the file before the upgrade, with the IDs from the engine console (in the app "Analytics", Backend is `analytics` and Dashboard is `app`):
+
+```sh
+mkdir -p .icp/data/mappings
+printf '{"analytics":"%s","app":"%s"}\n' '<analytics-id>' '<app-id>' > .icp/data/mappings/ic.ids.json
+```
+
 ### Engines with the operator app record
 
 On newer engines the engine operator holds the app record, so after the deploy you register the app with `setApp`, as shown in [Newer engines](#newer-engines) below.
@@ -104,13 +111,13 @@ The figure was measured with PocketIC on an application subnet, with `canister/p
 
 ## Beacons
 
-The beacon is `POST /e?site=<id>`. The `Origin` header must be one of the origins of that site, otherwise the canister answers 403. The canister checks the site and the `Origin` in the query call, so a rejected beacon gets 403 without an update call. The visitor hash is the SHA-256 of `X-Real-IP`, `User-Agent`, the site ID and a random salt that changes each UTC day. Only the current day's salt is kept, and the IP is never stored in analytics state. The rate limit of a visitor uses the visitor hash (IP, User-Agent, site and the daily salt), so people behind one shared IP (an office, a VPN, a carrier NAT) with different browsers each get their own limit, and a limit on one site does not affect another site. A client that changes its User-Agent gets a new visitor limit, and the per-site limit of 3000 per minute still caps every site. A visitor may send 30 beacons per minute and a site 3000 per minute, otherwise the canister answers 429. The canister counts these 429 answers per site and UTC day. It stores only counts, without visitor hashes, and applies the same 396-day retention as the other stats. A beacon without `X-Real-IP`, or with an empty one, gets 400. A beacon whose `User-Agent` matches a known bot, crawler, headless browser or uptime monitor (matched case-insensitively on substrings such as `bot`, `crawler`, `spider`, `headless` and the monitor names) gets 204 and is not counted. It does not use the rate limit.
+The beacon is `POST /e?site=<id>`. The `Origin` header must be one of the origins of that site, otherwise the canister answers 403. The canister checks the site and the `Origin` in the query call, so a rejected beacon gets no update call and is not counted. The canister answers 403. Through the production gateway on the IC mainnet, the client sees 503 with the header `x-ic-error-cause: backend_response_verification` instead, because the HTTP gateway does not pass the 403 on. Locally and in PocketIC the client sees the 403. The visitor hash is the SHA-256 of `X-Real-IP`, `User-Agent`, the site ID and a random salt that changes each UTC day. Only the current day's salt is kept, and the IP is never stored in analytics state. The rate limit of a visitor uses the visitor hash (IP, User-Agent, site and the daily salt), so people behind one shared IP (an office, a VPN, a carrier NAT) with different browsers each get their own limit, and a limit on one site does not affect another site. A client that changes its User-Agent gets a new visitor limit, and the per-site limit of 3000 per minute still caps every site. A visitor may send 30 beacons per minute and a site 3000 per minute, otherwise the canister answers 429. The canister counts these 429 answers per site and UTC day. It stores only counts, without visitor hashes, and applies the same 396-day retention as the other stats. A beacon without `X-Real-IP`, or with an empty one, gets 400. A beacon whose `User-Agent` matches a known bot, crawler, headless browser or uptime monitor (matched case-insensitively on substrings such as `bot`, `crawler`, `spider`, `headless` and the monitor names) gets 204 and is not counted. It does not use the rate limit.
 
 ## Limits and abuse
 
 The canister stops these beacons:
 
-- A site ID that does not exist, or an `Origin` that is not allowed for the site: 403.
+- A site ID that does not exist, or an `Origin` that is not allowed for the site: the canister answers 403 (through the production gateway the client sees 503 with the header `x-ic-error-cause: backend_response_verification`). Either way nothing is counted and no update call runs.
 - No `X-Real-IP`, or an empty one: 400.
 - A body that does not parse, or is over 2048 bytes: 400.
 - More than 30 beacons per minute from one IP (only when the IP is real): 429.
@@ -401,10 +408,10 @@ The Viewers section lists the viewers of a site. Pick a site, see its viewers, a
 
 ### Signing in on the app's origin
 
-Internet Identity gives a different principal on each origin. The principal on the app's origin is not the one you had on the old landing origin, so an existing owner is not an owner there yet. The app shows the new principal and the `add_owner` command. An owner, or a controller of the analytics canister, runs it once:
+Internet Identity gives a different principal on each origin. The principal on the app's origin is not the one you had on the landing page's origin (`https://<landing-canister-id>.icp.net`), so an existing owner is not an owner there yet. The app shows the new principal and the `add_owner` command. An owner, or a controller of the analytics canister, runs it once:
 
-```
-icp canister call analytics add_owner '(principal "<principal shown by the app>")' -n ic
+```sh
+icp canister call -e ic analytics add_owner '(principal "<principal shown by the app>")'
 ```
 
 ## Layout
@@ -511,7 +518,7 @@ sha256sum -c SHA256SUMS
 
 To make a release, a maintainer:
 
-1. Adds the changelog section `## X.Y.Z` to `CHANGELOG.md`.
+1. Moves the entries under `## Unreleased` in `CHANGELOG.md` into a new `## X.Y.Z` section and leaves `## Unreleased` empty. `scripts/release.sh --check vX.Y.Z` fails while `## Unreleased` has entries (CI's own check sets `RELEASE_ALLOW_UNRELEASED=1`, so pull requests can keep adding entries there).
 2. Sets the version in `tracker/package.json` and in the `tracker` entry of `package-lock.json`.
 3. Merges the change to main.
 4. Tags that commit with `vX.Y.Z` and pushes the tag.

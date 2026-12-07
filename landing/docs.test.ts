@@ -244,7 +244,7 @@ test("the install section has the steps, commands and copy buttons", () => {
     "icp identity link web <name> --app <engine-console-host>",
     "icp identity default <name>",
     "bash scripts/install.sh <subnet-id>",
-    "npm install --global @icp-sdk/icp-cli @icp-sdk/ic-wasm ic-mops",
+    "npm install --global @icp-sdk/icp-cli@1.8.0 @icp-sdk/ic-wasm@0.11.1 ic-mops",
     "Dashboard: https://<your-dashboard-id>.icp.net",
     "Backend: https://<your-backend-id>.icp.net",
     "Next step:",
@@ -270,9 +270,26 @@ test("the install section has the steps, commands and copy buttons", () => {
   }
 });
 
+test("the upgrade section restores the canister IDs file", () => {
+  const sec = visibleText(sectionOf("install-title"));
+  assert.ok(sec.includes(".icp/data/mappings/ic.ids.json"));
+  assert.ok(sec.includes("mkdir -p .icp/data/mappings"));
+  assert.ok(
+    sec.includes(
+      `printf '{"analytics":"%s","app":"%s"}\\n' '<analytics-id>' '<app-id>' > .icp/data/mappings/ic.ids.json`,
+    ),
+  );
+});
+
+test("the docs say a wrong Origin is 503 through the production gateway", () => {
+  assert.ok(text.includes("503"));
+  assert.ok(text.includes("backend_response_verification"));
+});
+
 test("the page has no %LANDING_URL% and uses the dashboard tracker URL", () => {
   assert.ok(!html.includes("%LANDING_URL%"));
-  assert.doesNotMatch(text, /<(?:app|analytics)-id>/);
+  // The restore command for ic.ids.json is the one place with <analytics-id> and <app-id> placeholders.
+  assert.doesNotMatch(text.replace(/printf [^\n]*ic\.ids\.json/, ""), /<(?:app|analytics)-id>/);
   assert.ok(text.includes("https://<your-dashboard-id>.icp.net/tracker.js"));
 });
 

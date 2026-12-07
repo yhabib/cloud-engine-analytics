@@ -72,7 +72,7 @@ mv "$bin/mops" "$tmp/mops"
 run "$subnet"
 mv "$tmp/mops" "$bin/mops"
 if [ "$code" -eq 1 ] && [[ "$err" == *"error: mops is not installed."* ]] \
-  && [[ "$err" == *"Install icp, ic-wasm and mops with: npm install --global @icp-sdk/icp-cli @icp-sdk/ic-wasm ic-mops"* ]] \
+  && [[ "$err" == *"Install icp, ic-wasm and mops with: npm install --global @icp-sdk/icp-cli@1.8.0 @icp-sdk/ic-wasm@0.11.1 ic-mops"* ]] \
   && [ "$(grep -c 'is not installed' <<<"$err")" -eq 1 ] && [ "$(deploys)" -eq 0 ]; then
   ok "missing tool"
 else
