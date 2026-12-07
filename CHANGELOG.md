@@ -4,6 +4,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ## Unreleased
 
+- Dashboard app: the site page loads the world map after the rest of the page, so the page starts with about 41 kB less JavaScript.
 - Tracker: a site owner can keep their own visits out with `localStorage.cea_ignore = "true"` (the tracker only reads the flag and logs one console line), and can test on localhost with `data-allow-localhost="true"` or `allowLocalhost: true` in `init`; `file://` pages still send nothing.
 - Dashboard app: a site that waits for its first data polls only the last two days, pauses while the tab is hidden and slows to once a minute after 5 minutes; Realtime refreshes the Today (UTC) tiles and lists with the chart; a range key pressed before the site list loads no longer leaves the site menu empty.
 - Landing page and docs: links to other sites (Open Cloud, icp-board, GitHub, the live dashboard) open in a new tab.

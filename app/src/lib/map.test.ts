@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { fillShare, readoutText } from "./map.ts";
+import { fillShare, MAP_VIEWBOX, readoutText } from "./map.ts";
+import { VIEWBOX } from "./world.ts";
 
 describe("map", () => {
+  it("MAP_VIEWBOX matches world.ts VIEWBOX", () => {
+    expect(MAP_VIEWBOX).toBe(VIEWBOX);
+  });
+
   it("fillShare", () => {
     expect(fillShare(0, 50)).toBe(0);
     expect(fillShare(50, 50)).toBe(100);
