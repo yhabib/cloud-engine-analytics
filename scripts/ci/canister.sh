@@ -6,10 +6,8 @@ cd "$(dirname "${BASH_SOURCE[0]}")/../../canister"
 mops install
 
 moc="$(mops toolchain bin moc)"
-# Any moc warning in the canister sources fails CI, except M0207 (dropped stable fields) while the
-# migration is in the code. The follow-up PR that removes the migration removes this exception.
 # shellcheck disable=SC2046
-"$moc" --check -Werror -A M0207 src/main.mo $(mops sources)
+"$moc" --check -Werror src/main.mo $(mops sources)
 
 mops test
 mops bench
@@ -34,5 +32,13 @@ diff -u analytics.did "$tmp/analytics.did" || {
 "$moc" src/main.mo $(mops sources) --stable-types -o "$tmp/new.wasm"
 "$moc" --stable-compatible stable/before.most "$tmp/new.most" || {
   echo "the canister upgrade is not stable-compatible with canister/stable/before.most" >&2
+  exit 1
+}
+
+# Two-upgrade check: this build must upgrade from itself. This keeps a later PR from shipping a
+# migration that blocks the next upgrade: a `with migration` clause makes the build incompatible with
+# its own signature.
+"$moc" --stable-compatible "$tmp/new.most" "$tmp/new.most" || {
+  echo "the canister cannot be upgraded to itself (a leftover \`with migration\` clause gives M0263)" >&2
   exit 1
 }

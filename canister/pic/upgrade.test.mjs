@@ -11,7 +11,6 @@ import {
   identities,
   installCanister,
   upgradeCanister,
-  SELF_UPGRADE,
   beacon,
   okOf,
 } from "./setup.mjs";
@@ -284,23 +283,30 @@ for (const version of versions) {
       okOf(await actor.hourly("alpha", hour - 24n, hour + 1n));
       okOf(await actor.overview(hour - 24n, hour + 1n));
 
-      // Second upgrade: nothing is lost. The migration build cannot upgrade to itself (M0263), see SELF_UPGRADE.
-      if (SELF_UPGRADE) {
-        await upgradeCanister(pic, canisterId, head);
-        const again = pic.createActor({ idlFactory, canisterId });
-        again.setIdentity(owner);
-        const s2 = okOf(await again.stats("alpha", BigInt(DAY1), BigInt(DAY2)));
-        assert.deepEqual(s2.total, grown.total);
-        assert.deepEqual(s2.days, grown.days);
-        assert.deepEqual(s2.paths, grown.paths);
-        const sb = okOf(await again.stats("beta", BigInt(DAY1), BigInt(DAY2)));
-        assert.deepEqual(sb.days, okOf(await actor.stats("beta", BigInt(DAY1), BigInt(DAY2))).days);
-        assert.deepEqual(okOf(await again.list_sites()), expectedSites);
-        assert.deepEqual(okOf(await again.get_owners()), before.owners);
-        assert.equal(await aprilViews(again), aprilBefore + 1n);
-        await check(again, "after second upgrade");
-        await checkMonths(again, "after second upgrade");
-      }
+      // Second upgrade (head to head): nothing is lost and a new beacon is counted.
+      await upgradeCanister(pic, canisterId, head);
+      const again = pic.createActor({ idlFactory, canisterId });
+      again.setIdentity(owner);
+      const s2 = okOf(await again.stats("alpha", BigInt(DAY1), BigInt(DAY2)));
+      assert.deepEqual(s2.total, grown.total);
+      assert.deepEqual(s2.days, grown.days);
+      assert.deepEqual(s2.paths, grown.paths);
+      const sb = okOf(await again.stats("beta", BigInt(DAY1), BigInt(DAY2)));
+      assert.deepEqual(sb.days, okOf(await actor.stats("beta", BigInt(DAY1), BigInt(DAY2))).days);
+      assert.deepEqual(okOf(await again.list_sites()), expectedSites);
+      assert.deepEqual(okOf(await again.get_owners()), before.owners);
+      assert.equal(await aprilViews(again), aprilBefore + 1n);
+      await check(again, "after second upgrade");
+      await checkMonths(again, "after second upgrade");
+      const status2 = await beacon(again, {
+        site: "alpha",
+        origin: origin("alpha"),
+        ip: "10.0.0.10",
+        userAgent: ua,
+        body: form({ p: "/new2" }),
+      });
+      assert.equal(status2, 204);
+      assert.equal(await aprilViews(again), aprilBefore + 2n);
     } finally {
       await pic.tearDown();
     }
