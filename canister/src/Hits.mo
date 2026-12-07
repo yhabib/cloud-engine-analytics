@@ -1,0 +1,616 @@
+import Array "mo:core/Array";
+import Blob "mo:core/Blob";
+import Int "mo:core/Int";
+import Iter "mo:core/Iter";
+import Nat "mo:core/Nat";
+import Nat8 "mo:core/Nat8";
+import Nat64 "mo:core/Nat64";
+import Text "mo:core/Text";
+import VarArray "mo:core/VarArray";
+import PureMap "mo:core/pure/Map";
+import Visitor "Visitor";
+
+module {
+  /// Most rows stored in one block (one site, one UTC day).
+  public let maxRowsPerDay : Nat = 500_000;
+  /// Retention window in UTC days: a block of day d is kept while d + retentionDays > today.
+  public let retentionDays : Nat = 90;
+  /// Most distinct event-name ids, and most distinct event-value ids, in one block before "(other)".
+  public let maxEventIds : Nat = 1000;
+
+  /// Largest value stored in the minute field (clamped).
+  public let maxMinute : Nat = 1560;
+  /// Largest value stored in the 12-bit session field (saturated).
+  public let maxSession : Nat = 4095;
+
+  let maxVisitor : Nat = 131_071; // 17 bits
+  let maxId : Nat = 1023; // 10 bits
+  let other : Text = "(other)";
+  let secPerDay : Nat = 86_400;
+  let nsPerSec : Int = 1_000_000_000;
+
+  // Version 1 row format: 170 bits packed into 3 words (w0: 60 bits, w1: 60 bits, w2: 50 bits)
+  // and serialized little-endian into 23 bytes per row (8 + 8 + 7 bytes).
+  // Rows are written in place into a mutable `[var Nat8]` buffer (`active`; one heap word
+  // for each element, so 8 heap bytes for each row byte). It grows by doubling from 8 rows
+  // up to `chunkRows` rows. Once full, it is frozen into a compact `Blob` (1 byte/byte)
+  // and appended to `chunks`, then `active` is reused in place. `resetDay` freezes the
+  // partial buffer of every block of a past day into a Blob trimmed to its rows.
+  //
+  // Dimension numbers (keys of `Block.tables`):
+  //   0: path         1: referrer     2: utmSource    3: utmMedium    4: utmCampaign
+  //   5: ref          6: device       7: browser      8: os           9: language
+  //  10: timeZone    11: eventName   12: eventValue
+  //
+  // Word 0 (60 bits -> bytes 0..7, little-endian):
+  //   bits  0..10 (11 bits): minute     (0..1560, clamped to 1560)
+  //   bits 11..27 (17 bits): visitor    (0..100000, clamped to 131071)
+  //   bits 28..39 (12 bits): session    (0..4095, saturated at 4095)
+  //   bits 40..49 (10 bits): dim 0  path
+  //   bits 50..59 (10 bits): dim 1  referrer
+  //
+  // Word 1 (60 bits -> bytes 8..15, little-endian):
+  //   bits  0.. 9 (10 bits): dim 2  utmSource
+  //   bits 10..19 (10 bits): dim 3  utmMedium
+  //   bits 20..29 (10 bits): dim 4  utmCampaign
+  //   bits 30..39 (10 bits): dim 5  ref
+  //   bits 40..49 (10 bits): dim 6  device
+  //   bits 50..59 (10 bits): dim 7  browser
+  //
+  // Word 2 (50 bits -> bytes 16..22, little-endian):
+  //   bits  0.. 9 (10 bits): dim 8  os
+  //   bits 10..19 (10 bits): dim 9  language
+  //   bits 20..29 (10 bits): dim 10 timeZone
+  //   bits 30..39 (10 bits): dim 11 eventName  (0 = page view)
+  //   bits 40..49 (10 bits): dim 12 eventValue (0 = no value)
+  let versionV1 : Nat = 1;
+  let bytesPerRowV1 : Nat = 23;
+  // 2840 * 23 = 65_320 bytes: fits inside one 64 KiB Wasm page with < 0.4% overhead.
+  let chunkRows : Nat = 2840;
+  let firstChunkRows : Nat = 8;
+
+  let dimPath : Nat = 0;
+  let dimReferrer : Nat = 1;
+  let dimUtmSource : Nat = 2;
+  let dimUtmMedium : Nat = 3;
+  let dimUtmCampaign : Nat = 4;
+  let dimRef : Nat = 5;
+  let dimDevice : Nat = 6;
+  let dimBrowser : Nat = 7;
+  let dimOs : Nat = 8;
+  let dimLanguage : Nat = 9;
+  let dimTimeZone : Nat = 10;
+  let dimEventName : Nat = 11;
+  let dimEventValue : Nat = 12;
+
+  type Tables = PureMap.Map<Nat, PureMap.Map<Text, Nat>>;
+
+  type Block = {
+    start : Nat;
+    version : Nat;
+    count : Nat;
+    full : Bool;
+    nextVisitor : Nat;
+    /// Frozen full chunks of `chunkRows * bytesPerRowV1` bytes each.
+    chunks : [Blob];
+    /// Mutable buffer for the partial trailing chunk (`count % chunkRows` rows), empty until first write.
+    active : [var Nat8];
+    tables : Tables;
+  };
+
+  type Days = PureMap.Map<Nat, Block>;
+
+  /// Raw hit blocks by site and UTC day, plus the current day's visitor map.
+  public type State = {
+    sites : PureMap.Map<Text, Days>;
+    /// "site\nvisitor" -> (visitorNumber, sessionNumber) for the current day only
+    visitors : PureMap.Map<Text, (Nat, Nat)>;
+    day : Nat;
+  };
+
+  public func empty() : State = {
+    sites = PureMap.empty<Text, Days>();
+    visitors = PureMap.empty<Text, (Nat, Nat)>();
+    day = 0;
+  };
+
+  public type Input = {
+    path : Text;
+    referrer : Text;
+    utmSource : Text;
+    utmMedium : Text;
+    utmCampaign : Text;
+    ref : Text;
+    device : Text;
+    browser : Text;
+    os : Text;
+    language : Text;
+    timeZone : Text;
+    eventName : Text;
+    eventValue : Text;
+  };
+
+  public type RawHitDay = { day : Nat; rows : Nat; full : Bool };
+
+  /// Unpacked row with numeric dimension ids (for tests).
+  public type RawRow = {
+    minute : Nat;
+    path : Nat;
+    referrer : Nat;
+    utmSource : Nat;
+    utmMedium : Nat;
+    utmCampaign : Nat;
+    ref : Nat;
+    device : Nat;
+    browser : Nat;
+    os : Nat;
+    language : Nat;
+    timeZone : Nat;
+    eventName : Nat;
+    eventValue : Nat;
+    visitor : Nat;
+    session : Nat;
+  };
+
+  /// Unpacked row with dimension ids resolved back to text keys (for tests).
+  public type Row = {
+    minute : Nat;
+    path : Text;
+    referrer : Text;
+    utmSource : Text;
+    utmMedium : Text;
+    utmCampaign : Text;
+    ref : Text;
+    device : Text;
+    browser : Text;
+    os : Text;
+    language : Text;
+    timeZone : Text;
+    eventName : Text;
+    eventValue : Text;
+    visitor : Nat;
+    session : Nat;
+  };
+
+  func emptyBlock(day : Nat) : Block = {
+    start = day * secPerDay;
+    version = versionV1;
+    count = 0;
+    full = false;
+    nextVisitor = 1;
+    chunks = [];
+    active = [var];
+    tables = PureMap.empty<Nat, PureMap.Map<Text, Nat>>();
+  };
+
+  func clamp(x : Nat, hi : Nat) : Nat = if (x > hi) hi else x;
+
+  /// Minutes elapsed since `startSec` (Unix seconds), clamped to [0, maxMinute].
+  public func minuteOf(startSec : Nat, nowNs : Int) : Nat {
+    let nowSec = if (nowNs < 0) 0 else Int.abs(nowNs / nsPerSec);
+    if (nowSec < startSec) return 0;
+    clamp((nowSec - startSec) / 60, maxMinute);
+  };
+
+  /// Packs a version-1 row into three 64-bit words (<= 60 bits each).
+  public func packRow(r : RawRow) : (Nat64, Nat64, Nat64) {
+    let m = Nat.toNat64(clamp(r.minute, maxMinute));
+    let v = Nat.toNat64(clamp(r.visitor, maxVisitor));
+    let sess = Nat.toNat64(clamp(r.session, maxSession));
+    let d0 = Nat.toNat64(clamp(r.path, maxId));
+    let d1 = Nat.toNat64(clamp(r.referrer, maxId));
+    let d2 = Nat.toNat64(clamp(r.utmSource, maxId));
+    let d3 = Nat.toNat64(clamp(r.utmMedium, maxId));
+    let d4 = Nat.toNat64(clamp(r.utmCampaign, maxId));
+    let d5 = Nat.toNat64(clamp(r.ref, maxId));
+    let d6 = Nat.toNat64(clamp(r.device, maxId));
+    let d7 = Nat.toNat64(clamp(r.browser, maxId));
+    let d8 = Nat.toNat64(clamp(r.os, maxId));
+    let d9 = Nat.toNat64(clamp(r.language, maxId));
+    let d10 = Nat.toNat64(clamp(r.timeZone, maxId));
+    let d11 = Nat.toNat64(clamp(r.eventName, maxId));
+    let d12 = Nat.toNat64(clamp(r.eventValue, maxId));
+
+    let w0 : Nat64 = m | (v << 11) | (sess << 28) | (d0 << 40) | (d1 << 50);
+    let w1 : Nat64 = d2 | (d3 << 10) | (d4 << 20) | (d5 << 30) | (d6 << 40) | (d7 << 50);
+    let w2 : Nat64 = d8 | (d9 << 10) | (d10 << 20) | (d11 << 30) | (d12 << 40);
+    (w0, w1, w2);
+  };
+
+  /// Unpacks three version-1 words back into a RawRow.
+  public func unpackRow(w0 : Nat64, w1 : Nat64, w2 : Nat64) : RawRow {
+    let m10 : Nat64 = 0x3FF;
+    let m11 : Nat64 = 0x7FF;
+    let m12 : Nat64 = 0xFFF;
+    let m17 : Nat64 = 0x1FFFF;
+    {
+      minute = Nat64.toNat(w0 & m11);
+      visitor = Nat64.toNat((w0 >> 11) & m17);
+      session = Nat64.toNat((w0 >> 28) & m12);
+      path = Nat64.toNat((w0 >> 40) & m10);
+      referrer = Nat64.toNat((w0 >> 50) & m10);
+      utmSource = Nat64.toNat(w1 & m10);
+      utmMedium = Nat64.toNat((w1 >> 10) & m10);
+      utmCampaign = Nat64.toNat((w1 >> 20) & m10);
+      ref = Nat64.toNat((w1 >> 30) & m10);
+      device = Nat64.toNat((w1 >> 40) & m10);
+      browser = Nat64.toNat((w1 >> 50) & m10);
+      os = Nat64.toNat(w2 & m10);
+      language = Nat64.toNat((w2 >> 10) & m10);
+      timeZone = Nat64.toNat((w2 >> 20) & m10);
+      eventName = Nat64.toNat((w2 >> 30) & m10);
+      eventValue = Nat64.toNat((w2 >> 40) & m10);
+    };
+  };
+
+  func writeLE(buf : [var Nat8], off : Nat, w : Nat64, count : Nat) {
+    var v = w;
+    var i = 0;
+    while (i < count) {
+      buf[off + i] := Nat64.toNat8(v & 0xFF);
+      v >>= 8;
+      i += 1;
+    };
+  };
+
+  func readLE(buf : [Nat8], off : Nat, count : Nat) : Nat64 {
+    var v : Nat64 = 0;
+    var i = count;
+    while (i > 0) {
+      i -= 1;
+      v := (v << 8) | Nat8.toNat64(buf[off + i]);
+    };
+    v;
+  };
+
+  func readLEVar(buf : [var Nat8], off : Nat, count : Nat) : Nat64 {
+    var v : Nat64 = 0;
+    var i = count;
+    while (i > 0) {
+      i -= 1;
+      v := (v << 8) | Nat8.toNat64(buf[off + i]);
+    };
+    v;
+  };
+
+  func internDim(tables : Tables, dim : Nat, key : Text, capped : Bool) : (Tables, Nat) {
+    if (capped and key == "") return (tables, 0);
+    let t = switch (PureMap.get(tables, Nat.compare, dim)) {
+      case (?m) m;
+      case null PureMap.empty<Text, Nat>();
+    };
+    switch (PureMap.get(t, Text.compare, key)) {
+      case (?id) (tables, id);
+      case null {
+        let actualKey = if (capped and PureMap.size(t) >= maxEventIds) other else key;
+        if (actualKey != key) {
+          switch (PureMap.get(t, Text.compare, actualKey)) {
+            case (?id) return (tables, id);
+            case null {};
+          };
+        };
+        let id = PureMap.size(t) + 1;
+        let t1 = PureMap.add(t, Text.compare, actualKey, id);
+        (PureMap.add(tables, Nat.compare, dim, t1), id);
+      };
+    };
+  };
+
+  func oldestDay(today : Nat) : Nat {
+    if (today + 1 > retentionDays) today + 1 - retentionDays else 0;
+  };
+
+  func needsPrune(sites : PureMap.Map<Text, Days>, oldest : Nat) : Bool {
+    if (oldest == 0) return false;
+    for ((_, ds) in PureMap.entries(sites)) {
+      switch (PureMap.entries(ds).next()) {
+        case (?(d, _)) if (d < oldest) return true;
+        case _ {};
+      };
+    };
+    false;
+  };
+
+  func prune(s : State, today : Nat) : State {
+    let oldest = oldestDay(today);
+    if (not needsPrune(s.sites, oldest)) return s;
+    var sites = PureMap.empty<Text, Days>();
+    for ((site, ds) in PureMap.entries(s.sites)) {
+      let kept = PureMap.filter<Nat, Block>(ds, Nat.compare, func(d, _) = d >= oldest);
+      if (not PureMap.isEmpty(kept)) sites := PureMap.add(sites, Text.compare, site, kept);
+    };
+    { s with sites };
+  };
+
+  /// If `today > s.day`: drops the whole visitor map and advances `s.day`.
+  /// Always drops every block with `day + retentionDays <= today`, and sites left empty.
+  /// Idempotent.
+  public func resetDay(s : State, today : Nat) : State {
+    if (today > s.day) {
+      // Day change: the only time past-day buffers need freezing (not on every hit).
+      let s1 = { s with day = today; visitors = PureMap.empty<Text, (Nat, Nat)>() };
+      freezeOld(prune(s1, today), today);
+    } else prune(s, today);
+  };
+
+  // Freezes the partial buffer of every block of a past day into a Blob trimmed to its
+  // rows, so a kept block holds 23 bytes per row. Today's block keeps its buffer.
+  func freezeOld(s : State, today : Nat) : State {
+    var changed = false;
+    let sites = PureMap.map<Text, PureMap.Map<Nat, Block>, PureMap.Map<Nat, Block>>(
+      s.sites,
+      func(_, ds) = PureMap.map<Nat, Block, Block>(
+        ds,
+        func(d, b) {
+          if (d >= today or b.active.size() == 0) return b;
+          changed := true;
+          let rem = b.count % chunkRows;
+          let chunks = if (rem == 0) b.chunks else {
+            let bytes = Array.tabulate<Nat8>(rem * bytesPerRowV1, func(i) = b.active[i]);
+            Array.concat(b.chunks, [Array.toBlob(bytes)]);
+          };
+          { b with chunks; active = [var] };
+        },
+      ),
+    );
+    if changed { { s with sites } } else s;
+  };
+
+  /// Drops every block of `site` and its entries in the visitor map.
+  public func deleteSite(s : State, site : Text) : State {
+    let prefix = site # "\n";
+    {
+      s with
+      sites = PureMap.remove(s.sites, Text.compare, site);
+      visitors = PureMap.filter<Text, (Nat, Nat)>(s.visitors, Text.compare, func(k, _) = not Text.startsWith(k, #text prefix));
+    };
+  };
+
+  /// One entry for each kept block of `site`, ascending by day; [] for a site with no blocks.
+  public func days(s : State, site : Text) : [RawHitDay] {
+    switch (PureMap.get(s.sites, Text.compare, site)) {
+      case null [];
+      case (?ds) {
+        Iter.toArray(
+          Iter.map<(Nat, Block), RawHitDay>(
+            PureMap.entries(ds),
+            func((d, b)) : RawHitDay = { day = d; rows = b.count; full = b.full },
+          )
+        );
+      };
+    };
+  };
+
+  /// Records one raw hit row. Mutates the active chunk buffer in place: callers must
+  /// keep the returned State and never reuse `s`.
+  public func record(
+    s : State,
+    site : Text,
+    visitor : Text,
+    nowNs : Int,
+    input : Input,
+    newSession : Bool,
+    maxRows : Nat,
+  ) : State {
+    let today = Visitor.dayOf(nowNs);
+    let s1 = resetDay(s, today);
+    let ds = switch (PureMap.get(s1.sites, Text.compare, site)) {
+      case (?x) x;
+      case null PureMap.empty<Nat, Block>();
+    };
+    let block = switch (PureMap.get(ds, Nat.compare, today)) {
+      case (?b) b;
+      case null emptyBlock(today);
+    };
+
+    let vkey = site # "\n" # visitor;
+    var visitors = s1.visitors;
+    var nextVisitor = block.nextVisitor;
+    var visitorNum : Nat = 0;
+    var sessionNum : Nat = 0;
+
+    if (input.eventName == "") {
+      switch (PureMap.get(visitors, Text.compare, vkey)) {
+        case (?(v, sess)) {
+          let ns = if newSession {
+            if (sess < maxSession) sess + 1 else maxSession;
+          } else sess;
+          if (newSession and ns != sess) {
+            visitors := PureMap.add(visitors, Text.compare, vkey, (v, ns));
+          };
+          visitorNum := v;
+          sessionNum := ns;
+        };
+        case null {
+          if newSession {
+            let v = nextVisitor;
+            nextVisitor += 1;
+            visitors := PureMap.add(visitors, Text.compare, vkey, (v, 1));
+            visitorNum := v;
+            sessionNum := 1;
+          };
+        };
+      };
+    } else {
+      switch (PureMap.get(visitors, Text.compare, vkey)) {
+        case (?(v, sess)) {
+          visitorNum := v;
+          sessionNum := sess;
+        };
+        case null {};
+      };
+    };
+
+    if (block.count >= maxRows) {
+      let nb : Block = { block with full = true; nextVisitor };
+      let sites = PureMap.add(s1.sites, Text.compare, site, PureMap.add(ds, Nat.compare, today, nb));
+      return { s1 with sites; visitors };
+    };
+
+    let (t0, idPath) = internDim(block.tables, dimPath, input.path, false);
+    let (t1, idReferrer) = internDim(t0, dimReferrer, input.referrer, false);
+    let (t2, idUtmSource) = internDim(t1, dimUtmSource, input.utmSource, false);
+    let (t3, idUtmMedium) = internDim(t2, dimUtmMedium, input.utmMedium, false);
+    let (t4, idUtmCampaign) = internDim(t3, dimUtmCampaign, input.utmCampaign, false);
+    let (t5, idRef) = internDim(t4, dimRef, input.ref, false);
+    let (t6, idDevice) = internDim(t5, dimDevice, input.device, false);
+    let (t7, idBrowser) = internDim(t6, dimBrowser, input.browser, false);
+    let (t8, idOs) = internDim(t7, dimOs, input.os, false);
+    let (t9, idLanguage) = internDim(t8, dimLanguage, input.language, false);
+    let (t10, idTimeZone) = internDim(t9, dimTimeZone, input.timeZone, false);
+    let (t11, idEventName) = internDim(t10, dimEventName, input.eventName, true);
+    let (tables, idEventValue) = internDim(t11, dimEventValue, input.eventValue, true);
+
+    let (w0, w1, w2) = packRow({
+      minute = minuteOf(block.start, nowNs);
+      path = idPath;
+      referrer = idReferrer;
+      utmSource = idUtmSource;
+      utmMedium = idUtmMedium;
+      utmCampaign = idUtmCampaign;
+      ref = idRef;
+      device = idDevice;
+      browser = idBrowser;
+      os = idOs;
+      language = idLanguage;
+      timeZone = idTimeZone;
+      eventName = idEventName;
+      eventValue = idEventValue;
+      visitor = visitorNum;
+      session = sessionNum;
+    });
+
+    let rowIdx = block.count;
+    let slotInChunk = rowIdx % chunkRows;
+    // The buffer grows by doubling (from `firstChunkRows` rows) up to one full chunk,
+    // so a block with few rows holds a small buffer.
+    let needed = (slotInChunk + 1) * bytesPerRowV1;
+    let active = if (block.active.size() >= needed) block.active else {
+      let old = block.active;
+      let size = Nat.min(Nat.max(old.size() * 2, firstChunkRows * bytesPerRowV1), chunkRows * bytesPerRowV1);
+      let grown = VarArray.repeat<Nat8>(0, size);
+      var i = 0;
+      while (i < old.size()) { grown[i] := old[i]; i += 1 };
+      grown;
+    };
+    let off = slotInChunk * bytesPerRowV1;
+    writeLE(active, off, w0, 8);
+    writeLE(active, off + 8, w1, 8);
+    writeLE(active, off + 16, w2, 7);
+
+    let chunks = if (slotInChunk + 1 == chunkRows) {
+      Array.concat(block.chunks, [VarArray.toBlob(active)]);
+    } else block.chunks;
+
+    let nb : Block = {
+      block with
+      count = rowIdx + 1;
+      nextVisitor;
+      chunks;
+      active;
+      tables;
+    };
+    let sites = PureMap.add(s1.sites, Text.compare, site, PureMap.add(ds, Nat.compare, today, nb));
+    { s1 with sites; visitors };
+  };
+
+  /// Unpacks all rows of `(site, day)` with numeric dimension ids (for tests).
+  public func rawRowsOf(s : State, site : Text, day : Nat) : [RawRow] {
+    switch (PureMap.get(s.sites, Text.compare, site)) {
+      case null [];
+      case (?ds) {
+        switch (PureMap.get(ds, Nat.compare, day)) {
+          case null [];
+          case (?b) {
+            let chunkBytes = Array.map<Blob, [Nat8]>(b.chunks, Blob.toArray);
+            Array.tabulate<RawRow>(b.count, func(i) {
+              if (i / chunkRows < b.chunks.size()) {
+                let bytes = chunkBytes[i / chunkRows];
+                let off = (i % chunkRows) * bytesPerRowV1;
+                unpackRow(
+                  readLE(bytes, off, 8),
+                  readLE(bytes, off + 8, 8),
+                  readLE(bytes, off + 16, 7),
+                );
+              } else {
+                let off = (i % chunkRows) * bytesPerRowV1;
+                unpackRow(
+                  readLEVar(b.active, off, 8),
+                  readLEVar(b.active, off + 8, 8),
+                  readLEVar(b.active, off + 16, 7),
+                );
+              };
+            });
+          };
+        };
+      };
+    };
+  };
+
+  func invertTable(tables : Tables, dim : Nat) : PureMap.Map<Nat, Text> {
+    var inv = PureMap.empty<Nat, Text>();
+    switch (PureMap.get(tables, Nat.compare, dim)) {
+      case null {};
+      case (?t) {
+        for ((k, id) in PureMap.entries(t)) {
+          inv := PureMap.add(inv, Nat.compare, id, k);
+        };
+      };
+    };
+    inv;
+  };
+
+  func lookup(inv : PureMap.Map<Nat, Text>, id : Nat) : Text {
+    if (id == 0) return "";
+    switch (PureMap.get(inv, Nat.compare, id)) {
+      case (?k) k;
+      case null "";
+    };
+  };
+
+  /// Unpacks all rows of `(site, day)` and maps dimension ids back to keys (for tests).
+  public func rowsOf(s : State, site : Text, day : Nat) : [Row] {
+    switch (PureMap.get(s.sites, Text.compare, site)) {
+      case null [];
+      case (?ds) {
+        switch (PureMap.get(ds, Nat.compare, day)) {
+          case null [];
+          case (?b) {
+            let i0 = invertTable(b.tables, dimPath);
+            let i1 = invertTable(b.tables, dimReferrer);
+            let i2 = invertTable(b.tables, dimUtmSource);
+            let i3 = invertTable(b.tables, dimUtmMedium);
+            let i4 = invertTable(b.tables, dimUtmCampaign);
+            let i5 = invertTable(b.tables, dimRef);
+            let i6 = invertTable(b.tables, dimDevice);
+            let i7 = invertTable(b.tables, dimBrowser);
+            let i8 = invertTable(b.tables, dimOs);
+            let i9 = invertTable(b.tables, dimLanguage);
+            let i10 = invertTable(b.tables, dimTimeZone);
+            let i11 = invertTable(b.tables, dimEventName);
+            let i12 = invertTable(b.tables, dimEventValue);
+            let raw = rawRowsOf(s, site, day);
+            Array.map<RawRow, Row>(raw, func(r) = {
+              minute = r.minute;
+              path = lookup(i0, r.path);
+              referrer = lookup(i1, r.referrer);
+              utmSource = lookup(i2, r.utmSource);
+              utmMedium = lookup(i3, r.utmMedium);
+              utmCampaign = lookup(i4, r.utmCampaign);
+              ref = lookup(i5, r.ref);
+              device = lookup(i6, r.device);
+              browser = lookup(i7, r.browser);
+              os = lookup(i8, r.os);
+              language = lookup(i9, r.language);
+              timeZone = lookup(i10, r.timeZone);
+              eventName = lookup(i11, r.eventName);
+              eventValue = lookup(i12, r.eventValue);
+              visitor = r.visitor;
+              session = r.session;
+            });
+          };
+        };
+      };
+    };
+  };
+};
