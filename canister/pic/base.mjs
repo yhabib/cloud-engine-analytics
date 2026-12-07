@@ -10,9 +10,8 @@ const run = promisify(execFile);
 const here = dirname(fileURLToPath(import.meta.url));
 const baseDir = join(here, "dist", "base");
 const REPO = "https://github.com/yhabib/cloud-engine-analytics";
-// PR #108, the first commit that stores `days` and `months` with `bounces` (no release tag).
-const BOUNCES = "3bc7d65b6f5ca2cfb48e41bd436bb1ed1b826399";
-const PRE_BOUNCES = "0cf43684f1bc6b80c1b12322d008da3e2f1c7abf";
+// Main before the migration: the production layout (canister/stable/before.most).
+const PRE_MIGRATION = "b2a2199d13dd9e3dde6703d2a7cef8f12e87484a";
 
 const semver = (tag) =>
   tag
@@ -42,11 +41,9 @@ const safeName = (s) => s.replace(/[^A-Za-z0-9._-]/g, "_");
 export async function baseVersions() {
   const only = process.env.CEA_UPGRADE_FROM;
   if (only) return [{ name: safeName(only), ref: only }];
-  const versions = [{ name: "main", ref: "main" }];
+  const versions = [{ name: "pre-migration", ref: PRE_MIGRATION }];
   const tag = await lastTag();
   if (tag) versions.push({ name: "last-tag", ref: tag });
-  versions.push({ name: "bounces", ref: BOUNCES });
-  versions.push({ name: "pre-bounces", ref: PRE_BOUNCES });
   return versions;
 }
 

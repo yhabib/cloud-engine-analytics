@@ -13,6 +13,13 @@ const here = dirname(fileURLToPath(import.meta.url));
 const canisterDir = resolve(here, "..");
 const distDir = join(here, "dist");
 
+/**
+ * Whether the tests upgrade a head build to the same head build. False while canister/src/main.mo has
+ * `(with migration = Migration.run)`: a build with that clause cannot be upgraded to itself (M0263).
+ * The follow-up change that removes the migration deletes this constant and its uses.
+ */
+export const SELF_UPGRADE = false;
+
 /** The Candid IDL factory of canister/analytics.did. */
 export const idlFactory = ({ IDL }) => {
   const Count = IDL.Record({
