@@ -319,12 +319,12 @@ test("build without canister IDs leaves the tracker off", async () => {
   }
 });
 
-test("build output contains ui/tabs.js and ui/dialog.js", async () => {
+test("build output has the ui modules the pages load and none of the removed ones", async () => {
   const out = mkdtempSync(join(tmpdir(), "landing-"));
   try {
     await build(out);
-    assert.ok(existsSync(join(out, "ui/tabs.js")));
-    assert.ok(existsSync(join(out, "ui/dialog.js")));
+    for (const f of ["copy", "theme", "html"]) assert.ok(existsSync(join(out, `ui/${f}.js`)), `ui/${f}.js`);
+    for (const f of ["menu", "shell", "dialog", "tabs"]) assert.ok(!existsSync(join(out, `ui/${f}.js`)), `ui/${f}.js`);
   } finally {
     rmSync(out, { recursive: true, force: true });
   }

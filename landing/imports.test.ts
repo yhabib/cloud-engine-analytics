@@ -13,7 +13,7 @@ test("no built file imports a .ts path or a file missing from the output", async
     await build(dir, {});
     assert.deepEqual(checkImports(esbuild, dir), []);
     assert.ok(existsSync(join(dir, "ui", "html.js")));
-    for (const f of ["theme.js", "menu.js"]) {
+    for (const f of ["theme.js"]) {
       const specs = importSpecifiers(esbuild, readFileSync(join(dir, "ui", f), "utf8"));
       assert.ok(specs.includes("./html.js"), `ui/${f} imports: ${specs}`);
     }
