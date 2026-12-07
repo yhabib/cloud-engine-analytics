@@ -21,7 +21,7 @@ module {
     {
       title = "notAnOwner";
       text = "not an owner";
-      methods = "add_owner,remove_owner,add_site,list_sites,remove_site,set_site_public,delete_site_data";
+      methods = "add_owner,remove_owner,add_site,list_sites,remove_site,set_site_public,delete_site_data,set_owners,set_path_patterns,add_viewer,remove_viewer";
       message = "not an owner";
     },
     {

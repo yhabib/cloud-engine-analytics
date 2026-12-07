@@ -1,9 +1,15 @@
 import { suite; test } "mo:test";
 import Health "../src/Health";
+import Version "../src/Version";
 
 suite("Health", func() {
   test("status reports ok", func() {
     assert Health.status() == "ok";
+  });
+
+  test("version is the generated version and not empty", func() {
+    assert Health.version() == Version.version;
+    assert Health.version() != "";
   });
 
   test("resources refuses a non-owner", func() {
