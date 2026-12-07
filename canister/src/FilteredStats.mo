@@ -1,11 +1,14 @@
 import Array "mo:core/Array";
+import Blob "mo:core/Blob";
 import Nat "mo:core/Nat";
+import Nat32 "mo:core/Nat32";
 import Result "mo:core/Result";
 import Text "mo:core/Text";
 import VarArray "mo:core/VarArray";
 import PureSet "mo:core/pure/Set";
 import Errors "Errors";
 import Hits "Hits";
+import Stats "Stats";
 import Types "Types";
 import Visitor "Visitor";
 
@@ -69,6 +72,8 @@ module {
     visitorSlots : Nat;
     offsets : [var Nat];
     pvCount : [var Nat];
+    // last page view row + 1 of each session slot (0 = none), over the whole block
+    lastPv : [var Nat];
     sets : [DimSet];
     // sessions holding a matching event row; null without an `event` filter
     eventSessions : ?[var Bool];
@@ -166,6 +171,7 @@ module {
     let slots = offsets[nv];
     // Pass B: page views of each session, and the sessions with a matching event row.
     let pvCount = VarArray.repeat<Nat>(0, slots + 1);
+    let lastPv = VarArray.repeat<Nat>(0, slots + 1);
     let eventSessions : ?[var Bool] = if hasEvent ?VarArray.repeat<Bool>(false, slots + 1) else null;
     i := 0;
     while (i < n) {
@@ -177,6 +183,7 @@ module {
         let name = Hits.eventNameOfWord(w2);
         if (name == 0) {
           pvCount[slot] += 1;
+          lastPv[slot] := i + 1;
         } else {
           switch (eventSessions, events) {
             case (?es, ?(names, pairs)) {
@@ -191,7 +198,7 @@ module {
       };
       i += 1;
     };
-    ?{ n; cols; visitorSlots = nv; offsets; pvCount; sets = dimSets; eventSessions };
+    ?{ n; cols; visitorSlots = nv; offsets; pvCount; lastPv; sets = dimSets; eventSessions };
   };
 
   // The session slot of row `i`; `noSlot` for a row without a session (visitor 0).
@@ -274,11 +281,285 @@ module {
     c;
   };
 
-  func emptyResult(site : Text, from : Nat, to : Nat, firstDay : ?Nat, partial : Bool, total : Types.Count, days : [Types.DayRow], hours : [Types.HourRow]) : Types.FilteredStats = {
-    site; from; to; firstDay; partial; total; days; hours;
-    paths = []; referrers = []; utmSources = []; utmMediums = []; utmCampaigns = []; refs = [];
-    devices = []; browsers = []; oses = []; languages = []; timeZones = [];
-    events = []; pages = []; exitPages = [];
+  // The lists merged over the blocks by text key: an open-addressing hash table of the keys
+  // (`index` holds entry + 1, 0 is free) and `stride` counts for each entry.
+  type Table = {
+    var cap : Nat;
+    var index : [var Nat];
+    var n : Nat;
+    var keys : [var Text];
+    var hashes : [var Nat32];
+    var counts : [var Nat];
+  };
+
+  // The counts of an entry: views (event count), visitors, sessions, exits, bounces.
+  let stride : Nat = 5;
+  let cViews : Nat = 0;
+  let cVisitors : Nat = 1;
+  let cSessions : Nat = 2;
+  let cExits : Nat = 3;
+  let cBounces : Nat = 4;
+  let firstCap : Nat = 2048;
+
+  type Merged = { dims : [Table]; events : Table };
+
+  let nDims : Nat = 11;
+
+  func newTable() : Table = {
+    var cap = firstCap;
+    var index = VarArray.repeat<Nat>(0, firstCap);
+    var n = 0;
+    var keys = VarArray.repeat<Text>("", firstCap / 2);
+    var hashes = VarArray.repeat<Nat32>(0, firstCap / 2);
+    var counts = VarArray.repeat<Nat>(0, firstCap / 2 * stride);
+  };
+
+  func newMerged() : Merged = {
+    dims = Array.tabulate<Table>(nDims, func _ = newTable());
+    events = newTable();
+  };
+
+  func grow(t : Table) {
+    let cap = t.cap * 2;
+    let half = cap / 2;
+    let mask = Nat.toNat32(cap - 1);
+    let index = VarArray.repeat<Nat>(0, cap);
+    let keys = VarArray.repeat<Text>("", half);
+    let hashes = VarArray.repeat<Nat32>(0, half);
+    let counts = VarArray.repeat<Nat>(0, half * stride);
+    var e = 0;
+    while (e < t.n) {
+      keys[e] := t.keys[e];
+      hashes[e] := t.hashes[e];
+      var pos = Nat32.toNat(t.hashes[e] & mask);
+      while (index[pos] != 0) { pos := if (pos + 1 == cap) 0 else pos + 1 };
+      index[pos] := e + 1;
+      var c = 0;
+      while (c < stride) { counts[e * stride + c] := t.counts[e * stride + c]; c += 1 };
+      e += 1;
+    };
+    t.cap := cap;
+    t.index := index;
+    t.keys := keys;
+    t.hashes := hashes;
+    t.counts := counts;
+  };
+
+  // The entry of `key`, added with zero counts when new.
+  func entryOf(t : Table, key : Text) : Nat {
+    let h = Blob.hash(Text.encodeUtf8(key));
+    var pos = Nat32.toNat(h & Nat.toNat32(Nat.sub(t.cap, 1)));
+    loop {
+      let e = t.index[pos];
+      if (e == 0) {
+        if ((t.n + 1) * 2 > t.cap) {
+          grow(t);
+          return entryOf(t, key);
+        };
+        let id = t.n;
+        t.n += 1;
+        t.keys[id] := key;
+        t.hashes[id] := h;
+        t.index[pos] := id + 1;
+        return id;
+      };
+      if (t.hashes[Nat.sub(e, 1)] == h and t.keys[Nat.sub(e, 1)] == key) return Nat.sub(e, 1);
+      pos := if (pos + 1 == t.cap) 0 else pos + 1;
+    };
+  };
+
+  func zeros(b : Hits.Block, dim : Nat) : [var Nat] = VarArray.repeat<Nat>(0, Hits.tableSize(b, dim) + 1);
+
+  // Counts the lists of one block by id in arrays indexed by id, then resolves the ids to
+  // text once and adds them to `m`. A row works only on arrays: no text map is touched per row.
+  func listBlock(p : Prepared, b : Hits.Block, m : Merged) {
+    let views = Array.tabulate<[var Nat]>(nDims, func d = zeros(b, d));
+    let visitors = Array.tabulate<[var Nat]>(nDims, func d = zeros(b, d));
+    let sessions = Array.tabulate<[var Nat]>(nDims, func d = zeros(b, d));
+    let stamp = Array.tabulate<[var Nat]>(nDims, func d = zeros(b, d));
+    let evCount = zeros(b, Hits.dimEventName);
+    let evVisitors = zeros(b, Hits.dimEventName);
+    let evStamp = zeros(b, Hits.dimEventName);
+    let exits = zeros(b, Hits.dimPath);
+    let bounces = zeros(b, Hits.dimPath);
+    let head = VarArray.repeat<Nat>(0, p.visitorSlots);
+    let next = VarArray.repeat<Nat>(0, p.n);
+    let cols = p.cols;
+
+    // Pass 1, from the last row to the first: views and event counts; the matching rows of each
+    // visitor are chained in row order (head, next; row + 1, 0 ends a chain).
+    var i = p.n;
+    while (i > 0) {
+      i := Nat.sub(i, 1);
+      if (rowMatches(p, i)) {
+        let w0 = cols.w0[i];
+        let w1 = cols.w1[i];
+        let w2 = cols.w2[i];
+        let name = Hits.eventNameOfWord(w2);
+        if (name == 0) {
+          var d = 0;
+          while (d < nDims) {
+            views[d][Hits.dimOfWords(d, w0, w1, w2)] += 1;
+            d += 1;
+          };
+        } else evCount[name] += 1;
+        let v = Hits.visitorOfWord(w0);
+        if (v != 0 and v < p.visitorSlots) {
+          next[i] := head[v];
+          head[v] := i + 1;
+        };
+      };
+    };
+
+    // Pass 2, visitor by visitor: distinct visitors, sessions (on the key of the first matching
+    // page view), exits (last page view of the session in the block) and bounces.
+    var v = 1;
+    while (v < p.visitorSlots) {
+      var r = head[v];
+      var prevSession = noSlot;
+      while (r != 0) {
+        let k = Nat.sub(r, 1);
+        r := next[k];
+        let w0 = cols.w0[k];
+        let w1 = cols.w1[k];
+        let w2 = cols.w2[k];
+        let name = Hits.eventNameOfWord(w2);
+        if (name == 0) {
+          let session = Nat.max(Hits.sessionOfWord(w0), 1);
+          let fresh = session != prevSession;
+          prevSession := session;
+          var d = 0;
+          while (d < nDims) {
+            let id = Hits.dimOfWords(d, w0, w1, w2);
+            if (stamp[d][id] != v) {
+              stamp[d][id] := v;
+              visitors[d][id] += 1;
+            };
+            if fresh sessions[d][id] += 1;
+            d += 1;
+          };
+          if fresh {
+            let slot = p.offsets[v] + session;
+            if (p.pvCount[slot] == 1) bounces[Hits.dimOfWords(Hits.dimPath, w0, w1, w2)] += 1;
+            let last = p.lastPv[slot];
+            if (last != 0 and rowMatches(p, Nat.sub(last, 1))) {
+              let l = Nat.sub(last, 1);
+              exits[Hits.dimOfWords(Hits.dimPath, cols.w0[l], cols.w1[l], cols.w2[l])] += 1;
+            };
+          };
+        } else if (evStamp[name] != v) {
+          evStamp[name] := v;
+          evVisitors[name] += 1;
+        };
+      };
+      v += 1;
+    };
+
+    var d = 0;
+    while (d < nDims) {
+      let texts = Hits.textsOf(b, d);
+      var id = 1;
+      while (id < texts.size()) {
+        if (views[d][id] > 0) {
+          let t = m.dims[d];
+          let c = entryOf(t, texts[id]) * stride;
+          t.counts[c + cViews] += views[d][id];
+          t.counts[c + cVisitors] += visitors[d][id];
+          t.counts[c + cSessions] += sessions[d][id];
+          if (d == Hits.dimPath) {
+            t.counts[c + cExits] += exits[id];
+            t.counts[c + cBounces] += bounces[id];
+          };
+        };
+        id += 1;
+      };
+      d += 1;
+    };
+    let names = Hits.textsOf(b, Hits.dimEventName);
+    var id = 1;
+    while (id < names.size()) {
+      if (evCount[id] > 0) {
+        let c = entryOf(m.events, names[id]) * stride;
+        m.events.counts[c + cViews] += evCount[id];
+        m.events.counts[c + cVisitors] += evVisitors[id];
+      };
+      id += 1;
+    };
+  };
+
+  // The entries with a non-zero `metric` count, best first (count descending, then key
+  // ascending), at most Stats.maxRows. One pass with an insertion buffer: only the entries that
+  // rank in the first rows are placed.
+  func top(t : Table, metric : Nat) : [Nat] {
+    let k = Stats.maxRows;
+    let sel = VarArray.repeat<Nat>(0, k);
+    var m = 0;
+    var e = 0;
+    while (e < t.n) {
+      let v = t.counts[e * stride + metric];
+      if (v > 0) {
+        var admit = true;
+        if (m == k) {
+          let l = sel[k - 1];
+          let lv = t.counts[l * stride + metric];
+          admit := v > lv or (v == lv and Text.compare(t.keys[e], t.keys[l]) == #less);
+        };
+        if admit {
+          var pos = if (m < k) m else Nat.sub(k, 1);
+          label shift while (pos > 0) {
+            let a = sel[pos - 1];
+            let av = t.counts[a * stride + metric];
+            if (av < v or (av == v and Text.compare(t.keys[a], t.keys[e]) == #greater)) {
+              sel[pos] := a;
+              pos -= 1;
+            } else break shift;
+          };
+          sel[pos] := e;
+          if (m < k) m += 1;
+        };
+      };
+      e += 1;
+    };
+    Array.tabulate<Nat>(m, func i = sel[i]);
+  };
+
+  func rowsOf(t : Table) : [Types.Row] = Array.map<Nat, Types.Row>(
+    top(t, cViews),
+    func e = { key = t.keys[e]; views = t.counts[e * stride + cViews]; sessions = t.counts[e * stride + cSessions]; visitors = t.counts[e * stride + cVisitors] },
+  );
+
+  func pageRows(t : Table, metric : Nat) : [Types.PageRow] = Array.map<Nat, Types.PageRow>(
+    top(t, metric),
+    func e = {
+      key = t.keys[e];
+      views = t.counts[e * stride + cViews];
+      sessions = t.counts[e * stride + cSessions];
+      exits = t.counts[e * stride + cExits];
+      bounces = t.counts[e * stride + cBounces];
+    },
+  );
+
+  func result(site : Text, from : Nat, to : Nat, firstDay : ?Nat, partial : Bool, total : Types.Count, days : [Types.DayRow], hours : [Types.HourRow], m : Merged) : Types.FilteredStats {
+    {
+      site; from; to; firstDay; partial; total; days; hours;
+      paths = rowsOf(m.dims[0]);
+      referrers = rowsOf(m.dims[1]);
+      utmSources = rowsOf(m.dims[2]);
+      utmMediums = rowsOf(m.dims[3]);
+      utmCampaigns = rowsOf(m.dims[4]);
+      refs = rowsOf(m.dims[5]);
+      devices = rowsOf(m.dims[6]);
+      browsers = rowsOf(m.dims[7]);
+      oses = rowsOf(m.dims[8]);
+      languages = rowsOf(m.dims[9]);
+      timeZones = rowsOf(m.dims[10]);
+      events = Array.map<Nat, Types.EventRow>(
+        top(m.events, cViews),
+        func e = { name = m.events.keys[e]; count = m.events.counts[e * stride + cViews]; visitors = m.events.counts[e * stride + cVisitors] },
+      );
+      pages = pageRows(m.dims[Hits.dimPath], cViews);
+      exitPages = pageRows(m.dims[Hits.dimPath], cExits);
+    };
   };
 
   /// Computes the filtered stats of `site` for [from, to] from the raw hits. Checks the filters
@@ -310,11 +591,15 @@ module {
     let wantHours = f <= t and t <= f + 1;
     let hours = newHours(if wantHours (Nat.sub(t + 1, f)) * 24 else 0);
     var total : Types.Count = { views = 0; sessions = 0; visitors = 0; bounces = 0 };
+    let merged = newMerged();
     let dayRows = Array.map<Hits.BlockRef, Types.DayRow>(
       blocks,
       func(r) {
         let c = switch (prepare(r.block, r.count, filters)) {
-          case (?p) countBlock(p, if wantHours ?(Nat.sub(r.day, f) * 24) else null, hours);
+          case (?p) {
+            listBlock(p, r.block, merged);
+            countBlock(p, if wantHours ?(Nat.sub(r.day, f) * 24) else null, hours);
+          };
           case null newCounts();
         };
         total := {
@@ -335,6 +620,6 @@ module {
         bounces = hours.bounces[i];
       });
     } else [];
-    #ok(emptyResult(site, from, to, first, partial, total, dayRows, hourRows));
+    #ok(result(site, from, to, first, partial, total, dayRows, hourRows, merged));
   };
 };

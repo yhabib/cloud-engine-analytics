@@ -18,9 +18,10 @@ module {
   public let retentionDays : Nat = 90;
   /// Most distinct event-name ids, and most distinct event-value ids, in one block before "(other)".
   public let maxEventIds : Nat = 1000;
-  /// Most rows a `filtered_stats` call may scan in the blocks of its read range (provisional;
-  /// a later bench task sets the final value so the scan fits its instruction budget).
-  public let maxScanRows : Nat = 1_000_000;
+  /// Most rows a `filtered_stats` call may scan in the blocks of its read range. Set from
+  /// `bench/filtered-stats.bench.mo`: the scan of this many rows in 90 blocks, with two filters,
+  /// uses about 1.82 billion instructions, a margin below the 2 billion the bench allows.
+  public let maxScanRows : Nat = 100_000;
 
   /// Largest value stored in the minute field (clamped).
   public let maxMinute : Nat = 1560;
@@ -258,23 +259,21 @@ module {
   };
 
   func readLE(buf : [Nat8], off : Nat, count : Nat) : Nat64 {
-    var v : Nat64 = 0;
-    var i = count;
-    while (i > 0) {
-      i -= 1;
-      v := (v << 8) | Nat8.toNat64(buf[off + i]);
+    let b = Nat8.toNat64;
+    if (count == 8) {
+      b(buf[off]) | (b(buf[off + 1]) << 8) | (b(buf[off + 2]) << 16) | (b(buf[off + 3]) << 24) | (b(buf[off + 4]) << 32) | (b(buf[off + 5]) << 40) | (b(buf[off + 6]) << 48) | (b(buf[off + 7]) << 56);
+    } else {
+      b(buf[off]) | (b(buf[off + 1]) << 8) | (b(buf[off + 2]) << 16) | (b(buf[off + 3]) << 24) | (b(buf[off + 4]) << 32) | (b(buf[off + 5]) << 40) | (b(buf[off + 6]) << 48);
     };
-    v;
   };
 
   func readLEVar(buf : [var Nat8], off : Nat, count : Nat) : Nat64 {
-    var v : Nat64 = 0;
-    var i = count;
-    while (i > 0) {
-      i -= 1;
-      v := (v << 8) | Nat8.toNat64(buf[off + i]);
+    let b = Nat8.toNat64;
+    if (count == 8) {
+      b(buf[off]) | (b(buf[off + 1]) << 8) | (b(buf[off + 2]) << 16) | (b(buf[off + 3]) << 24) | (b(buf[off + 4]) << 32) | (b(buf[off + 5]) << 40) | (b(buf[off + 6]) << 48) | (b(buf[off + 7]) << 56);
+    } else {
+      b(buf[off]) | (b(buf[off + 1]) << 8) | (b(buf[off + 2]) << 16) | (b(buf[off + 3]) << 24) | (b(buf[off + 4]) << 32) | (b(buf[off + 5]) << 40) | (b(buf[off + 6]) << 48);
     };
-    v;
   };
 
   func internDim(tables : Tables, dim : Nat, key : Text, capped : Bool) : (Tables, Nat) {
@@ -437,7 +436,7 @@ module {
     let out = VarArray.repeat<Text>("", tableSize(b, dim) + 1);
     switch (PureMap.get(b.tables, Nat.compare, dim)) {
       case null {};
-      case (?t) for ((k, id) in PureMap.entries(t)) { if (id < out.size()) out[id] := k };
+      case (?t) PureMap.forEach<Text, Nat>(t, func(k, id) { if (id < out.size()) out[id] := k });
     };
     VarArray.toArray(out);
   };

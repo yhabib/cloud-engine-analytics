@@ -388,8 +388,8 @@ suite("Hits", func() {
       s;
     };
 
-    test("maxScanRows is provisional 1_000_000", func() {
-      assert Hits.maxScanRows == 1_000_000;
+    test("maxScanRows is the value set by the filtered-stats bench", func() {
+      assert Hits.maxScanRows == 100_000;
     });
 
     test("firstDay is the oldest block day, null without blocks", func() {
