@@ -34,6 +34,44 @@ export type Stats = {
   pages: PageRow[];
   exitPages: PageRow[];
 };
+export type FilterDimension =
+  | "path"
+  | "referrer"
+  | "utmSource"
+  | "utmMedium"
+  | "utmCampaign"
+  | "ref"
+  | "device"
+  | "browser"
+  | "os"
+  | "language"
+  | "timeZone"
+  | "event";
+export type Filter = { dimension: FilterDimension; keys: string[] };
+export type FilteredStats = {
+  site: string;
+  from: number;
+  to: number;
+  firstDay: number | null;
+  partial: boolean;
+  total: Count;
+  days: DayRow[];
+  hours: HourRow[];
+  paths: Row[];
+  referrers: Row[];
+  utmSources: Row[];
+  utmMediums: Row[];
+  utmCampaigns: Row[];
+  refs: Row[];
+  devices: Row[];
+  browsers: Row[];
+  oses: Row[];
+  languages: Row[];
+  timeZones: Row[];
+  events: EventRow[];
+  pages: PageRow[];
+  exitPages: PageRow[];
+};
 export type Realtime = { live: number; minutes: MinuteRow[] };
 export type SiteInfo = { id: string; origins: string[]; isPublic: boolean; pathPatterns?: string[] };
 export type SiteHours = { site: string; hours: HourRow[] };
@@ -41,6 +79,7 @@ export type SiteHours = { site: string; hours: HourRow[] };
 export type Client = {
   version(): Promise<string>;
   stats(site: string, from: number, to: number): Promise<Stats>;
+  filteredStats(site: string, from: number, to: number, filters: Filter[]): Promise<FilteredStats>;
   hourly(site: string, fromHour: number, toHour: number): Promise<HourRow[]>;
   overview(fromHour: number, toHour: number): Promise<SiteHours[]>;
   realtime(site: string): Promise<Realtime>;

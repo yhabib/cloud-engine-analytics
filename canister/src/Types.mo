@@ -51,6 +51,19 @@ module {
     pages : [PageRow];
     exitPages : [PageRow];
   };
+  public type Filter = { dimension : Text; keys : [Text] };
+  public type FilteredStats = {
+    site : Text; from : Nat; to : Nat;
+    firstDay : ?Nat;
+    partial : Bool;
+    total : Count;
+    days : [DayRow];
+    hours : [HourRow];
+    paths : [Row]; referrers : [Row]; utmSources : [Row]; utmMediums : [Row]; utmCampaigns : [Row]; refs : [Row];
+    devices : [Row]; browsers : [Row]; oses : [Row]; languages : [Row]; timeZones : [Row];
+    events : [EventRow];
+    pages : [PageRow]; exitPages : [PageRow];
+  };
   public type SiteInfo = { id : Text; origins : [Text]; isPublic : Bool; pathPatterns : [Text] };
   public type Resources = { cycles : Nat; stableMemoryBytes : Nat; memoryBytes : Nat };
 }

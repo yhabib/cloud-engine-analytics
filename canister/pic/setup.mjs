@@ -56,6 +56,14 @@ export const idlFactory = ({ IDL }) => {
     utmCampaigns: IDL.Vec(Row),
     refs: IDL.Vec(Row),
   });
+  const Filter = IDL.Record({ dimension: IDL.Text, keys: IDL.Vec(IDL.Text) });
+  const PageRow = IDL.Record({
+    bounces: IDL.Nat,
+    exits: IDL.Nat,
+    key: IDL.Text,
+    sessions: IDL.Nat,
+    views: IDL.Nat,
+  });
   const SiteInfo = IDL.Record({
     id: IDL.Text,
     isPublic: IDL.Bool,
@@ -70,6 +78,30 @@ export const idlFactory = ({ IDL }) => {
     visitors: IDL.Nat,
   });
   const SiteHours = IDL.Record({ hours: IDL.Vec(HourRow), site: IDL.Text });
+  const FilteredStats = IDL.Record({
+    browsers: IDL.Vec(Row),
+    days: IDL.Vec(DayRow),
+    devices: IDL.Vec(Row),
+    events: IDL.Vec(EventRow),
+    exitPages: IDL.Vec(PageRow),
+    firstDay: IDL.Opt(IDL.Nat),
+    from: IDL.Nat,
+    hours: IDL.Vec(HourRow),
+    languages: IDL.Vec(Row),
+    oses: IDL.Vec(Row),
+    pages: IDL.Vec(PageRow),
+    partial: IDL.Bool,
+    paths: IDL.Vec(Row),
+    referrers: IDL.Vec(Row),
+    refs: IDL.Vec(Row),
+    site: IDL.Text,
+    timeZones: IDL.Vec(Row),
+    to: IDL.Nat,
+    total: Count,
+    utmCampaigns: IDL.Vec(Row),
+    utmMediums: IDL.Vec(Row),
+    utmSources: IDL.Vec(Row),
+  });
   const MinuteRow = IDL.Record({
     minute: IDL.Nat,
     views: IDL.Nat,
@@ -129,6 +161,7 @@ export const idlFactory = ({ IDL }) => {
     set_owners: IDL.Func([IDL.Vec(IDL.Principal)], [Result(IDL.Null)], []),
     set_site_public: IDL.Func([IDL.Text, IDL.Bool], [Result(IDL.Null)], []),
     stats: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat], [Result(Stats)], ["query"]),
+    filtered_stats: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat, IDL.Vec(Filter)], [Result(FilteredStats)], ["query"]),
   });
 };
 

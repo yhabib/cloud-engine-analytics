@@ -6,4 +6,6 @@ module {
   public let notAnOwner : Text = "not an owner";
   public let unknownSite : Text = "unknown site";
   public let invalidRange : Text = "invalid range";
+  public let invalidFilter : Text = "invalid filter";
+  public let rangeTooLarge : Text = "range too large for a filter";
 };
