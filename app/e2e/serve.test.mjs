@@ -7,11 +7,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-test("serves missing paths with or without a custom 404 page", async (t) => {
-  const root = await mkdtemp(join(tmpdir(), "e2e-serve-"));
-  t.after(() => rm(root, { recursive: true, force: true }));
-  await writeFile(join(root, "index.html"), "<h1>Home</h1>");
-
+async function start(t, root) {
   const script = fileURLToPath(new URL("./serve.mjs", import.meta.url));
   const child = spawn(process.execPath, [script, root, "0"], {
     stdio: ["ignore", "pipe", "inherit"],
@@ -31,6 +27,16 @@ test("serves missing paths with or without a custom 404 page", async (t) => {
     .trim()
     .match(/http:\/\/127\.0\.0\.1:\d+$/)?.[0];
   assert.ok(origin, `Expected the listening URL in: ${output}`);
+
+  return origin;
+}
+
+test("serves missing paths with or without a custom 404 page", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "e2e-serve-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await writeFile(join(root, "index.html"), "<h1>Home</h1>");
+
+  const origin = await start(t, root);
 
   let response = await fetch(origin);
   assert.equal(response.status, 200);
@@ -54,4 +60,39 @@ test("serves missing paths with or without a custom 404 page", async (t) => {
   assert.equal(response.status, 404);
   assert.equal(response.headers.get("content-type"), "text/html; charset=utf-8");
   assert.equal(await response.text(), "<h1>Custom 404</h1>");
+});
+
+test("adds the headers of .ic-assets.json5 rules and hides the file", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "e2e-serve-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await writeFile(join(root, "index.html"), "<h1>Home</h1>");
+  await writeFile(join(root, "404.html"), "<h1>Custom 404</h1>");
+  await writeFile(join(root, "app.js"), "1");
+  await writeFile(join(root, "_redirects"), "/rewrite /index.html 200\n");
+  await writeFile(
+    join(root, ".ic-assets.json5"),
+    JSON.stringify([
+      { match: "**/*", headers: { "X-All": "yes" } },
+      { match: "app.js", headers: { "X-Exact": "yes" } },
+      { match: "assets/**/*.css", headers: { "X-Css": "yes" } },
+    ]),
+  );
+  const origin = await start(t, root);
+
+  for (const [path, status] of [
+    ["/", 200],
+    ["/rewrite", 200],
+    ["/app.js", 200],
+    ["/missing", 404],
+  ]) {
+    const response = await fetch(origin + path);
+    assert.equal(response.status, status, path);
+    assert.equal(response.headers.get("x-all"), "yes", path);
+    assert.equal(response.headers.get("x-exact"), path === "/app.js" ? "yes" : null, path);
+    assert.equal(response.headers.get("x-css"), null, path);
+  }
+
+  const config = await fetch(`${origin}/.ic-assets.json5`);
+  assert.equal(config.status, 404);
+  assert.equal(await config.text(), "<h1>Custom 404</h1>");
 });

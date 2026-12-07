@@ -12,5 +12,5 @@ npm run build -w landing
 cd app
 npx playwright install chromium
 npm run build:e2e
-node --test e2e/serve.test.mjs
+node --test e2e/serve.test.mjs e2e/csp.test.mjs
 npx playwright test

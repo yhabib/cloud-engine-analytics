@@ -3,7 +3,7 @@
 // Usage: node serve.mjs <dir> [port]
 import { createServer } from "node:http";
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { extname, join, resolve, sep } from "node:path";
+import { extname, join, relative, resolve, sep } from "node:path";
 
 const TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -31,6 +31,41 @@ const redirects = isFile(redirectsFile)
       })
   : [];
 
+// Header rules of .ic-assets.json5 (strict JSON here). The file itself is never served.
+const assetsConfigFile = join(root, ".ic-assets.json5");
+function globToRegExp(glob) {
+  let source = "";
+  for (let i = 0; i < glob.length; i++) {
+    const c = glob[i];
+    if (c === "*" && glob[i + 1] === "*") {
+      i++;
+      if (glob[i + 1] === "/") {
+        i++;
+        source += "(?:.*/)?";
+      } else source += ".*";
+    } else if (c === "*") source += "[^/]*";
+    else if (c === "?") source += "[^/]";
+    else source += c.replace(/[.+^${}()|[\]\\]/g, "\\$&");
+  }
+  return new RegExp(`^${source}$`);
+}
+const headerRules = isFile(assetsConfigFile)
+  ? JSON.parse(readFileSync(assetsConfigFile, "utf8")).map((rule) => ({
+      match: globToRegExp(String(rule.match).replace(/^\//, "")),
+      headers: rule.headers ?? {},
+    }))
+  : [];
+
+function headersFor(pathname, target) {
+  const paths = [pathname.replace(/^\//, "")];
+  if (target) paths.push(relative(root, target).split(sep).join("/"));
+  const headers = {};
+  for (const rule of headerRules) {
+    if (paths.some((p) => rule.match.test(p))) Object.assign(headers, rule.headers);
+  }
+  return headers;
+}
+
 function lookup(pathname) {
   let path;
   try {
@@ -39,7 +74,7 @@ function lookup(pathname) {
     return null;
   }
   const file = resolve(join(root, path));
-  if (file === redirectsFile) return null;
+  if (file === redirectsFile || file === assetsConfigFile) return null;
   if (file !== root && !file.startsWith(root + sep)) return null;
   if (path.endsWith("/")) return isFile(join(file, "index.html")) ? join(file, "index.html") : null;
   return isFile(file) ? file : null;
@@ -65,7 +100,7 @@ function serve(req, res) {
   const type = target ? (TYPES[extname(target)] ?? "application/octet-stream") : plainText;
   let body;
   if (req.method !== "HEAD") body = target ? readFileSync(target) : "not found";
-  res.writeHead(status, { "content-type": type });
+  res.writeHead(status, { ...headersFor(pathname, target), "content-type": type });
   res.end(body);
 }
 
