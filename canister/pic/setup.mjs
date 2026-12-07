@@ -109,6 +109,7 @@ export const idlFactory = ({ IDL }) => {
     delete_site_data: IDL.Func([IDL.Text], [Result(IDL.Null)], []),
     get_owners: IDL.Func([], [Result(IDL.Vec(IDL.Principal))], ["query"]),
     health: IDL.Func([], [IDL.Text], ["query"]),
+    version: IDL.Func([], [IDL.Text], ["query"]),
     hourly: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat], [Result(IDL.Vec(HourRow))], ["query"]),
     http_request: IDL.Func([HttpRequest], [HttpResponse], ["query"]),
     http_request_update: IDL.Func([HttpUpdateRequest], [HttpResponse], []),

@@ -48,6 +48,7 @@ type Result<T> = { ok: T } | { err: string };
 
 /** The methods of the actor that the client calls (Actor.createActor returns an untyped actor). */
 type CanisterActor = {
+  version(): Promise<string>;
   resources(): Promise<{ cycles: bigint; stableMemoryBytes: bigint; memoryBytes: bigint }>;
   stats(site: string, from: bigint, to: bigint): Promise<Result<RawStats>>;
   hourly(site: string, from: bigint, to: bigint): Promise<Result<RawHourRow[]>>;
@@ -159,6 +160,7 @@ export const idlFactory = ({ IDL }: { IDL: typeof IDLNamespace }) => {
   const Result = (T: IDLNamespace.Type) => IDL.Variant({ ok: T, err: IDL.Text });
   return IDL.Service({
     resources: IDL.Func([], [Resources], ["query"]),
+    version: IDL.Func([], [IDL.Text], ["query"]),
     stats: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat], [Result(Stats)], ["query"]),
     hourly: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat], [Result(IDL.Vec(HourRow))], ["query"]),
     overview: IDL.Func([IDL.Nat, IDL.Nat], [Result(IDL.Vec(SiteHours))], ["query"]),
