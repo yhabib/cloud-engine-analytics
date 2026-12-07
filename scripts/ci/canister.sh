@@ -6,9 +6,10 @@ cd "$(dirname "${BASH_SOURCE[0]}")/../../canister"
 mops install
 
 moc="$(mops toolchain bin moc)"
-# Any moc warning in the canister sources fails CI.
+# Any moc warning in the canister sources fails CI, except M0207 (dropped stable fields) while the
+# migration is in the code. The follow-up PR that removes the migration removes this exception.
 # shellcheck disable=SC2046
-"$moc" --check -Werror src/main.mo $(mops sources)
+"$moc" --check -Werror -A M0207 src/main.mo $(mops sources)
 
 mops test
 mops bench

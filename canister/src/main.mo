@@ -34,6 +34,7 @@ import UserAgent "UserAgent";
 import Viewers "Viewers";
 import Visitor "Visitor";
 
+(with migration = Migration.run)
 persistent actor Analytics {
   var publicSites : [Text] = [];
   var owners : [Principal] = [];
@@ -42,22 +43,8 @@ persistent actor Analytics {
   var salt : ?Visitor.Salt = null;
   var visitorWindow : RateLimit.Window = RateLimit.empty();
   var siteWindow : RateLimit.Window = RateLimit.empty();
-  // Stable migration chain:
-  // - `store`/`rollups` (V1, before `bounces`) upgrade to `days`/`months` (V2, with `bounces`).
-  // - `days`/`months` (V2, events as Nat) upgrade to `dayState`/`monthState` (V3, events as KeyCount).
-  // - `dayState`/`monthState` (V3, without `pages` and `lastPath`) upgrade to `dayStateV4`/`monthStateV4` (V4, with per-page counts).
-  // - `dayStateV4`/`monthStateV4` upgrade to `dayStateV5`/`monthStateV5` (V5, with campaign and ref maps).
-  // Old vars keep their stored types; their initializers run once on upgrade and `postupgrade` empties them.
-  var store : Migration.StoreV1 = Migration.emptyStore();
-  var rollups : Migration.RollupV1 = Migration.emptyRollups();
-  var days : Migration.StoreV2 = Migration.storeV2(store);
-  var months : Migration.RollupV2 = Migration.rollupsV2(rollups);
-  var dayState : Migration.StoreV3 = Migration.storeV3(days);
-  var monthState : Migration.RollupV3 = Migration.rollupsV3(months);
-  var dayStateV4 : Migration.StoreV4 = Migration.storeV4(dayState);
-  var monthStateV4 : Migration.RollupV4 = Migration.rollupsV4(monthState);
-  var dayStateV5 : Store.State = Migration.storeV5(dayStateV4);
-  var monthStateV5 : Rollup.State = Migration.rollupsV5(monthStateV4);
+  var dayStateV5 : Store.State = Store.empty();
+  var monthStateV5 : Rollup.State = Rollup.empty();
 
   // Visitors of the last 5 minutes, for `live`. Added after the first deploy; `store` is unchanged.
   var liveState : Live.State = Live.empty();
@@ -115,20 +102,12 @@ persistent actor Analytics {
   armMidnight<system>();
 
   system func postupgrade() {
-    store := Migration.emptyStore();
-    rollups := Migration.emptyRollups();
-    days := Migration.emptyStoreV2();
-    months := Migration.emptyRollupsV2();
-    dayState := Migration.emptyStoreV3();
-    monthState := Migration.emptyRollupsV3();
-    dayStateV4 := Migration.emptyStoreV4();
-    monthStateV4 := Migration.emptyRollupsV4();
     resetNow();
     armMidnight<system>();
   };
 
-  let visitorLimitPerMinute : Nat = Beacon.visitorLimitPerMinute;
-  let siteLimitPerMinute : Nat = Beacon.siteLimitPerMinute;
+  transient let visitorLimitPerMinute : Nat = Beacon.visitorLimitPerMinute;
+  transient let siteLimitPerMinute : Nat = Beacon.siteLimitPerMinute;
 
   // Today's salt bytes. After the await, an existing salt for today wins, so
   // all beacons of one day share the same salt.

@@ -11,6 +11,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 - Dashboard app: a site that waits for its first data polls only the last two days, pauses while the tab is hidden and slows to once a minute after 5 minutes; Realtime refreshes the Today (UTC) tiles and lists with the chart; a range key pressed before the site list loads no longer leaves the site menu empty.
 - Landing page and docs: links to other sites (Open Cloud, icp-board, GitHub, the live dashboard) open in a new tab.
 - Tracker: sends each beacon with a CORS `fetch` (keepalive, no credentials), so sites with a strict Referrer-Policy keep their page views; `sendBeacon` is the second path.
+- Analytics canister: drops 8 empty legacy stable vars and makes its two rate limits non-stable, with no change to stored data.
 - Analytics canister: every HTTP response carries `Access-Control-Allow-Origin: *`, so the tracker can send its beacon with a CORS fetch.
 - Dashboard app: each metric tile shows its change against the previous period (lower is better for the bounce rate), and a Previous period switch draws the previous period as a faint line on the chart. No change and no line in Realtime or when the previous period is not fully stored.
 - Tracker npm package: `cloud-engine-analytics` now ships a README, the LICENSE, only the public type declarations, package metadata and `sideEffects: false`, and no longer declares `engines` (the Node.js 24 requirement moved to the repository root).
