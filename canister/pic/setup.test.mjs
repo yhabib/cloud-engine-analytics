@@ -9,7 +9,6 @@ import {
   identities,
   installCanister,
   upgradeCanister,
-  SELF_UPGRADE,
   beacon,
   okOf,
 } from "./setup.mjs";
@@ -53,8 +52,7 @@ test("install, add a site, count a page view, upgrade", async () => {
 
   const owners = okOf(await actor.get_owners());
   const sites = okOf(await actor.list_sites());
-  // The migration build cannot upgrade to itself (M0263), see SELF_UPGRADE.
-  if (SELF_UPGRADE) await upgradeCanister(pic, canisterId, wasm);
+  await upgradeCanister(pic, canisterId, wasm);
   assert.deepEqual(okOf(await actor.get_owners()), owners);
   assert.deepEqual(okOf(await actor.list_sites()), sites);
   assert.equal(sites.length, 1);

@@ -10,8 +10,10 @@ const run = promisify(execFile);
 const here = dirname(fileURLToPath(import.meta.url));
 const baseDir = join(here, "dist", "base");
 const REPO = "https://github.com/yhabib/cloud-engine-analytics";
-// Main before the migration: the production layout (canister/stable/before.most).
-const PRE_MIGRATION = "b2a2199d13dd9e3dde6703d2a7cef8f12e87484a";
+// The merge commit of the one-time migration (it dropped the legacy stable vars) on main. This build
+// is the production layout after the migration and still has `with migration`, so HEAD must upgrade from it.
+// Builds from before it still have the legacy vars and cannot upgrade without the migration.
+const MIGRATION = "7585f3fbe528deb8625824a57a5997327272743f";
 
 const semver = (tag) =>
   tag
@@ -41,7 +43,10 @@ const safeName = (s) => s.replace(/[^A-Za-z0-9._-]/g, "_");
 export async function baseVersions() {
   const only = process.env.CEA_UPGRADE_FROM;
   if (only) return [{ name: safeName(only), ref: only }];
-  const versions = [{ name: "pre-migration", ref: PRE_MIGRATION }];
+  const versions = [
+    { name: "migration", ref: MIGRATION },
+    { name: "main", ref: "main" },
+  ];
   const tag = await lastTag();
   if (tag) versions.push({ name: "last-tag", ref: tag });
   return versions;

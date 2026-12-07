@@ -9,7 +9,6 @@ import Health "Health";
 import Hourly "Hourly";
 import Http "Http";
 import Live "Live";
-import Migration "Migration";
 import Minutes "Minutes";
 import Owners "Owners";
 import PathPatterns "PathPatterns";
@@ -34,7 +33,6 @@ import UserAgent "UserAgent";
 import Viewers "Viewers";
 import Visitor "Visitor";
 
-(with migration = Migration.run)
 persistent actor Analytics {
   var publicSites : [Text] = [];
   var owners : [Principal] = [];
