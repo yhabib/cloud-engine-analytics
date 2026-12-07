@@ -101,6 +101,7 @@ export const idlFactory = ({ IDL }) => {
     status_code: IDL.Nat16,
     upgrade: IDL.Opt(IDL.Bool),
   });
+  const RawHitDay = IDL.Record({ day: IDL.Nat, full: IDL.Bool, rows: IDL.Nat });
   const Result = (T) => IDL.Variant({ ok: T, err: IDL.Text });
   return IDL.Service({
     add_owner: IDL.Func([IDL.Principal], [Result(IDL.Null)], []),
@@ -118,6 +119,7 @@ export const idlFactory = ({ IDL }) => {
     list_viewers: IDL.Func([IDL.Text], [IDL.Vec(IDL.Principal)], ["query"]),
     live: IDL.Func([IDL.Text], [Result(IDL.Nat)], ["query"]),
     overview: IDL.Func([IDL.Nat, IDL.Nat], [Result(IDL.Vec(SiteHours))], ["query"]),
+    raw_hit_days: IDL.Func([IDL.Text], [Result(IDL.Vec(RawHitDay))], ["query"]),
     realtime: IDL.Func([IDL.Text], [Result(Realtime)], ["query"]),
     remove_owner: IDL.Func([IDL.Principal], [Result(IDL.Null)], []),
     remove_site: IDL.Func([IDL.Text], [Result(IDL.Null)], []),

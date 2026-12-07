@@ -312,3 +312,34 @@ for (const version of versions) {
     }
   });
 }
+
+test("upgrade from HEAD to HEAD keeps the raw hit rows and keeps adding rows", { timeout: 300_000 }, async () => {
+  const head = await headWasm();
+  const { controller, owner } = identities();
+  const pic = await startPic();
+  try {
+    await pic.setTime(START);
+    await pic.tick();
+    const { actor, canisterId } = await installCanister(pic, head);
+    actor.setIdentity(controller);
+    okOf(await actor.add_owner(owner.getPrincipal()));
+    actor.setIdentity(owner);
+    okOf(await actor.add_site("alpha", [origin("alpha")]));
+    const ua = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36";
+    const send = (ip, o) => beacon(actor, { site: "alpha", origin: origin("alpha"), ip, userAgent: ua, body: form(o) });
+    assert.equal(await send("10.1.0.1", { p: "/a" }), 204);
+    assert.equal(await send("10.1.0.2", { p: "/b" }), 204);
+    assert.equal(await send("10.1.0.1", { n: "signup", v: "plug", p: "/a" }), 204);
+    const days = async () => okOf(await actor.raw_hit_days("alpha")).map((d) => [d.day, d.rows, d.full]);
+    const before = await days();
+    assert.deepEqual(before, [[BigInt(DAY1), 3n, false]]);
+
+    await upgradeCanister(pic, canisterId, head);
+    assert.deepEqual(await days(), before);
+
+    assert.equal(await send("10.1.0.3", { p: "/c" }), 204);
+    assert.deepEqual(await days(), [[BigInt(DAY1), 4n, false]]);
+  } finally {
+    await pic.tearDown();
+  }
+});

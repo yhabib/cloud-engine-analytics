@@ -41,30 +41,35 @@ type Row =
    views: nat;
    visitors: nat;
  };
-type Result_7 = 
+type Result_8 = 
  variant {
    err: text;
    ok: vec principal;
  };
-type Result_6 = 
+type Result_7 = 
  variant {
    err: text;
    ok: vec HourRow;
  };
-type Result_5 = 
+type Result_6 = 
  variant {
    err: text;
    ok: vec SiteInfo;
  };
-type Result_4 = 
+type Result_5 = 
  variant {
    err: text;
    ok: nat;
  };
-type Result_3 = 
+type Result_4 = 
  variant {
    err: text;
    ok: vec SiteHours;
+ };
+type Result_3 = 
+ variant {
+   err: text;
+   ok: vec RawHitDay;
  };
 type Result_2 = 
  variant {
@@ -91,6 +96,12 @@ type Realtime =
  record {
    live: nat;
    minutes: vec MinuteRow;
+ };
+type RawHitDay = 
+ record {
+   day: nat;
+   full: bool;
+   rows: nat;
  };
 type PageRow = 
  record {
@@ -174,16 +185,17 @@ service : {
   add_site: (id: text, origins: vec text) -> (Result_1);
   add_viewer: (site: text, p: principal) -> ();
   delete_site_data: (site: text) -> (Result_1);
-  get_owners: () -> (Result_7) query;
+  get_owners: () -> (Result_8) query;
   health: () -> (text) query;
-  hourly: (site: text, fromHour: nat, toHour: nat) -> (Result_6) query;
+  hourly: (site: text, fromHour: nat, toHour: nat) -> (Result_7) query;
   http_request: (req: HttpRequest) -> (HttpResponse) query;
   http_request_update: (req: HttpUpdateRequest) -> (HttpResponse);
   list_public_sites: () -> (vec text) query;
-  list_sites: () -> (Result_5) query;
+  list_sites: () -> (Result_6) query;
   list_viewers: (site: text) -> (vec principal) query;
-  live: (site: text) -> (Result_4) query;
-  overview: (fromHour: nat, toHour: nat) -> (Result_3) query;
+  live: (site: text) -> (Result_5) query;
+  overview: (fromHour: nat, toHour: nat) -> (Result_4) query;
+  raw_hit_days: (site: text) -> (Result_3) query;
   realtime: (site: text) -> (Result_2) query;
   remove_owner: (p: principal) -> (Result_1);
   remove_site: (id: text) -> (Result_1);

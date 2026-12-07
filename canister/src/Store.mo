@@ -111,6 +111,31 @@ module {
     if (PureMap.size(m) >= maxKeys and not PureMap.containsKey(m, Text.compare, key)) other else key;
   };
 
+  /// The keys the day map of `site` and `day` holds for `hit` (the rule of the aggregates: the
+  /// key when the map has it or is not full, else "(other)"). Pure. Called after `recordCounted`,
+  /// it gives exactly the keys that the aggregates used. The path is taken as it is.
+  public func storedHit(s : State, site : Text, day : Nat, hit : Types.Hit) : Types.Hit {
+    let d = switch (PureMap.get(s.sites, Text.compare, site)) {
+      case (?ds) PureMap.get(ds, Nat.compare, day);
+      case null null;
+    };
+    let dd = switch (d) { case (?x) x; case null emptyDay() };
+    {
+      name = if (hit.name == Types.pageview) hit.name else capped(dd.events, hit.name);
+      path = capped(dd.path, hit.path);
+      referrer = capped(dd.referrer, hit.referrer);
+      utmSource = capped(dd.utmSource, hit.utmSource);
+      utmMedium = capped(dd.utmMedium, hit.utmMedium);
+      utmCampaign = capped(dd.utmCampaign, hit.utmCampaign);
+      ref = capped(dd.ref, hit.ref);
+      device = capped(dd.device, hit.device);
+      browser = capped(dd.browser, hit.browser);
+      os = capped(dd.os, hit.os);
+      language = capped(dd.language, hit.language);
+      timeZone = capped(dd.timeZone, hit.timeZone);
+    };
+  };
+
   func addKey(c : Types.KeyCount, views : Nat, sessions : Nat, visitors : Nat) : Types.KeyCount = {
     views = c.views + views;
     sessions = c.sessions + sessions;

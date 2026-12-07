@@ -3,6 +3,7 @@ import Event "../src/Event";
 import Blob "mo:core/Blob";
 import Text "mo:core/Text";
 import Nat "mo:core/Nat";
+import Types "../src/Types";
 
 let site = { id = "s"; origins = ["https://example.com"] };
 func p(t : Text) : ?{ name : Text; path : Text; referrer : Text; utmSource : Text; utmMedium : Text; utmCampaign : Text; ref : Text; language : Text; timeZone : Text } {
@@ -174,5 +175,40 @@ suite("Event.parse", func() {
     let e = get("n=&p=%2Fdocs&r=&u=Newsletter&m=email&c=Spring+Sale&f=Friend&l=en-US&z=UTC");
     assert e.utmSource == "newsletter" and e.utmMedium == "email";
     assert e.utmCampaign == "spring sale" and e.ref == "friend";
+  });
+});
+
+suite("Event.parseWithValue", func() {
+  func pw(t : Text) : { payload : Types.Payload; eventName : Text; eventValue : Text } {
+    switch (Event.parseWithValue(Text.encodeUtf8(t), site)) { case (?x) x; case null { assert false; loop {} } };
+  };
+
+  test("a page view has an empty event name and value", func() {
+    for (b in ["", "n=pageview", "n=&v=x", "n=pageview&v=x"].vals()) {
+      let r = pw(b);
+      assert r.eventName == "" and r.eventValue == "" and r.payload.name == "pageview";
+    };
+  });
+
+  test("an event gives its name and value apart", func() {
+    let r = pw("n=wallet_connect&v=plug");
+    assert r.eventName == "wallet_connect" and r.eventValue == "plug";
+    assert r.payload.name == "wallet_connect:plug";
+    let r2 = pw("n=signup");
+    assert r2.eventName == "signup" and r2.eventValue == "" and r2.payload.name == "signup";
+  });
+
+  test("a value with a colon is kept whole", func() {
+    let r = pw("n=a&v=b%3Ac");
+    assert r.eventName == "a" and r.eventValue == "b:c";
+  });
+
+  test("name and value are cut to 64 characters", func() {
+    let r = pw("n=" # rep("é", 70) # "&v=" # rep("x", 70));
+    assert r.eventName == rep("é", 64) and r.eventValue == rep("x", 64);
+  });
+
+  test("a bad body gives null", func() {
+    assert Event.parseWithValue(Text.encodeUtf8("n=%zz"), site) == null;
   });
 });

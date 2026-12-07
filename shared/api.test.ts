@@ -389,6 +389,13 @@ test("idlFactory has a live query method", () => {
   expect(live.annotations).toStrictEqual(["query"]);
 });
 
+test("idlFactory has raw_hit_days as a query with one argument", () => {
+  const f = idlFactory({ IDL })._fields.find(([name]) => name === "raw_hit_days")?.[1];
+  expect(f).toBeTruthy();
+  expect(f.annotations).toStrictEqual(["query"]);
+  expect(f.argTypes.length).toBe(1);
+});
+
 test("hourly passes BigInt arguments and returns only Numbers", async () => {
   let args;
   const actor = {

@@ -382,4 +382,39 @@ suite("Store", func() {
     assert PureMap.get(lpDel.lastPath, Text.compare, "b\nv") == ?"/z";
     assert PureMap.size(lpDel.lastPath) == 2;
   });
+
+  suite("storedHit", func() {
+    test("a normal key is returned as it is, also before the day exists", func() {
+      let h = hit("/a");
+      let before = Store.storedHit(Store.empty(), "a", 0, h);
+      assert before.path == "/a" and before.device == "desktop" and before.name == Types.pageview;
+      let st = record(Store.empty(), "a", "v", 0, h);
+      let after = Store.storedHit(st, "a", 0, h);
+      assert after.path == "/a" and after.referrer == "(none)" and after.timeZone == "UTC";
+      let e = Store.storedHit(record(st, "a", "v", minNs, event("signup")), "a", 0, event("signup"));
+      assert e.name == "signup";
+    });
+
+    test("a full map gives (other) for a new key and the key for a known one", func() {
+      var st = Store.empty();
+      var i = 0;
+      while (i < Store.maxKeys) {
+        st := record(st, "a", "v" # Nat.toText(i), 0, hit("/p" # Nat.toText(i)));
+        st := record(st, "a", "v" # Nat.toText(i), 1, event("e" # Nat.toText(i)));
+        i += 1;
+      };
+      let novel = { hit("/new") with name = "newevent" };
+      let s2 = record(st, "a", "x", 2, novel);
+      let r = Store.storedHit(s2, "a", 0, novel);
+      assert r.path == "(other)" and r.name == "(other)";
+      assert Store.storedHit(s2, "a", 0, hit("/p5")).path == "/p5";
+      assert Store.storedHit(s2, "a", 0, event("e7")).name == "e7";
+    });
+
+    test("the path after path patterns is unchanged", func() {
+      let h = hit("/blog/:slug");
+      let st = record(Store.empty(), "a", "v", 0, h);
+      assert Store.storedHit(st, "a", 0, h).path == "/blog/:slug";
+    });
+  });
 });

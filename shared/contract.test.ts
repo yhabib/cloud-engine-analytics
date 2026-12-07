@@ -74,6 +74,7 @@ test("record field names in the .did equal those in idlFactory", () => {
     "MinuteRow",
     "Realtime",
     "Resources",
+    "RawHitDay",
   ];
   for (const name of names) {
     const m = src.match(new RegExp(`const ${name} = IDL\\.Record\\(\\{([\\s\\S]*?)\\}\\);`));
