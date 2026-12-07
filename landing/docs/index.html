@@ -93,7 +93,7 @@ icp deploy -e ic</code></pre>
 <h2 class="land-h2" id="script-title">Install with the script tag</h2>
 <p>Add the <a href="#docs-snippet">script tag</a> to every page. It must be a classic script (<code>&lt;script defer ...&gt;</code>), not <code>type="module"</code>, because <code>document.currentScript</code> is null in a module script and the tracker then does nothing.</p>
 <p><code>data-site-id</code> is the site ID you added with <code>add_site</code>. <code>data-canister-url</code> is the URL of your backend canister. The script posts to that URL plus <code>/e?site=</code> followed by the site ID.</p>
-<p>It sends one page view when the page is shown (a prerendered page waits until it is shown; a page never shown is not counted), one on <code>pushState</code>, back/forward or a hash route change to a new path, and one on a restore from the back/forward cache. <code>replaceState</code> never counts a page view: for example, a client redirect from <code>/</code> to <code>/en</code> counts one view, of <code>/</code>. It does nothing on localhost. The tracker starts once per site ID and canister URL, so two tags, or the tag plus <code>init()</code>, do not count twice.</p>
+<p>It sends one page view when the page is shown (a prerendered page waits until it is shown; a page never shown is not counted), one on <code>pushState</code>, back/forward or a hash route change to a new path, and one on a restore from the back/forward cache. <code>replaceState</code> never counts a page view: for example, a client redirect from <code>/</code> to <code>/en</code> counts one view, of <code>/</code>. It does nothing on localhost unless you add <code>data-allow-localhost="true"</code> (see <a href="#docs-localhost">Test on localhost</a>). The tracker starts once per site ID and canister URL, so two tags, or the tag plus <code>init()</code>, do not count twice.</p>
 <p>Route hashes count as part of the path. For example, <code>/#/about</code> and <code>/about</code> both report <code>/about</code>. A query or second <code>#</code> in the route hash is dropped. Plain anchors such as <code>#section</code> do not affect the path. To turn off hash route tracking, add <code>data-hash-routes="false"</code>.</p>
 <p>Use <code>data-path-patterns="/proposal/:id /user/:principal"</code> to group paths in the browser. Separate patterns with spaces or commas. A pattern starts with <code>/</code>, has no trailing slash and needs a <code>:name</code> that matches one nonempty segment. The tracker ignores invalid patterns and ignores a path's trailing slash when matching. The first match wins, so <code>/proposal/123</code> is sent as <code>/proposal/:id</code> and the matched ID stays in the browser.</p>
 <p>An owner can also call <code>set_path_patterns(site, patterns)</code> or use "Edit path patterns" in <code>/settings/</code>. The canister accepts up to 50 distinct patterns and traps if any pattern is invalid. With server-side patterns alone, the raw path reaches the canister. For a matching beacon it stores only the grouped path.</p>
@@ -109,6 +109,15 @@ icp deploy -e ic</code></pre>
 <button type="button" class="land-copy" data-copy="docs-queue-stub" aria-live="polite">Copy</button>
 </div>
 <p>When <code>tracker.js</code> loads, it sends the queued calls in order after the first page view. A Content Security Policy without <code>'unsafe-inline'</code> must allow this inline script with a hash or nonce in <code>script-src</code>.</p>
+<h3 id="optout-title">Keep your own visits out</h3>
+<p>To keep your own visits out of the statistics, run this once per browser and origin in the browser console on the site's own origin:</p>
+<div class="land-code">
+<pre class="land-pre"><code id="docs-opt-out">localStorage.cea_ignore = "true"</code></pre>
+<button type="button" class="land-copy" data-copy="docs-opt-out" aria-live="polite">Copy</button>
+</div>
+<p>The tracker then sends nothing and logs one line (<code>cea: ignored (cea_ignore)</code>) to the console. To undo it, run <code>localStorage.removeItem("cea_ignore")</code>. The tracker only reads the flag; you set it by hand. The opt-out also applies to the npm package.</p>
+<h3 id="docs-localhost">Test on localhost</h3>
+<p>Add <code>data-allow-localhost="true"</code> to the script tag (or pass <code>allowLocalhost: true</code> to <code>init</code>) to send from <code>localhost</code>, <code>*.localhost</code>, <code>127.*</code>, <code>0.0.0.0</code> and <code>::1</code> while you test. The localhost origin, with its port (for example <code>http://localhost:5173</code>), must be in the allowed origins of the site (add it with <code>add_site</code>, or use a separate test site), or the canister refuses the beacons. A <code>file://</code> page still sends nothing, so serve the page with a local HTTP server. Remove the attribute, or the origin, for production.</p>
 </section>
 
 <section aria-labelledby="package-title">
@@ -120,7 +129,7 @@ icp deploy -e ic</code></pre>
 <div class="land-code">
 <pre class="land-pre"><code id="docs-npm-init">import { init } from "cloud-engine-analytics";
 
-const tracker = init({ siteId, canisterUrl, hashRoutes, pathPatterns });
+const tracker = init({ siteId, canisterUrl, hashRoutes, pathPatterns, allowLocalhost });
 tracker.track(name, value);</code></pre>
 <button type="button" class="land-copy" data-copy="docs-npm-init" aria-live="polite">Copy</button>
 </div>
@@ -193,7 +202,7 @@ tracker.track(name, value);</code></pre>
 <li>Single hits or a log of requests.</li>
 <li>Visitor hashes of past days. The visitor hash is SHA-256 of the IP, User-Agent, site ID and a salt that changes each UTC day, and only the current day's salt is kept. A timer at 00:00 UTC drops the salt, the visitor hashes and the session state of the day before, even when no beacon arrives, and it runs again after each upgrade.</li>
 </ul>
-<p>The tracker uses no cookies, localStorage or sessionStorage.</p>
+<p>The tracker sets no cookie and writes no localStorage or sessionStorage. It only reads the <code>cea_ignore</code> opt-out flag that the owner sets by hand.</p>
 <p>The country is approximate for now and comes from the browser time zone.</p>
 </section>
 

@@ -26,18 +26,20 @@ export type Script = { getAttribute(name: string): string | null } | null;
 
 export function start(win: Win, script: Script): Tracker {
   const config = readConfig(script);
-  if (!config || isLocalhost(win.location.hostname) || navigator.webdriver === true) {
+  if (!config) return { track() {} };
+  try {
+    if (localStorage.getItem("cea_ignore") === "true") {
+      console.log("cea: ignored (cea_ignore)");
+      return { track() {} };
+    }
+  } catch {}
+  const { location, history } = win;
+  if (!location.hostname || navigator.webdriver === true || (isLocalhost(location.hostname) && !config.allowLocalhost))
     return { track() {} };
-  }
-  let started = win.__cea;
-  if (!started) {
-    started = Object.create(null) as Record<string, Tracker>;
-    Object.defineProperty(win, "__cea", { value: started });
-  }
-  const existing = started[config.endpoint];
+  if (!win.__cea) Object.defineProperty(win, "__cea", { value: {} });
+  const existing = win.__cea![config.endpoint];
   if (existing) return existing;
 
-  const { location, history } = win;
   const make = (n: string, v?: string): Beacon => {
     let z = "";
     try {
@@ -49,16 +51,16 @@ export function start(win: Win, script: Script): Tracker {
     } catch {}
     const pv = collectPageView(location, win.document, config.hashRoutes);
     const b: Beacon = { n, p: groupPath(config.patterns, pv.path), r: pv.referrer, ...readUtm(location.search), l, z };
-    if (n !== "" && typeof v === "string" && v !== "") b.v = v;
+    if (n && typeof v === "string" && v) b.v = v;
     return b;
   };
   const path = () => collectPageView(location, win.document, config.hashRoutes).path;
   let last = "";
   let pending: [string, string | undefined][] | null = win.document.prerendering ? [] : null;
+  const emit = (n: string, v?: string) => send(config.endpoint, make(n, v));
   const view = () => {
-    const b = make("");
     last = path();
-    send(config.endpoint, b);
+    emit("");
   };
   const check = () => {
     if (!pending && path() !== last) view();
@@ -66,18 +68,19 @@ export function start(win: Win, script: Script): Tracker {
   const api: Tracker = {
     track(name, value) {
       if (pending) pending.push([name, value]);
-      else send(config.endpoint, make(name, value));
+      else emit(name, value);
     },
   };
-  started[config.endpoint] = api;
+
+  win.__cea![config.endpoint] = api;
 
   const origPush = history.pushState;
-  history.pushState = function (this: unknown, ...a: any[]) {
+  history.pushState = (...a: any[]) => {
     origPush.apply(history, a);
     check();
   };
   const origReplace = history.replaceState;
-  history.replaceState = function (this: unknown, ...a: any[]) {
+  history.replaceState = (...a: any[]) => {
     origReplace.apply(history, a);
     last = path();
   };
@@ -94,7 +97,7 @@ export function start(win: Win, script: Script): Tracker {
         const q = pending;
         pending = null;
         view();
-        for (const [n, v] of q) send(config.endpoint, make(n, v));
+        for (const [n, v] of q) emit(n, v);
       },
       { once: true },
     );
