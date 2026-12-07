@@ -31,9 +31,11 @@ module {
 
   // Version 1 row format: 170 bits packed into 3 words (w0: 60 bits, w1: 60 bits, w2: 50 bits)
   // and serialized little-endian into 23 bytes per row (8 + 8 + 7 bytes).
-  // Rows are written in place into a single mutable `[var Nat8]` buffer (`active`) of
-  // `chunkRows` rows; once full, the buffer is frozen into a compact `Blob` (1 byte/byte)
-  // and appended to `chunks`, then `active` is reused in place.
+  // Rows are written in place into a mutable `[var Nat8]` buffer (`active`; one heap word
+  // for each element, so 8 heap bytes for each row byte). It grows by doubling from 8 rows
+  // up to `chunkRows` rows. Once full, it is frozen into a compact `Blob` (1 byte/byte)
+  // and appended to `chunks`, then `active` is reused in place. `resetDay` freezes the
+  // partial buffer of every block of a past day into a Blob trimmed to its rows.
   //
   // Dimension numbers (keys of `Block.tables`):
   //   0: path         1: referrer     2: utmSource    3: utmMedium    4: utmCampaign
@@ -65,6 +67,7 @@ module {
   let bytesPerRowV1 : Nat = 23;
   // 2840 * 23 = 65_320 bytes: fits inside one 64 KiB Wasm page with < 0.4% overhead.
   let chunkRows : Nat = 2840;
+  let firstChunkRows : Nat = 8;
 
   let dimPath : Nat = 0;
   let dimReferrer : Nat = 1;
@@ -326,7 +329,30 @@ module {
     let s1 = if (today > s.day) {
       { s with day = today; visitors = PureMap.empty<Text, (Nat, Nat)>() };
     } else s;
-    prune(s1, today);
+    freezeOld(prune(s1, today), today);
+  };
+
+  // Freezes the partial buffer of every block of a past day into a Blob trimmed to its
+  // rows, so a kept block holds 23 bytes per row. Today's block keeps its buffer.
+  func freezeOld(s : State, today : Nat) : State {
+    var changed = false;
+    let sites = PureMap.map<Text, PureMap.Map<Nat, Block>, PureMap.Map<Nat, Block>>(
+      s.sites,
+      func(_, ds) = PureMap.map<Nat, Block, Block>(
+        ds,
+        func(d, b) {
+          if (d >= today or b.active.size() == 0) return b;
+          changed := true;
+          let rem = b.count % chunkRows;
+          let chunks = if (rem == 0) b.chunks else {
+            let bytes = Array.tabulate<Nat8>(rem * bytesPerRowV1, func(i) = b.active[i]);
+            Array.concat(b.chunks, [Blob.fromArray(bytes)]);
+          };
+          { b with chunks; active = [var] };
+        },
+      ),
+    );
+    if changed { { s with sites } } else s;
   };
 
   /// Drops every block of `site` and its entries in the visitor map.
@@ -453,12 +479,19 @@ module {
       session = sessionNum;
     });
 
-    let active = if (block.active.size() == 0) {
-      VarArray.repeat<Nat8>(0, chunkRows * bytesPerRowV1);
-    } else block.active;
-
     let rowIdx = block.count;
     let slotInChunk = rowIdx % chunkRows;
+    // The buffer grows by doubling (from `firstChunkRows` rows) up to one full chunk,
+    // so a block with few rows holds a small buffer.
+    let needed = (slotInChunk + 1) * bytesPerRowV1;
+    let active = if (block.active.size() >= needed) block.active else {
+      let old = block.active;
+      let size = Nat.min(Nat.max(old.size() * 2, firstChunkRows * bytesPerRowV1), chunkRows * bytesPerRowV1);
+      let grown = VarArray.repeat<Nat8>(0, size);
+      var i = 0;
+      while (i < old.size()) { grown[i] := old[i]; i += 1 };
+      grown;
+    };
     let off = slotInChunk * bytesPerRowV1;
     writeLE(active, off, w0, 8);
     writeLE(active, off + 8, w1, 8);
@@ -489,9 +522,8 @@ module {
           case null [];
           case (?b) {
             let chunkBytes = Array.map<Blob, [Nat8]>(b.chunks, Blob.toArray);
-            let frozenRows = b.chunks.size() * chunkRows;
             Array.tabulate<RawRow>(b.count, func(i) {
-              if (i < frozenRows) {
+              if (i / chunkRows < b.chunks.size()) {
                 let bytes = chunkBytes[i / chunkRows];
                 let off = (i % chunkRows) * bytesPerRowV1;
                 unpackRow(

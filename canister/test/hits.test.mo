@@ -357,5 +357,23 @@ suite("Hits", func() {
       assert rows[2840].path == "/p0" and rows[2840].minute == 2840 % 1440;
       assert rows[2899].path == "/p4" and rows[2899].minute == 2899 % 1440;
     });
+
+    test("buffer growth and freezing on a past day keep all rows readable", func() {
+      var s = Hits.empty();
+      // 1, 9 and 2900 rows: before first growth, after one doubling, across a chunk boundary.
+      for (n in [1, 9, 2900].vals()) {
+        let site = "g" # Nat.toText(n);
+        for (i in Nat.range(0, n)) {
+          s := Hits.record(s, site, "v", (i % 1440) * minNs, pv("/p" # Nat.toText(i % 7)), i == 0, Hits.maxRowsPerDay);
+        };
+      };
+      let before = [Hits.rowsOf(s, "g1", 0), Hits.rowsOf(s, "g9", 0), Hits.rowsOf(s, "g2900", 0)];
+      s := Hits.resetDay(s, 1);
+      s := Hits.resetDay(s, 1);
+      assert Hits.rowsOf(s, "g1", 0) == before[0];
+      assert Hits.rowsOf(s, "g9", 0) == before[1];
+      assert Hits.rowsOf(s, "g2900", 0) == before[2];
+      assert Hits.days(s, "g9") == [{ day = 0; rows = 9; full = false }];
+    });
   });
 });
