@@ -11,6 +11,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ### Added
 
+- Landing page: the headline words rise one after the other and the sections fade in as they scroll into view; the motion is off with reduced motion and without JavaScript.
 - Releases: each release carries cloud-engine-analytics.tar.gz, a ready-to-deploy bundle (icp project bundle) that installs with only the icp CLI; it is listed in SHA256SUMS.
 - Dashboard app: a click on a row of Pages, Sources, Countries, Languages, Devices or Events filters the site page with `filtered_stats` (raw hits of the last 90 days); the filters are kept in the address as `f.<dimension>` parameters and shown as chips above the metric tiles.
 - Analytics canister: stores one small row for each accepted page view and custom event of the last 90 days (at most 500000 for each site and day), with no visitor hash, IP or User-Agent, and the owner-only query `raw_hit_days(site)`; `delete_site_data` and `remove_site` delete the rows.
