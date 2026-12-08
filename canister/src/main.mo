@@ -161,13 +161,15 @@ persistent actor Analytics {
       #set_owners : () -> (list : [Principal]);
       #set_path_patterns : () -> (site : Text, patterns : [Text]);
       #set_site_public : () -> (id : Text, isPublic : Bool);
+      #set_site_time_zone : () -> (site : Text, zone : Text, offsets : [Types.ZoneOffset]);
+      #site_time_zone : () -> (site : Text);
       #stats : () -> (site : Text, from : Nat, to : Nat);
       #version : () -> ();
     };
   }) : Bool {
     switch (msg) {
       case (#http_request_update f) Beacon.admits(sites, siteWindow, RateLimit.minuteOf(Time.now()), siteLimitPerMinute, f());
-      case (#add_owner _ or #remove_owner _ or #set_owners _ or #add_site _ or #remove_site _ or #set_site_public _ or #set_path_patterns _ or #delete_site_data _ or #add_viewer _ or #remove_viewer _) {
+      case (#add_owner _ or #remove_owner _ or #set_owners _ or #add_site _ or #remove_site _ or #set_site_public _ or #set_path_patterns _ or #set_site_time_zone _ or #delete_site_data _ or #add_viewer _ or #remove_viewer _) {
         if (not Owners.isOwner(owners, caller) and not Principal.isController(caller)) Runtime.trap(Errors.notAnOwner);
         true;
       };
@@ -357,6 +359,19 @@ persistent actor Analytics {
     if (Sites.find(sites, id) == null) return #err(Errors.unknownSite);
     publicSites := Sites.setPublic(publicSites, id, isPublic);
     #ok;
+  };
+
+  // Stub: the logic comes in a later change.
+  public shared ({ caller }) func set_site_time_zone(site : Text, zone : Text, offsets : [Types.ZoneOffset]) : async Types.UnitResult {
+    if (not Owners.isOwner(owners, caller)) return #err(Errors.notAnOwner);
+    ignore (site, zone, offsets);
+    Runtime.trap("not implemented");
+  };
+
+  // Stub: the logic comes in a later change.
+  public shared query ({ caller }) func site_time_zone(site : Text) : async Types.SiteTimeZoneResult {
+    if (not Sites.canRead(sites, publicSites, site, Owners.isOwner(owners, caller) or Viewers.isViewer(siteViewers, site, caller))) return #err(Errors.notAuthorized);
+    Runtime.trap("not implemented");
   };
 
   public shared query ({ caller }) func stats(site : Text, from : Nat, to : Nat) : async Types.StatsResult {

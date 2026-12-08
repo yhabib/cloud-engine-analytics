@@ -106,6 +106,9 @@ export type Auth = {
   logout(): Promise<void>;
 };
 
+export type ZoneOffset = { from: number; minutes: number }; // from: Unix seconds
+export type SiteTimeZone = { zone: string; offsets: ZoneOffset[]; setAt: number | null }; // setAt: Unix milliseconds, null if no entry
+
 /** The client of the dashboard plus the methods only the settings page uses. */
 export type FullClient = Client & {
   resources(): Promise<{ cycles: number; stableMemoryBytes: number; memoryBytes: number }>;
@@ -113,4 +116,6 @@ export type FullClient = Client & {
   listViewers(site: string): Promise<string[]>;
   addViewer(site: string, principal: string): Promise<void>;
   removeViewer(site: string, principal: string): Promise<void>;
+  siteTimeZone(site: string): Promise<SiteTimeZone>;
+  setSiteTimeZone(site: string, zone: string, offsets: ZoneOffset[]): Promise<void>;
 };

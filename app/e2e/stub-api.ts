@@ -21,6 +21,7 @@ const sum = (rows: Count[]): Count => ({
   bounces: rows.reduce((a, r) => a + r.bounces, 0),
 });
 const unknownSite = (site: string) => new Error(`unknown site: ${site}`);
+const timeZones: Record<string, { zone: string; offsets: { from: number; minutes: number }[]; setAt: number }> = {};
 const known = (site: string) => data.sites.some((s) => s.id === site);
 // Shared with createAuth: a signed-out visitor is refused the data of a private site.
 let signedIn = true;
@@ -204,6 +205,15 @@ export function createClient(
     },
     removeSite: async (id: string) => {
       data.sites = data.sites.filter((s) => s.id !== id);
+      delete timeZones[id];
+    },
+    siteTimeZone: async (site: string) => {
+      if (!known(site)) throw new Error("not authorized");
+      return clone(timeZones[site] ?? { zone: "UTC", offsets: [{ from: 0, minutes: 0 }], setAt: null });
+    },
+    setSiteTimeZone: async (site: string, zone: string, offsets: { from: number; minutes: number }[]) => {
+      if (!known(site)) throw new Error("unknown site");
+      timeZones[site] = clone({ zone, offsets, setAt: Date.now() });
     },
     setPathPatterns: async (id: string, patterns: string[]) => {
       await ownerOnly();

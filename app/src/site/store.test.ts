@@ -120,6 +120,8 @@ function makeClient(overrides: Partial<FullClient> = {}): FullClient {
     listViewers: vi.fn(async () => []),
     addViewer: vi.fn(async () => {}),
     removeViewer: vi.fn(async () => {}),
+    siteTimeZone: vi.fn(async () => ({ zone: "UTC", offsets: [{ from: 0, minutes: 0 }], setAt: null })),
+    setSiteTimeZone: vi.fn(async () => {}),
     ...overrides,
   };
 }

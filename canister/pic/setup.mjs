@@ -108,6 +108,8 @@ export const idlFactory = ({ IDL }) => {
     visitors: IDL.Nat,
   });
   const Realtime = IDL.Record({ live: IDL.Nat, minutes: IDL.Vec(MinuteRow) });
+  const ZoneOffset = IDL.Record({ from: IDL.Int, minutes: IDL.Int });
+  const SiteTimeZone = IDL.Record({ zone: IDL.Text, offsets: IDL.Vec(ZoneOffset), setAt: IDL.Opt(IDL.Int) });
   const Resources = IDL.Record({
     cycles: IDL.Nat,
     memoryBytes: IDL.Nat,
@@ -160,6 +162,8 @@ export const idlFactory = ({ IDL }) => {
     resources: IDL.Func([], [Result(Resources)], ["query"]),
     set_owners: IDL.Func([IDL.Vec(IDL.Principal)], [Result(IDL.Null)], []),
     set_site_public: IDL.Func([IDL.Text, IDL.Bool], [Result(IDL.Null)], []),
+    set_site_time_zone: IDL.Func([IDL.Text, IDL.Text, IDL.Vec(ZoneOffset)], [Result(IDL.Null)], []),
+    site_time_zone: IDL.Func([IDL.Text], [Result(SiteTimeZone)], ["query"]),
     stats: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat], [Result(Stats)], ["query"]),
     filtered_stats: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat, IDL.Vec(Filter)], [Result(FilteredStats)], ["query"]),
   });
