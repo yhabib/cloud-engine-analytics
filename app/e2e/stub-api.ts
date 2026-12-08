@@ -1,6 +1,7 @@
 // A stand-in for shared/api.ts in the e2e build: the same createClient and createAuth,
 // answering from fixtures/canister.json. Days, hours and minutes are relative to now.
 import fixture from "./fixtures/canister.json";
+import type { Goal } from "../../shared/api-types.ts";
 
 type Row = { key: string; views: number; sessions: number; visitors: number };
 type Count = { views: number; sessions: number; visitors: number; bounces: number };
@@ -22,6 +23,7 @@ const sum = (rows: Count[]): Count => ({
 });
 const unknownSite = (site: string) => new Error(`unknown site: ${site}`);
 const timeZones: Record<string, { zone: string; offsets: { from: number; minutes: number }[]; setAt: number }> = {};
+const goals: Record<string, Goal[]> = {};
 const known = (site: string) => data.sites.some((s) => s.id === site);
 // Shared with createAuth: a signed-out visitor is refused the data of a private site.
 let signedIn = true;
@@ -210,6 +212,7 @@ export function createClient(
     removeSite: async (id: string) => {
       data.sites = data.sites.filter((s) => s.id !== id);
       delete timeZones[id];
+      delete goals[id];
     },
     siteTimeZone: async (site: string) => {
       if (!known(site)) throw new Error("not authorized");
@@ -218,6 +221,15 @@ export function createClient(
     setSiteTimeZone: async (site: string, zone: string, offsets: { from: number; minutes: number }[]) => {
       if (!known(site)) throw new Error("unknown site");
       timeZones[site] = clone({ zone, offsets, setAt: Date.now() });
+    },
+    listGoals: async (site: string) => {
+      guard(site);
+      return clone(goals[site] ?? []);
+    },
+    setGoals: async (site: string, list: Goal[]) => {
+      await ownerOnly();
+      if (!known(site)) throw new Error("unknown site");
+      goals[site] = clone(list);
     },
     setPathPatterns: async (id: string, patterns: string[]) => {
       await ownerOnly();

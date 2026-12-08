@@ -6,6 +6,7 @@ import DailyReset "DailyReset";
 import Errors "Errors";
 import Event "Event";
 import FilteredStats "FilteredStats";
+import Goals "Goals";
 import Health "Health";
 import Hits "Hits";
 import Hourly "Hourly";
@@ -82,6 +83,10 @@ persistent actor Analytics {
   // that adds it; the other vars are unchanged. A site without an entry is in UTC.
   var siteTimeZones : PureMap.Map<Text, { zone : Text; offsets : [Types.ZoneOffset]; setAt : Int }> = PureMap.empty();
 
+  // Goals per site ID. Added after the first deploy: it starts empty on the upgrade that adds it; the
+  // other vars are unchanged. A site without goals has no entry.
+  var siteGoals : Goals.State = Goals.empty();
+
   func patternsOf(site : Text) : [Text] {
     Option.get(PureMap.get(pathPatterns, Text.compare, site), []);
   };
@@ -152,6 +157,7 @@ persistent actor Analytics {
       #hourly : () -> (site : Text, fromHour : Nat, toHour : Nat);
       #http_request : () -> (req : Http.HttpRequest);
       #http_request_update : () -> (req : Http.HttpUpdateRequest);
+      #list_goals : () -> (site : Text);
       #list_public_sites : () -> ();
       #list_sites : () -> ();
       #list_viewers : () -> (site : Text);
@@ -163,6 +169,7 @@ persistent actor Analytics {
       #remove_site : () -> (id : Text);
       #remove_viewer : () -> (site : Text, p : Principal);
       #resources : () -> ();
+      #set_goals : () -> (site : Text, goals : [Types.Goal]);
       #set_owners : () -> (list : [Principal]);
       #set_path_patterns : () -> (site : Text, patterns : [Text]);
       #set_site_public : () -> (id : Text, isPublic : Bool);
@@ -174,7 +181,7 @@ persistent actor Analytics {
   }) : Bool {
     switch (msg) {
       case (#http_request_update f) Beacon.admits(sites, siteWindow, RateLimit.minuteOf(Time.now()), siteLimitPerMinute, f());
-      case (#add_owner _ or #remove_owner _ or #set_owners _ or #add_site _ or #remove_site _ or #set_site_public _ or #set_path_patterns _ or #set_site_time_zone _ or #delete_site_data _ or #add_viewer _ or #remove_viewer _) {
+      case (#add_owner _ or #remove_owner _ or #set_owners _ or #add_site _ or #remove_site _ or #set_site_public _ or #set_path_patterns _ or #set_goals _ or #set_site_time_zone _ or #delete_site_data _ or #add_viewer _ or #remove_viewer _) {
         if (not Owners.isOwner(owners, caller) and not Principal.isController(caller)) Runtime.trap(Errors.notAnOwner);
         true;
       };
@@ -349,6 +356,20 @@ persistent actor Analytics {
     };
   };
 
+  public shared ({ caller }) func set_goals(site : Text, goals : [Types.Goal]) : async Types.UnitResult {
+    if (not Owners.isOwner(owners, caller)) return #err(Errors.notAnOwner);
+    if (Sites.find(sites, site) == null) return #err(Errors.unknownSite);
+    switch (Goals.validate(goals)) {
+      case (#err msg) #err msg;
+      case (#ok) { siteGoals := Goals.set(siteGoals, site, goals); #ok };
+    };
+  };
+
+  public shared query ({ caller }) func list_goals(site : Text) : async Types.GoalsResult {
+    if (not Sites.canRead(sites, publicSites, site, Owners.isOwner(owners, caller) or Viewers.isViewer(siteViewers, site, caller))) return #err(Errors.notAuthorized);
+    #ok(Goals.get(siteGoals, site));
+  };
+
   public shared ({ caller }) func remove_site(id : Text) : async Types.UnitResult {
     if (not Owners.isOwner(owners, caller)) return #err(Errors.notAnOwner);
     sites := Sites.remove(sites, id);
@@ -357,6 +378,7 @@ persistent actor Analytics {
     siteViewers := Viewers.deleteSite(siteViewers, id);
     pathPatterns := PureMap.remove(pathPatterns, Text.compare, id);
     siteTimeZones := PureMap.remove(siteTimeZones, Text.compare, id);
+    siteGoals := Goals.deleteSite(siteGoals, id);
     #ok;
   };
 

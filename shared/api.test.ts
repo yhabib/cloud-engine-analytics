@@ -124,6 +124,63 @@ test("idlFactory has set_path_patterns as an update and pathPatterns in SiteInfo
   expect(f.retTypes.length).toBe(1);
 });
 
+test("idlFactory has set_goals as an update and list_goals as a query", () => {
+  const fields = idlFactory({ IDL })._fields;
+  const set = fields.find(([name]) => name === "set_goals")?.[1];
+  const list = fields.find(([name]) => name === "list_goals")?.[1];
+  expect(set.annotations).toStrictEqual([]);
+  expect(set.argTypes.length).toBe(2);
+  expect(set.retTypes.length).toBe(1);
+  expect(list.annotations).toStrictEqual(["query"]);
+  expect(list.argTypes.length).toBe(1);
+  expect(list.retTypes.length).toBe(1);
+});
+
+test("setGoals converts currency to an opt and passes the kind through", async () => {
+  const calls = [];
+  const actor = { set_goals: async (...a) => (calls.push(a), { ok: null }) };
+  const goals = [
+    { name: "Buy", kind: { event: "buy" }, currency: "EUR" },
+    { name: "Docs", kind: { path: "/docs/*" }, currency: null },
+  ];
+  expect(await createClient({ actor }).setGoals("s1", goals)).toBe(undefined);
+  expect(calls).toStrictEqual([
+    [
+      "s1",
+      [
+        { name: "Buy", kind: { event: "buy" }, currency: ["EUR"] },
+        { name: "Docs", kind: { path: "/docs/*" }, currency: [] },
+      ],
+    ],
+  ]);
+});
+
+test("listGoals converts an opt currency to a string or null", async () => {
+  const actor = {
+    list_goals: async (...a) => {
+      expect(a).toStrictEqual(["s1"]);
+      return {
+        ok: [
+          { name: "Buy", kind: { event: "buy" }, currency: ["EUR"] },
+          { name: "Docs", kind: { path: "/docs/*" }, currency: [] },
+        ],
+      };
+    },
+  };
+  expect(await createClient({ actor }).listGoals("s1")).toStrictEqual([
+    { name: "Buy", kind: { event: "buy" }, currency: "EUR" },
+    { name: "Docs", kind: { path: "/docs/*" }, currency: null },
+  ]);
+});
+
+test("setGoals and listGoals throw the err text", async () => {
+  const c = createClient({
+    actor: { set_goals: async () => ({ err: "too many goals" }), list_goals: async () => ({ err: "not authorized" }) },
+  });
+  await expect(c.setGoals("s", [])).rejects.toSatisfy((e) => e instanceof Error && e.message === "too many goals");
+  await expect(c.listGoals("s")).rejects.toSatisfy((e) => e instanceof Error && e.message === "not authorized");
+});
+
 test("filteredStats gets BigInt from/to and the filters as given, and maps the reply", async () => {
   let args;
   const hour = { hour: 480000n, views: 2n, sessions: 1n, visitors: 1n, bounces: 0n };

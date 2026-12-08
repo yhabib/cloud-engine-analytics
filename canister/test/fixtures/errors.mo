@@ -9,7 +9,7 @@ module {
     {
       title = "notAuthorized";
       text = "not authorized";
-      methods = "get_owners,stats,hourly,realtime,live,filtered_stats,site_time_zone";
+      methods = "get_owners,stats,hourly,realtime,live,filtered_stats,site_time_zone,list_goals";
       message = "This site is not public. Sign in as an owner to see it.";
     },
     {
@@ -21,13 +21,13 @@ module {
     {
       title = "notAnOwner";
       text = "not an owner";
-      methods = "add_owner,remove_owner,add_site,list_sites,remove_site,set_site_public,delete_site_data,set_owners,set_path_patterns,add_viewer,remove_viewer,list_viewers,resources,set_site_time_zone";
+      methods = "add_owner,remove_owner,add_site,list_sites,remove_site,set_site_public,delete_site_data,set_owners,set_path_patterns,add_viewer,remove_viewer,list_viewers,resources,set_site_time_zone,set_goals";
       message = "not an owner";
     },
     {
       title = "unknownSite";
       text = "unknown site";
-      methods = "set_site_public,add_viewer,set_path_patterns,set_site_time_zone";
+      methods = "set_site_public,add_viewer,set_path_patterns,set_site_time_zone,set_goals";
       message = "There is no site with this ID.";
     },
     {

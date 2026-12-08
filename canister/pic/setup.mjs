@@ -70,6 +70,8 @@ export const idlFactory = ({ IDL }) => {
     origins: IDL.Vec(IDL.Text),
     pathPatterns: IDL.Vec(IDL.Text),
   });
+  const GoalKind = IDL.Variant({ event: IDL.Text, path: IDL.Text });
+  const Goal = IDL.Record({ name: IDL.Text, kind: GoalKind, currency: IDL.Opt(IDL.Text) });
   const HourRow = IDL.Record({
     bounces: IDL.Nat,
     hour: IDL.Nat,
@@ -148,6 +150,7 @@ export const idlFactory = ({ IDL }) => {
     hourly: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat], [Result(IDL.Vec(HourRow))], ["query"]),
     http_request: IDL.Func([HttpRequest], [HttpResponse], ["query"]),
     http_request_update: IDL.Func([HttpUpdateRequest], [HttpResponse], []),
+    list_goals: IDL.Func([IDL.Text], [Result(IDL.Vec(Goal))], ["query"]),
     list_public_sites: IDL.Func([], [IDL.Vec(IDL.Text)], ["query"]),
     list_sites: IDL.Func([], [Result(IDL.Vec(SiteInfo))], ["query"]),
     list_viewers: IDL.Func([IDL.Text], [Result(IDL.Vec(IDL.Principal))], ["query"]),
@@ -157,6 +160,7 @@ export const idlFactory = ({ IDL }) => {
     realtime: IDL.Func([IDL.Text], [Result(Realtime)], ["query"]),
     remove_owner: IDL.Func([IDL.Principal], [Result(IDL.Null)], []),
     remove_site: IDL.Func([IDL.Text], [Result(IDL.Null)], []),
+    set_goals: IDL.Func([IDL.Text, IDL.Vec(Goal)], [Result(IDL.Null)], []),
     set_path_patterns: IDL.Func([IDL.Text, IDL.Vec(IDL.Text)], [Result(IDL.Null)], []),
     remove_viewer: IDL.Func([IDL.Text, IDL.Principal], [Result(IDL.Null)], []),
     resources: IDL.Func([], [Result(Resources)], ["query"]),
