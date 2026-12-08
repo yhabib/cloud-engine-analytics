@@ -86,7 +86,9 @@ type ResourcesResult =
 type Resources = 
  record {
    cycles: nat;
+   lowMemory: opt bool;
    memoryBytes: nat;
+   memoryLimitBytes: opt nat;
    stableMemoryBytes: nat;
  };
 type RealtimeResult = 

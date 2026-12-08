@@ -99,7 +99,15 @@ type Result<T> = { ok: T } | { err: string };
 /** The methods of the actor that the client calls (Actor.createActor returns an untyped actor). */
 type CanisterActor = {
   version(): Promise<string>;
-  resources(): Promise<Result<{ cycles: bigint; stableMemoryBytes: bigint; memoryBytes: bigint }>>;
+  resources(): Promise<
+    Result<{
+      cycles: bigint;
+      stableMemoryBytes: bigint;
+      memoryBytes: bigint;
+      memoryLimitBytes: [] | [bigint];
+      lowMemory: [] | [boolean];
+    }>
+  >;
   stats(site: string, from: bigint, to: bigint): Promise<Result<RawStats>>;
   filtered_stats(site: string, from: bigint, to: bigint, filters: FilterArg[]): Promise<Result<RawFilteredStats>>;
   conversions(site: string, from: bigint, to: bigint, filters: FilterArg[]): Promise<Result<RawConversions>>;
@@ -247,6 +255,8 @@ export const idlFactory = ({ IDL }: { IDL: typeof IDLNamespace }) => {
     cycles: IDL.Nat,
     memoryBytes: IDL.Nat,
     stableMemoryBytes: IDL.Nat,
+    memoryLimitBytes: IDL.Opt(IDL.Nat),
+    lowMemory: IDL.Opt(IDL.Bool),
   });
   const ZoneOffset = IDL.Record({ from: IDL.Int, minutes: IDL.Int });
   const SiteTimeZone = IDL.Record({ zone: IDL.Text, offsets: IDL.Vec(ZoneOffset), setAt: IDL.Opt(IDL.Int) });
@@ -495,6 +505,8 @@ export function createClient({
           cycles: Number(r.cycles),
           stableMemoryBytes: Number(r.stableMemoryBytes),
           memoryBytes: Number(r.memoryBytes),
+          memoryLimitBytes: r.memoryLimitBytes.length ? Number(r.memoryLimitBytes[0]) : null,
+          lowMemory: r.lowMemory.length ? r.lowMemory[0] : null,
         };
       }),
     stats: (site, from, to) =>

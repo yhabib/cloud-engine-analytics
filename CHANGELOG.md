@@ -11,6 +11,9 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ### Added
 
+- Analytics canister: `resources` also returns `memoryLimitBytes` (3 GiB) and `lowMemory`, both `opt`, and `canister.yaml` sets `wasm_memory_limit: 3gib` and `wasm_memory_threshold: 256mib`. See Memory in the README.
+- Analytics canister: while the heap plus 256 MiB reaches the memory limit, beacons get HTTP 503 ("service unavailable") and are not stored, so owners can still delete data; the `lowmemory` hook writes a log line.
+
 - Analytics canister and settings: owners set an IANA time zone per site with `set_site_time_zone` or in the settings, and `site_time_zone` reads it; no count changes yet.
 - Analytics canister: the query `conversions(site, from, to, filters)` gives the conversions and visitors of each goal of a site, and `filtered_stats` takes the new `goal` filter dimension.
 - Analytics canister: goals per site, set by owners with `set_goals` and read with `list_goals` (at most 20 goals; an `#event` or `#path` match, and an optional currency).

@@ -29,6 +29,7 @@
 <li><a href="#csp-title">Content Security Policy</a></li>
 <li><a href="#origins-title">Allowed origins and custom domains</a></li>
 <li><a href="#stores-title">What the canister stores</a></li>
+<li><a href="#memory">Memory</a></li>
 <li><a href="#limits-title">Limits and abuse</a></li>
 </ul>
 </nav>
@@ -237,6 +238,13 @@ tracker.track(name, value);</code></pre>
 </ul>
 <p>The tracker sets no cookie and writes no localStorage or sessionStorage. It only reads the <code>cea_ignore</code> opt-out flag that the owner sets by hand.</p>
 <p>The country is approximate for now and comes from the browser time zone.</p>
+</section>
+
+<section aria-labelledby="memory">
+<h2 class="land-h2" id="memory">Memory</h2>
+<p><code>memoryBytes</code> in <code>resources()</code> is the Wasm main memory. It holds the stored data and never shrinks, but room freed by deleting data is reused. The canister is set to <code>wasm_memory_limit: 3gib</code> with <code>wasm_memory_threshold: 256mib</code> in <code>canister/canister.yaml</code>.</p>
+<p>When the heap plus 256 MiB reaches the limit, each beacon gets 503 and is not counted. Owner calls keep working, and <code>lowMemory</code> in <code>resources()</code> is true. The canister also writes a <code>low memory</code> line to its log: <code>icp canister logs analytics -e ic</code>.</p>
+<p>What to do: delete the data of sites you no longer need in Settings, or raise <code>wasm_memory_limit</code> in <code>canister/canister.yaml</code> and <code>memoryLimitBytes</code> in <code>canister/src/Health.mo</code>, then upgrade. Changing the setting alone with <code>icp canister settings update</code> is reset by the next deploy and the guard does not see it.</p>
 </section>
 
 <section aria-labelledby="limits-title">

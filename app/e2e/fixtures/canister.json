@@ -4442,7 +4442,9 @@
   "resources": {
     "cycles": 5000000000000,
     "stableMemoryBytes": 1048576,
-    "memoryBytes": 4194304
+    "memoryBytes": 4194304,
+    "memoryLimitBytes": 3221225472,
+    "lowMemory": false
   },
   "owners": ["rdmx6-jaaaa-aaaaa-aaadq-cai", "aaaaa-aa"],
   "viewers": {

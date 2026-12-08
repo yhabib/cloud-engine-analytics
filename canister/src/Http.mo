@@ -77,6 +77,15 @@ module {
     };
   };
 
+  public func serviceUnavailable() : HttpResponse {
+    {
+      status_code = 503;
+      headers = textHeaders;
+      body = Text.encodeUtf8("service unavailable");
+      upgrade = null;
+    };
+  };
+
   public func tooManyRequests() : HttpResponse {
     {
       status_code = 429;

@@ -628,7 +628,15 @@ test("resources converts BigInt fields to Numbers", async () => {
     resources: async (...a) => {
       called++;
       expect(a).toStrictEqual([]);
-      return { ok: { cycles: 1_500_000_000_000n, stableMemoryBytes: 65536n, memoryBytes: 1048576n } };
+      return {
+        ok: {
+          cycles: 1_500_000_000_000n,
+          stableMemoryBytes: 65536n,
+          memoryBytes: 1048576n,
+          memoryLimitBytes: [3221225472n],
+          lowMemory: [false],
+        },
+      };
     },
   };
   const out = await createClient({ actor }).resources();
@@ -638,9 +646,31 @@ test("resources converts BigInt fields to Numbers", async () => {
     cycles: 1_500_000_000_000,
     stableMemoryBytes: 65536,
     memoryBytes: 1048576,
+    memoryLimitBytes: 3221225472,
+    lowMemory: false,
   });
-  expect(Object.keys(out).sort()).toStrictEqual(["cycles", "memoryBytes", "stableMemoryBytes"]);
-  expect(Object.values(out).every((v) => typeof v === "number")).toBeTruthy();
+  expect(Object.keys(out).sort()).toStrictEqual([
+    "cycles",
+    "lowMemory",
+    "memoryBytes",
+    "memoryLimitBytes",
+    "stableMemoryBytes",
+  ]);
+});
+
+test("resources returns null for empty memory opts", async () => {
+  const actor = {
+    resources: async () => ({
+      ok: { cycles: 1n, stableMemoryBytes: 2n, memoryBytes: 3n, memoryLimitBytes: [], lowMemory: [] },
+    }),
+  };
+  expect(await createClient({ actor }).resources()).toStrictEqual({
+    cycles: 1,
+    stableMemoryBytes: 2,
+    memoryBytes: 3,
+    memoryLimitBytes: null,
+    lowMemory: null,
+  });
 });
 
 test("resources rejects with the trap text", async () => {
