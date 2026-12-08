@@ -8,11 +8,11 @@ export function parsePatterns(text: string | null | undefined): string[] {
 
 export const parseExclude = (text: string | null | undefined): RegExp[] =>
   tokens(text)
-    .filter((r) => r[0] == "/")
+    .filter((r) => r[0] === "/")
     .slice(0, 30)
     .map((r) =>
       RegExp(
-        "^" + r.replace(/\*+|[.+?^${}()|[\]\\]/g, (c) => (c[0] == "*" ? (c[1] ? ".*" : "[^/]*") : "\\" + c)) + "$",
+        "^" + r.replace(/\*+|[.+?^${}()|[\]\\]/g, (c) => (c[0] === "*" ? (c[1] ? ".*" : "[^/]*") : "\\" + c)) + "$",
       ),
     );
 
