@@ -118,6 +118,7 @@ export function TimeZoneDialog({ site, stored, client, notify, reload, onClose }
               key={name}
               id={optionId(i)}
               role="option"
+              tabIndex={-1}
               aria-selected={name === selected}
               class={`zones__option${i === at ? " zones__option--active" : ""}`}
               onClick={() => {
