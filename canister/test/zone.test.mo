@@ -54,6 +54,12 @@ suite("dayOf", func() {
     assert Zone.dayOf(utc, 86_399) == 0;
     assert Zone.dayOf(utc, 86_400) == 1;
   });
+  test("the local day stays the same across both Zurich changes", func() {
+    assert Zone.dayOf(zurich, springZ - 1) == springZ / 86_400;
+    assert Zone.dayOf(zurich, springZ) == springZ / 86_400;
+    assert Zone.dayOf(zurich, autumnZ - 1) == autumnZ / 86_400;
+    assert Zone.dayOf(zurich, autumnZ) == autumnZ / 86_400;
+  });
   test("negative offset around local midnight", func() {
     let z = [o(0, -300)];
     // local midnight of day 1 is 05:00Z on day 1... i.e. second 86_400 + 18_000

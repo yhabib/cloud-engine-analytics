@@ -58,14 +58,9 @@ test("a site without an entry is in UTC", async () => {
 
 test("an owner sets a zone and reads it back with the time of the call", async () => {
   okOf(await actor.set_site_time_zone(SITE, "Europe/Zurich", ZURICH));
-  const got = await read();
-  assert.equal(got.zone, "Europe/Zurich");
-  assert.deepEqual(got.offsets, ZURICH);
-  assert.equal(got.setAt.length, 1);
-  // the canister time of the call: the PocketIC time as it was set, plus the few rounds that ran since
-  const ns = got.setAt[0];
-  const startNs = BigInt(START) * 1_000_000n;
-  assert.ok(ns >= startNs && ns < startNs + 1_000_000_000n, `setAt ${ns}`);
+  // PocketIc.getTime() truncates to milliseconds. Read the raw clock after the update round.
+  const { nanosSinceEpoch } = await pic.client.getTime();
+  assert.deepEqual(await read(), { zone: "Europe/Zurich", offsets: ZURICH, setAt: [nanosSinceEpoch] });
   assert.deepEqual(await read(actor, OTHER), UTC_DEFAULT);
 });
 
@@ -73,13 +68,13 @@ test("setAt is the PocketIC time in nanoseconds", async () => {
   await pic.setTime(START + 3_600_000);
   await pic.tick();
   okOf(await actor.set_site_time_zone(OTHER, "Asia/Kathmandu", [{ from: START_S, minutes: 345n }]));
-  const got = await read(actor, OTHER);
-  const expected = BigInt(START + 3_600_000) * 1_000_000n;
-  assert.ok(got.setAt[0] >= expected && got.setAt[0] < expected + 1_000_000_000n, `setAt ${got.setAt[0]}`);
+  const { nanosSinceEpoch } = await pic.client.getTime();
+  assert.deepEqual((await read(actor, OTHER)).setAt, [nanosSinceEpoch]);
 });
 
 test("an unknown site gets the unknown site text", async () => {
-  assert.match(errOf(await actor.set_site_time_zone("nope", "Europe/Zurich", ZURICH)), /^unknown site$/);
+  assert.equal(errOf(await actor.set_site_time_zone("nope", "", [])), "unknown site");
+  assert.equal(errOf(await actor.site_time_zone("nope")), "not authorized");
 });
 
 test("invalid calls return their text and leave the entry unchanged", async () => {
