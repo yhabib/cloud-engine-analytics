@@ -3,282 +3,712 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Landing page mock: Cloud Engine Analytics</title>
-<!-- The mock loads Switzer from Fontshare. The product must self-host the font files. -->
+<title>Landing page mock v3: Cloud Engine Analytics</title>
+<!--
+  Visual reference for landing/index.html. The product does not load this file.
+  - The mock loads Switzer from Fontshare. The product uses its own font files (shared/fonts).
+  - Colours are the tokens of shared/styles/tokens.css with the "dash-" prefix removed.
+  - The numbers of the hero panel are a snapshot of the public site "landing" (2026-12-07).
+    The product reads them live with the queries stats, hourly and live.
+  - The receipt values (language, time zone, device, browser, system, referrer) are read in the
+    browser of the visitor. They are the fields that the tracker sends. Nothing is sent by this mock.
+  - Motion is an enhancement: without JavaScript, with prefers-reduced-motion, or in an automated
+    browser (navigator.webdriver) the page is complete and static.
+-->
 <link href="https://api.fontshare.com/v2/css?f[]=switzer@400,500,600&display=swap" rel="stylesheet">
 <style>
   :root {
-    --paper: #fbfaf6;
-    --ink: #151412;
-    --ink-2: #57554f;
-    --ink-3: #706d65;
-    --rule: rgba(21, 20, 18, 0.12);
-    --sky-0: #e4e0d3;
-    --sky-1: #f3f1e8;
-    --chip: rgba(255, 255, 255, 0.6);
-    --accent: #d23f27;
-    --code: #151412;
-    --code-ink: #f2efe8;
-    --code-dim: #a29e94;
-    --pill: #0b0b0c;
-    --pill-ink: #ffffff;
+    --paper: #fbfaf6; --ink: #151412; --ink-2: #57554f; --ink-3: #706d65;
+    --rule: rgba(21, 20, 18, 0.12); --sky-0: #e4e0d3; --sky-1: #f3f1e8;
+    --chip: rgba(255, 255, 255, 0.6); --chip-2: rgba(255, 255, 255, 0.95);
+    --accent: #d23f27; --live: #1f9d55; --up: #17803f;
+    --night: #151412; --night-ink: #f2efe8; --night-2: #a29e94; --night-rule: rgba(242, 239, 232, 0.16); --night-em: #f39a86;
+    --slip: #fffdf7; --slip-ink: #151412;
+    --yes-bg: #ddf5e3; --yes-ink: #137a40; --part-bg: #e9e2ff; --part-ink: #5a32cf;
+    --soon-bg: #d9ecff; --soon-ink: #0f55c4; --no-bg: rgba(21, 20, 18, 0.06); --no-ink: #57554f;
     --sans: "Switzer", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
     --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     --ease: cubic-bezier(0.16, 1, 0.3, 1);
+    --pad: clamp(20px, 4vw, 56px);
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --paper: #100f0e;
-      --ink: #f2efe8;
-      --ink-2: #b3afa5;
-      --ink-3: #8f8b82;
-      --rule: rgba(242, 239, 232, 0.14);
-      --sky-0: #181714;
-      --sky-1: #282620;
-      --chip: rgba(255, 255, 255, 0.09);
-      --accent: #f26a52;
-      --code: #1d1c18;
-      --pill: #f2efe8;
-      --pill-ink: #100f0e;
+      --paper: #151412; --ink: #f2efe8; --ink-2: #b3afa5; --ink-3: #8f8b82;
+      --rule: rgba(242, 239, 232, 0.14); --sky-0: #23211c; --sky-1: #151412;
+      --chip: rgba(255, 255, 255, 0.06); --chip-2: rgba(255, 255, 255, 0.12);
+      --accent: #f26a52; --live: #4cc38a; --up: #4cc38a;
+      --night: #0c0b0a; --slip: #f2efe8;
+      --yes-bg: rgba(76, 195, 138, 0.16); --yes-ink: #7fd6aa; --part-bg: rgba(160, 132, 255, 0.18); --part-ink: #bcaaff;
+      --soon-bg: rgba(110, 168, 255, 0.16); --soon-ink: #9cc2ff; --no-bg: rgba(242, 239, 232, 0.08); --no-ink: #b3afa5;
     }
   }
   * { box-sizing: border-box; }
-  html { background: var(--paper); scroll-behavior: smooth; }
-  body { margin: 0; font: 17px/1.5 var(--sans); color: var(--ink); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
-  ::selection { background: var(--accent); color: #fff; }
-  a { color: inherit; text-decoration: none; }
-  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
-  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
-  .num { font-variant-numeric: tabular-nums; }
-  p { text-wrap: pretty; }
-  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 32px; }
-  .spacer { flex: 1; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.5 var(--sans); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+  a { color: inherit; }
+  button { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 0 var(--pad); }
+  .mono { font-family: var(--mono); }
+  .eyebrow { margin: 0; font: 500 12px/1 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-3); }
+  .eyebrow b { color: var(--accent); font-weight: 500; }
+  .dot { display: inline-block; width: 0.55em; height: 0.55em; border-radius: 50%; background: var(--accent); }
+  .dot.live { background: var(--live); }
 
-  .sky { background: linear-gradient(180deg, var(--sky-0) 0%, var(--sky-1) 100%); border-bottom: 1px solid var(--ink); }
-  .top { display: flex; align-items: center; gap: 30px; height: 68px; font-size: 15px; }
-  .brand { display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 600; letter-spacing: -0.02em; }
-  .nav { display: flex; gap: 22px; font-weight: 500; color: var(--ink-2); }
+  /* header */
+  .sky { background: linear-gradient(180deg, var(--sky-0), var(--sky-1) 70%, var(--paper)); }
+  .top { display: flex; align-items: center; gap: 28px; height: 72px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; text-decoration: none; letter-spacing: -0.01em; }
+  .brand svg { width: 28px; height: 28px; }
+  .nav { display: flex; gap: 24px; font-size: 15px; }
+  .nav a { text-decoration: none; color: var(--ink-2); transition: color 150ms; }
   .nav a:hover { color: var(--ink); }
-  .pill { display: inline-flex; align-items: center; height: 36px; padding: 0 17px; border-radius: 999px; background: var(--pill); color: var(--pill-ink); font-weight: 500; transition: transform .15s var(--ease); }
-  .pill:active { transform: scale(0.97); }
-  .pill.big { height: 48px; padding: 0 24px; font-size: 16px; }
-
-  /* Hero */
-  .hero { padding: 84px 0 0; }
-  .hero h1 { margin: 0; max-width: 14ch; font-size: 84px; line-height: 1.02; font-weight: 500; letter-spacing: -0.04em; text-wrap: balance; }
-  .hero .lede { margin: 28px 0 0; max-width: 46ch; font-size: 20px; line-height: 1.45; color: var(--ink-2); }
-  .cta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 26px; margin-top: 36px; }
+  .spacer { flex: 1; }
+  .now { display: inline-flex; align-items: center; gap: 8px; font: 13px var(--mono); color: var(--ink-2); }
+  .pill { display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: 40px; padding: 0 18px; border: 0; border-radius: 999px; background: var(--ink); color: var(--paper); font-weight: 500; font-size: 15px; text-decoration: none; cursor: pointer; transition: transform 200ms var(--ease); }
+  .pill:hover { transform: translateY(-1px); }
+  .pill.big { height: 54px; padding: 0 26px; font-size: 17px; }
+  .pill.ghost { background: var(--chip); color: var(--ink); box-shadow: inset 0 0 0 1px var(--rule); }
   .link { font-weight: 500; text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 5px; }
-  .link:hover { text-decoration-color: var(--ink); }
+  .link:hover { text-decoration-color: currentColor; }
 
-  /* The page reads its own traffic. */
-  .self { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 20px; margin-top: 96px; }
-  .self p { margin: 0; font-size: 26px; line-height: 1.25; font-weight: 500; letter-spacing: -0.025em; }
-  .self p b { font-weight: 500; padding: 0 0.2em 0.02em; margin: 0 -0.04em; border-radius: 0.26em; background: var(--chip); }
-  .self a { margin-left: auto; font-size: 15px; }
-  .chart { position: relative; height: 180px; margin-top: 22px; }
-  .bars { position: absolute; inset: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: end; gap: 4px; }
-  .bars div { min-height: 2px; border-radius: 4px 4px 0 0; background: var(--ink); transition: opacity .15s, background .1s; }
-  .chart.scrub .bars div { opacity: 0.22; }
-  .chart.scrub .bars div.on { opacity: 1; background: var(--accent); }
+  /* hero */
+  .hero { padding: clamp(36px, 5vw, 72px) 0 0; }
+  h1 { margin: 22px 0 0; font-size: clamp(52px, 10.4vw, 160px); line-height: 0.9; font-weight: 500; letter-spacing: -0.058em; text-wrap: balance; }
+  h1 .dot { width: 0.14em; height: 0.14em; margin-left: 0.03em; }
+  .hero-row { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 40px 64px; align-items: end; margin-top: clamp(28px, 4vw, 52px); }
+  .lede { margin: 0; max-width: 46ch; font-size: clamp(18px, 1.7vw, 22px); line-height: 1.4; color: var(--ink-2); }
+  .lede b { color: var(--ink); font-weight: 500; }
+  .cta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; justify-content: flex-end; }
+  .cmd { display: inline-flex; align-items: center; gap: 14px; max-width: 100%; height: 54px; padding: 0 8px 0 20px; border-radius: 999px; background: var(--night); color: var(--night-ink); font: 14px var(--mono); }
+  .cmd span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cmd i { font-style: normal; color: var(--night-2); }
+  .cmd em { font-style: normal; color: var(--night-em); }
+  .cmd button { height: 38px; padding: 0 14px; border: 0; border-radius: 999px; background: rgba(242, 239, 232, 0.14); color: var(--night-ink); font: 500 13px var(--sans); cursor: pointer; }
 
-  /* Ground */
-  section { padding: 104px 0 0; }
-  h2 { margin: 0; font-size: 44px; line-height: 1.08; font-weight: 500; letter-spacing: -0.035em; text-wrap: balance; }
-  .two { display: grid; grid-template-columns: 5fr 7fr; gap: 64px; align-items: start; }
-  .two > div > p { margin: 20px 0 0; max-width: 40ch; color: var(--ink-2); }
+  /* live panel */
+  .panel { margin-top: clamp(36px, 5vw, 72px); border: 1px solid var(--ink); border-radius: 22px; background: var(--paper); box-shadow: 0 40px 80px -48px rgba(21, 20, 18, 0.45); overflow: hidden; }
+  .panel-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 14px 22px; border-bottom: 1px solid var(--rule); font: 12px var(--mono); color: var(--ink-3); }
+  .panel-bar strong { display: inline-flex; align-items: center; gap: 8px; font-weight: 500; color: var(--ink); letter-spacing: 0.08em; text-transform: uppercase; }
+  .seg { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--no-bg); }
+  .seg button { height: 30px; padding: 0 14px; border: 0; border-radius: 999px; background: none; font: 500 13px var(--sans); color: var(--ink-2); cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+  .seg kbd { margin-left: 6px; font: 11px var(--mono); opacity: 0.55; }
+  .panel-body { padding: clamp(22px, 3vw, 40px) clamp(18px, 3vw, 40px) 0; }
+  .say { margin: 0; font-size: clamp(28px, 4.4vw, 60px); line-height: 1.08; font-weight: 500; letter-spacing: -0.04em; text-wrap: balance; min-height: 2.2em; }
+  .say b { font-weight: 500; padding: 0 0.2em 0.04em; border-radius: 0.22em; background: var(--chip-2); box-shadow: inset 0 0 0 1px var(--rule); white-space: nowrap; }
+  .tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0 22px; margin-top: 30px; }
+  .tile { padding: 12px 0 0; border: 0; border-top: 1px solid var(--rule); background: none; text-align: left; cursor: pointer; }
+  .tile[aria-pressed="true"] { border-top: 2px solid var(--ink); padding-top: 11px; }
+  .tile span { display: block; font-size: 13px; color: var(--ink-2); }
+  .tile strong { display: block; margin-top: 2px; font-size: clamp(22px, 2.4vw, 32px); font-weight: 500; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+  .chart { position: relative; height: clamp(150px, 20vw, 240px); margin-top: 30px; border-bottom: 1px solid var(--ink); touch-action: pan-y; }
+  .bars { position: absolute; inset: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: end; gap: clamp(2px, 0.6vw, 8px); }
+  .bar { position: relative; min-height: 2px; border-radius: 5px 5px 0 0; background: var(--ink); transform-origin: bottom; transition: opacity 150ms, background 100ms, height 500ms var(--ease); }
+  .chart.scrub .bar { opacity: 0.2; }
+  .chart.scrub .bar.on { opacity: 1; }
+  .bar.you { background: var(--accent); }
+  .bar.you::after { content: "you are in this bar"; position: absolute; right: 0; bottom: calc(100% + 10px); padding: 5px 10px; border-radius: 999px; background: var(--accent); color: #fff; font: 500 12px var(--sans); white-space: nowrap; }
+  .axis { display: flex; justify-content: space-between; padding: 10px 0 22px; font: 12px var(--mono); color: var(--ink-3); }
+  .hint { margin: 16px 0 0; padding-bottom: 8px; font-size: 14px; color: var(--ink-2); }
+  .hint kbd, .keys kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border: 1px solid var(--rule); border-bottom-width: 2px; border-radius: 6px; font: 12px var(--mono); text-align: center; background: var(--chip); }
 
-  /* A ledger of what the script takes. A zero has no bar. */
-  .ledger { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--ink); }
-  .ledger li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 20px; padding: 17px 0 16px; border-bottom: 1px solid var(--rule); }
-  .ledger li::after { content: ""; position: absolute; left: 0; bottom: -1px; height: 2px; width: var(--w, 0%); background: var(--ink); }
-  .ledger .k { font-weight: 500; }
-  .ledger .k small { display: block; margin-top: 2px; font-size: 14px; font-weight: 400; color: var(--ink-3); }
-  .ledger .v { font-size: 26px; font-weight: 500; letter-spacing: -0.02em; }
-  .ledger .v small { margin-left: 4px; font-size: 14px; font-weight: 400; letter-spacing: 0; color: var(--ink-3); }
+  /* sections */
+  section.wrap { padding-top: clamp(88px, 11vw, 168px); }
+  h2 { margin: 18px 0 0; font-size: clamp(38px, 6.2vw, 92px); line-height: 0.98; font-weight: 500; letter-spacing: -0.05em; text-wrap: balance; }
+  .sub { margin: 26px 0 0; max-width: 54ch; font-size: clamp(17px, 1.5vw, 20px); color: var(--ink-2); }
 
-  /* Install */
-  .steps { list-style: none; margin: 0; padding: 0; counter-reset: s; border-top: 1px solid var(--ink); }
-  .steps li { padding: 22px 0 24px; border-bottom: 1px solid var(--rule); }
-  .steps h3 { margin: 0 0 4px; font-size: 18px; font-weight: 500; letter-spacing: -0.015em; }
-  .steps p { margin: 0; color: var(--ink-2); font-size: 16px; }
-  .code { position: relative; margin: 16px 0 0; padding: 18px 20px; border-radius: 14px; background: var(--code); color: var(--code-ink); font: 14px/1.65 var(--mono); overflow-x: auto; white-space: pre; }
-  .code i { font-style: normal; color: var(--code-dim); }
-  .code em { font-style: normal; color: #f39a86; }
-  .copy { position: sticky; float: right; right: 0; top: 0; margin: -4px -6px 0 12px; height: 30px; padding: 0 12px; border-radius: 999px; background: rgba(242, 239, 232, 0.12); color: var(--code-ink); font: 500 13px var(--sans); }
-  .copy:hover { background: rgba(242, 239, 232, 0.2); }
+  /* zero */
+  .zero { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 0 64px; align-items: start; margin-top: 12px; }
+  .zero-big { position: sticky; top: 24px; font-size: clamp(220px, 40vw, 620px); line-height: 0.76; font-weight: 500; letter-spacing: -0.07em; margin: 0 0 0 -0.04em; color: var(--ink); }
+  .zero-big .dot { width: 0.13em; height: 0.13em; margin-left: 0.02em; }
+  .zero-list { list-style: none; margin: clamp(20px, 6vw, 96px) 0 0; padding: 0; border-top: 1px solid var(--ink); }
+  .zero-list li { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 0 12px; padding: 26px 0 28px; border-bottom: 1px solid var(--rule); }
+  .zero-list li > span { font: 13px var(--mono); color: var(--ink-3); padding-top: 9px; }
+  .zero-list h3 { margin: 0; font-size: clamp(24px, 2.8vw, 38px); line-height: 1.1; font-weight: 500; letter-spacing: -0.035em; }
+  .zero-list p { grid-column: 2; margin: 8px 0 0; max-width: 52ch; color: var(--ink-2); }
 
-  /* What you get */
-  .strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 40px; margin-top: 44px; }
-  .strip h3 { margin: 0; padding-bottom: 12px; font-size: 18px; font-weight: 500; letter-spacing: -0.02em; border-bottom: 1px solid var(--ink); }
-  .strip ul { list-style: none; margin: 0; padding: 0; }
-  .strip li { padding: 10px 0 9px; border-bottom: 1px solid var(--rule); font-size: 15px; color: var(--ink-2); }
+  /* receipt */
+  .night { margin-top: clamp(88px, 11vw, 168px); padding: clamp(72px, 9vw, 140px) 0; background: var(--night); color: var(--night-ink); }
+  .night .eyebrow, .night .sub { color: var(--night-2); }
+  .receipt-grid { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 48px 72px; align-items: center; }
+  .slip { position: relative; max-width: 440px; margin-left: auto; padding: 30px 28px 34px; background: var(--slip); color: var(--slip-ink); font: 13.5px/1.55 var(--mono); transform: rotate(1.6deg); box-shadow: 0 30px 60px -30px rgba(0, 0, 0, 0.8); }
+  .slip::before, .slip::after { content: ""; position: absolute; left: 0; right: 0; height: 10px; background: radial-gradient(circle at 6px 0, transparent 5px, var(--slip) 5.5px) -6px 0 / 12px 10px repeat-x; }
+  .slip::before { top: -9px; transform: scaleY(-1); }
+  .slip::after { bottom: -9px; }
+  .slip h3 { margin: 0; font: 600 15px var(--mono); letter-spacing: 0.08em; text-align: center; text-transform: uppercase; }
+  .slip .c { margin: 2px 0 0; text-align: center; color: #706d65; }
+  .slip hr { margin: 14px 0; border: 0; border-top: 1px dashed #151412; opacity: 0.45; }
+  .slip dl { margin: 0; }
+  .slip .ln { display: flex; justify-content: space-between; gap: 16px; }
+  .slip dt { color: #57554f; white-space: nowrap; }
+  .slip dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+  .slip .tot { font-weight: 600; font-size: 16px; }
+  .slip .bc { height: 40px; margin-top: 18px; background: repeating-linear-gradient(90deg, #151412 0 2px, transparent 2px 5px, #151412 5px 6px, transparent 6px 10px, #151412 10px 13px, transparent 13px 15px); }
+  .js-motion .slip .ln, .js-motion .slip hr, .js-motion .slip .c2 { opacity: 0; transform: translateY(-6px); }
+  .js-motion .slip.in .ln, .js-motion .slip.in hr, .js-motion .slip.in .c2 { opacity: 1; transform: none; transition: opacity 260ms, transform 260ms var(--ease); transition-delay: calc(var(--i) * 70ms); }
 
-  /* Limits */
-  .limits { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px; margin-top: 44px; padding-top: 28px; border-top: 1px solid var(--ink); }
-  .limits h3 { margin: 0 0 6px; font-size: 18px; font-weight: 500; letter-spacing: -0.02em; }
-  .limits p { margin: 0; font-size: 16px; color: var(--ink-2); }
+  /* routes */
+  .routes { display: grid; gap: 14px; margin-top: 56px; }
+  .route { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 24px; align-items: center; padding: 22px 24px; border: 1px solid var(--rule); border-radius: 18px; }
+  .route.ours { border-color: var(--ink); background: var(--chip); }
+  .route h3 { margin: 0; font-size: 18px; font-weight: 500; letter-spacing: -0.02em; }
+  .route h3 small { display: block; margin-top: 2px; font: 12px var(--mono); color: var(--ink-3); letter-spacing: 0; }
+  .hops { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 14px; }
+  .hops li { padding: 7px 13px; border-radius: 999px; background: var(--no-bg); color: var(--ink-2); }
+  .hops li.me { background: var(--ink); color: var(--paper); }
+  .hops li.arrow { padding: 0; background: none; color: var(--ink-3); }
+  .hops li.warn { box-shadow: inset 0 0 0 1px var(--accent); background: none; color: var(--accent); }
+  .cmp-scroll { margin-top: 56px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .cmp { width: 100%; min-width: 720px; border-collapse: collapse; font-size: 16px; }
+  .cmp th, .cmp td { padding: 15px 16px 15px 0; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: top; }
+  .cmp thead th { border-bottom-color: var(--ink); font-size: 14px; font-weight: 500; color: var(--ink-2); }
+  .cmp thead th:last-child, .cmp td:last-child { padding-left: 16px; background: var(--chip); color: var(--ink); }
+  .cmp thead th:last-child { border-radius: 14px 14px 0 0; }
+  .cmp tbody th { width: 26%; font-weight: 500; }
+  .cmp td { color: var(--ink-2); }
+  .cmp .grp th { padding-top: 34px; font: 500 12px var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-3); background: none; }
+  .st { display: inline-block; margin-right: 6px; padding: 1px 10px; border-radius: 999px; font-size: 13px; font-weight: 500; white-space: nowrap; }
+  .st.yes { background: var(--yes-bg); color: var(--yes-ink); }
+  .st.part { background: var(--part-bg); color: var(--part-ink); }
+  .st.soon { background: var(--soon-bg); color: var(--soon-ink); }
+  .st.no { background: var(--no-bg); color: var(--no-ink); }
 
-  .end { display: flex; flex-wrap: wrap; align-items: center; gap: 20px 32px; margin-top: 112px; padding: 36px 0; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); }
-  .end h2 { font-size: 32px; letter-spacing: -0.03em; }
-  footer { display: flex; gap: 22px; padding: 26px 0 52px; color: var(--ink-2); font-size: 14px; }
-  footer a:hover { color: var(--ink); }
-  .sample { position: fixed; right: 14px; bottom: 14px; font-size: 12px; color: var(--ink-2); background: var(--paper); border: 1px dashed var(--rule); border-radius: 8px; padding: 5px 9px; }
+  /* bento */
+  .bento { display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px; margin-top: 56px; }
+  .cell { grid-column: span 2; display: flex; flex-direction: column; min-height: 300px; padding: 26px; border: 1px solid var(--rule); border-radius: 20px; background: var(--chip); overflow: hidden; }
+  .cell.w3 { grid-column: span 3; }
+  .cell.w4 { grid-column: span 4; }
+  .cell h3 { margin: 0; font-size: 22px; font-weight: 500; letter-spacing: -0.03em; }
+  .cell p { margin: 6px 0 0; max-width: 44ch; font-size: 15.5px; color: var(--ink-2); }
+  .cell .ui { margin-top: auto; padding-top: 26px; }
+  .row { position: relative; display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--rule); font-size: 14px; font-variant-numeric: tabular-nums; }
+  .row::after { content: ""; position: absolute; left: 0; bottom: -1px; height: 2px; width: var(--w); background: var(--ink); }
+  .row code, .cell code { font: 13px var(--mono); }
+  .row small { color: var(--ink-3); margin-left: 10px; }
+  .mini-say { font-size: clamp(22px, 2.6vw, 34px); line-height: 1.15; font-weight: 500; letter-spacing: -0.035em; }
+  .mini-say b { font-weight: 500; padding: 0 0.2em; border-radius: 0.22em; background: var(--chip-2); box-shadow: inset 0 0 0 1px var(--rule); }
+  .keys { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 16px; font-size: 13px; color: var(--ink-2); }
+  .pulse { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; align-items: end; gap: 3px; height: 70px; border-bottom: 1px solid var(--ink); }
+  .pulse i { background: var(--ink); border-radius: 2px 2px 0 0; }
+  .pulse i:last-child { background: var(--live); }
+  .snip { padding: 14px 16px; border-radius: 12px; background: var(--night); color: var(--night-ink); font: 13px/1.6 var(--mono); overflow-x: auto; white-space: pre; }
+  .snip em { font-style: normal; color: var(--night-em); }
+  .switch { display: inline-block; width: 40px; height: 24px; border-radius: 999px; background: var(--live); position: relative; vertical-align: middle; }
+  .switch::after { content: ""; position: absolute; top: 3px; right: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; }
+  .soon-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 22px; font-size: 15px; color: var(--ink-2); }
+
+  /* install */
+  .install { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 48px 64px; align-items: start; margin-top: 56px; }
+  .term { border-radius: 20px; background: var(--night); color: var(--night-ink); overflow: hidden; box-shadow: 0 40px 80px -48px rgba(21, 20, 18, 0.6); }
+  .term-bar { display: flex; align-items: center; gap: 7px; padding: 14px 18px; border-bottom: 1px solid var(--night-rule); font: 12px var(--mono); color: var(--night-2); }
+  .term-bar i { width: 10px; height: 10px; border-radius: 50%; background: var(--night-rule); }
+  .term-bar span { margin-left: 10px; }
+  .term-bar button { margin-left: auto; height: 28px; padding: 0 12px; border: 0; border-radius: 999px; background: rgba(242, 239, 232, 0.12); color: var(--night-ink); font: 500 12px var(--sans); cursor: pointer; }
+  .term pre { margin: 0; padding: 20px 22px 24px; font: 13.5px/1.75 var(--mono); overflow-x: auto; }
+  .term .p { color: var(--night-2); user-select: none; }
+  .term em { font-style: normal; color: var(--night-em); }
+  .term .o { color: var(--night-2); }
+  .term .ok { color: #7fd6aa; }
+  .steps { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--ink); counter-reset: s; }
+  .steps li { display: grid; grid-template-columns: 56px minmax(0, 1fr); padding: 20px 0 22px; border-bottom: 1px solid var(--rule); counter-increment: s; }
+  .steps li::before { content: "0" counter(s); font: 13px var(--mono); color: var(--ink-3); padding-top: 4px; }
+  .steps h3 { margin: 0; font-size: 19px; font-weight: 500; letter-spacing: -0.02em; }
+  .steps p { margin: 4px 0 0; font-size: 15.5px; color: var(--ink-2); }
+  .needs { margin: 22px 0 0; font-size: 15px; color: var(--ink-2); }
+
+  /* cost */
+  .cost { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 56px; border: 1px solid var(--ink); border-radius: 24px; overflow: hidden; }
+  .fact { padding: clamp(24px, 3.4vw, 44px); border-left: 1px solid var(--rule); }
+  .fact:first-child { border-left: 0; }
+  .fact b { display: block; font-size: clamp(88px, 12vw, 176px); line-height: 0.82; font-weight: 500; letter-spacing: -0.06em; }
+  .fact span { display: block; margin-top: 18px; font-size: clamp(20px, 2vw, 26px); font-weight: 500; letter-spacing: -0.03em; }
+  .fact p { margin: 8px 0 0; font-size: 15.5px; color: var(--ink-2); }
+  .fine { margin: 24px 0 0; max-width: 62ch; font-size: clamp(17px, 1.5vw, 20px); color: var(--ink-2); }
+
+  .grid2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0 64px; margin-top: 56px; border-top: 1px solid var(--ink); }
+  .grid2 div { padding: 24px 0 26px; border-bottom: 1px solid var(--rule); }
+  .grid2 h3 { margin: 0 0 6px; font-size: 20px; font-weight: 500; letter-spacing: -0.02em; }
+  .grid2 p { margin: 0; font-size: 16px; color: var(--ink-2); }
+
+  .faq { margin-top: 56px; border-top: 1px solid var(--ink); }
+  .faq details { border-bottom: 1px solid var(--rule); }
+  .faq summary { display: flex; justify-content: space-between; gap: 20px; padding: 22px 0; font-size: clamp(19px, 2vw, 26px); font-weight: 500; letter-spacing: -0.025em; cursor: pointer; list-style: none; }
+  .faq summary::-webkit-details-marker { display: none; }
+  .faq summary::after { content: "+"; font: 400 24px var(--mono); color: var(--ink-3); }
+  .faq details[open] summary::after { content: "\2212"; }
+  .faq p { margin: 0 0 24px; max-width: 70ch; color: var(--ink-2); }
+
+  /* end */
+  .end { margin-top: clamp(88px, 11vw, 168px); padding: clamp(72px, 10vw, 150px) 0 0; background: var(--night); color: var(--night-ink); }
+  .end h2 { margin: 0; font-size: clamp(52px, 11.2vw, 176px); line-height: 0.9; letter-spacing: -0.058em; }
+  .end .cta { justify-content: flex-start; margin-top: 44px; }
+  .end .cmd { background: rgba(242, 239, 232, 0.1); }
+  .end .pill { background: var(--night-ink); color: var(--night); }
+  footer { display: flex; flex-wrap: wrap; gap: 14px 24px; margin-top: clamp(64px, 8vw, 120px); padding: 26px 0 44px; border-top: 1px solid var(--night-rule); color: var(--night-2); font-size: 14px; }
+  footer a { text-decoration: none; }
+  footer a:hover { color: var(--night-ink); }
+
+  /* motion: only when .js-motion is on <html> */
+  .js-motion .rv { opacity: 0; transform: translateY(22px); }
+  .js-motion .rv.in { opacity: 1; transform: none; transition: opacity 700ms var(--ease), transform 700ms var(--ease); }
+  .js-motion h1 .w { display: inline-block; opacity: 0; transform: translateY(0.35em); animation: up 900ms var(--ease) forwards; animation-delay: calc(var(--i) * 70ms); }
+  .js-motion h1 .dot { opacity: 0; animation: pop 600ms var(--ease) 620ms forwards; }
+  .js-motion .bar { animation: grow 900ms var(--ease) backwards; animation-delay: calc(500ms + var(--i) * 45ms); }
+  @keyframes up { to { opacity: 1; transform: none; } }
+  @keyframes pop { from { opacity: 0; transform: scale(0) translateY(-1.2em); } to { opacity: 1; transform: none; } }
+  @keyframes grow { from { transform: scaleY(0); } }
+  @keyframes blink { 50% { opacity: 0.35; } }
+  .js-motion .dot.live { animation: blink 2s ease-in-out infinite; }
 
   @media (max-width: 900px) {
     body { font-size: 16px; }
-    .wrap { padding: 0 20px; }
-    .nav { display: none; }
-    .hero { padding-top: 48px; }
-    .hero h1 { font-size: 46px; }
-    .hero .lede { font-size: 18px; }
-    .self { margin-top: 64px; }
-    .self p { font-size: 21px; }
-    .self a { margin-left: 0; }
-    .chart { height: 130px; }
-    .bars { gap: 2px; }
-    section { padding-top: 72px; }
-    h2 { font-size: 32px; }
-    .two { grid-template-columns: 1fr; gap: 32px; }
-    .strip { grid-template-columns: 1fr 1fr; gap: 36px 24px; }
-    .limits { grid-template-columns: 1fr; gap: 26px; }
+    .nav, .now { display: none; }
+    .hero-row, .zero, .receipt-grid, .install, .cost, .grid2 { grid-template-columns: minmax(0, 1fr); }
+    .fact { border-left: 0; border-top: 1px solid var(--rule); }
+    .fact:first-child { border-top: 0; }
+    .cta { min-width: 0; }
+    .cmd { width: 100%; }
+    .cmd span { flex: 1; min-width: 0; }
+    .cta { justify-content: flex-start; }
+    .zero-big { position: static; font-size: 64vw; }
+    .zero-list { margin-top: 28px; }
+    .tiles { grid-template-columns: repeat(2, 1fr); gap: 14px 18px; }
+    .tile:nth-child(n+5) { display: none; }
+    .bento { grid-template-columns: minmax(0, 1fr); }
+    .cell, .cell.w3, .cell.w4 { grid-column: auto; min-height: 0; }
+    .route { grid-template-columns: 1fr; gap: 14px; }
+    .slip { margin: 0 auto; transform: rotate(0.8deg); }
+    .bar.you::after { content: "you"; }
+    .seg kbd { display: none; }
   }
 </style>
 </head>
 <body>
 
-<div class="sky">
-  <div class="wrap">
-    <div class="top">
-      <a class="brand" href="#">
-        <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true">
-          <defs><linearGradient id="t" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9d4c4"/><stop offset="1" stop-color="#f3f1e8"/></linearGradient></defs>
-          <rect width="32" height="32" rx="9" fill="url(#t)"/>
-          <path d="M6 26v-7.500a1.500 1.500 0 0 1 1.500-1.500h2A1.500 1.500 0 0 1 11 18.500V26Zm7.500 0V13.500A1.500 1.500 0 0 1 15 12h2a1.500 1.500 0 0 1 1.500 1.500V26Zm7.500 0v-9.500a1.500 1.500 0 0 1 1.500-1.500h2a1.500 1.500 0 0 1 1.500 1.500V26Z" fill="#151412"/>
-          <circle cx="23.500" cy="8" r="2.600" fill="#d23f27"/>
-        </svg>
-        Analytics
-      </a>
-      <nav class="nav"><a href="#install">Install</a><a href="#">Docs</a><a href="#">GitHub</a></nav>
-      <span class="spacer"></span>
-      <a class="pill" href="#">Open the dashboard</a>
-    </div>
+<div class="sky"><div class="wrap">
+  <header class="top">
+    <a class="brand" href="#">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#e4e0d3"/><path d="M6 26v-7.5A1.5 1.5 0 0 1 7.5 17h2a1.5 1.5 0 0 1 1.5 1.5V26Zm7.5 0V13.5A1.5 1.5 0 0 1 15 12h2a1.5 1.5 0 0 1 1.5 1.5V26Zm7.5 0v-9.5a1.5 1.5 0 0 1 1.5-1.5h2a1.5 1.5 0 0 1 1.5 1.5V26Z" fill="#151412"/><circle cx="23.5" cy="8" r="2.6" fill="#d23f27"/></svg>
+      Analytics
+    </a>
+    <nav class="nav" aria-label="Main">
+      <a href="#receipt">Privacy</a>
+      <a href="#compare">Compare</a>
+      <a href="#features">Features</a>
+      <a href="#install">Install</a>
+      <a href="#cost">Cost</a>
+      <a href="#">Docs</a>
+      <a href="https://github.com/yhabib/cloud-engine-analytics">GitHub</a>
+    </nav>
+    <span class="spacer"></span>
+    <span class="now"><i class="dot live"></i><span>1 visitor now: you</span></span>
+    <a class="pill" href="#">Live dashboard</a>
+  </header>
 
-    <div class="hero">
-      <h1>Know your visitors. Keep their data.</h1>
-      <p class="lede">Web analytics for apps on a cloud engine. One script tag, no cookies, and the numbers stay in a canister that you own.</p>
+  <div class="hero">
+    <p class="eyebrow"><b>●</b> Web analytics for apps on an ICP cloud engine</p>
+    <h1 aria-label="Analytics that never leaves your engine."><span class="w" style="--i:0">Analytics</span> <span class="w" style="--i:1">that</span> <span class="w" style="--i:2">never</span> <span class="w" style="--i:3">leaves</span> <span class="w" style="--i:4">your</span> <span class="w" style="--i:5">engine</span><span class="dot" aria-hidden="true"></span></h1>
+    <div class="hero-row">
+      <p class="lede">Two canisters on <b>your own cloud engine</b> count the visits and keep the data. <b>No cookies. No consent banner. No third party. No server to run.</b> Unlimited page views, with no extra bill.</p>
       <div class="cta">
-        <a class="pill big" href="#install">Add it to your app</a>
-        <a class="link" href="#">Read the docs</a>
+        <div class="cmd"><span><i>$</i> icp deploy -e ic --engine <em>my-engine</em></span><button type="button" data-copy="icp deploy -e ic --engine my-engine">Copy</button></div>
+        <a class="pill big" href="#install">Install it</a>
       </div>
     </div>
+  </div>
 
-    <div class="self">
-      <p id="say">This page had <b class="num" id="n">1,225 visitors</b> <span id="w">in the last 30 days.</span></p>
-      <a class="link" href="#">See all of its numbers</a>
+  <div class="panel" id="live">
+    <div class="panel-bar">
+      <strong><i class="dot live"></i> Live. The real numbers of this page.</strong>
+      <span class="spacer"></span>
+      <div class="seg" role="group" aria-label="Range">
+        <button type="button" data-range="7d" aria-pressed="true">7 days<kbd>W</kbd></button>
+        <button type="button" data-range="30d" aria-pressed="false">30 days<kbd>T</kbd></button>
+      </div>
     </div>
-    <div class="chart" id="chart" tabindex="0" role="img" aria-label="Visitors of this page for each day. Use the arrow keys to read a day.">
-      <div class="bars" id="bars"></div>
+    <div class="panel-body">
+      <p class="say" id="say" aria-live="polite">This page had <b>30 visitors</b> in the <b>last 7 days</b>.</p>
+      <div class="tiles" id="tiles">
+        <button type="button" class="tile" data-metric="visitors" aria-pressed="true"><span>Visitors</span><strong>30</strong></button>
+        <button type="button" class="tile" data-metric="views" aria-pressed="false"><span>Page views</span><strong>76</strong></button>
+        <button type="button" class="tile" data-metric="sessions" aria-pressed="false"><span>Sessions</span><strong>42</strong></button>
+        <button type="button" class="tile" data-metric="vps" aria-pressed="false"><span>Views per session</span><strong>1.8</strong></button>
+        <button type="button" class="tile" data-metric="bounce" aria-pressed="false"><span>Bounce rate</span><strong>48%</strong></button>
+      </div>
+      <div class="chart" id="chart" tabindex="0" role="img" aria-label="Visitors of this page for each day. Use the arrow keys to read a day.">
+        <div class="bars" id="bars"></div>
+      </div>
+      <div class="axis"><span id="ax0">Dec 1</span><span>Today</span></div>
     </div>
   </div>
-</div>
+  <p class="hint">Move over the chart to read a day. Press <kbd>W</kbd> or <kbd>T</kbd> to change the range, as in the dashboard. <a class="link" href="#">Open the full dashboard</a></p>
+</div></div>
 
-<main class="wrap">
-  <section class="two">
-    <div>
-      <h2>What the script takes from a visitor.</h2>
-      <p>It counts a visit and forgets the person. The canister hashes the IP with a salt that changes each day, and keeps totals for each day only.</p>
-    </div>
-    <ul class="ledger">
-      <li><span class="k">Cookies</span><span class="v num">0</span></li>
-      <li><span class="k">Identifiers kept in the browser</span><span class="v num">0</span></li>
-      <li><span class="k">IP addresses stored</span><span class="v num">0</span></li>
-      <li><span class="k">Companies that receive the data</span><span class="v num">0</span></li>
-      <li style="--w: 22%"><span class="k">Size of the script<small>gzipped, one request</small></span><span class="v num">1.4<small>kB</small></span></li>
+<main>
+
+<section class="wrap" id="zero">
+  <p class="eyebrow rv"><b>01</b> &nbsp;What you do not get</p>
+  <div class="zero">
+    <p class="zero-big rv" aria-hidden="true">0<span class="dot"></span></p>
+    <ul class="zero-list">
+      <li class="rv"><span>0</span><h3>cookies</h3><p>The script sets no cookie and writes nothing to the browser. So you need no cookie banner for it.</p></li>
+      <li class="rv"><span>0</span><h3>third parties</h3><p>No other company receives a page view. Your own canister serves the script, and your own canister stores the numbers.</p></li>
+      <li class="rv"><span>0</span><h3>IP addresses stored</h3><p>The canister hashes the IP with a salt that changes each day. It never stores the IP, and it deletes the salt at 00:00 UTC.</p></li>
+      <li class="rv"><span>0</span><h3>servers to run</h3><p>No virtual machine, no database, no backup job. Your engine runs two canisters like your other apps.</p></li>
+      <li class="rv"><span>0</span><h3>plans and fees</h3><p>This product has no plan, no fee for each page view and no cycles to top up. Your engine already runs it.</p></li>
+      <li class="rv"><span>0</span><h3>hidden code</h3><p>You can read each line that counts a visit. The license is Apache 2.0.</p></li>
     </ul>
-  </section>
-
-  <section class="two" id="install">
-    <div>
-      <h2>Two steps, then real numbers.</h2>
-      <p>The canister runs on your engine. Each page view is one small request to it.</p>
-    </div>
-    <ol class="steps">
-      <li>
-        <h3>Add your site</h3>
-        <p>Open the settings of your analytics canister, add a site, and list the origins that can send data.</p>
-      </li>
-      <li>
-        <h3>Add the script tag</h3>
-        <p>Put it in the head of each page. It tracks the first load and each route change.</p>
-        <div class="code"><button class="copy" id="copy">Copy</button>&lt;script defer
-  src="https://<i>landing-canister-id</i>.icp.net/tracker.js"
-  data-site-id="<em>your-site</em>"
-  data-canister-url="https://<em>your-canister-id</em>.icp.net"&gt;
-&lt;/script&gt;</div>
-      </li>
-    </ol>
-  </section>
-
-  <section>
-    <h2>What you can read.</h2>
-    <div class="strip">
-      <div><h3>Traffic</h3><ul><li>Visitors for each day</li><li>Page views</li><li>Sessions</li><li>Views per session</li></ul></div>
-      <div><h3>Content</h3><ul><li>Top pages</li><li>Custom events</li><li>12 months of history</li></ul></div>
-      <div><h3>Sources</h3><ul><li>Referrers</li><li>Campaigns from UTM tags</li><li>Direct visits</li></ul></div>
-      <div><h3>Audience</h3><ul><li>Countries</li><li>Browsers and systems</li><li>Screen sizes</li><li>Languages</li></ul></div>
-    </div>
-  </section>
-
-  <section>
-    <h2>What it cannot do.</h2>
-    <div class="limits">
-      <div><h3>Countries are approximate</h3><p>They come from the time zone of the browser, not from the IP address.</p></div>
-      <div><h3>Numbers are estimates</h3><p>A visitor who blocks scripts is not counted, as with each script-based tool.</p></div>
-      <div><h3>The IP passes through</h3><p>The nodes of your engine see the request. The canister hashes the IP and never stores it.</p></div>
-    </div>
-  </section>
-
-  <div class="end">
-    <h2>Open source. Runs on your engine.</h2>
-    <span class="spacer"></span>
-    <a class="link" href="#">View the source</a>
-    <a class="pill big" href="#install">Add it to your app</a>
   </div>
-  <footer><span>Cloud Engine Analytics</span><span class="spacer"></span><a href="#">Docs</a><a href="#">Dashboard</a><a href="#">GitHub</a></footer>
+</section>
+
+<div class="night" id="receipt"><div class="wrap">
+  <section class="receipt-grid">
+    <div>
+      <p class="eyebrow rv"><b>02</b> &nbsp;The receipt</p>
+      <h2 class="rv">This is all that we kept about your visit.</h2>
+      <p class="sub rv">The values on the receipt are real. Your browser read them just now, and they are the fields that the script sends. The canister stores them as one small row, without a name, an IP or an ID of you.</p>
+      <p class="sub rv">At 00:00 UTC the canister deletes the salt of the day. After that, nobody can connect the row to you. Not your team, and not us.</p>
+    </div>
+    <div class="slip rv" id="slip" aria-label="Receipt for your visit">
+      <h3>Cloud Engine Analytics</h3>
+      <p class="c">receipt for one page view</p>
+      <hr style="--i:0">
+      <dl>
+        <div class="ln" style="--i:1"><dt>Page</dt><dd id="r-page">/</dd></div>
+        <div class="ln" style="--i:2"><dt>Came from</dt><dd id="r-ref">(direct)</dd></div>
+        <div class="ln" style="--i:3"><dt>Language</dt><dd id="r-lang">en-US</dd></div>
+        <div class="ln" style="--i:4"><dt>Time zone</dt><dd id="r-tz">Europe/Zurich</dd></div>
+        <div class="ln" style="--i:5"><dt>Device</dt><dd id="r-dev">desktop</dd></div>
+        <div class="ln" style="--i:6"><dt>Browser</dt><dd id="r-br">Chrome</dd></div>
+        <div class="ln" style="--i:7"><dt>System</dt><dd id="r-os">macOS</dd></div>
+        <div class="ln" style="--i:8"><dt>Visitor of today</dt><dd>no. 5</dd></div>
+      </dl>
+      <hr style="--i:9">
+      <dl>
+        <div class="ln" style="--i:10"><dt>Cookies set</dt><dd>0</dd></div>
+        <div class="ln" style="--i:11"><dt>Browser storage used</dt><dd>0</dd></div>
+        <div class="ln" style="--i:12"><dt>IP addresses stored</dt><dd>0</dd></div>
+        <div class="ln" style="--i:13"><dt>Companies informed</dt><dd>0</dd></div>
+      </dl>
+      <hr style="--i:14">
+      <div class="ln tot" style="--i:15"><span>PERSONAL DATA KEPT</span><span>0</span></div>
+      <p class="c c2" style="--i:16; margin-top:14px">Thank you for your visit.<br>We forget you at midnight (UTC).</p>
+      <div class="bc" aria-hidden="true"></div>
+    </div>
+  </section>
+</div></div>
+
+<section class="wrap" id="compare">
+  <p class="eyebrow rv"><b>03</b> &nbsp;Where a page view goes</p>
+  <h2 class="rv">A typical analytics tool sends it away. This one keeps it at home.</h2>
+  <div class="routes">
+    <div class="route rv">
+      <h3>Hosted analytics<small>a service of another company</small></h3>
+      <ul class="hops"><li>Your visitor</li><li class="arrow">→</li><li class="warn">their script domain</li><li class="arrow">→</li><li class="warn">their servers</li><li class="arrow">→</li><li class="warn">their database</li><li class="arrow">→</li><li>your login on their site</li></ul>
+    </div>
+    <div class="route rv">
+      <h3>Self-hosted analytics<small>open source on your own server</small></h3>
+      <ul class="hops"><li>Your visitor</li><li class="arrow">→</li><li>your server</li><li class="arrow">→</li><li>your database</li><li class="arrow">+</li><li class="warn">you patch it, back it up and scale it</li></ul>
+    </div>
+    <div class="route ours rv">
+      <h3>Cloud Engine Analytics<small>two canisters on your engine</small></h3>
+      <ul class="hops"><li>Your visitor</li><li class="arrow">→</li><li class="me">your engine</li></ul>
+    </div>
+  </div>
+
+  <div class="cmp-scroll rv">
+  <table class="cmp">
+    <thead><tr><th></th><th>Hosted analytics</th><th>Self-hosted analytics</th><th>Cloud Engine Analytics</th></tr></thead>
+    <tbody>
+      <tr class="grp"><th colspan="4">Where we are different</th></tr>
+      <tr><th>Where the data lives</th><td>On the servers of the provider</td><td>On a server that you operate</td><td>In a canister on your engine</td></tr>
+      <tr><th>What you operate</th><td>Nothing</td><td>A server, a database, updates, backups</td><td>Nothing. The engine runs the canisters.</td></tr>
+      <tr><th>Sign-in</th><td>An account with the provider</td><td>Accounts on your server</td><td>Internet Identity</td></tr>
+      <tr><th>The bill</th><td>A monthly plan</td><td>The server, each month</td><td>Nothing extra. Your engine already runs it.</td></tr>
+      <tr><th>Script domain in your policy</th><td>The domain of the provider, or a proxy</td><td>Your analytics server</td><td>Your own canister</td></tr>
+      <tr><th>Source code</th><td>Open or closed</td><td>Open</td><td>Open, Apache 2.0</td></tr>
+
+      <tr class="grp"><th colspan="4">Where we are equal</th></tr>
+      <tr><th>Visitors, page views, sessions, bounce rate</th><td>Yes</td><td>Yes</td><td><span class="st yes">Yes</span></td></tr>
+      <tr><th>Sources, campaigns, pages, devices</th><td>Yes</td><td>Yes</td><td><span class="st yes">Yes</span></td></tr>
+      <tr><th>Realtime and current visitors</th><td>Yes</td><td>Yes</td><td><span class="st yes">Yes</span></td></tr>
+      <tr><th>Custom events, outbound links, downloads</th><td>Yes</td><td>Yes</td><td><span class="st yes">Yes</span></td></tr>
+      <tr><th>Public dashboard and team members</th><td>Yes</td><td>Yes</td><td><span class="st yes">Yes</span></td></tr>
+      <tr><th>CSV export</th><td>Yes</td><td>Yes</td><td><span class="st yes">Yes</span></td></tr>
+
+      <tr class="grp"><th colspan="4">Where a typical tool does more today</th></tr>
+      <tr><th>Visit duration, entry pages, page exclusion</th><td>Yes</td><td>Yes</td><td><span class="st soon">Coming</span></td></tr>
+      <tr><th>Filter by a click on a row</th><td>Yes</td><td>Yes</td><td><span class="st soon">Coming</span>The backend part is done.</td></tr>
+      <tr><th>Country of a visitor</th><td>From the IP</td><td>From the IP</td><td><span class="st part">Partly</span>Approximate, from the time zone.</td></tr>
+      <tr><th>API for the numbers</th><td>REST</td><td>REST</td><td><span class="st part">Partly</span>Candid queries on your canister.</td></tr>
+      <tr><th>Regions and cities, time on page, scroll depth</th><td>Often</td><td>Often</td><td><span class="st no">No</span></td></tr>
+      <tr><th>Funnels, revenue, saved segments</th><td>Often</td><td>Sometimes</td><td><span class="st no">No</span></td></tr>
+      <tr><th>Email reports, alerts, imports</th><td>Often</td><td>Often</td><td><span class="st no">No</span></td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section class="wrap" id="features">
+  <p class="eyebrow rv"><b>04</b> &nbsp;The dashboard</p>
+  <h2 class="rv">One page. One sentence. Each number that you need.</h2>
+  <div class="bento">
+    <div class="cell w4 rv">
+      <h3>A sentence, not a wall of charts</h3>
+      <p>Change the site, the metric or the range in the sentence. Or use one key for each range.</p>
+      <div class="ui">
+        <div class="mini-say"><b>my-app</b> had <b>4,218 visitors</b> in the <b>last 30 days</b>.</div>
+        <div class="keys"><span><kbd>R</kbd> Realtime</span><span><kbd>D</kbd> Today</span><span><kbd>E</kbd> Yesterday</span><span><kbd>W</kbd> 7 days</span><span><kbd>T</kbd> 30 days</span><span><kbd>M</kbd> Month</span><span><kbd>L</kbd> 12 months</span></div>
+      </div>
+    </div>
+    <div class="cell rv">
+      <h3>Now</h3>
+      <p>The current visitors, and the page views of the last 30 minutes.</p>
+      <div class="ui"><div class="pulse" aria-hidden="true"><i style="height:20%"></i><i style="height:35%"></i><i style="height:28%"></i><i style="height:50%"></i><i style="height:42%"></i><i style="height:30%"></i><i style="height:64%"></i><i style="height:58%"></i><i style="height:40%"></i><i style="height:72%"></i><i style="height:66%"></i><i style="height:48%"></i><i style="height:80%"></i><i style="height:62%"></i><i style="height:55%"></i><i style="height:90%"></i><i style="height:70%"></i><i style="height:100%"></i></div></div>
+    </div>
+    <div class="cell rv">
+      <h3>Where they come from</h3>
+      <p>Referrers, UTM source, medium and campaign, and <code>ref</code>.</p>
+      <div class="ui">
+        <div class="row" style="--w:100%"><span>Direct</span><span>1,902</span></div>
+        <div class="row" style="--w:58%"><span>t.co</span><span>1,104</span></div>
+        <div class="row" style="--w:33%"><span>forum.dfinity.org</span><span>631</span></div>
+      </div>
+    </div>
+    <div class="cell rv">
+      <h3>What they read</h3>
+      <p>Top pages, exit pages, bounce rate. Path patterns keep IDs out of the data.</p>
+      <div class="ui">
+        <div class="row" style="--w:100%"><code>/</code><span>5,120</span></div>
+        <div class="row" style="--w:47%"><code>/proposal/:id</code><span>2,406</span></div>
+        <div class="row" style="--w:29%"><code>/docs/</code><span>1,488</span></div>
+      </div>
+    </div>
+    <div class="cell rv">
+      <h3>What they do</h3>
+      <p>One line sends an event. You see the count, the visitors and the conversion rate.</p>
+      <div class="ui">
+        <div class="snip">cea.track(<em>"wallet_connect"</em>, <em>"plug"</em>)</div>
+        <div class="row" style="--w:38%; margin-top:10px"><span>wallet_connect<small>plug</small></span><span>412 <small>9.8%</small></span></div>
+      </div>
+    </div>
+    <div class="cell w3 rv">
+      <h3>What changed</h3>
+      <p>Each number shows its change against the previous period. The chart marks a spike and names its top source and page.</p>
+      <div class="ui"><div class="pulse" aria-hidden="true" style="height:84px"><i style="height:30%"></i><i style="height:34%"></i><i style="height:28%"></i><i style="height:22%"></i><i style="height:36%"></i><i style="height:33%"></i><i style="height:38%"></i><i style="height:100%;background:var(--accent)"></i><i style="height:60%"></i><i style="height:44%"></i><i style="height:40%"></i><i style="height:36%;background:var(--ink)"></i></div><div class="row"><span>Spike on Thursday: <b>t.co</b> → <code>/proposal/:id</code></span><span>+184%</span></div></div>
+    </div>
+    <div class="cell w3 rv">
+      <h3>Who can see it</h3>
+      <p>Only the owners. Add a team member as a read-only viewer of one site. Or make a dashboard public with one switch.</p>
+      <div class="ui">
+        <div class="row"><span>my-app <small>public dashboard</small></span><span class="switch" aria-hidden="true"></span></div>
+        <div class="row"><span>2 owners, 3 viewers</span><span>Internet Identity</span></div>
+      </div>
+    </div>
+  </div>
+  <p class="soon-row rv"><span class="st soon">Coming</span> Visit duration. Entry pages. Page exclusion. Filters by a click on a row.</p>
+</section>
+
+<section class="wrap" id="install">
+  <p class="eyebrow rv"><b>05</b> &nbsp;Install</p>
+  <h2 class="rv">One download. One command. No build.</h2>
+  <div class="install">
+    <div>
+      <ol class="steps">
+        <li class="rv"><div><h3>Deploy the release to your engine</h3><p>The release is built and ready. The command creates two canisters, the backend and the dashboard.</p></div></li>
+        <li class="rv"><div><h3>Make yourself an owner</h3><p>Open the dashboard and sign in. It shows one command with your principal. Run it one time.</p></div></li>
+        <li class="rv"><div><h3>Add your site</h3><p>In the dashboard, add a site and the origins that can send data.</p></div></li>
+        <li class="rv"><div><h3>Add the script tag</h3><p>Put one tag in the head of your pages. It counts the first load and each route change.</p></div></li>
+      </ol>
+      <p class="needs rv">You need the <code class="mono">icp</code> CLI and an engine admin account. You do not need git, Node.js or a compiler. <a class="link" href="#">Read the install guide</a></p>
+    </div>
+    <div class="term rv">
+      <div class="term-bar"><i></i><i></i><i></i><span>your terminal</span><button type="button" data-copy="curl -fsSLO https://github.com/yhabib/cloud-engine-analytics/releases/latest/download/cloud-engine-analytics.tar.gz&#10;mkdir analytics &amp;&amp; tar -xzf cloud-engine-analytics.tar.gz -C analytics&#10;cd analytics&#10;icp deploy -e ic --engine my-engine">Copy</button></div>
+<pre><span class="o"># 1. download the release (2 MB, already built)</span>
+<span class="p">$ </span>curl -fsSLO https://github.com/yhabib/cloud-engine-analytics/\
+    releases/latest/download/cloud-engine-analytics.tar.gz
+<span class="p">$ </span>mkdir analytics &amp;&amp; tar -xzf cloud-engine-analytics.tar.gz -C analytics
+<span class="p">$ </span>cd analytics
+
+<span class="o"># 2. deploy: creates the backend and the dashboard canister</span>
+<span class="p">$ </span>icp deploy -e ic --engine <em>my-engine</em>
+
+<span class="o"># 3. then, in the head of your pages</span>
+&lt;script defer
+  src="https://<em>&lt;your-dashboard-id&gt;</em>.icp.net/tracker.js"
+  data-site-id="<em>my-app</em>"
+  data-canister-url="https://<em>&lt;your-backend-id&gt;</em>.icp.net"&gt;
+&lt;/script&gt;</pre>
+    </div>
+  </div>
+</section>
+
+<section class="wrap" id="cost">
+  <p class="eyebrow rv"><b>06</b> &nbsp;Cost</p>
+  <h2 class="rv">Unlimited page views. No extra bill.</h2>
+  <div class="cost rv">
+    <div class="fact"><b>0</b><span>plans</span><p>This product has no plan and no tier. Each feature is in each install.</p></div>
+    <div class="fact"><b>0</b><span>fees for each event</span><p>A busy day costs the same as a quiet day. Count each page view.</p></div>
+    <div class="fact"><b>0</b><span>cycles to top up</span><p>On a cloud engine, the canisters need no cycles. There is no balance to watch.</p></div>
+  </div>
+  <p class="fine rv">Your engine already runs the app. Analytics adds no plan, no fee for each event and no cycles. You pay for your engine, and that is all.</p>
+</section>
+
+<section class="wrap" id="limits">
+  <p class="eyebrow rv"><b>07</b> &nbsp;Honest limits</p>
+  <h2 class="rv">What it cannot do.</h2>
+  <div class="grid2">
+    <div class="rv"><h3>Countries are approximate</h3><p>They come from the time zone of the browser, not from the IP address.</p></div>
+    <div class="rv"><h3>Numbers are estimates</h3><p>A visitor who blocks scripts is not counted, as with each script-based tool.</p></div>
+    <div class="rv"><h3>The IP passes through</h3><p>The nodes of your engine see the request. The canister hashes the IP and never stores it.</p></div>
+    <div class="rv"><h3>100,000 visitors a day for each site</h3><p>After that, page views are still counted, but not as new visitors or sessions.</p></div>
+  </div>
+</section>
+
+<section class="wrap" id="faq">
+  <p class="eyebrow rv"><b>08</b> &nbsp;Questions</p>
+  <h2 class="rv">Before you install.</h2>
+  <div class="faq rv">
+    <details open><summary>What is a cloud engine?</summary><p>A cloud engine is a subnet of Internet Computer nodes that runs the apps of your team as canisters. You manage it from the engine console. Open Cloud has the details.</p></details>
+    <details><summary>Can I count a site that does not run on my engine?</summary><p>Yes. The app runs on your engine, but the script works on each site. Add the origin of the site to the allowed origins.</p></details>
+    <details><summary>Do I need a cookie banner?</summary><p>The script sets no cookie and stores nothing in the browser. It keeps no identifier of a person after the end of the day. Check the rules of your country for your full site.</p></details>
+    <details><summary>Who can see my numbers?</summary><p>Only the owners and the viewers that you add. They sign in with Internet Identity. A site is public only if you turn the switch on.</p></details>
+    <details><summary>How do I upgrade?</summary><p>Download the new release into the same folder and run the same command. The upgrade keeps the data.</p></details>
+    <details><summary>Can I build it from the source?</summary><p>Yes. Clone the repo and run the install script. The docs list the tools that the build needs.</p></details>
+  </div>
+</section>
+
 </main>
 
-<div class="sample">Design mock with sample data</div>
+<div class="end"><div class="wrap">
+  <p class="eyebrow" style="color:var(--night-2)"><b>●</b> Open source. Apache 2.0.</p>
+  <h2>Keep it on your engine<span class="dot" style="width:0.14em;height:0.14em;margin-left:0.03em" aria-hidden="true"></span></h2>
+  <div class="cta">
+    <div class="cmd"><span><i>$</i> icp deploy -e ic --engine <em>my-engine</em></span><button type="button" data-copy="icp deploy -e ic --engine my-engine">Copy</button></div>
+    <a class="pill big" href="#install">Install it</a>
+    <a class="link" href="#" style="margin-left:10px">Open the live dashboard</a>
+  </div>
+  <footer>
+    <span>Cloud Engine Analytics</span>
+    <span class="spacer"></span>
+    <a href="#">Docs</a>
+    <a href="#">Dashboard</a>
+    <a href="https://github.com/yhabib/cloud-engine-analytics">GitHub</a>
+    <span>Built for <a href="https://opencloud.org" style="text-decoration:underline">cloud engines</a> on the Internet Computer</span>
+  </footer>
+</div></div>
 
 <script>
-  // Sample data: this page's visitors for the last 30 days.
-  const D = [22,25,31,28,19,17,29,34,36,41,38,24,21,37,44,48,52,47,30,27,49,58,61,66,57,39,35,63,71,76];
-  const today = new Date(Date.UTC(2026, 11, 3)), max = 80;
-  const bars = document.getElementById("bars"), chart = document.getElementById("chart");
-  bars.innerHTML = D.map((v) => `<div style="height:${(v / max) * 100}%"></div>`).join("");
-  let at = null;
-  function scrub(i) {
-    at = i;
-    chart.classList.toggle("scrub", i != null);
-    [...bars.children].forEach((b, j) => b.classList.toggle("on", j === i));
-    const total = D.reduce((a, b) => a + b, 0), v = i == null ? total : D[i];
-    document.getElementById("n").textContent = v.toLocaleString("en") + (v === 1 ? " visitor" : " visitors");
-    document.getElementById("w").textContent = i == null ? "in the last 30 days." : "on " + new Date(today.getTime() - (D.length - 1 - i) * 864e5).toLocaleDateString("en", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" }) + ".";
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches || navigator.webdriver;
+  if (!reduce) document.documentElement.classList.add("js-motion");
+
+  // Snapshot of the public site "landing". The product reads this with stats(site, from, to).
+  const days = Array.from({ length: 30 }, (_, i) => ({ v: 0, p: 0, s: 0, b: 0 }));
+  [[25, 16, 41, 22, 10], [26, 5, 13, 7, 4], [27, 2, 5, 3, 2], [28, 4, 9, 5, 2], [29, 3, 8, 5, 2]]
+    .forEach(([i, v, p, s, b]) => (days[i] = { v, p, s, b }));
+  const names = { visitors: ["visitor", "visitors"], views: ["page view", "page views"], sessions: ["session", "sessions"] };
+  let range = "7d", metric = "visitors";
+  const slice = () => days.slice(range === "7d" ? -7 : 0);
+  const sum = (rows, k) => rows.reduce((a, r) => a + r[k], 0);
+  const value = (rows, m) => {
+    const v = sum(rows, "v"), p = sum(rows, "p"), s = sum(rows, "s"), b = sum(rows, "b");
+    if (m === "visitors") return v;
+    if (m === "views") return p;
+    if (m === "sessions") return s;
+    if (m === "vps") return s ? p / s : 0;
+    return s ? b / s : 0;
+  };
+  const fmt = (x, m) => (m === "vps" ? x.toFixed(1) : m === "bounce" ? Math.round(x * 100) + "%" : String(Math.round(x)));
+  const phrase = (x, m) =>
+    m === "vps" ? `${fmt(x, m)} views per session` : m === "bounce" ? `a bounce rate of ${fmt(x, m)}` : `${fmt(x, m)} ${names[m][Math.round(x) === 1 ? 0 : 1]}`;
+  const dayName = (back) => {
+    const d = new Date(Date.UTC(2026, 11, 7 - back));
+    return d.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" });
+  };
+  const say = $("#say"), bars = $("#bars"), chart = $("#chart");
+
+  function sentence(i) {
+    const rows = slice();
+    if (i == null) say.innerHTML = `This page had <b>${phrase(value(rows, metric), metric)}</b> in the <b>last ${range === "7d" ? "7" : "30"} days</b>.`;
+    else say.innerHTML = `This page had <b>${phrase(value([rows[i]], metric), metric)}</b> on <b>${dayName(rows.length - 1 - i)}</b>.`;
   }
-  chart.addEventListener("pointermove", (e) => { const r = bars.getBoundingClientRect(); const i = Math.floor(((e.clientX - r.left) / r.width) * D.length); scrub(i >= 0 && i < D.length ? i : null); });
-  chart.addEventListener("pointerleave", () => scrub(null));
-  chart.addEventListener("blur", () => scrub(null));
-  chart.addEventListener("keydown", (e) => {
-    if (e.key === "ArrowLeft") scrub(Math.max(0, (at ?? D.length) - 1));
-    else if (e.key === "ArrowRight") scrub(Math.min(D.length - 1, (at ?? -1) + 1));
-    else if (e.key === "Escape") scrub(null);
-    else return;
-    e.preventDefault();
+  function draw() {
+    const rows = slice();
+    const vals = rows.map((r) => value([r], metric));
+    const max = Math.max(...vals, 0.0001);
+    bars.innerHTML = vals.map((v, i) => `<div class="bar${i === vals.length - 1 ? " you" : ""}" style="height:${Math.max((v / max) * 100, 0.8).toFixed(1)}%;--i:${i}"></div>`).join("");
+    $$("#tiles .tile").forEach((t) => {
+      t.setAttribute("aria-pressed", String(t.dataset.metric === metric));
+      $("strong", t).textContent = fmt(value(rows, t.dataset.metric), t.dataset.metric);
+    });
+    $$(".seg button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.range === range)));
+    $("#ax0").textContent = range === "7d" ? "Dec 1" : "Nov 8";
+    sentence(null);
+  }
+  function scrub(i) {
+    const all = $$(".bar", bars);
+    chart.classList.toggle("scrub", i != null);
+    all.forEach((b, j) => b.classList.toggle("on", j === i));
+    sentence(i);
+  }
+  let at = null;
+  chart.addEventListener("pointermove", (e) => {
+    const r = bars.getBoundingClientRect(), n = slice().length;
+    at = Math.min(n - 1, Math.max(0, Math.floor(((e.clientX - r.left) / r.width) * n)));
+    scrub(at);
   });
-  const copy = document.getElementById("copy");
-  copy.addEventListener("click", () => { copy.textContent = "Copied"; setTimeout(() => (copy.textContent = "Copy"), 1600); });
-  const pre = /scrub=(\d+)/.exec(location.hash);
-  if (pre) scrub(+pre[1]);
+  chart.addEventListener("pointerleave", () => scrub((at = null)));
+  chart.addEventListener("keydown", (e) => {
+    const n = slice().length;
+    if (e.key === "ArrowLeft") scrub((at = Math.max(0, (at ?? n) - 1)));
+    else if (e.key === "ArrowRight") scrub((at = Math.min(n - 1, (at ?? -1) + 1)));
+    else if (e.key === "Escape") scrub((at = null));
+  });
+  chart.addEventListener("blur", () => scrub((at = null)));
+  $$(".seg button").forEach((b) => b.addEventListener("click", () => ((range = b.dataset.range), draw())));
+  $$("#tiles .tile").forEach((t) => t.addEventListener("click", () => ((metric = t.dataset.metric), draw())));
+  addEventListener("keydown", (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+    const k = e.key.toLowerCase();
+    if (k === "w") (range = "7d"), draw();
+    if (k === "t") (range = "30d"), draw();
+  });
+  draw();
+
+  // Receipt: the fields that the tracker sends, read in this browser.
+  const ua = navigator.userAgent;
+  const has = (...xs) => xs.some((x) => ua.includes(x));
+  const set = (id, v) => v && ($(id).textContent = v);
+  let ref = "";
+  try { ref = document.referrer ? new URL(document.referrer).host : ""; } catch {}
+  set("#r-page", location.protocol === "file:" ? "/" : location.pathname);
+  set("#r-ref", ref && ref !== location.host ? ref : "(direct)");
+  set("#r-lang", navigator.language);
+  set("#r-tz", Intl.DateTimeFormat().resolvedOptions().timeZone);
+  set("#r-dev", has("iPad", "Tablet") || (has("Android") && !has("Mobile")) ? "tablet" : has("Mobi", "iPhone", "iPod") ? "mobile" : "desktop");
+  set("#r-br", has("Edg/", "EdgA/", "EdgiOS/") ? "Edge" : has("OPR/", "Opera") ? "Opera" : has("SamsungBrowser/") ? "Samsung Internet" : has("Firefox/", "FxiOS/") ? "Firefox" : has("Chrome/", "CriOS/") ? "Chrome" : has("Safari/") && has("Version/") ? "Safari" : "Other");
+  set("#r-os", has("Windows") ? "Windows" : has("iPhone", "iPad", "iPod") ? "iOS" : has("Android") ? "Android" : has("CrOS") ? "ChromeOS" : has("Macintosh", "Mac OS X") ? "macOS" : has("Linux") ? "Linux" : "Other");
+
+  $$("[data-copy]").forEach((b) =>
+    b.addEventListener("click", () => {
+      navigator.clipboard?.writeText(b.dataset.copy);
+      b.textContent = "Copied";
+      setTimeout(() => (b.textContent = "Copy"), 1500);
+    }),
+  );
+
+  if (!reduce && "IntersectionObserver" in window) {
+    const io = new IntersectionObserver(
+      (es) => es.forEach((e) => e.isIntersecting && (e.target.classList.add("in"), io.unobserve(e.target))),
+      { rootMargin: "0px 0px -8% 0px" },
+    );
+    $$(".rv").forEach((el) => io.observe(el));
+  }
+})();
 </script>
 </body>
 </html>
