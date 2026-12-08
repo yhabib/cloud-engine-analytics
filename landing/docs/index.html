@@ -59,6 +59,7 @@ Backend: https://<em>&lt;your-backend-id&gt;</em>.icp.net
 Next step: open the dashboard, sign in with Internet Identity, and run this once with the principal it shows:
   icp canister call -e ic analytics add_owner '(principal "<em>&lt;your-principal&gt;</em>")'</code></pre>
 </div>
+<p>On a cloud engine the app costs no cycles. The engine includes computation and storage, the canisters hold 0 cycles, and there is nothing to top up.</p>
 <h3>Add your site</h3>
 <p>Open the dashboard at the URL the script printed and sign in with Internet Identity.</p>
 <p>A new install has no owners. If the dashboard says "not an owner", it shows your principal. Run this command once from the repo folder, with the identity that deployed. It works because that identity is a controller.</p>
