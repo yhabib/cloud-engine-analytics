@@ -216,6 +216,7 @@ const rules = {
     call: (a, s) => a.stats(s, day - 1n, day + 1n),
   },
   filtered_stats: { result: true, site: siteRead, call: (a, s) => a.filtered_stats(s, day - 1n, day + 1n, []) },
+  conversions: { result: true, site: siteRead, call: (a, s) => a.conversions(s, day - 1n, day + 1n, []) },
   hourly: {
     result: true,
     site: siteRead,
@@ -340,7 +341,7 @@ for (const [method, def] of Object.entries(rules)) {
   }
 }
 
-for (const m of ["stats", "hourly", "filtered_stats"]) {
+for (const m of ["stats", "hourly", "filtered_stats", "conversions"]) {
   for (const who of ["controller", "stranger", "anonymous"]) {
     test(`${m} as ${who} on ${PRIVATE} with from > to is "not authorized", not "invalid range"`, async () => {
       const a = asCaller(who);
@@ -349,7 +350,9 @@ for (const m of ["stats", "hourly", "filtered_stats"]) {
           ? a.stats(PRIVATE, day + 1n, day - 1n)
           : m === "hourly"
             ? a.hourly(PRIVATE, hour + 1n, hour - 1n)
-            : a.filtered_stats(PRIVATE, day + 1n, day - 1n, []);
+            : m === "conversions"
+              ? a.conversions(PRIVATE, day + 1n, day - 1n, [])
+              : a.filtered_stats(PRIVATE, day + 1n, day - 1n, []);
       const msg = errOf(await p);
       assert.ok(msg.includes(trapText("notAuthorized")), msg);
       assert.ok(!msg.includes(trapText("invalidRange")), msg);
@@ -382,6 +385,7 @@ test("from > to as owner returns err with the invalid range text", async () => {
   const calls = {
     stats: () => a.stats(PUBLIC, day + 1n, day - 1n),
     filtered_stats: () => a.filtered_stats(PUBLIC, day + 1n, day - 1n, []),
+    conversions: () => a.conversions(PUBLIC, day + 1n, day - 1n, []),
     hourly: () => a.hourly(PUBLIC, hour + 1n, hour - 1n),
     overview: () => a.overview(hour + 1n, hour - 1n),
   };

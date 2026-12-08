@@ -150,6 +150,7 @@ persistent actor Analytics {
       #add_owner : () -> (p : Principal);
       #add_site : () -> (id : Text, origins : [Text]);
       #add_viewer : () -> (site : Text, p : Principal);
+      #conversions : () -> (site : Text, from : Nat, to : Nat, filters : [Types.Filter]);
       #delete_site_data : () -> (site : Text);
       #get_owners : () -> ();
       #filtered_stats : () -> (site : Text, from : Nat, to : Nat, filters : [Types.Filter]);
@@ -425,7 +426,14 @@ persistent actor Analytics {
   public shared query ({ caller }) func filtered_stats(site : Text, from : Nat, to : Nat, filters : [Types.Filter]) : async Types.FilteredStatsResult {
     if (not Sites.canRead(sites, publicSites, site, Owners.isOwner(owners, caller) or Viewers.isViewer(siteViewers, site, caller))) return #err(Errors.notAuthorized);
     if (from > to) return #err(Errors.invalidRange);
-    FilteredStats.compute(hits, site, from, to, filters, Time.now(), Hits.maxScanRows);
+    FilteredStats.compute(hits, site, from, to, filters, Goals.get(siteGoals, site), Time.now(), Hits.maxScanRows);
+  };
+
+  // Per goal of the site: the rows that match it and their visitors, in the sessions that match the filters.
+  public shared query ({ caller }) func conversions(site : Text, from : Nat, to : Nat, filters : [Types.Filter]) : async Types.ConversionsResult {
+    if (not Sites.canRead(sites, publicSites, site, Owners.isOwner(owners, caller) or Viewers.isViewer(siteViewers, site, caller))) return #err(Errors.notAuthorized);
+    if (from > to) return #err(Errors.invalidRange);
+    FilteredStats.conversions(hits, site, from, to, filters, Goals.get(siteGoals, site), Time.now(), Hits.maxScanRows);
   };
 
   public shared query ({ caller }) func hourly(site : Text, fromHour : Nat, toHour : Nat) : async Types.HourRowsResult {

@@ -2,6 +2,7 @@ import Array "mo:core/Array";
 import Blob "mo:core/Blob";
 import Nat "mo:core/Nat";
 import Nat32 "mo:core/Nat32";
+import Nat64 "mo:core/Nat64";
 import Result "mo:core/Result";
 import Text "mo:core/Text";
 import VarArray "mo:core/VarArray";
@@ -20,7 +21,7 @@ module {
   let noSlot : Nat = 0x3FFF_FFFF_FFFF_FFFF;
   let maxVisitorSlots : Nat = 131_072;
 
-  // The filter dimensions in Hits dimension numbers; `event` has no dimension number.
+  // The filter dimensions in Hits dimension numbers; `event` and `goal` have no dimension number.
   let dimensions : [(Text, Nat)] = [
     ("path", Hits.dimPath),
     ("referrer", Hits.dimReferrer),
@@ -35,9 +36,10 @@ module {
     ("timeZone", Hits.dimTimeZone),
   ];
   let eventDimension : Text = "event";
+  let goalDimension : Text = "goal";
 
   func isDimension(name : Text) : Bool {
-    if (name == eventDimension) return true;
+    if (name == eventDimension or name == goalDimension) return true;
     for ((n, _) in dimensions.vals()) { if (n == name) return true };
     false;
   };
@@ -79,6 +81,75 @@ module {
     sets : [DimSet];
     // sessions holding a matching event row; null without an `event` filter
     eventSessions : ?[var Bool];
+    // the goal bit masks of the block (bit g = goal g of the list); null without goals to resolve
+    goalMasks : ?GoalMasks;
+    // sessions holding a row that matches a goal of a `goal` filter; null without a `goal` filter
+    goalSessions : ?[var Bool];
+  };
+
+  // The goals of a block resolved once: bit g of `path[id]` is set when a page view row with path id
+  // `id` matches goal g, bit g of `name[id]` when a custom event row with event name id `id` does.
+  // (stored as Nat below 2^20: a Nat64 in an array would be boxed)
+  type GoalMasks = { path : [var Nat]; name : [var Nat] };
+
+  func goalMasksOf(b : Hits.Block, goals : [Types.Goal]) : GoalMasks {
+    let path = VarArray.repeat<Nat>(0, Hits.tableSize(b, Hits.dimPath) + 1);
+    let name = VarArray.repeat<Nat>(0, Hits.tableSize(b, Hits.dimEventName) + 1);
+    var prefixes : [(Nat, Text, Text)] = [];
+    var g = 0;
+    for (goal in goals.vals()) {
+      let bit = 2 ** g;
+      g += 1;
+      switch (goal.kind) {
+        case (#event e) {
+          switch (Hits.idOf(b, Hits.dimEventName, e)) {
+            case (?id) { if (id != 0 and id < name.size()) name[id] += bit };
+            case null {};
+          };
+        };
+        case (#path p) {
+          // only a last `*` is special
+          switch (Text.stripEnd(p, #text "*")) {
+            case (?prefix) prefixes := Array.concat(prefixes, [(bit, prefix, prefix # "\u{10FFFF}")]);
+            case null {
+              switch (Hits.idOf(b, Hits.dimPath, p)) {
+                case (?id) { if (id < path.size()) path[id] += bit };
+                case null {};
+              };
+            };
+          };
+        };
+      };
+    };
+    if (prefixes.size() > 0) {
+      let texts = Hits.textsOf(b, Hits.dimPath);
+      var id = 0;
+      while (id < texts.size()) {
+        // the texts that start with `prefix` are those from `prefix` to `prefix` plus the last code point
+        // (Text.compare is native; Text.startsWith is slow)
+        for ((bit, lo, hi) in prefixes.vals()) {
+          let t = texts[id];
+          if (Text.compare(t, lo) != #less and Text.compare(t, hi) != #greater) path[id] += bit;
+        };
+        id += 1;
+      };
+    };
+    { path; name };
+  };
+
+  // The goals row `i` matches, as a bit mask.
+  func goalsOfRow(p : Prepared, i : Nat) : Nat {
+    switch (p.goalMasks) {
+      case (?m) {
+        let w2 = p.cols.w2[i];
+        let ev = Hits.eventNameOfWord(w2);
+        if (ev == 0) {
+          let id = Hits.dimOfWords(Hits.dimPath, p.cols.w0[i], p.cols.w1[i], w2);
+          if (id < m.path.size()) m.path[id] else 0;
+        } else if (ev < m.name.size()) m.name[ev] else 0;
+      };
+      case null 0;
+    };
   };
 
   func emptySet(b : Hits.Block, dim : Nat) : [var Bool] = VarArray.repeat<Bool>(false, Hits.tableSize(b, dim) + 1);
@@ -127,13 +198,24 @@ module {
     if any ?(names, pairs) else null;
   };
 
-  // Prepares a block for the filters; null when no row of the block can match.
-  func prepare(b : Hits.Block, n : Nat, filters : [Types.Filter]) : ?Prepared {
+  // Prepares a block for the filters; null when no row of the block can match. The goal masks are
+  // resolved when a `goal` filter needs them or `withGoals` is set.
+  func prepare(b : Hits.Block, n : Nat, filters : [Types.Filter], goals : [Types.Goal], withGoals : Bool) : ?Prepared {
     var dimSets : [DimSet] = [];
     var events : ?([var Bool], PureSet.Set<Nat>) = null;
     var hasEvent = false;
+    var hasGoal = false;
+    var goalFilter = 0;
     for (f in filters.vals()) {
-      if (f.dimension == eventDimension) {
+      if (f.dimension == goalDimension) {
+        hasGoal := true;
+        var g = 0;
+        for (goal in goals.vals()) {
+          if (Array.any<Text>(f.keys, func k = k == goal.name)) goalFilter += 2 ** g;
+          g += 1;
+        };
+        if (goalFilter == 0) return null;
+      } else if (f.dimension == eventDimension) {
         hasEvent := true;
         events := eventSets(b, f.keys);
         switch events { case null return null; case _ {} };
@@ -176,6 +258,10 @@ module {
     let lastPv = VarArray.repeat<Nat>(0, slots + 1);
     let firstPv = VarArray.repeat<Nat>(0, slots + 1);
     let eventSessions : ?[var Bool] = if hasEvent ?VarArray.repeat<Bool>(false, slots + 1) else null;
+    let masks : ?GoalMasks = if (hasGoal or withGoals) ?goalMasksOf(b, goals) else null;
+    let goalSessions : ?[var Bool] = if hasGoal ?VarArray.repeat<Bool>(false, slots + 1) else null;
+    let gf = Nat.toNat64(goalFilter);
+    let prep = { n; cols; visitorSlots = nv; offsets; pvCount; lastPv; firstPv; sets = dimSets; eventSessions; goalMasks = masks; goalSessions };
     i := 0;
     while (i < n) {
       let w0 = cols.w0[i];
@@ -184,6 +270,10 @@ module {
         let slot = offsets[vis] + Nat.max(Hits.sessionOfWord(w0), 1);
         let w2 = cols.w2[i];
         let name = Hits.eventNameOfWord(w2);
+        switch (goalSessions) {
+          case (?gs) { if (Nat.toNat64(goalsOfRow(prep, i)) & gf != 0) gs[slot] := true };
+          case null {};
+        };
         if (name == 0) {
           pvCount[slot] += 1;
           lastPv[slot] := i + 1;
@@ -202,7 +292,7 @@ module {
       };
       i += 1;
     };
-    ?{ n; cols; visitorSlots = nv; offsets; pvCount; lastPv; firstPv; sets = dimSets; eventSessions };
+    ?prep;
   };
 
   // The session slot of row `i`; `noSlot` for a row without a session (visitor 0).
@@ -225,6 +315,13 @@ module {
       case (?es) {
         let slot = slotOf(p, i);
         if (slot == noSlot or not es[slot]) return false;
+      };
+      case null {};
+    };
+    switch (p.goalSessions) {
+      case (?gs) {
+        let slot = slotOf(p, i);
+        if (slot == noSlot or not gs[slot]) return false;
       };
       case null {};
     };
@@ -574,18 +671,12 @@ module {
     };
   };
 
-  /// Computes the filtered stats of `site` for [from, to] from the raw hits. Checks the filters
-  /// (`Errors.invalidFilter`), clamps the range, and returns `Errors.rangeTooLarge` when the
-  /// blocks of the range hold more than `maxRows` rows, before any row is read.
-  public func compute(
-    hits : Hits.State,
-    site : Text,
-    from : Nat,
-    to : Nat,
-    filters : [Types.Filter],
-    nowNs : Int,
-    maxRows : Nat,
-  ) : Result.Result<Types.FilteredStats, Text> {
+  // The part `compute` and `conversions` share: the blocks of the range, `firstDay` and `partial`.
+  type Scan = { first : ?Nat; f : Nat; t : Nat; blocks : [Hits.BlockRef]; partial : Bool };
+
+  // Checks the filters (`Errors.invalidFilter`), clamps the range, and returns `Errors.rangeTooLarge`
+  // when the blocks of the range hold more than `maxRows` rows, before any row is read.
+  func scanOf(hits : Hits.State, site : Text, from : Nat, to : Nat, filters : [Types.Filter], nowNs : Int, maxRows : Nat) : Result.Result<Scan, Text> {
     if (not validate(filters)) return #err(Errors.invalidFilter);
     let first = Hits.firstDay(hits, site);
     let today = Visitor.dayOf(nowNs);
@@ -599,7 +690,27 @@ module {
       if (b.full) partial := true;
     };
     if (rows > maxRows) return #err(Errors.rangeTooLarge);
+    #ok { first; f; t; blocks; partial };
+  };
 
+  /// Computes the filtered stats of `site` for [from, to] from the raw hits. Checks the filters
+  /// (`Errors.invalidFilter`), clamps the range, and returns `Errors.rangeTooLarge` when the
+  /// blocks of the range hold more than `maxRows` rows, before any row is read. `goals` are the
+  /// goals of the site, named by the keys of a `goal` filter.
+  public func compute(
+    hits : Hits.State,
+    site : Text,
+    from : Nat,
+    to : Nat,
+    filters : [Types.Filter],
+    goals : [Types.Goal],
+    nowNs : Int,
+    maxRows : Nat,
+  ) : Result.Result<Types.FilteredStats, Text> {
+    let { first; f; t; blocks; partial } = switch (scanOf(hits, site, from, to, filters, nowNs, maxRows)) {
+      case (#ok x) x;
+      case (#err e) return #err e;
+    };
     let wantHours = f <= t and t <= f + 1;
     let hours = newHours(if wantHours (Nat.sub(t + 1, f)) * 24 else 0);
     var total : Types.Count = { views = 0; sessions = 0; visitors = 0; bounces = 0 };
@@ -609,7 +720,7 @@ module {
     let dayRows = Array.map<Hits.BlockRef, Types.DayRow>(
       blocks,
       func(r) {
-        let c = switch (prepare(r.block, r.count, filters)) {
+        let c = switch (prepare(r.block, r.count, filters, goals, false)) {
           case (?p) {
             listBlock(p, r.block, merged);
             countBlock(p, if wantHours ?(Nat.sub(r.day, f) * 24) else null, hours);
@@ -638,5 +749,79 @@ module {
       });
     } else [];
     #ok(result(site, from, to, first, partial, total, dayRows, durations, hourRows, merged));
+  };
+
+  /// The conversions of the goals of `site` for [from, to]: for each goal, the rows that match it in a
+  /// session that matches the filters, and their distinct visitors within a day summed over the days.
+  /// A session matches when it holds a page view row that `compute` counts; with no filter every row
+  /// counts. Same errors as `compute`.
+  public func conversions(
+    hits : Hits.State,
+    site : Text,
+    from : Nat,
+    to : Nat,
+    filters : [Types.Filter],
+    goals : [Types.Goal],
+    nowNs : Int,
+    maxRows : Nat,
+  ) : Result.Result<Types.Conversions, Text> {
+    let { first; blocks; partial } = switch (scanOf(hits, site, from, to, filters, nowNs, maxRows)) {
+      case (#ok x) x;
+      case (#err e) return #err e;
+    };
+    let ng = goals.size();
+    let convs = VarArray.repeat<Nat>(0, ng);
+    let visitors = VarArray.repeat<Nat>(0, ng);
+    var total = 0;
+    let all = filters.size() == 0;
+    for (r in blocks.vals()) {
+      switch (prepare(r.block, r.count, filters, goals, true)) {
+        case (?p) {
+          // Pass 1: the sessions holding a matching page view, and the visitors of the range.
+          let sessionOk = VarArray.repeat<Bool>(false, p.pvCount.size());
+          let visSeen = VarArray.repeat<Bool>(false, p.visitorSlots);
+          var i = 0;
+          while (i < p.n) {
+            if (Hits.eventNameOfWord(p.cols.w2[i]) == 0 and rowMatches(p, i)) {
+              let slot = slotOf(p, i);
+              if (slot != noSlot) {
+                sessionOk[slot] := true;
+                let v = Hits.visitorOfWord(p.cols.w0[i]);
+                if (not visSeen[v]) { visSeen[v] := true; total += 1 };
+              };
+            };
+            i += 1;
+          };
+          // Pass 2: the rows that match a goal, in a matching session.
+          let goalSeen = VarArray.repeat<Nat>(0, p.visitorSlots);
+          i := 0;
+          while (i < p.n) {
+            let rowMask = goalsOfRow(p, i);
+            if (rowMask != 0) {
+              var mask = Nat.toNat64(rowMask);
+              let slot = slotOf(p, i);
+              if (if (slot == noSlot) all else (all or sessionOk[slot])) {
+                let v = if (slot == noSlot) 0 else Hits.visitorOfWord(p.cols.w0[i]);
+                var fresh : Nat64 = 0;
+                if (v != 0) {
+                  let seen = Nat.toNat64(goalSeen[v]);
+                  fresh := mask & ^seen;
+                  goalSeen[v] := Nat64.toNat(seen | mask);
+                };
+                while (mask != 0) {
+                  let g = Nat64.toNat(Nat64.bitcountTrailingZero(mask));
+                  convs[g] += 1;
+                  if (fresh >> Nat.toNat64(g) & 1 == 1) visitors[g] += 1;
+                  mask := mask & (mask - 1);
+                };
+              };
+            };
+            i += 1;
+          };
+        };
+        case null {};
+      };
+    };
+    #ok { firstDay = first; partial; visitors = total; goals = Array.tabulate<Types.GoalConversions>(ng, func g = { name = goals[g].name; conversions = convs[g]; visitors = visitors[g] }) };
   };
 };

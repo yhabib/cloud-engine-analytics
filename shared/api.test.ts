@@ -181,6 +181,48 @@ test("setGoals and listGoals throw the err text", async () => {
   await expect(c.listGoals("s")).rejects.toSatisfy((e) => e instanceof Error && e.message === "not authorized");
 });
 
+test("idlFactory has conversions as a query with four arguments and one result", () => {
+  const f = idlFactory({ IDL })._fields.find(([name]) => name === "conversions")?.[1];
+  expect(f.annotations).toStrictEqual(["query"]);
+  expect(f.argTypes.length).toBe(4);
+  expect(f.retTypes.length).toBe(1);
+});
+
+test("conversions gets BigInt from/to and the filters as given, and maps the reply", async () => {
+  let args;
+  const filters = [{ dimension: "goal", keys: ["Buy"] }];
+  const actor = {
+    conversions: async (...a) => {
+      args = a;
+      return {
+        ok: {
+          firstDay: a[1] === 10n ? [] : [7n],
+          partial: true,
+          visitors: 12n,
+          goals: [{ name: "Buy", conversions: 5n, visitors: 3n }],
+        },
+      };
+    },
+  };
+  const c = createClient({ actor });
+  const none = await c.conversions("s1", 10, 20, filters);
+  expect(args).toStrictEqual(["s1", 10n, 20n, filters]);
+  expect(none).toStrictEqual({
+    firstDay: null,
+    partial: true,
+    visitors: 12,
+    goals: [{ name: "Buy", conversions: 5, visitors: 3 }],
+  });
+  expect((await c.conversions("s1", 11, 20, [])).firstDay).toBe(7);
+});
+
+test("conversions throws the err text", async () => {
+  const actor = { conversions: async () => ({ err: "range too large for a filter" }) };
+  await expect(createClient({ actor }).conversions("s", 1, 2, [])).rejects.toSatisfy(
+    (e) => e instanceof Error && e.message === "range too large for a filter",
+  );
+});
+
 test("filteredStats gets BigInt from/to and the filters as given, and maps the reply", async () => {
   let args;
   const hour = { hour: 480000n, views: 2n, sessions: 1n, visitors: 1n, bounces: 0n };

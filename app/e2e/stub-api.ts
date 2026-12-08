@@ -162,6 +162,16 @@ export function createClient(
     },
     filteredStats: async (site: string, from: number, to: number, filters: { dimension: string; keys: string[] }[]) =>
       clone(filteredStats(site, from, to, filters)),
+    conversions: async (site: string, from: number, to: number, filters: { dimension: string; keys: string[] }[]) => {
+      guard(site);
+      const fs = filteredStats(site, from, to, filters);
+      return clone({
+        firstDay: fs.firstDay,
+        partial: fs.partial,
+        visitors: fs.total.visitors,
+        goals: (goals[site] ?? []).map((g, i) => ({ name: g.name, conversions: 5 - i, visitors: 3 - Math.min(i, 2) })),
+      });
+    },
     hourly: (site: string, from: number, to: number) => {
       try {
         guard(site);

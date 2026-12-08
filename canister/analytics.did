@@ -184,6 +184,12 @@ type GoalKind =
    event: text;
    path: text;
  };
+type GoalConversions = 
+ record {
+   conversions: nat;
+   name: text;
+   visitors: nat;
+ };
 type Goal = 
  record {
    currency: opt text;
@@ -259,10 +265,24 @@ type Count =
    views: nat;
    visitors: nat;
  };
+type ConversionsResult = 
+ variant {
+   err: text;
+   ok: Conversions;
+ };
+type Conversions = 
+ record {
+   firstDay: opt nat;
+   goals: vec GoalConversions;
+   partial: bool;
+   visitors: nat;
+ };
 service : {
   add_owner: (p: principal) -> (UnitResult);
   add_site: (id: text, origins: vec text) -> (UnitResult);
   add_viewer: (site: text, p: principal) -> (UnitResult);
+  conversions: (site: text, from: nat, to: nat, filters: vec Filter) ->
+   (ConversionsResult) query;
   delete_site_data: (site: text) -> (UnitResult);
   filtered_stats: (site: text, from: nat, to: nat, filters: vec Filter) ->
    (FilteredStatsResult) query;

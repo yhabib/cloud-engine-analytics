@@ -38,7 +38,7 @@ func rec(s : Hits.State, v : Text, t : Int, i : Hits.Input, newSession : Bool) :
 func f(dimension : Text, keys : [Text]) : Types.Filter = { dimension; keys };
 
 func run(s : Hits.State, from : Nat, to : Nat, fs : [Types.Filter], now : Int) : Types.FilteredStats {
-  switch (FilteredStats.compute(s, "a", from, to, fs, now, big)) {
+  switch (FilteredStats.compute(s, "a", from, to, fs, [], now, big)) {
     case (#ok r) r;
     case (#err _) { assert false; loop {} };
   };
@@ -158,7 +158,7 @@ suite("FilteredStats", func() {
 
   suite("invalid filters", func() {
     let s = base();
-    func e(fs : [Types.Filter]) : Text = errOf(FilteredStats.compute(s, "a", 10, 10, fs, now10, big));
+    func e(fs : [Types.Filter]) : Text = errOf(FilteredStats.compute(s, "a", 10, 10, fs, [], now10, big));
     test("unknown dimension, case, twice, no keys and 65 keys", func() {
       assert e([f("country", ["x"])]) == Errors.invalidFilter;
       assert e([f("Path", ["x"])]) == Errors.invalidFilter;
@@ -171,7 +171,7 @@ suite("FilteredStats", func() {
     });
 
     test("filters are checked before the row limit", func() {
-      assert errOf(FilteredStats.compute(s, "a", 10, 10, [f("x", ["y"])], now10, 0)) == Errors.invalidFilter;
+      assert errOf(FilteredStats.compute(s, "a", 10, 10, [f("x", ["y"])], [], now10, 0)) == Errors.invalidFilter;
     });
   });
 
@@ -207,10 +207,10 @@ suite("FilteredStats", func() {
 
     test("above the row limit is an error, at the limit it reads", func() {
       let s = base();
-      assert errOf(FilteredStats.compute(s, "a", 10, 10, [], now10, 5)) == Errors.rangeTooLarge;
-      assert errOf(FilteredStats.compute(s, "a", 10, 10, [], now10, 6)) == "ok";
+      assert errOf(FilteredStats.compute(s, "a", 10, 10, [], [], now10, 5)) == Errors.rangeTooLarge;
+      assert errOf(FilteredStats.compute(s, "a", 10, 10, [], [], now10, 6)) == "ok";
       // a range that clamps to nothing reads no row
-      assert errOf(FilteredStats.compute(s, "a", 500, 600, [], now10, 0)) == "ok";
+      assert errOf(FilteredStats.compute(s, "a", 500, 600, [], [], now10, 0)) == "ok";
     });
   });
 
@@ -278,7 +278,7 @@ suite("FilteredStats", func() {
       hitOne("v2", d2 + minNs, hit(Types.pageview, "/a"));
       hitOne("v2", d2 + 2 * minNs, hit(Types.pageview, "/b"));
       let now = d2 + 5 * hourNs;
-      let r = switch (FilteredStats.compute(hits, site, 20, 21, [], now, big)) { case (#ok x) x; case (#err _) { assert false; loop {} } };
+      let r = switch (FilteredStats.compute(hits, site, 20, 21, [], [], now, big)) { case (#ok x) x; case (#err _) { assert false; loop {} } };
       let ds = Store.days(st, site, 20, 21);
       let sx = Stats.compute(site, 20, 21, ds);
       assert r.total == sx.total;
