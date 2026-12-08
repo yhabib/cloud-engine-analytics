@@ -34,7 +34,7 @@ module {
 
     let total = Hits.maxScanRows;
     let batches = (total + batchSize - 1) / batchSize;
-    bench.rows(Array.concat(Array.tabulate<Text>(batches, func(i) = "fill " # Nat.toText(i + 1)), ["scan", "scan without filter"]));
+    bench.rows(Array.concat(Array.tabulate<Text>(batches, func(i) = "fill " # Nat.toText(i + 1)), ["scan", "conversions", "scan without filter"]));
     bench.cols(["90 days"]);
 
     func names(prefix : Text) : [Text] = Array.tabulate<Text>(keys, func(i) = prefix # Nat.toText(i));
@@ -77,12 +77,38 @@ module {
       { dimension = "event"; keys = Array.tabulate<Text>(64, func(i) = "ev" # Nat.toText(i * 15)) },
     ];
 
+    // 20 goals: 10 event names of the fill, 5 exact path keys and 5 path prefixes
+    func goals() : [Types.Goal] = Array.tabulate<Types.Goal>(20, func(i) {
+      let kind : Types.GoalKind = if (i < 10) #event("ev" # Nat.toText(i * 7 + 3))
+      else if (i < 15) #path("/p" # Nat.toText((i - 10) * 31 + 1))
+      else #path("/p" # Nat.toText(i - 15) # "*");
+      { name = "g" # Nat.toText(i); kind; currency = null };
+    });
+
     bench.runner(func(row, _col) {
-      if (row == "scan without filter") {
+      if (row == "conversions") {
+        if (written != total) Runtime.trap("the fill is not complete");
+        let nowNs : Int = today * dayNs + 3_600 * secNs;
+        var result : ?Result.Result<Types.Conversions, Text> = null;
+        // the same call as `conversions` in main.mo
+        let n = InternetComputer.countInstructions(func() {
+          result := ?FilteredStats.conversions(hits, site, today + 1 - days, today, filters(), goals(), nowNs, Hits.maxScanRows);
+        });
+        switch result {
+          case (?(#ok r)) {
+            var some = false;
+            for (g in r.goals.vals()) { if (g.conversions != 0) some := true };
+            if (r.goals.size() != 20 or not some) Runtime.trap("unexpected result of conversions");
+            Debug.print("conversions over " # Nat.toText(total) # " rows: " # Nat64.toText(n) # " instructions");
+          };
+          case _ Runtime.trap("conversions failed");
+        };
+        if (n > limit) Runtime.trap("conversions used " # Nat64.toText(n) # " instructions, more than " # Nat64.toText(limit));
+      } else if (row == "scan without filter") {
         // information only: every row matches, so the scan does the most work
         let nowNs : Int = today * dayNs + 3_600 * secNs;
         let n = InternetComputer.countInstructions(func() {
-          ignore FilteredStats.compute(hits, site, today + 1 - days, today, [], nowNs, Hits.maxScanRows);
+          ignore FilteredStats.compute(hits, site, today + 1 - days, today, [], [], nowNs, Hits.maxScanRows);
         });
         Debug.print("filtered_stats without filter over " # Nat.toText(total) # " rows: " # Nat64.toText(n) # " instructions");
       } else if (row == "scan") {
@@ -91,7 +117,7 @@ module {
         var result : ?Result.Result<Types.FilteredStats, Text> = null;
         // the same call as `filtered_stats` in main.mo
         let n = InternetComputer.countInstructions(func() {
-          result := ?FilteredStats.compute(hits, site, today + 1 - days, today, filters(), nowNs, Hits.maxScanRows);
+          result := ?FilteredStats.compute(hits, site, today + 1 - days, today, filters(), goals(), nowNs, Hits.maxScanRows);
         });
         switch result {
           case (?(#ok r)) {

@@ -60,7 +60,7 @@ func compareDurations(views : [PageView], sessions : Nat) : (Nat, Nat) {
     hits := Hits.record(hits, site, visitor, now, input, counted.sessions == 1, Hits.maxRowsPerDay);
   };
 
-  let filtered = switch (FilteredStats.compute(hits, site, day, day, [], midnightNs + 3_600_000_000_000, Hits.maxScanRows)) {
+  let filtered = switch (FilteredStats.compute(hits, site, day, day, [], [], midnightNs + 3_600_000_000_000, Hits.maxScanRows)) {
     case (#ok result) result;
     case (#err error) Runtime.trap(error);
   };

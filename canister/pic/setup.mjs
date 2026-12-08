@@ -138,6 +138,12 @@ export const idlFactory = ({ IDL }) => {
     upgrade: IDL.Opt(IDL.Bool),
   });
   const RawHitDay = IDL.Record({ day: IDL.Nat, full: IDL.Bool, rows: IDL.Nat });
+  const Conversions = IDL.Record({
+    firstDay: IDL.Opt(IDL.Nat),
+    partial: IDL.Bool,
+    visitors: IDL.Nat,
+    goals: IDL.Vec(IDL.Record({ name: IDL.Text, conversions: IDL.Nat, visitors: IDL.Nat })),
+  });
   const Result = (T) => IDL.Variant({ ok: T, err: IDL.Text });
   return IDL.Service({
     add_owner: IDL.Func([IDL.Principal], [Result(IDL.Null)], []),
@@ -169,6 +175,7 @@ export const idlFactory = ({ IDL }) => {
     set_site_time_zone: IDL.Func([IDL.Text, IDL.Text, IDL.Vec(ZoneOffset)], [Result(IDL.Null)], []),
     site_time_zone: IDL.Func([IDL.Text], [Result(SiteTimeZone)], ["query"]),
     stats: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat], [Result(Stats)], ["query"]),
+    conversions: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat, IDL.Vec(Filter)], [Result(Conversions)], ["query"]),
     filtered_stats: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat, IDL.Vec(Filter)], [Result(FilteredStats)], ["query"]),
   });
 };

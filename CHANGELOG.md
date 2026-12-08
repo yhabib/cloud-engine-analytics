@@ -11,6 +11,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ### Added
 
+- Analytics canister: the query `conversions(site, from, to, filters)` gives the conversions and visitors of each goal of a site, and `filtered_stats` takes the new `goal` filter dimension.
 - Analytics canister: goals per site, set by owners with `set_goals` and read with `list_goals` (at most 20 goals; an `#event` or `#path` match, and an optional currency).
 - Landing page: a clear title and description, Open Graph and Twitter card tags, and a 1200 x 630 social preview picture (og.png); the URL tags are left out when the build has no LANDING_CANISTER_ID.
 - Dashboard app: the Pages panel has an Entry pages tab: the pages where sessions start, by entries.

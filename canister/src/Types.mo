@@ -83,6 +83,13 @@ module {
   public type GoalKind = { #event : Text; #path : Text };
   public type Goal = { name : Text; kind : GoalKind; currency : ?Text };
 
+  // Conversions of one goal: the rows that match the goal in a session that matches the filters, and the
+  // distinct visitors of those rows within a day, summed over the days.
+  public type GoalConversions = { name : Text; conversions : Nat; visitors : Nat };
+  // `visitors` is the visitors of the filtered range (the `total.visitors` of `filtered_stats`); `goals`
+  // has one row per goal of the site in the stored order.
+  public type Conversions = { firstDay : ?Nat; partial : Bool; visitors : Nat; goals : [GoalConversions] };
+
   // One named type for each Result shape of the Candid service (moc would name a generic Result
   // `Result_<n>`).
   public type UnitResult = { #ok; #err : Text };
@@ -96,6 +103,7 @@ module {
   public type RawHitDaysResult = { #ok : [RawHitDay]; #err : Text };
   public type RealtimeResult = { #ok : Realtime; #err : Text };
   public type ResourcesResult = { #ok : Resources; #err : Text };
+  public type ConversionsResult = { #ok : Conversions; #err : Text };
   public type GoalsResult = { #ok : [Goal]; #err : Text };
   public type SiteTimeZoneResult = { #ok : SiteTimeZone; #err : Text };
 }

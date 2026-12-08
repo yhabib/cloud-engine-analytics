@@ -95,6 +95,9 @@ function makeClient(overrides: Partial<FullClient> = {}): FullClient {
     filteredStats: vi.fn(async () => {
       throw new Error("not used");
     }),
+    conversions: vi.fn(async () => {
+      throw new Error("not used");
+    }),
     hourly: vi.fn(
       async (_site: string, fromHour: number): Promise<HourRow[]> => [
         { hour: fromHour, views: 4, sessions: 3, visitors: 2, bounces: 0 },

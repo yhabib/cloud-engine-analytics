@@ -37,7 +37,7 @@ func rec(s : Hits.State, v : Text, t : Int, i : Hits.Input, newSession : Bool) :
 func f(dimension : Text, keys : [Text]) : Types.Filter = { dimension; keys };
 
 func run(s : Hits.State, from : Nat, to : Nat, fs : [Types.Filter], now : Int) : Types.FilteredStats {
-  switch (FilteredStats.compute(s, "a", from, to, fs, now, big)) {
+  switch (FilteredStats.compute(s, "a", from, to, fs, [], now, big)) {
     case (#ok r) r;
     case (#err _) { assert false; loop {} };
   };
@@ -269,7 +269,7 @@ suite("FilteredStats lists", func() {
       hitOne("v2", d2 + 3 * minNs, "signup", "/b");
       hitOne("v5", d2 + 4 * minNs, pg, "/c");
       let now = d2 + 5 * hourNs;
-      let r = switch (FilteredStats.compute(hits, site, 20, 21, [], now, big)) { case (#ok x) x; case (#err _) { assert false; loop {} } };
+      let r = switch (FilteredStats.compute(hits, site, 20, 21, [], [], now, big)) { case (#ok x) x; case (#err _) { assert false; loop {} } };
       let sx = Stats.compute(site, 20, 21, Store.days(st, site, 20, 21));
       assert r.total == sx.total;
       assert r.days == sx.days;
