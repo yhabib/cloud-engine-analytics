@@ -42,7 +42,7 @@ export function start(win: Win, script: Script): Tracker {
 
   const emit = (n: string, v?: string) => {
     const pv = collectPageView(location, win.document, config.hashRoutes);
-    if (config.exclude.length && isExcluded(config.exclude, pv.path)) return;
+    if (isExcluded(config.exclude, pv.path)) return;
     let z = "";
     try {
       z = Intl.DateTimeFormat().resolvedOptions().timeZone || "";

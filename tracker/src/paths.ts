@@ -1,44 +1,32 @@
 const SEG = "(?::\\w{1,32}|(?!:)[^?#,\\s/]+)";
 const VALID = new RegExp("^(?=.{2,200}$)(?=.*/:)(?:/" + SEG + ")+$");
-const tokens = (text: string | null | undefined) =>
-  (text || "").split(/[\s,]+/);
+const tokens = (text: string | null | undefined) => (text || "").split(/[\s,]+/);
 
 export function parsePatterns(text: string | null | undefined): string[] {
   return tokens(text).filter(VALID.test, VALID);
 }
 
-export function parseExclude(text: string | null | undefined): RegExp[] {
-  return tokens(text)
-    .filter((r) => r[0] === "/")
+export const parseExclude = (text: string | null | undefined): RegExp[] =>
+  tokens(text)
+    .filter((r) => r[0] == "/")
     .slice(0, 30)
-    .map(
-      (r) =>
-        new RegExp(
-          "^" +
-            r.replace(/\*+|[.+?^${}()|[\]\\]/g, (c) =>
-              c === "*" ? "[^/]*" : c[0] === "*" ? ".*" : "\\" + c,
-            ) +
-            "$",
-        ),
+    .map((r) =>
+      RegExp(
+        "^" + r.replace(/\*+|[.+?^${}()|[\]\\]/g, (c) => (c[0] == "*" ? (c[1] ? ".*" : "[^/]*") : "\\" + c)) + "$",
+      ),
     );
-}
 
-export function isExcluded(rules: RegExp[], path: string): boolean {
-  const q = path.replace(/(.)\/$/, "$1");
-  return rules.some((r) => r.test(q));
-}
+const trim = (p: string) => p.replace(/(.)\/$/, "$1");
+
+export const isExcluded = (rules: RegExp[], path: string): boolean => rules.some((r) => r.test(trim(path)));
 
 export function groupPath(patterns: string[], path: string): string {
-  const q = path.replace(/(.)\/$/, "$1");
+  const q = trim(path);
   if (q[0] !== "/") return path;
   const s = q.slice(1).split("/");
   for (const t of patterns) {
     const ts = t.slice(1).split("/");
-    if (
-      ts.length === s.length &&
-      ts.every((x, i) => (x[0] === ":" ? s[i] !== "" : x === s[i]))
-    )
-      return t;
+    if (ts.length === s.length && ts.every((x, i) => (x[0] === ":" ? s[i] !== "" : x === s[i]))) return t;
   }
   return path;
 }
