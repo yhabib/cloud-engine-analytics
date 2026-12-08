@@ -323,7 +323,7 @@ When `tracker.js` loads, it sends the queued calls in order after the first page
 
 ### Outbound links and downloads
 
-There are two scripts. `tracker.js` is the default (about 1.7 kB gzipped) and ignores `data-auto-events`. `tracker.auto.js` is the same tracker plus automatic events (limit 2 kB gzipped). The dashboard serves both, at `https://<your-dashboard-id>.icp.net/tracker.js` and `https://<your-dashboard-id>.icp.net/tracker.auto.js`.
+There are two scripts. `tracker.js` is the default (about 1.5 kB gzipped, unchanged) and ignores `data-auto-events`. `tracker.auto.js` is the same tracker plus automatic events (limit 2 kB gzipped). The dashboard serves both, at `https://<your-dashboard-id>.icp.net/tracker.js` and `https://<your-dashboard-id>.icp.net/tracker.auto.js`.
 
 Automatic events are off by default. To turn them on, swap the `src` to `tracker.auto.js` and add `data-auto-events="outbound,downloads"`:
 
@@ -459,7 +459,7 @@ icp canister call -e ic analytics add_owner '(principal "<principal shown by the
 - `canister/pic/`: the PocketIC tests of the whole canister, run in CI by `scripts/ci/pocketic.sh` with `npm ci && npm test` in that folder.
 - `app/`: the dashboard (`/` and `/site/`), the settings (`/settings/`), the 404 page and the tracker (`/tracker.js`). It is Preact + Vite + TypeScript (strict): `src/<page>/` for the pages, `src/components/` for what several pages share, `src/lib/` for pure logic with a Vitest test next to each file. Its checks are `tsc --noEmit`, Biome, the Vitest unit tests, the Playwright e2e specs (`scripts/ci/app-e2e.sh`) and the size check (`scripts/ci/app-size.sh`).
 - `landing/`: the product site, only `/` and `/docs`. Its old `/dashboard.html` and `/settings.html` redirect to the app.
-- `tracker/`: the tracking script (about 1.7 kB gzipped).
+- `tracker/`: the tracking script (under 1.5 kB, gzipped).
 - `shared/`: code, styles and fonts that the app and the landing both use.
 - `package.json`: the root of the npm workspaces (`shared`, `tracker`, `app`, `landing`), with one `package-lock.json`.
 - `scripts/`: `ci.sh` runs every `scripts/ci/*.sh`, the checks for all parts, on each pull request. `scripts/ci/shell.sh` runs `shellcheck -x` on every `scripts/**/*.sh`, so each new shell script must pass it. `deploy.sh` is our production deploy of all three canisters. `install.sh` is the one-command install of the app on an engine, and `install-test.sh` its tests. `scripts/ci/node.sh` runs `npm ci` and `npm run check` once in the repo root; run `npm run coverage` in `landing/` to see test coverage locally.

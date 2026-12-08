@@ -118,7 +118,7 @@ printf '{"analytics":"%s","app":"%s"}\n' '<em>&lt;analytics-id&gt;</em>' '<em>&l
 </div>
 <p>When <code>tracker.js</code> loads, it sends the queued calls in order after the first page view. A Content Security Policy without <code>'unsafe-inline'</code> must allow this inline script with a hash or nonce in <code>script-src</code>.</p>
 <h3 id="docs-auto-events">Outbound links and downloads</h3>
-<p>There are two scripts. <code>tracker.js</code> is the default (%TRACKER_KB% kB gzipped) and ignores <code>data-auto-events</code>. <code>tracker.auto.js</code> is the same tracker plus automatic events (limit 2 kB gzipped). The dashboard serves both, at <code>https://&lt;your-dashboard-id&gt;.icp.net/tracker.js</code> and <code>https://&lt;your-dashboard-id&gt;.icp.net/tracker.auto.js</code>.</p>
+<p>There are two scripts. <code>tracker.js</code> is the default (about 1.5 kB gzipped, unchanged) and ignores <code>data-auto-events</code>. <code>tracker.auto.js</code> is the same tracker plus automatic events (limit 2 kB gzipped). The dashboard serves both, at <code>https://&lt;your-dashboard-id&gt;.icp.net/tracker.js</code> and <code>https://&lt;your-dashboard-id&gt;.icp.net/tracker.auto.js</code>.</p>
 <p>Automatic events are off by default. To turn them on, swap the <code>src</code> to <code>tracker.auto.js</code> and add <code>data-auto-events="outbound,downloads"</code>:</p>
 <div class="land-code">
 <pre class="land-pre"><code id="docs-auto-snippet">&lt;script defer

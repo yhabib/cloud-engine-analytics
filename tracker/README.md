@@ -25,7 +25,7 @@ const tracker = init({
 - `hashRoutes` defaults to `true`. `false` turns off page views on hash route changes (`/#/about` counts as `/about`).
 - `allowLocalhost` defaults to `false`. `true` sends from localhost while you test, like `data-allow-localhost="true"` of the script tag.
 - `pathPatterns` is a list like `["/proposal/:id"]` that groups matching paths.
-- `exclude` is a list like `["/admin/*", "/settings", "/user/*/edit"]`, equivalent to `data-exclude="/admin/*, /settings, /user/*/edit"` on the script tag. The tracker sends no page views or events on matching paths. It checks the whole path after joining hash routes and before grouping. Matching is case-sensitive and ignores one trailing slash except on `/`. A single `*` matches any number of characters within a segment, and `**` can also match slashes. The tracker uses the first 30 rules that start with `/`.
+- `exclude` is a list like `["/admin/*", "/settings", "/user/*/edit"]`, equivalent to `data-exclude="/admin/*, /settings, /user/*/edit"` on the script tag. The tracker sends no page views or events on matching paths. It checks the whole path after joining hash routes and before grouping. Matching is case-sensitive and ignores one trailing slash of the path except on `/`, so a rule must not end with `/` (it would never match). A single `*` matches any number of characters within a segment, and `**` can also match slashes. The tracker uses the first 30 rules that start with `/`.
 - `autoEvents` accepts `["outbound", "downloads"]` or either option on its own. It sends no automatic events by default.
 
 `init` returns an object with `track`. Calling `init` again with the same site ID and canister URL returns the tracker already started.
