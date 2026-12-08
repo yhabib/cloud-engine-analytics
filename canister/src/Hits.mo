@@ -12,9 +12,9 @@ import PureMap "mo:core/pure/Map";
 import Visitor "Visitor";
 
 module {
-  /// Most rows stored in one block (one site, one UTC day).
+  /// Most rows stored in one block (one site, one day).
   public let maxRowsPerDay : Nat = 500_000;
-  /// Retention window in UTC days: a block of day d is kept while d + retentionDays > today.
+  /// Retention window in days: a block of day d is kept while d + retentionDays > today.
   public let retentionDays : Nat = 90;
   /// Most distinct event-name ids, and most distinct event-value ids, in one block before "(other)".
   public let maxEventIds : Nat = 1000;
@@ -105,7 +105,7 @@ module {
 
   type Days = PureMap.Map<Nat, Block>;
 
-  /// Raw hit blocks by site and UTC day, plus the current day's visitor map.
+  /// Raw hit blocks by site and day, plus the current day's visitor map.
   public type State = {
     sites : PureMap.Map<Text, Days>;
     /// "site\nvisitor" -> (visitorNumber, sessionNumber) for the current day only
@@ -177,8 +177,8 @@ module {
     session : Nat;
   };
 
-  func emptyBlock(day : Nat) : Block = {
-    start = day * secPerDay;
+  func emptyBlock(startSec : Nat) : Block = {
+    start = startSec;
     version = versionV1;
     count = 0;
     full = false;
@@ -359,6 +359,35 @@ module {
     if changed { { s with sites } } else s;
   };
 
+  /// The per-site reset: drops the visitor-map entries of `site`, freezes its partial buffers
+  /// of days before `today`, drops its blocks older than `oldestDay(today)`, and removes the
+  /// site when no block is left. Other sites and `day` stay.
+  public func resetSite(s : State, site : Text, today : Nat) : State {
+    let prefix = site # "\n";
+    let visitors = PureMap.filter<Text, (Nat, Nat)>(s.visitors, Text.compare, func(k, _) = not Text.startsWith(k, #text prefix));
+    let ds = switch (PureMap.get(s.sites, Text.compare, site)) {
+      case null return { s with visitors };
+      case (?x) x;
+    };
+    let oldest = oldestDay(today);
+    var kept = PureMap.empty<Nat, Block>();
+    for ((d, b) in PureMap.entries(ds)) {
+      if (d >= oldest) {
+        let nb : Block = if (d >= today or b.active.size() == 0) b else {
+          let rem = b.count % chunkRows;
+          let chunks = if (rem == 0) b.chunks else {
+            let bytes = Array.tabulate<Nat8>(rem * bytesPerRowV1, func(i) = b.active[i]);
+            Array.concat(b.chunks, [Array.toBlob(bytes)]);
+          };
+          { b with chunks; active = [var] };
+        };
+        kept := PureMap.add(kept, Nat.compare, d, nb);
+      };
+    };
+    let sites = if (PureMap.isEmpty(kept)) PureMap.remove(s.sites, Text.compare, site) else PureMap.add(s.sites, Text.compare, site, kept);
+    { s with sites; visitors };
+  };
+
   /// Drops every block of `site` and its entries in the visitor map.
   public func deleteSite(s : State, site : Text) : State {
     let prefix = site # "\n";
@@ -506,15 +535,32 @@ module {
     newSession : Bool,
     maxRows : Nat,
   ) : State {
-    let today = Visitor.dayOf(nowNs);
-    let s1 = resetDay(s, today);
+    let d = Visitor.dayOf(nowNs);
+    recordOn(resetDay(s, d), site, visitor, nowNs, d, d * secPerDay, input, newSession, maxRows);
+  };
+
+  /// `record` without the day-change step: records into the block of `today` (the day of the
+  /// site); a new block starts at `startSec`, and a row's minute counts from the block start.
+  /// Same in-place buffer rule as `record`.
+  public func recordOn(
+    s : State,
+    site : Text,
+    visitor : Text,
+    nowNs : Int,
+    today : Nat,
+    startSec : Nat,
+    input : Input,
+    newSession : Bool,
+    maxRows : Nat,
+  ) : State {
+    let s1 = s;
     let ds = switch (PureMap.get(s1.sites, Text.compare, site)) {
       case (?x) x;
       case null PureMap.empty<Nat, Block>();
     };
     let block = switch (PureMap.get(ds, Nat.compare, today)) {
       case (?b) b;
-      case null emptyBlock(today);
+      case null emptyBlock(startSec);
     };
 
     let vkey = site # "\n" # visitor;
