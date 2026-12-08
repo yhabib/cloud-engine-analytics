@@ -11,6 +11,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ### Added
 
+- Tracker: the optional `data-exclude` attribute and the `exclude` option of `init` accept up to 30 path rules with `*` and `**` wildcards. Matching paths send neither page views nor events.
 - Dashboard app: the Pages panel has an Entry pages tab: the pages where sessions start, by entries.
 - Analytics canister: `stats` and `filtered_stats` return daily session duration sums in `durations`.
 - Dashboard app: the site page has a sixth tile, Visit duration, that shows the average duration per session and can be selected for daily and monthly charts.

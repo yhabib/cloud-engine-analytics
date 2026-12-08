@@ -408,6 +408,14 @@ test("documents the cea_ignore opt-out and the localhost test mode", () => {
   assert.ok(html.includes('id="docs-opt-out"'));
 });
 
+test("documents path exclusions for the script tag and package", () => {
+  const part = visibleText(html.match(/<h3 id="docs-exclude">[\s\S]*?(?=<h3)/)?.[0] ?? "");
+  for (const term of ['data-exclude="/admin/*, /settings, /user/*/edit"', "**", "30"]) {
+    assert.ok(part.includes(term), term);
+  }
+  assert.match(visibleText(sectionOf("package-title")), /\bexclude\b/);
+});
+
 test("documents the automatic outbound link and download events", () => {
   assert.ok(html.includes('data-auto-events="outbound,downloads"'));
   assert.ok(text.includes("https://<your-dashboard-id>.icp.net/tracker.auto.js"));

@@ -50,6 +50,27 @@ describe("init", () => {
     expect(sent[0][1].get("p")).toBe("/proposal/:id");
   });
 
+  it.each([{ exclude: undefined }, { exclude: ["/admin/*"] }])(
+    "uses $exclude for page views and events",
+    async ({ exclude }) => {
+      const { sent, win } = setup();
+      win.location.pathname = "/admin/users";
+      const tracker = (await load())({ ...opts, exclude, autoEvents: ["outbound"] });
+      tracker.track("x");
+      const [, click] = win.document.addEventListener.mock.calls[0];
+      click({ type: "click", button: 0, target: { closest: () => ({ href: "https://docs.example.org/a" }) } });
+      expect(sent.map(([, body]) => [body.get("n"), body.get("p")])).toEqual(
+        exclude
+          ? []
+          : [
+              ["", "/admin/users"],
+              ["x", "/admin/users"],
+              ["outbound", "/admin/users"],
+            ],
+      );
+    },
+  );
+
   it("returns the same track on a second call and starts nothing", async () => {
     const { sent, win } = setup();
     const init = await load();

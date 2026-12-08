@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isLocalhost, readConfig } from "./config";
+import { isExcluded } from "./paths";
 
 const el = (attrs: Record<string, string>) => ({
   getAttribute: (n: string) => (n in attrs ? attrs[n] : null),
@@ -27,7 +28,23 @@ describe("readConfig", () => {
       hashRoutes: true,
       allowLocalhost: false,
       patterns: [],
+      exclude: [],
     });
+  });
+
+  it("reads exclusion rules separated by commas and spaces", () => {
+    const config = readConfig(
+      el({
+        "data-site-id": "s",
+        "data-canister-url": "https://a.icp0.io",
+        "data-exclude": "/admin/*,/settings /user/*/edit",
+      }),
+    );
+    const rules = config?.exclude ?? [];
+    expect(rules).toHaveLength(3);
+    for (const path of ["/admin/a", "/settings", "/user/a/edit"]) {
+      expect(isExcluded(rules, path)).toBe(true);
+    }
   });
 
   it.each([

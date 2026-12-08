@@ -118,7 +118,7 @@ printf '{"analytics":"%s","app":"%s"}\n' '<em>&lt;analytics-id&gt;</em>' '<em>&l
 </div>
 <p>When <code>tracker.js</code> loads, it sends the queued calls in order after the first page view. A Content Security Policy without <code>'unsafe-inline'</code> must allow this inline script with a hash or nonce in <code>script-src</code>.</p>
 <h3 id="docs-auto-events">Outbound links and downloads</h3>
-<p>There are two scripts. <code>tracker.js</code> is the default (about 1.5 kB gzipped, unchanged) and ignores <code>data-auto-events</code>. <code>tracker.auto.js</code> is the same tracker plus automatic events (limit 2 kB gzipped). The dashboard serves both, at <code>https://&lt;your-dashboard-id&gt;.icp.net/tracker.js</code> and <code>https://&lt;your-dashboard-id&gt;.icp.net/tracker.auto.js</code>.</p>
+<p>There are two scripts. <code>tracker.js</code> is the default (%TRACKER_KB% kB gzipped) and ignores <code>data-auto-events</code>. <code>tracker.auto.js</code> is the same tracker plus automatic events (limit 2 kB gzipped). The dashboard serves both, at <code>https://&lt;your-dashboard-id&gt;.icp.net/tracker.js</code> and <code>https://&lt;your-dashboard-id&gt;.icp.net/tracker.auto.js</code>.</p>
 <p>Automatic events are off by default. To turn them on, swap the <code>src</code> to <code>tracker.auto.js</code> and add <code>data-auto-events="outbound,downloads"</code>:</p>
 <div class="land-code">
 <pre class="land-pre"><code id="docs-auto-snippet">&lt;script defer
@@ -145,6 +145,9 @@ printf '{"analytics":"%s","app":"%s"}\n' '<em>&lt;analytics-id&gt;</em>' '<em>&l
 <button type="button" class="land-copy" data-copy="docs-opt-out" aria-live="polite">Copy</button>
 </div>
 <p>The tracker then sends nothing and logs one line (<code>cea: ignored (cea_ignore)</code>) to the console. To undo it, run <code>localStorage.removeItem("cea_ignore")</code>. The tracker only reads the flag; you set it by hand. The opt-out also applies to the npm package.</p>
+<h3 id="docs-exclude">Exclude pages</h3>
+<p>Add <code>data-exclude="/admin/*, /settings, /user/*/edit"</code> to the script tag to skip page views and events on matching paths. Separate rules with commas or spaces. The tracker uses the first 30 rules that start with <code>/</code>.</p>
+<p>Rules match the whole path after joining hash routes and before path grouping. A single <code>*</code> matches any number of characters within a segment, and <code>**</code> can also match slashes. Matching is case-sensitive and ignores one trailing slash except on <code>/</code>.</p>
 <h3 id="docs-localhost">Test on localhost</h3>
 <p>Add <code>data-allow-localhost="true"</code> to the script tag (or pass <code>allowLocalhost: true</code> to <code>init</code>) to send from <code>localhost</code>, <code>*.localhost</code>, <code>127.*</code>, <code>0.0.0.0</code> and <code>::1</code> while you test. The localhost origin, with its port (for example <code>http://localhost:5173</code>), must be in the allowed origins of the site (add it with <code>add_site</code>, or use a separate test site), or the canister refuses the beacons. A <code>file://</code> page still sends nothing, so serve the page with a local HTTP server. Remove the attribute, or the origin, for production.</p>
 </section>
@@ -158,11 +161,11 @@ printf '{"analytics":"%s","app":"%s"}\n' '<em>&lt;analytics-id&gt;</em>' '<em>&l
 <div class="land-code">
 <pre class="land-pre"><code id="docs-npm-init">import { init } from "cloud-engine-analytics";
 
-const tracker = init({ siteId, canisterUrl, hashRoutes, pathPatterns, allowLocalhost, autoEvents });
+const tracker = init({ siteId, canisterUrl, hashRoutes, pathPatterns, exclude, allowLocalhost, autoEvents });
 tracker.track(name, value);</code></pre>
 <button type="button" class="land-copy" data-copy="docs-npm-init" aria-live="polite">Copy</button>
 </div>
-<p>The package exports only <code>init</code>, which returns an object with <code>track(name, value?)</code>. <code>siteId</code> and <code>canisterUrl</code> are the values you would use for <code>data-site-id</code> and <code>data-canister-url</code>. Pass the same browser-side patterns as a list, for example <code>pathPatterns: ["/proposal/:id"]</code>. Set <code>hashRoutes: false</code> to turn off hash route page views. Pass <code>autoEvents: ["outbound", "downloads"]</code> for the automatic outbound link and download events, like <code>data-auto-events</code> (off by default).</p>
+<p>The package exports only <code>init</code>, which returns an object with <code>track(name, value?)</code>. <code>siteId</code> and <code>canisterUrl</code> are the values you would use for <code>data-site-id</code> and <code>data-canister-url</code>. Pass the same browser-side patterns as a list, for example <code>pathPatterns: ["/proposal/:id"]</code>. Pass <code>exclude: ["/admin/*", "/settings", "/user/*/edit"]</code> for the same rules as <code>data-exclude</code>. Set <code>hashRoutes: false</code> to turn off hash route page views. Pass <code>autoEvents: ["outbound", "downloads"]</code> for the automatic outbound link and download events, like <code>data-auto-events</code> (off by default).</p>
 <p>The custom events in the recipes below also work with the <code>track</code> of the object that <code>init</code> returns.</p>
 </section>
 

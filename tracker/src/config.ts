@@ -1,4 +1,4 @@
-import { parsePatterns } from "./paths";
+import { parseExclude, parsePatterns } from "./paths";
 
 export type Config = {
   site: string;
@@ -6,6 +6,7 @@ export type Config = {
   hashRoutes: boolean;
   allowLocalhost: boolean;
   patterns: string[];
+  exclude: RegExp[];
 };
 
 export function readConfig(script: { getAttribute(name: string): string | null } | null): Config | null {
@@ -20,6 +21,7 @@ export function readConfig(script: { getAttribute(name: string): string | null }
         allowLocalhost,
         hashRoutes,
         patterns: parsePatterns(script?.getAttribute("data-path-patterns")),
+        exclude: parseExclude(script?.getAttribute("data-exclude")),
       }
     : null;
 }

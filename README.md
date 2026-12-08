@@ -303,6 +303,7 @@ Add the script to every page of the app:
 - `data-site-id` is the site ID added with `add_site`.
 - `data-canister-url` is the canister URL. The script posts to that URL plus `/e?site=<site-id>`.
 - `data-path-patterns` (optional) is a list of path patterns separated by spaces and/or commas, for example `data-path-patterns="/proposal/:id /user/:principal"`. Invalid patterns are ignored.
+- `data-exclude` (optional) is a list of path rules separated by spaces or commas, for example `data-exclude="/admin/*, /settings, /user/*/edit"`. The tracker sends no page views or events on matching paths. It checks the whole path after joining hash routes and before grouping, matches case-sensitively and ignores one trailing slash except on `/`. A single `*` matches any number of characters within a segment, and `**` can also match slashes. The tracker uses the first 30 rules that start with `/`.
 
 The tracker groups the path with these patterns before it sends the beacon, so the raw ID never leaves the browser. The canister applies its own list afterwards.
 
@@ -322,7 +323,7 @@ When `tracker.js` loads, it sends the queued calls in order after the first page
 
 ### Outbound links and downloads
 
-There are two scripts. `tracker.js` is the default (about 1.5 kB gzipped, unchanged) and ignores `data-auto-events`. `tracker.auto.js` is the same tracker plus automatic events (limit 2 kB gzipped). The dashboard serves both, at `https://<your-dashboard-id>.icp.net/tracker.js` and `https://<your-dashboard-id>.icp.net/tracker.auto.js`.
+There are two scripts. `tracker.js` is the default (about 1.7 kB gzipped) and ignores `data-auto-events`. `tracker.auto.js` is the same tracker plus automatic events (limit 2 kB gzipped). The dashboard serves both, at `https://<your-dashboard-id>.icp.net/tracker.js` and `https://<your-dashboard-id>.icp.net/tracker.auto.js`.
 
 Automatic events are off by default. To turn them on, swap the `src` to `tracker.auto.js` and add `data-auto-events="outbound,downloads"`:
 
@@ -366,7 +367,7 @@ const tracker = init({ siteId, canisterUrl });
 tracker.track("signup");
 ```
 
-Pass `hashRoutes: false` to turn off hash route page views, like `data-hash-routes="false"`. Pass `allowLocalhost: true` to send from localhost while you test, like `data-allow-localhost="true"`. The `cea_ignore` opt-out applies to `init` too. Pass `pathPatterns: ["/proposal/:id"]` for the same list as `data-path-patterns`. Pass `autoEvents: ["outbound", "downloads"]` for the automatic outbound link and download events, like `data-auto-events` (off by default; the package has no size limit).
+Pass `hashRoutes: false` to turn off hash route page views, like `data-hash-routes="false"`. Pass `allowLocalhost: true` to send from localhost while you test, like `data-allow-localhost="true"`. The `cea_ignore` opt-out applies to `init` too. Pass `pathPatterns: ["/proposal/:id"]` for the same list as `data-path-patterns`. Pass `exclude: ["/admin/*", "/settings", "/user/*/edit"]` for the same rules as `data-exclude`. Pass `autoEvents: ["outbound", "downloads"]` for the automatic outbound link and download events, like `data-auto-events` (off by default; the package has no size limit).
 
 The body of a beacon is URL-encoded text sent as `text/plain`, with the keys `n` (event name, empty for a page view), `p` (path), `r` (referrer origin), `u` (`utm_source`), `m` (`utm_medium`), `c` (`utm_campaign`), `f` (`ref`), `l` (language) and `z` (time zone), plus `v` (event value) as the last key, only when it is not empty. It sets no cookie and writes no `localStorage` or `sessionStorage`; it only reads the `cea_ignore` opt-out flag that you set by hand.
 
@@ -458,7 +459,7 @@ icp canister call -e ic analytics add_owner '(principal "<principal shown by the
 - `canister/pic/`: the PocketIC tests of the whole canister, run in CI by `scripts/ci/pocketic.sh` with `npm ci && npm test` in that folder.
 - `app/`: the dashboard (`/` and `/site/`), the settings (`/settings/`), the 404 page and the tracker (`/tracker.js`). It is Preact + Vite + TypeScript (strict): `src/<page>/` for the pages, `src/components/` for what several pages share, `src/lib/` for pure logic with a Vitest test next to each file. Its checks are `tsc --noEmit`, Biome, the Vitest unit tests, the Playwright e2e specs (`scripts/ci/app-e2e.sh`) and the size check (`scripts/ci/app-size.sh`).
 - `landing/`: the product site, only `/` and `/docs`. Its old `/dashboard.html` and `/settings.html` redirect to the app.
-- `tracker/`: the tracking script (under 1.5 kB, gzipped).
+- `tracker/`: the tracking script (about 1.7 kB gzipped).
 - `shared/`: code, styles and fonts that the app and the landing both use.
 - `package.json`: the root of the npm workspaces (`shared`, `tracker`, `app`, `landing`), with one `package-lock.json`.
 - `scripts/`: `ci.sh` runs every `scripts/ci/*.sh`, the checks for all parts, on each pull request. `scripts/ci/shell.sh` runs `shellcheck -x` on every `scripts/**/*.sh`, so each new shell script must pass it. `deploy.sh` is our production deploy of all three canisters. `install.sh` is the one-command install of the app on an engine, and `install-test.sh` its tests. `scripts/ci/node.sh` runs `npm ci` and `npm run check` once in the repo root; run `npm run coverage` in `landing/` to see test coverage locally.

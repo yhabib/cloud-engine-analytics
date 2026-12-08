@@ -3,7 +3,7 @@ import { readUtm } from "./utm";
 import { send } from "./beacon";
 import type { Beacon } from "./beacon";
 import { collectPageView } from "./pageview";
-import { groupPath } from "./paths";
+import { groupPath, isExcluded } from "./paths";
 
 type Tracker = { track: (name: string, value?: string) => void };
 
@@ -40,7 +40,9 @@ export function start(win: Win, script: Script): Tracker {
   const existing = win.__cea![config.endpoint];
   if (existing) return existing;
 
-  const make = (n: string, v?: string): Beacon => {
+  const emit = (n: string, v?: string) => {
+    const pv = collectPageView(location, win.document, config.hashRoutes);
+    if (config.exclude.length && isExcluded(config.exclude, pv.path)) return;
     let z = "";
     try {
       z = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
@@ -49,15 +51,13 @@ export function start(win: Win, script: Script): Tracker {
     try {
       l = navigator.language || "";
     } catch {}
-    const pv = collectPageView(location, win.document, config.hashRoutes);
     const b: Beacon = { n, p: groupPath(config.patterns, pv.path), r: pv.referrer, ...readUtm(location.search), l, z };
     if (n && typeof v === "string" && v) b.v = v;
-    return b;
+    send(config.endpoint, b);
   };
   const path = () => collectPageView(location, win.document, config.hashRoutes).path;
   let last = "";
   let pending: [string, string | undefined][] | null = win.document.prerendering ? [] : null;
-  const emit = (n: string, v?: string) => send(config.endpoint, make(n, v));
   const view = () => {
     last = path();
     emit("");

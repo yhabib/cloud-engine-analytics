@@ -1,8 +1,29 @@
 const SEG = "(?::\\w{1,32}|(?!:)[^?#,\\s/]+)";
 const VALID = new RegExp("^(?=.{2,200}$)(?=.*/:)(?:/" + SEG + ")+$");
+const tokens = (text: string | null | undefined) => (text || "").split(/[\s,]+/);
 
 export function parsePatterns(text: string | null | undefined): string[] {
-  return (text || "").split(/[\s,]+/).filter(VALID.test, VALID);
+  return tokens(text).filter(VALID.test, VALID);
+}
+
+export function parseExclude(text: string | null | undefined): RegExp[] {
+  return tokens(text)
+    .filter((r) => r[0] === "/")
+    .slice(0, 30)
+    .map(
+      (r) =>
+        new RegExp(
+          "^" +
+            r.replace(/\*+|[.+?^${}()|[\]\\]/g, (c) => (c === "*" ? "[^/]*" : c[0] === "*" ? ".*" : "\\" + c)) +
+            "$",
+          "s",
+        ),
+    );
+}
+
+export function isExcluded(rules: RegExp[], path: string): boolean {
+  const q = path.replace(/(.)\/$/s, "$1");
+  return rules.some((r) => r.test(q));
 }
 
 export function groupPath(patterns: string[], path: string): string {

@@ -10,6 +10,7 @@ function setup(
     pathname?: string;
     hashRoutes?: string;
     patterns?: string;
+    exclude?: string;
     search?: string;
     prerendering?: boolean;
     allowLocalhost?: string;
@@ -84,7 +85,9 @@ function setup(
                   ? (opts.patterns ?? null)
                   : n === "data-allow-localhost"
                     ? (opts.allowLocalhost ?? null)
-                    : "https://c.icp0.io//",
+                    : n === "data-exclude"
+                      ? (opts.exclude ?? null)
+                      : "https://c.icp0.io//",
         };
   const api = start(win, script);
   return { api, sent, win, location, listeners, docListeners, history, origPush, origReplace, script, storage, log };
@@ -94,6 +97,56 @@ describe("tracker", () => {
   afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+  });
+
+  it("skips views and events on an excluded path and resumes tracking on another path", () => {
+    const { api, sent, history, location, listeners } = setup({ pathname: "/admin/users", exclude: "/admin/*" });
+    expect(sent).toHaveLength(0);
+    api.track("x");
+    history.pushState(null, "", "/admin/users");
+    listeners.pageshow({ persisted: true });
+    expect(sent).toHaveLength(0);
+    history.pushState(null, "", "/home");
+    expect(sent.map(([, body]) => [body.get("n"), body.get("p")])).toEqual([["", "/home"]]);
+    location.pathname = "/admin/users";
+    listeners.popstate();
+    location.pathname = "/home";
+    listeners.popstate();
+    expect(sent.map(([, body]) => body.get("p"))).toEqual(["/home", "/home"]);
+  });
+
+  it("matches the joined hash route before path grouping", () => {
+    const { api, sent, location, listeners } = setup({
+      pathname: "/",
+      hash: "#/admin/users",
+      patterns: "/admin/:section",
+      exclude: "/admin/users",
+    });
+    api.track("x");
+    expect(sent).toHaveLength(0);
+    location.hash = "#/admin/audit";
+    listeners.hashchange();
+    expect(sent).toHaveLength(1);
+    expect(sent[0][1].get("p")).toBe("/admin/:section");
+  });
+
+  it("checks the current path when flushing prerendered events", () => {
+    const { api, sent, location, docListeners } = setup({ prerendering: true, exclude: "/admin/*" });
+    api.track("x");
+    location.pathname = "/admin/users";
+    docListeners.prerenderingchange.fn();
+    expect(sent).toHaveLength(0);
+  });
+
+  it.each([undefined, " , "])("preserves the beacon body with data-exclude %j", (exclude) => {
+    const options = Intl.DateTimeFormat().resolvedOptions();
+    vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue({ ...options, timeZone: "UTC" });
+    const { api, sent } = setup({ exclude });
+    api.track("vote", "yes");
+    expect(sent.map(([, body]) => body.toString())).toEqual([
+      "n=&p=%2Fa&r=https%3A%2F%2Fref.test&u=x&m=&c=&f=&l=de-CH&z=UTC",
+      "n=vote&p=%2Fa&r=https%3A%2F%2Fref.test&u=x&m=&c=&f=&l=de-CH&z=UTC&v=yes",
+    ]);
   });
 
   it("sends the grouped path and still sends a page view on a route change", () => {

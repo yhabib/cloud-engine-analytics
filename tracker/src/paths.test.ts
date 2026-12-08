@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupPath, parsePatterns } from "./paths";
+import { groupPath, isExcluded, parseExclude, parsePatterns } from "./paths";
 
 describe("parsePatterns", () => {
   it("handles empty input", () => {
@@ -33,6 +33,34 @@ describe("parsePatterns", () => {
       "/a:b/:c",
     ]);
     expect(parsePatterns("/a/:" + "x".repeat(32))).toHaveLength(1);
+  });
+});
+
+describe("path exclusions", () => {
+  it.each([
+    ["/admin/*", "/admin/a", true],
+    ["/admin/*", "/admin/a/b", false],
+    ["/admin/**", "/admin/a/b", true],
+    ["/user/*/edit", "/user/a/edit", true],
+    ["/settings", "/settings/", true],
+    ["/settings", "/settings//", false],
+    ["/settings", "/Settings", false],
+    ["/settings", "/settings-old", false],
+    ["/settings", "/a/settings", false],
+    ["/", "/", true],
+    ["/a.b", "/axb", false],
+    ["/x(1)", "/x(1)", true],
+    ["/x(1)", "/x1", false],
+    ["/.+?^${}()|[]\\", "/.+?^${}()|[]\\", true],
+  ])("matches %s against %s as %s", (rule, path, expected) => {
+    expect(isExcluded(parseExclude(rule), path)).toBe(expected);
+  });
+
+  it("ignores invalid tokens before taking the first 30 rules", () => {
+    const rules = parseExclude(Array.from({ length: 31 }, (_, i) => `ignore* /rule${i + 1}`).join(", "));
+    expect(rules).toHaveLength(30);
+    expect(isExcluded(rules, "/rule30")).toBe(true);
+    expect(isExcluded(rules, "/rule31")).toBe(false);
   });
 });
 

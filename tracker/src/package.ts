@@ -9,6 +9,7 @@ export function init(options: {
   hashRoutes?: boolean;
   allowLocalhost?: boolean;
   pathPatterns?: string[];
+  exclude?: string[];
   autoEvents?: ("outbound" | "downloads")[];
 }): Tracker {
   if (typeof window === "undefined") return { track() {} };
@@ -19,6 +20,7 @@ export function init(options: {
   if (options.hashRoutes === false) attrs["data-hash-routes"] = "false";
   if (options.allowLocalhost === true) attrs["data-allow-localhost"] = "true";
   if (options.pathPatterns?.length) attrs["data-path-patterns"] = options.pathPatterns.join(" ");
+  if (options.exclude?.length) attrs["data-exclude"] = options.exclude.join(" ");
   const tracker = start(window, {
     getAttribute: (name) => attrs[name] ?? null,
   });
