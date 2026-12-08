@@ -12,16 +12,18 @@
 <script type="module" src="/ui/copy.js"></script>
 <script type="module" src="/preview.js"></script>
 </head>
-<body class="dash land">
+<body class="dash land land-home">
 <div class="dash-sky"><div class="dash-wrap">
 <!-- land:header landing -->
 <div class="land-hero">
-<p class="land-badge">Built for <a href="https://opencloud.org">cloud engines</a> on the Internet Computer</p>
-<h1 class="land-h1">Know your visitors. Keep their data.</h1>
-<p class="land-lede">Web analytics for apps on a cloud engine. One script tag, no cookies, and the numbers stay in a canister that you own.</p>
+<p class="land-eyebrow"><b>●</b> Web analytics for apps on an ICP cloud engine</p>
+<h1 class="land-h1" aria-label="Analytics that never leaves your engine."><span class="land-w">Analytics</span> <span class="land-w">that</span> <span class="land-w">never</span> <span class="land-w">leaves</span> <span class="land-w">your</span> <span class="land-w">engine</span><span class="land-dot" aria-hidden="true">.</span></h1>
+<div class="land-hero-row">
+<p class="land-lede">Two canisters on <b>your own <a href="https://opencloud.org">cloud engine</a></b> count the visits and keep the data. <b>No cookies. No consent banner. No third party. No server to run.</b> Unlimited page views, with no extra bill.</p>
 <div class="land-cta">
-<a class="dash-pill land-pill-big" href="#install">Add it to your app</a>
-<a class="land-link" href="/docs/index.html">Read the docs</a>
+<div class="land-cmd"><span class="land-cmd-line"><i>$</i> <code id="hero-cmd">icp deploy -e ic --engine <em>my-engine</em></code></span><button type="button" class="land-cmd-copy" data-copy="hero-cmd" aria-live="polite">Copy</button></div>
+<a class="dash-pill land-pill-big" href="#install">Install it</a>
+</div>
 </div>
 </div>
 <div class="preview" id="preview" data-canister="%ANALYTICS_ID%" data-site="landing" hidden></div>
@@ -33,7 +35,7 @@
 <p class="land-note">A <a href="https://opencloud.org">cloud engine</a> is a subnet of Internet Computer nodes that runs your team's apps as canisters, managed from the engine console. This suits a team that already runs its app on a cloud engine and wants visitor numbers without sending them to another company.</p>
 </section>
 
-<section aria-labelledby="why-title">
+<section id="compare" aria-labelledby="why-title">
 <h2 class="land-h2" id="why-title">Why not Plausible or Google Analytics?</h2>
 <div class="land-limits">
 <div><h3>No third-party domain in your policy</h3><p>The script-src and connect-src of your <a href="/docs/index.html#csp-title">Content Security Policy</a> only name your own two canisters.</p></div>
@@ -43,7 +45,7 @@
 </div>
 </section>
 
-<section class="land-two" aria-labelledby="take-title">
+<section class="land-two" id="receipt" aria-labelledby="take-title">
 <div>
 <h2 class="land-h2" id="take-title">What the script takes from a visitor.</h2>
 <p class="land-note">It counts a visit and forgets the person. The canister hashes the IP with a salt that changes each day, and never stores the IP.</p>
@@ -118,7 +120,7 @@ bash scripts/install.sh <em>&lt;subnet-id&gt;</em></code></pre>
 </ol>
 </section>
 
-<section aria-labelledby="read-title">
+<section id="features" aria-labelledby="read-title">
 <h2 class="land-h2" id="read-title">What you can read.</h2>
 <div class="land-strip">
 <div><h3>Traffic</h3><ul><li>Visitors for each day</li><li>Page views</li><li>Sessions</li><li>Views per session</li></ul></div>
@@ -138,7 +140,7 @@ bash scripts/install.sh <em>&lt;subnet-id&gt;</em></code></pre>
 </div>
 </section>
 
-<section aria-labelledby="cost-title">
+<section id="cost" aria-labelledby="cost-title">
 <h2 class="land-h2" id="cost-title">What it costs.</h2>
 <div class="land-limits">
 <div><h3>One page view</h3><p>It costs about 69 million cycles.</p></div>
@@ -148,13 +150,18 @@ bash scripts/install.sh <em>&lt;subnet-id&gt;</em></code></pre>
 </div>
 </section>
 </main>
-<div class="land-end">
-<h2 class="land-end-title">Open source. Runs on your engine.</h2>
-<span class="dash-spacer"></span>
-<a class="land-link" href="%GITHUB_URL%">View the source</a>
-<a class="dash-pill land-pill-big" href="#install">Add it to your app</a>
+</div>
+<div class="land-band">
+<div class="dash-wrap">
+<p class="land-eyebrow"><b>●</b> Open source. Apache 2.0.</p>
+<h2 class="land-h2 land-band-title" aria-label="Keep it on your engine."><span class="land-w">Keep</span> <span class="land-w">it</span> <span class="land-w">on</span> <span class="land-w">your</span> <span class="land-w">engine</span><span class="land-dot" aria-hidden="true">.</span></h2>
+<div class="land-cta">
+<div class="land-cmd"><span class="land-cmd-line"><i>$</i> <code id="end-cmd">icp deploy -e ic --engine <em>my-engine</em></code></span><button type="button" class="land-cmd-copy" data-copy="end-cmd" aria-live="polite">Copy</button></div>
+<a class="dash-pill land-pill-big" href="#install">Install it</a>
+<a class="land-link" href="%APP_URL%/site/?id=landing">Open the live dashboard</a>
 </div>
 <!-- land:footer -->
+</div>
 </div>
 </body>
 </html>

@@ -36,18 +36,22 @@ export type LandPage = "landing" | "docs";
 
 export function renderLandHeader(page: LandPage): string {
   if (page !== "landing" && page !== "docs") throw new Error(`Unknown landing page: ${String(page)}`);
-  const install = page === "docs" ? "/index.html#install" : "#install";
+  const home = page === "docs" ? "/index.html" : "";
   const current = page === "docs" ? ' aria-current="page"' : "";
   return `<header class="dash-top">
 <a class="dash-brand" href="/index.html"><img src="/icon.svg" width="28" height="28" alt="">Analytics</a>
 <nav class="dash-nav" aria-label="Main">
-<a href="${install}">Install</a>
+<a href="${home}#receipt">Privacy</a>
+<a href="${home}#compare">Compare</a>
+<a href="${home}#features">Features</a>
+<a href="${home}#install">Install</a>
+<a href="${home}#cost">Cost</a>
 <a href="/docs/index.html"${current}>Docs</a>
 <a href="%GITHUB_URL%">GitHub</a>
 </nav>
 <span class="dash-spacer"></span>
 <button type="button" class="keys-btn" data-theme-toggle></button>
-<a class="dash-pill" href="%APP_URL%/site/?id=landing">See the live demo</a>
+<a class="dash-pill" href="%APP_URL%/site/?id=landing">Live dashboard</a>
 </header>`;
 }
 
