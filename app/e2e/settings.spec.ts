@@ -59,3 +59,30 @@ test("settings: nothing overflows at 360 px", async ({ page }) => {
   await page.getByRole("button", { name: "Menu" }).click();
   await expect(page.getByRole("link", { name: "Settings", exact: true })).toBeVisible();
 });
+
+test("settings: adding the anonymous principal as a viewer shows the canister's error", async ({ page }) => {
+  await page.goto("/settings/");
+  const viewers = page.locator("#viewers-section");
+  await viewers.getByLabel("Site", { exact: true }).selectOption("shop");
+  await expect(viewers.getByText("No viewers yet.")).toBeVisible();
+  await viewers.getByLabel("Principal").fill("2vxsx-fae");
+  await viewers.getByRole("button", { name: "Add" }).click();
+  await expect(viewers.getByRole("alert")).toHaveText("invalid viewer");
+  await expect(viewers.getByText("No viewers yet.")).toBeVisible();
+  await expect(viewers.getByRole("button", { name: /Remove viewer/ })).toHaveCount(0);
+});
+
+test("settings: saving an invalid path pattern shows an error and saves nothing", async ({ page }) => {
+  await page.goto("/settings/");
+  const sites = page.locator("#sites-section");
+  await expect(sites.getByRole("cell", { name: "landing", exact: true })).toBeVisible();
+  await sites.getByRole("row", { name: /shop/ }).getByRole("button", { name: "Edit path patterns" }).click();
+  const dialog = page.getByRole("dialog", { name: "Path patterns of shop" });
+  await dialog.getByLabel("Path patterns").fill("no-slash");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog.getByText("Invalid path patterns: no-slash")).toBeVisible();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+  await page.reload();
+  await expect(sites.getByText("no-slash")).toHaveCount(0);
+});

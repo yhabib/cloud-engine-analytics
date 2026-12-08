@@ -542,7 +542,21 @@ A signed-in owner sees these values in a "Canister" block below the site grid on
 
 ## Releases
 
-Each release is a git tag `vX.Y.Z`. Its version is the version of `tracker/package.json`, and `CHANGELOG.md` has a section `## X.Y.Z` for it. On each such tag the workflow `.github/workflows/release.yml` runs `scripts/release.sh`. The script builds the analytics and app WASMs and attaches them to the [GitHub release](https://github.com/yhabib/cloud-engine-analytics/releases), with a `SHA256SUMS` file and the changelog section as the notes.
+Each release is a git tag `vX.Y.Z`. Its version is the version of `tracker/package.json`, and `CHANGELOG.md` has a section `## X.Y.Z` for it. On each such tag the workflow `.github/workflows/release.yml` runs `scripts/release.sh`. The script builds the analytics and app WASMs and a bundle, and attaches them to the [GitHub release](https://github.com/yhabib/cloud-engine-analytics/releases), with a `SHA256SUMS` file and the changelog section as the notes.
+
+The third file, `cloud-engine-analytics.tar.gz` (about 2 MB), is a ready-to-deploy bundle made by `icp project bundle`. It holds an `icp.yaml` with pre-built steps and their SHA-256 hashes, the two WASMs and the built dashboard (with `tracker.js` and `tracker.auto.js`). `scripts/release.sh` builds it without the production canister IDs, so the dashboard finds its backend through the asset canister (see "Dashboard"). To install from it you need only the `icp` CLI: no clone, Node.js, npm, mops or ic-wasm, and no build.
+
+```sh
+base=https://github.com/yhabib/cloud-engine-analytics/releases/latest/download
+curl -fLO "$base/cloud-engine-analytics.tar.gz"
+curl -fLO "$base/SHA256SUMS"
+sha256sum -c --ignore-missing SHA256SUMS
+mkdir cloud-engine-analytics && tar -xzf cloud-engine-analytics.tar.gz -C cloud-engine-analytics
+cd cloud-engine-analytics
+icp deploy -e ic --subnet <subnet-id>
+```
+
+`--ignore-missing` is for when only the bundle was downloaded. `icp deploy -e ic --subnet <subnet-id>` is the first install, as `scripts/install.sh` does it.
 
 To check a download, put the files in one folder and run:
 
