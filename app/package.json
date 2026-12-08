@@ -7,7 +7,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "check": "npm run typecheck && npm test && npm run build",
-    "build:e2e": "vite build --mode e2e"
+    "build:e2e": "vite build --mode e2e && node e2e/build-landing.mjs"
   },
   "engines": {
     "node": ">=24"

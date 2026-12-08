@@ -1,7 +1,7 @@
 name: analytics
 recipe:
   type: "@dfinity/motoko@v5.1.0"
-# This canister needs cycles. See Cycles in README.md for the freezing threshold and top-ups.
+# On a cloud engine this canister holds 0 cycles: the engine includes computation and storage. See Cost in README.md.
 settings:
   environment_variables:
     # The engine console groups the app and names it from these.
