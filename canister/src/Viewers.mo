@@ -1,4 +1,5 @@
 import Array "mo:core/Array";
+import Errors "Errors";
 import Principal "mo:core/Principal";
 import Result "mo:core/Result";
 
@@ -24,7 +25,7 @@ module {
 
   /// Appends p to the site's list unless already present; rejects the anonymous principal.
   public func add(s : State, site : Text, p : Principal) : Result.Result<State, Text> {
-    if (Principal.isAnonymous(p)) return #err "invalid viewer";
+    if (Principal.isAnonymous(p)) return #err(Errors.invalidViewer);
     if (isViewer(s, site, p)) return #ok s;
     let ps = list(s, site);
     if (ps.size() == 0) return #ok(Array.concat(s, [(site, [p])]));

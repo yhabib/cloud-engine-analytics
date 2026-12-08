@@ -91,14 +91,19 @@ const rules = {
     call: (a) => a.version(),
     check: (r) => assert.equal(r, packageVersion),
   },
-  resources: { rule: ownerOnly(trapText("notAnOwner")), call: (a) => a.resources() },
+  resources: { result: true, rule: ownerOnly(trapText("notAnOwner")), call: (a) => a.resources() },
   add_viewer: {
+    result: true,
     rule: ownerOnly(trapText("notAnOwner")),
     call: (a) => a.add_viewer(PRIVATE, extra),
     restore: () => asCaller("owner").remove_viewer(PRIVATE, extra),
   },
-  remove_viewer: { rule: ownerOnly(trapText("notAnOwner")), call: (a) => a.remove_viewer(PRIVATE, extra) },
-  list_viewers: { rule: ownerOnly(trapText("notAnOwner")), call: (a) => a.list_viewers(PRIVATE) },
+  remove_viewer: {
+    result: true,
+    rule: ownerOnly(trapText("notAnOwner")),
+    call: (a) => a.remove_viewer(PRIVATE, extra),
+  },
+  list_viewers: { result: true, rule: ownerOnly(trapText("notAnOwner")), call: (a) => a.list_viewers(PRIVATE) },
   http_request: {
     rule: all,
     call: (a) => a.http_request({ method: "GET", url: "/", headers: [], body: [], certificate_version: [] }),
@@ -164,6 +169,7 @@ const rules = {
     restore: () => asCaller("owner").set_site_public(PRIVATE, false),
   },
   set_path_patterns: {
+    result: true,
     rule: ownerOnly(trapText("notAnOwner")),
     call: (a) => a.set_path_patterns(PRIVATE, ["/a/:id"]),
     restore: () => asCaller("owner").set_path_patterns(PRIVATE, []),

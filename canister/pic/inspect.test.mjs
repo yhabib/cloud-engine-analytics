@@ -2,7 +2,7 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { Principal } from "@icp-sdk/core/principal";
-import { beacon, headWasm, identities, installCanister, startPic, trapMessage, okOf } from "./setup.mjs";
+import { beacon, headWasm, identities, installCanister, startPic, trapMessage, okOf, errOf } from "./setup.mjs";
 
 // @dfinity/pic names the PocketIC port file after process.ppid, and every test file is a child of
 // the same `node --test` process, so all files would share one server and the first tearDown would
@@ -30,7 +30,7 @@ const asCaller = (name) => {
   return actor;
 };
 
-// controllerTraps: the method body itself traps for a controller that is not an owner, which
+// controllerErr: the method body answers with an err for a controller that is not an owner, which
 // is the method's own answer and not a rejection by inspect.
 const guarded = {
   add_owner: { call: (a) => a.add_owner(extra) },
@@ -39,10 +39,10 @@ const guarded = {
   add_site: { call: (a) => a.add_site("other-site", ["https://other.example"]) },
   remove_site: { call: (a) => a.remove_site("other-site") },
   set_site_public: { call: (a) => a.set_site_public(SITE, true) },
-  set_path_patterns: { call: (a) => a.set_path_patterns(SITE, ["/a/:id"]), controllerTraps: true },
+  set_path_patterns: { call: (a) => a.set_path_patterns(SITE, ["/a/:id"]), controllerErr: true },
   delete_site_data: { call: (a) => a.delete_site_data(SITE) },
-  add_viewer: { call: (a) => a.add_viewer(SITE, viewer), controllerTraps: true },
-  remove_viewer: { call: (a) => a.remove_viewer(SITE, viewer), controllerTraps: true },
+  add_viewer: { call: (a) => a.add_viewer(SITE, viewer), controllerErr: true },
+  remove_viewer: { call: (a) => a.remove_viewer(SITE, viewer), controllerErr: true },
 };
 
 async function snapshot() {
@@ -50,7 +50,7 @@ async function snapshot() {
   return {
     owners: okOf(await a.get_owners()).map(String),
     sites: okOf(await a.list_sites()),
-    viewers: (await a.list_viewers(SITE)).map(String),
+    viewers: okOf(await a.list_viewers(SITE)).map(String),
   };
 }
 
@@ -82,12 +82,10 @@ for (const [method, def] of Object.entries(guarded)) {
     await def.call(asCaller("owner"));
   });
   test(`${method} as controller passes inspect`, async () => {
-    if (def.controllerTraps) {
-      // the method's own trap, after inspect let the call in
-      const msg = await trapMessage(Promise.resolve(def.call(asCaller("controller"))));
-      assert.ok(msg.includes("not an owner"), msg);
-    } else {
-      await def.call(asCaller("controller"));
+    const result = await def.call(asCaller("controller"));
+    if (def.controllerErr) {
+      // the method's own err, after inspect let the call in
+      assert.ok(errOf(result).includes("not an owner"));
     }
   });
 }

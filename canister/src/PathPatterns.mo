@@ -1,4 +1,5 @@
 import Array "mo:core/Array";
+import Errors "Errors";
 import Iter "mo:core/Iter";
 import Nat "mo:core/Nat";
 import Result "mo:core/Result";
@@ -57,13 +58,13 @@ module {
 
   public func normalize(patterns : [Text]) : Result.Result<[Text], Text> {
     for (p in patterns.vals()) {
-      if (not isValid(p)) return #err("invalid path pattern: " # p);
+      if (not isValid(p)) return #err(Errors.invalidPathPattern # ": " # p);
     };
     var out : [Text] = [];
     for (p in patterns.vals()) {
       if (Array.find<Text>(out, func q { q == p }) == null) out := Array.concat(out, [p]);
     };
-    if (out.size() > maxPatterns) return #err "too many path patterns";
+    if (out.size() > maxPatterns) return #err(Errors.tooManyPathPatterns);
     #ok out;
   };
 
