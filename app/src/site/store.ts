@@ -341,7 +341,7 @@ export function createSiteStore({
             if (p) {
               const { hours: _h, firstDay: _f, partial: _p, ...pRest } = p;
               prev = { ...pRest, from: prevPeriod.from, eventDays: [], rejected: 0 } as SiteStats;
-              previousRows = { ...prevPeriod, days: p.days };
+              previousRows = { ...prevPeriod, days: p.days, durations: p.durations };
             }
           } else {
             const p = await activeClient.filteredStats(site, prevStart, prevStart, filters);
@@ -481,7 +481,7 @@ export function createSiteStore({
       if (prevPeriod?.kind === "days" && previous) {
         const previousStats = previous as SiteStats;
         prev = previousStats;
-        previousRows = { ...prevPeriod, days: previousStats.days };
+        previousRows = { ...prevPeriod, days: previousStats.days, durations: previousStats.durations };
       } else if (prevPeriod?.kind === "hours" && previous) {
         const hours = previous as HourRow[];
         const { prevFromHour, prevToHour } = prevPeriod;

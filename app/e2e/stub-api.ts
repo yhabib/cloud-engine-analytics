@@ -56,6 +56,10 @@ function stats(site: string, from: number, to: number) {
   const days = src.days
     .map(({ daysAgo, ...c }) => ({ day: today() - daysAgo, ...c }))
     .filter((d) => d.day >= from && d.day <= to);
+  const rawDurations = site in data.stats ? (src.durations ?? []) : [];
+  const durations = rawDurations
+    .map(({ daysAgo, ...d }) => ({ day: today() - daysAgo, ...d }))
+    .filter((d) => d.day >= from && d.day <= to);
   const rows = (rs: Row[]) => rs.map((r) => ({ ...r, views: Math.round(r.views * scale) }));
   return {
     site,
@@ -78,7 +82,7 @@ function stats(site: string, from: number, to: number) {
     eventDays: src.eventDays
       .map(({ daysAgo, ...e }) => ({ day: today() - daysAgo, ...e }))
       .filter((e) => e.day >= from && e.day <= to),
-    durations: [],
+    durations,
     rejected: src.rejected,
     pages: src.pages,
     exitPages: src.exitPages,
@@ -117,6 +121,7 @@ function filteredStats(site: string, from: number, to: number, filters: { dimens
     ...rest,
     total: halve(rest.total),
     days: rest.days.map(halve),
+    durations: rest.durations.map((d) => ({ ...d, seconds: Math.floor(d.seconds / 2) })),
     partial: false,
     firstDay: src.days.length === 0 ? null : today() - 89,
   };

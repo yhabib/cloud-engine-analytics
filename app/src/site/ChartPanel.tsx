@@ -1,3 +1,4 @@
+import { durationTotals } from "@cloud-engine-analytics/shared/metrics.ts";
 import { createPortal } from "preact/compat";
 import { useContext, useEffect, useLayoutEffect, useMemo, useState } from "preact/hooks";
 import { bucketKey } from "../lib/plot.ts";
@@ -132,20 +133,40 @@ function ReportChart({
   const multiDayRange = kind !== "minute" && from !== null && to !== null && to > from;
   const multiDay = bucket ? kind === "month" : multiDayRange;
   const scrubbedDay = kind === "day" ? bucket?.start : undefined;
+  const duration = useMemo(() => durationTotals(stats.days, stats.durations), [stats.days, stats.durations]);
+  const rangeTotal = useMemo(
+    () => ({ ...stats.total, seconds: duration.seconds, durationSessions: duration.durationSessions }),
+    [stats.total, duration.seconds, duration.durationSessions],
+  );
+  const currentTotal = state.current ? (state.current.total ?? null) : rangeTotal;
+  const previousTotal = useMemo(() => {
+    if (kind === "minute" || !state.previous?.total) return null;
+    if ((kind !== "day" && kind !== "month") || state.previousRows?.kind !== "days") return state.previous.total;
+    const prevDuration = durationTotals(state.previousRows.days, state.previousRows.durations);
+    return {
+      ...state.previous.total,
+      seconds: prevDuration.seconds,
+      durationSessions: prevDuration.durationSessions,
+    };
+  }, [kind, state.previous, state.previousRows]);
+  const durationSelectable = kind === "day" || kind === "month";
 
   return (
     <>
       <MetricRow
-        count={kind === "minute" ? stats.total : (bucket ?? stats.total)}
-        current={(state.current ?? stats).total ?? null}
-        previous={kind === "minute" ? null : (state.previous?.total ?? null)}
+        count={kind === "minute" ? rangeTotal : (bucket ?? rangeTotal)}
+        rangeCount={rangeTotal}
+        current={currentTotal}
+        previous={previousTotal}
         series={kind === "minute" ? stats.days : series}
-        metric={state.metric}
+        metric={metric}
         stale={stale}
         selectable={kind !== "minute"}
+        durationSelectable={durationSelectable}
         multiDay={multiDay}
         keepNoteSpace={multiDayRange}
         holdChanges={!!bucket}
+        durationNoteDay={duration.hasUncounted ? duration.firstDay : null}
         onPick={actions.selectMetric}
       />
       <p id="spike" class="dash-spike" aria-live="polite">

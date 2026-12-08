@@ -9,6 +9,7 @@ import {
   hourBuckets,
   minuteBuckets,
   buckets,
+  noteBuckets,
   parseParams,
   formatNumber,
   isoOfDay,
@@ -308,4 +309,46 @@ test("noteDays clamps at day 0 and noteBuckets flags the future", async () => {
   expect(out.map((b) => b.future)).toStrictEqual(out.map((b) => b.start > 20002));
   expect(out[7].views).toBe(4);
   expect(out.filter((b) => b.future).length).toBe(5);
+});
+
+test("buckets and noteBuckets attach durations per day and per month", () => {
+  const d1 = day("2026-01-10");
+  const d2 = day("2026-01-20");
+  const d3 = day("2026-02-05");
+  const rows = [
+    { day: d1, views: 10, sessions: 4, visitors: 3, bounces: 1 },
+    { day: d2, views: 20, sessions: 6, visitors: 5, bounces: 1 },
+    { day: d3, views: 15, sessions: 5, visitors: 4, bounces: 0 },
+  ];
+  const durations = [
+    { day: d2, seconds: 600 },
+    { day: d3, seconds: 0 },
+  ];
+
+  // Daily buckets: d1 has no duration row, d2 has 600s/6, d3 has 0s/5
+  const daily = buckets(rows, "custom", d1, d3, durations);
+  const b1 = daily.find((b) => b.start === d1);
+  const b2 = daily.find((b) => b.start === d2);
+  const b3 = daily.find((b) => b.start === d3);
+  expect(b1.seconds).toBe(undefined);
+  expect(b1.durationSessions).toBe(undefined);
+  expect(b2.seconds).toBe(600);
+  expect(b2.durationSessions).toBe(6);
+  expect(b3.seconds).toBe(0);
+  expect(b3.durationSessions).toBe(5);
+
+  // Month buckets: Jan leaves out d1 (no duration row) from durationSessions
+  const monthly = buckets(rows, "12m", day("2025-03-01"), day("2026-02-28"), durations);
+  const jan = monthly.find((b) => b.label === "Jan 2026");
+  const feb = monthly.find((b) => b.label === "Feb 2026");
+  expect(jan.sessions).toBe(10);
+  expect(jan.seconds).toBe(600);
+  expect(jan.durationSessions).toBe(6);
+  expect(feb.seconds).toBe(0);
+  expect(feb.durationSessions).toBe(5);
+
+  // noteBuckets forwards durations
+  const noted = noteBuckets(rows, d2, d3, durations);
+  expect(noted[7].seconds).toBe(600);
+  expect(noted[7].durationSessions).toBe(6);
 });

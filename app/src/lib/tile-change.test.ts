@@ -70,4 +70,14 @@ describe("tileChange", () => {
       label: "Up 1,200% from the previous period",
     });
   });
+
+  it("favors a longer visit duration and hides change when previous duration is missing", () => {
+    const longer = { seconds: 300, durationSessions: 2 };
+    const shorter = { seconds: 200, durationSessions: 2 };
+    expect(tileChange(longer, shorter, "visit-duration")).toMatchObject({ pct: 50, direction: "up", good: true });
+    expect(tileChange(shorter, longer, "visit-duration")).toMatchObject({ pct: -33, direction: "down", good: false });
+    expect(tileChange(longer, { views: 10, sessions: 2 }, "visit-duration")).toBeNull();
+    expect(tileChange({ views: 10, sessions: 2 }, shorter, "visit-duration")).toBeNull();
+    expect(tileChange(longer, { seconds: 0, durationSessions: 2 }, "visit-duration")).toBeNull();
+  });
 });

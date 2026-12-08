@@ -126,9 +126,17 @@ export function barText(
   return `${when}: ${value}.`;
 }
 
+const DURATION_STEPS = [10, 20, 30, 60, 120, 180, 240, 300, 360, 480, 600, 900, 1200, 1800, 2400, 3600];
+
 export function scaleTop(values: readonly (number | null)[], metric: string): number {
   const max = Math.max(0, ...values.map((v) => v ?? 0));
   if (metric === "bounce-rate") return Math.min(1, niceMax(max, false));
+  if (metric === "visit-duration") {
+    for (const step of DURATION_STEPS) {
+      if (step >= max) return step;
+    }
+    return niceMax(max / 3600, true) * 3600;
+  }
   return niceMax(max, metric !== "views-per-session");
 }
 

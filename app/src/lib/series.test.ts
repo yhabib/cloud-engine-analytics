@@ -24,8 +24,12 @@ describe("kindOf", () => {
 });
 
 describe("chartMetric", () => {
-  it("draws page views in realtime", () => {
+  it("draws page views in realtime and falls back to visitors for visit-duration on hour bars", () => {
     expect(chartMetric({ metric: "visitors" }, "minute")).toBe("views");
+    expect(chartMetric({ metric: "visit-duration" }, "minute")).toBe("views");
+    expect(chartMetric({ metric: "visit-duration" }, "hour")).toBe("visitors");
+    expect(chartMetric({ metric: "visit-duration" }, "day")).toBe("visit-duration");
+    expect(chartMetric({ metric: "visit-duration" }, "month")).toBe("visit-duration");
     expect(chartMetric({ metric: "visitors" }, "day")).toBe("visitors");
   });
 });
@@ -46,6 +50,15 @@ describe("seriesOf", () => {
   it("is empty without a report", () => {
     expect(seriesOf({ ...base, stats: null }, null, DAY, 0)).toEqual([]);
   });
+  it("attaches durations to daily buckets", () => {
+    const withDurations = {
+      ...base,
+      stats: { ...(stats as object), durations: [{ day: DAY, seconds: 184 }] } as never,
+    };
+    const list = seriesOf(withDurations, "day", DAY, DAY * 86400000);
+    expect(list[6]).toMatchObject({ seconds: 184, durationSessions: 2 });
+    expect(list[5]?.seconds).toBeUndefined();
+  });
 });
 
 describe("previousSeriesOf", () => {
@@ -55,10 +68,13 @@ describe("previousSeriesOf", () => {
   const hours = { kind: "hours" as const, fromHour, hours: [{ hour: fromHour + 23, ...counts }] };
 
   it("fills the previous date span with daily buckets", () => {
-    const list = previousSeriesOf({ range: "7d", previousRows: days }, "day");
+    const list = previousSeriesOf(
+      { range: "7d", previousRows: { ...days, durations: [{ day: DAY - 7, seconds: 240 }] } },
+      "day",
+    );
     expect(list).toHaveLength(7);
     expect(list[0]).toMatchObject({ start: days.from, views: 0 });
-    expect(list[6]).toMatchObject({ start: days.to, views: 3 });
+    expect(list[6]).toMatchObject({ start: days.to, views: 3, seconds: 240, durationSessions: 2 });
   });
 
   it("aggregates previous days by calendar month for a monthly chart", () => {
