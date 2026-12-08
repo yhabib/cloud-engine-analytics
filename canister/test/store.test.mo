@@ -83,12 +83,22 @@ suite("Store", func() {
     assert Store.days(s, "zz", 0, 10).size() == 0;
   });
 
+  test("counted.seconds is the whole seconds since the previous page view of a session", func() {
+    let c0 = Store.recordCounted(Store.empty(), "a", "v", 5 * dayNs / 1000 + 900_000_000, hit("/"), Store.maxVisitorsPerDay);
+    assert c0.1.seconds == 0;
+    let t1 : Int = 5 * dayNs / 1000 + 900_000_000 + 1_200_000_000; // 0.9s -> 2.1s: 2 whole seconds
+    let c1 = Store.recordCounted(c0.0, "a", "v", t1, hit("/"), Store.maxVisitorsPerDay);
+    assert c1.1.seconds == 2;
+    let c2 = Store.recordCounted(c1.0, "a", "v", t1 + Store.sessionTimeoutNs, hit("/"), Store.maxVisitorsPerDay);
+    assert c2.1.seconds == 0 and c2.1.sessions == 1;
+  });
+
   // custom events: views always count; visitors count once per visitor, name and day,
   // only when the visitor already sent a page view to this site today.
   test("custom events count views always and visitors only after a page view today", func() {
     let before = day(s, "a", 0).total;
     let (s1, evCounted) = Store.recordCounted(s, "a", "v1", 80 * minNs, event("signup"), Store.maxVisitorsPerDay);
-    assert evCounted == { views = 0; sessions = 0; visitors = 0; bounceAdded = false; bounceRemovedFrom = null };
+    assert evCounted == { views = 0; sessions = 0; visitors = 0; bounceAdded = false; bounceRemovedFrom = null; seconds = 0 };
     s := record(s1, "a", "v1", 81 * minNs, event("signup"));
     s := record(s, "a", "v2", 81 * minNs + 1, event("signup"));
     // v9 has no page view today: adds a view, not a visitor, and does not enter `last` or `seen`

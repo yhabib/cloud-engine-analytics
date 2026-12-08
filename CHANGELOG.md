@@ -22,6 +22,10 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 - Install: `scripts/install.sh` sets the 90-day freezing threshold on `analytics`.
 - Releases: `scripts/release.sh --live vX.Y.Z` checks that the live backend reports the version of the tag.
 
+### Changed
+
+- The landing page has new navigation, a hero that explains where data stays, and a dark closing section with installation and live dashboard links.
+
 ### Fixed
 
 - Dashboard app: the chart stays in place while the pointer reads a day; the visitors note and the change of each metric keep their room while hidden.
