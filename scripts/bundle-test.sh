@@ -15,19 +15,19 @@ if [ -z "$expected_version" ]; then
 fi
 
 tmp="$(mktemp -d)"
-deploy_dir="$(mktemp -d)"
+deploy_dir="$tmp/deploy"
 network_started=0
 
 cleanup() {
   if [ "$network_started" -eq 1 ] && [ -d "$deploy_dir" ]; then
     (cd "$deploy_dir" && icp network stop) >/dev/null 2>&1 || true
   fi
-  rm -rf "$tmp" "$deploy_dir"
+  rm -rf "$tmp"
 }
 trap cleanup EXIT
 
 bundle="$tmp/build/cloud-engine-analytics.tar.gz"
-mkdir -p "$tmp/build"
+mkdir "$tmp/build" "$deploy_dir"
 icp project bundle --output "$bundle"
 
 tar -xzf "$bundle" -C "$deploy_dir"
