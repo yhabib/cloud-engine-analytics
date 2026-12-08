@@ -1,5 +1,5 @@
 import type { ChangeStats } from "../lib/changes.ts";
-import type { Count, DayRow, HourRow, Realtime, Row } from "../lib/shared.ts";
+import type { Count, DayRow, Filter, FilterDimension, HourRow, Realtime, Row } from "../lib/shared.ts";
 
 export type PageRow = {
   key: string;
@@ -59,6 +59,8 @@ export type SiteState = {
   to: number | null;
   zone: "local" | "utc";
   metric: string;
+  filters: Filter[];
+  filterInfo: { firstDay: number | null; partial: boolean; clipped: boolean } | null;
   status: SiteStatus;
   error: string;
   loading: boolean;
@@ -85,6 +87,9 @@ export type SiteActions = {
   selectCustomRange(from: number, to: number): void;
   selectMetric(id: string): void;
   selectZone(zone: "local" | "utc"): void;
+  setFilter(filter: Filter): void;
+  removeFilter(dimension: FilterDimension): void;
+  clearFilters(): void;
   retry(): void;
   dayTop(day: number): Promise<{ source: string | null; page: string | null } | null>;
   saveNote(day: number, text: string): Promise<{ error?: string }>;
