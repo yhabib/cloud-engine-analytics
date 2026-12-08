@@ -32,6 +32,7 @@ echo "\$*" >> "$log"
 case "\$1" in
   identity) echo $principal_id ;;
   deploy)
+    [ "\$#" -eq 5 ] || { echo "icp: expected one deployment target" >&2; exit 2; }
     [ -z "\${ICP_FAIL:-}" ] || { echo "icp: deploy failed" >&2; exit 3; }
     mkdir -p .icp/data/mappings
     printf '{"analytics":"$analytics_id","app":"$app_id"}\n' > .icp/data/mappings/ic.ids.json ;;
@@ -54,71 +55,108 @@ run() {
   err="$(cat "$tmp/err")"
 }
 
-usage="usage: scripts/install.sh <subnet-id>"
+usage="usage: scripts/install.sh <subnet-id>
+       scripts/install.sh --engine <name>"
 
-reset
-run
-if [ "$code" -eq 1 ] && [ "$err" = "$usage" ] && [ -z "$out" ]; then ok "no argument"; else bad "no argument: $code [$err]"; fi
+expect_usage_error() {
+  local label="$1"
+  shift
+  reset
+  run "$@"
+  if [ "$code" -eq 1 ] && [ "$err" = "$usage" ] && [ -z "$out" ] && [ ! -s "$log" ]; then
+    ok "$label"
+  else
+    bad "$label: $code [$out] [$err] [$(cat "$log")]"
+  fi
+}
+
+expect_usage_error "no argument"
+expect_usage_error "engine without a name" --engine
+expect_usage_error "empty engine name" --engine ""
+expect_usage_error "too many engine arguments" --engine a b
+expect_usage_error "multiple subnet arguments" "$subnet" extra
+expect_usage_error "lone subnet flag" --subnet
+expect_usage_error "engine flag with an equals sign" --engine=x
+expect_usage_error "help with an extra argument" --help extra
 
 run -h
 if [ "$code" -eq 0 ] && [ "$out" = "$usage" ] && [ -z "$err" ]; then ok "-h"; else bad "-h: $code [$out]"; fi
 run --help
-if [ "$code" -eq 0 ] && [ "$out" = "$usage" ]; then ok "--help"; else bad "--help: $code"; fi
+if [ "$code" -eq 0 ] && [ "$out" = "$usage" ] && [ -z "$err" ]; then ok "--help"; else bad "--help: $code [$out] [$err]"; fi
 
 reset
 run not-a-subnet
 if [ "$code" -eq 1 ] && [ "$err" = "error: not-a-subnet is not a subnet ID." ] && [ "$(deploys)" -eq 0 ]; then ok "bad subnet ID"; else bad "bad subnet ID: $code [$err]"; fi
 
 # Missing tool: a PATH without mops.
-reset
 mv "$bin/mops" "$tmp/mops"
-run "$subnet"
+check_missing_tool() {
+  reset
+  run "$@"
+  if [ "$code" -eq 1 ] && [[ "$err" == *"error: mops is not installed."* ]] \
+    && [[ "$err" == *"Install icp, ic-wasm and mops with: npm install --global @icp-sdk/icp-cli@1.8.0 @icp-sdk/ic-wasm@0.11.1 ic-mops"* ]] \
+    && [ "$(grep -c 'is not installed' <<<"$err")" -eq 1 ] && [ "$(deploys)" -eq 0 ]; then
+    ok "missing tool ($*)"
+  else
+    bad "missing tool ($*): $code [$err]"
+  fi
+}
+check_missing_tool "$subnet"
+check_missing_tool --engine my-engine
 mv "$tmp/mops" "$bin/mops"
-if [ "$code" -eq 1 ] && [[ "$err" == *"error: mops is not installed."* ]] \
-  && [[ "$err" == *"Install icp, ic-wasm and mops with: npm install --global @icp-sdk/icp-cli@1.8.0 @icp-sdk/ic-wasm@0.11.1 ic-mops"* ]] \
-  && [ "$(grep -c 'is not installed' <<<"$err")" -eq 1 ] && [ "$(deploys)" -eq 0 ]; then
-  ok "missing tool"
-else
-  bad "missing tool: $code [$err]"
-fi
 
 # Already installed.
-reset
-mkdir -p "$repo/.icp/data/mappings"
-printf '{"analytics":"%s","app":"%s"}\n' "$analytics_id" "$app_id" > "$mapping"
-run "$subnet"
-if [ "$code" -eq 1 ] && [ "$err" = "error: the app is already installed. To upgrade, run: icp deploy -e ic" ] && [ "$(deploys)" -eq 0 ]; then
-  ok "already installed"
-else
-  bad "already installed: $code [$err]"
-fi
+check_already_installed() {
+  reset
+  mkdir -p "$repo/.icp/data/mappings"
+  printf '{"analytics":"%s","app":"%s"}\n' "$analytics_id" "$app_id" > "$mapping"
+  run "$@"
+  if [ "$code" -eq 1 ] && [ "$err" = "error: the app is already installed. To upgrade, run: icp deploy -e ic" ] && [ "$(deploys)" -eq 0 ]; then
+    ok "already installed ($*)"
+  else
+    bad "already installed ($*): $code [$err]"
+  fi
+}
+check_already_installed "$subnet"
+check_already_installed --engine my-engine
 
 # Success.
-reset
-run "$subnet"
 expected="Installed Cloud Engine Analytics.
 Dashboard: https://$app_id.icp.net
 Backend: https://$analytics_id.icp.net
 Next step: open the dashboard, sign in with Internet Identity, and run this once with the principal it shows:
   icp canister call -e ic analytics add_owner '(principal \"<your-principal>\")'"
-expected_log="identity principal
-deploy -e ic --subnet $subnet"
-if [ "$code" -eq 0 ] && [ "$(tail -n 5 "$tmp/out")" = "$expected" ] && grep -q "$principal_id" "$tmp/out" \
-  && [ "$(cat "$log")" = "$expected_log" ] && [ "$(deploys)" -eq 1 ] && [ "$(settings_updates)" -eq 0 ]; then
-  ok "success"
-else
-  bad "success: $code [$out] [$(cat "$log")]"
-fi
+check_success() {
+  local expected_log="identity principal
+deploy -e ic $1"
+  shift
+  reset
+  run "$@"
+  if [ "$code" -eq 0 ] && [ "$(tail -n 5 "$tmp/out")" = "$expected" ] && grep -q "$principal_id" "$tmp/out" \
+    && [ "$(cat "$log")" = "$expected_log" ] && [ "$(deploys)" -eq 1 ] && [ "$(settings_updates)" -eq 0 ]; then
+    ok "success ($*)"
+  else
+    bad "success ($*): $code [$out] [$(cat "$log")]"
+  fi
+}
+check_success "--subnet $subnet" "$subnet"
+check_success "--engine my-engine" --engine my-engine
+check_success "--engine $subnet" --engine "$subnet"
+check_success "--engine my  engine" --engine "my  engine"
 
 # Failing deploy.
-reset
-ICP_FAIL=1 run "$subnet"
-if [ "$code" -ne 0 ] && [[ "$err" == *"deploy failed"* ]] && ! grep -q Installed "$tmp/out" \
-  && [ "$(settings_updates)" -eq 0 ]; then
-  ok "failing deploy"
-else
-  bad "failing deploy: $code [$out] [$(cat "$log")]"
-fi
+check_failing_deploy() {
+  reset
+  ICP_FAIL=1 run "$@"
+  if [ "$code" -ne 0 ] && [[ "$err" == *"deploy failed"* ]] && ! grep -q Installed "$tmp/out" \
+    && [ "$(settings_updates)" -eq 0 ]; then
+    ok "failing deploy ($*)"
+  else
+    bad "failing deploy ($*): $code [$out] [$(cat "$log")]"
+  fi
+}
+check_failing_deploy "$subnet"
+check_failing_deploy --engine my-engine
 
 # A failing settings update cannot fail the install: the script makes none.
 reset
