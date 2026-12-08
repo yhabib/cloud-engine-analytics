@@ -5,6 +5,7 @@ import {
   deviceName,
   nextTabIndex,
   eventUnit,
+  entryRows,
   exitRows,
   grouped,
   isDirect,
@@ -61,6 +62,25 @@ describe("ledger", () => {
       { key: "/c", value: 5 },
       { key: "/a", value: 1 },
     ]);
+  });
+
+  it("entry pages sort by sessions, then by key, and drop pages without sessions", () => {
+    const rows = [
+      { key: "/b", sessions: 5 },
+      { key: "/low", sessions: 1 },
+      { key: "/zero", sessions: 0 },
+      { key: "/none" },
+      { key: "/a", sessions: 5 },
+      { key: "/top", sessions: 9 },
+    ];
+    expect(entryRows(rows)).toEqual([
+      { key: "/top", value: 9 },
+      { key: "/a", value: 5 },
+      { key: "/b", value: 5 },
+      { key: "/low", value: 1 },
+    ]);
+    expect(entryRows("x")).toEqual([]);
+    expect(entryRows(undefined)).toEqual([]);
   });
 
   it("bounce rates skip pages without sessions and sort by sessions", () => {

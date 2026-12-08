@@ -15,6 +15,12 @@ export function formatCycles(n: number): string {
   return `${((Number.isFinite(v) ? v : 0) / T).toFixed(2)} T cycles`;
 }
 
+// A cloud engine holds 0 cycles by design: show that as included, not as an empty balance.
+export function cyclesValue(n: number): string {
+  const v = Number(n);
+  return Number.isFinite(v) && v > 0 ? formatCycles(v) : "Included in your engine";
+}
+
 const UNITS = ["B", "KiB", "MiB", "GiB", "TiB"] as const;
 
 export function formatBytes(n: number): string {
