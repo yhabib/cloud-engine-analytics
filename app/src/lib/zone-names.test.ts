@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { browserZone, searchZones, zoneNames } from "./zone-names.ts";
 
 describe("zoneNames", () => {
@@ -22,7 +22,28 @@ describe("searchZones", () => {
 });
 
 describe("browserZone", () => {
-  test("is a known name", () => {
+  test("returns the browser's listed zone", () => {
+    const options = Intl.DateTimeFormat("en-US", { timeZone: "Europe/Zurich" }).resolvedOptions();
+    using resolvedOptions = vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue(options);
+    expect(browserZone()).toBe("Europe/Zurich");
     expect(zoneNames()).toContain(browserZone());
+    expect(resolvedOptions).toHaveBeenCalled();
+  });
+
+  test("falls back to UTC when the browser gives an empty zone", () => {
+    const options = Intl.DateTimeFormat().resolvedOptions();
+    using resolvedOptions = vi
+      .spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions")
+      .mockReturnValue({ ...options, timeZone: "" });
+    expect(browserZone()).toBe("UTC");
+    expect(resolvedOptions).toHaveBeenCalled();
+  });
+
+  test("falls back to UTC when resolving the browser's zone throws", () => {
+    using resolvedOptions = vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockImplementation(() => {
+      throw new RangeError("No time zone available");
+    });
+    expect(browserZone()).toBe("UTC");
+    expect(resolvedOptions).toHaveBeenCalled();
   });
 });
