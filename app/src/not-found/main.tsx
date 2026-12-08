@@ -1,14 +1,18 @@
 import { render } from "preact";
 import { AppHeader } from "../components/AppHeader.tsx";
+import { MemoryWarning } from "../components/MemoryWarning.tsx";
 import { Footer } from "../components/Footer.tsx";
 import { Notice } from "../components/Notice.tsx";
 import { useAuth } from "../components/useAuth.ts";
+import { useClient } from "../components/useClient.ts";
 
 function NotFoundPage() {
   const auth = useAuth();
+  const client = useClient(auth);
   return (
     <div class="dash-wrap">
       <AppHeader page="dashboard" auth={auth} />
+      <MemoryWarning client={client} signedIn={auth.signedIn} />
       <main class="dash-main">
         <Notice text="This page does not exist." action={{ label: "Show all sites", href: "/" }} />
       </main>

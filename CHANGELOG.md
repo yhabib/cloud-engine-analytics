@@ -11,6 +11,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ### Added
 
+- Dashboard app: owners see a low-memory banner on each page when the memory used reaches 80 % of the limit or the guard is on, and the settings have a Canister section with the memory used, the limit and the backend version.
 - Analytics canister: `resources` also returns `memoryLimitBytes` (3 GiB) and `lowMemory`, both `opt`, and `canister.yaml` sets `wasm_memory_limit: 3gib` and `wasm_memory_threshold: 256mib`. See Memory in the README.
 - Analytics canister: while the heap plus 256 MiB reaches the memory limit, beacons get HTTP 503 ("service unavailable") and are not stored, so owners can still delete data; the `lowmemory` hook writes a log line.
 

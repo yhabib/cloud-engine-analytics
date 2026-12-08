@@ -1,6 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { AppHeader } from "../components/AppHeader.tsx";
+import { MemoryWarning } from "../components/MemoryWarning.tsx";
 import { Footer } from "../components/Footer.tsx";
 import { Menu } from "../components/Menu.tsx";
 import { Notice } from "../components/Notice.tsx";
@@ -167,6 +168,7 @@ export function SitesPage() {
       <div class="dash-sky">
         <div class="dash-wrap">
           <AppHeader page="dashboard" auth={auth} />
+          <MemoryWarning client={client} signedIn={auth.signedIn} />
           <p class="dash-message" id="message" role="status">
             {auth.error}
           </p>
