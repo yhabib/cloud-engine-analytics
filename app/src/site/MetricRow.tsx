@@ -13,6 +13,8 @@ export function MetricRow({
   stale,
   selectable,
   multiDay,
+  keepNoteSpace,
+  holdChanges,
   onPick,
 }: {
   count: Count;
@@ -23,6 +25,9 @@ export function MetricRow({
   stale: boolean;
   selectable: boolean;
   multiDay: boolean;
+  // Keep the room of the hidden visitors note and changes, so the chart stays still under the pointer.
+  keepNoteSpace: boolean;
+  holdChanges: boolean;
   onPick: (id: string) => void;
 }) {
   const elapsed = series.filter((b) => !("future" in b && b.future));
@@ -34,7 +39,12 @@ export function MetricRow({
       <>
         <span class="metric-label">{unit.charAt(0).toUpperCase() + unit.slice(1)}</span>
         <b class="metric-num">{formatMetric(metricValue(count, id), id)}</b>
-        {change && (
+        {change && holdChanges && (
+          <span class="metric-change is-held" aria-hidden="true">
+            {change.text}
+          </span>
+        )}
+        {change && !holdChanges && (
           <span
             class={`metric-change metric-change--${change.good === null ? "same" : change.good ? "good" : "bad"}`}
             role="img"
@@ -77,10 +87,16 @@ export function MetricRow({
     <>
       {!selectable && <p class="metric-window">Today (UTC)</p>}
       {row}
-      {note && (
+      {note ? (
         <p class="metric-window" id="visitors-note" data-visitors-note>
           {VISITORS_NOTE}
         </p>
+      ) : (
+        keepNoteSpace && (
+          <p class="metric-window is-held" aria-hidden="true">
+            {VISITORS_NOTE}
+          </p>
+        )
       )}
     </>
   );

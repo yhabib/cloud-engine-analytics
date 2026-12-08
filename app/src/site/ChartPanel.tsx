@@ -129,7 +129,8 @@ function ReportChart({
     [baseline, series, kind, metric, state.filters.length],
   );
   const { from, to } = state;
-  const multiDay = bucket ? kind === "month" : kind !== "minute" && from !== null && to !== null && to > from;
+  const multiDayRange = kind !== "minute" && from !== null && to !== null && to > from;
+  const multiDay = bucket ? kind === "month" : multiDayRange;
   const scrubbedDay = kind === "day" ? bucket?.start : undefined;
 
   return (
@@ -137,12 +138,14 @@ function ReportChart({
       <MetricRow
         count={kind === "minute" ? stats.total : (bucket ?? stats.total)}
         current={(state.current ?? stats).total ?? null}
-        previous={kind === "minute" || bucket ? null : (state.previous?.total ?? null)}
+        previous={kind === "minute" ? null : (state.previous?.total ?? null)}
         series={kind === "minute" ? stats.days : series}
         metric={state.metric}
         stale={stale}
         selectable={kind !== "minute"}
         multiDay={multiDay}
+        keepNoteSpace={multiDayRange}
+        holdChanges={!!bucket}
         onPick={actions.selectMetric}
       />
       <p id="spike" class="dash-spike" aria-live="polite">
