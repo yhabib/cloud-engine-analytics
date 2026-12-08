@@ -1,4 +1,5 @@
 import type { ComponentChildren } from "preact";
+import type { Filter } from "../lib/shared.ts";
 import { barWidth, grouped, shares } from "../lib/ledger.ts";
 
 export type BarItem = {
@@ -10,6 +11,12 @@ export type BarItem = {
   text?: string;
   unit?: (n: number) => string;
   rate?: string;
+  // Makes the label a button that adds this filter (needs onFilter on the list).
+  filter?: Filter;
+  // The display name, for the button title.
+  name?: string;
+  // Shown after the label, outside the filter button.
+  after?: ComponentChildren;
 };
 
 export const EMPTY_TEXT = "No data for this period.";
@@ -27,8 +34,9 @@ export function BarList(props: {
   shared?: boolean;
   fixedMax?: number;
   rates?: boolean;
+  onFilter?: (filter: Filter) => void;
 }) {
-  const { items, limit, shared = true, fixedMax, rates = false } = props;
+  const { items, limit, shared = true, fixedMax, rates = false, onFilter } = props;
   if (!items.length) return <Empty />;
   const pct = shares(items.map((i) => i.value));
   const shown = items.slice(0, limit);
@@ -38,9 +46,26 @@ export function BarList(props: {
     <ul class={cls}>
       {shown.map((item, n) => {
         const text = item.text ?? (item.unit ? `${grouped(item.value)} ${item.unit(item.value)}` : grouped(item.value));
+        const filter = item.filter;
+        const label =
+          onFilter && filter ? (
+            <button
+              type="button"
+              class="ledger-pick"
+              title={`Show only ${item.name ?? filter.keys[0]}`}
+              onClick={() => onFilter(filter)}
+            >
+              {item.label}
+            </button>
+          ) : (
+            item.label
+          );
         return (
           <li class="ledger-row" key={item.id}>
-            <span class={item.keyClass ? `ledger-key ${item.keyClass}` : "ledger-key"}>{item.label}</span>
+            <span class={item.keyClass ? `ledger-key ${item.keyClass}` : "ledger-key"}>
+              {label}
+              {item.after}
+            </span>
             <span class="ledger-value">{text}</span>
             {shared ? <span class="ledger-share">{pct[n]}%</span> : null}
             {item.rate ? (

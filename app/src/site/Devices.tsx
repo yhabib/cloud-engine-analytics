@@ -1,15 +1,18 @@
 import type { ComponentType } from "preact";
 import { Tabs } from "../components/Tabs.tsx";
 import { deviceName, sortBy, visitorsOf } from "../lib/ledger.ts";
+import type { Filter, FilterDimension } from "../lib/shared.ts";
 import { BarList, SECOND_ROWS } from "./BarList.tsx";
 import { Details } from "./Details.tsx";
 import { BrowserIcon, ScreenIcon, SystemIcon } from "./icons.tsx";
+import { keyFilter } from "./row-filters.ts";
 import type { SiteStats } from "./types.ts";
 
-export function Devices(props: { stats: SiteStats }) {
+export function Devices(props: { stats: SiteStats; onFilter?: (filter: Filter) => void }) {
   const s = props.stats;
   const tab = (
     id: string,
+    dimension: FilterDimension,
     title: string,
     nameLabel: string,
     data: SiteStats["devices"],
@@ -30,11 +33,13 @@ export function Devices(props: { stats: SiteStats }) {
         </>
       ),
       value,
+      filter: keyFilter(dimension, key),
+      name,
     }));
     return {
       id,
       title,
-      body: <BarList items={items} limit={SECOND_ROWS} />,
+      body: <BarList items={items} limit={SECOND_ROWS} onFilter={props.onFilter} />,
       action: (
         <Details
           title={title}
@@ -54,9 +59,9 @@ export function Devices(props: { stats: SiteStats }) {
       title="Devices"
       name="devices"
       tabs={[
-        tab("browsers", "Browsers", "Browser", s.browsers, BrowserIcon),
-        tab("systems", "Systems", "System", s.oses, SystemIcon),
-        tab("screens", "Screens", "Screen", s.devices, ScreenIcon, deviceName),
+        tab("browsers", "browser", "Browsers", "Browser", s.browsers, BrowserIcon),
+        tab("systems", "os", "Systems", "System", s.oses, SystemIcon),
+        tab("screens", "device", "Screens", "Screen", s.devices, ScreenIcon, deviceName),
       ]}
     />
   );

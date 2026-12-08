@@ -2,9 +2,11 @@ import { Tabs } from "../components/Tabs.tsx";
 import { type CountryRow, countries, flagOf } from "../lib/countries.ts";
 import { languageName } from "../lib/languages.ts";
 import { sortBy, visitorsOf } from "../lib/ledger.ts";
+import type { Filter } from "../lib/shared.ts";
 import { BarList, Empty, SECOND_ROWS } from "./BarList.tsx";
 import { Details } from "./Details.tsx";
 import { LazyWorldMap } from "./LazyWorldMap.tsx";
+import { countryFilter, keyFilter } from "./row-filters.ts";
 import type { SiteStats } from "./types.ts";
 
 const COUNTRIES_NOTE = "Approximate, from the time zone.";
@@ -22,17 +24,29 @@ function label(c: CountryRow) {
   );
 }
 
-export function Places(props: { stats: SiteStats }) {
+export function Places(props: { stats: SiteStats; onFilter?: (filter: Filter) => void }) {
   const { site, from, to, timeZones, languages } = props.stats;
   const places = countries(timeZones);
   const countryRows = sortBy<CountryRow>(places, visitorsOf).map((c) => ({ ...c, value: visitorsOf(c) }));
-  const countryItems = countryRows.map((c) => ({ id: c.key || "unknown", label: label(c), value: c.value }));
+  const countryItems = countryRows.map((c) => ({
+    id: c.key || "unknown",
+    label: label(c),
+    value: c.value,
+    filter: countryFilter(c.key, timeZones),
+    name: c.name,
+  }));
   const languageRows = sortBy<SiteStats["languages"][number]>(languages, visitorsOf).map((r) => ({
     key: r.key,
     name: languageName(r.key),
     value: visitorsOf(r),
   }));
-  const languageItems = languageRows.map((r) => ({ id: r.key, label: <span>{r.name}</span>, value: r.value }));
+  const languageItems = languageRows.map((r) => ({
+    id: r.key,
+    label: <span>{r.name}</span>,
+    value: r.value,
+    filter: keyFilter("language", r.key),
+    name: r.name,
+  }));
   const note = countryRows.length ? <p class="ledger-note">{COUNTRIES_NOTE}</p> : null;
   const countryDetails = (
     <Details
@@ -66,13 +80,13 @@ export function Places(props: { stats: SiteStats }) {
         {
           id: "countries",
           title: "Countries",
-          body: <BarList items={countryItems} limit={SECOND_ROWS} />,
+          body: <BarList items={countryItems} limit={SECOND_ROWS} onFilter={props.onFilter} />,
           action: countryDetails,
         },
         {
           id: "languages",
           title: "Languages",
-          body: <BarList items={languageItems} limit={SECOND_ROWS} />,
+          body: <BarList items={languageItems} limit={SECOND_ROWS} onFilter={props.onFilter} />,
           action: (
             <Details
               title="Languages"

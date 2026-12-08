@@ -5,8 +5,8 @@ const SITE = "/site/?id=landing";
 test("events: picking an event shows its per-day trend and clicking again hides it", async ({ page }) => {
   await page.goto(SITE);
   const events = page.locator(".ledger-events");
-  const signup = events.getByRole("button", { name: "signup", exact: true });
-  const download = events.getByRole("button", { name: "download", exact: true });
+  const signup = events.getByRole("button", { name: "signup per day", exact: true });
+  const download = events.getByRole("button", { name: "download per day", exact: true });
 
   await expect(signup).toHaveAttribute("aria-pressed", "false");
   await expect(download).toHaveAttribute("aria-pressed", "false");
@@ -35,8 +35,8 @@ test("events: picking an event shows its per-day trend and clicking again hides 
 test("events: trend can be toggled with the keyboard", async ({ page }) => {
   await page.goto(SITE);
   const events = page.locator(".ledger-events");
-  const signup = events.getByRole("button", { name: "signup", exact: true });
-  const download = events.getByRole("button", { name: "download", exact: true });
+  const signup = events.getByRole("button", { name: "signup per day", exact: true });
+  const download = events.getByRole("button", { name: "download per day", exact: true });
 
   // Tab from the preceding Devices tablist until reaching the first event button.
   await page.getByRole("tablist", { name: "Devices", exact: true }).getByRole("tab").first().focus();
@@ -66,7 +66,7 @@ test("events: trend fits a 360 px viewport", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto(SITE);
   const events = page.locator(".ledger-events");
-  await events.getByRole("button", { name: "signup", exact: true }).click();
+  await events.getByRole("button", { name: "signup per day", exact: true }).click();
   const trend = events.locator(".ledger-trend");
   await expect(trend).toBeVisible();
 
