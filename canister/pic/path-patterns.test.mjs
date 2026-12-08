@@ -8,6 +8,7 @@ import {
   idlFactory,
   installCanister,
   startPic,
+  errOf,
   trapMessage,
   upgradeCanister,
   okOf,
@@ -49,7 +50,7 @@ test("a site starts without patterns", async () => {
 });
 
 test("beacons are grouped by the pattern", async () => {
-  await actor.set_path_patterns(SITE, ["/proposal/:id"]);
+  okOf(await actor.set_path_patterns(SITE, ["/proposal/:id"]));
   assert.equal(await send("1.1.1.1", "n=pageview&p=%2Fproposal%2F1"), 204);
   assert.equal(await send("2.2.2.2", "n=pageview&p=%2Fproposal%2F2"), 204);
   const stats = okOf(await actor.stats(SITE, DAY, DAY));
@@ -62,16 +63,17 @@ test("beacons are grouped by the pattern", async () => {
 test("errors", async () => {
   const { owner, anonymous } = identities();
   actor.setIdentity(anonymous);
+  // inspect rejects the call of a caller that is neither an owner nor a controller
   assert.match(await trapMessage(actor.set_path_patterns(SITE, [])), /not an owner/);
   actor.setIdentity(owner);
-  assert.match(await trapMessage(actor.set_path_patterns("nope", [])), /unknown site/);
+  assert.match(errOf(await actor.set_path_patterns("nope", [])), /unknown site/);
   assert.match(
-    await trapMessage(actor.set_path_patterns(SITE, ["/a/:id", "/proposal/123"])),
+    errOf(await actor.set_path_patterns(SITE, ["/a/:id", "/proposal/123"])),
     /invalid path pattern: \/proposal\/123/,
   );
   assert.match(
-    await trapMessage(
-      actor.set_path_patterns(
+    errOf(
+      await actor.set_path_patterns(
         SITE,
         Array.from({ length: 51 }, (_, i) => `/p${i}/:id`),
       ),
@@ -82,7 +84,7 @@ test("errors", async () => {
 });
 
 test("patterns survive an upgrade; remove_site drops them", async () => {
-  await actor.set_path_patterns(SITE, ["/proposal/:id", "/a/:b", "/proposal/:id"]);
+  okOf(await actor.set_path_patterns(SITE, ["/proposal/:id", "/a/:b", "/proposal/:id"]));
   assert.deepEqual(await patterns(), ["/proposal/:id", "/a/:b"]);
 
   await upgradeCanister(pic, canisterId, wasm);

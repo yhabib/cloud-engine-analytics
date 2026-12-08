@@ -98,7 +98,7 @@ test("listSites returns SiteInfo", async () => {
 
 test("setPathPatterns passes its arguments and resolves to undefined", async () => {
   const calls = [];
-  const actor = { set_path_patterns: async (...a) => void calls.push(a) };
+  const actor = { set_path_patterns: async (...a) => (calls.push(a), { ok: null }) };
   expect(await createClient({ actor }).setPathPatterns("s1", ["/a/:id"])).toBe(undefined);
   expect(calls).toStrictEqual([["s1", ["/a/:id"]]]);
 });
@@ -119,7 +119,7 @@ test("idlFactory has set_path_patterns as an update and pathPatterns in SiteInfo
   expect(f).toBeTruthy();
   expect(f.annotations).toStrictEqual([]);
   expect(f.argTypes.length).toBe(2);
-  expect(f.retTypes.length).toBe(0);
+  expect(f.retTypes.length).toBe(1);
 });
 
 test("filteredStats gets BigInt from/to and the filters as given, and maps the reply", async () => {
@@ -339,7 +339,7 @@ test("listViewers passes the site and returns principal text", async () => {
   const actor = {
     list_viewers: async (...a) => {
       args = a;
-      return [Principal.fromText(P1), Principal.fromText(P2)];
+      return { ok: [Principal.fromText(P1), Principal.fromText(P2)] };
     },
   };
   expect(await createClient({ actor }).listViewers("s1")).toStrictEqual([P1, P2]);
@@ -349,8 +349,8 @@ test("listViewers passes the site and returns principal text", async () => {
 test("addViewer and removeViewer pass the site and a Principal object", async () => {
   const calls = [];
   const actor = {
-    add_viewer: async (...a) => void calls.push(["add", ...a]),
-    remove_viewer: async (...a) => void calls.push(["remove", ...a]),
+    add_viewer: async (...a) => (calls.push(["add", ...a]), { ok: null }),
+    remove_viewer: async (...a) => (calls.push(["remove", ...a]), { ok: null }),
   };
   const c = createClient({ actor });
   expect(await c.addViewer("s1", P1)).toBe(undefined);
@@ -366,7 +366,10 @@ test("addViewer and removeViewer pass the site and a Principal object", async ()
 
 test("an invalid viewer principal rejects and does not call the actor", async () => {
   let called = 0;
-  const actor = { add_viewer: async () => called++, remove_viewer: async () => called++ };
+  const actor = {
+    add_viewer: async () => (called++, { ok: null }),
+    remove_viewer: async () => (called++, { ok: null }),
+  };
   const c = createClient({ actor });
   await expect(c.addViewer("s", "not a principal")).rejects.toSatisfy(
     (e) => e instanceof Error && e.message === "invalid principal",
@@ -523,7 +526,7 @@ test("resources converts BigInt fields to Numbers", async () => {
     resources: async (...a) => {
       called++;
       expect(a).toStrictEqual([]);
-      return { cycles: 1_500_000_000_000n, stableMemoryBytes: 65536n, memoryBytes: 1048576n };
+      return { ok: { cycles: 1_500_000_000_000n, stableMemoryBytes: 65536n, memoryBytes: 1048576n } };
     },
   };
   const out = await createClient({ actor }).resources();
@@ -556,4 +559,24 @@ test("idlFactory has a resources query method with no arguments", () => {
   expect(resources).toBeTruthy();
   expect(resources.annotations).toStrictEqual(["query"]);
   expect(resources.argTypes.length).toBe(0);
+});
+
+test("the five methods that return a Result reject with the err text", async () => {
+  const err = (title) => async () => ({ err: trapText(title) });
+  const c = createClient({
+    actor: {
+      add_viewer: err("invalidViewer"),
+      remove_viewer: err("notAnOwner"),
+      list_viewers: err("notAnOwner"),
+      set_path_patterns: err("tooManyPathPatterns"),
+      resources: err("notAnOwner"),
+    },
+  });
+  const rejectsWith = (p, title) =>
+    expect(p).rejects.toSatisfy((e) => e instanceof Error && e.message === trapText(title));
+  await rejectsWith(c.addViewer("s", P1), "invalidViewer");
+  await rejectsWith(c.removeViewer("s", P1), "notAnOwner");
+  await rejectsWith(c.listViewers("s"), "notAnOwner");
+  await rejectsWith(c.setPathPatterns("s", ["/a/:id"]), "tooManyPathPatterns");
+  await rejectsWith(c.resources(), "notAnOwner");
 });

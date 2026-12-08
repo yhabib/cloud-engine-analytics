@@ -84,7 +84,7 @@ type Result<T> = { ok: T } | { err: string };
 /** The methods of the actor that the client calls (Actor.createActor returns an untyped actor). */
 type CanisterActor = {
   version(): Promise<string>;
-  resources(): Promise<{ cycles: bigint; stableMemoryBytes: bigint; memoryBytes: bigint }>;
+  resources(): Promise<Result<{ cycles: bigint; stableMemoryBytes: bigint; memoryBytes: bigint }>>;
   stats(site: string, from: bigint, to: bigint): Promise<Result<RawStats>>;
   filtered_stats(site: string, from: bigint, to: bigint, filters: FilterArg[]): Promise<Result<RawFilteredStats>>;
   hourly(site: string, from: bigint, to: bigint): Promise<Result<RawHourRow[]>>;
@@ -96,15 +96,15 @@ type CanisterActor = {
   list_public_sites(): Promise<string[]>;
   add_site(id: string, origins: string[]): Promise<Result<null>>;
   remove_site(id: string): Promise<Result<null>>;
-  set_path_patterns(id: string, patterns: string[]): Promise<void>;
+  set_path_patterns(id: string, patterns: string[]): Promise<Result<null>>;
   set_site_public(id: string, isPublic: boolean): Promise<Result<null>>;
   delete_site_data(id: string): Promise<Result<null>>;
   get_owners(): Promise<Result<Principal[]>>;
   add_owner(p: Principal): Promise<Result<null>>;
   remove_owner(p: Principal): Promise<Result<null>>;
-  list_viewers(site: string): Promise<Principal[]>;
-  add_viewer(site: string, p: Principal): Promise<void>;
-  remove_viewer(site: string, p: Principal): Promise<void>;
+  list_viewers(site: string): Promise<Result<Principal[]>>;
+  add_viewer(site: string, p: Principal): Promise<Result<null>>;
+  remove_viewer(site: string, p: Principal): Promise<Result<null>>;
 };
 
 // Hand-written to match canister/analytics.did (only the methods the dashboard calls).
@@ -222,7 +222,7 @@ export const idlFactory = ({ IDL }: { IDL: typeof IDLNamespace }) => {
   });
   const Result = (T: IDLNamespace.Type) => IDL.Variant({ ok: T, err: IDL.Text });
   return IDL.Service({
-    resources: IDL.Func([], [Resources], ["query"]),
+    resources: IDL.Func([], [Result(Resources)], ["query"]),
     version: IDL.Func([], [IDL.Text], ["query"]),
     stats: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat], [Result(Stats)], ["query"]),
     filtered_stats: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat, IDL.Vec(Filter)], [Result(FilteredStats)], ["query"]),
@@ -235,14 +235,14 @@ export const idlFactory = ({ IDL }: { IDL: typeof IDLNamespace }) => {
     list_public_sites: IDL.Func([], [IDL.Vec(IDL.Text)], ["query"]),
     add_site: IDL.Func([IDL.Text, IDL.Vec(IDL.Text)], [Result(IDL.Null)], []),
     remove_site: IDL.Func([IDL.Text], [Result(IDL.Null)], []),
-    set_path_patterns: IDL.Func([IDL.Text, IDL.Vec(IDL.Text)], [], []),
+    set_path_patterns: IDL.Func([IDL.Text, IDL.Vec(IDL.Text)], [Result(IDL.Null)], []),
     set_site_public: IDL.Func([IDL.Text, IDL.Bool], [Result(IDL.Null)], []),
     delete_site_data: IDL.Func([IDL.Text], [Result(IDL.Null)], []),
     get_owners: IDL.Func([], [Result(IDL.Vec(IDL.Principal))], ["query"]),
     add_owner: IDL.Func([IDL.Principal], [Result(IDL.Null)], []),
-    add_viewer: IDL.Func([IDL.Text, IDL.Principal], [], []),
-    list_viewers: IDL.Func([IDL.Text], [IDL.Vec(IDL.Principal)], ["query"]),
-    remove_viewer: IDL.Func([IDL.Text, IDL.Principal], [], []),
+    add_viewer: IDL.Func([IDL.Text, IDL.Principal], [Result(IDL.Null)], []),
+    list_viewers: IDL.Func([IDL.Text], [Result(IDL.Vec(IDL.Principal))], ["query"]),
+    remove_viewer: IDL.Func([IDL.Text, IDL.Principal], [Result(IDL.Null)], []),
     remove_owner: IDL.Func([IDL.Principal], [Result(IDL.Null)], []),
   });
 };
@@ -422,7 +422,7 @@ export function createClient({
     version: () => call(async () => (await getActor()).version()),
     resources: () =>
       call(async () => {
-        const r = await (await getActor()).resources();
+        const r = unwrap(await (await getActor()).resources());
         return {
           cycles: Number(r.cycles),
           stableMemoryBytes: Number(r.stableMemoryBytes),
@@ -458,7 +458,7 @@ export function createClient({
       }),
     setPathPatterns: (id, patterns) =>
       call(async () => {
-        await (await getActor()).set_path_patterns(id, patterns);
+        unwrap(await (await getActor()).set_path_patterns(id, patterns));
       }),
     setSitePublic: (id, isPublic) =>
       call(async () => {
@@ -479,16 +479,16 @@ export function createClient({
         const p = parsePrincipal(principal);
         unwrap(await (await getActor()).remove_owner(p));
       }),
-    listViewers: (site) => call(async () => (await (await getActor()).list_viewers(site)).map((p) => p.toText())),
+    listViewers: (site) => call(async () => unwrap(await (await getActor()).list_viewers(site)).map((p) => p.toText())),
     addViewer: (site, principal) =>
       call(async () => {
         const p = parsePrincipal(principal);
-        await (await getActor()).add_viewer(site, p);
+        unwrap(await (await getActor()).add_viewer(site, p));
       }),
     removeViewer: (site, principal) =>
       call(async () => {
         const p = parsePrincipal(principal);
-        await (await getActor()).remove_viewer(site, p);
+        unwrap(await (await getActor()).remove_viewer(site, p));
       }),
   };
 }
