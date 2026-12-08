@@ -33,6 +33,7 @@ import Timer "mo:core/Timer";
 import Types "Types";
 import UserAgent "UserAgent";
 import Viewers "Viewers";
+import Zone "Zone";
 import Visitor "Visitor";
 
 persistent actor Analytics {
@@ -76,6 +77,10 @@ persistent actor Analytics {
   // Sum of the session durations in seconds per site and UTC day. Added after the first deploy:
   // it starts empty on the upgrade that adds it; the other vars are unchanged.
   var durations : Durations.State = Durations.empty();
+
+  // Time zone of a site, by site ID. Added after the first deploy: it starts empty on the upgrade
+  // that adds it; the other vars are unchanged. A site without an entry is in UTC.
+  var siteTimeZones : PureMap.Map<Text, { zone : Text; offsets : [Types.ZoneOffset]; setAt : Int }> = PureMap.empty();
 
   func patternsOf(site : Text) : [Text] {
     Option.get(PureMap.get(pathPatterns, Text.compare, site), []);
@@ -351,6 +356,7 @@ persistent actor Analytics {
     deleteData(id);
     siteViewers := Viewers.deleteSite(siteViewers, id);
     pathPatterns := PureMap.remove(pathPatterns, Text.compare, id);
+    siteTimeZones := PureMap.remove(siteTimeZones, Text.compare, id);
     #ok;
   };
 
@@ -361,17 +367,25 @@ persistent actor Analytics {
     #ok;
   };
 
-  // Stub: the logic comes in a later change.
   public shared ({ caller }) func set_site_time_zone(site : Text, zone : Text, offsets : [Types.ZoneOffset]) : async Types.UnitResult {
     if (not Owners.isOwner(owners, caller)) return #err(Errors.notAnOwner);
-    ignore (site, zone, offsets);
-    Runtime.trap("not implemented");
+    if (Sites.find(sites, site) == null) return #err(Errors.unknownSite);
+    let now = Time.now();
+    switch (Zone.validate(zone, offsets, now / 1_000_000_000)) {
+      case (#err msg) #err msg;
+      case (#ok) {
+        siteTimeZones := PureMap.add(siteTimeZones, Text.compare, site, { zone; offsets; setAt = now });
+        #ok;
+      };
+    };
   };
 
-  // Stub: the logic comes in a later change.
   public shared query ({ caller }) func site_time_zone(site : Text) : async Types.SiteTimeZoneResult {
     if (not Sites.canRead(sites, publicSites, site, Owners.isOwner(owners, caller) or Viewers.isViewer(siteViewers, site, caller))) return #err(Errors.notAuthorized);
-    Runtime.trap("not implemented");
+    switch (PureMap.get(siteTimeZones, Text.compare, site)) {
+      case (?e) #ok({ zone = e.zone; offsets = e.offsets; setAt = ?e.setAt });
+      case null #ok({ zone = "UTC"; offsets = [{ from = 0; minutes = 0 }]; setAt = null });
+    };
   };
 
   public shared query ({ caller }) func stats(site : Text, from : Nat, to : Nat) : async Types.StatsResult {

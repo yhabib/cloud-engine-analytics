@@ -40,6 +40,10 @@ const guarded = {
   remove_site: { call: (a) => a.remove_site("other-site") },
   set_site_public: { call: (a) => a.set_site_public(SITE, true) },
   set_path_patterns: { call: (a) => a.set_path_patterns(SITE, ["/a/:id"]), controllerErr: true },
+  set_site_time_zone: {
+    call: (a) => a.set_site_time_zone(SITE, "Europe/Zurich", [{ from: 0n, minutes: 60n }]),
+    controllerErr: true,
+  },
   delete_site_data: { call: (a) => a.delete_site_data(SITE) },
   add_viewer: { call: (a) => a.add_viewer(SITE, viewer), controllerErr: true },
   remove_viewer: { call: (a) => a.remove_viewer(SITE, viewer), controllerErr: true },
