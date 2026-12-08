@@ -109,3 +109,23 @@ test("Events details list the events and download them as CSV", async ({ page })
   await expect(dialog).toBeHidden();
   await expect(trigger).toBeFocused();
 });
+
+test("Entry pages details list the entries, search them and name the CSV", async ({ page }) => {
+  await page.goto("/site/?id=landing");
+  await page.getByRole("tab", { name: "Entry pages", exact: true }).click();
+  await page.getByRole("button", { name: "Details: Entry pages" }).click();
+  const dialog = page.getByRole("dialog", { name: "Entry pages" });
+  await expect(dialog.getByRole("columnheader", { name: "Page" })).toBeVisible();
+  await expect(dialog.getByRole("columnheader", { name: "Entries" })).toBeVisible();
+  const rows = dialog.locator("tbody").getByRole("row");
+  await expect(rows).toHaveCount(3);
+  await dialog.getByRole("searchbox", { name: "Search" }).fill("docs");
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText("/docs/");
+
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    dialog.getByRole("button", { name: "Download CSV" }).click(),
+  ]);
+  expect(download.suggestedFilename()).toMatch(/^landing-entry-pages-\d{4}-\d{2}-\d{2}-\d{4}-\d{2}-\d{2}\.csv$/);
+});

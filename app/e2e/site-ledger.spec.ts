@@ -19,6 +19,7 @@ const PANELS = [
     name: "Pages",
     tabs: [
       ["Top pages", "/"],
+      ["Entry pages", "/"],
       ["Exit pages", "/pricing"],
       ["Bounce rate", "/"],
     ],
@@ -82,6 +83,22 @@ test("pages: bounce rates are percentages", async ({ page }) => {
   await page.getByRole("tab", { name: "Bounce rate", exact: true }).click();
   const panel = page.locator("#ledger-panel-bounce-pages");
   await expect(panel.locator(".ledger-value").first()).toHaveText("29%");
+});
+
+test("pages: entry pages list the sessions that start on each page", async ({ page }) => {
+  await page.goto(SITE);
+  await page.getByRole("tab", { name: "Entry pages", exact: true }).click();
+  const rows = page.locator("#ledger-panel-entry-pages .ledger-row");
+  await expect(rows).toHaveCount(3);
+  const expected = [
+    ["/", "630"],
+    ["/docs/", "350"],
+    ["/pricing", "210"],
+  ];
+  for (const [i, [key, value]] of expected.entries()) {
+    await expect(rows.nth(i).locator(".ledger-key")).toHaveText(key);
+    await expect(rows.nth(i).locator(".ledger-value")).toHaveText(value);
+  }
 });
 
 test("events: names, counts and rates of visitors", async ({ page }) => {
