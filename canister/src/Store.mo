@@ -15,7 +15,7 @@ module {
   /// Most keys in one dimension map of one day; further keys become "(other)".
   public let maxKeys : Nat = 1000;
 
-  /// Most distinct visitors of one site counted in one UTC day. After that, page views of
+  /// Most distinct visitors of one site counted in one day. After that, page views of
   /// new visitors are still counted as views, but not as visitors or sessions, and no
   /// session state is kept for them.
   public let maxVisitorsPerDay : Nat = 100_000;
@@ -91,6 +91,28 @@ module {
       case (?ds) {
         Iter.toArray(Iter.filter(PureMap.entries(ds), func((d, _) : (Nat, Types.Day)) : Bool = d >= from and d <= to));
       };
+    };
+  };
+
+  /// The per-site reset: removes the session state of `site` and its days older than
+  /// `oldestDay(today)`; the site goes when no day is left. Other sites and `day` stay.
+  public func resetSite(s : State, site : Text, today : Nat) : State {
+    let prefix = site # "\n";
+    let oldest = oldestDay(today);
+    let sites = switch (PureMap.get(s.sites, Text.compare, site)) {
+      case null s.sites;
+      case (?ds) {
+        let kept = PureMap.filter<Nat, Types.Day>(ds, Nat.compare, func(d, _) = d >= oldest);
+        if (PureMap.isEmpty(kept)) PureMap.remove(s.sites, Text.compare, site) else PureMap.add(s.sites, Text.compare, site, kept);
+      };
+    };
+    {
+      s with
+      sites;
+      last = PureMap.filter<Text, Int>(s.last, Text.compare, func(k, _) = not Text.startsWith(k, #text prefix));
+      lastPath = PureMap.filter<Text, Text>(s.lastPath, Text.compare, func(k, _) = not Text.startsWith(k, #text prefix));
+      seen = PureSet.filter<Text>(s.seen, Text.compare, func(k) = not Text.startsWith(k, #text prefix));
+      bouncing = PureSet.filter<Text>(s.bouncing, Text.compare, func(k) = not Text.startsWith(k, #text prefix));
     };
   };
 
@@ -202,8 +224,13 @@ module {
   /// `last` and custom events are counted as usual.
   /// A custom event counts nothing; a page view over the cap counts one view only.
   public func recordCounted(s0 : State, site : Text, visitor : Text, nowNs : Int, hit : Types.Hit, maxVisitors : Nat) : (State, Counted) {
-    let today = Visitor.dayOf(nowNs);
-    let s = resetDay(s0, today);
+    let d = Visitor.dayOf(nowNs);
+    recordCountedOn(resetDay(s0, d), site, visitor, nowNs, d, hit, maxVisitors);
+  };
+
+  /// `recordCounted` without the day-change step: records into day `today` (the day of the
+  /// site) and leaves `s.day` as it is.
+  public func recordCountedOn(s : State, site : Text, visitor : Text, nowNs : Int, today : Nat, hit : Types.Hit, maxVisitors : Nat) : (State, Counted) {
     let ds = switch (PureMap.get(s.sites, Text.compare, site)) { case (?x) x; case null PureMap.empty<Nat, Types.Day>() };
     let day = switch (PureMap.get(ds, Nat.compare, today)) { case (?x) x; case null emptyDay() };
 

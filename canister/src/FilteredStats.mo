@@ -676,10 +676,9 @@ module {
 
   // Checks the filters (`Errors.invalidFilter`), clamps the range, and returns `Errors.rangeTooLarge`
   // when the blocks of the range hold more than `maxRows` rows, before any row is read.
-  func scanOf(hits : Hits.State, site : Text, from : Nat, to : Nat, filters : [Types.Filter], nowNs : Int, maxRows : Nat) : Result.Result<Scan, Text> {
+  func scanOf(hits : Hits.State, site : Text, from : Nat, to : Nat, filters : [Types.Filter], today : Nat, maxRows : Nat) : Result.Result<Scan, Text> {
     if (not validate(filters)) return #err(Errors.invalidFilter);
     let first = Hits.firstDay(hits, site);
-    let today = Visitor.dayOf(nowNs);
     let f = switch first { case (?d) Nat.max(from, d); case null from };
     let t = Nat.min(to, today);
     let blocks = if (f > t) [] else Hits.blocksIn(hits, site, f, t);
@@ -697,17 +696,17 @@ module {
   /// (`Errors.invalidFilter`), clamps the range, and returns `Errors.rangeTooLarge` when the
   /// blocks of the range hold more than `maxRows` rows, before any row is read. `goals` are the
   /// goals of the site, named by the keys of a `goal` filter.
-  public func compute(
+  public func computeOn(
     hits : Hits.State,
     site : Text,
     from : Nat,
     to : Nat,
     filters : [Types.Filter],
     goals : [Types.Goal],
-    nowNs : Int,
+    today : Nat,
     maxRows : Nat,
   ) : Result.Result<Types.FilteredStats, Text> {
-    let { first; f; t; blocks; partial } = switch (scanOf(hits, site, from, to, filters, nowNs, maxRows)) {
+    let { first; f; t; blocks; partial } = switch (scanOf(hits, site, from, to, filters, today, maxRows)) {
       case (#ok x) x;
       case (#err e) return #err e;
     };
@@ -751,11 +750,8 @@ module {
     #ok(result(site, from, to, first, partial, total, dayRows, durations, hourRows, merged));
   };
 
-  /// The conversions of the goals of `site` for [from, to]: for each goal, the rows that match it in a
-  /// session that matches the filters, and their distinct visitors within a day summed over the days.
-  /// A session matches when it holds a page view row that `compute` counts; with no filter every row
-  /// counts. Same errors as `compute`.
-  public func conversions(
+  /// `computeOn` for the UTC day of `nowNs`.
+  public func compute(
     hits : Hits.State,
     site : Text,
     from : Nat,
@@ -764,8 +760,23 @@ module {
     goals : [Types.Goal],
     nowNs : Int,
     maxRows : Nat,
+  ) : Result.Result<Types.FilteredStats, Text> = computeOn(hits, site, from, to, filters, goals, Visitor.dayOf(nowNs), maxRows);
+
+  /// The conversions of the goals of `site` for [from, to]: for each goal, the rows that match it in a
+  /// session that matches the filters, and their distinct visitors within a day summed over the days.
+  /// A session matches when it holds a page view row that `compute` counts; with no filter every row
+  /// counts. Same errors as `compute`.
+  public func conversionsOn(
+    hits : Hits.State,
+    site : Text,
+    from : Nat,
+    to : Nat,
+    filters : [Types.Filter],
+    goals : [Types.Goal],
+    today : Nat,
+    maxRows : Nat,
   ) : Result.Result<Types.Conversions, Text> {
-    let { first; blocks; partial } = switch (scanOf(hits, site, from, to, filters, nowNs, maxRows)) {
+    let { first; blocks; partial } = switch (scanOf(hits, site, from, to, filters, today, maxRows)) {
       case (#ok x) x;
       case (#err e) return #err e;
     };
@@ -824,4 +835,16 @@ module {
     };
     #ok { firstDay = first; partial; visitors = total; goals = Array.tabulate<Types.GoalConversions>(ng, func g = { name = goals[g].name; conversions = convs[g]; visitors = visitors[g] }) };
   };
+
+  /// `conversionsOn` for the UTC day of `nowNs`.
+  public func conversions(
+    hits : Hits.State,
+    site : Text,
+    from : Nat,
+    to : Nat,
+    filters : [Types.Filter],
+    goals : [Types.Goal],
+    nowNs : Int,
+    maxRows : Nat,
+  ) : Result.Result<Types.Conversions, Text> = conversionsOn(hits, site, from, to, filters, goals, Visitor.dayOf(nowNs), maxRows);
 };

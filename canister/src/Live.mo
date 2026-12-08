@@ -5,7 +5,7 @@ import Visitor "Visitor";
 
 /// A small window of recent visitors per site, for the "here now" count.
 /// Separate from `Store`: it holds only the last minutes and is dropped at the
-/// end of the UTC day, because the visitor hash changes every day.
+/// end of the day of the site (each local midnight), because the visitor hash changes every day.
 module {
   /// 5 minutes in nanoseconds.
   public let windowNs : Int = 300_000_000_000;
@@ -26,8 +26,11 @@ module {
   };
 
   public func record(s : State, site : Text, visitor : Text, nowNs : Int) : State {
-    let today = Visitor.dayOf(nowNs);
-    let base = resetDay(s, today);
+    recordOn(resetDay(s, Visitor.dayOf(nowNs)), site, visitor, nowNs);
+  };
+
+  /// `record` without the day-change step; other sites are kept.
+  public func recordOn(base : State, site : Text, visitor : Text, nowNs : Int) : State {
     var m = switch (PureMap.get(base.sites, Text.compare, site)) {
       case (?m) m;
       case null PureMap.empty<Text, Int>();
@@ -46,6 +49,16 @@ module {
     var n = 0;
     for ((_, t) in PureMap.entries(m)) {
       if (nowNs - t < windowNs and Visitor.dayOf(t) == today) n += 1;
+    };
+    n;
+  };
+
+  /// The visitors of `site` with `nowNs - t < windowNs` and `t >= startNs`.
+  public func countSince(s : State, site : Text, nowNs : Int, startNs : Int) : Nat {
+    let ?m = PureMap.get(s.sites, Text.compare, site) else return 0;
+    var n = 0;
+    for ((_, t) in PureMap.entries(m)) {
+      if (nowNs - t < windowNs and t >= startNs) n += 1;
     };
     n;
   };

@@ -5,9 +5,9 @@ import PureMap "mo:core/pure/Map";
 import Store "Store";
 import Types "Types";
 
-/// The sum of the session durations in seconds for each site and UTC day.
+/// The sum of the session durations in seconds for each site and day.
 module {
-  /// Site ID -> UTC day number -> seconds.
+  /// Site ID -> day number -> seconds.
   public type State = PureMap.Map<Text, PureMap.Map<Nat, Nat>>;
 
   public func empty() : State = PureMap.empty<Text, PureMap.Map<Nat, Nat>>();
@@ -43,6 +43,14 @@ module {
       };
     };
     out;
+  };
+
+  /// Drops the days of `site` before `Store.oldestDay(today)`, and the site when none is left.
+  public func pruneSite(s : State, site : Text, today : Nat) : State {
+    let ?days = PureMap.get(s, Text.compare, site) else return s;
+    let oldest = Store.oldestDay(today);
+    let kept = PureMap.filter<Nat, Nat>(days, Nat.compare, func(d, _) = d >= oldest);
+    if (PureMap.isEmpty(kept)) PureMap.remove(s, Text.compare, site) else PureMap.add(s, Text.compare, site, kept);
   };
 
   public func deleteSite(s : State, site : Text) : State = PureMap.remove(s, Text.compare, site);
