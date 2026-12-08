@@ -1,9 +1,5 @@
-import { readConfig, isLocalhost } from "./config";
-import { readUtm } from "./utm";
-import { send } from "./beacon";
-import type { Beacon } from "./beacon";
-import { collectPageView } from "./pageview";
-import { groupPath } from "./paths";
+import { post } from "./beacon";
+import { groupPath, parsePatterns } from "./paths";
 
 type Tracker = { track: (name: string, value?: string) => void };
 
@@ -24,40 +20,68 @@ type Win = {
 
 export type Script = { getAttribute(name: string): string | null } | null;
 
+export const none: Tracker = { track() {} };
+
 export function start(win: Win, script: Script): Tracker {
-  const config = readConfig(script);
-  if (!config) return { track() {} };
+  const a = (n: string) => script?.getAttribute("data-" + n)?.trim();
+  const site = a("site-id");
+  const url = a("canister-url");
+  if (!site || !url) return none;
   try {
     if (localStorage.getItem("cea_ignore") === "true") {
       console.log("cea: ignored (cea_ignore)");
-      return { track() {} };
+      return none;
     }
   } catch {}
-  const { location, history } = win;
-  if (!location.hostname || navigator.webdriver === true || (isLocalhost(location.hostname) && !config.allowLocalhost))
-    return { track() {} };
+  const { location, history, document: doc } = win;
+  if (
+    !location.hostname ||
+    navigator.webdriver === true ||
+    (/^(|(.*\.)?localhost|0\.0\.0\.0|\[?::1]?)$|^127\./.test(location.hostname) && a("allow-localhost") !== "true")
+  )
+    return none;
+  const endpoint = url.replace(/\/+$/, "") + "/e?site=" + encodeURIComponent(site);
   if (!win.__cea) Object.defineProperty(win, "__cea", { value: {} });
-  const existing = win.__cea![config.endpoint];
-  if (existing) return existing;
+  const reg = win.__cea!;
+  if (reg[endpoint]) return reg[endpoint];
 
-  const make = (n: string, v?: string): Beacon => {
-    let z = "";
-    try {
-      z = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
-    } catch {}
-    let l = "";
-    try {
-      l = navigator.language || "";
-    } catch {}
-    const pv = collectPageView(location, win.document, config.hashRoutes);
-    const b: Beacon = { n, p: groupPath(config.patterns, pv.path), r: pv.referrer, ...readUtm(location.search), l, z };
-    if (n && typeof v === "string" && v) b.v = v;
-    return b;
+  const hashRoutes = a("hash-routes") !== "false";
+  const patterns = parsePatterns(script?.getAttribute("data-path-patterns"));
+  const path = () => {
+    const p = location.pathname || "/";
+    const h = location.hash || "";
+    return hashRoutes && h.startsWith("#/") ? p.replace(/\/$/, "") + h.slice(1).split(/[?#]/)[0] : p;
   };
-  const path = () => collectPageView(location, win.document, config.hashRoutes).path;
+  const tryGet = (f: () => string) => {
+    try {
+      return f() || "";
+    } catch {
+      return "";
+    }
+  };
+  const emit = (n: string, v?: string) => {
+    const q = new URLSearchParams(location.search);
+    const g = (k: string) => q.get(k) || "";
+    const vals = [
+      n,
+      groupPath(patterns, path()),
+      tryGet(() => {
+        const o = new URL(doc.referrer).origin;
+        return o === "null" ? "" : o;
+      }),
+      g("utm_source"),
+      g("utm_medium"),
+      g("utm_campaign"),
+      g("ref"),
+      tryGet(() => navigator.language),
+      tryGet(() => Intl.DateTimeFormat().resolvedOptions().timeZone),
+    ];
+    const b = new URLSearchParams([..."nprumcflz"].map((k, i) => [k, vals[i]]));
+    if (n && v && typeof v === "string") b.append("v", v);
+    post(endpoint, "" + b);
+  };
   let last = "";
-  let pending: [string, string | undefined][] | null = win.document.prerendering ? [] : null;
-  const emit = (n: string, v?: string) => send(config.endpoint, make(n, v));
+  let pending: [string, string | undefined][] | null = doc.prerendering ? [] : null;
   const view = () => {
     last = path();
     emit("");
@@ -72,25 +96,25 @@ export function start(win: Win, script: Script): Tracker {
     },
   };
 
-  win.__cea![config.endpoint] = api;
+  reg[endpoint] = api;
 
   const origPush = history.pushState;
-  history.pushState = (...a: any[]) => {
-    origPush.apply(history, a);
+  history.pushState = (...x: any[]) => {
+    origPush.apply(history, x);
     check();
   };
   const origReplace = history.replaceState;
-  history.replaceState = (...a: any[]) => {
-    origReplace.apply(history, a);
+  history.replaceState = (...x: any[]) => {
+    origReplace.apply(history, x);
     last = path();
   };
   win.addEventListener("popstate", check);
-  if (config.hashRoutes) win.addEventListener("hashchange", check);
+  if (hashRoutes) win.addEventListener("hashchange", check);
   win.addEventListener("pageshow", (e) => {
     if (!pending && e?.persisted) view();
   });
   if (pending) {
-    win.document.addEventListener?.(
+    doc.addEventListener?.(
       "prerenderingchange",
       () => {
         if (!pending) return;

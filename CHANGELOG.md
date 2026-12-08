@@ -28,6 +28,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ### Changed
 
+- Tracker: `tracker.js` and `tracker.auto.js` are about 147 B and 137 B smaller gzipped, with no change in behaviour.
 - Docs: README.md and the docs say that on a cloud engine page views and storage cost no cycles and the canisters hold 0 cycles; the cycle figure is kept only for a normal application subnet.
 - Dashboard app: the Canister box shows `Included in your engine` for Cycles when the balance is 0.
 - Install: `scripts/install.sh` no longer sets a freezing threshold, so that step cannot fail the install.
