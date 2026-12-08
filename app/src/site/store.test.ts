@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { NoteStorage } from "../lib/notes.ts";
+import { FILTER_RANGE_TOO_LARGE } from "../lib/filters.ts";
 import { type DayRow, type FullClient, type HourRow, isoOfDay, type Realtime } from "../lib/shared.ts";
 import {
   createSiteStore,
@@ -737,5 +738,235 @@ describe("change sentence periods", () => {
     expect(b.state.previous).toBeNull();
     expect(b.state.previousRows).toBeNull();
     expect(b.client.stats).not.toHaveBeenCalledWith("landing", TODAY - 598, TODAY - 300);
+  });
+});
+
+describe("site filters", () => {
+  const PATH = { dimension: "path", keys: ["/docs/"] } as const;
+
+  function makeFiltered(site: string, from: number, to: number, overrides: Record<string, unknown> = {}) {
+    const { eventDays: _e, rejected: _r, ...base } = makeStats(site, from, to, 5);
+    return {
+      ...base,
+      firstDay: from,
+      partial: false,
+      hours: [] as HourRow[],
+      ...overrides,
+    };
+  }
+
+  async function open(search: string, overrides: Partial<FullClient> = {}, nowMs = NOW_MS, signedIn = false) {
+    const client = makeClient({
+      filteredStats: vi.fn(async (site: string, from: number, to: number) => makeFiltered(site, from, to)),
+      ...overrides,
+    });
+    const urls: string[] = [];
+    const navs: string[] = [];
+    const timers = makeFakeTimers();
+    const store = createSiteStore({
+      client,
+      site: "landing",
+      canister: null,
+      signedIn,
+      search,
+      setUrl: (u) => urls.push(u),
+      navigate: (u) => navs.push(u),
+      now: () => nowMs,
+      setTimer: timers.setTimer,
+      clearTimer: timers.clearTimer,
+    });
+    await store.start();
+    await flush();
+    return { client, store, urls, navs };
+  }
+
+  it("reads filters from the search and ignores invalid values", async () => {
+    const { store } = await open("?id=landing&range=7d&f.path=/docs/&f.device=%01");
+    expect(store.getState().filters).toEqual([PATH]);
+    expect(
+      createSiteStore({ client: null, site: "a", canister: null, signedIn: false, search: "?f.path=/x" }).getState()
+        .filters,
+    ).toEqual([{ dimension: "path", keys: ["/x"] }]);
+    store.dispose();
+  });
+
+  it("setFilter writes the address and reads filtered_stats instead of stats", async () => {
+    const { client, store, urls } = await open("?id=landing&range=7d");
+    vi.mocked(client.stats).mockClear();
+    store.setFilter({ dimension: "path", keys: ["/docs/"] });
+    await flush();
+    expect(urls.at(-1)).toContain("f.path=%2Fdocs%2F");
+    expect(client.filteredStats).toHaveBeenCalledWith("landing", TODAY - 6, TODAY, [PATH]);
+    expect(client.stats).not.toHaveBeenCalledWith("landing", TODAY - 6, TODAY);
+    const s = store.getState();
+    expect(s.filterInfo).toEqual({ firstDay: TODAY - 6, partial: false, clipped: false });
+    expect(s.stats?.eventDays).toEqual([]);
+    expect(s.stats?.rejected).toBe(0);
+    // setting the same filter again does nothing
+    const calls = vi.mocked(client.filteredStats).mock.calls.length;
+    store.setFilter({ dimension: "path", keys: ["/docs/"] });
+    await flush();
+    expect(vi.mocked(client.filteredStats).mock.calls.length).toBe(calls);
+    store.dispose();
+  });
+
+  it("keeps filters in the address on a range change; remove and clear go back to stats", async () => {
+    const { client, store, urls } = await open("?id=landing&range=7d&f.path=/docs/&f.os=iOS");
+    store.selectRange("30d");
+    await flush();
+    expect(urls.at(-1)).toContain("f.path=%2Fdocs%2F&f.os=iOS");
+    store.removeFilter("os");
+    await flush();
+    expect(store.getState().filters).toEqual([PATH]);
+    expect(urls.at(-1)).not.toContain("f.os");
+    vi.mocked(client.stats).mockClear();
+    store.clearFilters();
+    await flush();
+    expect(store.getState().filters).toEqual([]);
+    expect(store.getState().filterInfo).toBeNull();
+    expect(client.stats).toHaveBeenCalledWith("landing", TODAY - 29, TODAY);
+    expect(urls.at(-1)).not.toContain("f.");
+    store.dispose();
+  });
+
+  it("does not read filtered_stats in Realtime but keeps the filters in the address", async () => {
+    const { client, store, urls } = await open("?id=landing&range=realtime&f.path=/docs/");
+    expect(client.realtime).toHaveBeenCalled();
+    expect(client.stats).toHaveBeenCalled();
+    expect(client.filteredStats).not.toHaveBeenCalled();
+    expect(store.getState().filterInfo).toBeNull();
+    store.setFilter({ dimension: "os", keys: ["iOS"] });
+    await flush();
+    expect(client.filteredStats).not.toHaveBeenCalled();
+    expect(urls.at(-1)).toContain("f.path=%2Fdocs%2F&f.os=iOS");
+    store.dispose();
+  });
+
+  it("uses the hours of the result for Today and makes no hourly call", async () => {
+    const hours = [{ hour: TODAY * 24, views: 9, sessions: 9, visitors: 9, bounces: 0 }];
+    const { client, store } = await open("?id=landing&range=today&f.path=/docs/", {
+      filteredStats: vi.fn(async (site: string, from: number, to: number) => makeFiltered(site, from, to, { hours })),
+    });
+    expect(client.hourly).not.toHaveBeenCalled();
+    expect(store.getState().hours).toEqual(hours);
+    store.dispose();
+  });
+
+  it("starts the chart at firstDay and marks the range clipped", async () => {
+    const { store } = await open("?id=landing&range=7d&f.path=/docs/", {
+      filteredStats: vi.fn(async (site: string, from: number, to: number) =>
+        makeFiltered(site, from, to, { firstDay: TODAY - 2, partial: true }),
+      ),
+    });
+    const s = store.getState();
+    expect(s.from).toBe(TODAY - 2);
+    expect(s.stats?.from).toBe(TODAY - 2);
+    expect(s.filterInfo).toEqual({ firstDay: TODAY - 2, partial: true, clipped: true });
+    store.dispose();
+  });
+
+  it("marks 12m clipped and a null firstDay clipped", async () => {
+    const a = await open("?id=landing&range=12m&f.path=/docs/");
+    expect(a.store.getState().filterInfo?.clipped).toBe(true);
+    const b = await open("?id=landing&range=7d&f.path=/docs/", {
+      filteredStats: vi.fn(async (site: string, from: number, to: number) =>
+        makeFiltered(site, from, to, { firstDay: null }),
+      ),
+    });
+    expect(b.store.getState().filterInfo).toEqual({ firstDay: null, partial: false, clipped: true });
+    expect(b.store.getState().from).toBe(TODAY - 6);
+    a.store.dispose();
+    b.store.dispose();
+  });
+
+  it("loads the previous period with filtered_stats, or shows no change before firstDay", async () => {
+    const a = await open("?id=landing&range=7d&f.path=/docs/", {
+      filteredStats: vi.fn(async (site: string, from: number, to: number) =>
+        makeFiltered(site, from, to, { firstDay: TODAY - 20 }),
+      ),
+    });
+    expect(a.client.filteredStats).toHaveBeenCalledWith("landing", TODAY - 13, TODAY - 7, [PATH]);
+    expect(a.store.getState().previous?.total?.views).toBe(5);
+    expect(a.store.getState().previousRows?.kind).toBe("days");
+    const b = await open("?id=landing&range=7d&f.path=/docs/", {
+      filteredStats: vi.fn(async (site: string, from: number, to: number) =>
+        makeFiltered(site, from, to, { firstDay: TODAY - 6 }),
+      ),
+    });
+    expect(b.client.filteredStats).toHaveBeenCalledTimes(1);
+    expect(b.store.getState().previous).toBeNull();
+    expect(b.store.getState().previousRows).toBeNull();
+    expect(b.store.getState().current).toBeNull();
+    a.store.dispose();
+    b.store.dispose();
+  });
+
+  it("loads the previous day for the hours kind from filtered_stats", async () => {
+    const nowMs = TODAY * DAY_MS + 5 * 3600000;
+    const { client, store } = await open(
+      "?id=landing&range=today&f.path=/docs/",
+      {
+        filteredStats: vi.fn(async (site: string, from: number, to: number) =>
+          makeFiltered(site, from, to, {
+            firstDay: TODAY - 1,
+            hours: [{ hour: from * 24 + 1, views: 3, sessions: 3, visitors: 3, bounces: 0 }],
+          }),
+        ),
+      },
+      nowMs,
+    );
+    expect(client.filteredStats).toHaveBeenCalledWith("landing", TODAY - 1, TODAY - 1, [PATH]);
+    const s = store.getState();
+    expect(s.previousRows).toMatchObject({ kind: "hours", fromHour: (TODAY - 1) * 24 });
+    expect(s.previous?.total?.views).toBe(3);
+    expect(s.current?.total?.views).toBe(3);
+    store.dispose();
+  });
+
+  it("shows FILTER_RANGE_TOO_LARGE and retries", async () => {
+    let fail = true;
+    const { client, store } = await open("?id=landing&range=30d&f.path=/docs/", {
+      filteredStats: vi.fn(async (site: string, from: number, to: number) => {
+        if (fail) throw new Error("range too large for a filter");
+        return makeFiltered(site, from, to);
+      }),
+    });
+    expect(store.getState()).toMatchObject({
+      status: "error",
+      error: FILTER_RANGE_TOO_LARGE,
+      stats: null,
+      filterInfo: null,
+    });
+    fail = false;
+    store.retry();
+    await flush();
+    expect(store.getState().status).toBe("ready");
+    expect(client.filteredStats).toHaveBeenCalled();
+    store.dispose();
+  });
+
+  it("does not wait for data when a filter matches nothing", async () => {
+    const { store } = await open(
+      "?id=landing&range=7d&f.path=/nothing",
+      {
+        filteredStats: vi.fn(async (site: string, from: number, to: number) => {
+          const { eventDays: _e, rejected: _r, ...base } = makeStats(site, from, to, 0);
+          return { ...base, firstDay: null, partial: false, hours: [] };
+        }),
+        listSites: vi.fn(async () => [{ id: "landing", origins: [], isPublic: false }]),
+      },
+      NOW_MS,
+      true,
+    );
+    expect(store.getState().status).toBe("ready");
+    store.dispose();
+  });
+
+  it("selectSite navigates without filters", async () => {
+    const { store, navs } = await open("?id=landing&range=7d&f.path=/docs/");
+    store.selectSite("blog");
+    expect(navs.at(-1)).toContain("blog");
+    expect(navs.at(-1)).not.toContain("f.");
+    store.dispose();
   });
 });
