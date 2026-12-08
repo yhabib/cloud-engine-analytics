@@ -96,17 +96,15 @@ fi
 # Success.
 reset
 run "$subnet"
-expected="Freezing threshold of analytics: 90 days.
-Installed Cloud Engine Analytics.
+expected="Installed Cloud Engine Analytics.
 Dashboard: https://$app_id.icp.net
 Backend: https://$analytics_id.icp.net
 Next step: open the dashboard, sign in with Internet Identity, and run this once with the principal it shows:
   icp canister call -e ic analytics add_owner '(principal \"<your-principal>\")'"
 expected_log="identity principal
-deploy -e ic --subnet $subnet
-canister settings update analytics -e ic --freezing-threshold 90d"
-if [ "$code" -eq 0 ] && [ "$(tail -n 6 "$tmp/out")" = "$expected" ] && grep -q "$principal_id" "$tmp/out" \
-  && [ "$(cat "$log")" = "$expected_log" ] && [ "$(deploys)" -eq 1 ] && [ "$(settings_updates)" -eq 1 ]; then
+deploy -e ic --subnet $subnet"
+if [ "$code" -eq 0 ] && [ "$(tail -n 5 "$tmp/out")" = "$expected" ] && grep -q "$principal_id" "$tmp/out" \
+  && [ "$(cat "$log")" = "$expected_log" ] && [ "$(deploys)" -eq 1 ] && [ "$(settings_updates)" -eq 0 ]; then
   ok "success"
 else
   bad "success: $code [$out] [$(cat "$log")]"
@@ -122,17 +120,12 @@ else
   bad "failing deploy: $code [$out] [$(cat "$log")]"
 fi
 
-# Failing freezing-threshold update.
+# A failing settings update cannot fail the install: the script makes none.
 reset
 ICP_SETTINGS_FAIL=1 run "$subnet"
-if [ "$code" -eq 1 ] \
-  && [[ "$out" == *"Dashboard: https://$app_id.icp.net"* ]] \
-  && [[ "$out" == *"Backend: https://$analytics_id.icp.net"* ]] \
-  && ! grep -q Installed "$tmp/out" \
-  && [[ "$err" == *"error: "* ]] \
-  && [[ "$err" == *"icp canister settings update analytics -e ic --freezing-threshold 90d"* ]] \
-  && [ "$(deploys)" -eq 1 ] && [ "$(settings_updates)" -eq 1 ]; then
-  ok "failing settings update"
+if [ "$code" -eq 0 ] && [[ "$out" == *"Installed Cloud Engine Analytics."* ]] \
+  && [ "$(deploys)" -eq 1 ] && [ "$(settings_updates)" -eq 0 ]; then
+  ok "failing settings update does not fail the install"
 else
   bad "failing settings update: $code [$out] [$err]"
 fi

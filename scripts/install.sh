@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # One-command install of the app on an engine: checks the tools, creates and
-# installs both canisters (analytics and app) on the given subnet, sets the
-# 90-day freezing threshold on analytics, then prints the dashboard URL and the
-# next step. Run the identity steps first (icp identity link web, icp identity
+# installs both canisters (analytics and app) on the given subnet, then prints
+# the dashboard URL and the next step. Run the identity steps first (icp identity link web, icp identity
 # default): only an engine admin can create canisters.
 # For an upgrade of an installed app use: icp deploy -e ic
 set -euo pipefail
@@ -64,14 +63,6 @@ fi
 app_id="${ids%% *}"
 analytics_id="${ids##* }"
 
-if ! icp canister settings update analytics -e ic --freezing-threshold 90d; then
-  echo "Dashboard: https://$app_id.icp.net"
-  echo "Backend: https://$analytics_id.icp.net"
-  echo "error: failed to set the 90-day freezing threshold on analytics. Run by hand: icp canister settings update analytics -e ic --freezing-threshold 90d" >&2
-  exit 1
-fi
-
-echo "Freezing threshold of analytics: 90 days."
 echo "Installed Cloud Engine Analytics."
 echo "Dashboard: https://$app_id.icp.net"
 echo "Backend: https://$analytics_id.icp.net"

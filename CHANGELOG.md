@@ -23,11 +23,13 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 - Dashboard app: the footer shows the app version and the backend version.
 - Analytics canister: `system func inspect` rejects the admin update calls with "not an owner" before they run when the caller is neither an owner nor a controller.
 - Dashboard app: sends a Content-Security-Policy, `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin`.
-- Install: `scripts/install.sh` sets the 90-day freezing threshold on `analytics`.
 - Releases: `scripts/release.sh --live vX.Y.Z` checks that the live backend reports the version of the tag.
 
 ### Changed
 
+- Docs: README.md and the docs say that on a cloud engine page views and storage cost no cycles and the canisters hold 0 cycles; the cycle figure is kept only for a normal application subnet.
+- Dashboard app: the Canister box shows `Included in your engine` for Cycles when the balance is 0.
+- Install: `scripts/install.sh` no longer sets a freezing threshold, so that step cannot fail the install.
 - The landing page has new navigation, a hero that explains where data stays, and a dark closing section with installation and live dashboard links.
 
 ### Fixed
