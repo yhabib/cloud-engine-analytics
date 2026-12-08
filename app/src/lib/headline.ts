@@ -1,4 +1,5 @@
 // The words of the site headline for a range. Pure module: no DOM, no Preact.
+import type { Count } from "@cloud-engine-analytics/shared/metrics.ts";
 import { formatMetric, metricValue, RANGES, unitOf } from "./shared.ts";
 
 export type Headline = {
@@ -36,20 +37,16 @@ export function realtimeHeadline(live: number): Headline {
 }
 
 /** The headline of a range from RANGES: the live count in Realtime, else the metric value. */
-export function headline(input: {
-  rangeId: string;
-  metric: string;
-  total: { views: number; sessions: number; visitors: number; bounces: number };
-  live?: number | null;
-}): Headline {
+export function headline(input: { rangeId: string; metric: string; total: Count; live?: number | null }): Headline {
   const range = RANGES.find((r) => r.id === input.rangeId);
   if (range?.id === "realtime") return realtimeHeadline(input.live ?? 0);
   const value = metricValue(input.total, input.metric);
-  const noRate = input.metric === "bounce-rate" && (value === null || value === undefined);
+  const noValue =
+    (input.metric === "bounce-rate" || input.metric === "visit-duration") && (value === null || value === undefined);
   return {
     verb: "had",
     article: articleFor(value, input.metric),
-    num: noRate ? "no" : formatMetric(value, input.metric),
+    num: noValue ? "no" : formatMetric(value, input.metric),
     unit: unitOf(value, input.metric),
     lead: IN_THE.has(input.rangeId) ? "in the " : "",
     phrase: range?.phrase ?? "",

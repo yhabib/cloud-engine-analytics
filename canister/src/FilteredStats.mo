@@ -74,6 +74,8 @@ module {
     pvCount : [var Nat];
     // last page view row + 1 of each session slot (0 = none), over the whole block
     lastPv : [var Nat];
+    // first page view row + 1 of each session slot (0 = none), over the whole block
+    firstPv : [var Nat];
     sets : [DimSet];
     // sessions holding a matching event row; null without an `event` filter
     eventSessions : ?[var Bool];
@@ -172,6 +174,7 @@ module {
     // Pass B: page views of each session, and the sessions with a matching event row.
     let pvCount = VarArray.repeat<Nat>(0, slots + 1);
     let lastPv = VarArray.repeat<Nat>(0, slots + 1);
+    let firstPv = VarArray.repeat<Nat>(0, slots + 1);
     let eventSessions : ?[var Bool] = if hasEvent ?VarArray.repeat<Bool>(false, slots + 1) else null;
     i := 0;
     while (i < n) {
@@ -184,6 +187,7 @@ module {
         if (name == 0) {
           pvCount[slot] += 1;
           lastPv[slot] := i + 1;
+          if (firstPv[slot] == 0) firstPv[slot] := i + 1;
         } else {
           switch (eventSessions, events) {
             case (?es, ?(names, pairs)) {
@@ -198,7 +202,7 @@ module {
       };
       i += 1;
     };
-    ?{ n; cols; visitorSlots = nv; offsets; pvCount; lastPv; sets = dimSets; eventSessions };
+    ?{ n; cols; visitorSlots = nv; offsets; pvCount; lastPv; firstPv; sets = dimSets; eventSessions };
   };
 
   // The session slot of row `i`; `noSlot` for a row without a session (visitor 0).
@@ -227,9 +231,9 @@ module {
     true;
   };
 
-  type Counts = { var views : Nat; var visitors : Nat; var sessions : Nat; var bounces : Nat };
+  type Counts = { var views : Nat; var visitors : Nat; var sessions : Nat; var bounces : Nat; var seconds : Nat };
 
-  func newCounts() : Counts = { var views = 0; var visitors = 0; var sessions = 0; var bounces = 0 };
+  func newCounts() : Counts = { var views = 0; var visitors = 0; var sessions = 0; var bounces = 0; var seconds = 0 };
 
   // Hour accumulators for a range of at most two days (empty otherwise).
   type Hours = { views : [var Nat]; visitors : [var Nat]; sessions : [var Nat]; bounces : [var Nat] };
@@ -268,6 +272,14 @@ module {
           if (not sesSeen[slot]) {
             sesSeen[slot] := true;
             c.sessions += 1;
+            // duration of the session: first to last page view row of the whole block
+            let last = p.lastPv[slot];
+            let first = p.firstPv[slot];
+            if (last != 0 and first != 0) {
+              let lm = Hits.minuteOfWord(p.cols.w0[Nat.sub(last, 1)]);
+              let fm = Hits.minuteOfWord(p.cols.w0[Nat.sub(first, 1)]);
+              c.seconds += Nat.sub(lm, Nat.min(lm, fm)) * 60;
+            };
             if counting hours.sessions[h] += 1;
             if (p.pvCount[slot] == 1) {
               c.bounces += 1;
@@ -539,10 +551,9 @@ module {
     },
   );
 
-  func result(site : Text, from : Nat, to : Nat, firstDay : ?Nat, partial : Bool, total : Types.Count, days : [Types.DayRow], hours : [Types.HourRow], m : Merged) : Types.FilteredStats {
+  func result(site : Text, from : Nat, to : Nat, firstDay : ?Nat, partial : Bool, total : Types.Count, days : [Types.DayRow], durations : [Types.DurationRow], hours : [Types.HourRow], m : Merged) : Types.FilteredStats {
     {
-      site; from; to; firstDay; partial; total; days; hours;
-      durations = [];
+      site; from; to; firstDay; partial; total; days; hours; durations;
       paths = rowsOf(m.dims[0]);
       referrers = rowsOf(m.dims[1]);
       utmSources = rowsOf(m.dims[2]);
@@ -593,6 +604,8 @@ module {
     let hours = newHours(if wantHours (Nat.sub(t + 1, f)) * 24 else 0);
     var total : Types.Count = { views = 0; sessions = 0; visitors = 0; bounces = 0 };
     let merged = newMerged();
+    let secondsOf = VarArray.repeat<Nat>(0, blocks.size());
+    var bi = 0;
     let dayRows = Array.map<Hits.BlockRef, Types.DayRow>(
       blocks,
       func(r) {
@@ -603,6 +616,8 @@ module {
           };
           case null newCounts();
         };
+        secondsOf[bi] := c.seconds;
+        bi += 1;
         total := {
           views = total.views + c.views;
           sessions = total.sessions + c.sessions;
@@ -612,6 +627,7 @@ module {
         { day = r.day; views = c.views; sessions = c.sessions; visitors = c.visitors; bounces = c.bounces };
       },
     );
+    let durations = Array.tabulate<Types.DurationRow>(blocks.size(), func(i) = { day = blocks[i].day; seconds = secondsOf[i] });
     let hourRows = if wantHours {
       Array.tabulate<Types.HourRow>(hours.views.size(), func(i) = {
         hour = f * 24 + i;
@@ -621,6 +637,6 @@ module {
         bounces = hours.bounces[i];
       });
     } else [];
-    #ok(result(site, from, to, first, partial, total, dayRows, hourRows, merged));
+    #ok(result(site, from, to, first, partial, total, dayRows, durations, hourRows, merged));
   };
 };

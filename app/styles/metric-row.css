@@ -1,7 +1,8 @@
 .dash .metric-row {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 32px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  align-items: start;
+  gap: 24px;
   min-inline-size: 0;
   margin: 40px 0 0;
   padding: 0;
@@ -17,6 +18,9 @@
   font-size: 13px;
   font-weight: 500;
   color: var(--dash-ink-3);
+}
+.dash .metric-window + .metric-window {
+  margin-top: 6px;
 }
 .dash .is-held {
   visibility: hidden;

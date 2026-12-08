@@ -1,7 +1,7 @@
 // Date ranges, time buckets and URL parameters for the dashboard.
 // Pure module: no DOM; depends only on ./metrics.ts. Day numbers are UTC days since the Unix epoch.
 
-import type { Count, DayRow, HourRow, MinuteRow } from "./api-types.ts";
+import type { Count, DayRow, DurationRow, HourRow, MinuteRow } from "./api-types.ts";
 import { CANISTER_ID_PATTERN } from "./canister-id-pattern.ts";
 import { DEFAULT_METRIC, METRICS } from "./metrics.ts";
 
@@ -11,6 +11,8 @@ export type Bucket = Count & {
   hour?: number;
   minute?: number;
   future?: boolean;
+  seconds?: number;
+  durationSessions?: number;
 };
 
 const DAY_MS = 86400000;
@@ -134,11 +136,21 @@ function add(bucket: Bucket, row: Partial<Count>): void {
 
 // For 12m, `start` is the first day of the calendar month (even when the
 // range begins mid-month); only days inside from..to are summed.
-export function buckets(days: DayRow[] | null | undefined, rangeId: string, from: number, to: number): Bucket[] {
+export function buckets(
+  days: DayRow[] | null | undefined,
+  rangeId: string,
+  from: number,
+  to: number,
+  durations?: readonly DurationRow[] | null,
+): Bucket[] {
   const rows = Array.isArray(days) ? days : [];
   const out: Bucket[] = [];
   if (!(to >= from)) return out;
   const inRange = rows.filter((r) => r.day >= from && r.day <= to);
+  const durationByDay = new Map<number, number>();
+  for (const d of Array.isArray(durations) ? durations : []) {
+    if (d.day >= from && d.day <= to) durationByDay.set(d.day, Number(d.seconds) || 0);
+  }
   const monthly = rangeId === "12m" || (rangeId === "custom" && to - from + 1 > MONTH_FROM_DAYS);
   const index = new Map<number, Bucket>();
 
@@ -155,14 +167,27 @@ export function buckets(days: DayRow[] | null | undefined, rangeId: string, from
       out.push(b);
     }
   }
-  for (const r of inRange) add(index.get(monthly ? monthStart(r.day) : r.day) as Bucket, r);
+  for (const r of inRange) {
+    const b = index.get(monthly ? monthStart(r.day) : r.day) as Bucket;
+    add(b, r);
+    const sec = durationByDay.get(r.day);
+    if (sec !== undefined) {
+      b.seconds = (b.seconds ?? 0) + sec;
+      b.durationSessions = (b.durationSessions ?? 0) + (Number(r.sessions) || 0);
+    }
+  }
   return out;
 }
 
 /** Daily buckets of the note view; days after today are future (no bar). */
-export function noteBuckets(days: DayRow[] | null | undefined, day: number, today: number): Bucket[] {
+export function noteBuckets(
+  days: DayRow[] | null | undefined,
+  day: number,
+  today: number,
+  durations?: readonly DurationRow[] | null,
+): Bucket[] {
   const { from, to } = noteDays(day);
-  return buckets(days, NOTE_RANGE, from, to).map((b) => ({ ...b, future: (b.start as number) > today }));
+  return buckets(days, NOTE_RANGE, from, to, durations).map((b) => ({ ...b, future: (b.start as number) > today }));
 }
 
 const pad2 = (n: number): string => String(n).padStart(2, "0");

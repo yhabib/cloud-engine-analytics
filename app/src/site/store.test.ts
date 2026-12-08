@@ -166,6 +166,7 @@ describe("createSiteStore", () => {
       from: TODAY - 13,
       to: TODAY - 7,
       days: [{ day: TODAY - 7, views: 10, sessions: 10, visitors: 10, bounces: 0 }],
+      durations: [],
     });
     expect(s.current).toBeNull();
     expect(s.baseline).toEqual([{ day: TODAY, views: 10, sessions: 10, visitors: 10, bounces: 0 }]);
@@ -969,5 +970,38 @@ describe("site filters", () => {
     expect(navs.at(-1)).toContain("blog");
     expect(navs.at(-1)).not.toContain("f.");
     store.dispose();
+  });
+
+  it("carries durations into stats and previousRows for unfiltered and filtered day ranges", async () => {
+    const curDurations = [{ day: TODAY, seconds: 600 }];
+    const prevDurations = [{ day: TODAY - 7, seconds: 450 }];
+    const unfiltered = await open("?id=landing&range=7d", {
+      stats: vi.fn(async (site: string, from: number, to: number) =>
+        makeStats(site, from, to, 10, {
+          durations: to === TODAY ? curDurations : prevDurations,
+        }),
+      ),
+    });
+    expect(unfiltered.store.getState().stats?.durations).toEqual(curDurations);
+    expect(unfiltered.store.getState().previousRows).toMatchObject({
+      kind: "days",
+      durations: prevDurations,
+    });
+    unfiltered.store.dispose();
+
+    const filtered = await open("?id=landing&range=7d&f.path=/docs/", {
+      filteredStats: vi.fn(async (site: string, from: number, to: number) =>
+        makeFiltered(site, from, to, {
+          firstDay: TODAY - 30,
+          durations: to === TODAY ? curDurations : prevDurations,
+        }),
+      ),
+    });
+    expect(filtered.store.getState().stats?.durations).toEqual(curDurations);
+    expect(filtered.store.getState().previousRows).toMatchObject({
+      kind: "days",
+      durations: prevDurations,
+    });
+    filtered.store.dispose();
   });
 });

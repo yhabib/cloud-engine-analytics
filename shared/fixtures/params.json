@@ -60,6 +60,18 @@
     }
   },
   {
+    "search": "?canister=rrkah-fqaaa-aaaaa-aaaaq-cai&site=a&range=30d&metric=visit-duration",
+    "params": {
+      "canister": "rrkah-fqaaa-aaaaa-aaaaq-cai",
+      "site": "a",
+      "range": "30d",
+      "metric": "visit-duration",
+      "from": null,
+      "to": null,
+      "tz": "local"
+    }
+  },
+  {
     "search": "?canister=rrkah-fqaaa-aaaaa-aaaaq-cai&site=a&range=7d&metric=bogus",
     "parseOnly": true,
     "params": {

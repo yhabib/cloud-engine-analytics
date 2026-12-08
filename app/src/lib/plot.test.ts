@@ -186,6 +186,25 @@ test("scale labels follow the data and bounce rates stay within 100%", () => {
   assert.equal(scaleTop([0.9, 1.1], "bounce-rate"), 1);
   assert.equal(scaleTop([null, null], "bounce-rate"), 1);
   assert.equal(scaleTop([2.3], "views-per-session"), 2.4);
+  assert.equal(scaleTop([92], "visit-duration"), 120);
+  assert.equal(scaleTop([45], "visit-duration"), 60);
+  assert.equal(scaleTop([4000], "visit-duration"), 7200);
+  assert.deepEqual(
+    gridLines(scaleTop([92], "visit-duration"), "visit-duration").map(({ label }) => label),
+    ["2m 0s", "1m 0s"],
+  );
+  assert.equal(
+    barText(
+      { start: Math.floor(Date.UTC(2026, 11, 1) / D), seconds: 184, durationSessions: 2 },
+      "visit-duration",
+      "30d",
+    ),
+    "Tuesday, Dec 1: 1m 32s visit duration.",
+  );
+  assert.equal(
+    barText({ start: Math.floor(Date.UTC(2026, 11, 1) / D) }, "visit-duration", "30d"),
+    "Tuesday, Dec 1: no data.",
+  );
 });
 
 test("bar coordinates align with their buckets and keep zeros and gaps distinct", () => {

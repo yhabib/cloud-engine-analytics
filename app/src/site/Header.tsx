@@ -1,3 +1,4 @@
+import { durationTotals } from "@cloud-engine-analytics/shared/metrics.ts";
 import type { ComponentChildren, Ref } from "preact";
 import { useContext, useEffect } from "preact/hooks";
 import { type MenuHandle, type MenuItem, Menu } from "../components/Menu.tsx";
@@ -101,19 +102,24 @@ export function Header(props: {
   if (!stats) {
     sentence = site ? siteChip : "Dashboard";
   } else {
+    const duration = durationTotals(stats.days, stats.durations);
+    const total = { ...stats.total, seconds: duration.seconds, durationSessions: duration.durationSessions };
     const metric = bucket ? chartMetric(state, kind) : state.metric;
-    const shown = bucket ?? stats.total;
+    const shown = bucket ?? total;
     const value = metricValue(shown, metric);
-    const noRate = metric === "bounce-rate" && (value === null || value === undefined);
-    const metricItems: MenuItem[] = METRICS.map((m) => ({
+    const noValue =
+      (metric === "bounce-rate" || metric === "visit-duration") && (value === null || value === undefined);
+    const allowDuration = kind === "day" || kind === "month";
+    const activeMenuMetric = allowDuration ? state.metric : chartMetric(state, kind);
+    const metricItems: MenuItem[] = METRICS.filter((m) => allowDuration || m.id !== "visit-duration").map((m) => ({
       value: m.id,
       label: m.unit[0]?.toUpperCase() + m.unit.slice(1),
-      note: formatMetric(metricValue(stats.total, m.id), m.id),
-      checked: m.id === state.metric,
+      note: formatMetric(metricValue(total, m.id), m.id),
+      checked: m.id === activeMenuMetric,
     }));
     const metricChip = (
       <Menu items={metricItems} onPick={actions.selectMetric} handle={metricMenu} label="Metric">
-        <span class="say-num">{noRate ? "no" : formatMetric(value, metric)}</span> {unitOf(value, metric)}
+        <span class="say-num">{noValue ? "no" : formatMetric(value, metric)}</span> {unitOf(value, metric)}
       </Menu>
     );
     const rangeItems: MenuItem[] = [...RANGES, CUSTOM_RANGE].map((r) => ({
