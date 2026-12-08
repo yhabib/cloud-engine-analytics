@@ -4,6 +4,8 @@ import { Dialog } from "../components/Dialog.tsx";
 import { errorText } from "../lib/errors.ts";
 import { opensAddSite, shareLink } from "../lib/links.ts";
 import type { FullClient, SiteInfo } from "../lib/shared.ts";
+import { needsRefresh, offsetAt, offsetLabel, zoneOffsets } from "../lib/zone-offsets.ts";
+import { TimeZoneDialog } from "./TimeZoneDialog.tsx";
 import { parseOrigins, parsePathPatterns, validateCreate } from "../lib/validate.ts";
 
 export type Site = SiteInfo & { pathPatterns?: string[] };
@@ -15,7 +17,21 @@ type Props = {
   refreshSites: () => Promise<unknown>;
   notify: (text: string) => void;
 };
-type Dialogs = { kind: "origins" | "patterns" | "delete-data" | "remove"; site: Site };
+type Dialogs = {
+  kind: "origins" | "patterns" | "delete-data" | "remove" | "time-zone";
+  site: Site;
+};
+type SiteTimeZone = Awaited<ReturnType<FullClient["siteTimeZone"]>>;
+type ZoneState = SiteTimeZone | { error: string };
+
+function zoneText(z: SiteTimeZone): string {
+  if (z.zone === "UTC") return "UTC";
+  try {
+    return `${z.zone} (${offsetLabel(offsetAt(z.zone, Date.now()))})`;
+  } catch {
+    return z.zone;
+  }
+}
 
 const COPY_RESET_MS = 1600;
 
@@ -252,6 +268,7 @@ export function SitesSection({ client, sites, canister, refreshSites, notify }: 
   const [id, setId] = useState("");
   const [origins, setOrigins] = useState("");
   const [dialog, setDialog] = useState<Dialogs | null>(null);
+  const [zones, setZones] = useState<Record<string, ZoneState>>({});
   const addCard = useRef<HTMLDivElement>(null);
   const idInput = useRef<HTMLInputElement>(null);
 
@@ -266,6 +283,46 @@ export function SitesSection({ client, sites, canister, refreshSites, notify }: 
     window.addEventListener("hashchange", open);
     return () => window.removeEventListener("hashchange", open);
   }, []);
+
+  async function loadZone(site: string): Promise<void> {
+    try {
+      const z = await client.siteTimeZone(site);
+      setZones((m) => ({ ...m, [site]: z }));
+      return;
+    } catch (e) {
+      setZones((m) => ({ ...m, [site]: { error: errorText(e) } }));
+    }
+  }
+
+  // Load the zone of each site, again when the list changes. A table with less than five years left is sent again,
+  // once per site, silently; a failure is ignored.
+  const refreshed = useRef(new Set<string>());
+  const siteKey = sites.map((s) => s.id).join("\n");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the list of IDs is the trigger
+  useEffect(() => {
+    let live = true;
+    for (const { id: site } of sites) {
+      client
+        .siteTimeZone(site)
+        .then(async (z) => {
+          if (!live) return;
+          setZones((m) => ({ ...m, [site]: z }));
+          if (!needsRefresh(z.setAt, Date.now()) || refreshed.current.has(site)) return;
+          refreshed.current.add(site);
+          try {
+            await client.setSiteTimeZone(site, z.zone, zoneOffsets(z.zone));
+          } catch {
+            // ignored on purpose
+          }
+        })
+        .catch((e) => {
+          if (live) setZones((m) => ({ ...m, [site]: { error: errorText(e) } }));
+        });
+    }
+    return () => {
+      live = false;
+    };
+  }, [client, siteKey]);
 
   // Runs a request that resolves to a result and never rejects.
   async function attempt(call: () => Promise<unknown>, done: string, refresh = true): Promise<string | null> {
@@ -352,6 +409,19 @@ export function SitesSection({ client, sites, canister, refreshSites, notify }: 
         onClose={close}
       />
     );
+  } else if (d?.kind === "time-zone") {
+    const stored = zones[d.site.id];
+    title = `Time zone of ${d.site.id}`;
+    content = (
+      <TimeZoneDialog
+        site={d.site.id}
+        stored={stored && !("error" in stored) ? stored.zone : "UTC"}
+        client={client}
+        notify={notify}
+        reload={() => loadZone(d.site.id)}
+        onClose={close}
+      />
+    );
   } else if (d?.kind === "delete-data") {
     title = `Delete all data of ${d.site.id}?`;
     content = (
@@ -405,6 +475,7 @@ export function SitesSection({ client, sites, canister, refreshSites, notify }: 
                       <th>ID</th>
                       <th>Origins</th>
                       <th>Path patterns</th>
+                      <th>Time zone</th>
                       <th>Public</th>
                       <th />
                     </tr>
@@ -434,6 +505,31 @@ export function SitesSection({ client, sites, canister, refreshSites, notify }: 
                           ) : (
                             <span class="sites__none">None</span>
                           )}
+                        </td>
+                        <td class="sites__zone">
+                          {(() => {
+                            const z = zones[s.id];
+                            if (!z) return <span class="sites__none">…</span>;
+                            if ("error" in z)
+                              return (
+                                <span class="settings__error" role="alert">
+                                  Time zone unavailable: {z.error}
+                                </span>
+                              );
+                            return (
+                              <>
+                                <span>{zoneText(z)}</span>
+                                <button
+                                  type="button"
+                                  class="button button--ghost button--sm"
+                                  aria-label={`Change time zone of ${s.id}`}
+                                  onClick={() => setDialog({ kind: "time-zone", site: s })}
+                                >
+                                  Change time zone
+                                </button>
+                              </>
+                            );
+                          })()}
                         </td>
                         <td>
                           <div class="sites__public">
@@ -479,8 +575,14 @@ export function SitesSection({ client, sites, canister, refreshSites, notify }: 
                           <RowMenu
                             label={`Actions for ${s.id}`}
                             items={[
-                              { text: "Delete all data", onSelect: () => setDialog({ kind: "delete-data", site: s }) },
-                              { text: "Remove site", onSelect: () => setDialog({ kind: "remove", site: s }) },
+                              {
+                                text: "Delete all data",
+                                onSelect: () => setDialog({ kind: "delete-data", site: s }),
+                              },
+                              {
+                                text: "Remove site",
+                                onSelect: () => setDialog({ kind: "remove", site: s }),
+                              },
                             ]}
                           />
                         </td>
