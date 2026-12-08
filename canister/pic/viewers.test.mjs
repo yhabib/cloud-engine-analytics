@@ -74,7 +74,7 @@ const denied = async (actor, site) => {
 test("a viewer reads its site only, and overview lists it", async () => {
   const { actor } = await setup();
   const { owner } = identities();
-  await as(actor, owner).add_viewer("a", viewer.getPrincipal());
+  okOf(await as(actor, owner).add_viewer("a", viewer.getPrincipal()));
   as(actor, viewer);
   await allowed(actor, "a");
   const [fh, th] = hours();
@@ -89,16 +89,17 @@ test("a viewer reads its site only, and overview lists it", async () => {
 test("a viewer cannot change anything; non-owners cannot manage viewers", async () => {
   const { actor } = await setup();
   const { owner, stranger } = identities();
-  await as(actor, owner).add_viewer("a", viewer.getPrincipal());
+  okOf(await as(actor, owner).add_viewer("a", viewer.getPrincipal()));
   for (const who of [viewer, stranger]) {
     as(actor, who);
+    // inspect rejects the update calls of a caller that is neither an owner nor a controller
     for (const call of [
       () => actor.add_viewer("a", viewer2.getPrincipal()),
       () => actor.remove_viewer("a", viewer.getPrincipal()),
-      () => actor.list_viewers("a"),
     ]) {
       assert.match(await trapMessage(call()), /not an owner/);
     }
+    assert.match(errOf(await actor.list_viewers("a")), /not an owner/);
   }
   as(actor, viewer);
   assert.match(errOf(await actor.list_sites()), /not an owner/);
@@ -117,34 +118,35 @@ test("list_viewers keeps the order added, without duplicates", async () => {
   const { actor } = await setup();
   const { owner } = identities();
   as(actor, owner);
-  await actor.add_viewer("a", viewer.getPrincipal());
-  await actor.add_viewer("a", viewer2.getPrincipal());
-  await actor.add_viewer("a", viewer.getPrincipal());
+  okOf(await actor.add_viewer("a", viewer.getPrincipal()));
+  okOf(await actor.add_viewer("a", viewer2.getPrincipal()));
+  okOf(await actor.add_viewer("a", viewer.getPrincipal()));
   const text = (ps) => ps.map((p) => p.toText());
-  assert.deepEqual(text(await actor.list_viewers("a")), [
+  assert.deepEqual(text(okOf(await actor.list_viewers("a"))), [
     viewer.getPrincipal().toText(),
     viewer2.getPrincipal().toText(),
   ]);
-  assert.deepEqual(await actor.list_viewers("b"), []);
-  assert.deepEqual(await actor.list_viewers("nope"), []);
+  assert.deepEqual(okOf(await actor.list_viewers("b")), []);
+  assert.deepEqual(okOf(await actor.list_viewers("nope")), []);
 });
 
-test("add_viewer traps for anonymous and unknown site", async () => {
+test("add_viewer answers err for anonymous and unknown site", async () => {
   const { actor } = await setup();
   const { owner, anonymous } = identities();
   as(actor, owner);
-  assert.match(await trapMessage(actor.add_viewer("a", anonymous.getPrincipal())), /invalid viewer/);
-  assert.match(await trapMessage(actor.add_viewer("nope", viewer.getPrincipal())), /unknown site/);
-  await actor.remove_viewer("nope", viewer.getPrincipal());
-  await actor.remove_viewer("a", viewer.getPrincipal());
+  assert.equal(errOf(await actor.add_viewer("a", anonymous.getPrincipal())), "invalid viewer");
+  assert.equal(errOf(await actor.add_viewer("nope", viewer.getPrincipal())), "unknown site");
+  assert.deepEqual(okOf(await actor.list_viewers("a")), []);
+  okOf(await actor.remove_viewer("nope", viewer.getPrincipal()));
+  okOf(await actor.remove_viewer("a", viewer.getPrincipal()));
 });
 
 test("remove_viewer revokes access", async () => {
   const { actor } = await setup();
   const { owner } = identities();
-  await as(actor, owner).add_viewer("a", viewer.getPrincipal());
-  await actor.remove_viewer("a", viewer.getPrincipal());
-  assert.deepEqual(await actor.list_viewers("a"), []);
+  okOf(await as(actor, owner).add_viewer("a", viewer.getPrincipal()));
+  okOf(await actor.remove_viewer("a", viewer.getPrincipal()));
+  assert.deepEqual(okOf(await actor.list_viewers("a")), []);
   const d = NOW_DAY();
   assert.match(errOf(await as(actor, viewer).stats("a", BigInt(d - 1), BigInt(d + 1))), /not authorized/);
 });
@@ -152,28 +154,28 @@ test("remove_viewer revokes access", async () => {
 test("delete_site_data keeps viewers, remove_site drops them", async () => {
   const { actor } = await setup();
   const { owner } = identities();
-  await as(actor, owner).add_viewer("a", viewer.getPrincipal());
-  const before = await actor.list_viewers("a");
+  okOf(await as(actor, owner).add_viewer("a", viewer.getPrincipal()));
+  const before = okOf(await actor.list_viewers("a"));
   okOf(await actor.delete_site_data("a"));
-  assert.deepEqual(await actor.list_viewers("a"), before);
+  assert.deepEqual(okOf(await actor.list_viewers("a")), before);
   const d = NOW_DAY();
   okOf(await as(actor, viewer).stats("a", BigInt(d - 1), BigInt(d + 1)));
 
   okOf(await as(actor, owner).remove_site("a"));
   okOf(await actor.add_site("a", ["https://a.example"]));
-  assert.deepEqual(await actor.list_viewers("a"), []);
+  assert.deepEqual(okOf(await actor.list_viewers("a")), []);
   await denied(as(actor, viewer), "a");
 });
 
 test("viewers survive an upgrade", async () => {
   const { actor, canisterId, wasm } = await setup();
   const { owner } = identities();
-  await as(actor, owner).add_viewer("a", viewer.getPrincipal());
-  const viewers = await actor.list_viewers("a");
+  okOf(await as(actor, owner).add_viewer("a", viewer.getPrincipal()));
+  const viewers = okOf(await actor.list_viewers("a"));
   const owners = okOf(await actor.get_owners());
   const sites = okOf(await actor.list_sites());
   await upgradeCanister(pic, canisterId, wasm);
-  assert.deepEqual(await actor.list_viewers("a"), viewers);
+  assert.deepEqual(okOf(await actor.list_viewers("a")), viewers);
   assert.deepEqual(okOf(await actor.get_owners()), owners);
   assert.deepEqual(okOf(await actor.list_sites()), sites);
   await allowed(as(actor, viewer), "a");

@@ -1,4 +1,5 @@
 import PureMap "mo:core/pure/Map";
+import Hits "Hits";
 
 module {
   public let pageview : Text = "pageview"; // event name of a page view
@@ -66,4 +67,19 @@ module {
   };
   public type SiteInfo = { id : Text; origins : [Text]; isPublic : Bool; pathPatterns : [Text] };
   public type Resources = { cycles : Nat; stableMemoryBytes : Nat; memoryBytes : Nat };
+  public type RawHitDay = Hits.RawHitDay;
+
+  // One named type for each Result shape of the Candid service (moc would name a generic Result
+  // `Result_<n>`).
+  public type UnitResult = { #ok; #err : Text };
+  public type StatsResult = { #ok : Stats; #err : Text };
+  public type FilteredStatsResult = { #ok : FilteredStats; #err : Text };
+  public type PrincipalsResult = { #ok : [Principal]; #err : Text };
+  public type HourRowsResult = { #ok : [HourRow]; #err : Text };
+  public type SiteHoursResult = { #ok : [SiteHours]; #err : Text };
+  public type SiteInfosResult = { #ok : [SiteInfo]; #err : Text };
+  public type NatResult = { #ok : Nat; #err : Text };
+  public type RawHitDaysResult = { #ok : [RawHitDay]; #err : Text };
+  public type RealtimeResult = { #ok : Realtime; #err : Text };
+  public type ResourcesResult = { #ok : Resources; #err : Text };
 }
