@@ -583,3 +583,65 @@ test("the five methods that return a Result reject with the err text", async () 
   await rejectsWith(c.setPathPatterns("s", ["/a/:id"]), "tooManyPathPatterns");
   await rejectsWith(c.resources(), "notAnOwner");
 });
+
+test("siteTimeZone converts BigInt fields and setAt nanoseconds to milliseconds", async () => {
+  const actor = {
+    site_time_zone: async (...a) => {
+      expect(a).toStrictEqual(["s"]);
+      return {
+        ok: {
+          zone: "Europe/Zurich",
+          offsets: [
+            { from: 0n, minutes: 60n },
+            { from: 1_700_000_000n, minutes: -120n },
+          ],
+          setAt: [1_700_000_000_123_456_789n],
+        },
+      };
+    },
+  };
+  const out = await createClient({ actor }).siteTimeZone("s");
+  expect(!hasBigInt(out)).toBeTruthy();
+  expect(out).toStrictEqual({
+    zone: "Europe/Zurich",
+    offsets: [
+      { from: 0, minutes: 60 },
+      { from: 1_700_000_000, minutes: -120 },
+    ],
+    setAt: 1_700_000_000_123,
+  });
+});
+
+test("siteTimeZone returns setAt null when the opt is absent", async () => {
+  const actor = {
+    site_time_zone: async () => ({ ok: { zone: "UTC", offsets: [{ from: 0n, minutes: 0n }], setAt: [] } }),
+  };
+  expect((await createClient({ actor }).siteTimeZone("s")).setAt).toBeNull();
+});
+
+test("setSiteTimeZone sends BigInt offsets and resolves with nothing", async () => {
+  let args;
+  const actor = {
+    set_site_time_zone: async (...a) => {
+      args = a;
+      return { ok: null };
+    },
+  };
+  const out = await createClient({ actor }).setSiteTimeZone("s", "Europe/Zurich", [{ from: 0, minutes: -60 }]);
+  expect(out).toBeUndefined();
+  expect(args).toStrictEqual(["s", "Europe/Zurich", [{ from: 0n, minutes: -60n }]]);
+});
+
+test("siteTimeZone and setSiteTimeZone reject with the err text", async () => {
+  const actor = {
+    site_time_zone: async () => ({ err: trapText("notAuthorized") }),
+    set_site_time_zone: async () => ({ err: trapText("invalidOffsets") }),
+  };
+  const c = createClient({ actor });
+  await expect(c.siteTimeZone("s")).rejects.toSatisfy(
+    (e) => e instanceof Error && e.message === trapText("notAuthorized"),
+  );
+  await expect(c.setSiteTimeZone("s", "UTC", [])).rejects.toSatisfy(
+    (e) => e instanceof Error && e.message === trapText("invalidOffsets"),
+  );
+});

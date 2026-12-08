@@ -47,6 +47,7 @@ const GUARDED = new Set([
   "remove_site",
   "set_site_public",
   "set_path_patterns",
+  "set_site_time_zone",
   "delete_site_data",
   "add_viewer",
   "remove_viewer",
@@ -174,6 +175,20 @@ const rules = {
     call: (a) => a.set_path_patterns(PRIVATE, ["/a/:id"]),
     restore: () => asCaller("owner").set_path_patterns(PRIVATE, []),
   },
+  set_site_time_zone: {
+    result: true,
+    rule: ownerOnly(trapText("notAnOwner")),
+    call: (a) => a.set_site_time_zone(PRIVATE, "Europe/Zurich", [{ from: 0n, minutes: 60n }]),
+    // the method is a stub that traps for an allowed caller; remove the flag when it is implemented
+    pending: true,
+  },
+  site_time_zone: {
+    result: true,
+    site: siteRead,
+    call: (a, s) => a.site_time_zone(s),
+    // the method is a stub that traps for an allowed caller; remove the flag when it is implemented
+    pending: true,
+  },
   delete_site_data: {
     result: true,
     rule: ownerOnly(trapText("notAnOwner")),
@@ -282,7 +297,11 @@ function addCase(name, method, who, site, expected, def) {
   test(name, async () => {
     if (def.prepare) await def.prepare();
     try {
-      if (expected === OK) {
+      if (expected === OK && def.pending) {
+        // pending: the method is a stub; this assertion is removed with the flag
+        const msg = await trapMessage(Promise.resolve(def.call(asCaller(who), site)));
+        assert.ok(msg.includes("not implemented"), `${method} as ${who}: expected "not implemented" in: ${msg}`);
+      } else if (expected === OK) {
         let result = await def.call(asCaller(who), site);
         if (def.result) result = okOf(result);
         def.check?.(result, who, site);

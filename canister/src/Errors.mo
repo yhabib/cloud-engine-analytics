@@ -11,4 +11,6 @@ module {
   public let invalidViewer : Text = "invalid viewer";
   public let invalidPathPattern : Text = "invalid path pattern";
   public let tooManyPathPatterns : Text = "too many path patterns";
+  public let invalidTimeZone : Text = "invalid time zone";
+  public let invalidOffsets : Text = "invalid offsets";
 };

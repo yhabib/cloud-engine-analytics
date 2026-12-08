@@ -13,6 +13,8 @@ let constants : [(Text, Text)] = [
   ("invalidViewer", Errors.invalidViewer),
   ("invalidPathPattern", Errors.invalidPathPattern),
   ("tooManyPathPatterns", Errors.tooManyPathPatterns),
+  ("invalidTimeZone", Errors.invalidTimeZone),
+  ("invalidOffsets", Errors.invalidOffsets),
 ];
 
 assert Fixtures.examples.size() == constants.size();
