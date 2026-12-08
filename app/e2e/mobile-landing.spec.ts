@@ -40,3 +40,16 @@ for (const { path, block } of pages) {
     expect(r!.x + r!.width).toBeLessThanOrEqual(360);
   });
 }
+
+test("the hero command truncates and keeps Copy fully visible at 360px", async ({ page }) => {
+  await page.setViewportSize(sizes[0]);
+  await page.goto(`${base}/`);
+  await page.evaluate(() => document.fonts.ready);
+  const chip = page.locator(".land-hero .land-cmd");
+  await expect(chip).toBeInViewport({ ratio: 1 });
+  const line = await chip
+    .locator(".land-cmd-line")
+    .evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
+  expect(line.scroll).toBeGreaterThan(line.client);
+  await expect(chip.getByRole("button", { name: "Copy" })).toBeInViewport({ ratio: 1 });
+});

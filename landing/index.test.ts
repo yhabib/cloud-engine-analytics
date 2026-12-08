@@ -375,20 +375,26 @@ test("build works while landing/ui does not exist", async () => {
 async function builtIndex() {
   const out = mkdtempSync(join(tmpdir(), "landing-"));
   try {
-    await build(out, { ANALYTICS_CANISTER_ID: "aaaaa-aa", LANDING_CANISTER_ID: "bbbbb-bb" });
+    await build(out, {
+      ANALYTICS_CANISTER_ID: "aaaaa-aa",
+      LANDING_CANISTER_ID: "bbbbb-bb",
+      APP_CANISTER_ID: "ccccc-cc",
+    });
     return readFileSync(join(out, "index.html"), "utf8");
   } finally {
     rmSync(out, { recursive: true, force: true });
   }
 }
 
+const dashboardUrl = "https://ccccc-cc.icp.net/site/?id=landing";
+const otherProducts = /\b(?:Plausible|Google Analytics|Fathom|Matomo|Umami|Simple Analytics)\b/i;
+
 test("built index.html has one header, one footer, the nav and the theme button", async () => {
   const built = await builtIndex();
   const tags = startTags(built);
   const body = tags.filter((t) => t.name === "body");
   assert.equal(body.length, 1);
-  const bodyClasses = classes(body[0].attrs);
-  assert.ok(bodyClasses.includes("dash") && bodyClasses.includes("land"));
+  assert.equal(body[0].attrs.class, "dash land land-home");
   assert.equal(tags.filter((t) => t.name === "header").length, 1);
   assert.equal(tags.filter((t) => t.name === "footer").length, 1);
   const themeToggles = tags.filter(({ attrs }) => attrs["data-theme-toggle"] !== undefined);
@@ -398,39 +404,62 @@ test("built index.html has one header, one footer, the nav and the theme button"
   const nav = elements(header.content, "nav").find(({ attrs }) => attrs["aria-label"] === "Main");
   assert.ok(nav, "Main navigation");
   assert.deepEqual(links(nav.content), [
+    ["#receipt", "Privacy"],
+    ["#compare", "Compare"],
+    ["#features", "Features"],
     ["#install", "Install"],
+    ["#cost", "Cost"],
     ["/docs/index.html", "Docs"],
     [GITHUB_URL, "GitHub"],
   ]);
-  const headerLinks = links(header.content);
-  assert.ok(headerLinks.some(([href, label]) => href?.endsWith("/site/?id=landing") && label === "See the live demo"));
-  assert.ok(!visibleText(built).includes("Open the dashboard"));
+  for (const id of ["receipt", "compare", "features", "install", "cost"]) {
+    assert.equal(tags.filter(({ attrs }) => attrs.id === id).length, 1, id);
+  }
+  const pill = elements(header.content, "a").find(({ attrs }) => classes(attrs).includes("dash-pill"));
+  assert.ok(pill);
+  assert.equal(pill.attrs.href, dashboardUrl);
+  assert.equal(elementText(pill), "Live dashboard");
+  assert.doesNotMatch(elementText(header), otherProducts);
   assert.ok(!tags.some(({ attrs }) => attrs.id === "auth-button"));
   assert.ok(!tags.some(({ attrs }) => attrs["aria-current"] !== undefined));
   assert.ok(!built.includes("shell:"));
   assert.ok(!built.includes("%"));
 });
 
-test("built hero has the cloud engine badge, the headline, the paragraph and both actions", async () => {
+function checkCommand(markup: string, id: string) {
+  const chip = elements(markup, "div").find(({ attrs }) => classes(attrs).includes("land-cmd"));
+  assert.ok(chip, id);
+  assert.equal(codeText(chip.content, id).replace(/<\/?em>/g, ""), "icp deploy -e ic --engine my-engine");
+  const [button, ...otherButtons] = elements(chip.content, "button");
+  assert.equal(otherButtons.length, 0);
+  assert.ok(button);
+  assert.ok(classes(button.attrs).includes("land-cmd-copy"));
+  assert.equal(button.attrs.type, "button");
+  assert.equal(button.attrs["data-copy"], id);
+  assert.equal(button.attrs["aria-live"], "polite");
+  assert.equal(elementText(button), "Copy");
+}
+
+test("built hero has the headline, the lede and the install actions", async () => {
   const built = await builtIndex();
-  assert.deepEqual(elements(built, "h1").map(elementText), ["Know your visitors. Keep their data."]);
+  const heading = "Analytics that never leaves your engine.";
+  const headings = elements(built, "h1");
+  assert.equal(headings.length, 1);
+  assert.equal(headings[0].content.replace(/<[^>]+>/g, ""), heading);
+  assert.equal(headings[0].attrs["aria-label"], heading);
   const hero = elements(built, "div").find(({ attrs }) => classes(attrs).includes("land-hero"));
   assert.ok(hero, "Hero");
-  const badge = elements(hero.content, "p").find(({ attrs }) => classes(attrs).includes("land-badge"));
-  assert.ok(badge);
-  assert.equal(elementText(badge), "Built for cloud engines on the Internet Computer");
-  assert.ok(
-    elements(hero.content, "p")
-      .map(elementText)
-      .includes(
-        "Web analytics for apps on a cloud engine. One script tag, no cookies, and the numbers stay in a canister that you own.",
-      ),
-  );
-  assert.deepEqual(links(hero.content), [
-    ["https://opencloud.org", "cloud engines"],
-    ["#install", "Add it to your app"],
-    ["/docs/index.html", "Read the docs"],
+  assert.deepEqual(elements(hero.content, "p").map(elementText), [
+    "● Web analytics for apps on an ICP cloud engine",
+    "Two canisters on your own cloud engine count the visits and keep the data. No cookies. No consent banner. No third party. No server to run. Unlimited page views, with no extra bill.",
   ]);
+  assert.deepEqual(links(hero.content), [
+    ["https://opencloud.org", "cloud engine"],
+    ["#install", "Install it"],
+  ]);
+  checkCommand(hero.content, "hero-cmd");
+  assert.doesNotMatch(elementText(hero), otherProducts);
+  assert.doesNotMatch(elementText(hero), /\b(?:cycles|costs)\b/i);
 });
 
 test("the built audience section links its cloud engine definition to Open Cloud", async () => {
@@ -453,14 +482,28 @@ test("the traffic mount is in the sky and #install exists", () => {
   assert.equal(tags.filter(({ attrs }) => attrs.id === "install").length, 1);
 });
 
-test("end line has the heading, the source link and the big pill", () => {
-  const end = elements(html, "div").find(({ attrs }) => classes(attrs).includes("land-end"));
-  assert.ok(end, "End line");
-  assert.deepEqual(elements(end.content, "h2").map(elementText), ["Open source. Runs on your engine."]);
-  assert.deepEqual(links(end.content), [
-    ["%GITHUB_URL%", "View the source"],
-    ["#install", "Add it to your app"],
+test("built end band has its headline, install actions and footer", async () => {
+  const built = await builtIndex();
+  const band = elements(built, "div").find(({ attrs }) => classes(attrs).includes("land-band"));
+  assert.ok(band, "End band");
+  const eyebrow = elements(band.content, "p").find(({ attrs }) => classes(attrs).includes("land-eyebrow"));
+  assert.ok(eyebrow);
+  assert.equal(elementText(eyebrow), "● Open source. Apache 2.0.");
+  assert.deepEqual(elements(eyebrow.content, "b").map(elementText), ["●"]);
+  const [heading] = elements(band.content, "h2");
+  assert.equal(heading?.content.replace(/<[^>]+>/g, ""), "Keep it on your engine.");
+  assert.equal(heading?.attrs["aria-label"], "Keep it on your engine.");
+  const actions = elements(band.content, "div").find(({ attrs }) => classes(attrs).includes("land-cta"));
+  assert.ok(actions);
+  assert.deepEqual(links(actions.content), [
+    ["#install", "Install it"],
+    [dashboardUrl, "Open the live dashboard"],
   ]);
+  checkCommand(actions.content, "end-cmd");
+  const footers = elements(band.content, "footer");
+  assert.equal(footers.length, 1);
+  assert.ok(classes(footers[0].attrs).includes("land-footer"));
+  assert.doesNotMatch(elementText(band), otherProducts);
 });
 
 test("built links go to the app and carry no canister", async () => {
@@ -472,17 +515,30 @@ test("built links go to the app and carry no canister", async () => {
       .filter((t) => t.name === "a")
       .map((t) => t.attrs.href);
     const hrefCount = (h: string): number => hrefs.filter((x) => x === h).length;
-    assert.equal(hrefCount("https://ccccc-cc.icp.net/site/?id=landing"), 2);
+    assert.equal(hrefCount(dashboardUrl), 3);
     assert.ok(!built.includes("?canister="));
     assert.ok(hrefs.includes("/index.html"));
-    assert.equal(hrefCount("/docs/index.html"), 3);
+    assert.equal(hrefCount("/docs/index.html"), 2);
     assert.equal(hrefCount("/docs/index.html#csp-title"), 1);
-    assert.equal(hrefCount(GITHUB_URL), 3);
+    assert.equal(hrefCount(GITHUB_URL), 2);
     assert.ok(codeLines(built, "install-commands").includes(`git clone ${GITHUB_URL}`));
     assert.equal(hrefCount("#install"), 3);
   } finally {
     rmSync(out, { recursive: true, force: true });
   }
+});
+
+test("landing.css defines the heading scale, home width and mobile nav", () => {
+  const rules = cssRules(readStyle("landing"));
+  const base = (selector: string) => rules.find((r) => r.media === null && r.selectors.includes(selector))?.decls;
+  assert.equal(base(".land .land-h1")?.["font-size"], "clamp(52px, 10.4vw, 160px)");
+  assert.equal(base(".land .land-h2")?.["font-size"], "clamp(38px, 6.2vw, 92px)");
+  assert.equal(base(".land-home .dash-wrap")?.["max-width"], "1240px");
+  const mobileNav = rules.find(
+    (r) =>
+      r.media === "(max-width: 900px)" && r.selectors.includes(".land .dash-top:not(:has(.dash-nav-toggle)) .dash-nav"),
+  );
+  assert.equal(mobileNav?.decls.display, "none");
 });
 
 test("landing.css uses only declared tokens and no raw colour", () => {
