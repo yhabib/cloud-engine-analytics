@@ -9,6 +9,7 @@ import { useClient } from "../components/useClient.ts";
 import { pageCanisterId } from "../lib/canister-id.ts";
 import { docsUrl } from "../lib/docs-url.ts";
 import { NO_SITE, NOT_PUBLIC } from "../lib/errors.ts";
+import { FILTER_RANGE_TOO_LARGE } from "../lib/filters.ts";
 import { canisterParam } from "../lib/links.ts";
 import { reportStatus } from "../lib/status.ts";
 import { ownerCommand } from "../lib/onboarding.ts";
@@ -17,6 +18,7 @@ import { readSingleKeys, shortcutOf, writeSingleKeys } from "../lib/shortcuts.ts
 import { ChartPanel } from "./ChartPanel.tsx";
 import { Devices } from "./Devices.tsx";
 import { Events } from "./Events.tsx";
+import { FilterBar } from "./FilterBar.tsx";
 import { Header } from "./Header.tsx";
 import { Help } from "./Help.tsx";
 import { Live } from "./Live.tsx";
@@ -25,7 +27,7 @@ import { Places } from "./Places.tsx";
 import { RangeDialog } from "./RangeDialog.tsx";
 import { ChartContext, type ChartLink } from "./scrub.ts";
 import { Sources } from "./Sources.tsx";
-import type { SiteState } from "./types.ts";
+import type { SiteActions, SiteState } from "./types.ts";
 import { useSite } from "./useSite.ts";
 import { Waiting } from "./Waiting.tsx";
 
@@ -138,14 +140,16 @@ function SiteView({ site }: { site: string }) {
   if (!canisterId) {
     body = <Notice text={NO_CANISTER} action={{ label: "Read the docs", href: docsUrl() }} />;
   } else if (stats) {
-    body = <Report state={view} />;
+    body = <Report state={view} actions={actions} />;
   } else if (status === "not-found") {
     const href = sitePath(null, { canister: canisterParam(window.location.search) ?? undefined });
     body = <Notice text={NO_SITE} action={{ label: "Show all sites", href }} />;
   } else if (status === "waiting") {
     body = <Waiting site={site} canisterId={canisterId} />;
   } else if (status === "error") {
-    if (state.error === NOT_PUBLIC && !auth.signedIn) {
+    if (state.error === FILTER_RANGE_TOO_LARGE) {
+      body = <Notice text={FILTER_RANGE_TOO_LARGE} />;
+    } else if (state.error === NOT_PUBLIC && !auth.signedIn) {
       body = <Notice text={NOT_PUBLIC} />;
     } else if (state.error === NOT_PUBLIC && !state.owner) {
       body = (
@@ -201,6 +205,7 @@ function SiteView({ site }: { site: string }) {
               <Live count={view.site ? view.live : null} onOpen={() => actions.selectRange("realtime")} />
             </Header>
           </div>
+          <FilterBar state={view} actions={actions} />
           <ChartPanel state={view} actions={actions} />
         </div>
       </div>
@@ -234,22 +239,23 @@ function SiteView({ site }: { site: string }) {
   );
 }
 
-function Report({ state }: { state: SiteState }) {
+function Report({ state, actions }: { state: SiteState; actions: SiteActions }) {
   const { stats } = state;
   if (!stats) return null;
+  const onFilter = state.range === "realtime" ? undefined : actions.setFilter;
   return (
     <div class="ledger-parts">
       <div class="ledger">
         {state.range === "realtime" && <p class="ledger-window">Today (UTC)</p>}
         <div class="ledger-cols">
-          <Pages stats={stats} />
-          <Sources stats={stats} />
+          <Pages stats={stats} onFilter={onFilter} />
+          <Sources stats={stats} onFilter={onFilter} />
         </div>
         <div class="ledger-strip">
-          <Places stats={stats} />
-          <Devices stats={stats} />
+          <Places stats={stats} onFilter={onFilter} />
+          <Devices stats={stats} onFilter={onFilter} />
         </div>
-        <Events stats={stats} />
+        <Events stats={stats} onFilter={onFilter} />
       </div>
     </div>
   );
