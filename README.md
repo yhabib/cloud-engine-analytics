@@ -69,11 +69,12 @@ Then add a site and its allowed origins.
 The tracker comes from your own dashboard canister. It posts to your own backend canister.
 
 ```html
-<script defer
+<script
+  defer
   src="https://<your-dashboard-id>.icp.net/tracker.js"
   data-site-id="<your-site-id>"
-  data-canister-url="https://<your-backend-id>.icp.net">
-</script>
+  data-canister-url="https://<your-backend-id>.icp.net"
+></script>
 ```
 
 ### Upgrade
@@ -293,6 +294,20 @@ An owner can mark a site public with `set_site_public`. `list_sites` shows the f
 
 An owner sets the path patterns of a site with `set_path_patterns(site, patterns)`. It replaces the whole list (an empty list clears it) and `list_sites` shows the list as `pathPatterns`. It returns `err` with "not an owner" for a caller that is not an owner, "unknown site" for a missing site, "invalid path pattern: <pattern>" for the first invalid pattern, and "too many path patterns" when more than 50 remain after exact duplicates are dropped (the first one is kept). `add_site` on an existing site and `delete_site_data` keep the patterns; `remove_site` drops them. The rules are in "What the canister stores".
 
+## Time zone
+
+An owner sets an IANA time zone for each site in the settings, or with `set_site_time_zone(site, zone, offsets)`. `site_time_zone(site)` reads it, with the access rule of `stats`. A site with no zone is in UTC.
+
+The canister has no time zone database and must not get one. The dashboard computes the UTC offsets of the zone with the browser's `Intl`, for now and the next 10 years, and sends them with the name. The rules:
+
+- `offsets` has 1 to 48 entries `{ from; minutes }`, with `from` (Unix seconds) ascending and `minutes` from -840 to 840. The first entry is not in the future.
+- The name has 1 to 64 characters.
+- The `err` texts are "invalid time zone" (the name) and "invalid offsets" (the table). Other errors are "not an owner" and "unknown site".
+
+The settings page sends a new table for the same zone when the stored one has less than 5 years left. `remove_site` deletes the zone.
+
+No count changes yet: days stay UTC days until a later release counts them in the site's zone, from the next local midnight.
+
 ## Viewers
 
 An owner can add viewers to a site. A viewer is an Internet Identity principal that may read that site only: `stats`, `hourly`, `live`, `realtime`, and that site in `overview`. A viewer cannot call `list_sites` or change anything; those calls return `err` with "not an owner". For any other site, a viewer is treated like any other caller.
@@ -313,7 +328,12 @@ Only an owner can call these three methods. Any other caller, including a contro
 Add the script to every page of the app:
 
 ```html
-<script defer src="https://<your-dashboard-id>.icp.net/tracker.js" data-site-id="SITE" data-canister-url="https://<your-backend-id>.icp.net"></script>
+<script
+  defer
+  src="https://<your-dashboard-id>.icp.net/tracker.js"
+  data-site-id="SITE"
+  data-canister-url="https://<your-backend-id>.icp.net"
+></script>
 ```
 
 - `data-site-id` is the site ID added with `add_site`.
@@ -331,7 +351,14 @@ A hash change to a route hash (`#/...`) sends a page view whose path is the path
 To keep custom event calls made before `tracker.js` runs, put this inline classic script before the tracker tag:
 
 ```html
-<script>window.cea=window.cea||{q:[],track:function(n,v){cea.q.push([n,v])}}</script>
+<script>
+  window.cea = window.cea || {
+    q: [],
+    track: function (n, v) {
+      cea.q.push([n, v]);
+    },
+  };
+</script>
 ```
 
 When `tracker.js` loads, it sends the queued calls in order after the first page view. A Content Security Policy without `'unsafe-inline'` must allow this inline script with a hash or nonce in `script-src`.
@@ -343,7 +370,13 @@ There are two scripts. `tracker.js` is the default (about 1.5 kB gzipped, unchan
 Automatic events are off by default. To turn them on, swap the `src` to `tracker.auto.js` and add `data-auto-events="outbound,downloads"`:
 
 ```html
-<script defer src="https://<your-dashboard-id>.icp.net/tracker.auto.js" data-site-id="SITE" data-canister-url="https://<your-backend-id>.icp.net" data-auto-events="outbound,downloads"></script>
+<script
+  defer
+  src="https://<your-dashboard-id>.icp.net/tracker.auto.js"
+  data-site-id="SITE"
+  data-canister-url="https://<your-backend-id>.icp.net"
+  data-auto-events="outbound,downloads"
+></script>
 ```
 
 The tokens are separated by commas or spaces. Either one alone works, for example `data-auto-events="downloads"`.

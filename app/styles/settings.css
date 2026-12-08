@@ -320,3 +320,70 @@
 .dash .settings-main .settings__error:empty {
   display: none;
 }
+
+.sites__zone {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.dash .settings-main .zones__browser {
+  width: 100%;
+  margin-bottom: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--dash-rule);
+  border-radius: var(--radius-md, 8px);
+  background: transparent;
+  color: var(--dash-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dash .settings-main .zones__browser--on {
+  border-color: var(--dash-accent);
+  box-shadow: inset 0 0 0 1px var(--dash-accent);
+}
+
+.dash .settings-main .zones__list {
+  max-height: 14rem;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--dash-rule);
+  border-radius: var(--radius-md, 8px);
+}
+
+.dash .settings-main .zones__option,
+.dash .settings-main .zones__empty {
+  padding: var(--space-1) var(--space-3);
+  color: var(--dash-ink);
+  font-size: var(--text-sm);
+}
+
+.dash .settings-main .zones__option {
+  cursor: pointer;
+}
+
+.dash .settings-main .zones__option--active {
+  background: var(--dash-chip-hover);
+  outline: 1px solid var(--dash-rule);
+  outline-offset: -1px;
+}
+
+.dash .settings-main .zones__option[aria-selected="true"] {
+  background: var(--dash-accent);
+  color: var(--dash-on-accent);
+}
+
+.dash .settings-main .zones__empty {
+  color: var(--dash-ink-3);
+}
+
+.dash .settings-main .zones__selected {
+  margin: var(--space-2) 0 0;
+  color: var(--dash-ink-2);
+  font-size: var(--text-sm);
+}

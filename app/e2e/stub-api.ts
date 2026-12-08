@@ -4,7 +4,12 @@ import fixture from "./fixtures/canister.json";
 import type { Goal } from "../../shared/api-types.ts";
 
 type Row = { key: string; views: number; sessions: number; visitors: number };
-type Count = { views: number; sessions: number; visitors: number; bounces: number };
+type Count = {
+  views: number;
+  sessions: number;
+  visitors: number;
+  bounces: number;
+};
 type Data = typeof fixture;
 
 const DAY_MS = 86400000;
@@ -22,7 +27,20 @@ const sum = (rows: Count[]): Count => ({
   bounces: rows.reduce((a, r) => a + r.bounces, 0),
 });
 const unknownSite = (site: string) => new Error(`unknown site: ${site}`);
-const timeZones: Record<string, { zone: string; offsets: { from: number; minutes: number }[]; setAt: number }> = {};
+type StoredZone = {
+  zone: string;
+  offsets: { from: number; minutes: number }[];
+  setAt: number;
+};
+// A test seeds entries with localStorage "e2e-time-zones" (JSON { [site]: { zone, offsets, setAt } }) and reads the
+// setSiteTimeZone calls from window.__e2eTimeZoneCalls.
+const timeZones: Record<string, StoredZone> = JSON.parse(localStorage.getItem("e2e-time-zones") ?? "{}");
+const timeZoneCalls: {
+  site: string;
+  zone: string;
+  offsets: { from: number; minutes: number }[];
+}[] = [];
+(window as unknown as { __e2eTimeZoneCalls: typeof timeZoneCalls }).__e2eTimeZoneCalls = timeZoneCalls;
 const goals: Record<string, Goal[]> = {};
 const known = (site: string) => data.sites.some((s) => s.id === site);
 // Shared with createAuth: a signed-out visitor is refused the data of a private site.
@@ -125,7 +143,10 @@ function filteredStats(site: string, from: number, to: number, filters: { dimens
     ...rest,
     total: halve(rest.total),
     days: rest.days.map(halve),
-    durations: rest.durations.map((d) => ({ ...d, seconds: Math.floor(d.seconds / 2) })),
+    durations: rest.durations.map((d) => ({
+      ...d,
+      seconds: Math.floor(d.seconds / 2),
+    })),
     partial: false,
     firstDay: src.days.length === 0 ? null : today() - 89,
   };
@@ -140,7 +161,11 @@ function filteredStats(site: string, from: number, to: number, filters: { dimens
   } else {
     out.hours = [];
   }
-  return out as typeof rest & { hours: ReturnType<typeof hourRows>; partial: boolean; firstDay: number | null };
+  return out as typeof rest & {
+    hours: ReturnType<typeof hourRows>;
+    partial: boolean;
+    firstDay: number | null;
+  };
 }
 
 const hourRows = (rows: ({ hoursAgo: number } & Count)[], from: number, to: number) =>
@@ -169,7 +194,11 @@ export function createClient(
         firstDay: fs.firstDay,
         partial: fs.partial,
         visitors: fs.total.visitors,
-        goals: (goals[site] ?? []).map((g, i) => ({ name: g.name, conversions: 5 - i, visitors: 3 - Math.min(i, 2) })),
+        goals: (goals[site] ?? []).map((g, i) => ({
+          name: g.name,
+          conversions: 5 - i,
+          visitors: 3 - Math.min(i, 2),
+        })),
       });
     },
     hourly: (site: string, from: number, to: number) => {
@@ -202,7 +231,10 @@ export function createClient(
       const r = (data.realtime as Record<string, (typeof data.realtime)["landing"]>)[site] ?? data.realtime.landing;
       return later({
         live: r.live,
-        minutes: r.minutes.map(({ minutesAgo, ...m }) => ({ minute: thisMinute() - minutesAgo, ...m })),
+        minutes: r.minutes.map(({ minutesAgo, ...m }) => ({
+          minute: thisMinute() - minutesAgo,
+          ...m,
+        })),
       });
     },
     live: (site: string) => {
@@ -226,9 +258,16 @@ export function createClient(
     },
     siteTimeZone: async (site: string) => {
       if (!known(site)) throw new Error("not authorized");
-      return clone(timeZones[site] ?? { zone: "UTC", offsets: [{ from: 0, minutes: 0 }], setAt: null });
+      return clone(
+        timeZones[site] ?? {
+          zone: "UTC",
+          offsets: [{ from: 0, minutes: 0 }],
+          setAt: null,
+        },
+      );
     },
     setSiteTimeZone: async (site: string, zone: string, offsets: { from: number; minutes: number }[]) => {
+      timeZoneCalls.push(clone({ site, zone, offsets }));
       if (!known(site)) throw new Error("unknown site");
       timeZones[site] = clone({ zone, offsets, setAt: Date.now() });
     },
