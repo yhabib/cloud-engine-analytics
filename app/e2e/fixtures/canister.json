@@ -3878,6 +3878,64 @@
           "exits": 40,
           "bounces": 20
         }
+      ],
+      "durations": [
+        {
+          "daysAgo": 13,
+          "seconds": 3750
+        },
+        {
+          "daysAgo": 12,
+          "seconds": 5478
+        },
+        {
+          "daysAgo": 11,
+          "seconds": 7462
+        },
+        {
+          "daysAgo": 10,
+          "seconds": 5544
+        },
+        {
+          "daysAgo": 9,
+          "seconds": 5400
+        },
+        {
+          "daysAgo": 8,
+          "seconds": 7304
+        },
+        {
+          "daysAgo": 7,
+          "seconds": 5642
+        },
+        {
+          "daysAgo": 6,
+          "seconds": 7410
+        },
+        {
+          "daysAgo": 5,
+          "seconds": 5671
+        },
+        {
+          "daysAgo": 4,
+          "seconds": 8211
+        },
+        {
+          "daysAgo": 3,
+          "seconds": 11135
+        },
+        {
+          "daysAgo": 2,
+          "seconds": 5605
+        },
+        {
+          "daysAgo": 1,
+          "seconds": 8025
+        },
+        {
+          "daysAgo": 0,
+          "seconds": 5831
+        }
       ]
     }
   },

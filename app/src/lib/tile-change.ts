@@ -1,4 +1,5 @@
-import { type Count, metricValue } from "./shared.ts";
+import type { Count } from "@cloud-engine-analytics/shared/metrics.ts";
+import { metricValue } from "./shared.ts";
 
 export type TileChange = {
   pct: number;
