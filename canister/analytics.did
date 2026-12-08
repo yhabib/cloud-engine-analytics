@@ -1,3 +1,13 @@
+type UnitResult = 
+ variant {
+   err: text;
+   ok;
+ };
+type StatsResult = 
+ variant {
+   err: text;
+   ok: Stats;
+ };
 type Stats = 
  record {
    browsers: vec Row;
@@ -22,12 +32,22 @@ type Stats =
    utmMediums: vec Row;
    utmSources: vec Row;
  };
+type SiteInfosResult = 
+ variant {
+   err: text;
+   ok: vec SiteInfo;
+ };
 type SiteInfo = 
  record {
    id: text;
    isPublic: bool;
    origins: vec text;
    pathPatterns: vec text;
+ };
+type SiteHoursResult = 
+ variant {
+   err: text;
+   ok: vec SiteHours;
  };
 type SiteHours = 
  record {
@@ -41,55 +61,10 @@ type Row =
    views: nat;
    visitors: nat;
  };
-type Result_9 = 
+type ResourcesResult = 
  variant {
    err: text;
-   ok: FilteredStats;
- };
-type Result_8 = 
- variant {
-   err: text;
-   ok: vec principal;
- };
-type Result_7 = 
- variant {
-   err: text;
-   ok: vec HourRow;
- };
-type Result_6 = 
- variant {
-   err: text;
-   ok: vec SiteInfo;
- };
-type Result_5 = 
- variant {
-   err: text;
-   ok: nat;
- };
-type Result_4 = 
- variant {
-   err: text;
-   ok: vec SiteHours;
- };
-type Result_3 = 
- variant {
-   err: text;
-   ok: vec RawHitDay;
- };
-type Result_2 = 
- variant {
-   err: text;
-   ok: Realtime;
- };
-type Result_1 = 
- variant {
-   err: text;
-   ok;
- };
-type Result = 
- variant {
-   err: text;
-   ok: Stats;
+   ok: Resources;
  };
 type Resources = 
  record {
@@ -97,16 +72,31 @@ type Resources =
    memoryBytes: nat;
    stableMemoryBytes: nat;
  };
+type RealtimeResult = 
+ variant {
+   err: text;
+   ok: Realtime;
+ };
 type Realtime = 
  record {
    live: nat;
    minutes: vec MinuteRow;
+ };
+type RawHitDaysResult = 
+ variant {
+   err: text;
+   ok: vec RawHitDay;
  };
 type RawHitDay = 
  record {
    day: nat;
    full: bool;
    rows: nat;
+ };
+type PrincipalsResult = 
+ variant {
+   err: text;
+   ok: vec principal;
  };
 type PageRow = 
  record {
@@ -115,6 +105,11 @@ type PageRow =
    key: text;
    sessions: nat;
    views: nat;
+ };
+type NatResult = 
+ variant {
+   err: text;
+   ok: nat;
  };
 type MinuteRow = 
  record {
@@ -144,6 +139,11 @@ type HttpRequest =
    method: text;
    url: text;
  };
+type HourRowsResult = 
+ variant {
+   err: text;
+   ok: vec HourRow;
+ };
 type HourRow = 
  record {
    bounces: nat;
@@ -156,6 +156,11 @@ type HeaderField =
  record {
    text;
    text;
+ };
+type FilteredStatsResult = 
+ variant {
+   err: text;
+   ok: FilteredStats;
  };
 type FilteredStats = 
  record {
@@ -216,31 +221,31 @@ type Count =
    visitors: nat;
  };
 service : {
-  add_owner: (p: principal) -> (Result_1);
-  add_site: (id: text, origins: vec text) -> (Result_1);
-  add_viewer: (site: text, p: principal) -> ();
-  delete_site_data: (site: text) -> (Result_1);
+  add_owner: (p: principal) -> (UnitResult);
+  add_site: (id: text, origins: vec text) -> (UnitResult);
+  add_viewer: (site: text, p: principal) -> (UnitResult);
+  delete_site_data: (site: text) -> (UnitResult);
   filtered_stats: (site: text, from: nat, to: nat, filters: vec Filter) ->
-   (Result_9) query;
-  get_owners: () -> (Result_8) query;
+   (FilteredStatsResult) query;
+  get_owners: () -> (PrincipalsResult) query;
   health: () -> (text) query;
-  hourly: (site: text, fromHour: nat, toHour: nat) -> (Result_7) query;
+  hourly: (site: text, fromHour: nat, toHour: nat) -> (HourRowsResult) query;
   http_request: (req: HttpRequest) -> (HttpResponse) query;
   http_request_update: (req: HttpUpdateRequest) -> (HttpResponse);
   list_public_sites: () -> (vec text) query;
-  list_sites: () -> (Result_6) query;
-  list_viewers: (site: text) -> (vec principal) query;
-  live: (site: text) -> (Result_5) query;
-  overview: (fromHour: nat, toHour: nat) -> (Result_4) query;
-  raw_hit_days: (site: text) -> (Result_3) query;
-  realtime: (site: text) -> (Result_2) query;
-  remove_owner: (p: principal) -> (Result_1);
-  remove_site: (id: text) -> (Result_1);
-  remove_viewer: (site: text, p: principal) -> ();
-  resources: () -> (Resources) query;
-  set_owners: (list: vec principal) -> (Result_1);
-  set_path_patterns: (site: text, patterns: vec text) -> ();
-  set_site_public: (id: text, isPublic: bool) -> (Result_1);
-  stats: (site: text, from: nat, to: nat) -> (Result) query;
+  list_sites: () -> (SiteInfosResult) query;
+  list_viewers: (site: text) -> (PrincipalsResult) query;
+  live: (site: text) -> (NatResult) query;
+  overview: (fromHour: nat, toHour: nat) -> (SiteHoursResult) query;
+  raw_hit_days: (site: text) -> (RawHitDaysResult) query;
+  realtime: (site: text) -> (RealtimeResult) query;
+  remove_owner: (p: principal) -> (UnitResult);
+  remove_site: (id: text) -> (UnitResult);
+  remove_viewer: (site: text, p: principal) -> (UnitResult);
+  resources: () -> (ResourcesResult) query;
+  set_owners: (list: vec principal) -> (UnitResult);
+  set_path_patterns: (site: text, patterns: vec text) -> (UnitResult);
+  set_site_public: (id: text, isPublic: bool) -> (UnitResult);
+  stats: (site: text, from: nat, to: nat) -> (StatsResult) query;
   version: () -> (text) query;
 }

@@ -19,7 +19,6 @@ import Option "mo:core/Option";
 import Principal "mo:core/Principal";
 import PureMap "mo:core/pure/Map";
 import Random "mo:core/Random";
-import Result "mo:core/Result";
 import RateLimit "RateLimit";
 import Rejects "Rejects";
 import Rollup "Rollup";
@@ -178,12 +177,12 @@ persistent actor Analytics {
     Health.version();
   };
 
-  public shared query ({ caller }) func resources() : async Types.Resources {
+  public shared query ({ caller }) func resources() : async Types.ResourcesResult {
     // Prim.rts_stable_memory_size() is the IC stable memory size in 64 KiB pages (Nat),
     // Prim.rts_memory_size() the Wasm main memory size in bytes (Nat).
     switch (Health.resources(Owners.isOwner(owners, caller), Cycles.balance(), Prim.rts_stable_memory_size(), Prim.rts_memory_size())) {
-      case (?r) r;
-      case null Runtime.trap(Errors.notAnOwner);
+      case (?r) #ok r;
+      case null #err(Errors.notAnOwner);
     };
   };
 
@@ -246,10 +245,6 @@ persistent actor Analytics {
     };
   };
 
-  func requireOwner(caller : Principal) {
-    if (not Owners.isOwner(owners, caller)) Runtime.trap(Errors.notAnOwner);
-  };
-
   func deleteData(site : Text) {
     dayStateV5 := Store.deleteSite(dayStateV5, site);
     monthStateV5 := Rollup.deleteSite(monthStateV5, site);
@@ -260,18 +255,18 @@ persistent actor Analytics {
     hits := Hits.deleteSite(hits, site);
   };
 
-  public shared query ({ caller }) func get_owners() : async Result.Result<[Principal], Text> {
+  public shared query ({ caller }) func get_owners() : async Types.PrincipalsResult {
     if (not (Principal.isController(caller) or Owners.isOwner(owners, caller))) return #err(Errors.notAuthorized);
     #ok owners;
   };
 
-  public shared ({ caller }) func set_owners(list : [Principal]) : async Result.Result<(), Text> {
+  public shared ({ caller }) func set_owners(list : [Principal]) : async Types.UnitResult {
     if (not Principal.isController(caller)) return #err(Errors.onlyController);
     owners := Owners.normalize(list);
     #ok;
   };
 
-  public shared ({ caller }) func add_owner(p : Principal) : async Result.Result<(), Text> {
+  public shared ({ caller }) func add_owner(p : Principal) : async Types.UnitResult {
     if (not (Principal.isController(caller) or Owners.isOwner(owners, caller))) return #err(Errors.notAnOwner);
     switch (Owners.add(owners, p)) {
       case (#err msg) #err msg;
@@ -279,7 +274,7 @@ persistent actor Analytics {
     };
   };
 
-  public shared ({ caller }) func remove_owner(p : Principal) : async Result.Result<(), Text> {
+  public shared ({ caller }) func remove_owner(p : Principal) : async Types.UnitResult {
     if (not (Principal.isController(caller) or Owners.isOwner(owners, caller))) return #err(Errors.notAnOwner);
     switch (Owners.remove(owners, p)) {
       case (#err msg) #err msg;
@@ -287,26 +282,27 @@ persistent actor Analytics {
     };
   };
 
-  public shared ({ caller }) func add_viewer(site : Text, p : Principal) : async () {
-    requireOwner(caller);
-    if (Sites.find(sites, site) == null) Runtime.trap(Errors.unknownSite);
+  public shared ({ caller }) func add_viewer(site : Text, p : Principal) : async Types.UnitResult {
+    if (not Owners.isOwner(owners, caller)) return #err(Errors.notAnOwner);
+    if (Sites.find(sites, site) == null) return #err(Errors.unknownSite);
     switch (Viewers.add(siteViewers, site, p)) {
-      case (#err msg) Runtime.trap(msg);
-      case (#ok s) { siteViewers := s };
+      case (#err msg) #err msg;
+      case (#ok s) { siteViewers := s; #ok };
     };
   };
 
-  public shared ({ caller }) func remove_viewer(site : Text, p : Principal) : async () {
-    requireOwner(caller);
+  public shared ({ caller }) func remove_viewer(site : Text, p : Principal) : async Types.UnitResult {
+    if (not Owners.isOwner(owners, caller)) return #err(Errors.notAnOwner);
     siteViewers := Viewers.remove(siteViewers, site, p);
+    #ok;
   };
 
-  public shared query ({ caller }) func list_viewers(site : Text) : async [Principal] {
-    requireOwner(caller);
-    Viewers.list(siteViewers, site);
+  public shared query ({ caller }) func list_viewers(site : Text) : async Types.PrincipalsResult {
+    if (not Owners.isOwner(owners, caller)) return #err(Errors.notAnOwner);
+    #ok(Viewers.list(siteViewers, site));
   };
 
-  public shared ({ caller }) func add_site(id : Text, origins : [Text]) : async Result.Result<(), Text> {
+  public shared ({ caller }) func add_site(id : Text, origins : [Text]) : async Types.UnitResult {
     if (not Owners.isOwner(owners, caller)) return #err(Errors.notAnOwner);
     switch (Sites.make(id, origins)) {
       case (#err msg) #err msg;
@@ -314,7 +310,7 @@ persistent actor Analytics {
     };
   };
 
-  public shared query ({ caller }) func list_sites() : async Result.Result<[Types.SiteInfo], Text> {
+  public shared query ({ caller }) func list_sites() : async Types.SiteInfosResult {
     if (not Owners.isOwner(owners, caller)) return #err(Errors.notAnOwner);
     #ok(Array.map<Sites.Site, Types.SiteInfo>(
       sites,
@@ -326,18 +322,19 @@ persistent actor Analytics {
     Sites.publicIds(sites, publicSites);
   };
 
-  public shared ({ caller }) func set_path_patterns(site : Text, patterns : [Text]) : async () {
-    requireOwner(caller);
-    if (Sites.find(sites, site) == null) Runtime.trap(Errors.unknownSite);
+  public shared ({ caller }) func set_path_patterns(site : Text, patterns : [Text]) : async Types.UnitResult {
+    if (not Owners.isOwner(owners, caller)) return #err(Errors.notAnOwner);
+    if (Sites.find(sites, site) == null) return #err(Errors.unknownSite);
     switch (PathPatterns.normalize(patterns)) {
-      case (#err msg) Runtime.trap(msg);
+      case (#err msg) #err msg;
       case (#ok list) {
         pathPatterns := if (list.size() == 0) PureMap.remove(pathPatterns, Text.compare, site) else PureMap.add(pathPatterns, Text.compare, site, list);
+        #ok;
       };
     };
   };
 
-  public shared ({ caller }) func remove_site(id : Text) : async Result.Result<(), Text> {
+  public shared ({ caller }) func remove_site(id : Text) : async Types.UnitResult {
     if (not Owners.isOwner(owners, caller)) return #err(Errors.notAnOwner);
     sites := Sites.remove(sites, id);
     publicSites := Sites.setPublic(publicSites, id, false);
@@ -347,14 +344,14 @@ persistent actor Analytics {
     #ok;
   };
 
-  public shared ({ caller }) func set_site_public(id : Text, isPublic : Bool) : async Result.Result<(), Text> {
+  public shared ({ caller }) func set_site_public(id : Text, isPublic : Bool) : async Types.UnitResult {
     if (not Owners.isOwner(owners, caller)) return #err(Errors.notAnOwner);
     if (Sites.find(sites, id) == null) return #err(Errors.unknownSite);
     publicSites := Sites.setPublic(publicSites, id, isPublic);
     #ok;
   };
 
-  public shared query ({ caller }) func stats(site : Text, from : Nat, to : Nat) : async Result.Result<Types.Stats, Text> {
+  public shared query ({ caller }) func stats(site : Text, from : Nat, to : Nat) : async Types.StatsResult {
     if (not Sites.canRead(sites, publicSites, site, Owners.isOwner(owners, caller) or Viewers.isViewer(siteViewers, site, caller))) return #err(Errors.notAuthorized);
     if (from > to) return #err(Errors.invalidRange);
     let (f, t) = Stats.clampRange(from, to, Visitor.dayOf(Time.now()));
@@ -365,20 +362,20 @@ persistent actor Analytics {
   };
 
   // Totals, days and hours of the raw hits that match the filters (the lists come in a later change).
-  public shared query ({ caller }) func filtered_stats(site : Text, from : Nat, to : Nat, filters : [Types.Filter]) : async Result.Result<Types.FilteredStats, Text> {
+  public shared query ({ caller }) func filtered_stats(site : Text, from : Nat, to : Nat, filters : [Types.Filter]) : async Types.FilteredStatsResult {
     if (not Sites.canRead(sites, publicSites, site, Owners.isOwner(owners, caller) or Viewers.isViewer(siteViewers, site, caller))) return #err(Errors.notAuthorized);
     if (from > to) return #err(Errors.invalidRange);
     FilteredStats.compute(hits, site, from, to, filters, Time.now(), Hits.maxScanRows);
   };
 
-  public shared query ({ caller }) func hourly(site : Text, fromHour : Nat, toHour : Nat) : async Result.Result<[Types.HourRow], Text> {
+  public shared query ({ caller }) func hourly(site : Text, fromHour : Nat, toHour : Nat) : async Types.HourRowsResult {
     if (not Sites.canRead(sites, publicSites, site, Owners.isOwner(owners, caller) or Viewers.isViewer(siteViewers, site, caller))) return #err(Errors.notAuthorized);
     if (fromHour > toHour) return #err(Errors.invalidRange);
     let nowHour = Hourly.hourOf(Time.now());
     #ok(Hourly.rows(hourlyState, site, fromHour, Nat.min(toHour, nowHour), nowHour));
   };
 
-  public shared query ({ caller }) func overview(fromHour : Nat, toHour : Nat) : async Result.Result<[Types.SiteHours], Text> {
+  public shared query ({ caller }) func overview(fromHour : Nat, toHour : Nat) : async Types.SiteHoursResult {
     let all = Array.map<Sites.Site, Text>(sites, func(s) { s.id });
     let ids = Viewers.readableIds(all, Sites.publicIds(sites, publicSites), siteViewers, caller, Owners.isOwner(owners, caller));
     if (fromHour > toHour) return #err(Errors.invalidRange);
@@ -386,7 +383,7 @@ persistent actor Analytics {
     #ok(Hourly.overview(hourlyState, ids, fromHour, Nat.min(toHour, nowHour), nowHour));
   };
 
-  public shared query ({ caller }) func realtime(site : Text) : async Result.Result<Types.Realtime, Text> {
+  public shared query ({ caller }) func realtime(site : Text) : async Types.RealtimeResult {
     let now = Time.now();
     switch (Live.read(liveState, sites, publicSites, site, Owners.isOwner(owners, caller) or Viewers.isViewer(siteViewers, site, caller), now)) {
       case (?n) { #ok { live = n; minutes = Minutes.rows(minutes, site, now) } };
@@ -394,20 +391,20 @@ persistent actor Analytics {
     };
   };
 
-  public shared query ({ caller }) func live(site : Text) : async Result.Result<Nat, Text> {
+  public shared query ({ caller }) func live(site : Text) : async Types.NatResult {
     switch (Live.read(liveState, sites, publicSites, site, Owners.isOwner(owners, caller) or Viewers.isViewer(siteViewers, site, caller), Time.now())) {
       case (?n) #ok n;
       case null #err(Errors.notAuthorized);
     };
   };
 
-  public shared ({ caller }) func delete_site_data(site : Text) : async Result.Result<(), Text> {
+  public shared ({ caller }) func delete_site_data(site : Text) : async Types.UnitResult {
     if (not Owners.isOwner(owners, caller)) return #err(Errors.notAnOwner);
     deleteData(site);
     #ok;
   };
 
-  public shared query ({ caller }) func raw_hit_days(site : Text) : async Result.Result<[Hits.RawHitDay], Text> {
+  public shared query ({ caller }) func raw_hit_days(site : Text) : async Types.RawHitDaysResult {
     if (not Owners.isOwner(owners, caller)) return #err(Errors.notAnOwner);
     #ok(Hits.days(hits, site));
   };
