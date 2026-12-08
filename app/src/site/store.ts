@@ -1,8 +1,11 @@
 import { type ChangeStats, hourTotals, previousPeriod } from "../lib/changes.ts";
 import { errorMessage, isNotAuthorized, isUnknownSite, NO_SITE } from "../lib/errors.ts";
+import { FILTER_RANGE_TOO_LARGE, readFilters, removeFilter, setFilter, withFilters } from "../lib/filters.ts";
 import { createNoteStore, type NoteStorage } from "../lib/notes.ts";
 import {
   CUSTOM_RANGE,
+  type Filter,
+  type FilterDimension,
   type FullClient,
   type HourRow,
   isoOfDay,
@@ -29,6 +32,8 @@ export const POLL_MS = 5000;
 export const POLL_FAST_FOR_MS = 300000;
 export const POLL_SLOW_MS = 60000;
 export const RETENTION_DAYS = 396;
+
+const RANGE_TOO_LARGE = /range too large for a filter/i;
 
 const NOT_OWNER_NOTES = "Only owners can change notes.";
 
@@ -109,6 +114,8 @@ export function createSiteStore({
     to: null,
     zone: initialParams.tz === "utc" ? "utc" : "local",
     metric: initialParams.metric,
+    filters: readFilters(initialSearch),
+    filterInfo: null,
     status: "loading",
     error: "",
     loading: false,
@@ -283,19 +290,109 @@ export function createSiteStore({
     schedulePoll();
   }
 
-  function pathForSite(targetSite: string): string {
-    return sitePath(targetSite, {
-      canister: canister ?? undefined,
-      range: state.range,
-      ...customDates(state.range, custom),
-      metric: state.metric,
-      tz: state.zone,
-      ...(state.range === NOTE_RANGE ? { day: state.day } : {}),
-    });
+  function pathForSite(targetSite: string, filters: readonly Filter[] = []): string {
+    return withFilters(
+      sitePath(targetSite, {
+        canister: canister ?? undefined,
+        range: state.range,
+        ...customDates(state.range, custom),
+        metric: state.metric,
+        tz: state.zone,
+        ...(state.range === NOTE_RANGE ? { day: state.day } : {}),
+      }),
+      filters,
+    );
   }
 
   function writeUrl(): void {
-    setUrl(pathForSite(state.site));
+    setUrl(pathForSite(state.site, state.filters));
+  }
+
+  async function loadFiltered(
+    activeClient: FullClient,
+    id: number,
+    filters: Filter[],
+    range: string,
+    kind: string,
+    from: number,
+    to: number,
+    prevPeriod: ReturnType<typeof previousPeriod>,
+  ): Promise<void> {
+    const result = await activeClient.filteredStats(site, from, to, filters);
+    if (id !== seq) return;
+    const firstDay = result.firstDay;
+    const shownFrom = firstDay === null ? from : Math.min(Math.max(from, firstDay), to);
+    const { hours, firstDay: _first, partial, ...rest } = result;
+    const stats: SiteStats = { ...rest, from: shownFrom, eventDays: [], rejected: 0 };
+    const filterInfo = {
+      firstDay,
+      partial,
+      clipped: firstDay === null || firstDay > from || range === "12m",
+    };
+    let prev: ChangeStats | null = null;
+    let previousRows: SiteState["previousRows"] = null;
+    let cur: ChangeStats | null = null;
+    if (prevPeriod && firstDay !== null) {
+      const prevStart = prevPeriod.kind === "days" ? prevPeriod.from : Math.floor(prevPeriod.prevFromHour / 24);
+      if (prevStart >= firstDay) {
+        try {
+          if (prevPeriod.kind === "days") {
+            const p = await activeClient.filteredStats(site, prevPeriod.from, prevPeriod.to, filters);
+            if (p) {
+              const { hours: _h, firstDay: _f, partial: _p, ...pRest } = p;
+              prev = { ...pRest, from: prevPeriod.from, eventDays: [], rejected: 0 } as SiteStats;
+              previousRows = { ...prevPeriod, days: p.days };
+            }
+          } else {
+            const p = await activeClient.filteredStats(site, prevStart, prevStart, filters);
+            if (p) {
+              const { prevFromHour, prevToHour } = prevPeriod;
+              prev = hourTotals(p.hours, prevFromHour, prevToHour);
+              previousRows = { kind: "hours", fromHour: prevFromHour, hours: p.hours };
+              cur = hourTotals(hours, prevPeriod.fromHour, prevPeriod.toHour);
+            }
+          }
+        } catch {
+          prev = null;
+          previousRows = null;
+          cur = null;
+        }
+        if (id !== seq) return;
+      }
+    }
+    emit({
+      status: "ready",
+      error: "",
+      loading: false,
+      from: shownFrom,
+      stats,
+      filterInfo,
+      previous: prev,
+      previousRows,
+      current: cur,
+      hours: kind === "hour" ? hours : null,
+      realtime: null,
+    });
+    if (kind === "day") loadBaseline();
+  }
+
+  function changeFilters(next: Filter[]): void {
+    const same =
+      next.length === state.filters.length &&
+      next.every((f, i) => {
+        const o = state.filters[i];
+        return (
+          o.dimension === f.dimension && o.keys.length === f.keys.length && o.keys.every((k, j) => k === f.keys[j])
+        );
+      });
+    if (same) return;
+    state = { ...state, filters: next };
+    writeUrl();
+    if (!client || state.range === "realtime") {
+      notify();
+      return;
+    }
+    void load();
   }
 
   async function load(): Promise<void> {
@@ -328,6 +425,11 @@ export function createSiteStore({
         nowMs: now(),
         oldestDay: today - (RETENTION_DAYS - 1),
       });
+      const filters = state.filters;
+      if (filters.length > 0 && range !== "realtime") {
+        await loadFiltered(client, id, filters, range, kind, from, to, prevPeriod);
+        return;
+      }
       const [stats, extra, previous] = await Promise.all([
         client.stats(site, from, to),
         kind === "hour"
@@ -361,6 +463,7 @@ export function createSiteStore({
             error: "",
             loading: false,
             stats: null,
+            filterInfo: null,
             previous: null,
             previousRows: null,
             current: null,
@@ -391,6 +494,7 @@ export function createSiteStore({
         error: "",
         loading: false,
         stats: stats as SiteStats,
+        filterInfo: null,
         previous: prev,
         previousRows,
         current: cur,
@@ -407,6 +511,22 @@ export function createSiteStore({
           error: NO_SITE,
           loading: false,
           stats: null,
+          filterInfo: null,
+          previous: null,
+          previousRows: null,
+          current: null,
+          hours: null,
+          realtime: null,
+        });
+        return;
+      }
+      if (RANGE_TOO_LARGE.test(error instanceof Error ? error.message : String(error))) {
+        emit({
+          status: "error",
+          error: FILTER_RANGE_TOO_LARGE,
+          loading: false,
+          stats: null,
+          filterInfo: null,
           previous: null,
           previousRows: null,
           current: null,
@@ -423,6 +543,7 @@ export function createSiteStore({
         error: errorMessage(error),
         loading: false,
         stats: null,
+        filterInfo: null,
         previous: null,
         previousRows: null,
         current: null,
@@ -453,6 +574,8 @@ export function createSiteStore({
       to: null,
       zone: params.tz === "utc" ? "utc" : "local",
       metric: params.metric,
+      filters: readFilters(currentSearch),
+      filterInfo: null,
       status: "loading",
       error: "",
       loading: false,
@@ -552,6 +675,15 @@ export function createSiteStore({
       state = { ...state, zone };
       writeUrl();
       notify();
+    },
+    setFilter(filter: Filter) {
+      changeFilters(setFilter(state.filters, filter));
+    },
+    removeFilter(dimension: FilterDimension) {
+      changeFilters(removeFilter(state.filters, dimension));
+    },
+    clearFilters() {
+      changeFilters([]);
     },
     retry() {
       void (retryLoad ? load() : start());
