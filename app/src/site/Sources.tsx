@@ -1,14 +1,17 @@
 import { Tabs } from "../components/Tabs.tsx";
 import { noneLabel, referrerName, sortBy, visitorsOf } from "../lib/ledger.ts";
+import type { Filter, FilterDimension } from "../lib/shared.ts";
 import { BarList, FIRST_ROWS } from "./BarList.tsx";
 import { Details } from "./Details.tsx";
 import { SourceIcon } from "./icons.tsx";
+import { keyFilter } from "./row-filters.ts";
 import type { SiteStats } from "./types.ts";
 
-export function Sources(props: { stats: SiteStats }) {
+export function Sources(props: { stats: SiteStats; onFilter?: (filter: Filter) => void }) {
   const s = props.stats;
   const tab = (
     id: string,
+    dimension: FilterDimension,
     title: string,
     nameLabel: string,
     data: SiteStats["referrers"],
@@ -28,11 +31,13 @@ export function Sources(props: { stats: SiteStats }) {
         </>
       ),
       value,
+      filter: keyFilter(dimension, key),
+      name,
     }));
     return {
       id,
       title,
-      body: <BarList items={items} limit={FIRST_ROWS} />,
+      body: <BarList items={items} limit={FIRST_ROWS} onFilter={props.onFilter} />,
       action: (
         <Details
           title={title}
@@ -52,11 +57,13 @@ export function Sources(props: { stats: SiteStats }) {
       title="Sources"
       name="sources"
       tabs={[
-        tab("referrers", "Referrers", "Referrer", s.referrers, referrerName),
-        tab("utm-sources", "Source", "Source", s.utmSources, (key) => noneLabel(key, "No source")),
-        tab("utm-mediums", "Medium", "Medium", s.utmMediums, (key) => noneLabel(key, "No medium")),
-        tab("utm-campaigns", "Campaign", "Campaign", s.utmCampaigns, (key) => noneLabel(key, "No campaign")),
-        tab("refs", "Ref", "Ref", s.refs, (key) => noneLabel(key, "No ref")),
+        tab("referrers", "referrer", "Referrers", "Referrer", s.referrers, referrerName),
+        tab("utm-sources", "utmSource", "Source", "Source", s.utmSources, (key) => noneLabel(key, "No source")),
+        tab("utm-mediums", "utmMedium", "Medium", "Medium", s.utmMediums, (key) => noneLabel(key, "No medium")),
+        tab("utm-campaigns", "utmCampaign", "Campaign", "Campaign", s.utmCampaigns, (key) =>
+          noneLabel(key, "No campaign"),
+        ),
+        tab("refs", "ref", "Ref", "Ref", s.refs, (key) => noneLabel(key, "No ref")),
       ]}
     />
   );

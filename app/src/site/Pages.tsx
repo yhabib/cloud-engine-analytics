@@ -1,10 +1,12 @@
 import { Tabs } from "../components/Tabs.tsx";
 import { bounceRows, exitRows, sortBy, visitorsOf } from "../lib/ledger.ts";
+import type { Filter } from "../lib/shared.ts";
 import { BarList, FIRST_ROWS } from "./BarList.tsx";
 import { Details } from "./Details.tsx";
+import { keyFilter } from "./row-filters.ts";
 import type { SiteStats } from "./types.ts";
 
-export function Pages(props: { stats: SiteStats }) {
+export function Pages(props: { stats: SiteStats; onFilter?: (filter: Filter) => void }) {
   const s = props.stats;
   const top = sortBy<SiteStats["paths"][number]>(s.paths, visitorsOf).map((r) => ({
     key: r.key,
@@ -20,11 +22,14 @@ export function Pages(props: { stats: SiteStats }) {
           label: <span>{key}</span>,
           value,
           keyClass: "ledger-path",
+          filter: keyFilter("path", key),
+          name: key,
           text: percent ? `${value}%` : undefined,
         }))}
         limit={FIRST_ROWS}
         shared={!percent}
         fixedMax={percent ? 100 : undefined}
+        onFilter={props.onFilter}
       />
     ),
     action: (
