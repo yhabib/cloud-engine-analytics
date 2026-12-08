@@ -36,6 +36,30 @@ module {
     floorDiv(seconds + offsetAt(offsets, seconds) * 60, secondsPerDay);
   };
 
+  // The first Unix second whose local day is >= day.
+  public func startOf(offsets : [Types.ZoneOffset], day : Int) : Int {
+    if (offsets.size() == 0) return day * secondsPerDay;
+    var best : ?Int = null;
+    func consider(c : Int) {
+      if (dayOf(offsets, c) >= day) {
+        switch (best) {
+          case (?b) if (b <= c) return;
+          case null {};
+        };
+        best := ?c;
+      };
+    };
+    for (o in offsets.vals()) {
+      let c = day * secondsPerDay - o.minutes * 60;
+      if (offsetAt(offsets, c) == o.minutes) consider(c);
+      consider(o.from);
+    };
+    switch (best) {
+      case (?c) c;
+      case null day * secondsPerDay;
+    };
+  };
+
   // Nanoseconds from nowNs to the first instant after it whose local day is greater. Always >= 1.
   public func nsToNextMidnight(offsets : [Types.ZoneOffset], nowNs : Int) : Nat {
     let s = floorDiv(nowNs, nsPerSecond);
