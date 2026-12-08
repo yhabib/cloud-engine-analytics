@@ -20,6 +20,7 @@ import Principal "mo:core/Principal";
 import PureMap "mo:core/pure/Map";
 import Random "mo:core/Random";
 import RateLimit "RateLimit";
+import Durations "Durations";
 import Rejects "Rejects";
 import Rollup "Rollup";
 import Runtime "mo:core/Runtime";
@@ -72,6 +73,10 @@ persistent actor Analytics {
   // deploy: it starts empty on the upgrade that adds it; the other vars are unchanged.
   var hits : Hits.State = Hits.empty();
 
+  // Sum of the session durations in seconds per site and UTC day. Added after the first deploy:
+  // it starts empty on the upgrade that adds it; the other vars are unchanged.
+  var durations : Durations.State = Durations.empty();
+
   func patternsOf(site : Text) : [Text] {
     Option.get(PureMap.get(pathPatterns, Text.compare, site), []);
   };
@@ -80,10 +85,11 @@ persistent actor Analytics {
   transient var midnightTimer : ?Timer.TimerId = null;
 
   func resetNow() {
-    let s = DailyReset.run({ days = dayStateV5; live = liveState; hits; salt; visitorWindow; siteWindow }, Time.now());
+    let s = DailyReset.run({ days = dayStateV5; live = liveState; hits; durations; salt; visitorWindow; siteWindow }, Time.now());
     dayStateV5 := s.days;
     liveState := s.live;
     hits := s.hits;
+    durations := s.durations;
     salt := s.salt;
     visitorWindow := s.visitorWindow;
     siteWindow := s.siteWindow;
@@ -230,6 +236,7 @@ persistent actor Analytics {
       };
       hits := Hits.record(hits, site.id, keys.visitorKey, now, input, counted.sessions == 1 and hit.name == Types.pageview, Hits.maxRowsPerDay);
       if (hit.name == Types.pageview) {
+        durations := Durations.add(durations, site.id, Visitor.dayOf(now), counted.seconds);
         hourlyState := Hourly.record(hourlyState, site.id, now, counted);
         // Read the visitor's last page view before `Live.record` updates it.
         let newInMinute = switch (Live.lastSeen(liveState, site.id, keys.visitorKey)) {
@@ -253,6 +260,7 @@ persistent actor Analytics {
     hourlyState := Hourly.deleteSite(hourlyState, site);
     rejects := Rejects.deleteSite(rejects, site);
     hits := Hits.deleteSite(hits, site);
+    durations := Durations.deleteSite(durations, site);
   };
 
   public shared query ({ caller }) func get_owners() : async Types.PrincipalsResult {
@@ -357,7 +365,8 @@ persistent actor Analytics {
     let (f, t) = Stats.clampRange(from, to, Visitor.dayOf(Time.now()));
     let ds = Store.days(dayStateV5, site, f, t);
     #ok { Stats.computeParts(site, from, to, ds, Rollup.parts(monthStateV5, site, f, t, ds)) with
-      rejected = Rejects.total(rejects, site, f, t)
+      rejected = Rejects.total(rejects, site, f, t);
+      durations = Durations.rows(durations, site, f, t);
     };
   };
 
