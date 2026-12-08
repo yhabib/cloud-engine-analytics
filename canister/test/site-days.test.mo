@@ -38,10 +38,9 @@ suite("SiteDays", func() {
     let eFloor = SiteDays.current(s0, "a", plus13, nowSec * ns, floor);
     assert eFloor == { day = floor; start = nowSec; since = floor; local = d };
 
-    // negative local day is clamped to 0
-    let negSec : Int = -100;
-    let eNeg = SiteDays.current(s0, "a", [], negSec * ns, 0);
-    assert eNeg == { day = 0; start = negSec; since = 0; local = -1 };
+    // One nanosecond before the epoch rounds down to second -1 and clamps the day to 0.
+    let eNeg = SiteDays.current(s0, "a", [], -1, 0);
+    assert eNeg == { day = 0; start = -1; since = 0; local = -1 };
   });
 
   test("current and advance around local midnight for UTC+13 and UTC-8", func() {
@@ -54,21 +53,23 @@ suite("SiteDays", func() {
     assert unwrap(SiteDays.get(s1, "a")) == { day = d; start = Zone.startOf(plus13, d); since = d; local = d };
 
     // 1 second before local midnight: same local day, no reset
+    assert SiteDays.current(s1, "a", plus13, (m13 - 1) * ns, 0).day == d;
     let (s2, r2) = SiteDays.advance(s1, "a", plus13, (m13 - 1) * ns, 0);
     assert not r2;
     assert unwrap(SiteDays.get(s2, "a")).day == d;
 
-    // at local midnight: day grows by 1, reset is true
-    let cAfter = SiteDays.current(s2, "a", plus13, m13 * ns, 0);
-    assert cAfter == { day = d + 1; start = m13; since = d; local = d + 1 };
-    let (s3, r3) = SiteDays.advance(s2, "a", plus13, m13 * ns, 0);
+    // The day changes at midnight, and advancing one second later resets the site.
+    let after13 : SiteDays.Entry = { day = d + 1; start = m13; since = d; local = d + 1 };
+    assert SiteDays.current(s2, "a", plus13, m13 * ns, 0) == after13;
+    assert SiteDays.current(s2, "a", plus13, (m13 + 1) * ns, 0) == after13;
+    let (s3, r3) = SiteDays.advance(s2, "a", plus13, (m13 + 1) * ns, 0);
     assert r3;
-    assert unwrap(SiteDays.get(s3, "a")) == cAfter;
+    assert unwrap(SiteDays.get(s3, "a")) == after13;
 
     // second advance in the same local day gives false
-    let (s4, r4) = SiteDays.advance(s3, "a", plus13, (m13 + 1) * ns, 0);
+    let (s4, r4) = SiteDays.advance(s3, "a", plus13, (m13 + 2) * ns, 0);
     assert not r4;
-    assert unwrap(SiteDays.get(s4, "a")) == cAfter;
+    assert unwrap(SiteDays.get(s4, "a")) == after13;
 
     // UTC-8
     let m8 = Zone.startOf(minus8, d + 1);
@@ -76,12 +77,18 @@ suite("SiteDays", func() {
     assert ur1;
     assert unwrap(SiteDays.get(u1, "b")) == { day = d; start = Zone.startOf(minus8, d); since = d; local = d };
 
-    let (u2, ur2) = SiteDays.advance(u1, "b", minus8, (m8 - 1) * ns + 999_999_999, 0);
+    assert SiteDays.current(u1, "b", minus8, (m8 - 1) * ns, 0).day == d;
+    let (u2, ur2) = SiteDays.advance(u1, "b", minus8, (m8 - 1) * ns, 0);
     assert not ur2;
+    let (_, beforeReset8) = SiteDays.advance(u2, "b", minus8, m8 * ns - 1, 0);
+    assert not beforeReset8;
 
-    let (u3, ur3) = SiteDays.advance(u2, "b", minus8, m8 * ns, 0);
+    let after8 : SiteDays.Entry = { day = d + 1; start = m8; since = d; local = d + 1 };
+    assert SiteDays.current(u2, "b", minus8, m8 * ns, 0) == after8;
+    assert SiteDays.current(u2, "b", minus8, (m8 + 1) * ns, 0) == after8;
+    let (u3, ur3) = SiteDays.advance(u2, "b", minus8, (m8 + 1) * ns, 0);
     assert ur3;
-    assert unwrap(SiteDays.get(u3, "b")) == { day = d + 1; start = m8; since = d; local = d + 1 };
+    assert unwrap(SiteDays.get(u3, "b")) == after8;
 
     let (_, ur4) = SiteDays.advance(u3, "b", minus8, (m8 + 100) * ns, 0);
     assert not ur4;
