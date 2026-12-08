@@ -271,6 +271,16 @@ test("the install section has the steps, commands and copy buttons", () => {
   }
 });
 
+test("the install section says the app costs no cycles on an engine", () => {
+  const sec = visibleText(sectionOf("install-title"));
+  assert.ok(
+    sec.includes(
+      "On a cloud engine the app costs no cycles. The engine includes computation and storage, the canisters hold 0 cycles, and there is nothing to top up.",
+    ),
+  );
+  assert.ok(!/freezing|top-up/i.test(text));
+});
+
 test("the upgrade section restores the canister IDs file", () => {
   const sec = visibleText(sectionOf("install-title"));
   assert.ok(sec.includes(".icp/data/mappings/ic.ids.json"));

@@ -39,6 +39,7 @@ const viewerSites = (): string[] | null => {
 const ownerOnly = (): Promise<never> | null =>
   viewerSites() !== null ? Promise.reject(new Error("not an owner")) : null;
 const noPublicSites = () => localStorage.getItem("e2e-no-public-sites") === "1";
+const zeroCycles = () => localStorage.getItem("e2e-zero-cycles") === "1";
 const readable = (site: string, viewer: string[] | null) =>
   data.sites.some((s) => s.id === site && ((s.isPublic && !noPublicSites()) || viewer?.includes(site)));
 const guard = (site: string) => {
@@ -152,8 +153,11 @@ export function createClient(
 ) {
   return {
     version: () => later("0.1.0"),
-    resources: () => ownerOnly() ?? later(data.resources),
-    stats: async (site: string, from: number, to: number) => clone(stats(site, from, to)),
+    resources: () => ownerOnly() ?? later(zeroCycles() ? { ...data.resources, cycles: 0 } : data.resources),
+    stats: async (site: string, from: number, to: number) => {
+      if (localStorage.getItem("e2e-fail-stats") === "1") throw new Error("stats unavailable");
+      return clone(stats(site, from, to));
+    },
     filteredStats: async (site: string, from: number, to: number, filters: { dimension: string; keys: string[] }[]) =>
       clone(filteredStats(site, from, to, filters)),
     hourly: (site: string, from: number, to: number) => {

@@ -101,13 +101,17 @@ On newer engines the engine operator holds the app record, so after the deploy y
 
 ## Cost
 
-Each page view is one update call to your backend canister. It is paid in cycles from the engine. There is no other bill.
+On a cloud engine, page views and storage cost no cycles. The engine includes computation and storage. This product adds no plan and no fee.
 
-A page view costs about 69 million cycles. 1 million page views cost about 69 trillion cycles.
+The canisters hold 0 cycles on an engine. This is normal.
 
-1 trillion cycles is 1 XDR, a fixed rate.
+### On a normal application subnet
 
-The figure was measured with PocketIC on an application subnet, with `canister/pic/cost.test.mjs`. A subnet with more nodes costs more.
+This product is not made for a normal application subnet. If you deploy there, each page view is an update call that costs cycles.
+
+A page view costs about 69 million cycles.
+
+1 million page views cost about 69 trillion cycles (1 trillion cycles is 1 XDR). This was measured with PocketIC by `canister/pic/cost.test.mjs`. A subnet with more nodes costs more. The canisters then need a cycle balance.
 
 ## Beacons
 
@@ -400,13 +404,13 @@ The dashboard is part of the app (`app/`), a static site served by the `app` can
 
 The footer of every page shows the app version and, once the `version` query answers, the backend version ("App 0.1.0 · Backend 0.1.0"). It shows "Backend unknown" when the query fails, and only the app version when there is no canister ID.
 
-The Countries panel shows a world map (default tab) and the list, and the Devices panel groups browsers, systems and screens in tabs. The Pages panel has three tabs: Top pages (by visitors), Exit pages (by exits) and Bounce rate (per page).
+The Countries panel shows a world map (default tab) and the list, and the Devices panel groups browsers, systems and screens in tabs. The Pages panel has four tabs: Top pages (by visitors), Entry pages (by entries), Exit pages (by exits) and Bounce rate (per page).
 
 The build writes `app/dist/_redirects`, which rewrites `/sites`, `/sites/` and `/sites/*` to `index.html` with status 200. The URL stays the same until the dashboard opens the corresponding route below. The build also writes `app/dist/404.html`, which the canister shows for an unknown path.
 
 Routes:
 
-- `/` is a grid of site cards. A search field (press `/` to focus it) filters by site ID, and a menu sorts by Most visitors or Name. Owners get an Add site button that opens the add-site form of `/settings/`. With two sites or more, an All sites card comes first. Each card shows the visitors of the last 24 hours, a sparkline and the change against the 24 hours before; the whole page loads with one `overview` call. A signed-out visitor sees the public sites and a Sign in button. A signed-in viewer sees the sites they may read and the public sites, with no Add site button and no cycle balance; only a signed-in user who can read no site sees their principal and the `add_owner` command. With no site, an owner still sees the form to create the first one, and a signed-out visitor a note that there are none. Owners see the backend cycle balance and memory below the grid (see [Cycles](#cycles)).
+- `/` is a grid of site cards. A search field (press `/` to focus it) filters by site ID, and a menu sorts by Most visitors or Name. Owners get an Add site button that opens the add-site form of `/settings/`. With two sites or more, an All sites card comes first. Each card shows the visitors of the last 24 hours, a sparkline and the change against the 24 hours before; the whole page loads with one `overview` call. A signed-out visitor sees the public sites and a Sign in button. A signed-in viewer sees the sites they may read and the public sites, with no Add site button and no Canister box; only a signed-in user who can read no site sees their principal and the `add_owner` command. With no site, an owner still sees the form to create the first one, and a signed-out visitor a note that there are none. Owners see the backend memory below the grid, and the cycles as `Included in your engine` on an engine (see [Cycles](#cycles)).
 - `/site/?id=<site-id>&range=<realtime|today|yesterday|7d|30d|mtd|12m>&metric=<visitors|views|sessions|views-per-session|bounce-rate|visit-duration>` shows one site. `range` defaults to `30d` and `metric` to `visitors`; a value that is not valid falls back to the default. `range=custom&from=<YYYY-MM-DD>&to=<YYYY-MM-DD>` shows a custom range of days: both are needed and `from` must not be after `to`, otherwise the range falls back to the default. `tz=utc` shows the days in UTC; the default is the local time zone, and any other value means local. Changing the site, range or metric updates the address too. Filters add the parameters `f.<dimension>` (see below).
 - `/settings/` is where owners manage sites and their viewers.
 - The dashboard opens the grid at `/` for `/sites` and `/sites/`, and opens `/site/?id=<site-id>` for `/sites/<site-id>`. An `id` or `site` query parameter on a legacy grid link can also open a site. The dashboard keeps the other query parameters.
@@ -527,26 +531,19 @@ The app sends a `Content-Security-Policy`, `X-Content-Type-Options: nosniff` and
 
 ## Cycles
 
-Every canister pays for its work and storage in cycles. The backend (`analytics`) pays for each beacon (an update call) and for the data it stores, so it uses more cycles as traffic grows. The dashboard (`app`) and the landing page pay mainly for storage and HTTP queries.
+On a cloud engine the cycle balance of the canisters is 0 and stays 0. There is nothing to top up. `icp canister status analytics -e ic` shows the memory of the canister, with `Cycles: 0`.
 
-When a canister's balance falls to its freezing threshold, the IC freezes it and rejects calls. Beacons fail silently, nothing is counted, and the dashboard cannot load. If the balance then reaches zero, the canister is deleted along with all its data.
-
-The freezing threshold is a duration. The canister freezes while it still has enough cycles to pay for that much time in idle storage and memory costs. `scripts/install.sh` sets the threshold to 90 days on `analytics` (the default is 30 days) for a new install, so a missed top-up leaves months to refill before you lose data. A higher threshold freezes the canister earlier, so keep the balance well above it. An existing install keeps its threshold; set it by hand:
-
-```sh
-icp canister settings update analytics -e ic --freezing-threshold 90d
-```
-
-- `icp canister status analytics -e ic` shows the balance, memory and freezing threshold.
-- `icp canister top-up analytics --amount 2t -e ic` adds 2 T cycles. The amount accepts the suffixes `k`, `m`, `b` and `t`.
-
-The owner-only query `resources()` returns `variant { ok: Resources; err: text }`, where `Resources` is `{ cycles; stableMemoryBytes; memoryBytes }`. These are the cycle balance, the IC stable memory size in bytes and the Wasm main memory size in bytes. With enhanced orthogonal persistence, the stored data lives in Wasm main memory, so `memoryBytes` grows with the data. Any caller outside the owner list, including a controller who is not an owner, gets `err` with "not an owner". The output of the call below is wrapped in `variant { ok = record { ... } }`.
+The owner-only query `resources()` returns `variant { ok: Resources; err: text }`, where `Resources` is `{ cycles; stableMemoryBytes; memoryBytes }`. These are the cycle balance (on an engine `cycles` is 0), the IC stable memory size in bytes and the Wasm main memory size in bytes. With enhanced orthogonal persistence, the stored data lives in Wasm main memory, so `memoryBytes` grows with the data. Any caller outside the owner list, including a controller who is not an owner, gets `err` with "not an owner". The output of the call below is wrapped in `variant { ok = record { ... } }`.
 
 ```sh
 icp canister call -e ic analytics resources '()'
 ```
 
-A signed-in owner sees these values in a "Canister" block below the site grid on `/`.
+A signed-in owner sees these values in a "Canister" block below the site grid on `/`. On an engine the Cycles item shows `Included in your engine`; with a balance above 0 it shows the balance, for example `5.00 T cycles`.
+
+### On a normal application subnet
+
+A canister there needs a cycle balance. When the balance falls to the freezing threshold, the IC freezes the canister and rejects calls, and at zero it is deleted with its data. Watch the balance with `icp canister status analytics -e ic`. This product does not set a threshold.
 
 ## Releases
 

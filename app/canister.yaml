@@ -7,7 +7,7 @@ recipe:
       - cd .. && npm ci --no-audit --no-fund --loglevel=error && npm run build -w tracker
       - npm run build
     dir: dist
-# This canister needs cycles. See Cycles in README.md for the freezing threshold and top-ups.
+# On a cloud engine this canister holds 0 cycles: the engine includes computation and storage. See Cost in README.md.
 settings:
   environment_variables:
     # The engine console groups the app and names it from these.
