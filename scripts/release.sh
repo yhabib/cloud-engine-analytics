@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# Builds the release files of a tag: the analytics and app WASMs, SHA256SUMS and
-# notes.md (the CHANGELOG.md section of the version).
+# Builds the release files of a tag: the analytics and app WASMs, the bundle
+# cloud-engine-analytics.tar.gz (icp project bundle: icp.yaml, the WASMs and the
+# built dashboard), SHA256SUMS and notes.md (the CHANGELOG.md section of the
+# version).
 #
 # Usage: bash scripts/release.sh <tag> <out-dir>
 #        bash scripts/release.sh --check <tag>    (checks only: no build, no files)
@@ -117,6 +119,32 @@ stage_wasm() {
   echo "$name.$ext"
 }
 
+# check_bundle <archive>: fails unless the archive is a usable bundle: it has
+# icp.yaml and both WASMs, the dashboard files, and an icp.yaml with no canister
+# id (neither a variable nor a literal id of a deployed canister).
+check_bundle() {
+  local archive="$1" listing yaml entry match
+  listing="$(tar -tzf "$archive" 2>/dev/null)" || fail "cannot read the bundle $archive."
+  listing="$(printf '%s\n' "$listing" | sed 's|^\./||')"
+  for entry in icp.yaml canisters/analytics.wasm canisters/app.wasm; do
+    printf '%s\n' "$listing" | grep -Fxq -- "$entry" || fail "the bundle $archive has no $entry."
+  done
+  local line found
+  for entry in /dist/index.html /dist/tracker.js /dist/tracker.auto.js; do
+    found=0
+    while IFS= read -r line; do
+      [[ "$line" == *"$entry" ]] && found=1
+    done <<< "$listing"
+    [ "$found" -eq 1 ] || fail "the bundle $archive has no entry ending in $entry."
+  done
+  yaml="$(tar -xzOf "$archive" icp.yaml 2>/dev/null)" || fail "cannot read icp.yaml of the bundle $archive."
+  for entry in ANALYTICS_CANISTER_ID APP_CANISTER_ID LANDING_CANISTER_ID; do
+    ! printf '%s\n' "$yaml" | grep -Fq -- "$entry" || fail "the icp.yaml of the bundle $archive mentions $entry."
+  done
+  match="$(printf '%s\n' "$yaml" | grep -oE -m1 '[a-z2-7]{5}(-[a-z2-7]{1,5}){1,10}' | head -n 1 || true)"
+  [ -z "$match" ] || fail "the icp.yaml of the bundle $archive has a canister id: $match."
+}
+
 main() {
   local caller="$PWD"
   cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -140,6 +168,11 @@ main() {
   # Resolve before the build; the out-dir may be relative to the caller.
   case "$out" in /*) ;; *) out="$caller/$out" ;; esac
 
+  # The deploy job sets these ids. A bundle built with them would hard-wire the
+  # production backend into the dashboard; without them the dashboard reads it
+  # from the PUBLIC_CANISTER_ID:analytics variable of the asset canister.
+  unset ANALYTICS_CANISTER_ID APP_CANISTER_ID LANDING_CANISTER_ID
+
   rm -f .icp/cache/artifacts/analytics .icp/cache/artifacts/app
   icp build analytics app >&2
 
@@ -148,6 +181,9 @@ main() {
   for f in analytics app; do
     files+=("$(stage_wasm "$f" "$out")")
   done
+  icp project bundle --output "$out/cloud-engine-analytics.tar.gz" >&2
+  check_bundle "$out/cloud-engine-analytics.tar.gz"
+  files+=(cloud-engine-analytics.tar.gz)
   (cd "$out" && sha256sum "${files[@]}" > SHA256SUMS)
   printf '%s\n' "$RELEASE_NOTES" > "$out/notes.md"
   (cd "$out" && sha256sum -c SHA256SUMS >&2)
