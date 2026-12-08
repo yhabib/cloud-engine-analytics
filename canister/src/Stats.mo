@@ -284,6 +284,7 @@ module {
       timeZones = rows(Array.map<Types.Day, CountMap>(ds, func d = d.timeZone));
       events = events;
       eventDays = eventDayRows(events, days);
+      durations = [];
       rejected = 0;
       pages = sortRows(joined, func r = r.views);
       exitPages = sortRows(Array.filter<Types.PageRow>(joined, func r = r.exits > 0), func r = r.exits);

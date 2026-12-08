@@ -1,5 +1,5 @@
 import type { ChangeStats } from "../lib/changes.ts";
-import type { Count, DayRow, Filter, FilterDimension, HourRow, Realtime, Row } from "../lib/shared.ts";
+import type { Count, DayRow, DurationRow, Filter, FilterDimension, HourRow, Realtime, Row } from "../lib/shared.ts";
 
 export type PageRow = {
   key: string;
@@ -41,6 +41,7 @@ export type SiteStats = {
   timeZones: Row[];
   events: SiteEventRow[];
   eventDays: EventDayRow[];
+  durations: DurationRow[];
   rejected: number;
   pages: PageRow[];
   exitPages: PageRow[];

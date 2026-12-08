@@ -542,6 +542,7 @@ module {
   func result(site : Text, from : Nat, to : Nat, firstDay : ?Nat, partial : Bool, total : Types.Count, days : [Types.DayRow], hours : [Types.HourRow], m : Merged) : Types.FilteredStats {
     {
       site; from; to; firstDay; partial; total; days; hours;
+      durations = [];
       paths = rowsOf(m.dims[0]);
       referrers = rowsOf(m.dims[1]);
       utmSources = rowsOf(m.dims[2]);
