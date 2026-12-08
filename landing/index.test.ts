@@ -52,7 +52,7 @@ const labelledSection = (id: string): ClosedElement => {
 };
 const links = (markup: string) => elements(markup, "a").map(({ attrs, content }) => [attrs.href, visibleText(content)]);
 
-test("index.html scripts: one inline theme script, one deferred classic tracker, two modules", () => {
+test("index.html scripts: one inline theme script, one deferred classic tracker, three modules", () => {
   assert.equal(html.match(/<!-- shell:theme -->/g)?.length, 1);
   const scripts = tags.filter((t) => t.name === "script");
   const classic = scripts.filter((t) => t.attrs.type === undefined || t.attrs.type === "text/javascript");
@@ -67,6 +67,7 @@ test("index.html scripts: one inline theme script, one deferred classic tracker,
     [
       ["module", "/ui/copy.js"],
       ["module", "/preview.js"],
+      ["module", "/motion.js"],
     ],
   );
 });
@@ -587,4 +588,38 @@ test("build fills the gzipped tracker size and keeps the dashboard tracker URL i
   );
   assert.ok(!built.includes("https://bbbbb-bb.icp.net/tracker.js"));
   assert.ok(!built.includes("%TRACKER_KB%"));
+});
+
+test("land-rv is on each section h2 and not in the header or the hero", () => {
+  const body = html.replace(/<!--[\s\S]*?-->/g, "");
+  const main = elements(body, "main")[0];
+  const h2s = elements(main.content, "h2");
+  assert.ok(h2s.length >= 6);
+  for (const h2 of h2s) assert.ok(classes(h2.attrs).includes("land-rv"));
+  const hero = elements(body, "div").find(({ attrs }) => classes(attrs).includes("land-hero"));
+  assert.ok(hero);
+  assert.ok(!/land-rv/.test(hero.content));
+  assert.ok(!/land-rv/.test(body.slice(0, body.indexOf('class="land-hero"'))));
+  const preview = tags.find((t) => t.attrs.id === "preview");
+  assert.ok(preview && !classes(preview.attrs).includes("land-rv"));
+  const band = elements(body, "div").find(({ attrs }) => classes(attrs).includes("land-band"));
+  assert.ok(band && /land-eyebrow land-rv/.test(band.content) && /land-cta land-rv/.test(band.content));
+  assert.ok(!/style=|<style/i.test(html));
+});
+
+test("landing.css hides things only under .js-motion", () => {
+  const rules = cssRules(readStyle("landing"));
+  const hiding = rules.filter((r) => r.decls.opacity === "0");
+  assert.ok(hiding.length >= 3);
+  for (const r of hiding) {
+    assert.ok(
+      r.selectors.every((s: string) => /\.js-motion\b/.test(s)),
+      r.selectors.join(","),
+    );
+    assert.equal(r.media, null);
+  }
+  const reduced = rules.filter(
+    (r) => r.media?.includes("prefers-reduced-motion") && r.selectors.some((s: string) => s.includes(".land-rv")),
+  );
+  assert.ok(reduced.some((r) => r.decls.opacity === "1"));
 });
