@@ -1,5 +1,5 @@
 import { Tabs } from "../components/Tabs.tsx";
-import { bounceRows, exitRows, sortBy, visitorsOf } from "../lib/ledger.ts";
+import { bounceRows, entryRows, exitRows, sortBy, visitorsOf } from "../lib/ledger.ts";
 import type { Filter } from "../lib/shared.ts";
 import { BarList, FIRST_ROWS } from "./BarList.tsx";
 import { Details } from "./Details.tsx";
@@ -53,6 +53,7 @@ export function Pages(props: { stats: SiteStats; onFilter?: (filter: Filter) => 
       name="pages"
       tabs={[
         tab("top-pages", "Top pages", "Visitors", top),
+        tab("entry-pages", "Entry pages", "Entries", entryRows(s.pages)),
         tab("exit-pages", "Exit pages", "Exits", exitRows(s.exitPages)),
         tab("bounce-pages", "Bounce rate", "Bounce rate (%)", bounceRows(s.pages), true),
       ]}
