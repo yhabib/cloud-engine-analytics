@@ -20,7 +20,7 @@ jobs:
   ci:
     name: ci
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       ICP_CLI_VERSION: 1.8.0
       IC_WASM_VERSION: 0.11.1
@@ -35,6 +35,21 @@ jobs:
 
       - name: Install icp-cli, ic-wasm and mops
         run: npm install --global --no-audit --no-fund "@icp-sdk/icp-cli@$ICP_CLI_VERSION" "@icp-sdk/ic-wasm@$IC_WASM_VERSION" ic-mops
+
+      # The browser checks need system libraries from apt. A slow Ubuntu mirror
+      # can stall this download for many minutes, so it runs here with a time
+      # limit and one retry, before the checks. The checks install the rest.
+      - name: Install the system libraries of the browsers
+        timeout-minutes: 12
+        run: |
+          version=$(node -p "require('./package-lock.json').packages['node_modules/playwright'].version")
+          for attempt in 1 2; do
+            if timeout 300 npx --yes "playwright@$version" install-deps chromium firefox webkit; then
+              exit 0
+            fi
+            echo "Attempt $attempt to install the browser libraries failed or took more than 5 minutes."
+          done
+          exit 1
 
       - name: Run the checks
         run: |
