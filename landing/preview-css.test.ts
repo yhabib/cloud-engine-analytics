@@ -60,7 +60,9 @@ test("every animation and transition of the panel sits under .js-motion", () => 
 });
 
 test("the grow animation and the height transition are declared", () => {
-  const grow = rules.find((r) => r.selectors.some((s) => /\.js-motion .land-panel-bars--grow .land-panel-bar$/.test(s)));
+  const grow = rules.find((r) =>
+    r.selectors.some((s) => /\.js-motion .land-panel-bars--grow .land-panel-bar$/.test(s)),
+  );
   assert.match(grow?.decls["animation"] ?? "", /900ms/);
   assert.match(grow?.decls["animation"] ?? "", /backwards/);
   assert.match(grow?.decls["animation-delay"] ?? "", /var\(--i\) \* 45ms/);
