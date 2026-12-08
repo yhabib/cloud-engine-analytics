@@ -11,6 +11,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ### Added
 
+- Landing page: a clear title and description, Open Graph and Twitter card tags, and a 1200 x 630 social preview picture (og.png); the URL tags are left out when the build has no LANDING_CANISTER_ID.
 - Dashboard app: the Pages panel has an Entry pages tab: the pages where sessions start, by entries.
 - Analytics canister: `stats` and `filtered_stats` return daily session duration sums in `durations`.
 - Dashboard app: the site page has a sixth tile, Visit duration, that shows the average duration per session and can be selected for daily and monthly charts.

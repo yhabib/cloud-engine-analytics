@@ -209,7 +209,7 @@ test("the snippet never names the landing canister or %LANDING_URL%", async () =
     const built = readFileSync(join(out, "index.html"), "utf8");
     const code = codeText(built, "install-snippet");
     assert.ok(!code.includes("https://bbbbb-bb.icp.net") && !code.includes("%LANDING_URL%"));
-    assert.ok(!html.includes("%LANDING_URL%"));
+    assert.ok(!codeText(html, "install-snippet").includes("%LANDING_URL%"));
   } finally {
     rmSync(out, { recursive: true, force: true });
   }
