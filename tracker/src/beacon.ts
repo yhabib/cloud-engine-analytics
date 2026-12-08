@@ -18,7 +18,10 @@ export function encode(b: Beacon): string {
 }
 
 export function send(endpoint: string, beacon: Beacon): boolean {
-  const body = encode(beacon);
+  return post(endpoint, encode(beacon));
+}
+
+export function post(endpoint: string, body: string): boolean {
   const fallback = (): boolean => {
     try {
       return navigator.sendBeacon(endpoint, body);

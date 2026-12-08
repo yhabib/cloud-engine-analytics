@@ -413,3 +413,119 @@ describe("tracker", () => {
     });
   });
 });
+
+describe("tracker inputs", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  function run(
+    attrs: Record<string, string>,
+    loc: { hostname?: string; pathname?: string; search?: string; hash?: string } = {},
+    referrer = "",
+  ) {
+    const sent: [string, URLSearchParams][] = [];
+    vi.stubGlobal("localStorage", { getItem: () => null });
+    vi.stubGlobal("navigator", { language: "en" });
+    vi.stubGlobal("fetch", (u: string, init: { body: string }) => {
+      sent.push([u, new URLSearchParams(init.body)]);
+      return Promise.resolve(new Response(null, { status: 204 }));
+    });
+    const win: any = {
+      location: { hostname: "example.com", pathname: "/a", search: "", hash: "", ...loc },
+      history: { pushState() {}, replaceState() {} },
+      document: { referrer },
+      addEventListener() {},
+    };
+    const tracker = start(win, { getAttribute: (n) => attrs[n] ?? null });
+    return { sent, tracker, win };
+  }
+  const base = { "data-site-id": "s", "data-canister-url": "https://abc.icp0.io" };
+
+  it("does nothing when the site id or canister url is missing or blank", () => {
+    expect(run({ "data-canister-url": "https://a.icp0.io" }).sent).toHaveLength(0);
+    expect(run({ "data-site-id": " ", "data-canister-url": "https://a.icp0.io" }).sent).toHaveLength(0);
+    expect(run({ "data-site-id": "s" }).sent).toHaveLength(0);
+    expect(run({ "data-site-id": "s", "data-canister-url": " " }).sent).toHaveLength(0);
+  });
+
+  it("encodes the site id in the endpoint and strips trailing slashes", () => {
+    const { sent } = run({ "data-site-id": "a b&c", "data-canister-url": "https://abc.icp0.io//" });
+    expect(sent[0][0]).toBe("https://abc.icp0.io/e?site=a%20b%26c");
+  });
+
+  it.each(["", "localhost", "app.localhost", "127.0.0.1", "127.1.2.3", "0.0.0.0", "::1", "[::1]"])(
+    "treats %j as local",
+    (hostname) => {
+      expect(run(base, { hostname }).sent).toHaveLength(0);
+      expect(run({ ...base, "data-allow-localhost": "true" }, { hostname }).sent).toHaveLength(hostname ? 1 : 0);
+    },
+  );
+
+  it.each(["example.com", "mylocalhost.com", "localhost.com", "128.0.0.1", "1.127.0.0", "::2"])(
+    "does not treat %j as local",
+    (hostname) => expect(run(base, { hostname }).sent).toHaveLength(1),
+  );
+
+  it.each([
+    [undefined, true],
+    ["false", false],
+    [" false ", false],
+    ["true", true],
+  ])("reads data-hash-routes %j", (v, on) => {
+    const attrs = v === undefined ? base : { ...base, "data-hash-routes": v };
+    expect(run(attrs, { pathname: "/", hash: "#/x" }).sent[0][1].get("p")).toBe(on ? "/x" : "/");
+  });
+
+  it.each([
+    [undefined, false],
+    ["true", true],
+    [" true ", true],
+    ["false", false],
+    ["1", false],
+    ["", false],
+  ])("reads data-allow-localhost %j", (v, on) => {
+    const attrs = v === undefined ? base : { ...base, "data-allow-localhost": v };
+    expect(run(attrs, { hostname: "localhost" }).sent).toHaveLength(on ? 1 : 0);
+  });
+
+  it.each([
+    ["/", "#/about", "/about"],
+    ["/app/", "#/about", "/app/about"],
+    ["/app", "#/about", "/app/about"],
+    ["/", "#/about?token=x", "/about"],
+    ["/", "#/a#b", "/a"],
+    ["/", "#/", "/"],
+    ["/app/", "#/", "/app/"],
+    ["/a", "#section", "/a"],
+    ["", "", "/"],
+  ])("hash routes: %j + %j -> %j", (pathname, hash, path) => {
+    expect(run(base, { pathname, hash }).sent[0][1].get("p")).toBe(path);
+  });
+
+  it("treats a missing hash as empty", () => {
+    const { sent } = run(base, { hash: undefined });
+    expect(sent[0][1].get("p")).toBe("/a");
+  });
+
+  it.each([
+    ["https://news.ycombinator.com/item?id=1", "https://news.ycombinator.com"],
+    ["https://example.com/", "https://example.com"],
+    ["https://user:pw@WWW.Foo.com:81/x?y#z", "https://www.foo.com:81"],
+    ["https://foo.com:443/a", "https://foo.com"],
+    ["", ""],
+    ["not a url", ""],
+    ["about:blank", ""],
+    ["android-app://com.google.android.gm/", ""],
+  ])("normalizes referrer %j to %j", (referrer, origin) => {
+    expect(run(base, {}, referrer).sent[0][1].get("r")).toBe(origin);
+  });
+
+  it("reads utm values decoded, with empty strings for empty parameters", () => {
+    const b = run(base, { search: "utm_source=a+b%26c&utm_medium=x%20y&utm_campaign=&other=1" }).sent[0][1];
+    expect([b.get("u"), b.get("m"), b.get("c"), b.get("f")]).toEqual(["a b&c", "x y", "", ""]);
+  });
+
+  it("sends keys in the fixed order", () => {
+    const b = run(base).sent[0][1];
+    expect([...b.keys()].join("")).toBe("nprumcflz");
+  });
+});
