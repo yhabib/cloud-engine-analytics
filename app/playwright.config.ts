@@ -24,5 +24,10 @@ export default defineConfig({
       url: "http://127.0.0.1:4174/",
       reuseExistingServer: !process.env.CI,
     },
+    {
+      command: "node e2e/serve.mjs ../landing/dist-e2e 4175",
+      url: "http://127.0.0.1:4175/",
+      reuseExistingServer: !process.env.CI,
+    },
   ],
 });
