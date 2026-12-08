@@ -286,4 +286,62 @@ suite("FilteredStats", func() {
       assert r.total.sessions > 4 and r.total.bounces > 0;
     });
   });
+  suite("durations", func() {
+    let d = 10 * dayNs;
+    func secs(r : Types.FilteredStats) : [Nat] = Array.map<Types.DurationRow, Nat>(r.durations, func x = x.seconds);
+
+    test("three page views at minutes 1, 3 and 7 give 360 seconds", func() {
+      var s = Hits.empty();
+      s := rec(s, "v1", d + minNs, pv("/a"), true);
+      s := rec(s, "v1", d + 3 * minNs, pv("/a"), false);
+      s := rec(s, "v1", d + 7 * minNs, pv("/a"), false);
+      assert run(s, 10, 10, [], now10).durations == [{ day = 10; seconds = 360 }];
+    });
+
+    test("one page view gives a row with 0", func() {
+      let s = rec(Hits.empty(), "v1", d + 5 * minNs, pv("/a"), true);
+      assert run(s, 10, 10, [], now10).durations == [{ day = 10; seconds = 0 }];
+    });
+
+    test("two sessions of one visitor add up", func() {
+      var s = Hits.empty();
+      s := rec(s, "v1", d, pv("/a"), true);
+      s := rec(s, "v1", d + 2 * minNs, pv("/a"), false);
+      s := rec(s, "v1", d + 100 * minNs, pv("/a"), true);
+      s := rec(s, "v1", d + 105 * minNs, pv("/a"), false);
+      assert secs(run(s, 10, 10, [], now10)) == [420];
+    });
+
+    test("a filter keeps matching sessions but the whole block sets first and last", func() {
+      var s = Hits.empty();
+      s := rec(s, "v1", d, pv("/a"), true);
+      s := rec(s, "v1", d + 4 * minNs, pv("/b"), false);
+      s := rec(s, "v1", d + 10 * minNs, pv("/c"), false);
+      s := rec(s, "v2", d + 20 * minNs, pv("/x"), true);
+      s := rec(s, "v2", d + 30 * minNs, pv("/y"), false);
+      assert secs(run(s, 10, 10, [f("path", ["/b"])], now10)) == [600];
+      assert secs(run(s, 10, 10, [f("path", ["/y"])], now10)) == [600];
+      assert secs(run(s, 10, 10, [f("path", ["/b", "/x"])], now10)) == [1200];
+      assert secs(run(s, 10, 10, [f("path", ["/zzz"])], now10)) == [0];
+    });
+
+    test("an event row does not move the first or last minute", func() {
+      var s = Hits.empty();
+      s := rec(s, "v1", d + 3 * minNs, pv("/a"), true);
+      s := rec(s, "v1", d + 4 * minNs, ev("e", ""), false);
+      s := rec(s, "v1", d + 5 * minNs, pv("/a"), false);
+      s := rec(s, "v1", d + 9 * minNs, ev("e", ""), false);
+      assert secs(run(s, 10, 10, [], now10)) == [120];
+    });
+
+    test("rows are ascending, one per day of days, 0 for days without matches", func() {
+      var s = base();
+      s := rec(s, "v1", 11 * dayNs, pv("/q"), true);
+      s := rec(s, "v1", 12 * dayNs, pv("/a"), true);
+      s := rec(s, "v1", 12 * dayNs + 2 * minNs, pv("/a"), false);
+      let r = run(s, 10, 12, [f("path", ["/a"])], 12 * dayNs + hourNs);
+      assert Array.map<Types.DurationRow, Nat>(r.durations, func x = x.day) == Array.map<Types.DayRow, Nat>(r.days, func x = x.day);
+      assert r.durations == [{ day = 10; seconds = 4800 }, { day = 11; seconds = 0 }, { day = 12; seconds = 120 }];
+    });
+  });
 });

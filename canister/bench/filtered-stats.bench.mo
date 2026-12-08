@@ -96,6 +96,9 @@ module {
         switch result {
           case (?(#ok r)) {
             if (r.days.size() != days or r.total.views == 0 or r.total.views * 4 > total) Runtime.trap("unexpected result of the scan");
+            var secs : Nat = 0;
+            for (x in r.durations.vals()) { secs += x.seconds };
+            if (r.durations.size() != days or secs == 0) Runtime.trap("unexpected durations of the scan");
             Debug.print("filtered_stats over " # Nat.toText(total) # " rows: " # Nat64.toText(n) # " instructions (" # Nat.toText(r.total.views) # " matching page views)");
           };
           case _ Runtime.trap("the scan failed");
