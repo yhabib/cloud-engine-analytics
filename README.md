@@ -199,7 +199,7 @@ A page view over the visitor cap counts as a view only. Custom events are not co
 
 ## Stats
 
-`stats(site, from, to)` returns the aggregates of a site for the days `from` to `to`, both included. Days are UTC day numbers: the Unix time in days. A caller who is not an owner and not a viewer of the site gets `err` with "not authorized" for a private site, and every caller gets the same `err` for a site that does not exist, so the answer does not reveal which site IDs exist. This check runs before the range check. It then returns `err` with "invalid range" if `from` is greater than `to`. Days older than the retention are not returned. Every method that can fail returns `variant { ok: ...; err: text }` (`variant { ok; err: text }` for a method that returns nothing), so a caller reads `ok` or `err` and the call does not trap.
+`stats(site, from, to)` returns the aggregates of a site for the days `from` to `to`, both included. Days are UTC day numbers: the Unix time in days. A caller who is not an owner and not a viewer of the site gets `err` with "not authorized" for a private site, and every caller gets the same `err` for a site that does not exist, so the answer does not reveal which site IDs exist. This check runs before the range check. It then returns `err` with "invalid range" if `from` is greater than `to`. Days older than the retention are not returned. Every method that can fail returns `variant { ok: ...; err: text }` (`variant { ok; err: text }` for a method that returns nothing), so a caller reads `ok` or `err` and the call does not trap. Each Result type has its own name in `canister/analytics.did` (`UnitResult`, `StatsResult`, `FilteredStatsResult`, `PrincipalsResult`, `HourRowsResult`, `SiteHoursResult`, `SiteInfosResult`, `NatResult`, `RawHitDaysResult`, `RealtimeResult`, `ResourcesResult`), so adding a method does not rename the others.
 
 `total` and each row of `days` have `bounces`. The bounce rate is bounces divided by sessions. The rows of `paths`, `referrers` and the other lists still have no bounces; only `pages` and `exitPages` do.
 
@@ -269,15 +269,15 @@ icp canister call -e ic analytics version '()' --query
 
 An owner can mark a site public with `set_site_public`. `list_sites` shows the flag, and the stats of a public site are open to every caller.
 
-An owner sets the path patterns of a site with `set_path_patterns(site, patterns)`. It replaces the whole list (an empty list clears it) and `list_sites` shows the list as `pathPatterns`. It traps "not an owner" for a caller that is not an owner, "unknown site" for a missing site, "invalid path pattern: <pattern>" for the first invalid pattern, and "too many path patterns" when more than 50 remain after exact duplicates are dropped (the first one is kept). `add_site` on an existing site and `delete_site_data` keep the patterns; `remove_site` drops them. The rules are in "What the canister stores".
+An owner sets the path patterns of a site with `set_path_patterns(site, patterns)`. It replaces the whole list (an empty list clears it) and `list_sites` shows the list as `pathPatterns`. It returns `err` with "not an owner" for a caller that is not an owner, "unknown site" for a missing site, "invalid path pattern: <pattern>" for the first invalid pattern, and "too many path patterns" when more than 50 remain after exact duplicates are dropped (the first one is kept). `add_site` on an existing site and `delete_site_data` keep the patterns; `remove_site` drops them. The rules are in "What the canister stores".
 
 ## Viewers
 
 An owner can add viewers to a site. A viewer is an Internet Identity principal that may read that site only: `stats`, `hourly`, `live`, `realtime`, and that site in `overview`. A viewer cannot call `list_sites` or change anything; those calls return `err` with "not an owner". For any other site, a viewer is treated like any other caller.
 
-- `add_viewer(site, p)` adds `p` as a viewer of `site`. It traps with "unknown site" if the site does not exist and with "invalid viewer" if `p` is the anonymous principal. It does nothing if `p` is already a viewer.
-- `remove_viewer(site, p)` removes `p`. It does nothing if `p` is not a viewer.
-- `list_viewers(site)` returns the viewers of the site in the order they were added.
+- `add_viewer(site, p)` adds `p` as a viewer of `site` and returns `variant { ok; err: text }`. The checks run in this order: `err` "not an owner" for a caller that is not an owner, "unknown site" if the site does not exist, and "invalid viewer" if `p` is the anonymous principal. It returns `ok` and does nothing if `p` is already a viewer.
+- `remove_viewer(site, p)` removes `p` and returns `variant { ok; err: text }`: `err` "not an owner" for a caller that is not an owner, otherwise `ok`, also if `p` is not a viewer.
+- `list_viewers(site)` returns `variant { ok: vec principal; err: text }`: `err` "not an owner" for a caller that is not an owner, otherwise `ok` with the viewers of the site in the order they were added.
 
 Only an owner can call these three methods. Any other caller, including a controller that is not an owner, gets "not an owner", and this check runs first.
 
@@ -532,7 +532,7 @@ icp canister settings update analytics -e ic --freezing-threshold 90d
 - `icp canister status analytics -e ic` shows the balance, memory and freezing threshold.
 - `icp canister top-up analytics --amount 2t -e ic` adds 2 T cycles. The amount accepts the suffixes `k`, `m`, `b` and `t`.
 
-The owner-only query `resources()` returns `{ cycles; stableMemoryBytes; memoryBytes }`. These are the cycle balance, the IC stable memory size in bytes and the Wasm main memory size in bytes. With enhanced orthogonal persistence, the stored data lives in Wasm main memory, so `memoryBytes` grows with the data. Any caller outside the owner list, including a controller who is not an owner, gets "not an owner".
+The owner-only query `resources()` returns `variant { ok: Resources; err: text }`, where `Resources` is `{ cycles; stableMemoryBytes; memoryBytes }`. These are the cycle balance, the IC stable memory size in bytes and the Wasm main memory size in bytes. With enhanced orthogonal persistence, the stored data lives in Wasm main memory, so `memoryBytes` grows with the data. Any caller outside the owner list, including a controller who is not an owner, gets `err` with "not an owner". The output of the call below is wrapped in `variant { ok = record { ... } }`.
 
 ```sh
 icp canister call -e ic analytics resources '()'
