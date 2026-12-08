@@ -182,6 +182,18 @@ export async function build(
     plugins,
   });
 
+  await bundle({
+    entryPoints: [join(here, "motion.ts")],
+    outfile: join(outDir, "motion.js"),
+    bundle: true,
+    format: "esm",
+    minify: true,
+    target: "es2020",
+    platform: "browser",
+    logLevel: "silent",
+    plugins,
+  });
+
   const styleDirs = [sharedStylesDir, join(here, "styles")];
   const sheets = new Map();
   for (const dir of styleDirs) {

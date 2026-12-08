@@ -125,6 +125,7 @@ test("build writes the redirect pages and no dashboard or settings bundles", asy
       assert.ok(!existsSync(join(dir, f)), f);
     }
     assert.ok(existsSync(join(dir, "preview.js")));
+    assert.ok(existsSync(join(dir, "motion.js")));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -234,7 +235,7 @@ function markerPlugin(pattern: RegExp, marker: string, counter: { calls: number 
 
 function snapshot(dir: string): Map<string, string> {
   const out = new Map<string, string>();
-  for (const f of ["redirect.js", "preview.js"].map((n) => join(dir, n)))
+  for (const f of ["redirect.js", "preview.js", "motion.js"].map((n) => join(dir, n)))
     out.set(f.slice(dir.length), readFileSync(f, "utf8"));
   for (const f of readdirSync(join(dir, "ui")).sort()) out.set(`/ui/${f}`, readFileSync(join(dir, "ui", f), "utf8"));
   return out;
@@ -247,7 +248,7 @@ test("build passes plugins to every bundle", async () => {
     const plugin = markerPlugin(/redirect\.ts$/, "plugin-marker-landing", counter);
     await build(dir, {}, { plugins: [plugin] });
     assert.ok(readFileSync(join(dir, "redirect.js"), "utf8").includes("plugin-marker-landing"));
-    assert.equal(counter.calls, 3);
+    assert.equal(counter.calls, 4);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

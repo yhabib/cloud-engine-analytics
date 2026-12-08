@@ -553,3 +553,63 @@ html {
     padding: 52px 20px 18px;
   }
 }
+
+/* Motion: enhancement only. Nothing is hidden unless motion.ts adds js-motion to <html>. */
+@keyframes land-rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.35em);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes land-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-1.2em) scale(0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.js-motion .land-hero .land-h1 .land-w {
+  display: inline-block;
+  opacity: 0;
+  transform: translateY(0.35em);
+  animation: land-rise 900ms ease-out forwards;
+}
+
+.js-motion .land-hero .land-h1 .land-dot {
+  opacity: 0;
+  transform: translateY(-1.2em) scale(0);
+  animation: land-drop 600ms ease-out forwards;
+}
+
+.js-motion .land-rv {
+  opacity: 0;
+  transform: translateY(22px);
+}
+
+.js-motion .land-rv.land-in {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 700ms ease-out,
+    transform 700ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .js-motion .land-hero .land-h1 .land-w,
+  .js-motion .land-hero .land-h1 .land-dot,
+  .js-motion .land-rv {
+    opacity: 1;
+    transform: none;
+    animation: none;
+    transition: none;
+  }
+}
