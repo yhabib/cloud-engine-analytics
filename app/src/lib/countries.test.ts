@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countries, countryOf, flagOf } from "./countries.ts";
+import { countries, countryOf, flagOf, topZones, zonesOfCountry } from "./countries.ts";
 
 describe("countries", () => {
   it("countryOf resolves canonical zones", () => {
@@ -45,5 +45,42 @@ describe("countries", () => {
     expect(flagOf("")).toBe("");
     expect(flagOf("USA")).toBe("");
     expect(flagOf("1A")).toBe("");
+  });
+});
+
+describe("zonesOfCountry", () => {
+  const row = (key: string, visitors: number) => ({ key, views: 0, sessions: 0, visitors });
+
+  it("lists the zones of a country by name without rows", () => {
+    expect(zonesOfCountry("DE", [])).toEqual(["Europe/Berlin", "Europe/Busingen"]);
+  });
+
+  it("orders by visitors, then by name", () => {
+    expect(zonesOfCountry("DE", [row("Europe/Busingen", 3), row("Europe/Berlin", 1)])).toEqual([
+      "Europe/Busingen",
+      "Europe/Berlin",
+    ]);
+    expect(zonesOfCountry("DE", null)).toEqual(["Europe/Berlin", "Europe/Busingen"]);
+  });
+
+  it("includes legacy zones", () => {
+    expect(zonesOfCountry("IN", [])).toEqual(["Asia/Calcutta", "Asia/Kolkata"]);
+  });
+
+  it("gives [] for empty and unknown codes", () => {
+    expect(zonesOfCountry("", [])).toEqual([]);
+    expect(zonesOfCountry("XX", [])).toEqual([]);
+  });
+
+  it("topZones keeps the 64 zones with the most visitors", () => {
+    const zones = Array.from({ length: 70 }, (_, i) => `Zone/Z${String(i).padStart(2, "0")}`);
+    const rows = zones.map((z, i) => row(z, i));
+    const top = topZones(zones, rows);
+    expect(top).toHaveLength(64);
+    expect(top[0]).toBe("Zone/Z69");
+    expect(top).not.toContain("Zone/Z00");
+    expect(top).not.toContain("Zone/Z05");
+    expect(top).toContain("Zone/Z06");
+    expect(topZones(zones, rows, 2)).toEqual(["Zone/Z69", "Zone/Z68"]);
   });
 });

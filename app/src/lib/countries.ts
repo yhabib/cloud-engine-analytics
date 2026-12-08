@@ -255,8 +255,10 @@ ZW Africa/Harare`;
 export type CountryRow = Row & { name: string };
 
 const ZONES = new Map<string, string>();
+const COUNTRY_ZONES = new Map<string, string[]>();
 for (const line of DATA.trim().split("\n")) {
   const [code, ...zones] = line.split(" ");
+  COUNTRY_ZONES.set(code, zones);
   for (const zone of zones) ZONES.set(zone, code);
 }
 
@@ -289,6 +291,25 @@ export function countries(timeZoneRows: readonly Row[] | null | undefined): Coun
     acc.visitors += Number(row.visitors) || 0;
   }
   return [...byKey.values()].sort((a, b) => b.views - a.views || a.name.localeCompare(b.name, "en"));
+}
+
+export function topZones(
+  zones: readonly string[],
+  timeZoneRows: readonly Row[] | null | undefined,
+  limit = 64,
+): string[] {
+  const visitors = new Map<string, number>();
+  for (const row of timeZoneRows || []) {
+    visitors.set(row.key, (visitors.get(row.key) || 0) + (Number(row.visitors) || 0));
+  }
+  return [...zones]
+    .sort((a, b) => (visitors.get(b) || 0) - (visitors.get(a) || 0) || (a < b ? -1 : a > b ? 1 : 0))
+    .slice(0, limit);
+}
+
+export function zonesOfCountry(code: string, timeZoneRows: readonly Row[] | null | undefined): string[] {
+  const zones = COUNTRY_ZONES.get(code);
+  return zones ? topZones(zones, timeZoneRows) : [];
 }
 
 export function flagOf(code: unknown): string {

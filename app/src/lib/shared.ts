@@ -6,6 +6,8 @@ export type {
   Count,
   DayRow,
   EventRow,
+  Filter,
+  FilterDimension,
   HourRow,
   Identity,
   MinuteRow,
