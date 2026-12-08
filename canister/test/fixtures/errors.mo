@@ -9,7 +9,7 @@ module {
     {
       title = "notAuthorized";
       text = "not authorized";
-      methods = "get_owners,stats,hourly,realtime,live,filtered_stats";
+      methods = "get_owners,stats,hourly,realtime,live,filtered_stats,site_time_zone";
       message = "This site is not public. Sign in as an owner to see it.";
     },
     {
@@ -21,13 +21,13 @@ module {
     {
       title = "notAnOwner";
       text = "not an owner";
-      methods = "add_owner,remove_owner,add_site,list_sites,remove_site,set_site_public,delete_site_data,set_owners,set_path_patterns,add_viewer,remove_viewer,list_viewers,resources";
+      methods = "add_owner,remove_owner,add_site,list_sites,remove_site,set_site_public,delete_site_data,set_owners,set_path_patterns,add_viewer,remove_viewer,list_viewers,resources,set_site_time_zone";
       message = "not an owner";
     },
     {
       title = "unknownSite";
       text = "unknown site";
-      methods = "set_site_public,add_viewer,set_path_patterns";
+      methods = "set_site_public,add_viewer,set_path_patterns,set_site_time_zone";
       message = "There is no site with this ID.";
     },
     {
@@ -65,6 +65,18 @@ module {
       text = "too many path patterns";
       methods = "set_path_patterns";
       message = "too many path patterns";
+    },
+    {
+      title = "invalidTimeZone";
+      text = "invalid time zone";
+      methods = "set_site_time_zone";
+      message = "invalid time zone";
+    },
+    {
+      title = "invalidOffsets";
+      text = "invalid offsets";
+      methods = "set_site_time_zone";
+      message = "invalid offsets";
     },
   ];
 };

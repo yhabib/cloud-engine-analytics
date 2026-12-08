@@ -73,6 +73,10 @@ module {
   public type SiteInfo = { id : Text; origins : [Text]; isPublic : Bool; pathPatterns : [Text] };
   public type Resources = { cycles : Nat; stableMemoryBytes : Nat; memoryBytes : Nat };
   public type RawHitDay = Hits.RawHitDay;
+  // From the Unix second `from` on, local time = UTC + `minutes` minutes, until the next entry.
+  public type ZoneOffset = { from : Int; minutes : Int };
+  // `setAt` is the canister time in nanoseconds of the last set, or null if the site has no entry.
+  public type SiteTimeZone = { zone : Text; offsets : [ZoneOffset]; setAt : ?Int };
 
   // One named type for each Result shape of the Candid service (moc would name a generic Result
   // `Result_<n>`).
@@ -87,4 +91,5 @@ module {
   public type RawHitDaysResult = { #ok : [RawHitDay]; #err : Text };
   public type RealtimeResult = { #ok : Realtime; #err : Text };
   public type ResourcesResult = { #ok : Resources; #err : Text };
+  public type SiteTimeZoneResult = { #ok : SiteTimeZone; #err : Text };
 }

@@ -1,3 +1,8 @@
+type ZoneOffset = 
+ record {
+   from: int;
+   minutes: int;
+ };
 type UnitResult = 
  variant {
    err: text;
@@ -32,6 +37,17 @@ type Stats =
    utmCampaigns: vec Row;
    utmMediums: vec Row;
    utmSources: vec Row;
+ };
+type SiteTimeZoneResult = 
+ variant {
+   err: text;
+   ok: SiteTimeZone;
+ };
+type SiteTimeZone = 
+ record {
+   offsets: vec ZoneOffset;
+   setAt: opt int;
+   zone: text;
  };
 type SiteInfosResult = 
  variant {
@@ -253,6 +269,9 @@ service : {
   set_owners: (list: vec principal) -> (UnitResult);
   set_path_patterns: (site: text, patterns: vec text) -> (UnitResult);
   set_site_public: (id: text, isPublic: bool) -> (UnitResult);
+  set_site_time_zone: (site: text, zone: text, offsets: vec ZoneOffset) ->
+   (UnitResult);
+  site_time_zone: (site: text) -> (SiteTimeZoneResult) query;
   stats: (site: text, from: nat, to: nat) -> (StatsResult) query;
   version: () -> (text) query;
 }

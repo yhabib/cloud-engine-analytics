@@ -82,6 +82,8 @@ type RawFilteredStats = {
   pages: RawPageRow[];
   exitPages: RawPageRow[];
 };
+type RawZoneOffset = { from: bigint; minutes: bigint };
+type RawSiteTimeZone = { zone: string; offsets: RawZoneOffset[]; setAt: [] | [bigint] };
 type RawHitDay = { day: bigint; rows: bigint; full: boolean };
 type Result<T> = { ok: T } | { err: string };
 
@@ -101,6 +103,8 @@ type CanisterActor = {
   add_site(id: string, origins: string[]): Promise<Result<null>>;
   remove_site(id: string): Promise<Result<null>>;
   set_path_patterns(id: string, patterns: string[]): Promise<Result<null>>;
+  set_site_time_zone(site: string, zone: string, offsets: RawZoneOffset[]): Promise<Result<null>>;
+  site_time_zone(site: string): Promise<Result<RawSiteTimeZone>>;
   set_site_public(id: string, isPublic: boolean): Promise<Result<null>>;
   delete_site_data(id: string): Promise<Result<null>>;
   get_owners(): Promise<Result<Principal[]>>;
@@ -230,6 +234,8 @@ export const idlFactory = ({ IDL }: { IDL: typeof IDLNamespace }) => {
     memoryBytes: IDL.Nat,
     stableMemoryBytes: IDL.Nat,
   });
+  const ZoneOffset = IDL.Record({ from: IDL.Int, minutes: IDL.Int });
+  const SiteTimeZone = IDL.Record({ zone: IDL.Text, offsets: IDL.Vec(ZoneOffset), setAt: IDL.Opt(IDL.Int) });
   const Result = (T: IDLNamespace.Type) => IDL.Variant({ ok: T, err: IDL.Text });
   return IDL.Service({
     resources: IDL.Func([], [Result(Resources)], ["query"]),
@@ -245,6 +251,8 @@ export const idlFactory = ({ IDL }: { IDL: typeof IDLNamespace }) => {
     list_public_sites: IDL.Func([], [IDL.Vec(IDL.Text)], ["query"]),
     add_site: IDL.Func([IDL.Text, IDL.Vec(IDL.Text)], [Result(IDL.Null)], []),
     remove_site: IDL.Func([IDL.Text], [Result(IDL.Null)], []),
+    set_site_time_zone: IDL.Func([IDL.Text, IDL.Text, IDL.Vec(ZoneOffset)], [Result(IDL.Null)], []),
+    site_time_zone: IDL.Func([IDL.Text], [Result(SiteTimeZone)], ["query"]),
     set_path_patterns: IDL.Func([IDL.Text, IDL.Vec(IDL.Text)], [Result(IDL.Null)], []),
     set_site_public: IDL.Func([IDL.Text, IDL.Bool], [Result(IDL.Null)], []),
     delete_site_data: IDL.Func([IDL.Text], [Result(IDL.Null)], []),
@@ -471,6 +479,25 @@ export function createClient({
     removeSite: (id) =>
       call(async () => {
         unwrap(await (await getActor()).remove_site(id));
+      }),
+    siteTimeZone: (site) =>
+      call(async () => {
+        const r = unwrap(await (await getActor()).site_time_zone(site));
+        return {
+          zone: r.zone,
+          offsets: r.offsets.map((o) => ({ from: Number(o.from), minutes: Number(o.minutes) })),
+          setAt: r.setAt.length === 0 ? null : Number(r.setAt[0] / 1_000_000n),
+        };
+      }),
+    setSiteTimeZone: (site, zone, offsets) =>
+      call(async () => {
+        unwrap(
+          await (await getActor()).set_site_time_zone(
+            site,
+            zone,
+            offsets.map((o) => ({ from: BigInt(o.from), minutes: BigInt(o.minutes) })),
+          ),
+        );
       }),
     setPathPatterns: (id, patterns) =>
       call(async () => {
