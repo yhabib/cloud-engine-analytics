@@ -33,7 +33,7 @@ const classes = [
 ];
 
 const hasClass = (name: string): boolean =>
-  rules.some((r) => r.selectors.some((s) => new RegExp(`\\.${name}(?![\\w-])`).test(s)));
+  rules.some((r) => r.selectors.some((s: string) => new RegExp(`\\.${name}(?![\\w-])`).test(s)));
 
 test("preview.css has rules for each class of the panel markup", () => {
   for (const c of classes) assert.ok(hasClass(c), `.${c}`);
@@ -50,7 +50,7 @@ test("every animation and transition of the panel sits under .js-motion", () => 
   for (const r of rules) {
     const moving = Object.keys(r.decls).some((p) => /^(animation|transition)/.test(p));
     if (!moving) continue;
-    for (const s of r.selectors) {
+    for (const s of r.selectors as string[]) {
       if (!/\.land-panel/.test(s)) continue;
       seen++;
       assert.match(s, /\.js-motion\b/, s);
@@ -61,7 +61,7 @@ test("every animation and transition of the panel sits under .js-motion", () => 
 
 test("the grow animation and the height transition are declared", () => {
   const grow = rules.find((r) =>
-    r.selectors.some((s) => /\.js-motion .land-panel-bars--grow .land-panel-bar$/.test(s)),
+    r.selectors.some((s: string) => /\.js-motion .land-panel-bars--grow .land-panel-bar$/.test(s)),
   );
   assert.match(grow?.decls["animation"] ?? "", /900ms/);
   assert.match(grow?.decls["animation"] ?? "", /backwards/);
