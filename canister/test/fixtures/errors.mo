@@ -1,4 +1,4 @@
-// Shared contract fixture: the trap texts of the analytics canister and what the dashboard does
+// Shared contract fixture: the `err` texts of the analytics canister and what the dashboard does
 // with each. canister/test/errors.test.mo checks each text against canister/src/Errors.mo,
 // canister/pic/access.test.mjs expects these texts from the running canister, and the app tests
 // (app/dashboard/errors.test.mjs and the controller and api tests) read them; change all sides together.
@@ -21,13 +21,13 @@ module {
     {
       title = "notAnOwner";
       text = "not an owner";
-      methods = "add_owner,remove_owner,add_site,list_sites,remove_site,set_site_public,delete_site_data,set_owners,set_path_patterns,add_viewer,remove_viewer";
+      methods = "add_owner,remove_owner,add_site,list_sites,remove_site,set_site_public,delete_site_data,set_owners,set_path_patterns,add_viewer,remove_viewer,list_viewers,resources";
       message = "not an owner";
     },
     {
       title = "unknownSite";
       text = "unknown site";
-      methods = "set_site_public";
+      methods = "set_site_public,add_viewer,set_path_patterns";
       message = "There is no site with this ID.";
     },
     {
@@ -47,6 +47,24 @@ module {
       text = "range too large for a filter";
       methods = "filtered_stats";
       message = "range too large for a filter";
+    },
+    {
+      title = "invalidViewer";
+      text = "invalid viewer";
+      methods = "add_viewer";
+      message = "invalid viewer";
+    },
+    {
+      title = "invalidPathPattern";
+      text = "invalid path pattern";
+      methods = "set_path_patterns";
+      message = "invalid path pattern";
+    },
+    {
+      title = "tooManyPathPatterns";
+      text = "too many path patterns";
+      methods = "set_path_patterns";
+      message = "too many path patterns";
     },
   ];
 };

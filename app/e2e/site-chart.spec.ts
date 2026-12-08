@@ -39,7 +39,7 @@ test("pointer and keyboard scrubbing show a day's metrics", async ({ page }) => 
   await page.mouse.move(box.x + box.width / 14, box.y + box.height / 2);
   await expect(page.locator("#say .say-day")).toHaveText("Monday, Nov 30");
   await expect(visitors.locator(".metric-num")).toHaveText("67");
-  await expect(row.locator(".metric-change")).toHaveCount(0);
+  await expect(row.locator(".metric-change:not(.is-held)")).toHaveCount(0);
   await expect(page.locator("#spike")).toContainText("Top source: news.example · Top page: /");
 
   await plot.focus();
@@ -193,6 +193,19 @@ test("notes add a marker, can be edited, and link to the note's days", async ({ 
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/range=note&day=\d+/);
   await expect(updated).toBeVisible();
+});
+
+test("the chart stays in place while the pointer reads a day", async ({ page }) => {
+  await page.clock.setFixedTime(NOW);
+  await page.goto(`${SITE}&range=7d`);
+  const series = page.locator("#plot").getByRole("img");
+  await series.scrollIntoViewIfNeeded();
+  const before = await series.boundingBox();
+  if (!before) throw new Error("Chart has no bounds");
+  await page.mouse.move(before.x + before.width / 14, before.y + before.height / 2);
+  await expect(page.locator("#say .say-day")).toHaveText("Monday, Nov 30");
+  await expect(page.locator("#visitors-note")).toHaveCount(0);
+  expect((await series.boundingBox())?.y).toBe(before.y);
 });
 
 test("the chart, axis, and metrics fit a 360 px viewport", async ({ page }) => {
