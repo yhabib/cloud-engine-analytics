@@ -119,7 +119,13 @@ export type SiteTimeZone = { zone: string; offsets: ZoneOffset[]; setAt: number 
 
 /** The client of the dashboard plus the methods only the settings page uses. */
 export type FullClient = Client & {
-  resources(): Promise<{ cycles: number; stableMemoryBytes: number; memoryBytes: number }>;
+  resources(): Promise<{
+    cycles: number;
+    stableMemoryBytes: number;
+    memoryBytes: number;
+    memoryLimitBytes: number | null;
+    lowMemory: boolean | null;
+  }>;
   setPathPatterns(id: string, patterns: string[]): Promise<void>;
   setGoals(site: string, goals: Goal[]): Promise<void>;
   listViewers(site: string): Promise<string[]>;
