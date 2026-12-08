@@ -71,7 +71,7 @@ module {
     pages : [PageRow]; exitPages : [PageRow];
   };
   public type SiteInfo = { id : Text; origins : [Text]; isPublic : Bool; pathPatterns : [Text] };
-  public type Resources = { cycles : Nat; stableMemoryBytes : Nat; memoryBytes : Nat };
+  public type Resources = { cycles : Nat; stableMemoryBytes : Nat; memoryBytes : Nat; memoryLimitBytes : ?Nat; lowMemory : ?Bool };
   public type RawHitDay = Hits.RawHitDay;
   // From the Unix second `from` on, local time = UTC + `minutes` minutes, until the next entry.
   public type ZoneOffset = { from : Int; minutes : Int };
