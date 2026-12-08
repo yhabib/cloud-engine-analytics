@@ -38,6 +38,7 @@ function makeStats(site: string, from: number, to: number, views = 10, overrides
     timeZones: [],
     events: [],
     eventDays: [],
+    durations: [],
     rejected: 0,
     pages: [],
     exitPages: [],

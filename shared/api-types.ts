@@ -7,6 +7,7 @@ export type Count = { views: number; sessions: number; visitors: number; bounces
 export type Row = { key: string; views: number; sessions: number; visitors: number };
 export type PageRow = { key: string; views: number; sessions: number; exits: number; bounces: number };
 export type DayRow = Count & { day: number };
+export type DurationRow = { day: number; seconds: number };
 export type HourRow = Count & { hour: number };
 export type EventRow = { name: string; count: number; visitors: number };
 export type EventDayRow = { day: number; name: string; count: number; visitors: number };
@@ -30,6 +31,7 @@ export type Stats = {
   timeZones: Row[];
   events: EventRow[];
   eventDays: EventDayRow[];
+  durations: DurationRow[];
   rejected: number;
   pages: PageRow[];
   exitPages: PageRow[];
@@ -57,6 +59,7 @@ export type FilteredStats = {
   total: Count;
   days: DayRow[];
   hours: HourRow[];
+  durations: DurationRow[];
   paths: Row[];
   referrers: Row[];
   utmSources: Row[];

@@ -13,6 +13,7 @@ type Stats =
    browsers: vec Row;
    days: vec DayRow;
    devices: vec Row;
+   durations: vec DurationRow;
    eventDays: vec EventDayRow;
    events: vec EventRow;
    exitPages: vec PageRow;
@@ -167,6 +168,7 @@ type FilteredStats =
    browsers: vec Row;
    days: vec DayRow;
    devices: vec Row;
+   durations: vec DurationRow;
    events: vec EventRow;
    exitPages: vec PageRow;
    firstDay: opt nat;
@@ -204,6 +206,11 @@ type EventDayRow =
    day: nat;
    name: text;
    visitors: nat;
+ };
+type DurationRow = 
+ record {
+   day: nat;
+   seconds: nat;
  };
 type DayRow = 
  record {

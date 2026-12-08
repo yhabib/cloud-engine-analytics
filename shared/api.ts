@@ -6,6 +6,7 @@ import { AuthClient } from "@icp-sdk/auth/client";
 import type {
   Auth,
   Filter as FilterArg,
+  DurationRow,
   FilteredStats as FilteredStatsResult,
   FullClient,
   HourRow,
@@ -31,6 +32,7 @@ type RawRealtime = { live: bigint; minutes: RawMinuteRow[] };
 type RawSite = { id: string; origins: string[]; isPublic: boolean; pathPatterns?: string[] };
 type RawEventRow = { name: string; count: bigint; visitors: bigint };
 type RawEventDayRow = { day: bigint; name: string; count: bigint; visitors: bigint };
+type RawDurationRow = { day: bigint; seconds: bigint };
 type RawStats = {
   site: string;
   from: bigint;
@@ -50,6 +52,7 @@ type RawStats = {
   timeZones: RawRow[];
   events: RawEventRow[];
   eventDays: RawEventDayRow[];
+  durations?: RawDurationRow[];
   rejected: bigint;
   pages: RawPageRow[];
   exitPages: RawPageRow[];
@@ -63,6 +66,7 @@ type RawFilteredStats = {
   total: RawCount;
   days: (RawCount & { day: bigint })[];
   hours: RawHourRow[];
+  durations?: RawDurationRow[];
   paths: RawRow[];
   referrers: RawRow[];
   utmSources: RawRow[];
@@ -146,10 +150,15 @@ export const idlFactory = ({ IDL }: { IDL: typeof IDLNamespace }) => {
     sessions: IDL.Nat,
     views: IDL.Nat,
   });
+  const DurationRow = IDL.Record({
+    day: IDL.Nat,
+    seconds: IDL.Nat,
+  });
   const Stats = IDL.Record({
     browsers: IDL.Vec(Row),
     days: IDL.Vec(DayRow),
     devices: IDL.Vec(Row),
+    durations: IDL.Vec(DurationRow),
     eventDays: IDL.Vec(EventDayRow),
     events: IDL.Vec(EventRow),
     exitPages: IDL.Vec(PageRow),
@@ -187,6 +196,7 @@ export const idlFactory = ({ IDL }: { IDL: typeof IDLNamespace }) => {
     browsers: IDL.Vec(Row),
     days: IDL.Vec(DayRow),
     devices: IDL.Vec(Row),
+    durations: IDL.Vec(DurationRow),
     events: IDL.Vec(EventRow),
     exitPages: IDL.Vec(PageRow),
     firstDay: IDL.Opt(IDL.Nat),
@@ -269,6 +279,10 @@ const pageRow = (p: RawPageRow): PageRow => ({
   bounces: num(p.bounces),
 });
 
+function durationRows(rows: RawDurationRow[] | undefined): DurationRow[] {
+  return (rows ?? []).map((r) => ({ day: num(r.day), seconds: num(r.seconds) }));
+}
+
 function toStats(s: RawStats): Stats {
   return {
     site: s.site,
@@ -298,6 +312,7 @@ function toStats(s: RawStats): Stats {
       count: num(e.count),
       visitors: num(e.visitors),
     })),
+    durations: durationRows(s.durations),
     rejected: num(s.rejected),
     pages: s.pages.map(pageRow),
     exitPages: s.exitPages.map(pageRow),
@@ -314,6 +329,7 @@ function toFilteredStats(s: RawFilteredStats): FilteredStatsResult {
     total: count(s.total),
     days: s.days.map((d) => ({ day: num(d.day), ...count(d) })),
     hours: s.hours.map(hourRow),
+    durations: durationRows(s.durations),
     paths: s.paths.map(row),
     referrers: s.referrers.map(row),
     utmSources: s.utmSources.map(row),
