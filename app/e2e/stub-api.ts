@@ -85,6 +85,7 @@ function stats(site: string, from: number, to: number) {
       .map(({ daysAgo, ...e }) => ({ day: today() - daysAgo, ...e }))
       .filter((e) => e.day >= from && e.day <= to),
     durations,
+    engagement: [],
     rejected: src.rejected,
     pages: src.pages,
     exitPages: src.exitPages,
@@ -115,7 +116,7 @@ const halve = <T extends Count>(c: T): T => ({
 });
 
 function filteredStats(site: string, from: number, to: number, filters: { dimension: string; keys: string[] }[]) {
-  const { eventDays: _eventDays, rejected: _rejected, ...rest } = stats(site, from, to);
+  const { eventDays: _eventDays, engagement: _engagement, rejected: _rejected, ...rest } = stats(site, from, to);
   const src = (data.stats as Record<string, (typeof data.stats)["landing"]>)[site] ?? data.stats.landing;
   const oldest = src.days.length === 0 ? null : today() - Math.max(...src.days.map((d) => d.daysAgo));
   if (filters.length === 0) return { ...rest, hours: [], partial: false, firstDay: oldest };

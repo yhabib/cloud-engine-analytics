@@ -19,6 +19,7 @@ type Stats =
    days: vec DayRow;
    devices: vec Row;
    durations: vec DurationRow;
+   engagement: vec EngagementRow;
    eventDays: vec EventDayRow;
    events: vec EventRow;
    exitPages: vec PageRow;
@@ -222,6 +223,13 @@ type EventDayRow =
    day: nat;
    name: text;
    visitors: nat;
+ };
+type EngagementRow = 
+ record {
+   count: nat;
+   depth: nat;
+   key: text;
+   seconds: nat;
  };
 type DurationRow = 
  record {

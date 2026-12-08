@@ -25,6 +25,7 @@ const fullStats = {
   events: [{ name: "signup", count: 7n, visitors: 5n }],
   eventDays: [{ day: 20000n, name: "signup", count: 7n, visitors: 5n }],
   durations: [{ day: 20000n, seconds: 92n }],
+  engagement: [{ key: "/", seconds: 90n, depth: 120n, count: 2n }],
   rejected: 4n,
   pages: [pageRow("/")],
   exitPages: [pageRow("/bye")],
@@ -71,6 +72,7 @@ test("stats converts every BigInt to Number and gets BigInt arguments", async ()
   expect(out.events).toStrictEqual([{ name: "signup", count: 7, visitors: 5 }]);
   expect(out.eventDays).toStrictEqual([{ day: 20000, name: "signup", count: 7, visitors: 5 }]);
   expect(out.durations).toStrictEqual([{ day: 20000, seconds: 92 }]);
+  expect(out.engagement).toStrictEqual([{ key: "/", seconds: 90, depth: 120, count: 2 }]);
   expect(out.from).toBe(10);
   expect(out.to).toBe(20);
   expect(out.site).toBe("s1");
@@ -80,6 +82,32 @@ test("stats converts every BigInt to Number and gets BigInt arguments", async ()
   for (const r of [...out.pages, ...out.exitPages]) {
     expect(Object.keys(r).sort()).toStrictEqual(["bounces", "exits", "key", "sessions", "views"]);
     expect(["views", "sessions", "exits", "bounces"].every((k) => typeof r[k] === "number")).toBeTruthy();
+  }
+});
+
+test("stats defaults to empty engagement when the actor omits it", async () => {
+  const { engagement: _engagement, ...olderStats } = fullStats;
+  const actor = { stats: async () => ({ ok: olderStats }) };
+  expect((await createClient({ actor }).stats("s1", 10, 20)).engagement).toStrictEqual([]);
+});
+
+test("stats decodes Candid replies with or without engagement", async () => {
+  const statsReply = (acceptMissingEngagement = false) =>
+    idlFactory({ IDL }, acceptMissingEngagement)._fields.find(([name]) => name === "stats")[1].retTypes[0];
+  const currentReply = statsReply();
+  const compatibleReply = statsReply(true);
+  const statsType = currentReply._fields.find(([name]) => name === "ok")[1];
+  const { engagement: _field, ...olderFields } = Object.fromEntries(statsType._fields);
+  const olderReply = IDL.Variant({ ok: IDL.Record(olderFields), err: IDL.Text });
+  const { engagement: _engagement, ...olderStats } = fullStats;
+
+  for (const [type, value, expected] of [
+    [currentReply, fullStats, [{ key: "/", seconds: 90, depth: 120, count: 2 }]],
+    [olderReply, olderStats, []],
+  ] as const) {
+    const [reply] = IDL.decode([compatibleReply], IDL.encode([type], [{ ok: value }]));
+    const actor = { stats: async () => reply };
+    expect((await createClient({ actor }).stats("s1", 10, 20)).engagement).toStrictEqual(expected);
   }
 });
 

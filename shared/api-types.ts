@@ -8,6 +8,7 @@ export type Row = { key: string; views: number; sessions: number; visitors: numb
 export type PageRow = { key: string; views: number; sessions: number; exits: number; bounces: number };
 export type DayRow = Count & { day: number };
 export type DurationRow = { day: number; seconds: number };
+export type EngagementRow = { key: string; seconds: number; depth: number; count: number };
 export type HourRow = Count & { hour: number };
 export type EventRow = { name: string; count: number; visitors: number };
 export type EventDayRow = { day: number; name: string; count: number; visitors: number };
@@ -32,6 +33,7 @@ export type Stats = {
   events: EventRow[];
   eventDays: EventDayRow[];
   durations: DurationRow[];
+  engagement: EngagementRow[];
   rejected: number;
   pages: PageRow[];
   exitPages: PageRow[];

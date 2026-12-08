@@ -39,6 +39,7 @@ module {
   public type EventDayRow = { day : Nat; name : Text; count : Nat; visitors : Nat };
   public type PageRow = { key : Text; views : Nat; sessions : Nat; exits : Nat; bounces : Nat };
   public type DurationRow = { day : Nat; seconds : Nat };
+  public type EngagementRow = { key : Text; seconds : Nat; depth : Nat; count : Nat };
   public type Stats = {
     site : Text; from : Nat; to : Nat;
     total : Count;
@@ -50,6 +51,8 @@ module {
     eventDays : [EventDayRow];
     // One row per UTC day of the range that has a sum of session durations in seconds; filled in a later change.
     durations : [DurationRow];
+    // Page engagement totals are filled in a later change.
+    engagement : [EngagementRow];
     // Beacons of the site answered with HTTP 429 on the days of the range.
     rejected : Nat;
     pages : [PageRow];

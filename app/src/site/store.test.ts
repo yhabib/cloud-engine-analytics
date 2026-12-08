@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { NoteStorage } from "../lib/notes.ts";
 import { FILTER_RANGE_TOO_LARGE } from "../lib/filters.ts";
-import { type DayRow, type FullClient, type HourRow, isoOfDay, type Realtime } from "../lib/shared.ts";
+import { type DayRow, type FullClient, type HourRow, isoOfDay, type Realtime, type Stats } from "../lib/shared.ts";
 import {
   createSiteStore,
   LIVE_MS,
@@ -11,13 +11,12 @@ import {
   REALTIME_MS,
   RETENTION_DAYS,
 } from "./store.ts";
-import type { SiteStats } from "./types.ts";
 
 const DAY_MS = 86400000;
 const TODAY = 20500;
 const NOW_MS = TODAY * DAY_MS + 12 * 3600000;
 
-function makeStats(site: string, from: number, to: number, views = 10, overrides: Partial<SiteStats> = {}): SiteStats {
+function makeStats(site: string, from: number, to: number, views = 10, overrides: Partial<Stats> = {}): Stats {
   const days: DayRow[] = views > 0 ? [{ day: to, views, sessions: views, visitors: views, bounces: 0 }] : [];
   return {
     site,
@@ -39,6 +38,7 @@ function makeStats(site: string, from: number, to: number, views = 10, overrides
     events: [],
     eventDays: [],
     durations: [],
+    engagement: [],
     rejected: 0,
     pages: [],
     exitPages: [],
@@ -181,7 +181,7 @@ describe("createSiteStore", () => {
   });
 
   it("changes range, writes URL, dims old data while loading, and loads hourly/realtime", async () => {
-    let resolveNext!: (stats: SiteStats) => void;
+    let resolveNext!: (stats: Stats) => void;
     const statsMock = vi
       .fn()
       .mockResolvedValueOnce(makeStats("landing", TODAY - 29, TODAY, 10)) // initial stats
@@ -189,7 +189,7 @@ describe("createSiteStore", () => {
       .mockResolvedValueOnce(makeStats("landing", TODAY - (RETENTION_DAYS - 1), TODAY, 10)) // baseline
       .mockImplementationOnce(
         () =>
-          new Promise<SiteStats>((resolve) => {
+          new Promise<Stats>((resolve) => {
             resolveNext = resolve;
           }),
       ); // today stats (deferred)

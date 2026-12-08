@@ -7,6 +7,7 @@ import type {
   Auth,
   Filter as FilterArg,
   DurationRow,
+  EngagementRow,
   FilteredStats as FilteredStatsResult,
   FullClient,
   HourRow,
@@ -33,6 +34,7 @@ type RawSite = { id: string; origins: string[]; isPublic: boolean; pathPatterns?
 type RawEventRow = { name: string; count: bigint; visitors: bigint };
 type RawEventDayRow = { day: bigint; name: string; count: bigint; visitors: bigint };
 type RawDurationRow = { day: bigint; seconds: bigint };
+type RawEngagementRow = { key: string; seconds: bigint; depth: bigint; count: bigint };
 type RawStats = {
   site: string;
   from: bigint;
@@ -53,6 +55,7 @@ type RawStats = {
   events: RawEventRow[];
   eventDays: RawEventDayRow[];
   durations?: RawDurationRow[];
+  engagement?: RawEngagementRow[] | [RawEngagementRow[]];
   rejected: bigint;
   pages: RawPageRow[];
   exitPages: RawPageRow[];
@@ -116,7 +119,7 @@ type CanisterActor = {
 };
 
 // Hand-written to match canister/analytics.did (only the methods the dashboard calls).
-export const idlFactory = ({ IDL }: { IDL: typeof IDLNamespace }) => {
+export const idlFactory = ({ IDL }: Parameters<IDLNamespace.InterfaceFactory>[0], acceptMissingEngagement = false) => {
   const Count = IDL.Record({
     bounces: IDL.Nat,
     sessions: IDL.Nat,
@@ -158,11 +161,20 @@ export const idlFactory = ({ IDL }: { IDL: typeof IDLNamespace }) => {
     day: IDL.Nat,
     seconds: IDL.Nat,
   });
+  const EngagementRow = IDL.Record({
+    count: IDL.Nat,
+    depth: IDL.Nat,
+    key: IDL.Text,
+    seconds: IDL.Nat,
+  });
+  // A Candid opt also accepts a bare vector, so runtime clients can read both canister versions.
+  const engagement = IDL.Vec(EngagementRow);
   const Stats = IDL.Record({
     browsers: IDL.Vec(Row),
     days: IDL.Vec(DayRow),
     devices: IDL.Vec(Row),
     durations: IDL.Vec(DurationRow),
+    engagement: acceptMissingEngagement ? IDL.Opt(engagement) : engagement,
     eventDays: IDL.Vec(EventDayRow),
     events: IDL.Vec(EventRow),
     exitPages: IDL.Vec(PageRow),
@@ -291,6 +303,15 @@ function durationRows(rows: RawDurationRow[] | undefined): DurationRow[] {
   return (rows ?? []).map((r) => ({ day: num(r.day), seconds: num(r.seconds) }));
 }
 
+function engagementRows(rows: RawStats["engagement"]): EngagementRow[] {
+  return (rows ?? []).flat().map(({ key, seconds, depth, count }) => ({
+    key,
+    seconds: num(seconds),
+    depth: num(depth),
+    count: num(count),
+  }));
+}
+
 function toStats(s: RawStats): Stats {
   return {
     site: s.site,
@@ -321,6 +342,7 @@ function toStats(s: RawStats): Stats {
       visitors: num(e.visitors),
     })),
     durations: durationRows(s.durations),
+    engagement: engagementRows(s.engagement),
     rejected: num(s.rejected),
     pages: s.pages.map(pageRow),
     exitPages: s.exitPages.map(pageRow),
@@ -435,7 +457,7 @@ export function createClient({
         ...(identity ? { identity: identity as Identity } : {}),
       });
       // The actor from createActor is untyped: cast it to the methods used here.
-      real = Actor.createActor(idlFactory as unknown as IDLNamespace.InterfaceFactory, {
+      real = Actor.createActor(({ IDL }) => idlFactory({ IDL }, true), {
         agent,
         canisterId: canisterId as string,
       }) as unknown as CanisterActor;
