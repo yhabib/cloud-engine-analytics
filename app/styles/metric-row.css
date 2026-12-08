@@ -18,6 +18,9 @@
   font-weight: 500;
   color: var(--dash-ink-3);
 }
+.dash .is-held {
+  visibility: hidden;
+}
 .dash .metric-row--plain {
   margin-top: 12px;
 }
