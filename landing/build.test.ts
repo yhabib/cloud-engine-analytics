@@ -273,7 +273,11 @@ test("renderLandHeader(landing) has the shared header without aria-current", () 
   const hrefs = tags.filter((t) => t.name === "a").map((t) => t.attrs.href);
   assert.deepEqual(hrefs, [
     "/index.html",
+    "#receipt",
+    "#compare",
+    "#features",
     "#install",
+    "#cost",
     "/docs/index.html",
     "%GITHUB_URL%",
     "%APP_URL%/site/?id=landing",
@@ -281,14 +285,27 @@ test("renderLandHeader(landing) has the shared header without aria-current", () 
   assert.ok(!out.includes("aria-current"));
   assert.ok(tags.some((t) => t.name === "nav" && t.attrs["aria-label"] === "Main"));
   assert.ok(out.includes('<button type="button" class="keys-btn" data-theme-toggle></button>'));
+  assert.match(out, /<a class="dash-pill" [^>]*>Live dashboard<\/a>/);
 });
 
-test("renderLandHeader(docs) links Install to the landing page and marks Docs current", () => {
+test("renderLandHeader(docs) links to the landing sections and marks Docs current", () => {
   const out = renderLandHeader("docs");
   const tags = startTags(out);
   const links = tags.filter((t) => t.name === "a");
-  assert.ok(links.some((t) => t.attrs.href === "/index.html#install"));
-  assert.ok(!links.some((t) => t.attrs.href === "#install"));
+  assert.deepEqual(
+    links.map((t) => t.attrs.href),
+    [
+      "/index.html",
+      "/index.html#receipt",
+      "/index.html#compare",
+      "/index.html#features",
+      "/index.html#install",
+      "/index.html#cost",
+      "/docs/index.html",
+      "%GITHUB_URL%",
+      "%APP_URL%/site/?id=landing",
+    ],
+  );
   const current = tags.filter((t) => t.attrs["aria-current"] !== undefined);
   assert.equal(current.length, 1);
   assert.equal(current[0].attrs.href, "/docs/index.html");
@@ -296,6 +313,7 @@ test("renderLandHeader(docs) links Install to the landing page and marks Docs cu
   assert.ok(out.includes('<button type="button" class="keys-btn" data-theme-toggle></button>'));
   const pill = links.find((t) => t.attrs.class === "dash-pill");
   assert.equal(pill?.attrs.href, "%APP_URL%/site/?id=landing");
+  assert.match(out, /<a class="dash-pill" [^>]*>Live dashboard<\/a>/);
 });
 
 const openCloudUrl = "https://opencloud.org";
