@@ -78,6 +78,7 @@ function stats(site: string, from: number, to: number) {
     eventDays: src.eventDays
       .map(({ daysAgo, ...e }) => ({ day: today() - daysAgo, ...e }))
       .filter((e) => e.day >= from && e.day <= to),
+    durations: [],
     rejected: src.rejected,
     pages: src.pages,
     exitPages: src.exitPages,

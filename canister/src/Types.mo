@@ -38,6 +38,7 @@ module {
   public type EventRow = { name : Text; count : Nat; visitors : Nat };
   public type EventDayRow = { day : Nat; name : Text; count : Nat; visitors : Nat };
   public type PageRow = { key : Text; views : Nat; sessions : Nat; exits : Nat; bounces : Nat };
+  public type DurationRow = { day : Nat; seconds : Nat };
   public type Stats = {
     site : Text; from : Nat; to : Nat;
     total : Count;
@@ -47,6 +48,8 @@ module {
     browsers : [Row]; oses : [Row]; languages : [Row]; timeZones : [Row];
     events : [EventRow];
     eventDays : [EventDayRow];
+    // One row per UTC day of the range that has a sum of session durations in seconds; filled in a later change.
+    durations : [DurationRow];
     // Beacons of the site answered with HTTP 429 on the days of the range.
     rejected : Nat;
     pages : [PageRow];
@@ -60,6 +63,8 @@ module {
     total : Count;
     days : [DayRow];
     hours : [HourRow];
+    // One row per UTC day of the range that has a sum of session durations in seconds; filled in a later change.
+    durations : [DurationRow];
     paths : [Row]; referrers : [Row]; utmSources : [Row]; utmMediums : [Row]; utmCampaigns : [Row]; refs : [Row];
     devices : [Row]; browsers : [Row]; oses : [Row]; languages : [Row]; timeZones : [Row];
     events : [EventRow];

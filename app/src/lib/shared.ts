@@ -5,6 +5,7 @@ export type {
   Client,
   Count,
   DayRow,
+  DurationRow,
   EventRow,
   Filter,
   FilterDimension,
