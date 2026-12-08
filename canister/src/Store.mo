@@ -1,3 +1,4 @@
+import Int "mo:core/Int";
 import Iter "mo:core/Iter";
 import Nat "mo:core/Nat";
 import Text "mo:core/Text";
@@ -180,15 +181,18 @@ module {
   /// What one recorded hit added to the total of its day.
   /// `bounceRemovedFrom` is the start time (ns) of the session whose bounce was removed by
   /// this page view: the time of the visitor's previous page view.
+  /// `seconds` is the time since the visitor's previous page view, in whole seconds, when this
+  /// page view continues a session (else 0); its sums are the session durations.
   public type Counted = {
     views : Nat;
     sessions : Nat;
     visitors : Nat;
     bounceAdded : Bool;
     bounceRemovedFrom : ?Int;
+    seconds : Nat;
   };
 
-  let nothing : Counted = { views = 0; sessions = 0; visitors = 0; bounceAdded = false; bounceRemovedFrom = null };
+  let nothing : Counted = { views = 0; sessions = 0; visitors = 0; bounceAdded = false; bounceRemovedFrom = null; seconds = 0 };
 
   /// A day change is `resetDay`.
   /// Records a page view or custom event of `visitor` on `site` at `nowNs`, and returns what
@@ -315,6 +319,10 @@ module {
         visitors = if totalSeen 0 else 1;
         bounceAdded;
         bounceRemovedFrom;
+        seconds = switch (PureMap.get(s.last, Text.compare, vkey)) {
+          case (?t) { if newSession 0 else Int.abs(nowNs / 1_000_000_000 - t / 1_000_000_000) };
+          case null 0;
+        };
       },
     );
   };
