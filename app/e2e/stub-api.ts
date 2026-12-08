@@ -154,7 +154,10 @@ export function createClient(
   return {
     version: () => later("0.1.0"),
     resources: () => ownerOnly() ?? later(zeroCycles() ? { ...data.resources, cycles: 0 } : data.resources),
-    stats: async (site: string, from: number, to: number) => clone(stats(site, from, to)),
+    stats: async (site: string, from: number, to: number) => {
+      if (localStorage.getItem("e2e-fail-stats") === "1") throw new Error("stats unavailable");
+      return clone(stats(site, from, to));
+    },
     filteredStats: async (site: string, from: number, to: number, filters: { dimension: string; keys: string[] }[]) =>
       clone(filteredStats(site, from, to, filters)),
     hourly: (site: string, from: number, to: number) => {

@@ -5,6 +5,7 @@ dist/
 lib/
 !app/src/lib/
 app/dist-e2e/
+landing/dist-e2e/
 app/test-results/
 app/playwright-report/
 tracker/probe-dist/
