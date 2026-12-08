@@ -1,28 +1,33 @@
 #!/usr/bin/env bash
 # One-command install of the app on an engine: checks the tools, creates and
-# installs both canisters (analytics and app) on the given subnet, then prints
-# the dashboard URL and the next step. Run the identity steps first (icp identity link web, icp identity
-# default): only an engine admin can create canisters.
+# installs both canisters (analytics and app) on the given subnet (<subnet-id>)
+# or engine (--engine <name>), then prints the dashboard URL and the next step.
+# Run the identity steps first (icp identity link web, icp identity default):
+# only an engine admin can create canisters.
 # For an upgrade of an installed app use: icp deploy -e ic
 set -euo pipefail
 
-usage='usage: scripts/install.sh <subnet-id>'
+usage='usage: scripts/install.sh <subnet-id>
+       scripts/install.sh --engine <name>'
 
 if [ "$#" -eq 1 ] && { [ "$1" = "-h" ] || [ "$1" = "--help" ]; }; then
   echo "$usage"
   exit 0
 fi
-if [ "$#" -ne 1 ]; then
+if [ "$#" -eq 2 ] && [ "$1" = "--engine" ] && [ -n "$2" ]; then
+  deploy_target=(--engine "$2")
+elif [ "$#" -eq 1 ] && [[ "$1" != -* ]]; then
+  deploy_target=(--subnet "$1")
+else
   echo "$usage" >&2
   exit 1
 fi
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-subnet="$1"
 id='^[a-z2-7]{5}(-[a-z2-7]{1,5}){1,10}$'
-if ! [[ "$subnet" =~ $id ]]; then
-  echo "error: $subnet is not a subnet ID." >&2
+if [ "${deploy_target[0]}" = "--subnet" ] && ! [[ "$1" =~ $id ]]; then
+  echo "error: $1 is not a subnet ID." >&2
   exit 1
 fi
 
@@ -53,7 +58,7 @@ if [ -f "$mapping" ] && [ -n "$(node -e "$read_ids" "$mapping")" ]; then
 fi
 
 echo "Deploying principal: $(icp identity principal)"
-icp deploy -e ic --subnet "$subnet"
+icp deploy -e ic "${deploy_target[@]}"
 
 ids="$(node -e "$read_ids" "$mapping" 2>/dev/null || true)"
 if [ -z "$ids" ]; then
