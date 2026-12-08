@@ -116,6 +116,8 @@ export const idlFactory = ({ IDL }) => {
     cycles: IDL.Nat,
     memoryBytes: IDL.Nat,
     stableMemoryBytes: IDL.Nat,
+    memoryLimitBytes: IDL.Opt(IDL.Nat),
+    lowMemory: IDL.Opt(IDL.Bool),
   });
   const HeaderField = IDL.Tuple(IDL.Text, IDL.Text);
   const HttpRequest = IDL.Record({

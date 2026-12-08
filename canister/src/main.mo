@@ -1,5 +1,6 @@
 import Array "mo:core/Array";
 import Cycles "mo:core/Cycles";
+import Debug "mo:core/Debug";
 import Prim "mo:⛔";
 import Beacon "Beacon";
 import DailyReset "DailyReset";
@@ -194,6 +195,12 @@ persistent actor Analytics {
     Health.status();
   };
 
+  // The IC calls this when the Wasm memory is below the wasm_memory_threshold of free room. It writes one
+  // log line and changes no state.
+  system func lowmemory() : async* () {
+    Debug.print("low memory: " # Nat.toText(Prim.rts_memory_size()) # " of " # Nat.toText(Health.memoryLimitBytes) # " bytes used");
+  };
+
   public query func version() : async Text {
     Health.version();
   };
@@ -201,7 +208,7 @@ persistent actor Analytics {
   public shared query ({ caller }) func resources() : async Types.ResourcesResult {
     // Prim.rts_stable_memory_size() is the IC stable memory size in 64 KiB pages (Nat),
     // Prim.rts_memory_size() the Wasm main memory size in bytes (Nat).
-    switch (Health.resources(Owners.isOwner(owners, caller), Cycles.balance(), Prim.rts_stable_memory_size(), Prim.rts_memory_size())) {
+    switch (Health.resources(Owners.isOwner(owners, caller), Cycles.balance(), Prim.rts_stable_memory_size(), Prim.rts_memory_size(), Prim.rts_heap_size())) {
       case (?r) #ok r;
       case null #err(Errors.notAnOwner);
     };
@@ -214,6 +221,8 @@ persistent actor Analytics {
   public func http_request_update(req : Http.HttpUpdateRequest) : async Http.HttpResponse {
     if (Http.isEventPost(req.method, req.url)) {
       let ?site = Beacon.siteFor(sites, req.url, req.headers) else return Http.forbidden();
+      // Out of memory soon: store nothing, so owners can still delete data.
+      if (Health.lowMemory(Prim.rts_heap_size(), Health.memoryLimitBytes, Health.memoryReserveBytes)) return Http.serviceUnavailable();
       switch (Http.header(req.headers, "x-real-ip")) {
         case (null or ?"") return Http.badRequest();
         case (?_) {};

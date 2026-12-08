@@ -3,6 +3,9 @@ recipe:
   type: "@dfinity/motoko@v5.1.0"
 # On a cloud engine this canister holds 0 cycles: the engine includes computation and storage. See Cost in README.md.
 settings:
+  # These must match memoryLimitBytes and memoryReserveBytes in canister/src/Health.mo. See Memory in README.md.
+  wasm_memory_limit: 3gib
+  wasm_memory_threshold: 256mib
   environment_variables:
     # The engine console groups the app and names it from these.
     __META_PROJECT: "Analytics"

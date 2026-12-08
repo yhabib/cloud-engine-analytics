@@ -578,7 +578,7 @@ The app sends a `Content-Security-Policy`, `X-Content-Type-Options: nosniff` and
 
 On a cloud engine the cycle balance of the canisters is 0 and stays 0. There is nothing to top up. `icp canister status analytics -e ic` shows the memory of the canister, with `Cycles: 0`.
 
-The owner-only query `resources()` returns `variant { ok: Resources; err: text }`, where `Resources` is `{ cycles; stableMemoryBytes; memoryBytes }`. These are the cycle balance (on an engine `cycles` is 0), the IC stable memory size in bytes and the Wasm main memory size in bytes. With enhanced orthogonal persistence, the stored data lives in Wasm main memory, so `memoryBytes` grows with the data. Any caller outside the owner list, including a controller who is not an owner, gets `err` with "not an owner". The output of the call below is wrapped in `variant { ok = record { ... } }`.
+The owner-only query `resources()` returns `variant { ok: Resources; err: text }`, where `Resources` is `{ cycles; stableMemoryBytes; memoryBytes; memoryLimitBytes; lowMemory }`. These are the cycle balance (on an engine `cycles` is 0), the IC stable memory size in bytes and the Wasm main memory size in bytes. With enhanced orthogonal persistence, the stored data lives in Wasm main memory, so `memoryBytes` grows with the data. Any caller outside the owner list, including a controller who is not an owner, gets `err` with "not an owner". The output of the call below is wrapped in `variant { ok = record { ... } }`. `memoryLimitBytes` and `lowMemory` are explained in [Memory](#memory).
 
 ```sh
 icp canister call -e ic analytics resources '()'
@@ -589,6 +589,21 @@ A signed-in owner sees these values in a "Canister" block below the site grid on
 ### On a normal application subnet
 
 A canister there needs a cycle balance. When the balance falls to the freezing threshold, the IC freezes the canister and rejects calls, and at zero it is deleted with its data. Watch the balance with `icp canister status analytics -e ic`. This product does not set a threshold.
+
+## Memory
+
+`memoryBytes` is the Wasm main memory. With enhanced orthogonal persistence it holds the stored data. It never shrinks, but when you delete data, the freed room inside it is reused.
+
+`canister/canister.yaml` sets `wasm_memory_limit: 3gib` (3 GiB) and `wasm_memory_threshold: 256mib` (256 MiB). They match `memoryLimitBytes` and `memoryReserveBytes` in `canister/src/Health.mo`.
+
+The canister guards itself: when the heap plus 256 MiB reaches the limit, each beacon gets HTTP 503 ("service unavailable") and is not stored or counted. Owner calls keep working, so you can still delete data. `resources()` shows the state: `memoryLimitBytes` is the limit and `lowMemory` is true while the guard is on. The IC also calls the canister's `lowmemory` hook, which writes one line, `low memory: <memory bytes> of <limit> bytes used`, to the canister log. Read it with `icp canister logs analytics -e ic`.
+
+What to do:
+
+- Delete the data of sites you no longer need in Settings.
+- Or raise the limit: change `wasm_memory_limit` in `canister/canister.yaml` and `memoryLimitBytes` in `canister/src/Health.mo` (and, if needed, the threshold and `memoryReserveBytes`), then upgrade (see [Upgrade](#upgrade)).
+
+`icp canister settings update analytics -e ic --wasm-memory-limit <size>` alone is reset by the next deploy, and the guard does not see it.
 
 ## Releases
 

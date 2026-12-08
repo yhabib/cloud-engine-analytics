@@ -95,7 +95,7 @@ test("has the tracker tag for the landing site", () => {
   assert.equal(tag.attrs["data-canister-url"], "%ANALYTICS_URL%");
 });
 
-test("has the eight sections in order", () => {
+test("has the nine sections in order", () => {
   assert.deepEqual(
     tags.filter((t) => t.name === "section").map((t) => t.attrs["aria-labelledby"]),
     [
@@ -106,6 +106,7 @@ test("has the eight sections in order", () => {
       "csp-title",
       "origins-title",
       "stores-title",
+      "memory",
       "limits-title",
     ],
   );
@@ -344,7 +345,7 @@ test("the page uses the landing look: no old classes, land-h2, table of contents
   for (const old of ["card", "card__body", "snippet", "copy__button", "page__heading"])
     assert.ok(!tags.some((t) => classes(t).includes(old)), old);
   const h2s = tags.filter((t) => t.name === "h2");
-  assert.equal(h2s.length, 8);
+  assert.equal(h2s.length, 9);
   for (const t of h2s) assert.ok(classes(t).includes("land-h2"));
   const ids = h2s.map((t) => t.attrs.id);
   assert.deepEqual(ids, [
@@ -355,6 +356,7 @@ test("the page uses the landing look: no old classes, land-h2, table of contents
     "csp-title",
     "origins-title",
     "stores-title",
+    "memory",
     "limits-title",
   ]);
   const navHtml = html.match(/<nav\b[^>]*aria-label="On this page"[^>]*>[\s\S]*?<\/nav>/)?.[0] ?? "";
@@ -410,6 +412,11 @@ test("docs.css uses only declared tokens and no raw colour", () => {
     rules.some((r) => r.selectors.some((s: string) => s.includes(".docs-toc")) && r.decls.position === "sticky"),
   );
   assert.ok(rules.some((r) => r.media?.includes("900px") && r.decls.position === "static"));
+});
+
+test("has a memory section with the id memory", () => {
+  assert.ok(tags.some((t) => t.name === "h2" && t.attrs.id === "memory"));
+  assert.ok(visibleText(sectionOf("memory")).includes("wasm_memory_limit"));
 });
 
 test("documents the cea_ignore opt-out and the localhost test mode", () => {
