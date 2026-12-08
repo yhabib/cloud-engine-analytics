@@ -100,6 +100,24 @@ export function openOutsideLinks(html: string): string {
   });
 }
 
+const landingUrlOgProperties = new Set(["og:url", "og:image", "og:image:width", "og:image:height", "og:image:alt"]);
+
+export function stripLandingUrlTags(html: string): string {
+  return html.replace(
+    /[ \t]*<(link|meta)(\s(?:"[^"]*"|'[^']*'|[^>"'])*)>[ \t]*\r?\n?/gi,
+    (match, name: string, attrs: string) => {
+      const tag = name.toLowerCase();
+      for (const m of attrs.matchAll(attrPattern)) {
+        const key = m[1].toLowerCase();
+        const value = (m[2] ?? m[3] ?? m[4] ?? "").trim().toLowerCase();
+        if (tag === "link" && key === "rel" && value.split(/\s+/).includes("canonical")) return "";
+        if (tag === "meta" && key === "property" && landingUrlOgProperties.has(value)) return "";
+      }
+      return match;
+    },
+  );
+}
+
 export function renderHtml(
   html: string,
   env: NodeJS.ProcessEnv = process.env,
@@ -113,13 +131,14 @@ export function renderHtml(
     docs: "/docs/index.html",
     dashboard: "%APP_URL%/site/?id=landing",
   };
-  return applyShell(applyLand(html), links)
+  const rendered = applyShell(applyLand(html), links)
     .replaceAll("%APP_URL%", () => canisterUrl(env.APP_CANISTER_ID))
     .replaceAll("%ANALYTICS_ID%", () => analyticsId)
     .replaceAll("%ANALYTICS_URL%", () => analytics)
     .replaceAll("%LANDING_URL%", () => landing)
     .replaceAll("%TRACKER_KB%", () => trackerKb)
     .replaceAll("%GITHUB_URL%", () => GITHUB_URL);
+  return landing ? rendered : stripLandingUrlTags(rendered);
 }
 
 export async function build(
@@ -208,6 +227,7 @@ export async function build(
     cpSync(join(fontsDir, f), join(outDir, "fonts", f));
   }
   cpSync(resolve(here, "../design/icon.svg"), join(outDir, "icon.svg"));
+  cpSync(resolve(here, "../design/og.png"), join(outDir, "og.png"));
 
   if (existsSync(uiDir)) {
     const entryPoints = readdirSync(uiDir)

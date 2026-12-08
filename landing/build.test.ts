@@ -428,3 +428,93 @@ test("built styles.css keeps the shell header rules and drops the deleted ones",
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("build with LANDING_CANISTER_ID fills canonical and og URLs and copies design/og.png", async () => {
+  const id = "aupzl-uqaaa-aaacm-aaajq-cai";
+  const dir = mkdtempSync(join(tmpdir(), "landing-build-"));
+  try {
+    await build(dir, { LANDING_CANISTER_ID: id });
+    const out = readFileSync(join(dir, "index.html"), "utf8");
+    const tags = startTags(out);
+    const canonical = tags.find((t) => t.name === "link" && t.attrs.rel === "canonical");
+    const ogUrl = tags.find((t) => t.name === "meta" && t.attrs.property === "og:url");
+    const ogImage = tags.find((t) => t.name === "meta" && t.attrs.property === "og:image");
+    assert.equal(canonical?.attrs.href, `https://${id}.icp.net/`);
+    assert.equal(ogUrl?.attrs.content, `https://${id}.icp.net/`);
+    assert.equal(ogImage?.attrs.content, `https://${id}.icp.net/og.png`);
+    const ogPath = join(dir, "og.png");
+    assert.ok(existsSync(ogPath), "dist/og.png missing");
+    assert.ok(Buffer.from(readFileSync(ogPath)).equals(readFileSync(new URL("../design/og.png", import.meta.url))));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("build without a valid LANDING_CANISTER_ID drops canonical and og URL/image tags", async () => {
+  for (const env of [{}, { LANDING_CANISTER_ID: "not-a-valid-canister-id!" }]) {
+    const dir = mkdtempSync(join(tmpdir(), "landing-build-"));
+    try {
+      await build(dir, env);
+      const out = readFileSync(join(dir, "index.html"), "utf8");
+      const tags = startTags(out);
+      assert.equal(
+        tags.find((t) => t.name === "link" && t.attrs.rel === "canonical"),
+        undefined,
+      );
+      for (const prop of ["og:url", "og:image", "og:image:width", "og:image:height", "og:image:alt"]) {
+        assert.equal(
+          tags.find((t) => t.name === "meta" && t.attrs.property === prop),
+          undefined,
+          prop,
+        );
+      }
+      assert.ok(tags.find((t) => t.name === "meta" && t.attrs.property === "og:title"));
+      assert.ok(tags.find((t) => t.name === "meta" && t.attrs.property === "og:description"));
+      assert.ok(tags.find((t) => t.name === "meta" && t.attrs.name === "twitter:card"));
+      const headMatch = out.match(/<head>([\s\S]*?)<\/head>/i);
+      assert.ok(headMatch, "missing <head>");
+      assert.ok(!headMatch[1].includes("%"), "unexpected % in <head>");
+      assert.doesNotMatch(out, /%[A-Z_]+%/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+});
+
+test("renderHtml drops canonical and og URL/image tags without a valid LANDING_CANISTER_ID and keeps them with one", () => {
+  const sample = [
+    '<meta name="description" content="desc">',
+    '<link rel="canonical" href="%LANDING_URL%/">',
+    '<meta property="og:type" content="website">',
+    '<meta property="og:site_name" content="Cloud Engine Analytics">',
+    '<meta property="og:title" content="Title">',
+    '<meta property="og:description" content="desc">',
+    '<meta property="og:url" content="%LANDING_URL%/">',
+    '<meta property="og:image" content="%LANDING_URL%/og.png">',
+    '<meta property="og:image:width" content="1200">',
+    '<meta property="og:image:height" content="630">',
+    '<meta property="og:image:alt" content="Alt">',
+    '<meta name="twitter:card" content="summary_large_image">',
+  ].join("\n");
+
+  const withoutId = renderHtml(sample, {});
+  assert.equal(
+    withoutId,
+    [
+      '<meta name="description" content="desc">',
+      '<meta property="og:type" content="website">',
+      '<meta property="og:site_name" content="Cloud Engine Analytics">',
+      '<meta property="og:title" content="Title">',
+      '<meta property="og:description" content="desc">',
+      '<meta name="twitter:card" content="summary_large_image">',
+    ].join("\n"),
+  );
+
+  const withId = renderHtml(sample, { LANDING_CANISTER_ID: L });
+  assert.ok(withId.includes(`<link rel="canonical" href="https://${L}.icp.net/">`));
+  assert.ok(withId.includes(`<meta property="og:url" content="https://${L}.icp.net/">`));
+  assert.ok(withId.includes(`<meta property="og:image" content="https://${L}.icp.net/og.png">`));
+  assert.ok(withId.includes('<meta property="og:image:width" content="1200">'));
+  assert.ok(withId.includes('<meta property="og:image:height" content="630">'));
+  assert.ok(withId.includes('<meta property="og:image:alt" content="Alt">'));
+});
