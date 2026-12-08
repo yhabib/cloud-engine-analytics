@@ -1,4 +1,5 @@
 import Int "mo:core/Int";
+import Durations "Durations";
 import Hits "Hits";
 import Live "Live";
 import RateLimit "RateLimit";
@@ -12,6 +13,7 @@ module {
     days : Store.State;
     live : Live.State;
     hits : Hits.State;
+    durations : Durations.State;
     salt : ?Visitor.Salt;
     visitorWindow : RateLimit.Window;
     siteWindow : RateLimit.Window;
@@ -28,6 +30,7 @@ module {
       days = Store.resetDay(s.days, today);
       live = Live.resetDay(s.live, today);
       hits = Hits.resetDay(s.hits, today);
+      durations = Durations.prune(s.durations, today);
       salt = switch (s.salt) { case (?x) { if (x.day < today) null else s.salt }; case null null };
       visitorWindow = RateLimit.roll(s.visitorWindow, minute);
       siteWindow = RateLimit.roll(s.siteWindow, minute);
