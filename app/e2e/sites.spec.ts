@@ -48,6 +48,17 @@ test("sites grid shows fixture sites, totals, canister status and search", async
   });
 });
 
+test("the canister box shows Included in your engine for 0 cycles", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("e2e-zero-cycles", "1"));
+  await page.goto("/");
+  const status = page.locator("[data-canister-status]");
+  await expect(status).toContainText("Cycles");
+  await expect(status).toContainText("Included in your engine");
+  await expect(status).not.toContainText("T cycles");
+  await expect(status).toContainText("4.0 MiB");
+  await expect(status).toContainText("1.0 MiB");
+});
+
 test("sort menu stays in the viewport at 360 px and switches sort order", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/");

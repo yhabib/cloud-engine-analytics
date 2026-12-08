@@ -1,4 +1,4 @@
-import { type CanisterResources, formatBytes, formatCycles } from "../lib/canister-status.ts";
+import { type CanisterResources, cyclesValue, formatBytes } from "../lib/canister-status.ts";
 
 export function CanisterStatus({ resources }: { resources: CanisterResources }) {
   const { cycles, memoryBytes, stableMemoryBytes } = resources;
@@ -8,7 +8,7 @@ export function CanisterStatus({ resources }: { resources: CanisterResources }) 
       <dl class="canister-status__list">
         <div class="canister-status__item">
           <dt class="canister-status__label">Cycles</dt>
-          <dd class="canister-status__value">{formatCycles(cycles)}</dd>
+          <dd class="canister-status__value">{cyclesValue(cycles)}</dd>
         </div>
         <div class="canister-status__item">
           <dt class="canister-status__label">Memory</dt>
