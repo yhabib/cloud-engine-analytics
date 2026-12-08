@@ -4,6 +4,11 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ## Unreleased
 
+### Breaking
+
+- Analytics canister: `add_viewer`, `remove_viewer` and `set_path_patterns` return `variant { ok; err: text }`, `list_viewers` returns `variant { ok: vec principal; err: text }` and `resources` returns `variant { ok: Resources; err: text }` instead of trapping, with the same texts ("not an owner", "unknown site", "invalid viewer", "invalid path pattern: <pattern>", "too many path patterns").
+- Analytics canister: the Result types of `analytics.did` are named after their `ok` value (`UnitResult`, `StatsResult`, `FilteredStatsResult`, `PrincipalsResult`, `HourRowsResult`, `SiteHoursResult`, `SiteInfosResult`, `NatResult`, `RawHitDaysResult`, `RealtimeResult`, `ResourcesResult`) instead of `Result` and `Result_1` to `Result_9`.
+
 ### Added
 
 - Dashboard app: a click on a row of Pages, Sources, Countries, Languages, Devices or Events filters the site page with `filtered_stats` (raw hits of the last 90 days); the filters are kept in the address as `f.<dimension>` parameters and shown as chips above the metric tiles.

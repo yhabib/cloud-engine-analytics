@@ -81,11 +81,53 @@ function stats(site: string, from: number, to: number) {
   };
 }
 
-function filteredStats(site: string, from: number, to: number, _filters: unknown[]) {
+const LISTS: Record<string, string> = {
+  path: "paths",
+  referrer: "referrers",
+  utmSource: "utmSources",
+  utmMedium: "utmMediums",
+  utmCampaign: "utmCampaigns",
+  ref: "refs",
+  device: "devices",
+  browser: "browsers",
+  os: "oses",
+  language: "languages",
+  timeZone: "timeZones",
+  event: "events",
+};
+
+const halve = <T extends Count>(c: T): T => ({
+  ...c,
+  views: Math.floor(c.views / 2),
+  sessions: Math.floor(c.sessions / 2),
+  visitors: Math.floor(c.visitors / 2),
+  bounces: Math.floor(c.bounces / 2),
+});
+
+function filteredStats(site: string, from: number, to: number, filters: { dimension: string; keys: string[] }[]) {
   const { eventDays: _eventDays, rejected: _rejected, ...rest } = stats(site, from, to);
   const src = (data.stats as Record<string, (typeof data.stats)["landing"]>)[site] ?? data.stats.landing;
   const oldest = src.days.length === 0 ? null : today() - Math.max(...src.days.map((d) => d.daysAgo));
-  return { ...rest, hours: [], partial: false, firstDay: oldest };
+  if (filters.length === 0) return { ...rest, hours: [], partial: false, firstDay: oldest };
+  const out: Record<string, unknown> = {
+    ...rest,
+    total: halve(rest.total),
+    days: rest.days.map(halve),
+    partial: false,
+    firstDay: src.days.length === 0 ? null : today() - 89,
+  };
+  for (const f of filters) {
+    const list = LISTS[f.dimension];
+    if (list)
+      out[list] = (rest as unknown as Record<string, { key: string }[]>)[list].filter((r) => f.keys.includes(r.key));
+  }
+  if (to - from <= 1) {
+    const rows = (data.hourly as Record<string, typeof data.hourly.landing>)[site] ?? data.hourly.landing;
+    out.hours = hourRows(rows, from * 24, to * 24 + 23).map(halve);
+  } else {
+    out.hours = [];
+  }
+  return out as typeof rest & { hours: ReturnType<typeof hourRows>; partial: boolean; firstDay: number | null };
 }
 
 const hourRows = (rows: ({ hoursAgo: number } & Count)[], from: number, to: number) =>
@@ -102,7 +144,7 @@ export function createClient(
     version: () => later("0.1.0"),
     resources: () => later(data.resources),
     stats: async (site: string, from: number, to: number) => clone(stats(site, from, to)),
-    filteredStats: async (site: string, from: number, to: number, filters: unknown[]) =>
+    filteredStats: async (site: string, from: number, to: number, filters: { dimension: string; keys: string[] }[]) =>
       clone(filteredStats(site, from, to, filters)),
     hourly: (site: string, from: number, to: number) => {
       try {

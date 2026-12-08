@@ -198,6 +198,7 @@ test("documents site settings and the dashboard route", () => {
   }
   assert.doesNotMatch(text, /add_site\("my-app"/);
   assert.match(visibleText(sectionOf("script-title")), /set_path_patterns/);
+  assert.doesNotMatch(text, /set_path_patterns[^.]*\btraps?\b/);
   assert.ok(html.includes("<code>/site/?id=&lt;site-id&gt;</code>"));
 });
 
