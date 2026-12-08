@@ -109,3 +109,11 @@ test("a method of idlFactory returns a variant { ok; err: text } exactly where t
     expect(ok.name === "null", `${name} ok type`).toBe(okIsUnit);
   }
 });
+
+test("the .did defines no type named Result or Result_<n>, and every ok/err variant is named ...Result", () => {
+  const names = [...did.matchAll(/^type\s+(\w+)\s*=/gm)].map((m) => m[1]);
+  expect(names.filter((n) => /^Result(_\d+)?$/.test(n))).toStrictEqual([]);
+  const results = didResultTypes(did);
+  expect(results.size > 0).toBeTruthy();
+  for (const name of results) expect(name.endsWith("Result"), `${name} must end in Result`).toBeTruthy();
+});

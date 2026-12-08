@@ -10,6 +10,9 @@ let constants : [(Text, Text)] = [
   ("invalidRange", Errors.invalidRange),
   ("invalidFilter", Errors.invalidFilter),
   ("rangeTooLarge", Errors.rangeTooLarge),
+  ("invalidViewer", Errors.invalidViewer),
+  ("invalidPathPattern", Errors.invalidPathPattern),
+  ("tooManyPathPatterns", Errors.tooManyPathPatterns),
 ];
 
 assert Fixtures.examples.size() == constants.size();

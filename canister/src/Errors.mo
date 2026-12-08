@@ -1,5 +1,5 @@
-// Trap texts of the canister. These texts are a contract with the dashboard, which matches them
-// in the reject message. A change to one of them must also change canister/test/fixtures/errors.mo.
+// Error texts of the canister (the `err` texts of its methods). These texts are a contract with the
+// dashboard, which matches them in the `err` text. A change to one of them must also change canister/test/fixtures/errors.mo.
 module {
   public let notAuthorized : Text = "not authorized";
   public let onlyController : Text = "only a controller can set owners";
@@ -8,4 +8,7 @@ module {
   public let invalidRange : Text = "invalid range";
   public let invalidFilter : Text = "invalid filter";
   public let rangeTooLarge : Text = "range too large for a filter";
+  public let invalidViewer : Text = "invalid viewer";
+  public let invalidPathPattern : Text = "invalid path pattern";
+  public let tooManyPathPatterns : Text = "too many path patterns";
 };
