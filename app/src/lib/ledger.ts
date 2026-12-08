@@ -80,6 +80,14 @@ export function exitRows(rows: unknown): { key: string; value: number }[] {
   return sortBy<Page>(rows, (r) => num(r.exits)).map((r) => ({ key: r.key, value: num(r.exits) }));
 }
 
+// Pages where sessions start (sessions > 0), most first, ties by key in code-unit order.
+export function entryRows(rows: unknown): { key: string; value: number }[] {
+  return (Array.isArray(rows) ? (rows as Page[]) : [])
+    .filter((r) => num(r.sessions) > 0)
+    .map((r) => ({ key: r.key, value: num(r.sessions) }))
+    .sort((a, b) => b.value - a.value || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+}
+
 // Pages with sessions, most sessions first; the value is the whole-percent bounce rate.
 export function bounceRows(rows: unknown): { key: string; value: number }[] {
   const list = (Array.isArray(rows) ? (rows as Page[]) : []).filter((r) => num(r.sessions) > 0);
