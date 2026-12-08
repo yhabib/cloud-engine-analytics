@@ -68,7 +68,8 @@ test("render functions return an Html", () => {
 test("preview.css uses only tokens and no raw colour", () => {
   const css = readStyle("preview");
   const tokens = tokenNames();
-  for (const v of usedVars(css)) assert.ok(tokens.has(v), v);
+  // --i is the index of a bar, set inline on each bar by the markup; it is no token.
+  for (const v of usedVars(css)) assert.ok(v === "--i" || tokens.has(v), v);
   assert.equal(hasRawColor(css), false);
 });
 
