@@ -9,6 +9,7 @@ import type {
   DurationRow,
   FilteredStats as FilteredStatsResult,
   FullClient,
+  Goal,
   HourRow,
   PageRow,
   Realtime,
@@ -82,6 +83,7 @@ type RawFilteredStats = {
   pages: RawPageRow[];
   exitPages: RawPageRow[];
 };
+type RawGoal = { name: string; kind: { event: string } | { path: string }; currency: [] | [string] };
 type RawZoneOffset = { from: bigint; minutes: bigint };
 type RawSiteTimeZone = { zone: string; offsets: RawZoneOffset[]; setAt: [] | [bigint] };
 type RawHitDay = { day: bigint; rows: bigint; full: boolean };
@@ -103,6 +105,8 @@ type CanisterActor = {
   add_site(id: string, origins: string[]): Promise<Result<null>>;
   remove_site(id: string): Promise<Result<null>>;
   set_path_patterns(id: string, patterns: string[]): Promise<Result<null>>;
+  set_goals(site: string, goals: RawGoal[]): Promise<Result<null>>;
+  list_goals(site: string): Promise<Result<RawGoal[]>>;
   set_site_time_zone(site: string, zone: string, offsets: RawZoneOffset[]): Promise<Result<null>>;
   site_time_zone(site: string): Promise<Result<RawSiteTimeZone>>;
   set_site_public(id: string, isPublic: boolean): Promise<Result<null>>;
@@ -189,6 +193,8 @@ export const idlFactory = ({ IDL }: { IDL: typeof IDLNamespace }) => {
     origins: IDL.Vec(IDL.Text),
     pathPatterns: IDL.Vec(IDL.Text),
   });
+  const GoalKind = IDL.Variant({ event: IDL.Text, path: IDL.Text });
+  const Goal = IDL.Record({ name: IDL.Text, kind: GoalKind, currency: IDL.Opt(IDL.Text) });
   const HourRow = IDL.Record({
     bounces: IDL.Nat,
     hour: IDL.Nat,
@@ -253,6 +259,8 @@ export const idlFactory = ({ IDL }: { IDL: typeof IDLNamespace }) => {
     remove_site: IDL.Func([IDL.Text], [Result(IDL.Null)], []),
     set_site_time_zone: IDL.Func([IDL.Text, IDL.Text, IDL.Vec(ZoneOffset)], [Result(IDL.Null)], []),
     site_time_zone: IDL.Func([IDL.Text], [Result(SiteTimeZone)], ["query"]),
+    set_goals: IDL.Func([IDL.Text, IDL.Vec(Goal)], [Result(IDL.Null)], []),
+    list_goals: IDL.Func([IDL.Text], [Result(IDL.Vec(Goal))], ["query"]),
     set_path_patterns: IDL.Func([IDL.Text, IDL.Vec(IDL.Text)], [Result(IDL.Null)], []),
     set_site_public: IDL.Func([IDL.Text, IDL.Bool], [Result(IDL.Null)], []),
     delete_site_data: IDL.Func([IDL.Text], [Result(IDL.Null)], []),
@@ -369,6 +377,17 @@ const toRealtime = (r: RawRealtime): Realtime => ({
     views: num(m.views),
     visitors: num(m.visitors),
   })),
+});
+
+const toGoal = (g: RawGoal): Goal => ({
+  name: g.name,
+  kind: "event" in g.kind ? { event: g.kind.event } : { path: g.kind.path },
+  currency: g.currency.length === 0 ? null : g.currency[0],
+});
+const fromGoal = (g: Goal): RawGoal => ({
+  name: g.name,
+  kind: "event" in g.kind ? { event: g.kind.event } : { path: g.kind.path },
+  currency: g.currency === null ? [] : [g.currency],
 });
 
 const toSite = (s: RawSite): SiteInfo => ({
@@ -502,6 +521,11 @@ export function createClient({
     setPathPatterns: (id, patterns) =>
       call(async () => {
         unwrap(await (await getActor()).set_path_patterns(id, patterns));
+      }),
+    listGoals: (site) => call(async () => unwrap(await (await getActor()).list_goals(site)).map(toGoal)),
+    setGoals: (site, goals) =>
+      call(async () => {
+        unwrap(await (await getActor()).set_goals(site, goals.map(fromGoal)));
       }),
     setSitePublic: (id, isPublic) =>
       call(async () => {

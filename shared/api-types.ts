@@ -79,6 +79,9 @@ export type Realtime = { live: number; minutes: MinuteRow[] };
 export type SiteInfo = { id: string; origins: string[]; isPublic: boolean; pathPatterns?: string[] };
 export type SiteHours = { site: string; hours: HourRow[] };
 
+export type GoalKind = { event: string } | { path: string };
+export type Goal = { name: string; kind: GoalKind; currency: string | null };
+
 export type Client = {
   version(): Promise<string>;
   stats(site: string, from: number, to: number): Promise<Stats>;
@@ -88,6 +91,7 @@ export type Client = {
   realtime(site: string): Promise<Realtime>;
   live(site: string): Promise<number>;
   listSites(): Promise<SiteInfo[]>;
+  listGoals(site: string): Promise<Goal[]>;
   listPublicSites(): Promise<string[]>;
   addSite(id: string, origins: string[]): Promise<void>;
   removeSite(id: string): Promise<void>;
@@ -113,6 +117,7 @@ export type SiteTimeZone = { zone: string; offsets: ZoneOffset[]; setAt: number 
 export type FullClient = Client & {
   resources(): Promise<{ cycles: number; stableMemoryBytes: number; memoryBytes: number }>;
   setPathPatterns(id: string, patterns: string[]): Promise<void>;
+  setGoals(site: string, goals: Goal[]): Promise<void>;
   listViewers(site: string): Promise<string[]>;
   addViewer(site: string, principal: string): Promise<void>;
   removeViewer(site: string, principal: string): Promise<void>;

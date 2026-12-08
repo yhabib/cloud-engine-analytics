@@ -47,6 +47,7 @@ const GUARDED = new Set([
   "remove_site",
   "set_site_public",
   "set_path_patterns",
+  "set_goals",
   "set_site_time_zone",
   "delete_site_data",
   "add_viewer",
@@ -175,6 +176,13 @@ const rules = {
     call: (a) => a.set_path_patterns(PRIVATE, ["/a/:id"]),
     restore: () => asCaller("owner").set_path_patterns(PRIVATE, []),
   },
+  set_goals: {
+    result: true,
+    rule: ownerOnly(trapText("notAnOwner")),
+    call: (a) => a.set_goals(PRIVATE, [{ name: "Signup", kind: { event: "signup" }, currency: [] }]),
+    restore: () => asCaller("owner").set_goals(PRIVATE, []),
+  },
+  list_goals: { result: true, site: siteRead, call: (a, s) => a.list_goals(s) },
   set_site_time_zone: {
     result: true,
     rule: ownerOnly(trapText("notAnOwner")),
