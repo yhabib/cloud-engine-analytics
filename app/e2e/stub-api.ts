@@ -34,6 +34,9 @@ const viewerSites = (): string[] | null => {
         .map((s) => s.trim())
         .filter(Boolean);
 };
+// In the viewer mode the owner-only methods answer like the canister: an err, which the client turns into a rejection.
+const ownerOnly = (): Promise<never> | null =>
+  viewerSites() !== null ? Promise.reject(new Error("not an owner")) : null;
 const noPublicSites = () => localStorage.getItem("e2e-no-public-sites") === "1";
 const readable = (site: string, viewer: string[] | null) =>
   data.sites.some((s) => s.id === site && ((s.isPublic && !noPublicSites()) || viewer?.includes(site)));
@@ -142,7 +145,7 @@ export function createClient(
 ) {
   return {
     version: () => later("0.1.0"),
-    resources: () => later(data.resources),
+    resources: () => ownerOnly() ?? later(data.resources),
     stats: async (site: string, from: number, to: number) => clone(stats(site, from, to)),
     filteredStats: async (site: string, from: number, to: number, filters: { dimension: string; keys: string[] }[]) =>
       clone(filteredStats(site, from, to, filters)),
@@ -197,8 +200,15 @@ export function createClient(
       data.sites = data.sites.filter((s) => s.id !== id);
     },
     setPathPatterns: async (id: string, patterns: string[]) => {
+      await ownerOnly();
       const s = data.sites.find((x) => x.id === id);
-      if (s) s.pathPatterns = patterns;
+      if (!s) throw new Error("unknown site");
+      // A simple stand-in for the canister rule.
+      const bad = patterns.find((p) => !p.startsWith("/"));
+      if (bad !== undefined) throw new Error(`invalid path pattern: ${bad}`);
+      const distinct = [...new Set(patterns)];
+      if (distinct.length > 50) throw new Error("too many path patterns");
+      s.pathPatterns = distinct;
     },
     setSitePublic: async (id: string, isPublic: boolean) => {
       const s = data.sites.find((x) => x.id === id);
@@ -212,12 +222,16 @@ export function createClient(
     removeOwner: async (principal: string) => {
       data.owners = data.owners.filter((p) => p !== principal);
     },
-    listViewers: (site: string) => later((data.viewers as Record<string, string[]>)[site] ?? []),
+    listViewers: (site: string) => ownerOnly() ?? later((data.viewers as Record<string, string[]>)[site] ?? []),
     addViewer: async (site: string, principal: string) => {
+      await ownerOnly();
+      if (!known(site)) throw new Error("unknown site");
+      if (principal === "2vxsx-fae") throw new Error("invalid viewer");
       const v = data.viewers as Record<string, string[]>;
-      v[site] = [...(v[site] ?? []), principal];
+      if (!(v[site] ?? []).includes(principal)) v[site] = [...(v[site] ?? []), principal];
     },
     removeViewer: async (site: string, principal: string) => {
+      await ownerOnly();
       const v = data.viewers as Record<string, string[]>;
       v[site] = (v[site] ?? []).filter((p) => p !== principal);
     },
