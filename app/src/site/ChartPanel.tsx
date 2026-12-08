@@ -119,14 +119,14 @@ function ReportChart({
 
   const spikes = useMemo(
     () =>
-      kind === "day"
+      kind === "day" && state.filters.length === 0
         ? findSpikes(
             baseline,
             series.flatMap(({ start }) => (start === undefined ? [] : [start])),
             metric,
           )
         : new Map<number, Spike>(),
-    [baseline, series, kind, metric],
+    [baseline, series, kind, metric, state.filters.length],
   );
   const { from, to } = state;
   const multiDay = bucket ? kind === "month" : kind !== "minute" && from !== null && to !== null && to > from;

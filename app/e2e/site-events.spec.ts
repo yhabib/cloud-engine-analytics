@@ -51,6 +51,8 @@ test("events: trend can be toggled with the keyboard", async ({ page }) => {
   const trend = events.locator(".ledger-trend");
   await expect(trend.getByRole("heading", { name: "signup per day", exact: true })).toBeVisible();
 
+  // The next row starts with its filter button.
+  await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
   await expect(download).toBeFocused();
   await page.keyboard.press("Enter");
