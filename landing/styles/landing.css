@@ -157,6 +157,16 @@ html {
 .land .land-hero .land-cta {
   flex-wrap: nowrap;
   justify-content: flex-end;
+  min-width: 0;
+}
+
+.land .land-hero .land-cmd {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.land .land-hero .land-pill-big {
+  flex: none;
 }
 
 .land .land-cmd {

@@ -53,3 +53,18 @@ test("the hero command truncates and keeps Copy fully visible at 360px", async (
   expect(line.scroll).toBeGreaterThan(line.client);
   await expect(chip.getByRole("button", { name: "Copy" })).toBeInViewport({ ratio: 1 });
 });
+
+for (const width of [901, 1000, 1024, 1090]) {
+  test(`the hero command does not cover the lede at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(`${base}/`);
+    await page.evaluate(() => document.fonts.ready);
+    const lede = await page.locator(".land-hero .land-lede").boundingBox();
+    const chip = await page.locator(".land-hero .land-cmd").boundingBox();
+    expect(lede).not.toBeNull();
+    expect(chip).not.toBeNull();
+    const overlapX = Math.min(lede!.x + lede!.width, chip!.x + chip!.width) - Math.max(lede!.x, chip!.x);
+    const overlapY = Math.min(lede!.y + lede!.height, chip!.y + chip!.height) - Math.max(lede!.y, chip!.y);
+    expect(overlapX > 0 && overlapY > 0).toBe(false);
+  });
+}
