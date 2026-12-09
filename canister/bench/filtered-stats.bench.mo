@@ -37,7 +37,7 @@ module {
 
     let total = Hits.maxScanRows;
     let batches = (total + batchSize - 1) / batchSize;
-    bench.rows(Array.concat(Array.tabulate<Text>(batches, func(i) = "fill " # Nat.toText(i + 1)), ["scan", "conversions", "event_props", "scan without filter"]));
+    bench.rows(Array.concat(Array.tabulate<Text>(batches, func(i) = "fill " # Nat.toText(i + 1)), ["scan", "scan recut", "conversions", "event_props", "scan without filter"]));
     bench.cols(["90 days"]);
 
     func names(prefix : Text) : [Text] = Array.tabulate<Text>(keys, func(i) = prefix # Nat.toText(i));
@@ -137,6 +137,20 @@ module {
           ignore FilteredStats.compute(hits, site, today + 1 - days, today, [], [], nowNs, Hits.maxScanRows);
         });
         Debug.print("filtered_stats without filter over " # Nat.toText(total) # " rows: " # Nat64.toText(n) # " instructions");
+      } else if (row == "scan recut") {
+        if (written != total) Runtime.trap("the fill is not complete");
+        var result : ?Result.Result<Types.FilteredStats, Text> = null;
+        let n = InternetComputer.countInstructions(func() {
+          result := ?FilteredStats.recutOn(hits, site, today + 1 - days, today, filters(), goals(), [{ from = 0; minutes = 780 }], today, Hits.maxScanRows);
+        });
+        switch result {
+          case (?(#ok r)) {
+            if (r.total.views == 0) Runtime.trap("unexpected result of the recut scan");
+            Debug.print("filtered_stats recut over " # Nat.toText(total) # " rows: " # Nat64.toText(n) # " instructions");
+          };
+          case _ Runtime.trap("the recut scan failed");
+        };
+        if (n > limit) Runtime.trap("filtered_stats recut used " # Nat64.toText(n) # " instructions, more than " # Nat64.toText(limit));
       } else if (row == "scan") {
         if (written != total) Runtime.trap("the fill is not complete");
         let nowNs : Int = today * dayNs + 3_600 * secNs;

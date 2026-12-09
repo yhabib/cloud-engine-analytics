@@ -1,12 +1,15 @@
 import Array "mo:core/Array";
 import Blob "mo:core/Blob";
+import Int "mo:core/Int";
+import Iter "mo:core/Iter";
+import List "mo:core/List";
 import Nat "mo:core/Nat";
 import Nat32 "mo:core/Nat32";
 import Nat64 "mo:core/Nat64";
 import Result "mo:core/Result";
-import Runtime "mo:core/Runtime";
 import Text "mo:core/Text";
 import VarArray "mo:core/VarArray";
+import PureMap "mo:core/pure/Map";
 import PureSet "mo:core/pure/Set";
 import Errors "Errors";
 import HitProps "HitProps";
@@ -14,6 +17,7 @@ import Hits "Hits";
 import Stats "Stats";
 import Types "Types";
 import Visitor "Visitor";
+import Zone "Zone";
 
 /// `filtered_stats`: totals, days and hours counted from the raw-hit rows of `Hits`.
 module {
@@ -402,13 +406,22 @@ module {
     bounces = VarArray.repeat<Nat>(0, n);
   };
 
-  // Counts views, visitors, sessions and bounces of the matching page views of one block.
-  func countBlock(p : Prepared, hourBase : ?Nat, hours : Hours) : Counts {
+  func hourRowsOf(f : Nat, hours : Hours) : [Types.HourRow] =
+    Array.tabulate<Types.HourRow>(hours.views.size(), func(i) = {
+      hour = f * 24 + i;
+      views = hours.views[i];
+      sessions = hours.sessions[i];
+      visitors = hours.visitors[i];
+      bounces = hours.bounces[i];
+    });
+
+  // Counts the matching page views in a row range [lo, hi) of one block.
+  func countBlock(p : Prepared, lo : Nat, hi : Nat, hourBase : ?Nat, hours : Hours) : Counts {
     let c = newCounts();
     let visSeen = VarArray.repeat<Bool>(false, p.visitorSlots);
     let sesSeen = VarArray.repeat<Bool>(false, p.pvCount.size());
-    var i = 0;
-    while (i < p.n) {
+    var i = lo;
+    while (i < hi) {
       let w0 = p.cols.w0[i];
       if (Hits.eventNameOfWord(p.cols.w2[i]) == 0 and rowMatches(p, i)) {
         let h = switch (hourBase) {
@@ -432,7 +445,7 @@ module {
             // duration of the session: first to last page view row of the whole block
             let last = p.lastPv[slot];
             let first = p.firstPv[slot];
-            if (last != 0 and first != 0) {
+            if (last != 0 and first > lo and first <= hi) {
               let lm = Hits.minuteOfWord(p.cols.w0[Nat.sub(last, 1)]);
               let fm = Hits.minuteOfWord(p.cols.w0[Nat.sub(first, 1)]);
               c.seconds += Nat.sub(lm, Nat.min(lm, fm)) * 60;
@@ -539,26 +552,39 @@ module {
 
   func zeros(b : Hits.Block, dim : Nat) : [var Nat] = VarArray.repeat<Nat>(0, Hits.tableSize(b, dim) + 1);
 
-  // Counts the lists of one block by id in arrays indexed by id, then resolves the ids to
-  // text once and adds them to `m`. A row works only on arrays: no text map is touched per row.
-  func listBlock(p : Prepared, b : Hits.Block, m : Merged) {
-    let views = Array.tabulate<[var Nat]>(nDims, func d = zeros(b, d));
-    let visitors = Array.tabulate<[var Nat]>(nDims, func d = zeros(b, d));
-    let sessions = Array.tabulate<[var Nat]>(nDims, func d = zeros(b, d));
-    let stamp = Array.tabulate<[var Nat]>(nDims, func d = zeros(b, d));
-    let evCount = zeros(b, Hits.dimEventName);
-    let evVisitors = zeros(b, Hits.dimEventName);
-    let evStamp = zeros(b, Hits.dimEventName);
-    let exits = zeros(b, Hits.dimPath);
-    let bounces = zeros(b, Hits.dimPath);
+  // Counts by block-local id, shared by the segments and resolved to text once per block.
+  type BlockLists = {
+    views : [[var Nat]];
+    visitors : [[var Nat]];
+    sessions : [[var Nat]];
+    evCount : [var Nat];
+    evVisitors : [var Nat];
+    exits : [var Nat];
+    bounces : [var Nat];
+  };
+
+  func newBlockLists(b : Hits.Block) : BlockLists = {
+    views = Array.tabulate<[var Nat]>(nDims, func d = zeros(b, d));
+    visitors = Array.tabulate<[var Nat]>(nDims, func d = zeros(b, d));
+    sessions = Array.tabulate<[var Nat]>(nDims, func d = zeros(b, d));
+    evCount = zeros(b, Hits.dimEventName);
+    evVisitors = zeros(b, Hits.dimEventName);
+    exits = zeros(b, Hits.dimPath);
+    bounces = zeros(b, Hits.dimPath);
+  };
+
+  func listBlock(p : Prepared, lo : Nat, hi : Nat, lists : BlockLists) {
+    let { views; visitors; sessions; evCount; evVisitors; exits; bounces } = lists;
+    let stamp = Array.tabulate<[var Nat]>(nDims, func d = VarArray.repeat<Nat>(0, views[d].size()));
+    let evStamp = VarArray.repeat<Nat>(0, evCount.size());
     let head = VarArray.repeat<Nat>(0, p.visitorSlots);
-    let next = VarArray.repeat<Nat>(0, p.n);
+    let next = VarArray.repeat<Nat>(0, Nat.sub(hi, lo));
     let cols = p.cols;
 
     // Pass 1, from the last row to the first: views and event counts; the matching rows of each
     // visitor are chained in row order (head, next; row + 1, 0 ends a chain).
-    var i = p.n;
-    while (i > 0) {
+    var i = hi;
+    while (i > lo) {
       i := Nat.sub(i, 1);
       if (rowMatches(p, i)) {
         let w0 = cols.w0[i];
@@ -574,7 +600,7 @@ module {
         } else evCount[name] += 1;
         let v = Hits.visitorOfWord(w0);
         if (v != 0 and v < p.visitorSlots) {
-          next[i] := head[v];
+          next[Nat.sub(i, lo)] := head[v];
           head[v] := i + 1;
         };
       };
@@ -588,7 +614,7 @@ module {
       var prevSession = noSlot;
       while (r != 0) {
         let k = Nat.sub(r, 1);
-        r := next[k];
+        r := next[Nat.sub(k, lo)];
         let w0 = cols.w0[k];
         let w1 = cols.w1[k];
         let w2 = cols.w2[k];
@@ -611,7 +637,7 @@ module {
             let slot = p.offsets[v] + session;
             if (p.pvCount[slot] == 1) bounces[Hits.dimOfWords(Hits.dimPath, w0, w1, w2)] += 1;
             let last = p.lastPv[slot];
-            if (last != 0 and rowMatches(p, Nat.sub(last, 1))) {
+            if (last > lo and last <= hi and rowMatches(p, Nat.sub(last, 1))) {
               let l = Nat.sub(last, 1);
               exits[Hits.dimOfWords(Hits.dimPath, cols.w0[l], cols.w1[l], cols.w2[l])] += 1;
             };
@@ -623,7 +649,10 @@ module {
       };
       v += 1;
     };
+  };
 
+  func mergeBlockLists(b : Hits.Block, lists : BlockLists, m : Merged) {
+    let { views; visitors; sessions; evCount; evVisitors; exits; bounces } = lists;
     var d = 0;
     while (d < nDims) {
       let texts = Hits.textsOf(b, d);
@@ -767,19 +796,153 @@ module {
     maxRows : Nat,
   ) : Result.Result<Types.FilteredStats, Text> = computeWithProps(hits, HitProps.empty(), site, from, to, filters, goals, today, maxRows);
 
+  // Finds the overlapping blocks and checks their full row counts before decoding any rows.
+  func recutScan(hits : Hits.State, site : Text, from : Nat, to : Nat, offsets : [Types.ZoneOffset], today : Nat, maxRows : Nat) : Result.Result<Scan, Text> {
+    let ?oldest = Hits.firstDay(hits, site) else return #ok { first = null; f = from; t = Nat.min(to, today); blocks = []; partial = false };
+    let start = Hits.blocksIn(hits, site, oldest, oldest)[0].block.start;
+    let d0 = Zone.dayOf(offsets, start);
+    let first = Int.abs(if (Zone.startOf(offsets, d0) == start) d0 else d0 + 1);
+    let f = Nat.max(from, first);
+    let t = Nat.min(to, today);
+    let blocks = List.empty<Hits.BlockRef>();
+    var partial = false;
+    if (f <= t) {
+      let lower = Zone.startOf(offsets, f);
+      let upper = Zone.startOf(offsets, t + 1);
+      let kept = Hits.days(hits, site);
+      // Include the successor of the last possible candidate so its span can be capped.
+      var last = t + 2;
+      for (r in kept.vals()) {
+        if (r.day > last) { last := r.day; break };
+      };
+      let earliest = if (f < 2) 0 else Nat.sub(f, 2);
+      let candidates = Hits.blocksIn(hits, site, earliest, last);
+      var rows = 0;
+      var i = 0;
+      while (i < candidates.size()) {
+        let r = candidates[i];
+        if (r.day > t + 2) break;
+        let start = r.block.start;
+        var end = start + (Hits.maxMinute + 1) * 60;
+        i += 1;
+        if (i < candidates.size()) end := Nat.min(end, candidates[i].block.start);
+        if (start < end and lower < upper and start < upper and end > lower) {
+          rows += r.count;
+          if (rows > maxRows) return #err(Errors.rangeTooLarge);
+          if (r.full) partial := true;
+          List.add(blocks, r);
+        };
+      };
+    };
+    #ok { first = ?first; f; t; blocks = List.toArray(blocks); partial };
+  };
+
+  func addCounts(to : Counts, from : Counts) {
+    to.views += from.views;
+    to.visitors += from.visitors;
+    to.sessions += from.sessions;
+    to.bounces += from.bounces;
+    to.seconds += from.seconds;
+  };
+
   /// The filtered stats with the rows grouped by the local day of the current zone (`offsets`).
-  /// A stub: it traps until the recut is built.
   public func recutOn(
-    _hits : Hits.State,
-    _site : Text,
-    _from : Nat,
-    _to : Nat,
-    _filters : [Types.Filter],
-    _goals : [Types.Goal],
-    _offsets : [Types.ZoneOffset],
-    _today : Nat,
-    _maxRows : Nat,
-  ) : Result.Result<Types.FilteredStats, Text> = Runtime.trap("not implemented");
+    hits : Hits.State,
+    site : Text,
+    from : Nat,
+    to : Nat,
+    filters : [Types.Filter],
+    goals : [Types.Goal],
+    offsets : [Types.ZoneOffset],
+    today : Nat,
+    maxRows : Nat,
+  ) : Result.Result<Types.FilteredStats, Text> {
+    if (not validate(filters)) return #err(Errors.invalidFilter);
+    let { first; f; t; blocks; partial } = switch (recutScan(hits, site, from, to, offsets, today, maxRows)) {
+      case (#ok x) x;
+      case (#err e) return #err e;
+    };
+
+    // Hour rows use the original block-day range, even when it differs from the recut range.
+    let hourFrom = switch (Hits.firstDay(hits, site)) { case (?d) Nat.max(from, d); case null from };
+    let wantHours = hourFrom <= t and t <= hourFrom + 1;
+    let hours = newHours(if wantHours Nat.sub(t + 1, hourFrom) * 24 else 0);
+    let merged = newMerged();
+    let total = newCounts();
+    var days = PureMap.empty<Nat, Counts>();
+    func countsOf(day : Nat) : Counts {
+      switch (PureMap.get(days, Nat.compare, day)) {
+        case (?c) c;
+        case null {
+          let c = newCounts();
+          days := PureMap.add(days, Nat.compare, day, c);
+          c;
+        };
+      };
+    };
+
+    for (r in blocks.vals()) {
+      let b = r.block;
+      let startDay = Zone.dayOf(offsets, b.start);
+      if (startDay >= f and startDay <= t) ignore countsOf(Int.abs(startDay));
+      let prep = prepare(b, r.count, filters, goals, false, null);
+      let cols = switch prep {
+        case (?p) {
+          if (wantHours and r.day >= hourFrom and r.day <= t) {
+            ignore countBlock(p, 0, p.n, ?(Nat.sub(r.day, hourFrom) * 24), hours);
+          };
+          p.cols;
+        };
+        case null Hits.columns(b);
+      };
+      let lists = switch prep { case (?_) ?newBlockLists(b); case null null };
+      func localDay(i : Nat) : Int = Zone.dayOf(offsets, b.start + Hits.minuteOfWord(cols.w0[i]) * 60);
+      var lo = 0;
+      while (lo < r.count) {
+        let day = localDay(lo);
+        // The rows of this day are contiguous, so find the end without converting every row.
+        var hi = r.count;
+        var after = lo + 1;
+        while (after < hi) {
+          let mid = (after + hi) / 2;
+          if (localDay(mid) == day) after := mid + 1 else hi := mid;
+        };
+        if (day >= f and day <= t) {
+          let counts = countsOf(Int.abs(day));
+          switch (prep, lists) {
+            case (?p, ?blockLists) {
+              listBlock(p, lo, hi, blockLists);
+              let c = countBlock(p, lo, hi, null, hours);
+              addCounts(counts, c);
+              addCounts(total, c);
+            };
+            case _ {};
+          };
+        };
+        lo := hi;
+      };
+      switch lists {
+        case (?blockLists) mergeBlockLists(b, blockLists, merged);
+        case null {};
+      };
+    };
+
+    if wantHours {
+      for (r in Hits.blocksIn(hits, site, hourFrom, t).vals()) {
+        if (Array.any<Hits.BlockRef>(blocks, func b = b.day == r.day)) continue;
+        let ?p = prepare(r.block, r.count, filters, goals, false, null) else continue;
+        ignore countBlock(p, 0, p.n, ?(Nat.sub(r.day, hourFrom) * 24), hours);
+      };
+    };
+
+    let entries = Iter.toArray(PureMap.entries(days));
+    let dayRows = Array.map<(Nat, Counts), Types.DayRow>(entries, func((day, c)) = {
+      day; views = c.views; sessions = c.sessions; visitors = c.visitors; bounces = c.bounces;
+    });
+    let durations = Array.map<(Nat, Counts), Types.DurationRow>(entries, func((day, c)) = { day; seconds = c.seconds });
+    let counts = { views = total.views; sessions = total.sessions; visitors = total.visitors; bounces = total.bounces };
+    #ok(result(site, from, to, first, partial, counts, dayRows, durations, hourRowsOf(hourFrom, hours), merged));
+  };
 
   /// `computeOn` with the property side lists `props`, for the `prop:<name>` filters.
   public func computeWithProps(
@@ -808,8 +971,10 @@ module {
       func(r) {
         let c = switch (prepare(r.block, r.count, filters, goals, false, HitProps.get(props, site, r.day))) {
           case (?p) {
-            listBlock(p, r.block, merged);
-            countBlock(p, if wantHours ?(Nat.sub(r.day, f) * 24) else null, hours);
+            let lists = newBlockLists(r.block);
+            listBlock(p, 0, p.n, lists);
+            mergeBlockLists(r.block, lists, merged);
+            countBlock(p, 0, p.n, if wantHours ?(Nat.sub(r.day, f) * 24) else null, hours);
           };
           case null newCounts();
         };
@@ -825,16 +990,7 @@ module {
       },
     );
     let durations = Array.tabulate<Types.DurationRow>(blocks.size(), func(i) = { day = blocks[i].day; seconds = secondsOf[i] });
-    let hourRows = if wantHours {
-      Array.tabulate<Types.HourRow>(hours.views.size(), func(i) = {
-        hour = f * 24 + i;
-        views = hours.views[i];
-        sessions = hours.sessions[i];
-        visitors = hours.visitors[i];
-        bounces = hours.bounces[i];
-      });
-    } else [];
-    #ok(result(site, from, to, first, partial, total, dayRows, durations, hourRows, merged));
+    #ok(result(site, from, to, first, partial, total, dayRows, durations, hourRowsOf(f, hours), merged));
   };
 
   /// `computeOn` for the UTC day of `nowNs`.
