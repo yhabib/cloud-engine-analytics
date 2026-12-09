@@ -119,7 +119,7 @@ module {
   func goalMasksOf(b : Hits.Block, goals : [Types.Goal]) : GoalMasks {
     let path = VarArray.repeat<Nat>(0, Hits.tableSize(b, Hits.dimPath) + 1);
     let name = VarArray.repeat<Nat>(0, Hits.tableSize(b, Hits.dimEventName) + 1);
-    var prefixes : [(Nat, Text, Text)] = [];
+    var prefixes : [(Nat, Blob, Blob)] = [];
     var g = 0;
     for (goal in goals.vals()) {
       let bit = 2 ** g;
@@ -134,7 +134,12 @@ module {
         case (#path p) {
           // only a last `*` is special
           switch (Text.stripEnd(p, #text "*")) {
-            case (?prefix) prefixes := Array.concat(prefixes, [(bit, prefix, prefix # "\u{10FFFF}")]);
+            case (?prefix) {
+              let lo = Text.encodeUtf8(prefix);
+              // FF cannot occur in UTF-8, so this upper bound covers every extension of lo.
+              let hi = Array.toBlob(Array.concat<Nat8>(Blob.toArray(lo), [0xFF]));
+              prefixes := Array.concat(prefixes, [(bit, lo, hi)]);
+            };
             case null {
               switch (Hits.idOf(b, Hits.dimPath, p)) {
                 case (?id) { if (id < path.size()) path[id] += bit };
@@ -149,11 +154,11 @@ module {
       let texts = Hits.textsOf(b, Hits.dimPath);
       var id = 0;
       while (id < texts.size()) {
-        // the texts that start with `prefix` are those from `prefix` to `prefix` plus the last code point
-        // (Text.compare is native; Text.startsWith is slow)
+        let bytes = Text.encodeUtf8(texts[id]);
         for ((bit, lo, hi) in prefixes.vals()) {
-          let t = texts[id];
-          if (Text.compare(t, lo) != #less and Text.compare(t, hi) != #greater) path[id] += bit;
+          if (Blob.compare(bytes, lo) != #less and Blob.compare(bytes, hi) == #less) {
+            path[id] += bit;
+          };
         };
         id += 1;
       };
@@ -1185,6 +1190,64 @@ module {
     nowNs : Int,
     maxRows : Nat,
   ) : Result.Result<Types.Conversions, Text> = conversionsOn(hits, site, from, to, filters, goals, Visitor.dayOf(nowNs), maxRows);
+
+  /// Sums daily visitor counts for each step reached in stored row order, one step per row.
+  /// Skips visitor 0. With filters, a visitor needs a matching page view that day.
+  /// Steps match like goals and the range and errors are the same as `computeOn`.
+  public func funnelOn(
+    hits : Hits.State,
+    props : HitProps.State,
+    site : Text,
+    from : Nat,
+    to : Nat,
+    steps : [Types.GoalKind],
+    filters : [Types.Filter],
+    goals : [Types.Goal],
+    today : Nat,
+    maxRows : Nat,
+  ) : Result.Result<{ firstDay : ?Nat; partial : Bool; visitors : [Nat] }, Text> {
+    let { first; blocks; partial } = switch (scanOf(hits, site, from, to, filters, today, maxRows)) {
+      case (#ok x) x;
+      case (#err e) return #err e;
+    };
+    let stepGoals = Array.map<Types.GoalKind, Types.Goal>(steps, func kind = { name = ""; kind; currency = null });
+    let stepBits = Array.tabulate<Nat64>(steps.size(), func i = 1 << Nat.toNat64(i));
+    let visitors = VarArray.repeat<Nat>(0, steps.size());
+    let all = filters.size() == 0;
+    for (r in blocks.vals()) {
+      let ?prepared = prepare(r.block, r.count, filters, goals, false, HitProps.get(props, site, r.day)) else continue;
+      // prepare has resolved the site's goal filters. Use the row mask lookup for the steps now.
+      let p = { prepared with goalMasks = ?goalMasksOf(r.block, stepGoals) };
+      let reached = VarArray.repeat<Nat>(0, p.visitorSlots);
+      let inFunnel = VarArray.repeat<Bool>(false, if all 0 else p.visitorSlots);
+      var i = 0;
+      while (i < p.n) {
+        let v = Hits.visitorOfWord(p.cols.w0[i]);
+        if (v != 0 and v < p.visitorSlots) {
+          if (not all and not inFunnel[v] and Hits.eventNameOfWord(p.cols.w2[i]) == 0 and rowMatches(p, i)) {
+            inFunnel[v] := true;
+          };
+          let next = reached[v];
+          if (next < stepBits.size() and Nat.toNat64(goalsOfRow(p, i)) & stepBits[next] != 0) {
+            reached[v] := next + 1;
+          };
+        };
+        i += 1;
+      };
+      var v = 1;
+      while (v < p.visitorSlots) {
+        if (all or inFunnel[v]) {
+          var step = 0;
+          while (step < reached[v]) {
+            visitors[step] += 1;
+            step += 1;
+          };
+        };
+        v += 1;
+      };
+    };
+    #ok { firstDay = first; partial; visitors = VarArray.toArray(visitors) };
+  };
 
   // The most values of one property name in the result.
   let maxPropValues : Nat = 100;
