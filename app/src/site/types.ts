@@ -52,6 +52,7 @@ export type SiteStats = {
   oses: Row[];
   languages: Row[];
   timeZones: Row[];
+  countries: Row[];
   events: SiteEventRow[];
   eventDays: EventDayRow[];
   durations: DurationRow[];

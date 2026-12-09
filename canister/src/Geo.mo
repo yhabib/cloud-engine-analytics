@@ -253,6 +253,16 @@ module {
     };
   };
 
+  /// Key of a country in the statistics for an IP text: its code, or `none` when there is no match.
+  public let none : Text = "(none)";
+
+  public func countryKey(table : Table, ip : Text) : Text {
+    switch (country(table, ip)) {
+      case (?c) c;
+      case null none;
+    };
+  };
+
   func find6(table : Table, key : Nat) : ?Text {
     switch (find(table.v6, 8, key)) {
       case (?i) countryAt(table.v6, 8, i);

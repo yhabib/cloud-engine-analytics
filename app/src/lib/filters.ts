@@ -102,7 +102,7 @@ export function removeFilter(filters: readonly Filter[], dimension: FilterDimens
   return filters.filter((f) => f.dimension !== dimension);
 }
 
-const DIMENSION_LABELS: Record<Exclude<FilterDimension, "timeZone" | `prop:${string}`>, string> = {
+const DIMENSION_LABELS: Record<Exclude<FilterDimension, "timeZone" | "country" | `prop:${string}`>, string> = {
   path: "Page",
   referrer: "Referrer",
   utmSource: "Source",

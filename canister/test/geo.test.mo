@@ -104,3 +104,11 @@ assert refused(stream("GEO1", 4_000_000, 0, []));
 assert refused(stream("GEO1", 4294967295, 4294967295, []));
 let big = Blob.fromArray(Array.tabulate<Nat8>(Geo.maxTableBytes + 1, func(_) = 0));
 assert refused(big);
+
+// countryKey
+assert Geo.none == "(none)";
+assert Geo.countryKey(t4, "10.0.0.1") == "FR";
+assert Geo.countryKey(t6, "2001:db8::1") == "JP";
+assert Geo.countryKey(t4, "11.0.0.0") == "(none)"; // no match
+assert Geo.countryKey(Geo.empty, "10.0.0.1") == "(none)"; // no table
+assert Geo.countryKey(t4, "not an ip") == "(none)";

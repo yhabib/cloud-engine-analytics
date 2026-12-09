@@ -605,6 +605,26 @@ module {
     (s1, p1);
   };
 
+  /// `recordWithProps` with the country key `country` of the page view (see `Geo.countryKey`).
+  /// A later change stores the country in the row; for now it is ignored.
+  public func recordWithCountry(
+    s : State,
+    side : HitProps.State,
+    site : Text,
+    visitor : Text,
+    nowNs : Int,
+    today : Nat,
+    startSec : Nat,
+    input : Input,
+    country : Text,
+    newSession : Bool,
+    maxRows : Nat,
+    props : [(Text, Text)],
+  ) : (State, HitProps.State) {
+    ignore country;
+    recordWithProps(s, side, site, visitor, nowNs, today, startSec, input, newSession, maxRows, props);
+  };
+
   /// `recordWithProps` that also stores the revenue `rev` (amount in thousandths, currency) of the
   /// row in the side list `revenue`, and returns all three states. Only a stored row of an event
   /// (`eventName != ""`) in a version-3+ block with `rev = ?{ amount; currency }` where

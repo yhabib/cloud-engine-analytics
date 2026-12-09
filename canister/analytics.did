@@ -16,6 +16,7 @@ type StatsResult =
 type Stats = 
  record {
    browsers: vec Row;
+   countries: vec Row;
    days: vec DayRow;
    devices: vec Row;
    durations: vec DurationRow;
@@ -229,6 +230,7 @@ type FilteredStatsResult =
 type FilteredStats = 
  record {
    browsers: vec Row;
+   countries: vec Row;
    days: vec DayRow;
    devices: vec Row;
    durations: vec DurationRow;
