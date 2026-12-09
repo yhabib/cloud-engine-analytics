@@ -22,18 +22,47 @@ const DAY = BigInt(Math.floor(START / 86_400_000));
 
 let pic;
 let actor;
+let revActor;
+
+const conversionsIdl = ({ IDL }) => {
+  const Filter = IDL.Record({ dimension: IDL.Text, keys: IDL.Vec(IDL.Text) });
+  const GoalConversions = IDL.Record({
+    name: IDL.Text,
+    conversions: IDL.Nat,
+    visitors: IDL.Nat,
+    currency: IDL.Opt(IDL.Text),
+    revenue: IDL.Opt(IDL.Nat),
+    revenueCount: IDL.Opt(IDL.Nat),
+  });
+  const Conversions = IDL.Record({
+    firstDay: IDL.Opt(IDL.Nat),
+    partial: IDL.Bool,
+    visitors: IDL.Nat,
+    goals: IDL.Vec(GoalConversions),
+  });
+  return IDL.Service({
+    conversions: IDL.Func(
+      [IDL.Text, IDL.Nat, IDL.Nat, IDL.Vec(Filter)],
+      [IDL.Variant({ ok: Conversions, err: IDL.Text })],
+      ["query"],
+    ),
+  });
+};
 
 const send = (ip, body, userAgent = DESKTOP) => beacon(actor, { site: SITE, origin: ORIGIN, ip, userAgent, body });
-const conv = async (filters = [], from = DAY, to = DAY) => okOf(await actor.conversions(SITE, from, to, filters));
+const conv = async (filters = [], from = DAY, to = DAY) => okOf(await revActor.conversions(SITE, from, to, filters));
 const filtered = async (filters) => okOf(await actor.filtered_stats(SITE, DAY, DAY, filters));
-const goal = (name, kind) => ({ name, kind, currency: [] });
+const goal = (name, kind, currency = []) => ({ name, kind, currency });
 const rows = (r) => r.goals.map((g) => [g.name, g.conversions, g.visitors]);
 
 before(async () => {
   pic = await startPic();
   await pic.setTime(START);
   await pic.tick();
-  ({ actor } = await installCanister(pic, await headWasm()));
+  let canisterId;
+  ({ actor, canisterId } = await installCanister(pic, await headWasm()));
+  revActor = pic.createActor({ idlFactory: conversionsIdl, canisterId });
+  revActor.setIdentity(identities().controller);
   okOf(await actor.add_owner(identities().controller.getPrincipal()));
   okOf(await actor.add_site(SITE, [ORIGIN]));
 
@@ -116,4 +145,50 @@ test("invalid filters", async () => {
     errOf(await actor.conversions(SITE, DAY, DAY, [{ dimension: "goal", keys: [] }])).includes("invalid filter"),
   );
   assert.ok(errOf(await actor.conversions(SITE, DAY + 1n, DAY, [])).includes("invalid range"));
+});
+
+test("revenue on goals: beacons store a/q and conversions sums the goal currency", async () => {
+  okOf(
+    await actor.set_goals(SITE, [
+      goal("Purchase", { event: "purchase" }, ["USD"]),
+      goal("Plain", { event: "purchase" }),
+      goal("Landing", { path: "/landing" }, ["USD"]),
+    ]),
+  );
+  // page view with a/q: revenue is ignored
+  assert.equal(await send("10.0.0.10", "n=pageview&p=%2Flanding&a=99.99&q=USD"), 204);
+  // valid USD events (lowercase q is uppercased)
+  assert.equal(await send("10.0.0.10", "n=purchase&p=%2Flanding&a=19.99&q=usd"), 204);
+  assert.equal(await send("10.0.0.10", "n=purchase&p=%2Flanding&a=5&q=USD"), 204);
+  // different currency (EUR): counts as conversion, not summed into USD revenue
+  assert.equal(await send("10.0.0.10", "n=purchase&p=%2Flanding&a=12.5&q=EUR"), 204);
+  // bad amount: accepted (204), counts as conversion with no revenue
+  assert.equal(await send("10.0.0.10", "n=purchase&p=%2Flanding&a=-5&q=USD"), 204);
+
+  const r = await conv();
+  const [purchase, plain, landing] = r.goals;
+  assert.deepEqual(purchase, {
+    name: "Purchase",
+    conversions: 4n,
+    visitors: 1n,
+    currency: ["USD"],
+    revenue: [24_990n],
+    revenueCount: [2n],
+  });
+  assert.deepEqual(plain, {
+    name: "Plain",
+    conversions: 4n,
+    visitors: 1n,
+    currency: [],
+    revenue: [],
+    revenueCount: [],
+  });
+  assert.deepEqual(landing, {
+    name: "Landing",
+    conversions: 1n,
+    visitors: 1n,
+    currency: ["USD"],
+    revenue: [0n],
+    revenueCount: [0n],
+  });
 });

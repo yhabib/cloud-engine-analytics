@@ -13,6 +13,7 @@ import PureMap "mo:core/pure/Map";
 import PureSet "mo:core/pure/Set";
 import Errors "Errors";
 import HitProps "HitProps";
+import HitRevenue "HitRevenue";
 import Hits "Hits";
 import Stats "Stats";
 import Types "Types";
@@ -1019,12 +1020,26 @@ module {
     goals : [Types.Goal],
     today : Nat,
     maxRows : Nat,
-  ) : Result.Result<Types.Conversions, Text> = conversionsWithProps(hits, HitProps.empty(), site, from, to, filters, goals, today, maxRows);
+  ) : Result.Result<Types.Conversions, Text> = conversionsWithRevenue(hits, HitProps.empty(), HitRevenue.empty(), site, from, to, filters, goals, today, maxRows);
 
   /// `conversionsOn` with the property side lists `props`, for the `prop:<name>` filters.
   public func conversionsWithProps(
     hits : Hits.State,
     props : HitProps.State,
+    site : Text,
+    from : Nat,
+    to : Nat,
+    filters : [Types.Filter],
+    goals : [Types.Goal],
+    today : Nat,
+    maxRows : Nat,
+  ) : Result.Result<Types.Conversions, Text> = conversionsWithRevenue(hits, props, HitRevenue.empty(), site, from, to, filters, goals, today, maxRows);
+
+  /// `conversionsWithProps` with the revenue side lists `revenue`.
+  public func conversionsWithRevenue(
+    hits : Hits.State,
+    props : HitProps.State,
+    revenue : HitRevenue.State,
     site : Text,
     from : Nat,
     to : Nat,
@@ -1040,6 +1055,9 @@ module {
     let ng = goals.size();
     let convs = VarArray.repeat<Nat>(0, ng);
     let visitors = VarArray.repeat<Nat>(0, ng);
+    let revSum = VarArray.repeat<Nat>(0, ng);
+    let revCount = VarArray.repeat<Nat>(0, ng);
+    let anyGoalCurrency = Array.any<Types.Goal>(goals, func g = g.currency != null);
     var total = 0;
     let all = filters.size() == 0;
     for (r in blocks.vals()) {
@@ -1060,6 +1078,13 @@ module {
             };
             i += 1;
           };
+          // Revenue columns for this block, with currency ids mapped to text once per block.
+          let revCols = if anyGoalCurrency Hits.revenueColumns(r.block, HitRevenue.get(revenue, site, r.day)) else HitRevenue.columns(null);
+          let revN = revCols.rows.size();
+          let curTexts : [Text] = if (revN > 0) {
+            Array.tabulate<Text>(Hits.tableSize(r.block, Hits.dimCurrency) + 1, func id = Hits.currencyOf(r.block, id));
+          } else [];
+          var ri = 0;
           // Pass 2: the rows that match a goal, in a matching session.
           let goalSeen = VarArray.repeat<Nat>(0, p.visitorSlots);
           i := 0;
@@ -1076,10 +1101,28 @@ module {
                   fresh := mask & ^seen;
                   goalSeen[v] := Nat64.toNat(seen | mask);
                 };
+                while (ri < revN and revCols.rows[ri] < i) { ri += 1 };
+                let hasRev = ri < revN and revCols.rows[ri] == i;
+                let rowCur = if hasRev {
+                  let cid = revCols.currencies[ri];
+                  if (cid < curTexts.size()) curTexts[cid] else "";
+                } else "";
+                let rowAmt = if hasRev revCols.amounts[ri] else 0;
                 while (mask != 0) {
                   let g = Nat64.toNat(Nat64.bitcountTrailingZero(mask));
                   convs[g] += 1;
                   if (fresh >> Nat.toNat64(g) & 1 == 1) visitors[g] += 1;
+                  if hasRev {
+                    switch (goals[g].currency) {
+                      case (?c) {
+                        if (c == rowCur) {
+                          revSum[g] += rowAmt;
+                          revCount[g] += 1;
+                        };
+                      };
+                      case null {};
+                    };
+                  };
                   mask := mask & (mask - 1);
                 };
               };
@@ -1095,9 +1138,8 @@ module {
       conversions = convs[g];
       visitors = visitors[g];
       currency = goals[g].currency;
-      // Revenue is filled by a later change.
-      revenue = null;
-      revenueCount = null;
+      revenue = switch (goals[g].currency) { case (?_) ?revSum[g]; case null null };
+      revenueCount = switch (goals[g].currency) { case (?_) ?revCount[g]; case null null };
     }) };
   };
 

@@ -11,6 +11,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ### Added
 
+- Revenue on goals: `cea.track(name, { revenue: { amount, currency } })` sends `a` and `q` on custom event beacons, the analytics canister stores them in version-3 raw-hit blocks (90 days) and returns `revenue` and `revenueCount` from `conversions`, and the Goals panel shows total and average revenue for goals with a currency.
 - Analytics canister: an IP-to-country table. The owner methods `geo_begin`, `geo_chunk` and `geo_commit` upload it and the public query `geo_info` reports it; `scripts/geo-update.mjs` converts DB-IP "IP to Country Lite" (CC BY 4.0) and uploads it. See Countries from IP in the README.
 - Site page: select an event in the Events panel to see its properties in tabs, and click a value to filter the page by it (`f.prop.<name>`).
 - Analytics canister: `filtered_stats` takes the optional last argument `recut` that groups the raw hits of the last 90 days by the days of the current zone of the site; old callers are unchanged.

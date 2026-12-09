@@ -406,7 +406,7 @@ persistent actor Analytics {
         os = stored.os; language = stored.language; timeZone = stored.timeZone; eventName; eventValue;
       };
       let props = if (hit.name == Types.pageview) [] else pv.props;
-      let (nextHits, nextHitProps, nextHitRevenue) = Hits.recordWithRevenue(hits, hitProps, hitRevenue, site.id, keys.visitorKey, now, today, Int.abs(entry.start), input, counted.sessions == 1 and hit.name == Types.pageview, Hits.maxRowsPerDay, props, null);
+      let (nextHits, nextHitProps, nextHitRevenue) = Hits.recordWithRevenue(hits, hitProps, hitRevenue, site.id, keys.visitorKey, now, today, Int.abs(entry.start), input, counted.sessions == 1 and hit.name == Types.pageview, Hits.maxRowsPerDay, props, pv.revenue);
       hits := nextHits;
       hitProps := nextHitProps;
       hitRevenue := nextHitRevenue;
@@ -659,7 +659,7 @@ persistent actor Analytics {
   public shared query ({ caller }) func conversions(site : Text, from : Nat, to : Nat, filters : [Types.Filter]) : async Types.ConversionsResult {
     if (not Sites.canRead(sites, publicSites, site, Owners.isOwner(owners, caller) or Viewers.isViewer(siteViewers, site, caller))) return #err(Errors.notAuthorized);
     if (from > to) return #err(Errors.invalidRange);
-    FilteredStats.conversionsWithProps(hits, hitProps, site, from, to, filters, Goals.get(siteGoals, site), siteDay(site), Hits.maxScanRows);
+    FilteredStats.conversionsWithRevenue(hits, hitProps, hitRevenue, site, from, to, filters, Goals.get(siteGoals, site), siteDay(site), Hits.maxScanRows);
   };
 
   // The property values of the rows of one event in the sessions that match the filters.
