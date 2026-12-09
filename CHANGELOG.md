@@ -43,6 +43,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ### Changed
 
+- Landing: the "What you can read" lists are replaced by a dashboard grid of seven cells, each with a small piece of the interface.
 - Dashboard app: the site page shows its days, hours, today, custom range and notes in the time zone of the site, says which days are UTC days, and the hour labels no longer follow the browser zone (the choice "your time zone" is gone; `tz=utc` still gives UTC hours).
 - Analytics canister: days, salts and session state are cut at the local midnight of the zone of each site instead of 00:00 UTC (a site without a zone stays in UTC), and `site_time_zone` returns `since`, the first day cut in the current zone.
 - Docs: README.md and the docs page make the release bundle the main install and upgrade path (icp CLI only), with the source build as the second path.

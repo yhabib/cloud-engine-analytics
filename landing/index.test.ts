@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { stylesDir, uiDir } from "@cloud-engine-analytics/shared/paths.mjs";
+import { RANGES } from "@cloud-engine-analytics/shared/range.ts";
 import { build, trackerFile } from "./build.ts";
 import { GITHUB_URL } from "@cloud-engine-analytics/shared/shell.mjs";
 import { readStyle, tokenNames, usedVars, hasRawColor, cssRules } from "./css-helpers.ts";
@@ -315,14 +316,45 @@ test("the snippet never names the landing canister or %LANDING_URL%", async () =
   }
 });
 
-test("what you can read: four groups, twelve plus items", () => {
-  const { content } = labelledSection("read-title");
-  assert.deepEqual(elements(content, "h2").map(elementText), ["What you can read."]);
-  assert.deepEqual(elements(content, "h3").map(elementText), ["Traffic", "Content", "Sources", "Audience"]);
-  const items = elements(content, "li").map(elementText);
-  assert.equal(items.length, 14);
-  assert.ok(items.includes("Device types"));
-  assert.ok(!visibleText(content).includes("Screen sizes"));
+test("features: the dashboard grid of seven cells", () => {
+  assert.doesNotMatch(html, /What you can read\./);
+  assert.ok(!html.includes("land-strip"));
+  assert.ok(html.indexOf('<section id="compare"') < html.indexOf('<section id="features"'));
+  const { content } = labelledSection("features-title");
+  assert.ok(content.includes('<p class="land-eyebrow"><b>04</b> The dashboard</p>'));
+  assert.deepEqual(elements(content, "h2").map(elementText), ["One page. One sentence. Each number that you need."]);
+  const cells = elements(content, "div").filter(({ attrs }) => classes(attrs).includes("land-cell"));
+  assert.equal(cells.length, 7);
+  assert.deepEqual(
+    cells.map((c) => elementText(elements(c.content, "h3")[0])),
+    [
+      "A sentence, not a wall of charts",
+      "Now",
+      "Where they come from",
+      "What they read",
+      "What they do",
+      "What changed",
+      "Who can see it",
+    ],
+  );
+  for (const cell of cells) {
+    assert.ok(classes(cell.attrs).includes("land-rv"));
+    assert.equal(elements(cell.content, "p").length, 1);
+  }
+  const uis = elements(content, "div").filter(({ attrs }) => classes(attrs).includes("land-ui"));
+  assert.equal(uis.length, 7);
+  for (const ui of uis) assert.ok(ui.attrs["aria-hidden"] === "true" || ui.attrs["aria-label"]);
+  assert.deepEqual(
+    elements(content, "kbd").map(elementText),
+    RANGES.map((r) => r.key),
+  );
+  assert.ok(content.includes('<span class="land-st land-st-soon">Coming</span> Page exclusion.'));
+  const rules = cssRules(readStyle("landing"));
+  const bento = rules.find((r) => r.media === null && r.selectors.includes(".land .land-bento"))?.decls;
+  assert.equal(bento?.["grid-template-columns"], "repeat(6, minmax(0, 1fr))");
+  assert.equal(bento?.gap, "14px");
+  const narrow = rules.find((r) => r.media === "(max-width: 900px)" && r.selectors.includes(".land .land-bento"));
+  assert.equal(narrow?.decls["grid-template-columns"], "minmax(0, 1fr)");
 });
 
 test("what it cannot do: four limits", () => {
