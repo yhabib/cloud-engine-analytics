@@ -79,7 +79,7 @@ export function ChartPanel({ state, actions }: { state: SiteState; actions: Site
                     <p class="dash-zone-note" id="zone-note">
                       {zoneNote({ kind, zone }, state.siteZone)}
                     </p>
-                    {olderDaysNote(state.siteZone, from) && (
+                    {!state.recut && olderDaysNote(state.siteZone, from) && (
                       <p class="dash-zone-note" id="zone-note-older">
                         {olderDaysNote(state.siteZone, from)}
                       </p>
@@ -126,14 +126,14 @@ function ReportChart({
 
   const spikes = useMemo(
     () =>
-      kind === "day" && state.filters.length === 0
+      kind === "day" && state.filters.length === 0 && !state.recut
         ? findSpikes(
             baseline,
             series.flatMap(({ start }) => (start === undefined ? [] : [start])),
             metric,
           )
         : new Map<number, Spike>(),
-    [baseline, series, kind, metric, state.filters.length],
+    [baseline, series, kind, metric, state.filters.length, state.recut],
   );
   const { from, to } = state;
   const multiDayRange = kind !== "minute" && from !== null && to !== null && to > from;

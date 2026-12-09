@@ -1384,3 +1384,118 @@ describe("site time zone", () => {
     store.dispose();
   });
 });
+
+describe("recut", () => {
+  const PATH = { dimension: "path", keys: ["/docs/"] } as const;
+  const SINCE = TODAY - 3;
+  const zoneWith = (since: number | null, minutes = 60): SiteTimeZone => ({
+    zone: "Europe/Paris",
+    offsets: [{ from: 0, minutes }],
+    setAt: null,
+    since,
+  });
+
+  function filtered(site: string, from: number, to: number, firstDay: number | null) {
+    const { eventDays: _e, rejected: _r, ...base } = makeStats(site, from, to, 5);
+    return { ...base, firstDay, partial: false, hours: [] as HourRow[] };
+  }
+
+  async function open(
+    search: string,
+    {
+      zone = zoneWith(SINCE),
+      firstDay = TODAY - 89,
+      recutFails = false,
+    }: { zone?: SiteTimeZone; firstDay?: number | null; recutFails?: boolean } = {},
+  ) {
+    const client = makeClient({
+      siteTimeZone: vi.fn(async () => zone),
+      filteredStats: vi.fn(async (site: string, from: number, to: number, _f: unknown, recut?: boolean) => {
+        if (recut && recutFails) throw new Error("range too large for a filter");
+        return filtered(site, from, to, firstDay);
+      }),
+    });
+    const store = createSiteStore({
+      client,
+      site: "landing",
+      canister: null,
+      signedIn: false,
+      search,
+      now: () => NOW_MS,
+      setTimer: () => 0,
+      clearTimer: () => {},
+    });
+    await store.start();
+    await flush();
+    return { client, store };
+  }
+
+  it("uses recut without a filter for a range before since", async () => {
+    const { client, store } = await open("?id=landing&range=7d");
+    expect(client.filteredStats).toHaveBeenCalledWith("landing", TODAY - 6, TODAY, [], true);
+    expect(client.stats).not.toHaveBeenCalledWith("landing", TODAY - 6, TODAY);
+    const s = store.getState();
+    expect(s.recut).toBe(true);
+    expect(s.filterInfo).toBeNull();
+    expect(s.stats?.total.views).toBe(5);
+    store.dispose();
+  });
+
+  it("uses recut with a filter", async () => {
+    const { client, store } = await open("?id=landing&range=7d&f.path=/docs/");
+    expect(client.filteredStats).toHaveBeenCalledWith("landing", TODAY - 6, TODAY, [PATH], true);
+    expect(client.filteredStats).not.toHaveBeenCalledWith("landing", TODAY - 6, TODAY, [PATH]);
+    expect(store.getState().recut).toBe(true);
+    expect(store.getState().filterInfo).not.toBeNull();
+    store.dispose();
+  });
+
+  it("falls back to stats when the range starts before firstDay", async () => {
+    const { client, store } = await open("?id=landing&range=7d", { firstDay: TODAY - 2 });
+    expect(client.stats).toHaveBeenCalledWith("landing", TODAY - 6, TODAY);
+    expect(store.getState().recut).toBe(false);
+    store.dispose();
+  });
+
+  it("falls back to a plain filtered read when firstDay > from with a filter", async () => {
+    const { client, store } = await open("?id=landing&range=7d&f.path=/docs/", { firstDay: TODAY - 2 });
+    expect(client.filteredStats).toHaveBeenCalledWith("landing", TODAY - 6, TODAY, [PATH]);
+    expect(store.getState().recut).toBe(false);
+    store.dispose();
+  });
+
+  it("falls back to stats when the recut call throws", async () => {
+    const { client, store } = await open("?id=landing&range=7d", { recutFails: true });
+    expect(client.stats).toHaveBeenCalledWith("landing", TODAY - 6, TODAY);
+    expect(store.getState().status).toBe("ready");
+    expect(store.getState().recut).toBe(false);
+    store.dispose();
+  });
+
+  it("shows the error when the recut call throws with a filter", async () => {
+    const { store } = await open("?id=landing&range=7d&f.path=/docs/", { recutFails: true });
+    expect(store.getState().status).toBe("error");
+    expect(store.getState().error).toBe(FILTER_RANGE_TOO_LARGE);
+    store.dispose();
+  });
+
+  it.each([
+    ["from >= since", "?id=landing&range=today", zoneWith(SINCE)],
+    ["zero offsets", "?id=landing&range=7d", zoneWith(SINCE, 0)],
+    ["no since", "?id=landing&range=7d", zoneWith(null)],
+    ["from < today - 89", "?id=landing&range=12m", zoneWith(SINCE)],
+  ])("does not recut when %s", async (_name, search, zone) => {
+    const { client, store } = await open(search, { zone });
+    expect(vi.mocked(client.filteredStats).mock.calls.some((c) => c[4] === true)).toBe(false);
+    expect(client.stats).toHaveBeenCalled();
+    expect(store.getState().recut).toBe(false);
+    store.dispose();
+  });
+
+  it("chooses on its own for the previous period", async () => {
+    const { client, store } = await open("?id=landing&range=7d");
+    expect(client.filteredStats).toHaveBeenCalledWith("landing", TODAY - 13, TODAY - 7, [], true);
+    expect(store.getState().previous).not.toBeNull();
+    store.dispose();
+  });
+});

@@ -14,6 +14,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 - Analytics canister: `filtered_stats` takes the optional last argument `recut` that groups the raw hits of the last 90 days by the days of the current zone of the site; old callers are unchanged.
 - Landing page: a section "Where a page view goes" compares the product with hosted and self-hosted analytics in three routes and a table; it replaces the sections "For teams with apps on a cloud engine." and the one that named two other products.
 - Landing page: a "0" section lists what the product does not have, and a receipt shows the values that the visitor's own browser sends with a page view; it replaces the section "What the script takes from a visitor.".
+- Dashboard app: a range that starts before the `since` day of the zone but inside the last 90 days reads `filtered_stats` with `recut`, so those days show in the new zone and the line "Days before <date> are in UTC." is hidden.
 - Dashboard app: the site page has a Goals panel with the visitors, conversions and conversion rate of each goal, and the goal filter (`f.goal`).
 - Dashboard app: the settings have a Goals section to add and remove the goals of a site.
 - Dashboard app: the Pages panel has an Engagement tab with time on page and scroll depth per page for sites that send the engagement beacon.

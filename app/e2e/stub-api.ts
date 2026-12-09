@@ -138,7 +138,21 @@ const halve = <T extends Count>(c: T): T => ({
   bounces: Math.floor(c.bounces / 2),
 });
 
-function filteredStats(site: string, from: number, to: number, filters: { dimension: string; keys: string[] }[]) {
+function filteredStats(
+  site: string,
+  from: number,
+  to: number,
+  filters: { dimension: string; keys: string[] }[],
+  recut?: boolean,
+) {
+  const out = plainFilteredStats(site, from, to, filters);
+  if (recut !== true) return out;
+  const src = (data.stats as Record<string, (typeof data.stats)["landing"]>)[site] ?? data.stats.landing;
+  const oldest = src.days.length === 0 ? null : today() - Math.max(...src.days.map((d) => d.daysAgo));
+  return { ...out, firstDay: oldest === null ? null : Math.max(oldest, today() - 89) };
+}
+
+function plainFilteredStats(site: string, from: number, to: number, filters: { dimension: string; keys: string[] }[]) {
   const { eventDays: _eventDays, rejected: _rejected, engagement: _engagement, ...rest } = stats(site, from, to);
   const src = (data.stats as Record<string, (typeof data.stats)["landing"]>)[site] ?? data.stats.landing;
   const oldest = src.days.length === 0 ? null : today() - Math.max(...src.days.map((d) => d.daysAgo));
@@ -198,8 +212,8 @@ export function createClient(
       from: number,
       to: number,
       filters: { dimension: string; keys: string[] }[],
-      _recut?: boolean,
-    ) => clone(filteredStats(site, from, to, filters)),
+      recut?: boolean,
+    ) => clone(filteredStats(site, from, to, filters, recut)),
     conversions: async (site: string, from: number, to: number, filters: { dimension: string; keys: string[] }[]) => {
       guard(site);
       const fs = filteredStats(site, from, to, filters);

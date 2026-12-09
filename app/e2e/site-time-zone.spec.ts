@@ -33,8 +33,8 @@ test("the custom range dialog starts at today of the site", async ({ page }) => 
   await expect(dialog.getByText("Dates are in Pacific/Auckland.")).toBeVisible();
 });
 
-test("30 days says the days are in the zone of the site and the older ones in UTC", async ({ page }) => {
-  await page.goto(`${SITE}&range=30d`);
+test("12 months says the days are in the zone of the site and the older ones in UTC", async ({ page }) => {
+  await page.goto(`${SITE}&range=12m`);
   await expect(page.locator("#zone-note")).toHaveText("Days are in Pacific/Auckland.");
   await expect(page.locator("#zone-note-older")).toHaveText("Days before Dec 1, 2026 are in UTC.");
 });
