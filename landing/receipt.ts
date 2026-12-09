@@ -1,0 +1,150 @@
+export interface ReceiptInput {
+  pathname: string;
+  referrer: string;
+  host: string;
+  language: string;
+  timeZone: string;
+  userAgent: string;
+}
+
+export interface Receipt {
+  page: string;
+  cameFrom: string;
+  language: string;
+  timeZone: string;
+  device: string;
+  browser: string;
+  system: string;
+}
+
+const LINE_STEP_MS = 70;
+
+const has = (ua: string, s: string): boolean => ua.includes(s);
+const anyOf = (ua: string, xs: string[]): boolean => xs.some((x) => ua.includes(x));
+
+// Same rules as canister/src/UserAgent.mo. Change both together.
+function deviceOf(ua: string): string {
+  if (ua === "") return "unknown";
+  if (anyOf(ua, ["iPad", "Tablet"]) || (has(ua, "Android") && !has(ua, "Mobile"))) return "tablet";
+  if (anyOf(ua, ["Mobi", "iPhone", "iPod"])) return "mobile";
+  return "desktop";
+}
+
+function browserOf(ua: string): string {
+  if (anyOf(ua, ["Edg/", "EdgA/", "EdgiOS/"])) return "Edge";
+  if (anyOf(ua, ["OPR/", "Opera"])) return "Opera";
+  if (has(ua, "SamsungBrowser/")) return "Samsung Internet";
+  if (anyOf(ua, ["Firefox/", "FxiOS/"])) return "Firefox";
+  if (anyOf(ua, ["Chrome/", "CriOS/"])) return "Chrome";
+  if (has(ua, "Safari/") && has(ua, "Version/")) return "Safari";
+  return "Other";
+}
+
+function osOf(ua: string): string {
+  if (has(ua, "Windows")) return "Windows";
+  if (anyOf(ua, ["iPhone", "iPad", "iPod"])) return "iOS";
+  if (has(ua, "Android")) return "Android";
+  if (has(ua, "CrOS")) return "ChromeOS";
+  if (anyOf(ua, ["Macintosh", "Mac OS X"])) return "macOS";
+  if (has(ua, "Linux")) return "Linux";
+  return "Other";
+}
+
+function pageOf(pathname: string): string {
+  // Like path() in tracker/src/tracker.ts: location.pathname without query and hash.
+  const cut = pathname.search(/[?#]/);
+  const page = cut === -1 ? pathname : pathname.slice(0, cut);
+  return page === "" ? "/" : page;
+}
+
+function cameFromOf(referrer: string, host: string): string {
+  if (referrer === "") return "(direct)";
+  let refHost: string;
+  try {
+    refHost = new URL(referrer).host;
+  } catch {
+    return "(direct)";
+  }
+  if (refHost === "" || refHost.toLowerCase() === host.toLowerCase()) return "(direct)";
+  return refHost;
+}
+
+const orDash = (s: string): string => s.trim() || "-";
+
+export function receiptOf(input: ReceiptInput): Receipt {
+  const ua = input.userAgent;
+  return {
+    page: pageOf(input.pathname),
+    cameFrom: cameFromOf(input.referrer, input.host),
+    language: orDash(input.language),
+    timeZone: orDash(input.timeZone),
+    device: deviceOf(ua),
+    browser: browserOf(ua),
+    system: osOf(ua),
+  };
+}
+
+export interface ReceiptDeps extends ReceiptInput {
+  root: Pick<Document, "documentElement" | "querySelector" | "querySelectorAll">;
+  IntersectionObserver?: typeof IntersectionObserver;
+}
+
+export function mount(deps: ReceiptDeps): void {
+  const { root } = deps;
+  const slip = root.querySelector<HTMLElement>(".land-slip");
+  if (!slip) return;
+
+  const r = receiptOf(deps);
+  const cells: Array<[string, string]> = [
+    ["receipt-page", r.page],
+    ["receipt-ref", r.cameFrom],
+    ["receipt-lang", r.language],
+    ["receipt-tz", r.timeZone],
+    ["receipt-device", r.device],
+    ["receipt-browser", r.browser],
+    ["receipt-os", r.system],
+  ];
+  for (const [id, value] of cells) {
+    const cell = root.querySelector<HTMLElement>(`#${id}`);
+    if (cell) cell.textContent = value;
+  }
+
+  if (!root.documentElement.classList.contains("js-motion")) return;
+  root.querySelectorAll<HTMLElement>(".land-slip .land-slip-ln").forEach((line, i) => {
+    line.style.setProperty("transition-delay", `${i * LINE_STEP_MS}ms`);
+  });
+  const Observer = deps.IntersectionObserver;
+  if (!Observer) {
+    slip.classList.add("land-in");
+    return;
+  }
+  const observer = new Observer((entries) => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      entry.target.classList.add("land-in");
+      observer.unobserve(entry.target);
+    }
+  });
+  observer.observe(slip);
+}
+
+function read(f: () => string): string {
+  try {
+    return f();
+  } catch {
+    return "";
+  }
+}
+
+if (typeof document !== "undefined") {
+  mount({
+    root: document,
+    pathname: location.pathname,
+    host: location.host,
+    referrer: document.referrer,
+    language: read(() => navigator.language),
+    timeZone: read(() => Intl.DateTimeFormat().resolvedOptions().timeZone),
+    userAgent: navigator.userAgent,
+    IntersectionObserver: typeof IntersectionObserver === "undefined" ? undefined : IntersectionObserver,
+  });
+}
