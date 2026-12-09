@@ -10,6 +10,7 @@ import { canisterParam } from "../lib/links.ts";
 import type { SiteInfo } from "../lib/shared.ts";
 import { errorText } from "../lib/errors.ts";
 import { CanisterSection } from "./CanisterSection.tsx";
+import { GoalsSection } from "./GoalsSection.tsx";
 import { OwnersSection } from "./OwnersSection.tsx";
 import { SitesSection, type Site } from "./SitesSection.tsx";
 import { ViewersSection } from "./ViewersSection.tsx";
@@ -121,6 +122,7 @@ export function SettingsPage() {
               refreshSites={refreshSites}
               notify={setMessage}
             />
+            <GoalsSection client={client} sites={load.sites} />
             <ViewersSection client={client} sites={load.sites} />
             <OwnersSection client={client} principal={auth.principal} notify={setMessage} restart={retry} />
             <CanisterSection client={client} />

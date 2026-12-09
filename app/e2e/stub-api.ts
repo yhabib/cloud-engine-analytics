@@ -41,7 +41,8 @@ const timeZoneCalls: {
   offsets: { from: number; minutes: number }[];
 }[] = [];
 (window as unknown as { __e2eTimeZoneCalls: typeof timeZoneCalls }).__e2eTimeZoneCalls = timeZoneCalls;
-const goals: Record<string, Goal[]> = {};
+const readGoals = (): Record<string, Goal[]> => JSON.parse(localStorage.getItem("e2e-goals") ?? "{}");
+const writeGoals = (map: Record<string, Goal[]>) => localStorage.setItem("e2e-goals", JSON.stringify(map));
 const known = (site: string) => data.sites.some((s) => s.id === site);
 // Shared with createAuth: a signed-out visitor is refused the data of a private site.
 let signedIn = true;
@@ -200,7 +201,7 @@ export function createClient(
         firstDay: fs.firstDay,
         partial: fs.partial,
         visitors: fs.total.visitors,
-        goals: (goals[site] ?? []).map((g, i) => ({
+        goals: (readGoals()[site] ?? []).map((g, i) => ({
           name: g.name,
           conversions: 5 - i,
           visitors: 3 - Math.min(i, 2),
@@ -260,7 +261,11 @@ export function createClient(
     removeSite: async (id: string) => {
       data.sites = data.sites.filter((s) => s.id !== id);
       delete timeZones[id];
-      delete goals[id];
+      const all = readGoals();
+      if (id in all) {
+        delete all[id];
+        writeGoals(all);
+      }
     },
     siteTimeZone: async (site: string) => {
       if (!known(site)) throw new Error("not authorized");
@@ -279,12 +284,24 @@ export function createClient(
     },
     listGoals: async (site: string) => {
       guard(site);
-      return clone(goals[site] ?? []);
+      return clone(readGoals()[site] ?? []);
     },
     setGoals: async (site: string, list: Goal[]) => {
       await ownerOnly();
       if (!known(site)) throw new Error("unknown site");
-      goals[site] = clone(list);
+      const fail = localStorage.getItem("e2e-fail-set-goals");
+      if (fail) throw new Error(fail);
+      if (list.length > 20) throw new Error("too many goals");
+      const seen = new Set<string>();
+      for (const g of list) {
+        const len = [...g.name].length;
+        if (len < 1 || len > 64) throw new Error(`invalid goal name: ${g.name}`);
+        if (seen.has(g.name)) throw new Error(`duplicate goal name: ${g.name}`);
+        seen.add(g.name);
+      }
+      const all = readGoals();
+      all[site] = clone(list);
+      writeGoals(all);
     },
     setPathPatterns: async (id: string, patterns: string[]) => {
       await ownerOnly();

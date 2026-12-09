@@ -11,6 +11,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ### Added
 
+- Dashboard app: the settings have a Goals section to add and remove the goals of a site.
 - Dashboard app: the Pages panel has an Engagement tab with time on page and scroll depth per page for sites that send the engagement beacon.
 - Landing: the hero shows a live dashboard panel with a range switch (7 or 30 days, keys W and T), five metric tiles, daily bars that read a day on hover or with the arrow keys, and the bar of today.
 - Analytics canister: the engagement beacon (`n=engagement` with `p`, `e`, `d` and `i`) stores time on page and scroll depth per site, UTC day and path, and `stats` returns them in the new `engagement` list; the tracker does not send it yet. See Beacons in the README.

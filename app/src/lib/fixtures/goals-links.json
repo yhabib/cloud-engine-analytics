@@ -1,0 +1,8 @@
+[
+  { "site": "landing", "canister": null, "href": "/settings/#goals-landing" },
+  {
+    "site": "my-blog",
+    "canister": "rrkah-fqaaa-aaaaa-aaaaq-cai",
+    "href": "/settings/?canister=rrkah-fqaaa-aaaaa-aaaaq-cai#goals-my-blog"
+  }
+]
