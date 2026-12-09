@@ -152,7 +152,7 @@ module {
   };
 
   // Sums the counts of one dimension over all parts, sorted and cut to maxRows.
-  func rows(maps : [CountMap]) : [Types.Row] = tableRows(mergeMaps(maps));
+  public func rows(maps : [CountMap]) : [Types.Row] = tableRows(mergeMaps(maps));
 
   func tableRows(t : Table) : [Types.Row] {
     let all = Array.tabulate<Types.Row>(

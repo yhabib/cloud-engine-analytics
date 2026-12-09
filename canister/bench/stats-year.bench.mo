@@ -6,6 +6,7 @@ import Nat64 "mo:core/Nat64";
 import Runtime "mo:core/Runtime";
 import Text "mo:core/Text";
 import PureMap "mo:core/pure/Map";
+import Countries "../src/Countries";
 import Durations "../src/Durations";
 import Engagement "../src/Engagement";
 import Rollup "../src/Rollup";
@@ -30,6 +31,7 @@ module {
     var months = Rollup.empty();
     var durations = Durations.empty();
     var engagement = Engagement.empty();
+    var countries = Countries.empty();
 
     func dim(prefix : Text) : PureMap.Map<Text, Types.KeyCount> {
       var m = PureMap.empty<Text, Types.KeyCount>();
@@ -57,6 +59,11 @@ module {
           for (d in Nat.range(Store.oldestDay(today), today + 1)) {
             for (i in Nat.range(0, 1000)) engagement := Engagement.add(engagement, site, d, "/p" # Nat.toText(i), 10 + i, 20, true);
           };
+          var cm = PureMap.empty<Text, Types.KeyCount>();
+          for (i in Nat.range(0, 250)) cm := PureMap.add(cm, Text.compare, "C" # Nat.toText(i), { views = i + 1; sessions = 1; visitors = 1 });
+          var cds = PureMap.empty<Nat, PureMap.Map<Text, Types.KeyCount>>();
+          for (d in Nat.range(Store.oldestDay(today), today + 1)) cds := PureMap.add(cds, Nat.compare, d, cm);
+          countries := PureMap.add(countries, Text.compare, site, cds);
           store := { store with sites = PureMap.add(store.sites, Text.compare, site, ds) };
         };
         case "stats" {
@@ -65,6 +72,7 @@ module {
             let ds = Store.days(store, site, f, today);
             ignore Durations.rows(durations, site, f, today);
             let parts = Stats.computeParts(site, f, today, ds, Rollup.parts(months, site, f, today, ds));
+            ignore Stats.rows(Countries.maps(countries, site, f, today));
             ignore Engagement.rows(engagement, site, f, today, Array.map<Types.PageRow, Text>(parts.pages, func r = r.key));
           });
           if (n > limit) Runtime.trap("stats for a year used " # Nat64.toText(n) # " instructions, more than " # Nat64.toText(limit));
