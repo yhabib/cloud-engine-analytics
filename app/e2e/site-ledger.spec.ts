@@ -22,6 +22,7 @@ const PANELS = [
       ["Entry pages", "/"],
       ["Exit pages", "/pricing"],
       ["Bounce rate", "/"],
+      ["Engagement", "/"],
     ],
   },
   {

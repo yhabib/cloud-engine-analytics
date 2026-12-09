@@ -16,13 +16,14 @@ function TabAction({ action }: { action: ComponentChildren }) {
 
 // A ledger section with a heading and an accessible tab list: roving tabindex, arrow keys, Home and End. Panels stay mounted, hidden.
 export function Tabs(props: { title: string; name: string; tabs: TabSpec[]; after?: ComponentChildren }) {
-  const [selected, setSelected] = useState(0);
+  const [selected, setSelected] = useState(props.tabs[0]?.id);
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const prefix = "ledger";
   const count = props.tabs.length;
-  const active = props.tabs[selected];
+  const active = props.tabs.find((tab) => tab.id === selected) ?? props.tabs[0];
+  if (active?.id !== selected) setSelected(active?.id);
   const choose = (index: number, focus: boolean) => {
-    setSelected(index);
+    setSelected(props.tabs[index].id);
     if (focus) refs.current[index]?.focus();
   };
   return (
@@ -40,9 +41,9 @@ export function Tabs(props: { title: string; name: string; tabs: TabSpec[]; afte
               class="ledger-tab"
               role="tab"
               id={`${prefix}-tab-${tab.id}`}
-              aria-selected={i === selected}
+              aria-selected={tab.id === active?.id}
               aria-controls={`${prefix}-panel-${tab.id}`}
-              tabIndex={i === selected ? 0 : -1}
+              tabIndex={tab.id === active?.id ? 0 : -1}
               onClick={() => choose(i, false)}
               onKeyDown={(event) => {
                 const next = nextTabIndex(i, event.key, count);
@@ -57,8 +58,8 @@ export function Tabs(props: { title: string; name: string; tabs: TabSpec[]; afte
         </div>
         {active?.action && <TabAction key={active.id} action={active.action} />}
       </div>
-      {props.tabs.map((tab, i) => (
-        <TabPanel key={tab.id} tab={tab} prefix={prefix} shown={i === selected} />
+      {props.tabs.map((tab) => (
+        <TabPanel key={tab.id} tab={tab} prefix={prefix} shown={tab.id === active?.id} />
       ))}
       {props.after}
     </section>
