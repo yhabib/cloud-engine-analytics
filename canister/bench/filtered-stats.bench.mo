@@ -7,9 +7,12 @@ import Nat64 "mo:core/Nat64";
 import Result "mo:core/Result";
 import Runtime "mo:core/Runtime";
 import FilteredStats "../src/FilteredStats";
+import HitProps "../src/HitProps";
 import Hits "../src/Hits";
 import Types "../src/Types";
 
+// Measured event_props: 1396058872 instructions
+// (the `event_props` row below: 90 days, Hits.maxScanRows rows, 8 properties on each event row, the path and event filters)
 module {
   /// Most instructions the `filtered_stats` call of the widest range may use.
   let limit : Nat64 = 2_000_000_000;
@@ -18,7 +21,7 @@ module {
   let today : Nat = 20_000;
   let dayNs : Int = 86_400_000_000_000;
   let secNs : Int = 1_000_000_000;
-  let batchSize : Nat = 20_000;
+  let batchSize : Nat = 5_000;
   let keys : Nat = 1000;
   let visitorsPerDay : Nat = 200;
   let site = "s";
@@ -34,7 +37,7 @@ module {
 
     let total = Hits.maxScanRows;
     let batches = (total + batchSize - 1) / batchSize;
-    bench.rows(Array.concat(Array.tabulate<Text>(batches, func(i) = "fill " # Nat.toText(i + 1)), ["scan", "conversions", "scan without filter"]));
+    bench.rows(Array.concat(Array.tabulate<Text>(batches, func(i) = "fill " # Nat.toText(i + 1)), ["scan", "conversions", "event_props", "scan without filter"]));
     bench.cols(["90 days"]);
 
     func names(prefix : Text) : [Text] = Array.tabulate<Text>(keys, func(i) = prefix # Nat.toText(i));
@@ -46,6 +49,7 @@ module {
     let extra = total % days;
 
     var hits = Hits.empty();
+    var side = HitProps.empty();
     var day = 0; // index of the block being filled
     var j = 0; // row index in that block
     var written = 0;
@@ -66,7 +70,13 @@ module {
         eventValue = if (isEvent and (j / 4) % 3 != 0) eventValues[(j / 4) % 50] else "";
       };
       let nowNs : Int = (today + 1 - days + day) * dayNs + (j * 86_399 / (n + 1)) * secNs;
-      hits := Hits.record(hits, site, visitor, nowNs, input, not isEvent and (pvIdx % 1000) < visitorsPerDay, Hits.maxRowsPerDay);
+      // each event row gets 8 properties; the values of each name cycle through 500 texts
+      let props = if isEvent Array.tabulate<(Text, Text)>(8, func(q) = ("prop" # Nat.toText(q), "pv" # Nat.toText(((j / 4) * (q + 3)) % 500))) else [];
+      let dayNo = Nat.fromInt(nowNs / dayNs);
+      let (h0, p0) = Hits.resetDayWithProps(hits, side, dayNo);
+      let (h1, p1) = Hits.recordWithProps(h0, p0, site, visitor, nowNs, dayNo, dayNo * 86_400, input, not isEvent and (pvIdx % 1000) < visitorsPerDay, Hits.maxRowsPerDay, props);
+      hits := h1;
+      side := p1;
       written += 1;
       j += 1;
       if (j >= n) { j := 0; day += 1 };
@@ -104,6 +114,22 @@ module {
           case _ Runtime.trap("conversions failed");
         };
         if (n > limit) Runtime.trap("conversions used " # Nat64.toText(n) # " instructions, more than " # Nat64.toText(limit));
+      } else if (row == "event_props") {
+        if (written != total) Runtime.trap("the fill is not complete");
+        let nowNs : Int = today * dayNs + 3_600 * secNs;
+        var result : ?Result.Result<Types.EventProps, Text> = null;
+        // the same call as `event_props` in main.mo
+        let n = InternetComputer.countInstructions(func() {
+          result := ?FilteredStats.eventProps(hits, side, site, today + 1 - days, today, "ev400", filters(), goals(), nowNs, Hits.maxScanRows);
+        });
+        switch result {
+          case (?(#ok r)) {
+            if (r.props.size() != 8) Runtime.trap("unexpected result of event_props " # Nat.toText(r.props.size()));
+            Debug.print("event_props over " # Nat.toText(total) # " rows: " # Nat64.toText(n) # " instructions");
+          };
+          case _ Runtime.trap("event_props failed");
+        };
+        if (n > limit) Runtime.trap("event_props used " # Nat64.toText(n) # " instructions, more than " # Nat64.toText(limit));
       } else if (row == "scan without filter") {
         // information only: every row matches, so the scan does the most work
         let nowNs : Int = today * dayNs + 3_600 * secNs;

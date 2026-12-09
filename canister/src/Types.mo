@@ -95,6 +95,11 @@ module {
   // has one row per goal of the site in the stored order.
   public type Conversions = { firstDay : ?Nat; partial : Bool; visitors : Nat; goals : [GoalConversions] };
 
+  // The values of one property name of an event: `count` rows, `visitors` distinct visitors within a day, summed over the days.
+  public type PropValueRow = { value : Text; count : Nat; visitors : Nat };
+  public type PropRows = { name : Text; values : [PropValueRow] };
+  public type EventProps = { firstDay : ?Nat; partial : Bool; props : [PropRows] };
+
   // One named type for each Result shape of the Candid service (moc would name a generic Result
   // `Result_<n>`).
   public type UnitResult = { #ok; #err : Text };
@@ -109,6 +114,7 @@ module {
   public type RealtimeResult = { #ok : Realtime; #err : Text };
   public type ResourcesResult = { #ok : Resources; #err : Text };
   public type ConversionsResult = { #ok : Conversions; #err : Text };
+  public type EventPropsResult = { #ok : EventProps; #err : Text };
   public type GoalsResult = { #ok : [Goal]; #err : Text };
   public type SiteTimeZoneResult = { #ok : SiteTimeZone; #err : Text };
 }

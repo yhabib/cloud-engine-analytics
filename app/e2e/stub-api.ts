@@ -209,6 +209,29 @@ export function createClient(
         })),
       });
     },
+    eventProps: async (
+      site: string,
+      from: number,
+      to: number,
+      _event: string,
+      filters: { dimension: string; keys: string[] }[],
+    ) => {
+      guard(site);
+      const fs = filteredStats(site, from, to, filters);
+      return clone({
+        firstDay: fs.firstDay,
+        partial: fs.partial,
+        props: [
+          {
+            name: "plan",
+            values: [
+              { value: "pro", count: 4, visitors: 3 },
+              { value: "free", count: 2, visitors: 2 },
+            ],
+          },
+        ],
+      });
+    },
     hourly: (site: string, from: number, to: number) => {
       try {
         guard(site);
