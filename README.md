@@ -495,7 +495,11 @@ The dashboard is part of the app (`app/`), a static site served by the `app` can
 
 The footer of every page shows the app version and, once the `version` query answers, the backend version ("App 0.1.0 · Backend 0.1.0"). It shows "Backend unknown" when the query fails, and only the app version when there is no canister ID.
 
-The Countries panel shows a world map (default tab) and the list, and the Devices panel groups browsers, systems and screens in tabs. The Pages panel has four tabs: Top pages (by visitors), Entry pages (by entries), Exit pages (by exits) and Bounce rate (per page).
+The Countries panel shows a world map (default tab) and the list, and the Devices panel groups browsers, systems and screens in tabs. The Pages panel has five tabs: Top pages (by visitors), Entry pages (by entries), Exit pages (by exits), Bounce rate (per page) and Engagement (time on page and scroll depth per page).
+
+On the Engagement tab, time on page is the average engaged time of a page view on that page: the engaged seconds sent by the engagement beacon, summed, divided by the number of page views that sent a beacon (`seconds / count` of the `engagement` list of `stats`), shown like `1m 32s`. Scroll depth is the average of how far down the page those page views scrolled, in percent (`depth / count`), at most 100%. A page with no beacon page view in the range (`count` 0) shows no value. Pages are listed by views.
+
+The tab shows only when the range has engagement data, so only for sites whose tag turns the option on: `data-auto-events="engagement"` with `tracker.auto.js` (see [Outbound links and downloads](#outbound-links-and-downloads) for `data-auto-events`). The option costs about one more update call for each page view. Owners see a hint below the Pages panel while there is no data; viewers do not. With a filter set the tab is hidden (`filtered_stats` has no engagement data) and the panel shows Top pages. In Realtime it shows today, like the other lists. The Details dialog and its CSV have both values: the columns `Page`, `Time on page` and `Scroll depth (%)`, and in the CSV `Page,Time on page (s),Scroll depth (%)` with whole seconds, a whole number, and empty cells for a page with `count` 0.
 
 The build writes `app/dist/_redirects`, which rewrites `/sites`, `/sites/` and `/sites/*` to `index.html` with status 200. The URL stays the same until the dashboard opens the corresponding route below. The build also writes `app/dist/404.html`, which the canister shows for an unknown path.
 
