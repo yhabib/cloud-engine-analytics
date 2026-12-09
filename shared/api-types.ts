@@ -51,7 +51,8 @@ export type FilterDimension =
   | "language"
   | "timeZone"
   | "event"
-  | "goal";
+  | "goal"
+  | `prop:${string}`;
 export type Filter = { dimension: FilterDimension; keys: string[] };
 export type FilteredStats = {
   site: string;

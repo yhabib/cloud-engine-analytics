@@ -38,31 +38,48 @@ function validKey(key: string): boolean {
   return true;
 }
 
+const PROP_PREFIX = "prop:";
+const PROP_NAME = /^[A-Za-z0-9_]{1,32}$/;
+
+// The property name of a `prop:<name>` dimension, or null for any other or an invalid one.
+function propName(dimension: string): string | null {
+  if (!dimension.startsWith(PROP_PREFIX)) return null;
+  const name = dimension.slice(PROP_PREFIX.length);
+  return PROP_NAME.test(name) ? name : null;
+}
+
+// The 13 standard dimensions in order, then the property filters by name (code unit order).
+function canonical(filters: readonly Filter[]): Filter[] {
+  const standard = FILTER_DIMENSIONS.flatMap((d) => filters.filter((f) => f.dimension === d));
+  const props = filters
+    .filter((f) => propName(f.dimension) !== null)
+    .sort((a, b) => (a.dimension < b.dimension ? -1 : a.dimension > b.dimension ? 1 : 0));
+  return [...standard, ...props];
+}
+
 export function readFilters(search: string): Filter[] {
   const params = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
   const byDimension = new Map<FilterDimension, string[]>();
   for (const [name, value] of params) {
     if (!name.startsWith(PREFIX)) continue;
-    const dimension = name.slice(PREFIX.length) as FilterDimension;
-    if (!FILTER_DIMENSIONS.includes(dimension) || !validKey(value)) continue;
-    const keys = byDimension.get(dimension) ?? [];
-    byDimension.set(dimension, keys);
+    const rest = name.slice(PREFIX.length);
+    const dim = rest.startsWith("prop.") ? (`prop:${rest.slice(5)}` as FilterDimension) : (rest as FilterDimension);
+    if (!(FILTER_DIMENSIONS.includes(dim) || propName(dim) !== null) || !validKey(value)) continue;
+    const keys = byDimension.get(dim) ?? [];
+    byDimension.set(dim, keys);
     if (keys.length < MAX_FILTER_KEYS && !keys.includes(value)) keys.push(value);
   }
   const filters: Filter[] = [];
-  for (const dimension of FILTER_DIMENSIONS) {
-    const keys = byDimension.get(dimension);
-    if (keys && keys.length > 0) filters.push({ dimension, keys });
-  }
-  return filters;
+  for (const [dimension, keys] of byDimension) if (keys.length > 0) filters.push({ dimension, keys });
+  return canonical(filters);
 }
 
 export function filterParams(filters: readonly Filter[]): string {
   const params = new URLSearchParams();
-  for (const dimension of FILTER_DIMENSIONS) {
-    const filter = filters.find((f) => f.dimension === dimension);
-    if (!filter) continue;
-    for (const key of filter.keys) params.append(PREFIX + dimension, key);
+  for (const filter of canonical(filters)) {
+    const name = propName(filter.dimension);
+    const param = PREFIX + (name === null ? filter.dimension : `prop.${name}`);
+    for (const key of filter.keys) params.append(param, key);
   }
   return params.toString();
 }
@@ -74,17 +91,18 @@ export function withFilters(path: string, filters: readonly Filter[]): string {
 }
 
 export function setFilter(filters: readonly Filter[], next: Filter): Filter[] {
+  const isProp = next.dimension.startsWith(PROP_PREFIX);
+  if (isProp && propName(next.dimension) === null) return [...filters];
   const keys = [...new Set(next.keys)].slice(0, MAX_FILTER_KEYS);
   const kept = filters.filter((f) => f.dimension !== next.dimension);
-  const all = keys.length > 0 ? [...kept, { dimension: next.dimension, keys }] : kept;
-  return FILTER_DIMENSIONS.flatMap((d) => all.filter((f) => f.dimension === d));
+  return canonical(keys.length > 0 ? [...kept, { dimension: next.dimension, keys }] : kept);
 }
 
 export function removeFilter(filters: readonly Filter[], dimension: FilterDimension): Filter[] {
   return filters.filter((f) => f.dimension !== dimension);
 }
 
-const DIMENSION_LABELS: Record<Exclude<FilterDimension, "timeZone">, string> = {
+const DIMENSION_LABELS: Record<Exclude<FilterDimension, "timeZone" | `prop:${string}`>, string> = {
   path: "Page",
   referrer: "Referrer",
   utmSource: "Source",
@@ -120,7 +138,10 @@ function keyText(dimension: FilterDimension, key: string): string {
   }
 }
 
-export function filterLabel(filter: Filter): { dimension: string; key: string } {
+export function filterLabel(filter: Filter): {
+  dimension: string;
+  key: string;
+} {
   const { dimension, keys } = filter;
   if (dimension === "timeZone") {
     const found = keys.map((k) => countryOf(k));
@@ -129,7 +150,13 @@ export function filterLabel(filter: Filter): { dimension: string; key: string } 
       return { dimension: "Country", key: first.name };
     }
   }
-  const label = dimension === "timeZone" ? "Time zone" : DIMENSION_LABELS[dimension];
+  const name = propName(dimension);
+  const label =
+    name !== null
+      ? name
+      : dimension === "timeZone"
+        ? "Time zone"
+        : DIMENSION_LABELS[dimension as keyof typeof DIMENSION_LABELS];
   const texts = keys.map((k) => keyText(dimension, k));
   const key = texts.length <= 3 ? texts.join(", ") : `${texts.slice(0, 3).join(", ")} and ${texts.length - 3} more`;
   return { dimension: label, key };
