@@ -89,6 +89,9 @@ export type SiteHours = { site: string; hours: HourRow[] };
 export type GoalKind = { event: string } | { path: string };
 export type Goal = { name: string; kind: GoalKind; currency: string | null };
 
+export type FunnelStep = { event: string } | { path: string };
+export type Funnel = { name: string; steps: FunnelStep[] };
+export type FunnelStats = { firstDay: number | null; partial: boolean; visitors: number[] };
 export type GoalConversions = {
   name: string;
   conversions: number;
@@ -115,6 +118,7 @@ export type Client = {
   live(site: string): Promise<number>;
   listSites(): Promise<SiteInfo[]>;
   listGoals(site: string): Promise<Goal[]>;
+  listFunnels(site: string): Promise<Funnel[]>;
   listPublicSites(): Promise<string[]>;
   addSite(id: string, origins: string[]): Promise<void>;
   removeSite(id: string): Promise<void>;
@@ -150,6 +154,7 @@ export type FullClient = Client & {
   }>;
   setPathPatterns(id: string, patterns: string[]): Promise<void>;
   setGoals(site: string, goals: Goal[]): Promise<void>;
+  setFunnels(site: string, funnels: Funnel[]): Promise<void>;
   listViewers(site: string): Promise<string[]>;
   addViewer(site: string, principal: string): Promise<void>;
   removeViewer(site: string, principal: string): Promise<void>;

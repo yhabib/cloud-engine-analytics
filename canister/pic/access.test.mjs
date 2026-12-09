@@ -48,6 +48,7 @@ const GUARDED = new Set([
   "set_site_public",
   "set_path_patterns",
   "set_goals",
+  "set_funnels",
   "set_site_time_zone",
   "delete_site_data",
   "add_viewer",
@@ -188,6 +189,13 @@ const rules = {
     restore: () => asCaller("owner").set_goals(PRIVATE, []),
   },
   list_goals: { result: true, site: siteRead, call: (a, s) => a.list_goals(s) },
+  set_funnels: {
+    result: true,
+    rule: ownerOnly(trapText("notAnOwner")),
+    call: (a) => a.set_funnels(PRIVATE, [{ name: "Buy", steps: [{ path: "/pricing" }, { event: "buy" }] }]),
+    restore: () => asCaller("owner").set_funnels(PRIVATE, []),
+  },
+  list_funnels: { result: true, site: siteRead, call: (a, s) => a.list_funnels(s) },
   set_site_time_zone: {
     result: true,
     rule: ownerOnly(trapText("notAnOwner")),

@@ -12,6 +12,7 @@ import type {
   FullClient,
   Conversions,
   EventProps,
+  Funnel,
   Goal,
   HourRow,
   PageRow,
@@ -109,6 +110,7 @@ type RawFilteredStats = {
   exitPages: RawPageRow[];
 };
 type RawGoal = { name: string; kind: { event: string } | { path: string }; currency: [] | [string] };
+type RawFunnel = { name: string; steps: ({ event: string } | { path: string })[] };
 type RawZoneOffset = { from: bigint; minutes: bigint };
 type RawSiteTimeZone = { zone: string; offsets: RawZoneOffset[]; setAt: [] | [bigint]; since: [] | [bigint] };
 type RawHitDay = { day: bigint; rows: bigint; full: boolean };
@@ -155,6 +157,8 @@ type CanisterActor = {
   set_path_patterns(id: string, patterns: string[]): Promise<Result<null>>;
   set_goals(site: string, goals: RawGoal[]): Promise<Result<null>>;
   list_goals(site: string): Promise<Result<RawGoal[]>>;
+  set_funnels(site: string, funnels: RawFunnel[]): Promise<Result<null>>;
+  list_funnels(site: string): Promise<Result<RawFunnel[]>>;
   set_site_time_zone(site: string, zone: string, offsets: RawZoneOffset[]): Promise<Result<null>>;
   site_time_zone(site: string): Promise<Result<RawSiteTimeZone>>;
   set_site_public(id: string, isPublic: boolean): Promise<Result<null>>;
@@ -251,6 +255,8 @@ export const idlFactory = ({ IDL }: { IDL: typeof IDLNamespace }) => {
   });
   const GoalKind = IDL.Variant({ event: IDL.Text, path: IDL.Text });
   const Goal = IDL.Record({ name: IDL.Text, kind: GoalKind, currency: IDL.Opt(IDL.Text) });
+  const FunnelStep = IDL.Variant({ event: IDL.Text, path: IDL.Text });
+  const Funnel = IDL.Record({ name: IDL.Text, steps: IDL.Vec(FunnelStep) });
   const HourRow = IDL.Record({
     bounces: IDL.Nat,
     hour: IDL.Nat,
@@ -362,6 +368,8 @@ export const idlFactory = ({ IDL }: { IDL: typeof IDLNamespace }) => {
     site_time_zone: IDL.Func([IDL.Text], [Result(SiteTimeZone)], ["query"]),
     set_goals: IDL.Func([IDL.Text, IDL.Vec(Goal)], [Result(IDL.Null)], []),
     list_goals: IDL.Func([IDL.Text], [Result(IDL.Vec(Goal))], ["query"]),
+    set_funnels: IDL.Func([IDL.Text, IDL.Vec(Funnel)], [Result(IDL.Null)], []),
+    list_funnels: IDL.Func([IDL.Text], [Result(IDL.Vec(Funnel))], ["query"]),
     set_path_patterns: IDL.Func([IDL.Text, IDL.Vec(IDL.Text)], [Result(IDL.Null)], []),
     set_site_public: IDL.Func([IDL.Text, IDL.Bool], [Result(IDL.Null)], []),
     delete_site_data: IDL.Func([IDL.Text], [Result(IDL.Null)], []),
@@ -512,6 +520,11 @@ const fromGoal = (g: Goal): RawGoal => ({
   currency: g.currency === null ? [] : [g.currency],
 });
 
+const toStep = (s: RawFunnel["steps"][number]): Funnel["steps"][number] =>
+  "event" in s ? { event: s.event } : { path: s.path };
+const toFunnel = (f: RawFunnel): Funnel => ({ name: f.name, steps: f.steps.map(toStep) });
+const fromFunnel = (f: Funnel): RawFunnel => ({ name: f.name, steps: f.steps.map(toStep) });
+
 const toSite = (s: RawSite): SiteInfo => ({
   id: s.id,
   origins: [...s.origins],
@@ -642,6 +655,8 @@ export function createClient({
     setPathPatterns: (id, patterns) => unit((a) => a.set_path_patterns(id, patterns)),
     listGoals: (site) => ok((a) => a.list_goals(site)).then((rs) => rs.map(toGoal)),
     setGoals: (site, goals) => unit((a) => a.set_goals(site, goals.map(fromGoal))),
+    listFunnels: (site) => ok((a) => a.list_funnels(site)).then((rs) => rs.map(toFunnel)),
+    setFunnels: (site, funnels) => unit((a) => a.set_funnels(site, funnels.map(fromFunnel))),
     setSitePublic: (id, isPublic) => unit((a) => a.set_site_public(id, Boolean(isPublic))),
     deleteSiteData: (id) => unit((a) => a.delete_site_data(id)),
     getOwners: () => ok((a) => a.get_owners()).then((ps) => ps.map((p) => p.toText())),

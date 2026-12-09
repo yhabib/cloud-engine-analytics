@@ -9,6 +9,7 @@ import Errors "Errors";
 import Event "Event";
 import FilteredStats "FilteredStats";
 import Geo "Geo";
+import Funnels "Funnels";
 import Goals "Goals";
 import Health "Health";
 import HitProps "HitProps";
@@ -111,6 +112,10 @@ persistent actor Analytics {
   // Goals per site ID. Added after the first deploy: it starts empty on the upgrade that adds it; the
   // other vars are unchanged. A site without goals has no entry.
   var siteGoals : Goals.State = Goals.empty();
+
+  // Funnels per site ID. Added after the first deploy: it starts empty on the upgrade that adds it; the
+  // other vars are unchanged. A site without funnels has no entry.
+  var siteFunnels : Funnels.State = Funnels.empty();
 
   // Current day of each site in its time zone, by site ID. Added after the first deploy: it starts
   // empty on the upgrade that adds it; the other vars are unchanged. `postupgrade` fills it.
@@ -295,6 +300,7 @@ persistent actor Analytics {
       #hourly : () -> (site : Text, fromHour : Nat, toHour : Nat);
       #http_request : () -> (req : Http.HttpRequest);
       #http_request_update : () -> (req : Http.HttpUpdateRequest);
+      #list_funnels : () -> (site : Text);
       #list_goals : () -> (site : Text);
       #list_public_sites : () -> ();
       #list_sites : () -> ();
@@ -307,6 +313,7 @@ persistent actor Analytics {
       #remove_site : () -> (id : Text);
       #remove_viewer : () -> (site : Text, p : Principal);
       #resources : () -> ();
+      #set_funnels : () -> (site : Text, funnels : [Types.Funnel]);
       #set_goals : () -> (site : Text, goals : [Types.Goal]);
       #set_owners : () -> (list : [Principal]);
       #set_path_patterns : () -> (site : Text, patterns : [Text]);
@@ -319,7 +326,7 @@ persistent actor Analytics {
   }) : Bool {
     switch (msg) {
       case (#http_request_update f) Beacon.admits(sites, siteWindow, RateLimit.minuteOf(Time.now()), siteLimitPerMinute, f());
-      case (#add_owner _ or #remove_owner _ or #set_owners _ or #add_site _ or #remove_site _ or #set_site_public _ or #set_path_patterns _ or #set_goals _ or #set_site_time_zone _ or #delete_site_data _ or #add_viewer _ or #remove_viewer _) {
+      case (#add_owner _ or #remove_owner _ or #set_owners _ or #add_site _ or #remove_site _ or #set_site_public _ or #set_path_patterns _ or #set_goals _ or #set_funnels _ or #set_site_time_zone _ or #delete_site_data _ or #add_viewer _ or #remove_viewer _) {
         if (not Owners.isOwner(owners, caller) and not Principal.isController(caller)) Runtime.trap(Errors.notAnOwner);
         true;
       };
@@ -585,6 +592,20 @@ persistent actor Analytics {
     #ok(Goals.get(siteGoals, site));
   };
 
+  public shared ({ caller }) func set_funnels(site : Text, funnels : [Types.Funnel]) : async Types.UnitResult {
+    if (not Owners.isOwner(owners, caller)) return #err(Errors.notAnOwner);
+    if (Sites.find(sites, site) == null) return #err(Errors.unknownSite);
+    switch (Funnels.validate(funnels)) {
+      case (#err msg) #err msg;
+      case (#ok) { siteFunnels := Funnels.set(siteFunnels, site, funnels); #ok };
+    };
+  };
+
+  public shared query ({ caller }) func list_funnels(site : Text) : async Types.FunnelsResult {
+    if (not Sites.canRead(sites, publicSites, site, Owners.isOwner(owners, caller) or Viewers.isViewer(siteViewers, site, caller))) return #err(Errors.notAuthorized);
+    #ok(Funnels.get(siteFunnels, site));
+  };
+
   public shared ({ caller }) func remove_site(id : Text) : async Types.UnitResult {
     if (not Owners.isOwner(owners, caller)) return #err(Errors.notAnOwner);
     sites := Sites.remove(sites, id);
@@ -596,6 +617,7 @@ persistent actor Analytics {
     siteDays := SiteDays.remove(siteDays, id);
     siteSalts := PureMap.remove(siteSalts, Text.compare, id);
     siteGoals := Goals.deleteSite(siteGoals, id);
+    siteFunnels := Funnels.deleteSite(siteFunnels, id);
     #ok;
   };
 

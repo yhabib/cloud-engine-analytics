@@ -92,6 +92,13 @@ module {
   public type GoalKind = { #event : Text; #path : Text };
   public type Goal = { name : Text; kind : GoalKind; currency : ?Text };
 
+  // A funnel of a site: a name and 2 to 8 steps, each an `#event` name or a `#path` key (matched like a goal).
+  // `visitors` of FunnelStats has one entry per step, in step order: entry i is the number of visitors that
+  // reached step i+1.
+  public type FunnelStep = { #event : Text; #path : Text };
+  public type Funnel = { name : Text; steps : [FunnelStep] };
+  public type FunnelStats = { firstDay : ?Nat; partial : Bool; visitors : [Nat] };
+
   // Conversions of one goal: the rows that match the goal in a session that matches the filters, and the
   // distinct visitors of those rows within a day, summed over the days. `currency` is the currency of the
   // goal (null for a goal without one). `revenue` is the sum, in thousandths of a unit, of the amounts of
@@ -123,5 +130,7 @@ module {
   public type ConversionsResult = { #ok : Conversions; #err : Text };
   public type EventPropsResult = { #ok : EventProps; #err : Text };
   public type GoalsResult = { #ok : [Goal]; #err : Text };
+  public type FunnelsResult = { #ok : [Funnel]; #err : Text };
+  public type FunnelResult = { #ok : FunnelStats; #err : Text };
   public type SiteTimeZoneResult = { #ok : SiteTimeZone; #err : Text };
 }

@@ -1,7 +1,7 @@
 // A stand-in for shared/api.ts in the e2e build: the same createClient and createAuth,
 // answering from fixtures/canister.json. Days, hours and minutes are relative to now.
 import fixture from "./fixtures/canister.json";
-import type { Goal } from "../../shared/api-types.ts";
+import type { Funnel, Goal } from "../../shared/api-types.ts";
 
 type Row = { key: string; views: number; sessions: number; visitors: number };
 type Count = {
@@ -43,6 +43,8 @@ const timeZoneCalls: {
 }[] = [];
 (window as unknown as { __e2eTimeZoneCalls: typeof timeZoneCalls }).__e2eTimeZoneCalls = timeZoneCalls;
 const readGoals = (): Record<string, Goal[]> => JSON.parse(localStorage.getItem("e2e-goals") ?? "{}");
+const readFunnels = (): Record<string, Funnel[]> => JSON.parse(localStorage.getItem("e2e-funnels") ?? "{}");
+const writeFunnels = (map: Record<string, Funnel[]>) => localStorage.setItem("e2e-funnels", JSON.stringify(map));
 const writeGoals = (map: Record<string, Goal[]>) => localStorage.setItem("e2e-goals", JSON.stringify(map));
 const known = (site: string) => data.sites.some((s) => s.id === site);
 // Shared with createAuth: a signed-out visitor is refused the data of a private site.
@@ -363,6 +365,27 @@ export function createClient(
       const all = readGoals();
       all[site] = clone(list);
       writeGoals(all);
+    },
+    listFunnels: async (site: string) => {
+      guard(site);
+      return clone(readFunnels()[site] ?? []);
+    },
+    setFunnels: async (site: string, list: Funnel[]) => {
+      await ownerOnly();
+      if (!known(site)) throw new Error("unknown site");
+      if (list.length > 10) throw new Error("too many funnels");
+      const seen = new Set<string>();
+      for (const f of list) {
+        const len = [...f.name].length;
+        if (len < 1 || len > 64) throw new Error(`invalid funnel name: ${f.name}`);
+        if (seen.has(f.name)) throw new Error(`duplicate funnel name: ${f.name}`);
+        seen.add(f.name);
+        if (f.steps.length < 2 || f.steps.length > 8) throw new Error(`invalid funnel steps: ${f.name}`);
+      }
+      const all = readFunnels();
+      if (list.length === 0) delete all[site];
+      else all[site] = clone(list);
+      writeFunnels(all);
     },
     setPathPatterns: async (id: string, patterns: string[]) => {
       await ownerOnly();
