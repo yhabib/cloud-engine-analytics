@@ -12,6 +12,9 @@ module {
   /// The largest accepted body of an event, in bytes.
   public let maxBody : Nat = 2048;
   let maxReferrer : Nat = 100;
+  let maxProps : Nat = 8;
+  let maxPropName : Nat = 32;
+  let maxPropValue : Nat = 64;
   let none : Text = "(none)";
 
   func hexVal(c : Char) : ?Nat {
@@ -132,6 +135,29 @@ module {
     };
   };
 
+  func validPropName(name : Text) : Bool {
+    if (name == "" or Text.size(name) > maxPropName) return false;
+    for (c in name.chars()) {
+      if (not ((c >= 'A' and c <= 'Z') or (c >= 'a' and c <= 'z') or (c >= '0' and c <= '9') or c == '_')) return false;
+    };
+    true;
+  };
+
+  func propsIn(seen : List.List<(Text, Text)>) : [(Text, Text)] {
+    let props = List.empty<(Text, Text)>();
+    for ((key, rawValue) in List.values(seen)) {
+      let ?name = Text.stripStart(key, #text "k.") else continue;
+      if (validPropName(name)) {
+        let value = Text.trim(rawValue, #char ' ');
+        if (value != "") {
+          props.add((name, cut(value, maxPropValue)));
+          if (props.size() == maxProps) return props.toArray();
+        };
+      };
+    };
+    props.toArray();
+  };
+
   /// The reserved name of the engagement beacon.
   public let engagementName : Text = "engagement";
 
@@ -175,10 +201,10 @@ module {
     };
   };
 
-  /// Like `parse`, plus the event name and the event value apart: `eventName` is "" for a page
+  /// Like `parse`, plus the event name, value and custom properties. `eventName` is "" for a page
   /// view, else the name cut to 64 characters; `eventValue` is "" for a page view or no value,
-  /// else the value cut to 64 characters.
-  public func parseWithValue(body : Blob, site : Sites.Site) : ?{ payload : Types.Payload; eventName : Text; eventValue : Text } {
+  /// else the value cut to 64 characters. Page views and engagement beacons have no `props`.
+  public func parseWithValue(body : Blob, site : Sites.Site) : ?{ payload : Types.Payload; eventName : Text; eventValue : Text; props : [(Text, Text)] } {
     let seen = switch (pairsOf(body)) {
       case (?l) l;
       case null { return null };
@@ -239,6 +265,7 @@ module {
       };
       eventName;
       eventValue;
+      props = if (isView or n == engagementName) [] else propsIn(seen);
     };
   };
 };
