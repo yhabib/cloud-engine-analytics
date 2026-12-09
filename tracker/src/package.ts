@@ -3,7 +3,11 @@ import { start } from "./tracker";
 
 export type PropValue = string | number | boolean;
 export type TrackProps = Record<string, PropValue>;
-export type TrackOptions = { value?: string; props?: TrackProps };
+export type TrackOptions = {
+  value?: string;
+  props?: TrackProps;
+  revenue?: { amount: number | string; currency: string };
+};
 export type Tracker = { track(name: string, value?: string | TrackOptions): void };
 
 export function init(options: {

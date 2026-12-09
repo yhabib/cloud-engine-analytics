@@ -48,6 +48,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 ### Changed
 
 - Dashboard app: the switch row under the site chart centers its switches and notes on one line, and the Previous period switch is named "Compare with previous period".
+- Landing page: visit duration, entry pages and the filter by a click on a row show as "Yes" in the comparison table and are no longer marked as coming; the feature grid names entry pages.
 - Landing page: the cost section says there is no plan, no fee for each event and no cycles to top up, instead of a cycle cost for each page view; the limits section has the eyebrow "Honest limits"; a new section "Before you install." answers six questions.
 - Landing: the install section shows the release bundle install: one download and one `icp deploy`, with only the icp CLI; the tool list, the git clone and the add_owner command are gone from the page.
 - Landing: the "What you can read" lists are replaced by a dashboard grid of seven cells, each with a small piece of the interface.
