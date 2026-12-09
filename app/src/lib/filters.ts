@@ -17,6 +17,7 @@ export const FILTER_DIMENSIONS: readonly FilterDimension[] = [
   "language",
   "timeZone",
   "event",
+  "goal",
 ];
 export const MAX_FILTER_KEYS = 64;
 const MAX_KEY_LENGTH = 1000;
@@ -95,6 +96,7 @@ const DIMENSION_LABELS: Record<Exclude<FilterDimension, "timeZone">, string> = {
   os: "System",
   language: "Language",
   event: "Event",
+  goal: "Goal",
 };
 
 function keyText(dimension: FilterDimension, key: string): string {

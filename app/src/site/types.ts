@@ -1,5 +1,6 @@
 import type { ChangeStats } from "../lib/changes.ts";
 import type {
+  Conversions,
   Count,
   DayRow,
   DurationRow,
@@ -62,6 +63,13 @@ export type Note = { day: number; text: string };
 
 export type SiteStatus = "loading" | "ready" | "waiting" | "error" | "not-found";
 
+export type GoalsState = {
+  status: "idle" | "loading" | "ready" | "error";
+  error: string;
+  data: Conversions | null;
+  from: number | null;
+};
+
 export type SiteState = {
   site: string;
   canister: string | null;
@@ -91,6 +99,7 @@ export type SiteState = {
   owner: boolean;
   notes: Note[];
   noteError: string;
+  goals: GoalsState;
 };
 
 export type SiteActions = {

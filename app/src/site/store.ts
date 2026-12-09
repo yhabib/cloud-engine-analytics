@@ -24,7 +24,7 @@ import {
 } from "../lib/shared.ts";
 import { topOfDay } from "../lib/spikes.ts";
 import { ZONES } from "../lib/zone.ts";
-import type { Note, SiteActions, SiteState, SiteStats } from "./types.ts";
+import type { GoalsState, Note, SiteActions, SiteState, SiteStats } from "./types.ts";
 
 export const LIVE_MS = 30000;
 export const REALTIME_MS = 30000;
@@ -36,6 +36,9 @@ export const RETENTION_DAYS = 396;
 const RANGE_TOO_LARGE = /range too large for a filter/i;
 
 const NOT_OWNER_NOTES = "Only owners can change notes.";
+
+const IDLE_GOALS: GoalsState = { status: "idle", error: "", data: null, from: null };
+const LOADING_GOALS: GoalsState = { status: "loading", error: "", data: null, from: null };
 
 export type SiteStoreOptions = {
   client: FullClient | null;
@@ -131,6 +134,7 @@ export function createSiteStore({
     owner: false,
     notes: [],
     noteError: "",
+    goals: IDLE_GOALS,
   };
 
   const listeners = new Set<() => void>();
@@ -395,6 +399,24 @@ export function createSiteStore({
     void load();
   }
 
+  function loadGoals(activeClient: FullClient, id: number, from: number, to: number, filters: Filter[]): void {
+    Promise.resolve()
+      .then(() => activeClient.conversions(site, from, to, filters))
+      .then(
+        (data) => {
+          if (id !== seq) return;
+          const goalsFrom = data.firstDay === null ? from : Math.max(from, data.firstDay);
+          emit({ goals: { status: "ready", error: "", data, from: goalsFrom } });
+        },
+        (error) => {
+          if (id !== seq) return;
+          const raw = error instanceof Error ? error.message : String(error);
+          const message = RANGE_TOO_LARGE.test(raw) ? FILTER_RANGE_TOO_LARGE : errorMessage(error);
+          emit({ goals: { status: "error", error: message, data: null, from: null } });
+        },
+      );
+  }
+
   async function load(): Promise<void> {
     if (!client) return;
     stopPoll();
@@ -412,10 +434,11 @@ export function createSiteStore({
               custom.from !== null && custom.to !== null ? { from: custom.from, to: custom.to } : null,
             );
       const kind = seriesKind(range, { from, to, today });
+      const goals = range === "realtime" ? IDLE_GOALS : LOADING_GOALS;
       if (state.stats !== null) {
-        emit({ from, to, loading: true, previous: null, previousRows: null, current: null });
+        emit({ from, to, loading: true, previous: null, previousRows: null, current: null, goals });
       } else {
-        emit({ from, to, status: "loading", error: "", loading: false });
+        emit({ from, to, status: "loading", error: "", loading: false, goals });
       }
       const prevPeriod = previousPeriod({
         rangeId: range,
@@ -426,6 +449,7 @@ export function createSiteStore({
         oldestDay: today - (RETENTION_DAYS - 1),
       });
       const filters = state.filters;
+      if (range !== "realtime") loadGoals(client, id, from, to, filters);
       if (filters.length > 0 && range !== "realtime") {
         await loadFiltered(client, id, filters, range, kind, from, to, prevPeriod);
         return;
@@ -591,6 +615,7 @@ export function createSiteStore({
       owner: false,
       notes: [],
       noteError: "",
+      goals: IDLE_GOALS,
     });
 
     try {

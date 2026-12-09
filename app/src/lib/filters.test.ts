@@ -17,8 +17,8 @@ describe("filter links fixture", () => {
       expect(readFilters(c.search)).toEqual(c.filters);
     });
   }
-  it("covers all 12 dimensions", () => {
-    expect(Math.max(...fixture.canonical.map((c) => c.filters.length))).toBe(12);
+  it("covers all 13 dimensions", () => {
+    expect(Math.max(...fixture.canonical.map((c) => c.filters.length))).toBe(13);
   });
 });
 
@@ -65,6 +65,7 @@ describe("filterLabel", () => {
     expect(filterLabel(f("os", "Linux"))).toEqual({ dimension: "System", key: "Linux" });
     expect(filterLabel(f("language", "de"))).toEqual({ dimension: "Language", key: "German" });
     expect(filterLabel(f("event", "signup"))).toEqual({ dimension: "Event", key: "signup" });
+    expect(filterLabel(f("goal", "Signup"))).toEqual({ dimension: "Goal", key: "Signup" });
   });
   it("labels time zones", () => {
     expect(filterLabel(f("timeZone", "Europe/Berlin", "Europe/Busingen"))).toEqual({

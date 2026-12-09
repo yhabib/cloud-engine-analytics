@@ -3,6 +3,7 @@ export type { FullClient } from "@cloud-engine-analytics/shared/api.ts";
 export type {
   Auth,
   Client,
+  Conversions,
   Count,
   DayRow,
   DurationRow,
@@ -10,6 +11,8 @@ export type {
   EventRow,
   Filter,
   FilterDimension,
+  Goal,
+  GoalConversions,
   HourRow,
   Identity,
   MinuteRow,

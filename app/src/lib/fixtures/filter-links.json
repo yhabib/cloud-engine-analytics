@@ -43,6 +43,19 @@
     {
       "filters": [
         {
+          "dimension": "event",
+          "keys": ["signup"]
+        },
+        {
+          "dimension": "goal",
+          "keys": ["Signup"]
+        }
+      ],
+      "search": "f.event=signup&f.goal=Signup"
+    },
+    {
+      "filters": [
+        {
           "dimension": "path",
           "keys": ["/docs/"]
         },
@@ -89,9 +102,13 @@
         {
           "dimension": "event",
           "keys": ["signup:pro plan"]
+        },
+        {
+          "dimension": "goal",
+          "keys": ["Signup"]
         }
       ],
-      "search": "f.path=%2Fdocs%2F&f.referrer=%28none%29&f.utmSource=news&f.utmMedium=email&f.utmCampaign=spring+sale&f.ref=abc&f.device=desktop&f.browser=Firefox&f.os=Linux&f.language=de-DE&f.timeZone=Europe%2FBerlin&f.timeZone=Europe%2FBusingen&f.event=signup%3Apro+plan"
+      "search": "f.path=%2Fdocs%2F&f.referrer=%28none%29&f.utmSource=news&f.utmMedium=email&f.utmCampaign=spring+sale&f.ref=abc&f.device=desktop&f.browser=Firefox&f.os=Linux&f.language=de-DE&f.timeZone=Europe%2FBerlin&f.timeZone=Europe%2FBusingen&f.event=signup%3Apro+plan&f.goal=Signup"
     }
   ],
   "read": [

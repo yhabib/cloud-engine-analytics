@@ -50,7 +50,8 @@ export type FilterDimension =
   | "os"
   | "language"
   | "timeZone"
-  | "event";
+  | "event"
+  | "goal";
 export type Filter = { dimension: FilterDimension; keys: string[] };
 export type FilteredStats = {
   site: string;

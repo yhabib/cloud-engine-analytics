@@ -96,9 +96,12 @@ function makeClient(overrides: Partial<FullClient> = {}): FullClient {
     filteredStats: vi.fn(async () => {
       throw new Error("not used");
     }),
-    conversions: vi.fn(async () => {
-      throw new Error("not used");
-    }),
+    conversions: vi.fn(async (_site: string, from: number) => ({
+      firstDay: from,
+      partial: false,
+      visitors: 10,
+      goals: [],
+    })),
     hourly: vi.fn(
       async (_site: string, fromHour: number): Promise<HourRow[]> => [
         { hour: fromHour, views: 4, sessions: 3, visitors: 2, bounces: 0 },
@@ -1017,5 +1020,151 @@ describe("site filters", () => {
       durations: prevDurations,
     });
     filtered.store.dispose();
+  });
+});
+
+describe("site goals", () => {
+  async function open(search: string, overrides: Partial<FullClient> = {}) {
+    const client = makeClient({
+      filteredStats: vi.fn(async (site: string, from: number, to: number) => {
+        const { eventDays: _e, rejected: _r, ...base } = makeStats(site, from, to, 5);
+        return { ...base, firstDay: from, partial: false, hours: [] as HourRow[] };
+      }),
+      ...overrides,
+    });
+    const timers = makeFakeTimers();
+    const store = createSiteStore({
+      client,
+      site: "landing",
+      canister: null,
+      signedIn: true,
+      search,
+      now: () => NOW_MS,
+      setTimer: timers.setTimer,
+      clearTimer: timers.clearTimer,
+    });
+    await store.start();
+    await flush();
+    return { client, store };
+  }
+
+  it("loads conversions with range and filters, and reloads on filter and range changes", async () => {
+    const conversions = vi.fn(async (_site: string, from: number) => ({
+      firstDay: from + 2,
+      partial: false,
+      visitors: 20,
+      goals: [{ name: "Signup", conversions: 5, visitors: 3 }],
+    }));
+    const { client, store } = await open("?id=landing&range=7d", { conversions });
+    expect(client.conversions).toHaveBeenCalledWith("landing", TODAY - 6, TODAY, []);
+    expect(store.getState().goals).toEqual({
+      status: "ready",
+      error: "",
+      data: {
+        firstDay: TODAY - 4,
+        partial: false,
+        visitors: 20,
+        goals: [{ name: "Signup", conversions: 5, visitors: 3 }],
+      },
+      from: TODAY - 4,
+    });
+
+    store.setFilter({ dimension: "goal", keys: ["Signup"] });
+    await flush();
+    expect(client.conversions).toHaveBeenLastCalledWith("landing", TODAY - 6, TODAY, [
+      { dimension: "goal", keys: ["Signup"] },
+    ]);
+
+    store.selectRange("30d");
+    await flush();
+    expect(client.conversions).toHaveBeenLastCalledWith("landing", TODAY - 29, TODAY, [
+      { dimension: "goal", keys: ["Signup"] },
+    ]);
+    store.dispose();
+  });
+
+  it("sets goals.from to from when firstDay is null", async () => {
+    const { store } = await open("?id=landing&range=7d", {
+      conversions: vi.fn(async () => ({
+        firstDay: null,
+        partial: false,
+        visitors: 0,
+        goals: [],
+      })),
+    });
+    expect(store.getState().goals.from).toBe(TODAY - 6);
+    store.dispose();
+  });
+
+  it("does not call conversions in Realtime and sets goals to idle", async () => {
+    const { client, store } = await open("?id=landing&range=realtime");
+    expect(client.conversions).not.toHaveBeenCalled();
+    expect(store.getState().goals).toEqual({ status: "idle", error: "", data: null, from: null });
+
+    store.selectRange("7d");
+    await flush();
+    expect(client.conversions).toHaveBeenCalledTimes(1);
+
+    store.selectRange("realtime");
+    await flush();
+    expect(client.conversions).toHaveBeenCalledTimes(1);
+    expect(store.getState().goals).toEqual({ status: "idle", error: "", data: null, from: null });
+    store.dispose();
+  });
+
+  it("keeps stats ready when conversions rejects, and maps range too large", async () => {
+    const a = await open("?id=landing&range=7d", {
+      conversions: vi.fn(async () => {
+        throw new Error("boom");
+      }),
+    });
+    expect(a.store.getState().status).toBe("ready");
+    expect(a.store.getState().stats?.total.views).toBe(10);
+    expect(a.store.getState().goals).toEqual({
+      status: "error",
+      error: "boom",
+      data: null,
+      from: null,
+    });
+    a.store.dispose();
+
+    const b = await open("?id=landing&range=30d", {
+      conversions: vi.fn(async () => {
+        throw new Error("range too large for a filter");
+      }),
+    });
+    expect(b.store.getState().status).toBe("ready");
+    expect(b.store.getState().goals).toEqual({
+      status: "error",
+      error: FILTER_RANGE_TOO_LARGE,
+      data: null,
+      from: null,
+    });
+    b.store.dispose();
+  });
+
+  it("ignores stale conversions responses when seq changes", async () => {
+    let resolveFirst!: (v: { firstDay: number | null; partial: boolean; visitors: number; goals: [] }) => void;
+    const conversions = vi
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveFirst = resolve;
+          }),
+      )
+      .mockResolvedValueOnce({
+        firstDay: TODAY - 29,
+        partial: false,
+        visitors: 40,
+        goals: [{ name: "Docs", conversions: 2, visitors: 2 }],
+      });
+    const { store } = await open("?id=landing&range=7d", { conversions });
+    store.selectRange("30d");
+    await flush();
+    resolveFirst({ firstDay: TODAY - 6, partial: false, visitors: 10, goals: [] });
+    await flush();
+    expect(store.getState().goals.data?.visitors).toBe(40);
+    store.dispose();
   });
 });
