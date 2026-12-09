@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { expect, test } from "./helpers.ts";
 
 const SITE = "/site/?id=landing";
@@ -63,7 +64,7 @@ test("Last 7 days compares all tiles and can draw the previous period", async ({
   await expect(changes).toHaveCount(6);
   for (const change of await changes.all()) await expect(change).toHaveAttribute("aria-label", /^(Up|Down|Same) /);
 
-  const toggle = page.getByRole("checkbox", { name: "Previous period" });
+  const toggle = page.getByRole("checkbox", { name: "Compare with previous period" });
   const line = page.locator(".plot-line--previous");
   await expect(toggle).not.toBeChecked();
   await expect(line).toHaveCount(0);
@@ -220,4 +221,73 @@ test("the chart, axis, and metrics fit a 360 px viewport", async ({ page }) => {
     expect(await el.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+});
+
+test.describe("switch row under the chart", () => {
+  const VIEWPORTS = [
+    { width: 1440, height: 900 },
+    { width: 390, height: 844 },
+  ];
+
+  async function expectCentered(page: Page, width: number, lines: string[][]) {
+    const row = page.locator("#zone");
+    await expect(row).toBeVisible();
+    const bounds = await row.boundingBox();
+    if (!bounds) throw new Error("Switch row has no bounds");
+    expect(bounds.x).toBeGreaterThanOrEqual(0);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
+
+    let previousLineBottom = bounds.y;
+    for (const selectors of lines) {
+      const boxes = await Promise.all(
+        selectors.map(async (selector) => {
+          const box = await row.locator(selector).boundingBox();
+          if (!box) throw new Error(`${selector} has no bounds`);
+          return box;
+        }),
+      );
+      const center = boxes[0].y + boxes[0].height / 2;
+      for (const box of boxes) {
+        expect(box.y).toBeGreaterThanOrEqual(previousLineBottom);
+        expect(Math.abs(box.y + box.height / 2 - center)).toBeLessThanOrEqual(1);
+        expect(box.x + box.width).toBeLessThanOrEqual(bounds.x + bounds.width + 1);
+      }
+      previousLineBottom = Math.max(...boxes.map((box) => box.y + box.height));
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+
+  for (const viewport of VIEWPORTS) {
+    test(`previous period switch and note share a center line at ${viewport.width}px`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await page.clock.setFixedTime(NOW);
+      await page.goto(`${SITE}&range=7d`);
+      await expect(page.getByRole("checkbox", { name: "Compare with previous period" })).toBeVisible();
+      await expect(page.locator("#previous-switch-label")).toHaveText("Compare with previous period");
+      await expectCentered(page, viewport.width, [["#previous-switch-label", "#zone-note"]]);
+    });
+
+    test(`the hourly switch row stays aligned at ${viewport.width}px`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await page.clock.setFixedTime(NOW);
+      await page.goto(`${SITE}&range=today`);
+      await expect(page.getByRole("checkbox", { name: "Hours in UTC" })).toBeVisible();
+      await expect(page.getByRole("checkbox", { name: "Compare with previous period" })).toBeVisible();
+      const switches = ["#zone-switch-label", "#previous-switch-label"];
+      await expectCentered(
+        page,
+        viewport.width,
+        viewport.width === 390 ? [switches, ["#zone-note"]] : [[...switches, "#zone-note"]],
+      );
+    });
+
+    test(`the note fits without switches at ${viewport.width}px`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await page.clock.setFixedTime(NOW);
+      await page.goto(`${SITE}&range=12m`);
+      await expect(page.locator("#zone-note")).toHaveText("Days are in UTC.");
+      await expect(page.locator("#zone .switch")).toHaveCount(0);
+      await expectCentered(page, viewport.width, [["#zone-note"]]);
+    });
+  }
 });
