@@ -48,6 +48,8 @@ module {
     paths : [Row]; referrers : [Row]; utmSources : [Row]; devices : [Row];
     utmMediums : [Row]; utmCampaigns : [Row]; refs : [Row];
     browsers : [Row]; oses : [Row]; languages : [Row]; timeZones : [Row];
+    // Rows of country keys (2-letter code or "(none)"), page views only, sorted like timeZones.
+    countries : [Row];
     events : [EventRow];
     eventDays : [EventDayRow];
     // One row per UTC day of the range that has a sum of session durations in seconds; filled in a later change.
@@ -71,6 +73,8 @@ module {
     durations : [DurationRow];
     paths : [Row]; referrers : [Row]; utmSources : [Row]; utmMediums : [Row]; utmCampaigns : [Row]; refs : [Row];
     devices : [Row]; browsers : [Row]; oses : [Row]; languages : [Row]; timeZones : [Row];
+    // Rows of country keys (2-letter code or "(none)"), page views only, sorted like timeZones.
+    countries : [Row];
     events : [EventRow];
     pages : [PageRow]; exitPages : [PageRow];
   };

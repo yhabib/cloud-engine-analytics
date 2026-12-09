@@ -358,12 +358,14 @@ persistent actor Analytics {
       let ?site = Beacon.siteFor(sites, req.url, req.headers) else return Http.forbidden();
       // Out of memory soon: store nothing, so owners can still delete data.
       if (Health.lowMemory(Prim.rts_heap_size(), Health.memoryLimitBytes, Health.memoryReserveBytes)) return Http.serviceUnavailable();
-      switch (Http.header(req.headers, "x-real-ip")) {
+      let ip = switch (Http.header(req.headers, "x-real-ip")) {
         case (null or ?"") return Http.badRequest();
-        case (?_) {};
+        case (?v) v;
       };
       let ua = Option.get(Http.header(req.headers, "user-agent"), "");
       if (UserAgent.isBot(ua)) return Http.noContent();
+      let country = Geo.countryKey(geoTable(), ip);
+      ignore country; // read by a later change; `recordWithRevenue` below keeps the revenue side list
       let entry = stepSite(site.id, Time.now());
       let today = entry.day;
       let saltBytes = switch (PureMap.get(siteSalts, Text.compare, site.id)) {

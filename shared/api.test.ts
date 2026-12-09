@@ -22,6 +22,7 @@ const fullStats = {
   oses: [row("o")],
   languages: [row("en")],
   timeZones: [row("Europe/Paris")],
+  countries: [row("FR")],
   events: [{ name: "signup", count: 7n, visitors: 5n }],
   eventDays: [{ day: 20000n, name: "signup", count: 7n, visitors: 5n }],
   durations: [{ day: 20000n, seconds: 92n }],
@@ -50,6 +51,7 @@ test("stats converts every BigInt to Number and gets BigInt arguments", async ()
   expect(!hasBigInt(out)).toBeTruthy();
   expect(out.total).toStrictEqual({ views: 9, sessions: 5, visitors: 4, bounces: 2 });
   expect(out.days).toStrictEqual([{ day: 10, views: 9, sessions: 5, visitors: 4, bounces: 3 }]);
+  expect(out.countries).toStrictEqual([{ key: "FR", views: 3, sessions: 2, visitors: 1 }]);
   expect(out.timeZones).toStrictEqual([{ key: "Europe/Paris", views: 3, sessions: 2, visitors: 1 }]);
   for (const k of [
     "paths",
@@ -63,6 +65,7 @@ test("stats converts every BigInt to Number and gets BigInt arguments", async ()
     "oses",
     "languages",
     "timeZones",
+    "countries",
   ]) {
     expect(
       out[k].every((r) => !("bounces" in r)),

@@ -30,6 +30,7 @@ export type Stats = {
   oses: Row[];
   languages: Row[];
   timeZones: Row[];
+  countries: Row[];
   events: EventRow[];
   eventDays: EventDayRow[];
   durations: DurationRow[];
@@ -50,6 +51,7 @@ export type FilterDimension =
   | "os"
   | "language"
   | "timeZone"
+  | "country"
   | "event"
   | "goal"
   | `prop:${string}`;
@@ -75,6 +77,7 @@ export type FilteredStats = {
   oses: Row[];
   languages: Row[];
   timeZones: Row[];
+  countries: Row[];
   events: EventRow[];
   pages: PageRow[];
   exitPages: PageRow[];

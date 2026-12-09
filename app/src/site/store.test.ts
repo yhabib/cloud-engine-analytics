@@ -46,6 +46,7 @@ function makeStats(site: string, from: number, to: number, views = 10, overrides
     oses: [],
     languages: [],
     timeZones: [],
+    countries: [],
     events: [],
     eventDays: [],
     durations: [],

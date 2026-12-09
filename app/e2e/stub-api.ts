@@ -103,6 +103,7 @@ function stats(site: string, from: number, to: number) {
     oses: rows(src.oses),
     languages: rows(src.languages),
     timeZones: rows(src.timeZones),
+    countries: rows((src as { countries?: Row[] }).countries ?? []),
     events: src.events,
     eventDays: src.eventDays
       .map(({ daysAgo, ...e }) => ({ day: today() - daysAgo, ...e }))
@@ -127,6 +128,7 @@ const LISTS: Record<string, string> = {
   os: "oses",
   language: "languages",
   timeZone: "timeZones",
+  country: "countries",
   event: "events",
 };
 

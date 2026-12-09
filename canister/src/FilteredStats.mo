@@ -751,6 +751,7 @@ module {
       oses = rowsOf(m.dims[8]);
       languages = rowsOf(m.dims[9]);
       timeZones = rowsOf(m.dims[10]);
+      countries = []; // filled by a later change
       events = Array.map<Nat, Types.EventRow>(
         top(m.events, cViews),
         func e = { name = m.events.keys[e]; count = m.events.counts[e * stride + cViews]; visitors = m.events.counts[e * stride + cVisitors] },

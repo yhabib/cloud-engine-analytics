@@ -284,6 +284,7 @@ module {
       timeZones = rows(Array.map<Types.Day, CountMap>(ds, func d = d.timeZone));
       events = events;
       eventDays = eventDayRows(events, days);
+      countries = []; // the caller fills it in
       durations = [];
       rejected = 0;
       engagement = [];

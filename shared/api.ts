@@ -55,6 +55,7 @@ type RawStats = {
   oses: RawRow[];
   languages: RawRow[];
   timeZones: RawRow[];
+  countries: RawRow[];
   events: RawEventRow[];
   eventDays: RawEventDayRow[];
   durations?: RawDurationRow[];
@@ -102,6 +103,7 @@ type RawFilteredStats = {
   oses: RawRow[];
   languages: RawRow[];
   timeZones: RawRow[];
+  countries: RawRow[];
   events: RawEventRow[];
   pages: RawPageRow[];
   exitPages: RawPageRow[];
@@ -232,6 +234,7 @@ export const idlFactory = ({ IDL }: { IDL: typeof IDLNamespace }) => {
     rejected: IDL.Nat,
     site: IDL.Text,
     timeZones: IDL.Vec(Row),
+    countries: IDL.Vec(Row),
     to: IDL.Nat,
     total: Count,
     utmSources: IDL.Vec(Row),
@@ -274,6 +277,7 @@ export const idlFactory = ({ IDL }: { IDL: typeof IDLNamespace }) => {
     refs: IDL.Vec(Row),
     site: IDL.Text,
     timeZones: IDL.Vec(Row),
+    countries: IDL.Vec(Row),
     to: IDL.Nat,
     total: Count,
     utmSources: IDL.Vec(Row),
@@ -423,6 +427,7 @@ function toBaseStats(s: RawStats | RawFilteredStats) {
     oses: s.oses.map(row),
     languages: s.languages.map(row),
     timeZones: s.timeZones.map(row),
+    countries: s.countries.map(row),
     events: s.events.map((e) => ({ name: e.name, count: num(e.count), visitors: num(e.visitors) })),
     durations: durationRows(s.durations),
     pages: s.pages.map(pageRow),
