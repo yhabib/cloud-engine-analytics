@@ -384,6 +384,9 @@ test("features: the dashboard grid of seven cells", () => {
     RANGES.map((r) => r.key),
   );
   assert.ok(content.includes('<span class="land-st land-st-soon">Coming</span> Page exclusion.'));
+  assert.ok(
+    content.includes("<p>Top pages, entry pages, exit pages, bounce rate. Path patterns keep IDs out of the data.</p>"),
+  );
   const rules = cssRules(readStyle("landing"));
   const bento = rules.find((r) => r.media === null && r.selectors.includes(".land .land-bento"))?.decls;
   assert.equal(bento?.["grid-template-columns"], "repeat(6, minmax(0, 1fr))");
@@ -461,7 +464,7 @@ test("compare section: table, groups, rows and statuses", () => {
     "Where a typical tool does more today",
   ]);
   const features = rows.filter(({ content }) => elements(content, "th").some(({ attrs }) => attrs.scope === "row"));
-  assert.equal(features.length, 19);
+  assert.equal(features.length, 20);
   for (const row of features) assert.equal(elements(row.content, "td").length, 3);
   const words: Record<string, string> = {
     yes: "Yes",
@@ -481,12 +484,33 @@ test("compare section: table, groups, rows and statuses", () => {
     assert.ok(found, name);
     return found;
   };
-  const duration = elements(rowByName("Visit duration, entry pages, page exclusion").content, "td")[2];
-  assert.ok(duration.content.includes("land-st-soon"));
-  assert.ok(!duration.content.includes("land-st-yes"));
-  const filter = elements(rowByName("Filter by a click on a row").content, "td")[2];
+  const order = rows.map((r) =>
+    classes(r.attrs).includes("land-cmp-grp") ? elementText(r) : elementText(elements(r.content, "th")[0]),
+  );
+  const equalAt = order.indexOf("Where we are equal");
+  const moreAt = order.indexOf("Where a typical tool does more today");
+  const lastCell = (name: string) => elements(rowByName(name).content, "td")[2];
+  const inEqual = (name: string) => order.indexOf(name) > equalAt && order.indexOf(name) < moreAt;
+  const duration = lastCell("Visit duration, entry pages");
+  assert.ok(inEqual("Visit duration, entry pages"));
+  assert.ok(duration.content.includes("land-st-yes"));
+  assert.ok(!duration.content.includes("land-st-soon"));
+  const exclusion = lastCell("Page exclusion");
+  assert.ok(order.indexOf("Page exclusion") > moreAt);
+  assert.equal(elementText(elements(exclusion.content, "span")[0]), "Coming");
+  assert.ok(exclusion.content.includes("land-st-soon"));
+  assert.ok(!exclusion.content.includes("land-st-yes"));
+  const filter = lastCell("Filter by a click on a row");
+  assert.ok(inEqual("Filter by a click on a row"));
+  assert.equal(order.indexOf("Filter by a click on a row"), moreAt - 1);
   assert.ok(filter.content.includes("land-st-yes"));
   assert.ok(elementText(filter).endsWith("For the last 90 days."));
+  for (const row of features) {
+    const at = rows.indexOf(row);
+    if (at <= equalAt) continue;
+    const cell = elements(row.content, "td")[2];
+    assert.equal(elements(cell.content, "span").filter(({ attrs }) => classes(attrs).includes("land-st")).length, 1);
+  }
   const script = features.find((row) => elementText(elements(row.content, "th")[0]).startsWith("Script domain"));
   assert.ok(script);
   assert.ok(links(script.content).some(([href]) => href === "/docs/index.html#csp-title"));
