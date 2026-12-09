@@ -1,5 +1,6 @@
 import { suite; test } "mo:test";
 import Blob "mo:core/Blob";
+import Nat "mo:core/Nat";
 import Int "mo:core/Int";
 import Text "mo:core/Text";
 import PureMap "mo:core/pure/Map";
@@ -14,6 +15,7 @@ import Store "../src/Store";
 import Types "../src/Types";
 import Visitor "../src/Visitor";
 import Zone "../src/Zone";
+import Countries "../src/Countries";
 import Durations "../src/Durations";
 
 let ns : Int = 1_000_000_000;
@@ -36,6 +38,7 @@ let input : Hits.Input = {
 // The state of main.mo that the reset and a beacon touch.
 var st : SiteReset.State = {
   days = Store.empty();
+  countries = Countries.empty();
   live = Live.empty();
   hits = Hits.empty();
   hitProps = HitProps.empty();
@@ -146,12 +149,13 @@ suite("SiteReset", func() {
   test("run removes the site's session state only", func() {
     let nowNs = (mid(utc, d0 + 5) + 10) * ns;
     var s : SiteReset.State = {
-      days = Store.empty(); live = Live.empty(); hits = Hits.empty(); hitProps = HitProps.empty(); hitRevenue = HitRevenue.empty(); durations = Durations.empty(); salts = PureMap.empty();
+      days = Store.empty(); countries = Countries.empty(); live = Live.empty(); hits = Hits.empty(); hitProps = HitProps.empty(); hitRevenue = HitRevenue.empty(); durations = Durations.empty(); salts = PureMap.empty();
     };
     for (site in ["x", "y"].vals()) {
       let (nd, counted) = Store.recordCountedOn(s.days, site, "v", nowNs, d0 + 5, hit, Store.maxVisitorsPerDay);
       s := {
         days = nd;
+        countries = s.countries;
         live = Live.recordOn(s.live, site, "v", nowNs);
         hits = Hits.recordOn(s.hits, site, "v", nowNs, d0 + 5, Int.abs(mid(utc, d0 + 5)), input, counted.sessions == 1, Hits.maxRowsPerDay);
         hitProps = s.hitProps;
@@ -190,7 +194,7 @@ suite("SiteReset", func() {
       };
     };
     let s : SiteReset.State = {
-      days = Store.empty(); live = Live.empty(); hits = h; hitProps = p; hitRevenue = rev; durations = Durations.empty(); salts = PureMap.empty();
+      days = Store.empty(); countries = Countries.empty(); live = Live.empty(); hits = h; hitProps = p; hitRevenue = rev; durations = Durations.empty(); salts = PureMap.empty();
     };
     // today is d0 + 95: d0 is older than 90 days
     let r = SiteReset.run(s, "x", d0 + 95);
@@ -219,5 +223,24 @@ suite("SiteReset", func() {
     // the other site is untouched
     assert HitProps.size(r.hitProps, "y", d0) == 1;
     assert HitRevenue.size(r.hitRevenue, "y", d0) == 1;
+  });
+  test("run drops country days older than the oldest kept day", func() {
+    var cs = Countries.empty();
+    var store = Store.empty();
+    for (d in [d0, d0 + 50, d0 + 95].vals()) {
+      let (ns1, counted) = Store.recordCountedOn(store, "x", "v" # Nat.toText(d), 1, d, hit, Store.maxVisitorsPerDay);
+      let (c2, ns2) = Countries.record(cs, ns1, "x", "v" # Nat.toText(d), d, "FR", counted);
+      cs := c2;
+      store := ns2;
+    };
+    let s : SiteReset.State = {
+      days = Store.empty(); countries = cs; live = Live.empty(); hits = Hits.empty(); hitProps = HitProps.empty(); hitRevenue = HitRevenue.empty(); durations = Durations.empty(); salts = PureMap.empty();
+    };
+    // retention is 396 days here: use a today where d0 is too old
+    let today = d0 + Store.retentionDays;
+    let r = SiteReset.run(s, "x", today);
+    assert Countries.maps(r.countries, "x", 0, today).size() == 2;
+    assert Countries.maps(r.countries, "x", d0, d0).size() == 0;
+    assert Countries.maps(r.countries, "x", d0 + 50, d0 + 50).size() == 1;
   });
 });
