@@ -5,6 +5,7 @@ import Text "mo:core/Text";
 import PureMap "mo:core/pure/Map";
 import PureSet "mo:core/pure/Set";
 import HitProps "../src/HitProps";
+import HitRevenue "../src/HitRevenue";
 import Hits "../src/Hits";
 import Live "../src/Live";
 import SiteDays "../src/SiteDays";
@@ -38,6 +39,7 @@ var st : SiteReset.State = {
   live = Live.empty();
   hits = Hits.empty();
   hitProps = HitProps.empty();
+  hitRevenue = HitRevenue.empty();
   durations = Durations.empty();
   salts = PureMap.empty();
 };
@@ -144,7 +146,7 @@ suite("SiteReset", func() {
   test("run removes the site's session state only", func() {
     let nowNs = (mid(utc, d0 + 5) + 10) * ns;
     var s : SiteReset.State = {
-      days = Store.empty(); live = Live.empty(); hits = Hits.empty(); hitProps = HitProps.empty(); durations = Durations.empty(); salts = PureMap.empty();
+      days = Store.empty(); live = Live.empty(); hits = Hits.empty(); hitProps = HitProps.empty(); hitRevenue = HitRevenue.empty(); durations = Durations.empty(); salts = PureMap.empty();
     };
     for (site in ["x", "y"].vals()) {
       let (nd, counted) = Store.recordCountedOn(s.days, site, "v", nowNs, d0 + 5, hit, Store.maxVisitorsPerDay);
@@ -153,6 +155,7 @@ suite("SiteReset", func() {
         live = Live.recordOn(s.live, site, "v", nowNs);
         hits = Hits.recordOn(s.hits, site, "v", nowNs, d0 + 5, Int.abs(mid(utc, d0 + 5)), input, counted.sessions == 1, Hits.maxRowsPerDay);
         hitProps = s.hitProps;
+        hitRevenue = s.hitRevenue;
         durations = Durations.add(s.durations, site, d0 + 5, 7);
         salts = PureMap.add(s.salts, Text.compare, site, { day = d0 + 5; bytes = Blob.fromArray([2]) });
       };
@@ -171,21 +174,23 @@ suite("SiteReset", func() {
     assert Durations.rows(r.durations, "x", d0 + 5, d0 + 5).size() == 1;
   });
 
-  test("run drops the side list of a pruned block and freezes that of a past day, for its site only", func() {
+  test("run drops the side lists of a pruned block and freezes those of a past day, for its site only", func() {
     let ev : Hits.Input = { input with eventName = "buy" };
-    func rec(h : Hits.State, p : HitProps.State, site : Text, d : Nat) : (Hits.State, HitProps.State) =
-      Hits.recordWithProps(h, p, site, "v", Int.abs(mid(utc, d) * ns), d, Int.abs(mid(utc, d)), ev, false, Hits.maxRowsPerDay, [("plan", "pro")]);
+    func rec(h : Hits.State, p : HitProps.State, rev : HitRevenue.State, site : Text, d : Nat) : (Hits.State, HitProps.State, HitRevenue.State) =
+      Hits.recordWithRevenue(h, p, rev, site, "v", Int.abs(mid(utc, d) * ns), d, Int.abs(mid(utc, d)), ev, false, Hits.maxRowsPerDay, [("plan", "pro")], ?{ amount = 19_990; currency = "USD" });
     var h = Hits.empty();
     var p = HitProps.empty();
+    var rev = HitRevenue.empty();
     for (site in ["x", "y"].vals()) {
       for (d in [d0, d0 + 50, d0 + 95].vals()) {
-        let (h1, p1) = rec(h, p, site, d);
+        let (h1, p1, rev1) = rec(h, p, rev, site, d);
         h := h1;
         p := p1;
+        rev := rev1;
       };
     };
     let s : SiteReset.State = {
-      days = Store.empty(); live = Live.empty(); hits = h; hitProps = p; durations = Durations.empty(); salts = PureMap.empty();
+      days = Store.empty(); live = Live.empty(); hits = h; hitProps = p; hitRevenue = rev; durations = Durations.empty(); salts = PureMap.empty();
     };
     // today is d0 + 95: d0 is older than 90 days
     let r = SiteReset.run(s, "x", d0 + 95);
@@ -200,7 +205,19 @@ suite("SiteReset", func() {
       case (?side) assert side.active.size() > 0;
       case null assert false;
     };
+    assert HitRevenue.size(r.hitRevenue, "x", d0) == 0;
+    assert HitRevenue.size(r.hitRevenue, "x", d0 + 50) == 1;
+    assert HitRevenue.size(r.hitRevenue, "x", d0 + 95) == 1;
+    switch (HitRevenue.get(r.hitRevenue, "x", d0 + 50)) {
+      case (?side) assert side.active.size() == 0 and side.chunks.size() == 1;
+      case null assert false;
+    };
+    switch (HitRevenue.get(r.hitRevenue, "x", d0 + 95)) {
+      case (?side) assert side.active.size() > 0;
+      case null assert false;
+    };
     // the other site is untouched
     assert HitProps.size(r.hitProps, "y", d0) == 1;
+    assert HitRevenue.size(r.hitRevenue, "y", d0) == 1;
   });
 });
