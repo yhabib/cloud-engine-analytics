@@ -179,7 +179,7 @@ suite("Event.parse", func() {
 });
 
 suite("Event.parseWithValue", func() {
-  func pw(t : Text) : { payload : Types.Payload; eventName : Text; eventValue : Text; props : [(Text, Text)] } {
+  func pw(t : Text) : { payload : Types.Payload; eventName : Text; eventValue : Text; props : [(Text, Text)]; revenue : ?{ amount : Nat; currency : Text } } {
     switch (Event.parseWithValue(Text.encodeUtf8(t), site)) { case (?x) x; case null { assert false; loop {} } };
   };
 
@@ -265,5 +265,58 @@ suite("Event.parseWithValue", func() {
 
   test("a bad body gives null", func() {
     assert Event.parseWithValue(Text.encodeUtf8("n=%zz"), site) == null;
+  });
+});
+
+suite("Event revenue", func() {
+  func pw(t : Text) : ?{ amount : Nat; currency : Text } {
+    switch (Event.parseWithValue(Text.encodeUtf8(t), site)) { case (?x) x.revenue; case null { assert false; loop {} } };
+  };
+
+  test("amountOf parses thousandths", func() {
+    assert Event.amountOf("19.99") == ?19990;
+    assert Event.amountOf("0.5") == ?500;
+    assert Event.amountOf("007") == ?7000;
+    assert Event.amountOf("1.000") == ?1000;
+    assert Event.amountOf("5") == ?5000;
+    assert Event.amountOf("1.001") == ?1001;
+    assert Event.amountOf("1000000000") == ?1_000_000_000_000;
+  });
+
+  test("amountOf rejects anything else", func() {
+    for (t in ["1.2345", "-1", "+1", "1e3", "1,5", "1.", ".5", "", "abc", "12345678901", "1.2.3", " 1", "1 ", "1000000000.001", "1000000001", "9999999999"].vals()) {
+      assert Event.amountOf(t) == null;
+    };
+  });
+
+  test("currencyOf takes 3 letters and upper-cases them", func() {
+    assert Event.currencyOf("USD") == ?"USD";
+    assert Event.currencyOf("eur") == ?"EUR";
+    assert Event.currencyOf("cHf") == ?"CHF";
+    for (t in ["US", "USDT", "U5D", "", "€€€", "us "].vals()) { assert Event.currencyOf(t) == null };
+  });
+
+  test("a custom event carries the revenue", func() {
+    assert pw("n=buy&a=19.99&q=usd") == ?{ amount = 19990; currency = "USD" };
+    assert pw("n=buy&a=+5+&q=EUR") == ?{ amount = 5000; currency = "EUR" };
+  });
+
+  test("revenue is null on a page view and on engagement", func() {
+    assert pw("a=5&q=USD") == null;
+    assert pw("n=pageview&a=5&q=USD") == null;
+    assert pw("n=engagement&a=5&q=USD&e=1&d=1") == null;
+  });
+
+  test("a bad or missing a or q keeps the event with no revenue", func() {
+    assert pw("n=buy&a=-1&q=USD") == null;
+    assert pw("n=buy&a=1.2345&q=USD") == null;
+    assert pw("n=buy&a=5&q=US") == null;
+    assert pw("n=buy&a=5") == null;
+    assert pw("n=buy&q=USD") == null;
+    switch (Event.parseWithValue(Text.encodeUtf8("n=buy&a=abc&q=USD&v=x"), site)) {
+      case (?r) assert r.revenue == null and r.eventName == "buy" and r.eventValue == "x";
+      case null assert false;
+    };
+    assert Event.parse(Text.encodeUtf8("n=buy&a=abc&q=1"), site) != null;
   });
 });

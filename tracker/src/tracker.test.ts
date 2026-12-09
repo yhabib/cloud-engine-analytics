@@ -294,6 +294,36 @@ describe("tracker", () => {
     expect(sent[3][1].get("k.retry")).toBe("true");
   });
 
+  it("track sends a and q for revenue after v and before k. pairs", () => {
+    const { sent, api } = setup();
+    api.track("purchase", {
+      value: "x",
+      props: { plan: "pro" },
+      revenue: { amount: 19.99, currency: "USD" },
+    });
+    expect([...sent[1][1].keys()]).toEqual(["n", "p", "r", "u", "m", "c", "f", "l", "z", "v", "a", "q", "k.plan"]);
+    expect(sent[1][1].get("a")).toBe("19.99");
+    expect(sent[1][1].get("q")).toBe("USD");
+    api.track("purchase", { revenue: { amount: "5", currency: "eur" } });
+    expect(sent[2][1].get("a")).toBe("5");
+    expect(sent[2][1].get("q")).toBe("eur");
+  });
+
+  it("track sends no a or q for missing or bad revenue", () => {
+    const { sent, api } = setup();
+    const bad: any[] = [
+      undefined,
+      "5",
+      { amount: NaN, currency: "USD" },
+      { amount: Infinity, currency: "USD" },
+      { amount: 5, currency: 3 },
+    ];
+    for (const revenue of bad) api.track("purchase", { revenue });
+    api.track("purchase");
+    expect(sent.length).toBe(1 + bad.length + 1);
+    for (const [, b] of sent.slice(1)) expect(b.has("a") || b.has("q")).toBe(false);
+  });
+
   it("track serializes strings, finite numbers, booleans, and skips unsupported prop values", () => {
     const { sent, api } = setup();
     api.track("check", {
