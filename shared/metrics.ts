@@ -88,11 +88,11 @@ export function formatMetric(value: number | null | undefined, id?: string): str
     if (total < 3600) {
       const m = Math.floor(total / 60);
       const s = total % 60;
-      return `${m}m ${s}s`;
+      return `${m}m ${String(s).padStart(2, "0")}s`;
     }
     const h = Math.floor(total / 3600);
     const m = Math.floor((total % 3600) / 60);
-    return `${h}h ${m}m`;
+    return `${h}h ${String(m).padStart(2, "0")}m`;
   }
   return id === "views-per-session" ? ratioFormat.format(value) : numberFormat.format(Math.round(value));
 }

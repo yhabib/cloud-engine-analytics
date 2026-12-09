@@ -27,7 +27,7 @@ describe("engagement averages", () => {
 it("formats duration the same way as the Visit duration tile", () => {
   expect(durationText(92)).toBe("1m 32s");
   expect(durationText(45)).toBe("45s");
-  expect(durationText(3720)).toBe("1h 2m");
+  expect(durationText(3720)).toBe("1h 02m");
   expect(durationText(null)).toBe("");
 });
 

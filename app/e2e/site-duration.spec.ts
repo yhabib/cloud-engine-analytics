@@ -17,7 +17,7 @@ test("visit duration tile is sixth, selects the chart metric, and shows the coun
 
   const tile = tiles.nth(5);
   await expect(tile.locator(".metric-label")).toHaveText("Visit duration");
-  await expect(tile.locator(".metric-num")).toHaveText(/^\d+m \d+s$/);
+  await expect(tile.locator(".metric-num")).toHaveText("1m 38s");
 
   const note = page.locator("[data-duration-note]");
   await expect(note).toBeVisible();
@@ -44,7 +44,7 @@ test("visit duration tile is a plain tile without sparkline on Today and not off
   await expect(tile).not.toHaveAttribute("aria-pressed", /.*/);
   await expect(tile.locator(".sparkline")).toHaveCount(0);
   await expect(tile.locator(".metric-change")).toHaveCount(0);
-  await expect(tile.locator(".metric-num")).toHaveText(/^\d+m \d+s$/);
+  await expect(tile.locator(".metric-num")).toHaveText(/^(\d+s|\d+m \d{2}s|\d+h \d{2}m)$/);
 
   await page
     .locator("#say")
@@ -63,3 +63,32 @@ test("a site with no duration rows shows a dash", async ({ page }) => {
   await expect(tile.locator(".metric-num")).toHaveText("–");
   await expect(page.locator("[data-duration-note]")).toHaveCount(0);
 });
+
+for (const width of [768, 1280]) {
+  test(`the six tiles fit at ${width}px`, async ({ page }) => {
+    await page.clock.setFixedTime(NOW);
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`${SITE}&range=30d`);
+
+    const row = page.getByRole("group", { name: "Metrics" });
+    const tiles = row.locator("[data-metric]");
+    await expect(tiles).toHaveCount(6);
+
+    const fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+    expect(fits).toBe(true);
+
+    const rowBox = await row.boundingBox();
+    expect(rowBox).not.toBeNull();
+    for (let i = 0; i < 6; i++) {
+      const tile = tiles.nth(i);
+      const box = await tile.boundingBox();
+      expect(box).not.toBeNull();
+      expect(box!.x).toBeGreaterThanOrEqual(rowBox!.x - 0.5);
+      expect(box!.y).toBeGreaterThanOrEqual(rowBox!.y - 0.5);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(rowBox!.x + rowBox!.width + 0.5);
+      expect(box!.y + box!.height).toBeLessThanOrEqual(rowBox!.y + rowBox!.height + 0.5);
+      const cut = await tile.locator(".metric-num").evaluate((el) => el.scrollWidth > el.clientWidth);
+      expect(cut).toBe(false);
+    }
+  });
+}

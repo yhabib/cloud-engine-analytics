@@ -191,7 +191,7 @@ test("scale labels follow the data and bounce rates stay within 100%", () => {
   assert.equal(scaleTop([4000], "visit-duration"), 7200);
   assert.deepEqual(
     gridLines(scaleTop([92], "visit-duration"), "visit-duration").map(({ label }) => label),
-    ["2m 0s", "1m 0s"],
+    ["2m 00s", "1m 00s"],
   );
   assert.equal(
     barText(
