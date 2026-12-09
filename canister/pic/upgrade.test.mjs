@@ -83,6 +83,21 @@ function reducedIdl({ withBounces, withResults, hasDurations }) {
   };
 }
 
+// The site_time_zone method with `since`; setup.mjs decodes the record without it.
+const sinceIdl = ({ IDL }) => {
+  const ZoneOffset = IDL.Record({ from: IDL.Int, minutes: IDL.Int });
+  const SiteTimeZone = IDL.Record({
+    zone: IDL.Text,
+    offsets: IDL.Vec(ZoneOffset),
+    setAt: IDL.Opt(IDL.Int),
+    since: IDL.Opt(IDL.Nat),
+  });
+  return IDL.Service({
+    site_time_zone: IDL.Func([IDL.Text], [IDL.Variant({ ok: SiteTimeZone, err: IDL.Text })], ["query"]),
+  });
+};
+const PLUS13 = [{ from: 0n, minutes: 780n }];
+
 const START = Date.UTC(2026, 2, 10, 12, 0, 0);
 const DAY_MS = 86_400_000;
 const DAY1 = Math.floor(START / DAY_MS);
@@ -325,6 +340,15 @@ for (const version of versions) {
       await check(again, "after second upgrade");
       assert.equal(await sendHead("10.0.0.10", "/new2"), 204);
       assert.equal((await readApril(again)).total.views, aprilAfter.total.views + 1n);
+
+      // The site has no zone after the upgrade, so today's views stayed on the UTC day (checked above
+      // with readApril). Setting a zone then gives `since`: the first day cut in the zone.
+      const tz = pic.createActor({ idlFactory: sinceIdl, canisterId });
+      tz.setIdentity(owner);
+      assert.deepEqual(okOf(await tz.site_time_zone("beta")).since, []);
+      okOf(await again.set_site_time_zone("beta", "Pacific/Auckland", PLUS13));
+      // 12:00Z is already the next day at UTC+13.
+      assert.deepEqual(okOf(await tz.site_time_zone("beta")).since, [BigInt(APRIL_DAY + 1)]);
     } finally {
       await pic.tearDown();
     }
@@ -357,6 +381,59 @@ test("upgrade from HEAD to HEAD keeps the raw hit rows and keeps adding rows", {
 
     assert.equal(await send("10.1.0.3", { p: "/c" }), 204);
     assert.deepEqual(await days(), [[BigInt(DAY1), 4n, false]]);
+  } finally {
+    await pic.tearDown();
+  }
+});
+
+test("upgrade from HEAD to HEAD keeps the day and since of a site, and its next local midnight resets it", {
+  timeout: 300_000,
+}, async () => {
+  const head = await headWasm();
+  const { controller, owner } = identities();
+  const pic = await startPic();
+  try {
+    await pic.setTime(START);
+    await pic.tick();
+    const { actor, canisterId } = await installCanister(pic, head);
+    actor.setIdentity(controller);
+    okOf(await actor.add_owner(owner.getPrincipal()));
+    actor.setIdentity(owner);
+    okOf(await actor.add_site("alpha", [origin("alpha")]));
+    const tz = pic.createActor({ idlFactory: sinceIdl, canisterId });
+    tz.setIdentity(owner);
+    const ua = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36";
+    const send = () =>
+      beacon(actor, { site: "alpha", origin: origin("alpha"), ip: "10.2.0.1", userAgent: ua, body: form({ p: "/a" }) });
+    const days = async () =>
+      okOf(await actor.stats("alpha", BigInt(DAY1), BigInt(DAY1 + 3))).days.map((d) => [d.day, d.views, d.visitors]);
+
+    // At UTC+13 the site is already on day DAY1 + 1.
+    okOf(await actor.set_site_time_zone("alpha", "Pacific/Auckland", PLUS13));
+    assert.deepEqual(okOf(await tz.site_time_zone("alpha")).since, [BigInt(DAY1 + 1)]);
+    assert.equal(await send(), 204);
+    assert.deepEqual(await days(), [[BigInt(DAY1 + 1), 1n, 1n]]);
+
+    await upgradeCanister(pic, canisterId, head);
+    assert.deepEqual(okOf(await tz.site_time_zone("alpha")).since, [BigInt(DAY1 + 1)]);
+    assert.deepEqual(await days(), [[BigInt(DAY1 + 1), 1n, 1n]]);
+    // The day is kept: another beacon is on the same day, from the same visitor (same salt).
+    assert.equal(await send(), 204);
+    assert.deepEqual(await days(), [[BigInt(DAY1 + 1), 2n, 1n]]);
+
+    // The local midnight of UTC+13 is 11:00Z on March 11 (the timer armed after the upgrade runs
+    // then; a reset by it and one by the next beacon count the same, so this checks both together).
+    await pic.setTime(Date.UTC(2026, 2, 11, 10, 59, 0));
+    await pic.tick();
+    await pic.advanceTime(2 * 60_000);
+    await pic.tick();
+    await pic.tick();
+    assert.equal(await send(), 204);
+    assert.deepEqual(await days(), [
+      [BigInt(DAY1 + 1), 2n, 1n],
+      [BigInt(DAY1 + 2), 1n, 1n],
+    ]);
+    assert.deepEqual(okOf(await tz.site_time_zone("alpha")).since, [BigInt(DAY1 + 1)]);
   } finally {
     await pic.tearDown();
   }

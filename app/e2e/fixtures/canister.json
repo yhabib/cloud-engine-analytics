@@ -3833,6 +3833,26 @@
         }
       ],
       "rejected": 7,
+      "engagement": [
+        {
+          "key": "/",
+          "seconds": 2760,
+          "depth": 1920,
+          "count": 30
+        },
+        {
+          "key": "/docs/",
+          "seconds": 900,
+          "depth": 1500,
+          "count": 20
+        },
+        {
+          "key": "/pricing",
+          "seconds": 0,
+          "depth": 0,
+          "count": 0
+        }
+      ],
       "pages": [
         {
           "key": "/",

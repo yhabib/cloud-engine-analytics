@@ -3,14 +3,17 @@ import { Dialog } from "../components/Dialog.tsx";
 import { csvFileName, csvText, filterRows } from "../lib/details.ts";
 import { grouped, shares } from "../lib/ledger.ts";
 
-export type DetailRow = { name: string; value: number };
+export type DetailRow = { name: string; value: number | null };
 
-export type DetailsProps = {
+export type DetailsProps<Row extends DetailRow = DetailRow> = {
   title: string;
   dimension: string;
   nameLabel: string;
   valueLabel: string;
-  rows: DetailRow[];
+  csvValueLabel?: string;
+  valueText?: (value: Row["value"]) => string;
+  extraColumns?: { label: string; text: (row: Row) => string; csv: (row: Row) => string | number }[];
+  rows: Row[];
   shared?: boolean;
   percent?: boolean;
   site: string;
@@ -20,25 +23,36 @@ export type DetailsProps = {
 
 const SHARE_LABEL = "Share (%)";
 
-export function Details(props: DetailsProps) {
+export function Details<Row extends DetailRow>(props: DetailsProps<Row>) {
   const { title, dimension, nameLabel, valueLabel, rows, shared = true, percent = false, site, from, to } = props;
+  const { csvValueLabel = valueLabel, valueText, extraColumns = [] } = props;
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const trigger = useRef<HTMLButtonElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const close = useRef<HTMLButtonElement>(null);
 
-  const percentages = open && shared ? shares(rows.map((row) => row.value)) : [];
+  const percentages = open && shared ? shares(rows.map((row) => row.value ?? 0)) : [];
   const visible = open
     ? filterRows(
-        rows.map((row, index) => ({ ...row, index, share: percentages[index] })),
+        rows.map((row, index) => ({ name: row.name, row, index, share: percentages[index] })),
         query,
       )
     : [];
 
   function downloadCsv() {
-    const headers = shared ? [nameLabel, valueLabel, SHARE_LABEL] : [nameLabel, valueLabel];
-    const records = visible.map(({ name, value, share }) => (shared ? [name, value, share] : [name, value]));
+    const headers = [
+      nameLabel,
+      csvValueLabel,
+      ...(shared ? [SHARE_LABEL] : []),
+      ...extraColumns.map((col) => col.label),
+    ];
+    const records = visible.map(({ name, row, share }) => [
+      name,
+      row.value ?? "",
+      ...(shared ? [share] : []),
+      ...extraColumns.map((col) => col.csv(row)),
+    ]);
     const blob = new Blob(["\uFEFF", csvText(headers, records)], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -101,14 +115,28 @@ export function Details(props: DetailsProps) {
                       {SHARE_LABEL}
                     </th>
                   )}
+                  {extraColumns.map(({ label }) => (
+                    <th class="num" scope="col" key={label}>
+                      {label}
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
-                {visible.map(({ name, value, share, index }) => (
+                {visible.map(({ name, row, share, index }) => (
                   <tr key={index}>
                     <td>{name}</td>
-                    <td class="num">{percent ? `${value}%` : grouped(value)}</td>
+                    <td class="num">
+                      {row.value === null
+                        ? ""
+                        : (valueText?.(row.value) ?? (percent ? `${row.value}%` : grouped(row.value)))}
+                    </td>
                     {shared && <td class="num">{share}%</td>}
+                    {extraColumns.map((col) => (
+                      <td class="num" key={col.label}>
+                        {col.text(row)}
+                      </td>
+                    ))}
                   </tr>
                 ))}
               </tbody>

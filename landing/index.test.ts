@@ -98,7 +98,7 @@ test("what the script takes: heading, paragraph and five rows", () => {
   assert.deepEqual(elements(content, "h2").map(elementText), ["What the script takes from a visitor."]);
   assert.ok(
     visibleText(content).includes(
-      "It counts a visit and forgets the person. The canister hashes the IP with a salt that changes each day, and never stores the IP.",
+      "It counts a visit and forgets the person. The canister hashes the IP with a salt that changes at the local midnight of the site and lives one day at most, and never stores the IP.",
     ),
   );
   assert.deepEqual(elements(content, "li").map(elementText), [
@@ -235,7 +235,7 @@ test("what it cannot do: four limits", () => {
     "100000 visitors a day per site",
   ]);
   assert.equal(elements(content, "p").length, 4);
-  assert.ok(visibleText(content).includes("at most 100000 distinct visitors per UTC day"));
+  assert.ok(visibleText(content).includes("at most 100000 distinct visitors per day of the site"));
 });
 
 test("who it is for and why: headings and four points", () => {

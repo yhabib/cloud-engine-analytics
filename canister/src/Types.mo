@@ -80,7 +80,8 @@ module {
   // From the Unix second `from` on, local time = UTC + `minutes` minutes, until the next entry.
   public type ZoneOffset = { from : Int; minutes : Int };
   // `setAt` is the canister time in nanoseconds of the last set, or null if the site has no entry.
-  public type SiteTimeZone = { zone : Text; offsets : [ZoneOffset]; setAt : ?Int };
+  // `since` is the first day number cut in the current zone, or null if the site has no entry.
+  public type SiteTimeZone = { zone : Text; offsets : [ZoneOffset]; setAt : ?Int; since : ?Nat };
 
   // A goal of a site: an `#event` name or a `#path` key (a text ending in `*` is a prefix). `currency` is
   // null or three letters A to Z; it is stored and returned, nothing else reads it yet.

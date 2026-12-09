@@ -107,7 +107,7 @@ function stats(site: string, from: number, to: number) {
       .filter((e) => e.day >= from && e.day <= to),
     durations,
     rejected: src.rejected,
-    engagement: [],
+    engagement: site in data.stats ? src.engagement : [],
     pages: src.pages,
     exitPages: src.exitPages,
   };

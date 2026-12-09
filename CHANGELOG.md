@@ -11,6 +11,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ### Added
 
+- Dashboard app: the Pages panel has an Engagement tab with time on page and scroll depth per page for sites that send the engagement beacon.
 - Landing: the hero shows a live dashboard panel with a range switch (7 or 30 days, keys W and T), five metric tiles, daily bars that read a day on hover or with the arrow keys, and the bar of today.
 - Analytics canister: the engagement beacon (`n=engagement` with `p`, `e`, `d` and `i`) stores time on page and scroll depth per site, UTC day and path, and `stats` returns them in the new `engagement` list; the tracker does not send it yet. See Beacons in the README.
 - Install: `scripts/install.sh --engine <name>` deploys to an engine by name.
@@ -38,6 +39,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ### Changed
 
+- Analytics canister: days, salts and session state are cut at the local midnight of the zone of each site instead of 00:00 UTC (a site without a zone stays in UTC), and `site_time_zone` returns `since`, the first day cut in the current zone.
 - Docs: README.md and the docs page make the release bundle the main install and upgrade path (icp CLI only), with the source build as the second path.
 - Tracker: `tracker.js` and `tracker.auto.js` are about 147 B and 137 B smaller gzipped, with no change in behaviour.
 - Docs: README.md and the docs say that on a cloud engine page views and storage cost no cycles and the canisters hold 0 cycles; the cycle figure is kept only for a normal application subnet.
