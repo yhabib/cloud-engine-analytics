@@ -148,6 +148,16 @@ export const idlFactory = ({ IDL }) => {
     visitors: IDL.Nat,
     goals: IDL.Vec(IDL.Record({ name: IDL.Text, conversions: IDL.Nat, visitors: IDL.Nat })),
   });
+  const EventProps = IDL.Record({
+    firstDay: IDL.Opt(IDL.Nat),
+    partial: IDL.Bool,
+    props: IDL.Vec(
+      IDL.Record({
+        name: IDL.Text,
+        values: IDL.Vec(IDL.Record({ value: IDL.Text, count: IDL.Nat, visitors: IDL.Nat })),
+      }),
+    ),
+  });
   const Result = (T) => IDL.Variant({ ok: T, err: IDL.Text });
   return IDL.Service({
     add_owner: IDL.Func([IDL.Principal], [Result(IDL.Null)], []),
@@ -180,6 +190,7 @@ export const idlFactory = ({ IDL }) => {
     site_time_zone: IDL.Func([IDL.Text], [Result(SiteTimeZone)], ["query"]),
     stats: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat], [Result(Stats)], ["query"]),
     conversions: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat, IDL.Vec(Filter)], [Result(Conversions)], ["query"]),
+    event_props: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat, IDL.Text, IDL.Vec(Filter)], [Result(EventProps)], ["query"]),
     filtered_stats: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat, IDL.Vec(Filter)], [Result(FilteredStats)], ["query"]),
   });
 };

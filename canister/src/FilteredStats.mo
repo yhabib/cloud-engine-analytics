@@ -8,6 +8,7 @@ import Text "mo:core/Text";
 import VarArray "mo:core/VarArray";
 import PureSet "mo:core/pure/Set";
 import Errors "Errors";
+import HitProps "HitProps";
 import Hits "Hits";
 import Stats "Stats";
 import Types "Types";
@@ -38,8 +39,22 @@ module {
   let eventDimension : Text = "event";
   let goalDimension : Text = "goal";
 
+  let propPrefix : Text = "prop:";
+  let maxPropName : Nat = 32;
+
+  // The property name of a `prop:<name>` dimension; null for another dimension or an invalid name
+  // (1 to 32 characters, each A-Z, a-z, 0-9 or _).
+  func propNameOf(dimension : Text) : ?Text {
+    let ?name = Text.stripStart(dimension, #text propPrefix) else return null;
+    if (name == "" or Text.size(name) > maxPropName) return null;
+    for (c in name.chars()) {
+      if (not ((c >= 'A' and c <= 'Z') or (c >= 'a' and c <= 'z') or (c >= '0' and c <= '9') or c == '_')) return null;
+    };
+    ?name;
+  };
+
   func isDimension(name : Text) : Bool {
-    if (name == eventDimension or name == goalDimension) return true;
+    if (name == eventDimension or name == goalDimension or propNameOf(name) != null) return true;
     for ((n, _) in dimensions.vals()) { if (n == name) return true };
     false;
   };
@@ -79,6 +94,8 @@ module {
     // first page view row + 1 of each session slot (0 = none), over the whole block
     firstPv : [var Nat];
     sets : [DimSet];
+    // for each `prop:<name>` filter: the sessions holding an event row with a matching value
+    propSessions : [[var Bool]];
     // sessions holding a matching event row; null without an `event` filter
     eventSessions : ?[var Bool];
     // the goal bit masks of the block (bit g = goal g of the list); null without goals to resolve
@@ -200,8 +217,10 @@ module {
 
   // Prepares a block for the filters; null when no row of the block can match. The goal masks are
   // resolved when a `goal` filter needs them or `withGoals` is set.
-  func prepare(b : Hits.Block, n : Nat, filters : [Types.Filter], goals : [Types.Goal], withGoals : Bool) : ?Prepared {
+  func prepare(b : Hits.Block, n : Nat, filters : [Types.Filter], goals : [Types.Goal], withGoals : Bool, side : ?HitProps.Side) : ?Prepared {
     var dimSets : [DimSet] = [];
+    // (name id, matching value ids) of each `prop:<name>` filter
+    var propSets : [(Nat, [var Bool])] = [];
     var events : ?([var Bool], PureSet.Set<Nat>) = null;
     var hasEvent = false;
     var hasGoal = false;
@@ -215,6 +234,20 @@ module {
           g += 1;
         };
         if (goalFilter == 0) return null;
+      } else if (propNameOf(f.dimension) != null) {
+        let ?name = propNameOf(f.dimension) else return null;
+        if (not Hits.hasProps(b)) return null;
+        let ?nid = Hits.propNameId(b, name) else return null;
+        let ids = VarArray.repeat<Bool>(false, Array.size(Hits.propValues(b, nid)));
+        var any = false;
+        for (k in f.keys.vals()) {
+          switch (Hits.propValueId(b, nid, k)) {
+            case (?id) { if (id < ids.size()) { ids[id] := true; any := true } };
+            case null {};
+          };
+        };
+        if (not any) return null;
+        propSets := Array.concat(propSets, [(nid, ids)]);
       } else if (f.dimension == eventDimension) {
         hasEvent := true;
         events := eventSets(b, f.keys);
@@ -261,7 +294,8 @@ module {
     let masks : ?GoalMasks = if (hasGoal or withGoals) ?goalMasksOf(b, goals) else null;
     let goalSessions : ?[var Bool] = if hasGoal ?VarArray.repeat<Bool>(false, slots + 1) else null;
     let gf = Nat.toNat64(goalFilter);
-    let prep = { n; cols; visitorSlots = nv; offsets; pvCount; lastPv; firstPv; sets = dimSets; eventSessions; goalMasks = masks; goalSessions };
+    let propSessions = Array.tabulate<[var Bool]>(propSets.size(), func _ = VarArray.repeat<Bool>(false, slots + 1));
+    let prep = { n; cols; visitorSlots = nv; offsets; pvCount; lastPv; firstPv; sets = dimSets; propSessions; eventSessions; goalMasks = masks; goalSessions };
     i := 0;
     while (i < n) {
       let w0 = cols.w0[i];
@@ -292,6 +326,25 @@ module {
       };
       i += 1;
     };
+    if (propSets.size() > 0) {
+      let pc = Hits.propColumns(b, side);
+      var e = 0;
+      while (e < pc.rows.size()) {
+        let r = pc.rows[e];
+        if (r < n) {
+          let slot = slotOf(prep, r);
+          if (slot != noSlot) {
+            var j = 0;
+            while (j < propSets.size()) {
+              let (nid, ids) = propSets[j];
+              if (pc.names[e] == nid and pc.values[e] < ids.size() and ids[pc.values[e]]) propSessions[j][slot] := true;
+              j += 1;
+            };
+          };
+        };
+        e += 1;
+      };
+    };
     ?prep;
   };
 
@@ -310,6 +363,10 @@ module {
     for (s in p.sets.vals()) {
       let id = Hits.dimOfWords(s.dim, w0, w1, w2);
       if (id >= s.ids.size() or not s.ids[id]) return false;
+    };
+    for (ps in p.propSessions.vals()) {
+      let slot = slotOf(p, i);
+      if (slot == noSlot or not ps[slot]) return false;
     };
     switch (p.eventSessions) {
       case (?es) {
@@ -705,6 +762,19 @@ module {
     goals : [Types.Goal],
     today : Nat,
     maxRows : Nat,
+  ) : Result.Result<Types.FilteredStats, Text> = computeWithProps(hits, HitProps.empty(), site, from, to, filters, goals, today, maxRows);
+
+  /// `computeOn` with the property side lists `props`, for the `prop:<name>` filters.
+  public func computeWithProps(
+    hits : Hits.State,
+    props : HitProps.State,
+    site : Text,
+    from : Nat,
+    to : Nat,
+    filters : [Types.Filter],
+    goals : [Types.Goal],
+    today : Nat,
+    maxRows : Nat,
   ) : Result.Result<Types.FilteredStats, Text> {
     let { first; f; t; blocks; partial } = switch (scanOf(hits, site, from, to, filters, today, maxRows)) {
       case (#ok x) x;
@@ -719,7 +789,7 @@ module {
     let dayRows = Array.map<Hits.BlockRef, Types.DayRow>(
       blocks,
       func(r) {
-        let c = switch (prepare(r.block, r.count, filters, goals, false)) {
+        let c = switch (prepare(r.block, r.count, filters, goals, false, HitProps.get(props, site, r.day))) {
           case (?p) {
             listBlock(p, r.block, merged);
             countBlock(p, if wantHours ?(Nat.sub(r.day, f) * 24) else null, hours);
@@ -775,6 +845,19 @@ module {
     goals : [Types.Goal],
     today : Nat,
     maxRows : Nat,
+  ) : Result.Result<Types.Conversions, Text> = conversionsWithProps(hits, HitProps.empty(), site, from, to, filters, goals, today, maxRows);
+
+  /// `conversionsOn` with the property side lists `props`, for the `prop:<name>` filters.
+  public func conversionsWithProps(
+    hits : Hits.State,
+    props : HitProps.State,
+    site : Text,
+    from : Nat,
+    to : Nat,
+    filters : [Types.Filter],
+    goals : [Types.Goal],
+    today : Nat,
+    maxRows : Nat,
   ) : Result.Result<Types.Conversions, Text> {
     let { first; blocks; partial } = switch (scanOf(hits, site, from, to, filters, today, maxRows)) {
       case (#ok x) x;
@@ -786,7 +869,7 @@ module {
     var total = 0;
     let all = filters.size() == 0;
     for (r in blocks.vals()) {
-      switch (prepare(r.block, r.count, filters, goals, true)) {
+      switch (prepare(r.block, r.count, filters, goals, true, HitProps.get(props, site, r.day))) {
         case (?p) {
           // Pass 1: the sessions holding a matching page view, and the visitors of the range.
           let sessionOk = VarArray.repeat<Bool>(false, p.pvCount.size());
@@ -847,4 +930,141 @@ module {
     nowNs : Int,
     maxRows : Nat,
   ) : Result.Result<Types.Conversions, Text> = conversionsOn(hits, site, from, to, filters, goals, Visitor.dayOf(nowNs), maxRows);
+
+  // The most values of one property name in the result.
+  let maxPropValues : Nat = 100;
+
+  /// The property values of the rows of event `event` for [from, to]: for each property name that
+  /// occurs, at most 100 values sorted by count descending, then value ascending. Rows count when their
+  /// session matches the filters (a session holds a page view row that `computeOn` counts); with no
+  /// filter every row counts. `visitors` are the distinct visitors of the rows within a day, summed over
+  /// the days (a row without a session adds none). Same errors as `computeOn`.
+  public func eventPropsOn(
+    hits : Hits.State,
+    props : HitProps.State,
+    site : Text,
+    from : Nat,
+    to : Nat,
+    event : Text,
+    filters : [Types.Filter],
+    goals : [Types.Goal],
+    today : Nat,
+    maxRows : Nat,
+  ) : Result.Result<Types.EventProps, Text> {
+    let { first; blocks; partial } = switch (scanOf(hits, site, from, to, filters, today, maxRows)) {
+      case (#ok x) x;
+      case (#err e) return #err e;
+    };
+    let all = filters.size() == 0;
+    // key: name # "\n" # value (a property name has no newline); counts: rows, visitors
+    let t = newTable();
+    for (r in blocks.vals()) {
+      let b = r.block;
+      let side = HitProps.get(props, site, r.day);
+      let ?evId = Hits.idOf(b, Hits.dimEventName, event) else continue;
+      let ?_ = side else continue;
+      if (not Hits.hasProps(b)) continue;
+      let ?p = prepare(b, r.count, filters, goals, false, side) else continue;
+      let sessionOk = VarArray.repeat<Bool>(false, if all 0 else p.pvCount.size());
+      if (not all) {
+        var i = 0;
+        while (i < p.n) {
+          if (Hits.eventNameOfWord(p.cols.w2[i]) == 0 and rowMatches(p, i)) {
+            let slot = slotOf(p, i);
+            if (slot != noSlot) sessionOk[slot] := true;
+          };
+          i += 1;
+        };
+      };
+      let pc = Hits.propColumns(b, side);
+      let names = Hits.propNames(b);
+      let values = Array.tabulate<[Text]>(names.size(), func i = Hits.propValues(b, i));
+      // counts and visitor stamps by (name id, value id)
+      let counts = Array.tabulate<[var Nat]>(names.size(), func i = VarArray.repeat<Nat>(0, values[i].size()));
+      let visitors = Array.tabulate<[var Nat]>(names.size(), func i = VarArray.repeat<Nat>(0, values[i].size()));
+      let stamp = Array.tabulate<[var Nat]>(names.size(), func i = VarArray.repeat<Nat>(0, values[i].size()));
+      var e = 0;
+      while (e < pc.rows.size()) {
+        let row = pc.rows[e];
+        if (row < p.n and Hits.eventNameOfWord(p.cols.w2[row]) == evId) {
+          let slot = slotOf(p, row);
+          if (if (slot == noSlot) all else (all or sessionOk[slot])) {
+            let nid = pc.names[e];
+            let vid = pc.values[e];
+            if (nid < counts.size() and vid < counts[nid].size()) {
+              counts[nid][vid] += 1;
+              if (slot != noSlot) {
+                let v = Hits.visitorOfWord(p.cols.w0[row]);
+                if (stamp[nid][vid] != v) {
+                  stamp[nid][vid] := v;
+                  visitors[nid][vid] += 1;
+                };
+              };
+            };
+          };
+        };
+        e += 1;
+      };
+      var nid = 1;
+      while (nid < names.size()) {
+        var vid = 1;
+        while (vid < values[nid].size()) {
+          if (counts[nid][vid] > 0) {
+            let c = entryOf(t, names[nid] # "\n" # values[nid][vid]) * stride;
+            t.counts[c + cViews] += counts[nid][vid];
+            t.counts[c + cVisitors] += visitors[nid][vid];
+          };
+          vid += 1;
+        };
+        nid += 1;
+      };
+    };
+    // group the entries by name
+    let groups = Array.tabulate<(Text, Text, Nat, Nat)>(t.n, func e {
+      let key = t.keys[e];
+      let chars = Text.toArray(key);
+      var cut = 0;
+      while (chars[cut] != '\n') { cut += 1 };
+      (
+        Text.fromArray(Array.sliceToArray(chars, 0, cut)),
+        Text.fromArray(Array.sliceToArray(chars, cut + 1, chars.size())),
+        t.counts[e * stride + cViews],
+        t.counts[e * stride + cVisitors],
+      );
+    });
+    let sorted = Array.sort<(Text, Text, Nat, Nat)>(groups, func(a, b) {
+      switch (Text.compare(a.0, b.0)) {
+        case (#equal) {
+          if (a.2 > b.2) #less else if (a.2 < b.2) #greater else Text.compare(a.1, b.1);
+        };
+        case o o;
+      };
+    });
+    var out : [Types.PropRows] = [];
+    var i = 0;
+    while (i < sorted.size()) {
+      let name = sorted[i].0;
+      var j = i;
+      while (j < sorted.size() and sorted[j].0 == name) { j += 1 };
+      let n = Nat.min(j - i, maxPropValues);
+      let rows = Array.tabulate<Types.PropValueRow>(n, func k = { value = sorted[i + k].1; count = sorted[i + k].2; visitors = sorted[i + k].3 });
+      out := Array.concat(out, [{ name; values = rows }]);
+      i := j;
+    };
+    #ok { firstDay = first; partial; props = out };
+  };
+
+  /// `eventPropsOn` for the UTC day of `nowNs`.
+  public func eventProps(
+    hits : Hits.State,
+    props : HitProps.State,
+    site : Text,
+    from : Nat,
+    to : Nat,
+    event : Text,
+    filters : [Types.Filter],
+    goals : [Types.Goal],
+    nowNs : Int,
+    maxRows : Nat,
+  ) : Result.Result<Types.EventProps, Text> = eventPropsOn(hits, props, site, from, to, event, filters, goals, Visitor.dayOf(nowNs), maxRows);
 };
