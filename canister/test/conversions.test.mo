@@ -88,6 +88,18 @@ suite("conversions", func() {
     assert g(r, 2) == (0, 0);
   });
 
+  test("currency is returned, revenue and revenueCount stay null", func() {
+    let eur : Types.Goal = { name = "buy"; kind = #event "signup"; currency = ?"EUR" };
+    let r = conv(base(), 10, [], [eur, evGoal("plain", "signup")]);
+    assert r.goals[0].currency == ?"EUR";
+    assert r.goals[0].revenue == null;
+    assert r.goals[0].revenueCount == null;
+    assert r.goals[1].currency == null;
+    assert r.goals[1].revenue == null;
+    assert r.goals[1].revenueCount == null;
+    assert g(r, 0) == g(r, 1);
+  });
+
   test("the * rule", func() {
     let gs = [
       pathGoal("docs", "/docs/*"),
