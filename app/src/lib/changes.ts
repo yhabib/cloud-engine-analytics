@@ -1,6 +1,7 @@
 // The "what changed" sentence of the site page. Pure: no DOM, no network.
 import { countries } from "./countries.ts";
-import { type Count, type HourRow, NOTE_RANGE, type Row } from "./shared.ts";
+import { type Count, formatNumber, type HourRow, NOTE_RANGE, rangeDays, type Row, type ZoneOffset } from "./shared.ts";
+import { dayHours, UTC_SITE_ZONE } from "./site-zone.ts";
 
 export type ChangeMetric = "visitors" | "views" | "sessions";
 
@@ -35,11 +36,6 @@ const NAMES: Record<ChangeMetric, string> = {
   views: "Page views",
   sessions: "Sessions",
 };
-const UNITS: Record<ChangeMetric, readonly [string, string]> = {
-  visitors: ["visitors", "visitor"],
-  views: ["page views", "page view"],
-  sessions: ["sessions", "session"],
-};
 const DEVICES: Record<string, string> = {
   desktop: "Desktop",
   mobile: "Mobile",
@@ -48,7 +44,6 @@ const DEVICES: Record<string, string> = {
 };
 const MINUS = "−";
 
-const num = (n: number): string => Number(n).toLocaleString("en-US");
 const val = (row: Partial<Count> | null | undefined, m: ChangeMetric): number => Number(row?.[m]) || 0;
 
 type Dimension<R extends Row = Row> = {
@@ -124,7 +119,7 @@ export function describeChange({
     };
   }
   const direction = pct > 0 ? "up" : "down";
-  const lead = `${name} are ${direction} ${num(Math.abs(pct))}%.`;
+  const lead = `${name} are ${direction} ${formatNumber(Math.abs(pct))}%.`;
 
   const sign = Math.sign(cur - base);
   const found: Array<{ delta: number; label: string; i: number }> = [];
@@ -133,9 +128,10 @@ export function describeChange({
     if (b) found.push({ ...b, i });
   });
   found.sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta) || a.i - b.i);
+  const plural = name.toLowerCase();
   const contributors: ChangeContributor[] = found.slice(0, 2).map((f) => {
     const n = Math.abs(f.delta);
-    const amount = `${f.delta > 0 ? "+" : MINUS}${num(n)} ${UNITS[m][n === 1 ? 1 : 0]}`;
+    const amount = `${f.delta > 0 ? "+" : MINUS}${formatNumber(n)} ${n === 1 ? plural.slice(0, -1) : plural}`;
     return { label: f.label, delta: f.delta, amount };
   });
 
@@ -144,15 +140,17 @@ export function describeChange({
 
 export type PreviousPeriod =
   | { kind: "days"; from: number; to: number }
-  | { kind: "hours"; fromHour: number; toHour: number; prevFromHour: number; prevToHour: number };
+  | {
+      kind: "hours";
+      fromHour: number;
+      toHour: number;
+      prevDay: number;
+      prevFromHour: number;
+      prevToHour: number;
+    };
 
-const DAY_MS = 86400000;
 const HOUR_MS = 3600000;
-
-function monthStart(day: number): number {
-  const d = new Date(day * DAY_MS);
-  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) / DAY_MS;
-}
+const monthStart = (day: number): number => rangeDays("mtd", day).from;
 
 // The period the change sentence compares with, or null when there is no equal, fully stored one.
 export function previousPeriod({
@@ -162,6 +160,7 @@ export function previousPeriod({
   today,
   nowMs,
   oldestDay,
+  offsets = UTC_SITE_ZONE.offsets,
 }: {
   rangeId: string;
   from: number;
@@ -169,17 +168,22 @@ export function previousPeriod({
   today: number;
   nowMs: number;
   oldestDay: number;
+  offsets?: readonly ZoneOffset[];
 }): PreviousPeriod | null {
   if (rangeId === "realtime" || rangeId === NOTE_RANGE) return null;
   if (from === today && to === today && (rangeId === "today" || rangeId === "custom")) {
-    const k = Math.floor(nowMs / HOUR_MS) - today * 24;
+    const { fromHour } = dayHours(offsets, today);
+    const k = Math.floor(nowMs / HOUR_MS) - fromHour;
     if (k <= 0) return null;
+    const prevDay = today - 1;
+    const prev = dayHours(offsets, prevDay);
     return {
       kind: "hours",
-      fromHour: today * 24,
-      toHour: today * 24 + k - 1,
-      prevFromHour: (today - 1) * 24,
-      prevToHour: (today - 1) * 24 + k - 1,
+      fromHour,
+      toHour: fromHour + k - 1,
+      prevDay,
+      prevFromHour: prev.fromHour,
+      prevToHour: Math.min(prev.fromHour + k - 1, prev.toHour),
     };
   }
   let prevFrom: number;

@@ -717,7 +717,7 @@ test("the five methods that return a Result reject with the err text", async () 
   await rejectsWith(c.resources(), "notAnOwner");
 });
 
-test("siteTimeZone converts BigInt fields and setAt nanoseconds to milliseconds", async () => {
+test("siteTimeZone converts BigInt fields, setAt nanoseconds to milliseconds, and since", async () => {
   const actor = {
     site_time_zone: async (...a) => {
       expect(a).toStrictEqual(["s"]);
@@ -729,6 +729,7 @@ test("siteTimeZone converts BigInt fields and setAt nanoseconds to milliseconds"
             { from: 1_700_000_000n, minutes: -120n },
           ],
           setAt: [1_700_000_000_123_456_789n],
+          since: [20788n],
         },
       };
     },
@@ -742,14 +743,19 @@ test("siteTimeZone converts BigInt fields and setAt nanoseconds to milliseconds"
       { from: 1_700_000_000, minutes: -120 },
     ],
     setAt: 1_700_000_000_123,
+    since: 20788,
   });
 });
 
-test("siteTimeZone returns setAt null when the opt is absent", async () => {
+test("siteTimeZone returns setAt and since null when the opts are absent", async () => {
   const actor = {
-    site_time_zone: async () => ({ ok: { zone: "UTC", offsets: [{ from: 0n, minutes: 0n }], setAt: [] } }),
+    site_time_zone: async () => ({
+      ok: { zone: "UTC", offsets: [{ from: 0n, minutes: 0n }], setAt: [], since: [] },
+    }),
   };
-  expect((await createClient({ actor }).siteTimeZone("s")).setAt).toBeNull();
+  const out = await createClient({ actor }).siteTimeZone("s");
+  expect(out.setAt).toBeNull();
+  expect(out.since).toBeNull();
 });
 
 test("setSiteTimeZone sends BigInt offsets and resolves with nothing", async () => {
