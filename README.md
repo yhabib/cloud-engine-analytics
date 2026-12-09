@@ -732,6 +732,10 @@ To make a release, a maintainer:
 4. Tags that commit with `vX.Y.Z` and pushes the tag.
 5. Deploys the tagged commit, then runs `bash scripts/release.sh --live vX.Y.Z`. It checks that the live backend reports the version of the tag. Set `ANALYTICS_CANISTER_ID`, or run it where the `ic` mapping exists.
 
+## Roadmap
+
+[ROADMAP.md](ROADMAP.md) lists the features that are planned and not in the product yet.
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) to set up, check and propose a change. Coding agents read [AGENTS.md](AGENTS.md).
