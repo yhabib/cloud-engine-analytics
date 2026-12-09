@@ -545,6 +545,8 @@ Open `/settings/` on the app (the dashboard header links to it). Only owners can
 
 It manages the canister's sites and their allowed origins, whether a site is public or private, deleting the stored data of a site, and the list of owners. The path patterns of a site are edited there too, in a textarea with one pattern per line.
 
+The Goals section lists the goals of a site and lets an owner add or remove them. Pick a site, then use the form to add a Custom event goal (an event name) or a Page path goal (a path; a path ending in `*` matches every page starting with the text before it, such as `/docs/*`, and `*` matches every page). Before sending, the browser checks the 20-goal limit per site, that the name has 1 to 64 characters and is not already used on the site (case-sensitive), that the event name or path is not empty, and that a path starts with `/` or is `*`. Opening `/settings/#goals-<site-id>` selects that site and scrolls the section into view.
+
 The Viewers section lists the viewers of a site. Pick a site, see its viewers, and add or remove a principal. A viewer cannot use `/settings/`.
 
 The Canister section shows the memory used (with its share of the limit), the memory limit and the backend version. See [Memory](#memory).

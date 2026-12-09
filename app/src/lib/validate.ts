@@ -1,4 +1,5 @@
 // Input validation of the settings forms.
+import type { Goal } from "@cloud-engine-analytics/shared/api-types.ts";
 
 export function isValidSiteId(id: unknown): id is string {
   return typeof id === "string" && /^[a-z0-9-]{1,64}$/.test(id);
@@ -71,4 +72,20 @@ export function validateCreate(
   if (invalid.length > 0) return { error: `Invalid origins: ${invalid.join(", ")}` };
   if (origins.length === 0) return { error: "A site needs at least one origin." };
   return { id, origins };
+}
+
+export function checkGoal(
+  input: { name: string; kind: "event" | "path"; value: string },
+  existing: Goal[],
+): { goal: Goal } | { error: string } {
+  const name = input.name.trim();
+  const value = input.value.trim();
+  if (existing.length > 19) return { error: "A site has at most 20 goals." };
+  const len = [...name].length;
+  if (len < 1 || len > 64) return { error: "A goal name has 1 to 64 characters." };
+  if (existing.some((g) => g.name === name)) return { error: "A goal with this name exists." };
+  if (value === "") return { error: input.kind === "event" ? "Enter an event name." : "Enter a path." };
+  if (input.kind === "path" && value !== "*" && !value.startsWith("/")) return { error: "A path starts with /." };
+  const kind = input.kind === "event" ? { event: value } : { path: value };
+  return { goal: { name, kind, currency: null } };
 }
