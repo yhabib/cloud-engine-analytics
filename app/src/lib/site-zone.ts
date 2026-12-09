@@ -18,12 +18,8 @@ let localDateFormat: Intl.DateTimeFormat | undefined;
 
 /** Offset in minutes of the last entry with from * 1000 <= ms; the first entry before it; 0 if empty. */
 export function offsetMinutesAt(offsets: readonly ZoneOffset[], ms: number): number {
-  if (!offsets.length) return 0;
-  let minutes = offsets[0].minutes;
-  for (const o of offsets) {
-    if (o.from * 1000 <= ms) minutes = o.minutes;
-    else break;
-  }
+  let minutes = offsets[0]?.minutes ?? 0;
+  for (const o of offsets) if (o.from * 1000 <= ms) minutes = o.minutes;
   return minutes;
 }
 
@@ -50,9 +46,10 @@ export function dayStartMs(offsets: readonly ZoneOffset[], day: number): number 
 
 /** Inclusive UTC hour span covering local `day`. */
 export function dayHours(offsets: readonly ZoneOffset[], day: number): { fromHour: number; toHour: number } {
-  const fromHour = Math.floor(dayStartMs(offsets, day) / HOUR_MS);
-  const toHour = Math.ceil(dayStartMs(offsets, day + 1) / HOUR_MS) - 1;
-  return { fromHour, toHour };
+  return {
+    fromHour: Math.floor(dayStartMs(offsets, day) / HOUR_MS),
+    toHour: Math.ceil(dayStartMs(offsets, day + 1) / HOUR_MS) - 1,
+  };
 }
 
 /** Local time at UTC `hour * HOUR_MS` as "HH:MM" (24-hour). */

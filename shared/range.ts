@@ -208,10 +208,11 @@ export function hourBuckets(
   toHour?: number,
   nowMs?: number,
 ): Bucket[] {
-  const hasRange = toHour !== undefined;
-  const from = hasRange ? (fromHourOrNowMs as number) : day * 24;
-  const to = hasRange ? toHour : from + 23;
-  const nowHour = Math.floor((hasRange ? (nowMs ?? Date.now()) : (fromHourOrNowMs ?? Date.now())) / HOUR_MS);
+  const from = toHour === undefined ? day * 24 : (fromHourOrNowMs as number);
+  const to = toHour ?? from + 23;
+  const nowHour = Math.floor(
+    (toHour === undefined ? (fromHourOrNowMs ?? Date.now()) : (nowMs ?? Date.now())) / HOUR_MS,
+  );
   const byHour = new Map<number, HourRow>();
   for (const r of Array.isArray(rows) ? rows : []) byHour.set(Number(r.hour), r);
   const out: Bucket[] = [];
