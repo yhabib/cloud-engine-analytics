@@ -354,9 +354,26 @@ suite("Hits", func() {
       let rows = Hits.rowsOf(s, "a", 0);
       assert rows.size() == n;
       assert rows[0].path == "/p0" and rows[0].visitor == 1;
-      assert rows[2839].path == "/p4" and rows[2839].minute == 2839 % 1440;
-      assert rows[2840].path == "/p0" and rows[2840].minute == 2840 % 1440;
+      // a version-4 chunk holds 2730 rows
+      assert rows[2729].path == "/p4" and rows[2729].minute == 2729 % 1440;
+      assert rows[2730].path == "/p0" and rows[2730].minute == 2730 % 1440;
       assert rows[2899].path == "/p4" and rows[2899].minute == 2899 % 1440;
+    });
+
+    test("new blocks are version 4 with 24-byte rows in chunks of 2730 rows; old versions read as before", func() {
+      var s = Hits.empty();
+      for (i in Nat.range(0, 2800)) {
+        s := Hits.record(s, "a", "v" # Nat.toText(i % 10), (i % 1440) * minNs, pv("/p" # Nat.toText(i % 5)), i < 10, Hits.maxRowsPerDay);
+      };
+      let b = Hits.blocksIn(s, "a", 0, 0)[0].block;
+      assert b.version == 4 and Hits.hasProps(b) and Hits.hasRevenue(b);
+      assert b.chunks.size() == 1 and b.chunks[0].size() == 2730 * 24;
+      assert b.active.size() >= 70 * 24;
+      let old = Hits.withVersion(b, 2);
+      assert old.version == 2 and old.chunks.size() == 0 and old.active.size() == 2800 * 23;
+      let s2 : Hits.State = { s with sites = PureMap.add(PureMap.empty<Text, PureMap.Map<Nat, Hits.Block>>(), Text.compare, "a", PureMap.add(PureMap.empty<Nat, Hits.Block>(), Nat.compare, 0, old)) };
+      assert Hits.rowsOf(s2, "a", 0) == Hits.rowsOf(s, "a", 0);
+      assert Hits.rawRowsOf(s2, "a", 0) == Hits.rawRowsOf(s, "a", 0);
     });
 
     test("buffer growth and freezing on a past day keep all rows readable", func() {

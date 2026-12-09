@@ -22,7 +22,7 @@ module {
   public let maxEventIds : Nat = 1000;
   /// Most rows a `filtered_stats` call may scan in the blocks of its read range. Set from
   /// `bench/filtered-stats.bench.mo`: the scan of this many rows in 90 blocks, with two filters,
-  /// uses about 1.82 billion instructions, a margin below the 2 billion the bench allows.
+  /// uses about 1.87 billion instructions (1.94 billion with the recut), with a country in each row, below the 2 billion the bench allows.
   public let maxScanRows : Nat = 100_000;
 
   /// Largest value stored in the minute field (clamped).
@@ -33,10 +33,11 @@ module {
   let maxVisitor : Nat = 131_071; // 17 bits
   let maxId : Nat = 1023; // 10 bits
   let other : Text = "(other)";
+  let none : Text = "(none)";
   let secPerDay : Nat = 86_400;
   let nsPerSec : Int = 1_000_000_000;
 
-  // Version 1 row format: 170 bits packed into 3 words (w0: 60 bits, w1: 60 bits, w2: 50 bits)
+  // Version 1 row format (versions 1..3; see version 4 below): 170 bits packed into 3 words (w0: 60 bits, w1: 60 bits, w2: 50 bits)
   // and serialized little-endian into 23 bytes per row (8 + 8 + 7 bytes).
   // Rows are written in place into a mutable `[var Nat8]` buffer (`active`; one heap word
   // for each element, so 8 heap bytes for each row byte). It grows by doubling from 8 rows
@@ -77,16 +78,28 @@ module {
   // "(other)" id for every new value). The entries (row, name id, value id) are in the side list
   // of `HitProps`, outside the block. A version-1 block has no properties and never gets any.
   //
-  // Version 3 blocks (all blocks created from the revenue-on-goals change on) keep everything
+  // Version 3 blocks (the blocks created by the revenue-on-goals change on) keep everything
   // version 2 has and may also have revenue on custom event rows: dimension 46 (`dimCurrency`)
   // maps currency texts to ids 1..1000 (`maxCurrencies`; a new currency beyond that is not
   // stored). The entries (row, currency id, amount in thousandths) are in the side list of
   // `HitRevenue`, outside the block. Version 1 and 2 blocks have no revenue and never get any.
+  //
+  // Version 4 blocks (all blocks created from the country change on) keep everything version 3
+  // has, but a row is 24 bytes: words 0 and 1 are the same, and word 2 is written and read as
+  // 8 bytes (still below 2^60):
+  //   bits 50..59 (10 bits): country id (0 = "(none)", not in the table)
+  // Dimension 64 (`dimCountry`) maps country keys (2-letter codes) to ids 1..1023; a new key
+  // beyond `maxEventIds` becomes "(other)". Version 1..3 blocks keep 23-byte rows (2840 rows per
+  // chunk), and their country id reads as 0. A version-4 chunk holds 2730 rows (65_520 bytes).
   let versionV2 : Nat = 2;
   let versionV3 : Nat = 3;
+  let versionV4 : Nat = 4;
   let bytesPerRowV1 : Nat = 23;
+  let bytesPerRowV4 : Nat = 24;
   // 2840 * 23 = 65_320 bytes: fits inside one 64 KiB Wasm page with < 0.4% overhead.
   let chunkRows : Nat = 2840;
+  // 2730 * 24 = 65_520 bytes: fits inside one 64 KiB Wasm page.
+  let chunkRowsV4 : Nat = 2730;
   let firstChunkRows : Nat = 8;
 
   public let dimPath : Nat = 0;
@@ -109,6 +122,8 @@ module {
   public let maxPropNames : Nat = 32;
   /// Currency texts of a version-3 block (ids 1..`maxCurrencies`); a currency beyond it is not stored.
   public let dimCurrency : Nat = 46;
+  /// Country keys of a version-4 block (ids 1..1023); id 0 is "(none)" and is not in the table.
+  public let dimCountry : Nat = 64;
   /// Most distinct currency texts in one block; a new currency beyond it is not stored.
   public let maxCurrencies : Nat = 1000;
   /// Largest revenue amount stored (in thousandths of a unit).
@@ -122,7 +137,7 @@ module {
     count : Nat;
     full : Bool;
     nextVisitor : Nat;
-    /// Frozen full chunks of `chunkRows * bytesPerRowV1` bytes each.
+    /// Frozen full chunks of `rowsPerChunk(version) * rowBytes(version)` bytes each.
     chunks : [Blob];
     /// Mutable buffer for the partial trailing chunk (`count % chunkRows` rows), empty until first write.
     active : [var Nat8];
@@ -205,7 +220,7 @@ module {
 
   func emptyBlock(startSec : Nat) : Block = {
     start = startSec;
-    version = versionV3;
+    version = versionV4;
     count = 0;
     full = false;
     nextVisitor = 1;
@@ -213,6 +228,11 @@ module {
     active = [var];
     tables = PureMap.empty<Nat, PureMap.Map<Text, Nat>>();
   };
+
+  func rowBytes(version : Nat) : Nat = if (version >= versionV4) bytesPerRowV4 else bytesPerRowV1;
+  func rowsPerChunk(version : Nat) : Nat = if (version >= versionV4) chunkRowsV4 else chunkRows;
+  // Bytes of word 2: 8 in a version-4 block, 7 before.
+  func w2Bytes(version : Nat) : Nat = if (version >= versionV4) 8 else 7;
 
   func clamp(x : Nat, hi : Nat) : Nat = if (x > hi) hi else x;
 
@@ -363,7 +383,7 @@ module {
   };
 
   // Freezes the partial buffer of every block of a past day into a Blob trimmed to its
-  // rows, so a kept block holds 23 bytes per row. Today's block keeps its buffer.
+  // rows, so a kept block holds one row size (23 or 24 bytes) per row. Today's block keeps its buffer.
   func freezeOld(s : State, today : Nat) : State {
     var changed = false;
     let sites = PureMap.map<Text, PureMap.Map<Nat, Block>, PureMap.Map<Nat, Block>>(
@@ -373,9 +393,9 @@ module {
         func(d, b) {
           if (d >= today or b.active.size() == 0) return b;
           changed := true;
-          let rem = b.count % chunkRows;
+          let rem = b.count % rowsPerChunk(b.version);
           let chunks = if (rem == 0) b.chunks else {
-            let bytes = Array.tabulate<Nat8>(rem * bytesPerRowV1, func(i) = b.active[i]);
+            let bytes = Array.tabulate<Nat8>(rem * rowBytes(b.version), func(i) = b.active[i]);
             Array.concat(b.chunks, [Array.toBlob(bytes)]);
           };
           { b with chunks; active = [var] };
@@ -400,9 +420,9 @@ module {
     for ((d, b) in PureMap.entries(ds)) {
       if (d >= oldest) {
         let nb : Block = if (d >= today or b.active.size() == 0) b else {
-          let rem = b.count % chunkRows;
+          let rem = b.count % rowsPerChunk(b.version);
           let chunks = if (rem == 0) b.chunks else {
-            let bytes = Array.tabulate<Nat8>(rem * bytesPerRowV1, func(i) = b.active[i]);
+            let bytes = Array.tabulate<Nat8>(rem * rowBytes(b.version), func(i) = b.active[i]);
             Array.concat(b.chunks, [Array.toBlob(bytes)]);
           };
           { b with chunks; active = [var] };
@@ -507,17 +527,20 @@ module {
     let w0 = VarArray.repeat<Nat>(0, n);
     let w1 = VarArray.repeat<Nat>(0, n);
     let w2 = VarArray.repeat<Nat>(0, n);
+    let rb = rowBytes(b.version);
+    let rpc = rowsPerChunk(b.version);
+    let wb = w2Bytes(b.version);
     var i = 0;
     var c = 0;
     while (c < b.chunks.size() and i < n) {
       let bytes = Blob.toArray(b.chunks[c]);
       var off = 0;
       var k = 0;
-      while (k < chunkRows and i < n) {
+      while (k < rpc and i < n) {
         w0[i] := Nat64.toNat(readLE(bytes, off, 8));
         w1[i] := Nat64.toNat(readLE(bytes, off + 8, 8));
-        w2[i] := Nat64.toNat(readLE(bytes, off + 16, 7));
-        off += bytesPerRowV1;
+        w2[i] := Nat64.toNat(readLE(bytes, off + 16, wb));
+        off += rb;
         i += 1;
         k += 1;
       };
@@ -527,8 +550,8 @@ module {
     while (i < n) {
       w0[i] := Nat64.toNat(readLEVar(b.active, off, 8));
       w1[i] := Nat64.toNat(readLEVar(b.active, off + 8, 8));
-      w2[i] := Nat64.toNat(readLEVar(b.active, off + 16, 7));
-      off += bytesPerRowV1;
+      w2[i] := Nat64.toNat(readLEVar(b.active, off + 16, wb));
+      off += rb;
       i += 1;
     };
     { w0; w1; w2 };
@@ -544,6 +567,25 @@ module {
   public func eventNameOfWord(w2 : Nat) : Nat = Nat64.toNat((Nat.toNat64(w2) >> 30) & 0x3FF);
   /// Event-value id of a word 2 (0 = no value).
   public func eventValueOfWord(w2 : Nat) : Nat = Nat64.toNat((Nat.toNat64(w2) >> 40) & 0x3FF);
+  /// Country id of a word 2 of a version-4 block; 0 ("(none)") for the words of older blocks.
+  public func countryOfWord(w2 : Nat) : Nat = Nat64.toNat((Nat.toNat64(w2) >> 50) & 0x3FF);
+  /// The country key of `id` in the block; "(none)" for id 0 or an unknown id.
+  public func countryText(b : Block, id : Nat) : Text {
+    if (id == 0) return none;
+    let t = textOf(b, dimCountry, id);
+    if (t == "") none else t;
+  };
+  /// The country keys of the block indexed by id (index 0 is "(none)").
+  public func countryTexts(b : Block) : [Text] {
+    let ts = textsOf(b, dimCountry);
+    Array.tabulate<Text>(ts.size(), func(i) = if (i == 0) none else ts[i]);
+  };
+  /// The id of country key `key` in the block: 0 for "(none)", null when the block has no such key.
+  public func countryIdOf(b : Block, key : Text) : ?Nat {
+    if (key == none) return ?0;
+    idOf(b, dimCountry, key);
+  };
+
   /// The id of dimension `dim` (0..10) of a row, from its three words.
   public func dimOfWords(dim : Nat, w0 : Nat, w1 : Nat, w2 : Nat) : Nat {
     let w : Nat64 = if (dim < 2) Nat.toNat64(w0) >> Nat.toNat64(40 + dim * 10) else if (dim < 8) Nat.toNat64(w1) >> Nat.toNat64((dim - 2) * 10) else Nat.toNat64(w2) >> Nat.toNat64((dim - 8) * 10);
@@ -601,12 +643,13 @@ module {
     maxRows : Nat,
     props : [(Text, Text)],
   ) : (State, HitProps.State) {
-    let (s1, p1, _) = recordWithRevenue(s, side, HitRevenue.empty(), site, visitor, nowNs, today, startSec, input, newSession, maxRows, props, null);
+    let (s1, p1, _) = recordCore(s, side, HitRevenue.empty(), site, visitor, nowNs, today, startSec, input, none, newSession, maxRows, props, null);
     (s1, p1);
   };
 
-  /// `recordWithProps` with the country key `country` of the page view (see `Geo.countryKey`).
-  /// A later change stores the country in the row; for now it is ignored.
+  /// `recordWithProps` with the country key `country` of the page view (see `Geo.countryKey`),
+  /// stored in the row of a version-4 block (an older block keeps 23-byte rows and reads
+  /// "(none)"). "(none)" is stored as id 0; a new key beyond `maxEventIds` ids becomes "(other)".
   public func recordWithCountry(
     s : State,
     side : HitProps.State,
@@ -621,8 +664,8 @@ module {
     maxRows : Nat,
     props : [(Text, Text)],
   ) : (State, HitProps.State) {
-    ignore country;
-    recordWithProps(s, side, site, visitor, nowNs, today, startSec, input, newSession, maxRows, props);
+    let (s1, p1, _) = recordCore(s, side, HitRevenue.empty(), site, visitor, nowNs, today, startSec, input, country, newSession, maxRows, props, null);
+    (s1, p1);
   };
 
   /// `recordWithProps` that also stores the revenue `rev` (amount in thousandths, currency) of the
@@ -641,6 +684,44 @@ module {
     today : Nat,
     startSec : Nat,
     input : Input,
+    newSession : Bool,
+    maxRows : Nat,
+    propList : [(Text, Text)],
+    rev : ?{ amount : Nat; currency : Text },
+  ) : (State, HitProps.State, HitRevenue.State) {
+    recordCore(s, props, revenue, site, visitor, nowNs, today, startSec, input, none, newSession, maxRows, propList, rev);
+  };
+
+  /// `recordWithRevenue` that also stores the country key `country` of the row (see
+  /// `recordWithCountry`). Same in-place buffer rule as `record`.
+  public func recordWithCountryRevenue(
+    s : State,
+    props : HitProps.State,
+    revenue : HitRevenue.State,
+    site : Text,
+    visitor : Text,
+    nowNs : Int,
+    today : Nat,
+    startSec : Nat,
+    input : Input,
+    country : Text,
+    newSession : Bool,
+    maxRows : Nat,
+    propList : [(Text, Text)],
+    rev : ?{ amount : Nat; currency : Text },
+  ) : (State, HitProps.State, HitRevenue.State) = recordCore(s, props, revenue, site, visitor, nowNs, today, startSec, input, country, newSession, maxRows, propList, rev);
+
+  func recordCore(
+    s : State,
+    props : HitProps.State,
+    revenue : HitRevenue.State,
+    site : Text,
+    visitor : Text,
+    nowNs : Int,
+    today : Nat,
+    startSec : Nat,
+    input : Input,
+    country : Text,
     newSession : Bool,
     maxRows : Nat,
     propList : [(Text, Text)],
@@ -714,7 +795,10 @@ module {
     let (t11, idEventName) = internDim(t10, dimEventName, input.eventName, true);
     let (t12, idEventValue) = internDim(t11, dimEventValue, input.eventValue, true);
 
-    let (w0, w1, w2) = packRow({
+    let v4 = block.version >= versionV4;
+    let (t13c, idCountry) = if (v4 and country != none) internDim(t12, dimCountry, country, true) else (t12, 0);
+
+    let (w0, w1, w2p) = packRow({
       minute = minuteOf(block.start, nowNs);
       path = idPath;
       referrer = idReferrer;
@@ -733,29 +817,33 @@ module {
       session = sessionNum;
     });
 
+    let w2 = if (v4) w2p | (Nat.toNat64(idCountry) << 50) else w2p;
+
+    let rb = rowBytes(block.version);
+    let rpc = rowsPerChunk(block.version);
     let rowIdx = block.count;
-    let slotInChunk = rowIdx % chunkRows;
+    let slotInChunk = rowIdx % rpc;
     // The buffer grows by doubling (from `firstChunkRows` rows) up to one full chunk,
     // so a block with few rows holds a small buffer.
-    let needed = (slotInChunk + 1) * bytesPerRowV1;
+    let needed = (slotInChunk + 1) * rb;
     let active = if (block.active.size() >= needed) block.active else {
       let old = block.active;
-      let size = Nat.min(Nat.max(old.size() * 2, firstChunkRows * bytesPerRowV1), chunkRows * bytesPerRowV1);
+      let size = Nat.min(Nat.max(old.size() * 2, firstChunkRows * rb), rpc * rb);
       let grown = VarArray.repeat<Nat8>(0, size);
       var i = 0;
       while (i < old.size()) { grown[i] := old[i]; i += 1 };
       grown;
     };
-    let off = slotInChunk * bytesPerRowV1;
+    let off = slotInChunk * rb;
     writeLE(active, off, w0, 8);
     writeLE(active, off + 8, w1, 8);
-    writeLE(active, off + 16, w2, 7);
+    writeLE(active, off + 16, w2, w2Bytes(block.version));
 
-    let chunks = if (slotInChunk + 1 == chunkRows) {
+    let chunks = if (slotInChunk + 1 == rpc) {
       Array.concat(block.chunks, [VarArray.toBlob(active)]);
     } else block.chunks;
 
-    var tables = t12;
+    var tables = t13c;
     var nextProps = props;
     if (input.eventName != "" and block.version >= versionV2) {
       for ((name, value) in propList.vals()) {
@@ -802,6 +890,32 @@ module {
     };
     let sites = PureMap.add(s1.sites, Text.compare, site, PureMap.add(ds, Nat.compare, today, nb));
     ({ s1 with sites; visitors }, nextProps, nextRevenue);
+  };
+
+  /// The block re-encoded as an older version `version` (1..3): 23-byte rows, the country ids
+  /// dropped (they read as 0), full chunks frozen and the partial tail in `active`. For tests of old blocks; can be recorded into.
+  public func withVersion(b : Block, version : Nat) : Block {
+    assert version < versionV4;
+    let cols = columns(b);
+    let rb = rowBytes(version);
+    let rpc = rowsPerChunk(version);
+    let chunks = List.empty<Blob>();
+    var tail : [var Nat8] = [var];
+    var i = 0;
+    while (i < b.count) {
+      let n = Nat.min(rpc, b.count - i);
+      let buf = VarArray.repeat<Nat8>(0, n * rb);
+      var k = 0;
+      while (k < n) {
+        writeLE(buf, k * rb, Nat.toNat64(cols.w0[i + k]), 8);
+        writeLE(buf, k * rb + 8, Nat.toNat64(cols.w1[i + k]), 8);
+        writeLE(buf, k * rb + 16, Nat.toNat64(cols.w2[i + k]) & 0x3_FFFF_FFFF_FFFF, 7);
+        k += 1;
+      };
+      if (n == rpc) List.add(chunks, VarArray.toBlob(buf)) else tail := buf;
+      i += n;
+    };
+    { b with version; chunks = List.toArray(chunks); active = tail };
   };
 
   /// True when the block can have properties (version >= 2); a version-1 block never has any.
@@ -865,21 +979,24 @@ module {
           case null [];
           case (?b) {
             let chunkBytes = Array.map<Blob, [Nat8]>(b.chunks, Blob.toArray);
+            let rb = rowBytes(b.version);
+            let rpc = rowsPerChunk(b.version);
+            let wb = w2Bytes(b.version);
             Array.tabulate<RawRow>(b.count, func(i) {
-              if (i / chunkRows < b.chunks.size()) {
-                let bytes = chunkBytes[i / chunkRows];
-                let off = (i % chunkRows) * bytesPerRowV1;
+              if (i / rpc < b.chunks.size()) {
+                let bytes = chunkBytes[i / rpc];
+                let off = (i % rpc) * rb;
                 unpackRow(
                   readLE(bytes, off, 8),
                   readLE(bytes, off + 8, 8),
-                  readLE(bytes, off + 16, 7),
+                  readLE(bytes, off + 16, wb),
                 );
               } else {
-                let off = (i % chunkRows) * bytesPerRowV1;
+                let off = (i % rpc) * rb;
                 unpackRow(
                   readLEVar(b.active, off, 8),
                   readLEVar(b.active, off + 8, 8),
-                  readLEVar(b.active, off + 16, 7),
+                  readLEVar(b.active, off + 16, wb),
                 );
               };
             });

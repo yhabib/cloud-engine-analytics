@@ -41,6 +41,7 @@ module {
     ("os", Hits.dimOs),
     ("language", Hits.dimLanguage),
     ("timeZone", Hits.dimTimeZone),
+    ("country", Hits.dimCountry),
   ];
   let eventDimension : Text = "event";
   let goalDimension : Text = "goal";
@@ -181,7 +182,9 @@ module {
     let ids = emptySet(b, dim);
     var any = false;
     for (k in keys.vals()) {
-      switch (Hits.idOf(b, dim, k)) {
+      // "(none)" is id 0 of the country dimension, and is not in the block tables
+      let found = if (dim == Hits.dimCountry) Hits.countryIdOf(b, k) else Hits.idOf(b, dim, k);
+      switch found {
         case (?id) { ids[id] := true; any := true };
         case null {};
       };
@@ -369,7 +372,7 @@ module {
     let w1 = p.cols.w1[i];
     let w2 = p.cols.w2[i];
     for (s in p.sets.vals()) {
-      let id = Hits.dimOfWords(s.dim, w0, w1, w2);
+      let id = if (s.dim == Hits.dimCountry) Hits.countryOfWord(w2) else Hits.dimOfWords(s.dim, w0, w1, w2);
       if (id >= s.ids.size() or not s.ids[id]) return false;
     };
     for (ps in p.propSessions.vals()) {
@@ -484,7 +487,7 @@ module {
   let cBounces : Nat = 4;
   let firstCap : Nat = 2048;
 
-  type Merged = { dims : [Table]; events : Table };
+  type Merged = { dims : [Table]; events : Table; countries : Table };
 
   let nDims : Nat = 11;
 
@@ -500,6 +503,7 @@ module {
   func newMerged() : Merged = {
     dims = Array.tabulate<Table>(nDims, func _ = newTable());
     events = newTable();
+    countries = newTable();
   };
 
   func grow(t : Table) {
@@ -558,6 +562,10 @@ module {
     views : [[var Nat]];
     visitors : [[var Nat]];
     sessions : [[var Nat]];
+    // by country id (index 0 = "(none)"); counted outside the loops over the generic dimensions
+    countryViews : [var Nat];
+    countryVisitors : [var Nat];
+    countrySessions : [var Nat];
     evCount : [var Nat];
     evVisitors : [var Nat];
     exits : [var Nat];
@@ -568,6 +576,9 @@ module {
     views = Array.tabulate<[var Nat]>(nDims, func d = zeros(b, d));
     visitors = Array.tabulate<[var Nat]>(nDims, func d = zeros(b, d));
     sessions = Array.tabulate<[var Nat]>(nDims, func d = zeros(b, d));
+    countryViews = zeros(b, Hits.dimCountry);
+    countryVisitors = zeros(b, Hits.dimCountry);
+    countrySessions = zeros(b, Hits.dimCountry);
     evCount = zeros(b, Hits.dimEventName);
     evVisitors = zeros(b, Hits.dimEventName);
     exits = zeros(b, Hits.dimPath);
@@ -575,9 +586,10 @@ module {
   };
 
   func listBlock(p : Prepared, lo : Nat, hi : Nat, lists : BlockLists) {
-    let { views; visitors; sessions; evCount; evVisitors; exits; bounces } = lists;
+    let { views; visitors; sessions; countryViews; countryVisitors; countrySessions; evCount; evVisitors; exits; bounces } = lists;
     let stamp = Array.tabulate<[var Nat]>(nDims, func d = VarArray.repeat<Nat>(0, views[d].size()));
     let evStamp = VarArray.repeat<Nat>(0, evCount.size());
+    let countryStamp = VarArray.repeat<Nat>(0, countryViews.size());
     let head = VarArray.repeat<Nat>(0, p.visitorSlots);
     let next = VarArray.repeat<Nat>(0, Nat.sub(hi, lo));
     let cols = p.cols;
@@ -598,6 +610,7 @@ module {
             views[d][Hits.dimOfWords(d, w0, w1, w2)] += 1;
             d += 1;
           };
+          countryViews[Hits.countryOfWord(w2)] += 1;
         } else evCount[name] += 1;
         let v = Hits.visitorOfWord(w0);
         if (v != 0 and v < p.visitorSlots) {
@@ -634,6 +647,12 @@ module {
             if fresh sessions[d][id] += 1;
             d += 1;
           };
+          let cid = Hits.countryOfWord(w2);
+          if (countryStamp[cid] != v) {
+            countryStamp[cid] := v;
+            countryVisitors[cid] += 1;
+          };
+          if fresh countrySessions[cid] += 1;
           if fresh {
             let slot = p.offsets[v] + session;
             if (p.pvCount[slot] == 1) bounces[Hits.dimOfWords(Hits.dimPath, w0, w1, w2)] += 1;
@@ -653,7 +672,7 @@ module {
   };
 
   func mergeBlockLists(b : Hits.Block, lists : BlockLists, m : Merged) {
-    let { views; visitors; sessions; evCount; evVisitors; exits; bounces } = lists;
+    let { views; visitors; sessions; countryViews; countryVisitors; countrySessions; evCount; evVisitors; exits; bounces } = lists;
     var d = 0;
     while (d < nDims) {
       let texts = Hits.textsOf(b, d);
@@ -673,6 +692,18 @@ module {
         id += 1;
       };
       d += 1;
+    };
+    let countries = Hits.countryTexts(b);
+    var cid = 0;
+    while (cid < countries.size()) {
+      if (countryViews[cid] > 0) {
+        let t = m.countries;
+        let c = entryOf(t, countries[cid]) * stride;
+        t.counts[c + cViews] += countryViews[cid];
+        t.counts[c + cVisitors] += countryVisitors[cid];
+        t.counts[c + cSessions] += countrySessions[cid];
+      };
+      cid += 1;
     };
     let names = Hits.textsOf(b, Hits.dimEventName);
     var id = 1;
@@ -752,7 +783,7 @@ module {
       oses = rowsOf(m.dims[8]);
       languages = rowsOf(m.dims[9]);
       timeZones = rowsOf(m.dims[10]);
-      countries = []; // filled by a later change
+      countries = rowsOf(m.countries);
       events = Array.map<Nat, Types.EventRow>(
         top(m.events, cViews),
         func e = { name = m.events.keys[e]; count = m.events.counts[e * stride + cViews]; visitors = m.events.counts[e * stride + cVisitors] },
