@@ -40,6 +40,7 @@ const guarded = {
   remove_site: { call: (a) => a.remove_site("other-site") },
   set_site_public: { call: (a) => a.set_site_public(SITE, true) },
   set_path_patterns: { call: (a) => a.set_path_patterns(SITE, ["/a/:id"]), controllerErr: true },
+  set_funnels: { call: (a) => a.set_funnels(SITE, []), controllerErr: true },
   set_site_time_zone: {
     call: (a) => a.set_site_time_zone(SITE, "Europe/Zurich", [{ from: 0n, minutes: 60n }]),
     controllerErr: true,
