@@ -1,4 +1,4 @@
-import type { ComponentChildren } from "preact";
+import type { ComponentChildren, ComponentType } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { MemoryWarning } from "../components/MemoryWarning.tsx";
@@ -14,18 +14,16 @@ import { FILTER_RANGE_TOO_LARGE } from "../lib/filters.ts";
 import { canisterParam } from "../lib/links.ts";
 import { reportStatus } from "../lib/status.ts";
 import { ownerCommand } from "../lib/onboarding.ts";
-import { type Bucket, parseParams, parseRoute, RANGES, sitePath } from "../lib/shared.ts";
+import { type Bucket, type Filter, parseParams, parseRoute, RANGES, sitePath } from "../lib/shared.ts";
 import { readSingleKeys, shortcutOf, writeSingleKeys } from "../lib/shortcuts.ts";
 import { ChartPanel } from "./ChartPanel.tsx";
 import { Devices } from "./Devices.tsx";
 import { Events } from "./Events.tsx";
 import { FilterBar } from "./FilterBar.tsx";
 import { Header } from "./Header.tsx";
-import { Help } from "./Help.tsx";
 import { Live } from "./Live.tsx";
 import { Pages } from "./Pages.tsx";
 import { Places } from "./Places.tsx";
-import { RangeDialog } from "./RangeDialog.tsx";
 import { ChartContext, type ChartLink } from "./scrub.ts";
 import { Sources } from "./Sources.tsx";
 import type { SiteActions, SiteState } from "./types.ts";
@@ -223,25 +221,65 @@ function SiteView({ site }: { site: string }) {
         </div>
       </main>
       <Footer />
-      <Help
-        open={help}
-        onClose={() => setHelp(false)}
-        singleKeys={singleKeys}
-        onSingleKeys={(on) => {
-          setSingleKeys(on);
-          writeSingleKeys(safeStorage(), on);
-        }}
-      />
-      <RangeDialog
-        open={custom}
-        onClose={() => setCustom(false)}
-        from={view.from}
-        to={view.to}
-        onApply={actions.selectCustomRange}
-      />
+      {help && (
+        <LazyHelp
+          open={help}
+          onClose={() => setHelp(false)}
+          singleKeys={singleKeys}
+          onSingleKeys={(on) => {
+            setSingleKeys(on);
+            writeSingleKeys(safeStorage(), on);
+          }}
+        />
+      )}
+      {custom && (
+        <LazyRangeDialog
+          open={custom}
+          onClose={() => setCustom(false)}
+          from={view.from}
+          to={view.to}
+          onApply={actions.selectCustomRange}
+        />
+      )}
     </ChartContext.Provider>
   );
 }
+
+function lazy<P extends object>(load: () => Promise<ComponentType<P>>) {
+  let loaded: ComponentType<P> | null = null;
+  let pending: Promise<ComponentType<P>> | null = null;
+  return function Lazy(props: P) {
+    const [Comp, setComp] = useState<ComponentType<P> | null>(() => loaded);
+    useEffect(() => {
+      if (loaded) return;
+      let cancelled = false;
+      pending ??= load().then(
+        (c) => {
+          loaded = c;
+          return c;
+        },
+        (err) => {
+          pending = null;
+          throw err;
+        },
+      );
+      pending.then(
+        (c) => {
+          if (!cancelled) setComp(() => c);
+        },
+        () => {},
+      );
+      return () => {
+        cancelled = true;
+      };
+    }, []);
+    return Comp ? <Comp {...props} /> : null;
+  };
+}
+
+const LazyGoals = lazy(() => import("./Goals.tsx").then((m) => m.Goals));
+const LazyHelp = lazy(() => import("./Help.tsx").then((m) => m.Help));
+const LazyRangeDialog = lazy(() => import("./RangeDialog.tsx").then((m) => m.RangeDialog));
 
 function Report({ state, actions }: { state: SiteState; actions: SiteActions }) {
   const { stats } = state;
@@ -260,6 +298,7 @@ function Report({ state, actions }: { state: SiteState; actions: SiteActions }) 
           <Devices stats={stats} onFilter={onFilter} />
         </div>
         <Events stats={stats} onFilter={onFilter} />
+        {state.range !== "realtime" && <LazyGoals state={state} onFilter={onFilter} />}
       </div>
     </div>
   );

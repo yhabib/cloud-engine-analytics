@@ -26,6 +26,7 @@
 <li><a href="#script-title">Install with the script tag</a></li>
 <li><a href="#package-title">Install with the npm package</a></li>
 <li><a href="#recipes-title">Recipes for dapps</a></li>
+<li><a href="#goals-title">Goals</a></li>
 <li><a href="#csp-title">Content Security Policy</a></li>
 <li><a href="#origins-title">Allowed origins and custom domains</a></li>
 <li><a href="#stores-title">What the canister stores</a></li>
@@ -68,7 +69,7 @@ icp deploy -e ic --engine <em>&lt;your-engine&gt;</em></code></pre>
 <p>The dashboard has <code>/</code> for all sites you can see, <code>/site/?id=&lt;site-id&gt;</code> for one site, and <code>/settings/</code> for settings. Owners can add dated notes to a site's chart. Notes stay in that browser.</p>
 <p>The Pages panel has an Engagement tab with the time on page and the scroll depth of each page. Time on page is the average engaged time of a page view, for example <code>1m 32s</code>. Scroll depth is the average share of the page those views scrolled, in percent, at most 100. A page with no engagement data shows no value. The tab needs <code>data-auto-events="engagement"</code> with <code>tracker.auto.js</code> and costs about one more update call per page view. It shows only when the range has engagement data, and it is hidden while a filter is set.</p>
 <p>The site page's sixth tile, Visit duration, shows the average time from the first to the last page view of a session, for example <code>1m 32s</code>. The average uses sessions from days with a duration sum. The tile shows a dash if the range has no duration data, and a note gives the first counted date if some days with sessions lack a sum. On daily and monthly charts, select the tile to chart the average or use <code>metric=visit-duration</code> in the address. When the tile compares periods, a longer visit is shown as a positive change. On hourly and minute charts the tile shows the average for the range and stays read-only, with no comparison.</p>
-<p>Click a row of Pages, Sources, Countries, Languages, Devices or Events to filter the site page to that segment. A filter bar above the metric tiles shows one chip per filter, with a remove button and Clear all. The filters live in the address as <code>f.&lt;dimension&gt;</code> parameters, for example <code>/site/?id=&lt;site-id&gt;&amp;f.path=/docs/&amp;f.browser=Firefox</code>, so a reload or a shared link shows the same segment. Filters count the raw hits of the last 90 days only: a range that starts earlier shows the notice "Filters use the last 90 days. Remove the filters to see older days." Realtime does not use filters.</p>
+<p>Click a row of Pages, Sources, Countries, Languages, Devices, Events or Goals to filter the site page to that segment. A filter bar above the metric tiles shows one chip per filter, with a remove button and Clear all. The filters live in the address as <code>f.&lt;dimension&gt;</code> parameters, for example <code>/site/?id=&lt;site-id&gt;&amp;f.path=/docs/&amp;f.browser=Firefox</code>, so a reload or a shared link shows the same segment. Filters count the raw hits of the last 90 days only: a range that starts earlier shows the notice "Filters use the last 90 days. Remove the filters to see older days." Realtime does not use filters.</p>
 <h3>Add the script tag</h3>
 <p>Add this tag to every page:</p>
 <div class="land-code">
@@ -212,6 +213,12 @@ tracker.track(name, value);</code></pre>
 </div>
 <p>The optional second argument is one value. It is stored as <code>name:value</code> (for example <code>wallet_connect:plug</code>) and counted like any custom event. Each part is cut to 64 characters. The limit of 1000 distinct event keys per day is the same, so values must come from a small fixed set, such as a wallet kind (<code>ii</code>, <code>plug</code>, <code>oisy</code>) or a method name.</p>
 <p><strong>Never send a principal, account ID, wallet address or any other user identifier as the name or the value.</strong></p>
+</section>
+
+<section aria-labelledby="goals-title">
+<h2 class="land-h2" id="goals-title">Goals</h2>
+<p>Define goals in the Goals section of <code>/settings/</code>. Pick a site and add a goal with a name (1 to 64 characters, unique per site) and a match: a Custom event (an event name such as <code>signup</code>) or a Page path (a path starting with <code>/</code>, or <code>*</code> to match every page). A path ending in <code>*</code> matches every page starting with the text before it, for example <code>/docs/*</code>. A site has at most 20 goals.</p>
+<p>The Goals panel on the site page shows, for each goal in stored order, the visitors who converted, the number of conversions and the conversion rate (converting visitors divided by the visitors of the range, rounded to one decimal). It counts the raw hits of the last 90 days, is hidden in Realtime, and has a Details dialog with CSV export. Clicking a goal filters the whole site page with <code>f.goal=&lt;name&gt;</code>, so the tiles, chart and Sources panel show only sessions that converted.</p>
 </section>
 
 <section aria-labelledby="csp-title">

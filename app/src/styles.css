@@ -32,3 +32,20 @@
 @import "../../shared/styles/table.css";
 @import "../../shared/styles/theme.css";
 @import "../styles/zone.css";
+
+.dash .ledger-goals {
+  margin-top: 72px;
+}
+
+.dash .ledger-goals--empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px 20px;
+  padding-top: 22px;
+  border-top: 1px solid var(--dash-head);
+}
+
+.dash .ledger-goals .ledger-line a {
+  text-decoration: underline;
+}
