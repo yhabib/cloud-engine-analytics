@@ -587,6 +587,168 @@ html {
   color: var(--dash-ink-2);
 }
 
+/* Where a page view goes: three routes and a table. */
+.land .land-routes {
+  display: grid;
+  gap: 14px;
+  margin-top: 56px;
+}
+
+.land .land-route {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  gap: 24px;
+  align-items: center;
+  padding: 22px 24px;
+  border: 1px solid var(--dash-rule);
+  border-radius: 18px;
+}
+
+.land .land-route-ours {
+  border-color: var(--dash-ink);
+  background: var(--dash-chip);
+}
+
+.land .land-route h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.land .land-route h3 small {
+  display: block;
+  margin-top: 2px;
+  font: 12px var(--font-mono);
+  letter-spacing: 0;
+  color: var(--dash-ink-3);
+}
+
+.land .land-hops {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+
+.land .land-hop {
+  padding: 7px 13px;
+  border-radius: 999px;
+  background: var(--dash-rule);
+  color: var(--dash-ink-2);
+}
+
+.land .land-hop-warn {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--dash-accent);
+  color: var(--dash-accent);
+}
+
+.land .land-hop-me {
+  background: var(--dash-ink);
+  color: var(--dash-paper);
+}
+
+.land .land-hop-arrow {
+  padding: 0;
+  background: none;
+  color: var(--dash-ink-3);
+}
+
+.land .land-cmp-scroll {
+  max-width: 100%;
+  margin-top: 56px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.land .land-cmp-scroll:focus-visible {
+  outline: 2px solid var(--dash-ink);
+  outline-offset: 4px;
+}
+
+.land .land-cmp {
+  width: 100%;
+  min-width: 720px;
+  border-collapse: collapse;
+  font-size: 16px;
+}
+
+.land .land-cmp th,
+.land .land-cmp td {
+  padding: 15px 16px 15px 0;
+  border-bottom: 1px solid var(--dash-rule);
+  text-align: left;
+  vertical-align: top;
+}
+
+.land .land-cmp thead th,
+.land .land-cmp thead td {
+  border-bottom-color: var(--dash-ink);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--dash-ink-2);
+}
+
+.land .land-cmp thead th:last-child,
+.land .land-cmp td:last-child {
+  padding-left: 16px;
+  background: var(--dash-chip);
+  color: var(--dash-ink);
+}
+
+.land .land-cmp tbody th {
+  width: 26%;
+  font-weight: 500;
+}
+
+.land .land-cmp td {
+  color: var(--dash-ink-2);
+}
+
+.land .land-cmp .land-cmp-grp th {
+  padding-top: 34px;
+  background: none;
+  font: 500 12px var(--font-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--dash-ink-3);
+}
+
+.land .land-st {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 1px 10px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.land .land-st-yes {
+  background: var(--dash-tile-4-bg);
+  color: var(--dash-tile-4-ink);
+}
+
+.land .land-st-part {
+  background: var(--dash-tile-2-bg);
+  color: var(--dash-tile-2-ink);
+}
+
+.land .land-st-soon {
+  background: var(--dash-tile-1-bg);
+  color: var(--dash-tile-1-ink);
+}
+
+.land .land-st-no {
+  background: var(--dash-rule);
+  color: var(--dash-ink-2);
+}
+
 .land .land-band {
   margin-top: clamp(88px, 11vw, 168px);
   padding-top: clamp(72px, 10vw, 150px);
@@ -723,6 +885,11 @@ html {
 }
 
 @media (max-width: 600px) {
+  .land .land-route {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
   /* The Copy button sits above the code, so it never covers a line when the block is scrolled. */
   .land .land-pre {
     padding: 52px 20px 18px;

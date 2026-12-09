@@ -95,18 +95,76 @@
 </div>
 </section>
 
-<section aria-labelledby="for-title">
-<h2 class="land-h2 land-rv" id="for-title">For teams with apps on a cloud engine.</h2>
-<p class="land-note">A <a href="https://opencloud.org">cloud engine</a> is a subnet of Internet Computer nodes that runs your team's apps as canisters, managed from the engine console. This suits a team that already runs its app on a cloud engine and wants visitor numbers without sending them to another company.</p>
-</section>
-
-<section id="compare" aria-labelledby="why-title">
-<h2 class="land-h2 land-rv" id="why-title">Why not Plausible or Google Analytics?</h2>
-<div class="land-limits">
-<div><h3>No third-party domain in your policy</h3><p>The script-src and connect-src of your <a href="/docs/index.html#csp-title">Content Security Policy</a> only name your own two canisters.</p></div>
-<div><h3>No account with another company</h3><p>There is nothing to sign up for. You install the app on your engine and sign in with your engine account.</p></div>
-<div><h3>No bill outside cycles</h3><p>It runs on your engine and is paid in cycles, like your other canisters.</p></div>
-<div><h3>Your team owns the data</h3><p>It stays in a canister that your team controls, and you can delete the data of a site.</p></div>
+<section id="compare" aria-labelledby="compare-title">
+<p class="land-eyebrow"><b>03</b> Where a page view goes</p>
+<h2 class="land-h2 land-rv" id="compare-title">A typical analytics tool sends it away. This one keeps it at home.</h2>
+<div class="land-routes">
+<div class="land-route">
+<h3>Hosted analytics<small>a service of another company</small></h3>
+<ol class="land-hops">
+<li class="land-hop">Your visitor</li>
+<li class="land-hop-arrow" aria-hidden="true">→</li>
+<li class="land-hop land-hop-warn">their script domain</li>
+<li class="land-hop-arrow" aria-hidden="true">→</li>
+<li class="land-hop land-hop-warn">their servers</li>
+<li class="land-hop-arrow" aria-hidden="true">→</li>
+<li class="land-hop land-hop-warn">their database</li>
+<li class="land-hop-arrow" aria-hidden="true">→</li>
+<li class="land-hop">your login on their site</li>
+</ol>
+</div>
+<div class="land-route">
+<h3>Self-hosted analytics<small>open source on your own server</small></h3>
+<ol class="land-hops">
+<li class="land-hop">Your visitor</li>
+<li class="land-hop-arrow" aria-hidden="true">→</li>
+<li class="land-hop">your server</li>
+<li class="land-hop-arrow" aria-hidden="true">→</li>
+<li class="land-hop">your database</li>
+<li class="land-hop-arrow" aria-hidden="true">+</li>
+<li class="land-hop land-hop-warn">you patch it, back it up and scale it</li>
+</ol>
+</div>
+<div class="land-route land-route-ours">
+<h3>Cloud Engine Analytics<small>two canisters on your engine</small></h3>
+<ol class="land-hops">
+<li class="land-hop">Your visitor</li>
+<li class="land-hop-arrow" aria-hidden="true">→</li>
+<li class="land-hop land-hop-me">your engine</li>
+</ol>
+</div>
+</div>
+<!-- biome-ignore lint/a11y/useSemanticElements lint/a11y/noNoninteractiveTabindex: a keyboard-focusable scroll region lets keyboard users scroll the wide table -->
+<div class="land-cmp-scroll" tabindex="0" role="region" aria-label="Comparison with typical analytics tools">
+<table class="land-cmp">
+<thead>
+<tr><td></td><th scope="col">Hosted analytics</th><th scope="col">Self-hosted analytics</th><th scope="col">Cloud Engine Analytics</th></tr>
+</thead>
+<tbody>
+<tr class="land-cmp-grp"><th colspan="4" scope="colgroup">Where we are different</th></tr>
+<tr><th scope="row">Where the data lives</th><td>On the servers of the provider</td><td>On a server that you operate</td><td>In a canister on your engine</td></tr>
+<tr><th scope="row">What you operate</th><td>Nothing</td><td>A server, a database, updates, backups</td><td>Nothing. The engine runs the canisters.</td></tr>
+<tr><th scope="row">Sign-in</th><td>An account with the provider</td><td>Accounts on your server</td><td>Internet Identity</td></tr>
+<tr><th scope="row">The bill</th><td>A monthly plan</td><td>The server, each month</td><td>Nothing extra. Your engine already runs it.</td></tr>
+<tr><th scope="row">Script domain in your <a href="/docs/index.html#csp-title">policy</a></th><td>The domain of the provider, or a proxy</td><td>Your analytics server</td><td>Your own canister</td></tr>
+<tr><th scope="row">Source code</th><td>Open or closed</td><td>Open</td><td>Open, Apache 2.0</td></tr>
+<tr class="land-cmp-grp"><th colspan="4" scope="colgroup">Where we are equal</th></tr>
+<tr><th scope="row">Visitors, page views, sessions, bounce rate</th><td><span class="land-st land-st-yes">Yes</span></td><td><span class="land-st land-st-yes">Yes</span></td><td><span class="land-st land-st-yes">Yes</span></td></tr>
+<tr><th scope="row">Sources, campaigns, pages, devices</th><td><span class="land-st land-st-yes">Yes</span></td><td><span class="land-st land-st-yes">Yes</span></td><td><span class="land-st land-st-yes">Yes</span></td></tr>
+<tr><th scope="row">Realtime and current visitors</th><td><span class="land-st land-st-yes">Yes</span></td><td><span class="land-st land-st-yes">Yes</span></td><td><span class="land-st land-st-yes">Yes</span></td></tr>
+<tr><th scope="row">Custom events, outbound links, downloads</th><td><span class="land-st land-st-yes">Yes</span></td><td><span class="land-st land-st-yes">Yes</span></td><td><span class="land-st land-st-yes">Yes</span></td></tr>
+<tr><th scope="row">Public dashboard and team members</th><td><span class="land-st land-st-yes">Yes</span></td><td><span class="land-st land-st-yes">Yes</span></td><td><span class="land-st land-st-yes">Yes</span></td></tr>
+<tr><th scope="row">CSV export</th><td><span class="land-st land-st-yes">Yes</span></td><td><span class="land-st land-st-yes">Yes</span></td><td><span class="land-st land-st-yes">Yes</span></td></tr>
+<tr class="land-cmp-grp"><th colspan="4" scope="colgroup">Where a typical tool does more today</th></tr>
+<tr><th scope="row">Visit duration, entry pages, page exclusion</th><td><span class="land-st land-st-yes">Yes</span></td><td><span class="land-st land-st-yes">Yes</span></td><td><span class="land-st land-st-soon">Coming</span></td></tr>
+<tr><th scope="row">Filter by a click on a row</th><td><span class="land-st land-st-yes">Yes</span></td><td><span class="land-st land-st-yes">Yes</span></td><td><span class="land-st land-st-yes">Yes</span> For the last 90 days.</td></tr>
+<tr><th scope="row">Country of a visitor</th><td>From the IP</td><td>From the IP</td><td><span class="land-st land-st-part">Partly</span> Approximate, from the time zone.</td></tr>
+<tr><th scope="row">API for the numbers</th><td>REST</td><td>REST</td><td><span class="land-st land-st-part">Partly</span> Candid queries on your canister.</td></tr>
+<tr><th scope="row">Regions and cities, time on page, scroll depth</th><td>Often</td><td>Often</td><td><span class="land-st land-st-no">No</span></td></tr>
+<tr><th scope="row">Funnels, revenue, saved segments</th><td>Often</td><td>Sometimes</td><td><span class="land-st land-st-no">No</span></td></tr>
+<tr><th scope="row">Email reports, alerts, imports</th><td>Often</td><td>Often</td><td><span class="land-st land-st-no">No</span></td></tr>
+</tbody>
+</table>
 </div>
 </section>
 
