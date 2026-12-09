@@ -89,8 +89,11 @@ module {
   public type Goal = { name : Text; kind : GoalKind; currency : ?Text };
 
   // Conversions of one goal: the rows that match the goal in a session that matches the filters, and the
-  // distinct visitors of those rows within a day, summed over the days.
-  public type GoalConversions = { name : Text; conversions : Nat; visitors : Nat };
+  // distinct visitors of those rows within a day, summed over the days. `currency` is the currency of the
+  // goal (null for a goal without one). `revenue` is the sum, in thousandths of a unit, of the amounts of
+  // the conversion rows whose revenue currency equals the goal currency, and `revenueCount` the number of
+  // those rows. Both are null when `currency` is null.
+  public type GoalConversions = { name : Text; conversions : Nat; visitors : Nat; currency : ?Text; revenue : ?Nat; revenueCount : ?Nat };
   // `visitors` is the visitors of the filtered range (the `total.visitors` of `filtered_stats`); `goals`
   // has one row per goal of the site in the stored order.
   public type Conversions = { firstDay : ?Nat; partial : Bool; visitors : Nat; goals : [GoalConversions] };
