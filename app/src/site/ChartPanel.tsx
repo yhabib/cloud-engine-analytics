@@ -73,7 +73,7 @@ export function ChartPanel({ state, actions }: { state: SiteState; actions: Site
                           checked={showPrevious}
                           onChange={(event) => setShowPrevious(event.currentTarget.checked)}
                         />{" "}
-                        Previous period
+                        Compare with previous period
                       </label>
                     )}
                     <p class="dash-zone-note" id="zone-note">
