@@ -23,6 +23,7 @@
 <script type="module" src="/ui/copy.js"></script>
 <script type="module" src="/preview.js"></script>
 <script type="module" src="/motion.js"></script>
+<script type="module" src="/receipt.js"></script>
 </head>
 <body class="dash land land-home">
 <div class="dash-sky"><div class="dash-wrap">
@@ -42,6 +43,58 @@
 </div></div>
 <div class="dash-wrap">
 <main class="land-main">
+<section id="zero" aria-labelledby="zero-title">
+<h2 class="land-eyebrow land-rv" id="zero-title"><b>01</b> What you do not get</h2>
+<div class="land-zero">
+<p class="land-zero-big" aria-hidden="true">0<span class="land-zero-dot"></span></p>
+<ul class="land-zero-list">
+<li><span aria-hidden="true">0</span><h3><span class="land-sr">0 </span>cookies</h3><p>The script sets no cookie and writes nothing to the browser. So you need no cookie banner for it.</p></li>
+<li><span aria-hidden="true">0</span><h3><span class="land-sr">0 </span>third parties</h3><p>No other company receives a page view. Your own canister serves the script, and your own canister stores the numbers.</p></li>
+<li><span aria-hidden="true">0</span><h3><span class="land-sr">0 </span>IP addresses stored</h3><p>The canister hashes the IP with a salt that changes each day. It never stores the IP, and it deletes the salt at 00:00 UTC.</p></li>
+<li><span aria-hidden="true">0</span><h3><span class="land-sr">0 </span>servers to run</h3><p>No virtual machine, no database, no backup job. Your engine runs two canisters like your other apps.</p></li>
+<li><span aria-hidden="true">0</span><h3><span class="land-sr">0 </span>plans and fees</h3><p>This product has no plan, no fee for each page view and no cycles to top up. Your engine already runs it.</p></li>
+<li><span aria-hidden="true">0</span><h3><span class="land-sr">0 </span>hidden code</h3><p>You can read each line that counts a visit. The license is Apache 2.0.</p></li>
+</ul>
+</div>
+</section>
+
+<section id="receipt" aria-labelledby="receipt-title">
+<div class="land-receipt">
+<div>
+<p class="land-eyebrow"><b>02</b> The receipt</p>
+<h2 class="land-h2 land-rv" id="receipt-title">This is all that we kept about your visit.</h2>
+<p class="land-note">The values on the receipt are real. Your browser read them just now, and they are what a page view sends to the canister. The canister stores them as one small row, without a name, an IP or an ID that lasts past the day.</p>
+<p class="land-note">At 00:00 UTC the canister deletes the salt of the day. After that, nobody can connect the row to you. Not your team, and not us.</p>
+</div>
+<!-- biome-ignore lint/a11y/useSemanticElements: the agreed markup is a div with an aria-label -->
+<div class="land-slip" role="group" aria-label="Receipt for your visit">
+<h3 class="land-slip-ln">Cloud Engine Analytics</h3>
+<p class="land-slip-c land-slip-ln">receipt for one page view</p>
+<hr class="land-slip-ln">
+<dl>
+<div class="land-slip-ln"><dt>Page</dt><dd id="receipt-page">/</dd></div>
+<div class="land-slip-ln"><dt>Came from</dt><dd id="receipt-ref">(direct)</dd></div>
+<div class="land-slip-ln"><dt>Language</dt><dd id="receipt-lang">-</dd></div>
+<div class="land-slip-ln"><dt>Time zone</dt><dd id="receipt-tz">-</dd></div>
+<div class="land-slip-ln"><dt>Device</dt><dd id="receipt-device">-</dd></div>
+<div class="land-slip-ln"><dt>Browser</dt><dd id="receipt-browser">-</dd></div>
+<div class="land-slip-ln"><dt>System</dt><dd id="receipt-os">-</dd></div>
+</dl>
+<hr class="land-slip-ln">
+<dl>
+<div class="land-slip-ln"><dt>Cookies set</dt><dd>0</dd></div>
+<div class="land-slip-ln"><dt>Browser storage used</dt><dd>0</dd></div>
+<div class="land-slip-ln"><dt>IP addresses stored</dt><dd>0</dd></div>
+<div class="land-slip-ln"><dt>Companies informed</dt><dd>0</dd></div>
+</dl>
+<hr class="land-slip-ln">
+<div class="land-slip-ln land-slip-tot"><span>PERSONAL DATA KEPT</span><span>0</span></div>
+<p class="land-slip-c land-slip-ln">Thank you for your visit.<br>We forget you at midnight (UTC).</p>
+<div class="land-slip-bc" aria-hidden="true"></div>
+</div>
+</div>
+</section>
+
 <section aria-labelledby="for-title">
 <h2 class="land-h2 land-rv" id="for-title">For teams with apps on a cloud engine.</h2>
 <p class="land-note">A <a href="https://opencloud.org">cloud engine</a> is a subnet of Internet Computer nodes that runs your team's apps as canisters, managed from the engine console. This suits a team that already runs its app on a cloud engine and wants visitor numbers without sending them to another company.</p>
@@ -55,20 +108,6 @@
 <div><h3>No bill outside cycles</h3><p>It runs on your engine and is paid in cycles, like your other canisters.</p></div>
 <div><h3>Your team owns the data</h3><p>It stays in a canister that your team controls, and you can delete the data of a site.</p></div>
 </div>
-</section>
-
-<section class="land-two" id="receipt" aria-labelledby="take-title">
-<div>
-<h2 class="land-h2 land-rv" id="take-title">What the script takes from a visitor.</h2>
-<p class="land-note">It counts a visit and forgets the person. The canister hashes the IP with a salt that changes at the local midnight of the site and lives one day at most, and never stores the IP.</p>
-</div>
-<ul class="land-ledger">
-<li><span class="land-k">Cookies</span><span class="land-v">0</span></li>
-<li><span class="land-k">Identifiers kept in the browser</span><span class="land-v">0</span></li>
-<li><span class="land-k">IP addresses stored</span><span class="land-v">0</span></li>
-<li><span class="land-k">Companies that receive the data</span><span class="land-v">0</span></li>
-<li class="land-ledger-size"><span class="land-k">Size of the script<small>gzipped, one request</small></span><span class="land-v">%TRACKER_KB%<small>kB</small></span></li>
-</ul>
 </section>
 
 <section class="land-two" id="install" aria-labelledby="install-title">

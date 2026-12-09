@@ -256,7 +256,6 @@ html {
   margin: 0 0 24px;
 }
 
-.land .land-ledger,
 .land .land-steps {
   list-style: none;
   margin: 0;
@@ -264,50 +263,206 @@ html {
   border-top: 1px solid var(--dash-ink);
 }
 
-.land .land-ledger li {
-  position: relative;
+/* Zero list */
+.land .land-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.land .land-zero {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: baseline;
-  gap: 20px;
-  padding: 17px 0 16px;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 0 64px;
+  align-items: start;
+  margin-top: 12px;
+}
+
+.land .land-zero-big {
+  position: sticky;
+  top: 24px;
+  margin: 0 0 0 -0.04em;
+  font-size: clamp(220px, 40vw, 620px);
+  line-height: 0.76;
+  font-weight: 500;
+  letter-spacing: -0.07em;
+  color: var(--dash-ink);
+}
+
+.land .land-zero-dot {
+  display: inline-block;
+  width: 0.13em;
+  height: 0.13em;
+  margin-left: 0.02em;
+  border-radius: 50%;
+  background: var(--dash-accent);
+}
+
+.land .land-zero-list {
+  list-style: none;
+  margin: clamp(20px, 6vw, 96px) 0 0;
+  padding: 0;
+  border-top: 1px solid var(--dash-ink);
+}
+
+.land .land-zero-list li {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  gap: 0 12px;
+  padding: 26px 0 28px;
   border-bottom: 1px solid var(--dash-rule);
 }
 
-.land .land-ledger-size::after {
+.land .land-zero-list li > span {
+  padding-top: 9px;
+  font: 13px var(--font-mono);
+  color: var(--dash-ink-3);
+}
+
+.land .land-zero-list h3 {
+  margin: 0;
+  font-size: clamp(24px, 2.8vw, 38px);
+  line-height: 1.1;
+  font-weight: 500;
+  letter-spacing: -0.035em;
+}
+
+.land .land-zero-list p {
+  grid-column: 2;
+  margin: 8px 0 0;
+  max-width: 52ch;
+  color: var(--dash-ink-2);
+}
+
+/* Receipt */
+.land .land-main #receipt {
+  margin-top: 104px;
+  padding: 88px 0;
+  background: var(--dash-code);
+  color: var(--dash-code-ink);
+  box-shadow: 0 0 0 100vmax var(--dash-code);
+  clip-path: inset(0 -100vmax);
+}
+
+.land #receipt .land-eyebrow {
+  color: var(--dash-code-dim);
+}
+
+.land #receipt .land-note {
+  color: var(--dash-code-dim);
+}
+
+.land .land-receipt {
+  display: grid;
+  grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+  gap: 48px 72px;
+  align-items: center;
+}
+
+.land .land-receipt .land-h2 {
+  margin-top: 20px;
+}
+
+.land .land-slip {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 440px;
+  margin-left: auto;
+  padding: 30px 28px 34px;
+  background: var(--dash-slip);
+  color: var(--dash-slip-ink);
+  font: 13.5px / 1.55 var(--font-mono);
+  transform: rotate(1.6deg);
+}
+
+.land .land-slip::before,
+.land .land-slip::after {
   content: "";
   position: absolute;
   left: 0;
-  bottom: -1px;
-  height: 2px;
-  width: 22%;
-  background: var(--dash-ink);
+  right: 0;
+  height: 10px;
+  background: radial-gradient(circle at 6px 0, transparent 5px, var(--dash-slip) 5.5px) -6px 0 / 12px 10px repeat-x;
 }
 
-.land .land-k {
-  font-weight: 500;
+.land .land-slip::before {
+  top: -9px;
+  transform: scaleY(-1);
 }
 
-.land .land-k small {
-  display: block;
-  margin-top: 2px;
-  font-size: 14px;
-  font-weight: 400;
-  color: var(--dash-ink-3);
+.land .land-slip::after {
+  bottom: -9px;
 }
 
-.land .land-v {
-  font-size: 26px;
-  font-weight: 500;
-  letter-spacing: -0.02em;
+.land .land-slip h3 {
+  margin: 0;
+  font: 600 15px var(--font-mono);
+  letter-spacing: 0.08em;
+  text-align: center;
+  text-transform: uppercase;
 }
 
-.land .land-v small {
-  margin-left: 4px;
-  font-size: 14px;
-  font-weight: 400;
-  letter-spacing: 0;
-  color: var(--dash-ink-3);
+.land .land-slip .land-slip-c {
+  margin: 2px 0 0;
+  text-align: center;
+  color: var(--dash-slip-ink);
+}
+
+.land .land-slip hr {
+  margin: 14px 0;
+  border: 0;
+  border-top: 1px dashed var(--dash-slip-ink);
+}
+
+.land .land-slip dl {
+  margin: 0;
+}
+
+.land .land-slip .land-slip-ln:is(div) {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.land .land-slip dt {
+  white-space: nowrap;
+}
+
+.land .land-slip dd {
+  margin: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.land .land-slip .land-slip-tot {
+  font-weight: 600;
+  font-size: 16px;
+}
+
+.land .land-slip .land-slip-c:last-of-type {
+  margin-top: 14px;
+}
+
+.land .land-slip-bc {
+  height: 40px;
+  margin-top: 18px;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--dash-slip-ink) 0 2px,
+    transparent 2px 5px,
+    var(--dash-slip-ink) 5px 6px,
+    transparent 6px 10px,
+    var(--dash-slip-ink) 10px 13px,
+    transparent 13px 15px
+  );
 }
 
 .land .land-steps li {
@@ -511,6 +666,26 @@ html {
     gap: 32px;
   }
 
+  .land .land-zero,
+  .land .land-receipt {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .land .land-zero-big {
+    position: static;
+    font-size: 64vw;
+  }
+
+  .land .land-zero-list {
+    margin-top: 28px;
+  }
+
+  .land .land-slip {
+    margin: 0 auto;
+    max-width: calc(100% - 24px);
+    transform: rotate(0.8deg);
+  }
+
   .land .land-strip {
     grid-template-columns: 1fr 1fr;
     gap: 36px 24px;
@@ -603,7 +778,21 @@ html {
     transform 700ms ease-out;
 }
 
+.js-motion .land-slip .land-slip-ln {
+  opacity: 0;
+  transform: translateY(-6px);
+}
+
+.js-motion .land-slip.land-in .land-slip-ln {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 260ms ease-out,
+    transform 260ms ease-out;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .js-motion .land-slip .land-slip-ln,
   .js-motion .land-hero .land-h1 .land-w,
   .js-motion .land-hero .land-h1 .land-dot,
   .js-motion .land-rv {

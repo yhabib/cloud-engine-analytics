@@ -84,6 +84,8 @@
   --dash-code-em: #f39a86;
   --dash-code-button: rgba(242, 239, 232, 0.12);
   --dash-code-button-hover: rgba(242, 239, 232, 0.2);
+  --dash-slip: #fffdf7;
+  --dash-slip-ink: #151412;
 }
 
 :root[data-theme="dark"] {
@@ -139,4 +141,6 @@
   --dash-code-em: #f39a86;
   --dash-code-button: rgba(242, 239, 232, 0.12);
   --dash-code-button-hover: rgba(242, 239, 232, 0.2);
+  --dash-slip: #f2efe8;
+  --dash-slip-ink: #151412;
 }
