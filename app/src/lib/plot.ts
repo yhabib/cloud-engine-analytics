@@ -1,8 +1,9 @@
 // Scales, coordinates, and labels for the site chart.
-import { type Bucket, formatMetric, metricValue, seriesKind, unitOf } from "./shared.ts";
+import { type Bucket, formatMetric, metricValue, type SiteTimeZone, seriesKind, unitOf } from "./shared.ts";
+import { UTC_SITE_ZONE } from "./site-zone.ts";
 import { hourDay, hourLabel, type Zone, zoneName } from "./zone.ts";
 
-type AxisOptions = { kind?: string; zone?: Zone; timeZone?: string };
+type AxisOptions = { kind?: string; zone?: Zone; site?: SiteTimeZone };
 
 const DAY_MS = 86400000;
 const shortWeekday = new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: "UTC" });
@@ -55,12 +56,16 @@ export function gridLines(top: number, metric?: string) {
 /**
  * One label per bar: {text, end}. The last one is "Today" or "This month".
  */
-export function axisLabels(series: readonly Bucket[], rangeId: string, { kind, zone, timeZone }: AxisOptions = {}) {
+export function axisLabels(
+  series: readonly Bucket[],
+  rangeId: string,
+  { kind, zone, site = UTC_SITE_ZONE }: AxisOptions = {},
+) {
   const n = series.length;
   const k = kind ?? seriesKind(rangeId);
   if (k === "hour") {
     return series.map((b, i) => ({
-      text: i % 6 === 0 ? hourLabel(b.hour ?? 0, zone ?? "utc", { timeZone }) : "",
+      text: i % 6 === 0 ? hourLabel(b.hour ?? 0, zone ?? "utc", site) : "",
       end: false,
     }));
   }
@@ -93,9 +98,15 @@ export function axisLabels(series: readonly Bucket[], rangeId: string, { kind, z
   });
 }
 
-export function chartLabel(metricUnit: string, rangeId: string, kind = seriesKind(rangeId), zone: Zone = "utc") {
+export function chartLabel(
+  metricUnit: string,
+  rangeId: string,
+  kind = seriesKind(rangeId),
+  zone: Zone = "utc",
+  site: SiteTimeZone = UTC_SITE_ZONE,
+) {
   const unit = kind === "month" ? "month" : kind === "hour" ? "hour" : kind === "minute" ? "minute" : "day";
-  return `${metricUnit} for each ${unit}${kind === "hour" ? ` (${zoneName(zone)})` : ""}. Use the arrow keys to read ${unit === "hour" ? "an" : "a"} ${unit}.`;
+  return `${metricUnit} for each ${unit}${kind === "hour" ? ` (${zoneName(zone, site)})` : ""}. Use the arrow keys to read ${unit === "hour" ? "an" : "a"} ${unit}.`;
 }
 
 /**
@@ -107,14 +118,15 @@ export function barText(
   rangeId: string,
   kind = seriesKind(rangeId),
   zone: Zone = "utc",
+  site: SiteTimeZone = UTC_SITE_ZONE,
 ) {
   const pad = (n: number) => String(n).padStart(2, "0");
   let when: string;
   if (b.hour != null && zone === "local") {
-    when = `${hourLabel(b.hour, zone)} to ${hourLabel(b.hour + 1, zone)} on ${hourDay(b.hour, zone)} (${zoneName(zone)})`;
+    when = `from ${hourLabel(b.hour, zone, site)} to ${hourLabel(b.hour + 1, zone, site)} on ${hourDay(b.hour, zone, site)} (${zoneName(zone, site)})`;
   } else if (b.hour != null) {
     const h = ((Number(b.hour) % 24) + 24) % 24;
-    when = `${pad(h)}:00 to ${pad((h + 1) % 24)}:00 UTC`;
+    when = `from ${pad(h)}:00 to ${pad((h + 1) % 24)}:00 UTC`;
   } else if (b.minute != null) {
     when = `${b.label} UTC`;
   } else {

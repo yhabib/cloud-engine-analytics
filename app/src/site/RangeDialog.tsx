@@ -1,9 +1,9 @@
 import { useEffect, useId, useState } from "preact/hooks";
 import { Dialog } from "../components/Dialog.tsx";
 import { checkRange } from "../lib/custom-range.ts";
-import { dayOfIso, isoOfDay, MAX_CUSTOM_DAYS, todayDay } from "../lib/shared.ts";
+import { dayOfIso, isoOfDay, MAX_CUSTOM_DAYS } from "../lib/shared.ts";
 
-// The custom range: two UTC dates, checked by checkRange.
+// The custom range: two dates of the site, checked by checkRange.
 export function RangeDialog(props: {
   open: boolean;
   onClose: () => void;
@@ -11,11 +11,13 @@ export function RangeDialog(props: {
   from: number | null;
   to: number | null;
   onApply: (from: number, to: number) => void;
+  today: number;
+  zoneName: string;
 }) {
-  const { open, onClose, from, to, onApply } = props;
+  const { open, onClose, from, to, onApply, today, zoneName } = props;
   return (
     <Dialog open={open} onClose={onClose} title="Custom range">
-      <RangeForm from={from} to={to} onClose={onClose} onApply={onApply} />
+      <RangeForm from={from} to={to} today={today} zoneName={zoneName} onClose={onClose} onApply={onApply} />
     </Dialog>
   );
 }
@@ -25,8 +27,10 @@ function RangeForm(props: {
   to: number | null;
   onClose: () => void;
   onApply: (from: number, to: number) => void;
+  today: number;
+  zoneName: string;
 }) {
-  const today = todayDay();
+  const { today } = props;
   const min = isoOfDay(today - (MAX_CUSTOM_DAYS - 1));
   const max = isoOfDay(today);
   const [start, setStart] = useState(props.from === null ? max : isoOfDay(props.from));
@@ -89,7 +93,7 @@ function RangeForm(props: {
             />
           </div>
         </div>
-        <p class="custom-picker__note">Dates are UTC days.</p>
+        <p class="custom-picker__note">Dates are in {props.zoneName}.</p>
         <p class="custom-picker__error" role="alert">
           {error}
         </p>

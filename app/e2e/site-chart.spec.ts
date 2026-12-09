@@ -80,27 +80,25 @@ test("Last 7 days compares all tiles and can draw the previous period", async ({
 });
 
 test.describe("hourly chart", () => {
-  test.use({ timezoneId: "America/New_York" });
-
-  test("the hourly range can switch from local time to UTC", async ({ page }) => {
+  test("the hourly range can switch from the site zone to UTC", async ({ page }) => {
     await page.clock.setFixedTime(NOW);
     await page.goto(SITE);
     await page.getByRole("button", { name: "last 30 days" }).click();
     await page.getByRole("menuitemradio", { name: /^Today/ }).click();
     const toggle = page.getByRole("checkbox", { name: "Hours in UTC" });
     await expect(toggle).not.toBeChecked();
-    await expect(page.locator("#zone-note")).toContainText("America/New_York");
-    await expect(page.locator("#axis")).toContainText("19:00");
-
-    await toggle.check();
-    await expect(page).toHaveURL(/range=today&.*tz=utc/);
-    await expect(page.locator("#zone-note")).toContainText("Hours are in UTC.");
+    await expect(page.locator("#zone-note")).toHaveText("Hours and days are in UTC.");
     await expect(page.locator("#axis")).toContainText("00:00");
     await expect(page.getByRole("img", { name: /^Visitors for each hour \(UTC\)/ })).toBeVisible();
 
+    await toggle.check();
+    await expect(page).toHaveURL(/range=today&.*tz=utc/);
+    await expect(page.locator("#zone-note")).toHaveText("Hours are in UTC. Days are in UTC.");
+    await expect(page.locator("#axis")).toContainText("00:00");
+
     await toggle.uncheck();
     await expect(page).not.toHaveURL(/tz=utc/);
-    await expect(page.locator("#axis")).toContainText("19:00");
+    await expect(page.locator("#zone-note")).toHaveText("Hours and days are in UTC.");
   });
 });
 
