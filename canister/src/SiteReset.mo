@@ -2,6 +2,7 @@ import PureMap "mo:core/pure/Map";
 import Text "mo:core/Text";
 import Durations "Durations";
 import HitProps "HitProps";
+import HitRevenue "HitRevenue";
 import Hits "Hits";
 import Live "Live";
 import SiteDays "SiteDays";
@@ -17,6 +18,7 @@ module {
     live : Live.State;
     hits : Hits.State;
     hitProps : HitProps.State;
+    hitRevenue : HitRevenue.State;
     durations : Durations.State;
     salts : PureMap.Map<Text, Visitor.Salt>;
   };
@@ -28,8 +30,9 @@ module {
       days = Store.resetSite(s.days, site, today);
       live = Live.deleteSite(s.live, site);
       hits;
-      // The side list goes with its block: dropped with it, frozen with it.
+      // The side lists go with their block: dropped with it, frozen with it.
       hitProps = HitProps.retainSite(s.hitProps, site, func(d) = Hits.hasBlock(hits, site, d), today);
+      hitRevenue = HitRevenue.retainSite(s.hitRevenue, site, func(d) = Hits.hasBlock(hits, site, d), today);
       durations = Durations.pruneSite(s.durations, site, today);
       salts = PureMap.remove(s.salts, Text.compare, site);
     };

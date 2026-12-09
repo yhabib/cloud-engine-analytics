@@ -57,7 +57,7 @@ suite("HitProps", func() {
     for (i in Nat.range(0, 8)) assert e[i] == (1, nameOf(i), "v" # Nat.toText(i));
     assert e[8] == (2, "n0", "other");
     let b = block(st, day);
-    assert Hits.hasProps(b) and b.version == 2;
+    assert Hits.hasProps(b) and b.version == 3;
     assert Hits.propNameId(b, "n3") == ?4;
     assert Hits.propNameId(b, "zz") == null;
     assert Hits.propValueId(b, 1, "other") == ?2;
