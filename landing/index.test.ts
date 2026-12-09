@@ -393,15 +393,20 @@ test("features: the dashboard grid of seven cells", () => {
 });
 
 test("what it cannot do: four limits", () => {
-  const { content } = labelledSection("limits-title");
+  const section = labelledSection("limits-title");
+  assert.equal(section.attrs.id, "limits");
+  const { content } = section;
+  const eyebrow = elements(content, "p").find(({ attrs }) => classes(attrs).includes("land-eyebrow"));
+  assert.ok(eyebrow);
+  assert.equal(elementText(eyebrow), "07 Honest limits");
   assert.deepEqual(elements(content, "h2").map(elementText), ["What it cannot do."]);
   assert.deepEqual(elements(content, "h3").map(elementText), [
     "Countries are approximate",
     "Numbers are estimates",
     "The IP passes through",
-    "100000 visitors a day per site",
+    "100,000 visitors a day for each site",
   ]);
-  assert.equal(elements(content, "p").length, 4);
+  assert.equal(elements(content, "p").filter(({ attrs }) => !classes(attrs).includes("land-eyebrow")).length, 4);
   assert.ok(visibleText(content).includes("at most 100000 distinct visitors per day of the site"));
 });
 
@@ -508,14 +513,95 @@ test("landing.css: the table scrolls on its own and the routes stack on a phone"
   assert.equal(find(".land .land-route", "(max-width: 600px)")?.["grid-template-columns"], "1fr");
 });
 
-test("cost section states the figure from README.md", () => {
-  const readme = readFileSync(join(here, "../README.md"), "utf8");
-  const found = [...readme.matchAll(/A page view costs about (\d+(?:\.\d)?) million cycles\./g)];
-  assert.equal(found.length, 1);
-  const n = found[0][1];
-  const cost = elementText(labelledSection("cost-title"));
-  assert.ok(cost.includes(`about ${n} million cycles`));
-  assert.ok(cost.includes(`about ${n} trillion cycles`));
+test("cost section: three zeros and a note", () => {
+  const section = labelledSection("cost-title");
+  assert.equal(section.attrs.id, "cost");
+  const eyebrow = elements(section.content, "p").find(({ attrs }) => classes(attrs).includes("land-eyebrow"));
+  assert.ok(eyebrow);
+  assert.equal(elementText(eyebrow), "06 Cost");
+  assert.deepEqual(elements(section.content, "h2").map(elementText), ["Unlimited page views. No extra bill."]);
+  const norm = (e: ClosedElement) => elementText(e).replace(/\s+/g, " ").trim();
+  assert.deepEqual(elements(section.content, "h3").map(norm), [
+    "0 plans",
+    "0 fees for each event",
+    "0 cycles to top up",
+  ]);
+  const facts = elements(section.content, "div").filter(({ attrs }) => classes(attrs).includes("land-fact"));
+  assert.deepEqual(
+    facts.map((f) => elementText(elements(f.content, "p")[0])),
+    [
+      "This product has no plan and no tier. Each feature is in each install.",
+      "A busy day costs the same as a quiet day. Count each page view.",
+      "On a cloud engine, the canisters need no cycles. There is no balance to watch.",
+    ],
+  );
+  const note = elements(section.content, "p").find(({ attrs }) => classes(attrs).includes("land-note"));
+  assert.ok(note);
+  assert.equal(
+    elementText(note),
+    "Your engine already runs the app. Analytics adds no plan, no fee for each event and no cycles. You pay for your engine, and that is all.",
+  );
+});
+
+test("the built page names no cycle amount", async () => {
+  const built = await builtIndex();
+  for (const word of ["XDR", "million cycles", "trillion cycles"]) assert.ok(!built.includes(word), word);
+});
+
+test("faq section: six questions", () => {
+  const section = labelledSection("faq-title");
+  assert.equal(section.attrs.id, "faq");
+  const eyebrow = elements(section.content, "p").find(({ attrs }) => classes(attrs).includes("land-eyebrow"));
+  assert.ok(eyebrow);
+  assert.equal(elementText(eyebrow), "08 Questions");
+  assert.deepEqual(elements(section.content, "h2").map(elementText), ["Before you install."]);
+  const details = elements(section.content, "details");
+  assert.equal(details.length, 6);
+  for (const d of details) assert.equal(elements(d.content, "summary").length, 1);
+  assert.deepEqual(
+    details.map((d) => elementText(elements(d.content, "summary")[0])),
+    [
+      "What is a cloud engine?",
+      "Can I count a site that does not run on my engine?",
+      "Do I need a cookie banner?",
+      "Who can see my numbers?",
+      "How do I upgrade?",
+      "Can I build it from the source?",
+    ],
+  );
+  assert.deepEqual(
+    details.map((d) => d.attrs.open !== undefined),
+    [true, false, false, false, false, false],
+  );
+  assert.deepEqual(links(section.content), [
+    ["https://opencloud.org", "Open Cloud"],
+    ["/docs/index.html#origins-title", "allowed origins"],
+    ["/docs/index.html#upgrade", "upgrade"],
+    ["/docs/index.html#install-title", "The docs"],
+  ]);
+  assert.doesNotMatch(elementText(section), otherProducts);
+});
+
+test("main sections come in order", () => {
+  const main = elements(html, "main")[0];
+  const ids: string[] = [];
+  let depth = 0;
+  for (const m of main.content.matchAll(/<(\/?)section\b([^>]*)>/g)) {
+    if (m[1]) depth--;
+    else {
+      if (depth === 0) ids.push(/\bid="([^"]*)"/.exec(m[2])?.[1] ?? "");
+      depth++;
+    }
+  }
+  assert.deepEqual(ids, ["zero", "receipt", "compare", "features", "install", "cost", "limits", "faq"]);
+});
+
+test("landing.css: the cost box is one column on a phone, the zero is giant", () => {
+  const rules = cssRules(readStyle("landing"));
+  const narrow = rules.find((r) => r.media === "(max-width: 900px)" && r.selectors.includes(".land .land-cost"));
+  assert.equal(narrow?.decls["grid-template-columns"], "minmax(0, 1fr)");
+  const zero = rules.find((r) => r.media === null && r.selectors.includes(".land .land-fact-n"));
+  assert.equal(zero?.decls["font-size"], "clamp(88px, 12vw, 176px)");
 });
 
 test("index.html has no style element or style attribute", () => {
