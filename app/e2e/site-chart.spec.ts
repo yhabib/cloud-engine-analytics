@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { expect, test } from "./helpers.ts";
 
 const SITE = "/site/?id=landing";
@@ -228,25 +229,32 @@ test.describe("switch row under the chart", () => {
     { width: 390, height: 844 },
   ];
 
-  // Each item's vertical center must match the other items on its own line.
-  async function expectCentered(page: import("@playwright/test").Page, selectors: string[]) {
-    const items: { top: number; center: number }[] = [];
-    for (const selector of selectors) {
-      const box = await page.locator(selector).boundingBox();
-      if (!box) throw new Error(`${selector} has no bounds`);
-      items.push({ top: box.y, center: box.y + box.height / 2 });
-    }
-    for (const a of items) {
-      for (const b of items) {
-        const sameLine = Math.abs(a.center - b.center) < Math.max(a.center - a.top, b.center - b.top);
-        if (sameLine) expect(Math.abs(a.center - b.center)).toBeLessThanOrEqual(1);
+  async function expectCentered(page: Page, width: number, lines: string[][]) {
+    const row = page.locator("#zone");
+    await expect(row).toBeVisible();
+    const bounds = await row.boundingBox();
+    if (!bounds) throw new Error("Switch row has no bounds");
+    expect(bounds.x).toBeGreaterThanOrEqual(0);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
+
+    let previousLineBottom = bounds.y;
+    for (const selectors of lines) {
+      const boxes = await Promise.all(
+        selectors.map(async (selector) => {
+          const box = await row.locator(selector).boundingBox();
+          if (!box) throw new Error(`${selector} has no bounds`);
+          return box;
+        }),
+      );
+      const center = boxes[0].y + boxes[0].height / 2;
+      for (const box of boxes) {
+        expect(box.y).toBeGreaterThanOrEqual(previousLineBottom);
+        expect(Math.abs(box.y + box.height / 2 - center)).toBeLessThanOrEqual(1);
+        expect(box.x + box.width).toBeLessThanOrEqual(bounds.x + bounds.width + 1);
       }
+      previousLineBottom = Math.max(...boxes.map((box) => box.y + box.height));
     }
-    const row = await page.locator("#zone").boundingBox();
-    const size = page.viewportSize();
-    if (!row || !size) throw new Error("No bounds");
-    expect(row.x + row.width).toBeLessThanOrEqual(size.width);
-    await expect(page.locator("body")).not.toHaveJSProperty("scrollWidth", size.width + 1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
 
   for (const viewport of VIEWPORTS) {
@@ -256,16 +264,30 @@ test.describe("switch row under the chart", () => {
       await page.goto(`${SITE}&range=7d`);
       await expect(page.getByRole("checkbox", { name: "Compare with previous period" })).toBeVisible();
       await expect(page.locator("#previous-switch-label")).toHaveText("Compare with previous period");
-      await expectCentered(page, ["#previous-switch-label", "#zone-note"]);
+      await expectCentered(page, viewport.width, [["#previous-switch-label", "#zone-note"]]);
     });
 
-    test(`both switches and the note share a center line at ${viewport.width}px on an hour range`, async ({ page }) => {
+    test(`the hourly switch row stays aligned at ${viewport.width}px`, async ({ page }) => {
       await page.setViewportSize(viewport);
       await page.clock.setFixedTime(NOW);
       await page.goto(`${SITE}&range=today`);
       await expect(page.getByRole("checkbox", { name: "Hours in UTC" })).toBeVisible();
       await expect(page.getByRole("checkbox", { name: "Compare with previous period" })).toBeVisible();
-      await expectCentered(page, ["#zone-switch-label", "#previous-switch-label", "#zone-note"]);
+      const switches = ["#zone-switch-label", "#previous-switch-label"];
+      await expectCentered(
+        page,
+        viewport.width,
+        viewport.width === 390 ? [switches, ["#zone-note"]] : [[...switches, "#zone-note"]],
+      );
+    });
+
+    test(`the note fits without switches at ${viewport.width}px`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await page.clock.setFixedTime(NOW);
+      await page.goto(`${SITE}&range=12m`);
+      await expect(page.locator("#zone-note")).toHaveText("Days are in UTC.");
+      await expect(page.locator("#zone .switch")).toHaveCount(0);
+      await expectCentered(page, viewport.width, [["#zone-note"]]);
     });
   }
 });
