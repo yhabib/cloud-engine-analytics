@@ -13,4 +13,5 @@ module {
   public let tooManyPathPatterns : Text = "too many path patterns";
   public let invalidTimeZone : Text = "invalid time zone";
   public let invalidOffsets : Text = "invalid offsets";
+  public let unknownFunnel : Text = "unknown funnel";
 };

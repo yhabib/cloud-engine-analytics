@@ -232,6 +232,17 @@ type FunnelStep =
    event: text;
    path: text;
  };
+type FunnelStats = 
+ record {
+   firstDay: opt nat;
+   partial: bool;
+   visitors: vec nat;
+ };
+type FunnelResult = 
+ variant {
+   err: text;
+   ok: FunnelStats;
+ };
 type Funnel = 
  record {
    name: text;
@@ -348,6 +359,8 @@ service : {
    vec Filter) -> (EventPropsResult) query;
   filtered_stats: (site: text, from: nat, to: nat, filters: vec Filter,
    recut: opt bool) -> (FilteredStatsResult) query;
+  funnel: (site: text, name: text, from: nat, to: nat, filters:
+   vec Filter) -> (FunnelResult) query;
   geo_begin: (version: text) -> (UnitResult);
   geo_chunk: (index: nat, data: blob) -> (UnitResult);
   geo_commit: (sha256: blob) -> (UnitResult);

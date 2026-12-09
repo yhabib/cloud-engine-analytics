@@ -111,6 +111,7 @@ export type Client = {
   stats(site: string, from: number, to: number): Promise<Stats>;
   filteredStats(site: string, from: number, to: number, filters: Filter[], recut?: boolean): Promise<FilteredStats>;
   conversions(site: string, from: number, to: number, filters: Filter[]): Promise<Conversions>;
+  funnel(site: string, name: string, from: number, to: number, filters: Filter[]): Promise<FunnelStats>;
   eventProps(site: string, from: number, to: number, event: string, filters: Filter[]): Promise<EventProps>;
   hourly(site: string, fromHour: number, toHour: number): Promise<HourRow[]>;
   overview(fromHour: number, toHour: number): Promise<SiteHours[]>;

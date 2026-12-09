@@ -9,7 +9,7 @@ module {
     {
       title = "notAuthorized";
       text = "not authorized";
-      methods = "get_owners,stats,hourly,realtime,live,filtered_stats,conversions,site_time_zone,list_goals";
+      methods = "get_owners,stats,hourly,realtime,live,filtered_stats,conversions,site_time_zone,list_goals,list_funnels,funnel";
       message = "This site is not public. Sign in as an owner to see it.";
     },
     {
@@ -21,31 +21,31 @@ module {
     {
       title = "notAnOwner";
       text = "not an owner";
-      methods = "add_owner,remove_owner,add_site,list_sites,remove_site,set_site_public,delete_site_data,set_owners,set_path_patterns,add_viewer,remove_viewer,list_viewers,resources,set_site_time_zone,set_goals";
+      methods = "add_owner,remove_owner,add_site,list_sites,remove_site,set_site_public,delete_site_data,set_owners,set_path_patterns,add_viewer,remove_viewer,list_viewers,resources,set_site_time_zone,set_goals,set_funnels";
       message = "not an owner";
     },
     {
       title = "unknownSite";
       text = "unknown site";
-      methods = "set_site_public,add_viewer,set_path_patterns,set_site_time_zone,set_goals";
+      methods = "set_site_public,add_viewer,set_path_patterns,set_site_time_zone,set_goals,set_funnels";
       message = "There is no site with this ID.";
     },
     {
       title = "invalidRange";
       text = "invalid range";
-      methods = "stats,hourly,overview,filtered_stats,conversions";
+      methods = "stats,hourly,overview,filtered_stats,conversions,funnel";
       message = "invalid range";
     },
     {
       title = "invalidFilter";
       text = "invalid filter";
-      methods = "filtered_stats,conversions";
+      methods = "filtered_stats,conversions,funnel";
       message = "invalid filter";
     },
     {
       title = "rangeTooLarge";
       text = "range too large for a filter";
-      methods = "filtered_stats,conversions";
+      methods = "filtered_stats,conversions,funnel";
       message = "range too large for a filter";
     },
     {
@@ -77,6 +77,12 @@ module {
       text = "invalid offsets";
       methods = "set_site_time_zone";
       message = "invalid offsets";
+    },
+    {
+      title = "unknownFunnel";
+      text = "unknown funnel";
+      methods = "funnel";
+      message = "unknown funnel";
     },
   ];
 };

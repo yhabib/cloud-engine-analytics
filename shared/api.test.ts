@@ -231,6 +231,41 @@ test("setFunnels and listFunnels throw the err text", async () => {
   await expect(c.listFunnels("s")).rejects.toSatisfy((e) => e instanceof Error && e.message === "not authorized");
 });
 
+test("idlFactory has funnel as a query with five arguments and one result", () => {
+  const f = idlFactory({ IDL })._fields.find(([name]) => name === "funnel")?.[1];
+  expect(f.annotations).toStrictEqual(["query"]);
+  expect(f.argTypes.length).toBe(5);
+  expect(f.retTypes.length).toBe(1);
+});
+
+test("funnel passes BigInt range and filters, and maps the reply to numbers", async () => {
+  const filters = [{ dimension: "country", keys: ["CH"] }];
+  const actor = {
+    funnel: async (...a) => {
+      expect(a).toStrictEqual(["s1", "Buy", 10n, 12n, filters]);
+      return { ok: { firstDay: [11n], partial: true, visitors: [5n, 3n, 1n] } };
+    },
+  };
+  expect(await createClient({ actor }).funnel("s1", "Buy", 10, 12, filters)).toStrictEqual({
+    firstDay: 11,
+    partial: true,
+    visitors: [5, 3, 1],
+  });
+  const empty = { funnel: async () => ({ ok: { firstDay: [], partial: false, visitors: [0n, 0n] } }) };
+  expect(await createClient({ actor: empty }).funnel("s1", "Buy", 1, 2, [])).toStrictEqual({
+    firstDay: null,
+    partial: false,
+    visitors: [0, 0],
+  });
+});
+
+test("funnel throws the err text", async () => {
+  const c = createClient({ actor: { funnel: async () => ({ err: "unknown funnel" }) } });
+  await expect(c.funnel("s", "x", 1, 2, [])).rejects.toSatisfy(
+    (e) => e instanceof Error && e.message === "unknown funnel",
+  );
+});
+
 test("idlFactory has conversions as a query with four arguments and one result", () => {
   const f = idlFactory({ IDL })._fields.find(([name]) => name === "conversions")?.[1];
   expect(f.annotations).toStrictEqual(["query"]);
