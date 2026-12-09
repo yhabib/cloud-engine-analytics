@@ -974,6 +974,98 @@ html {
   color: var(--dash-ink-2);
 }
 
+/* Cost: three facts in a box. */
+.land .land-cost {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 56px;
+  border: 1px solid var(--dash-ink);
+  border-radius: 24px;
+  overflow: hidden;
+}
+
+.land .land-fact {
+  min-width: 0;
+  padding: clamp(24px, 3.4vw, 44px);
+  border-left: 1px solid var(--dash-rule);
+  overflow-wrap: anywhere;
+}
+
+.land .land-fact:first-child {
+  border-left: 0;
+}
+
+.land .land-fact h3 {
+  margin: 0;
+  font-size: clamp(20px, 2vw, 26px);
+  font-weight: 500;
+  letter-spacing: -0.03em;
+}
+
+.land .land-fact-n {
+  display: block;
+  margin-bottom: 18px;
+  font-size: clamp(88px, 12vw, 176px);
+  font-weight: 500;
+  line-height: 0.82;
+  letter-spacing: -0.06em;
+}
+
+.land .land-fact p {
+  margin: 8px 0 0;
+  font-size: 15.5px;
+  color: var(--dash-ink-2);
+}
+
+/* Questions. */
+.land .land-faq {
+  margin-top: 56px;
+  border-top: 1px solid var(--dash-ink);
+}
+
+.land .land-faq details {
+  border-bottom: 1px solid var(--dash-rule);
+}
+
+.land .land-faq summary {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 22px 0;
+  font-size: clamp(19px, 2vw, 26px);
+  font-weight: 500;
+  letter-spacing: -0.025em;
+  cursor: pointer;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.land .land-faq summary::-webkit-details-marker {
+  display: none;
+}
+
+.land .land-faq summary::after {
+  content: "+";
+  flex: none;
+  font: 400 24px var(--font-mono, monospace);
+  color: var(--dash-ink-2);
+}
+
+.land .land-faq details[open] summary::after {
+  content: "\2212";
+}
+
+.land .land-faq summary:focus-visible {
+  outline: 2px solid var(--dash-ink);
+  outline-offset: 4px;
+}
+
+.land .land-faq p {
+  margin: 0 0 24px;
+  max-width: 70ch;
+  color: var(--dash-ink-2);
+}
+
 /* Where a page view goes: three routes and a table. */
 .land .land-routes {
   display: grid;
@@ -1248,6 +1340,19 @@ html {
   .land .land-limits {
     grid-template-columns: 1fr;
     gap: 26px;
+  }
+
+  .land .land-cost {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .land .land-fact {
+    border-left: 0;
+    border-top: 1px solid var(--dash-rule);
+  }
+
+  .land .land-fact:first-child {
+    border-top: 0;
   }
 
   .dash.land {
