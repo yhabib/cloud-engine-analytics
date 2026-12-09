@@ -234,33 +234,35 @@ module {
           g += 1;
         };
         if (goalFilter == 0) return null;
-      } else if (propNameOf(f.dimension) != null) {
-        let ?name = propNameOf(f.dimension) else return null;
-        if (not Hits.hasProps(b)) return null;
-        let ?nid = Hits.propNameId(b, name) else return null;
-        let ids = VarArray.repeat<Bool>(false, Array.size(Hits.propValues(b, nid)));
-        var any = false;
-        for (k in f.keys.vals()) {
-          switch (Hits.propValueId(b, nid, k)) {
-            case (?id) { if (id < ids.size()) { ids[id] := true; any := true } };
-            case null {};
-          };
-        };
-        if (not any) return null;
-        propSets := Array.concat(propSets, [(nid, ids)]);
       } else if (f.dimension == eventDimension) {
         hasEvent := true;
         events := eventSets(b, f.keys);
         switch events { case null return null; case _ {} };
-      } else {
-        switch (dimNumber(f.dimension)) {
-          case (?d) {
-            switch (dimSet(b, d, f.keys)) {
-              case (?s) dimSets := Array.concat(dimSets, [s]);
-              case null return null;
+      } else switch (propNameOf(f.dimension)) {
+        case (?name) {
+          if (not Hits.hasProps(b)) return null;
+          let ?nid = Hits.propNameId(b, name) else return null;
+          let ids = VarArray.repeat<Bool>(false, Array.size(Hits.propValues(b, nid)));
+          var any = false;
+          for (k in f.keys.vals()) {
+            switch (Hits.propValueId(b, nid, k)) {
+              case (?id) { if (id < ids.size()) { ids[id] := true; any := true } };
+              case null {};
             };
           };
-          case null return null;
+          if (not any) return null;
+          propSets := Array.concat(propSets, [(nid, ids)]);
+        };
+        case null {
+          switch (dimNumber(f.dimension)) {
+            case (?d) {
+              switch (dimSet(b, d, f.keys)) {
+                case (?s) dimSets := Array.concat(dimSets, [s]);
+                case null return null;
+              };
+            };
+            case null return null;
+          };
         };
       };
     };
@@ -979,10 +981,14 @@ module {
       let pc = Hits.propColumns(b, side);
       let names = Hits.propNames(b);
       let values = Array.tabulate<[Text]>(names.size(), func i = Hits.propValues(b, i));
-      // counts and visitor stamps by (name id, value id)
+      // counts and visitor stamps by (name id, value id); matching entries are chained by visitor so
+      // Pass 2 can count distinct visitors with `stamp` even when visitors interleave in row order.
       let counts = Array.tabulate<[var Nat]>(names.size(), func i = VarArray.repeat<Nat>(0, values[i].size()));
       let visitors = Array.tabulate<[var Nat]>(names.size(), func i = VarArray.repeat<Nat>(0, values[i].size()));
       let stamp = Array.tabulate<[var Nat]>(names.size(), func i = VarArray.repeat<Nat>(0, values[i].size()));
+      let head = VarArray.repeat<Nat>(0, p.visitorSlots);
+      let next = VarArray.repeat<Nat>(0, pc.rows.size());
+      var anyVis = false;
       var e = 0;
       while (e < pc.rows.size()) {
         let row = pc.rows[e];
@@ -995,15 +1001,31 @@ module {
               counts[nid][vid] += 1;
               if (slot != noSlot) {
                 let v = Hits.visitorOfWord(p.cols.w0[row]);
-                if (stamp[nid][vid] != v) {
-                  stamp[nid][vid] := v;
-                  visitors[nid][vid] += 1;
-                };
+                next[e] := head[v];
+                head[v] := e + 1;
+                anyVis := true;
               };
             };
           };
         };
         e += 1;
+      };
+      if anyVis {
+        var v = 1;
+        while (v < p.visitorSlots) {
+          var k = head[v];
+          while (k != 0) {
+            let idx = Nat.sub(k, 1);
+            k := next[idx];
+            let nid = pc.names[idx];
+            let vid = pc.values[idx];
+            if (stamp[nid][vid] != v) {
+              stamp[nid][vid] := v;
+              visitors[nid][vid] += 1;
+            };
+          };
+          v += 1;
+        };
       };
       var nid = 1;
       while (nid < names.size()) {

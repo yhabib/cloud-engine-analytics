@@ -11,7 +11,7 @@ import HitProps "../src/HitProps";
 import Hits "../src/Hits";
 import Types "../src/Types";
 
-// Measured event_props: 1385914122 instructions
+// Measured event_props: 1396058872 instructions
 // (the `event_props` row below: 90 days, Hits.maxScanRows rows, 8 properties on each event row, the path and event filters)
 module {
   /// Most instructions the `filtered_stats` call of the widest range may use.

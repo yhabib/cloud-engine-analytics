@@ -89,6 +89,24 @@ suite("event_props", func() {
     ];
   });
 
+  test("interleaved visitors are counted once per day", func() {
+    var s : St = { h = Hits.empty(); p = HitProps.empty() };
+    let d = 10 * dayNs;
+    s := put(s, "a", d, pv("/"), true, []);
+    s := put(s, "b", d + minNs, pv("/"), true, []);
+    s := put(s, "a", d + 2 * minNs, ev("e"), false, [("k", "x")]);
+    s := put(s, "b", d + 3 * minNs, ev("e"), false, [("k", "x"), ("m", "1")]);
+    s := put(s, "a", d + 4 * minNs, ev("e"), false, [("k", "x")]);
+    s := put(s, "b", d + 5 * minNs, ev("e"), false, [("k", "x"), ("m", "1")]);
+    // second session for visitor a on the same day still counts as the same visitor
+    s := put(s, "a", d + 6 * minNs, pv("/"), true, []);
+    s := put(s, "a", d + 7 * minNs, ev("e"), false, [("k", "x"), ("m", "1")]);
+    assert ep(s, "e", []) == [
+      { name = "k"; values = [vr("x", 5, 2)] },
+      { name = "m"; values = [vr("1", 3, 2)] },
+    ];
+  });
+
   test("ties sort by value ascending", func() {
     var s = withPv();
     for (x in ["b", "c", "a"].vals()) { s := put(s, "v", 10 * dayNs, ev("e"), false, [("k", x)]) };
