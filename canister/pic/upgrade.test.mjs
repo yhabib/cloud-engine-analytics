@@ -4,8 +4,9 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import assert from "node:assert/strict";
+import { idlFactory } from "../../shared/api.ts";
 import {
-  idlFactory,
+  idlFactory as picIdlFactory,
   headWasm,
   startPic,
   identities,
@@ -22,7 +23,7 @@ import { baseVersions, baseWasm } from "./base.mjs";
 process.env.TMPDIR = mkdtempSync(join(tmpdir(), "cea-upgrade-"));
 
 // Keep shared record fields for comparisons and decode each baseline's return types.
-function reducedIdl({ withBounces, withResults }) {
+function reducedIdl({ withBounces, withResults, hasDurations }) {
   return ({ IDL }) => {
     const result = (type) => [IDL.Variant({ ok: type, err: IDL.Text })];
     const update = withResults ? result(IDL.Null) : [];
@@ -45,6 +46,7 @@ function reducedIdl({ withBounces, withResults }) {
     const EventRow = IDL.Record({ count: IDL.Nat, name: IDL.Text });
     const Stats = IDL.Record({
       days: IDL.Vec(DayRow),
+      ...(hasDurations ? { durations: IDL.Vec(IDL.Record({ day: IDL.Nat, seconds: IDL.Nat })) } : {}),
       events: IDL.Vec(EventRow),
       paths: IDL.Vec(Row),
       referrers: IDL.Vec(Row),
@@ -108,6 +110,7 @@ for (const version of versions) {
       "utf8",
     );
     const hasBounces = /\bbounces\b/.test(did);
+    const hasDurations = /\bdurations\b/.test(did);
     const withResults = /\bget_owners\s*:\s*\(\)\s*->\s*\(\w*Result(?:_\d+)?\)/.test(did);
     const readBase = withResults ? okOf : (value) => value;
     const head = await headWasm();
@@ -120,9 +123,12 @@ for (const version of versions) {
       const { actor: old, canisterId } = await installCanister(
         pic,
         wasm,
-        reducedIdl({ withBounces: false, withResults }),
+        reducedIdl({ withBounces: false, withResults, hasDurations }),
       );
-      const oldB = pic.createActor({ idlFactory: reducedIdl({ withBounces: true, withResults }), canisterId });
+      const oldB = pic.createActor({
+        idlFactory: reducedIdl({ withBounces: true, withResults, hasDurations }),
+        canisterId,
+      });
       const asOwner = (a) => a.setIdentity(owner);
       asOwner(oldB);
       old.setIdentity(controller);
@@ -141,6 +147,10 @@ for (const version of versions) {
         await pic.tick();
         for (const site of SITES) {
           await send(site, "10.0.0.1", ua, { p: "/", r: "https://news.example/post", l: "en", z: "Europe/Zurich" });
+          if (hasDurations) {
+            await pic.advanceTime(10_000);
+            await pic.tick();
+          }
           await send(site, "10.0.0.1", ua, { p: "/docs/", l: "en", z: "Europe/Zurich" });
           await send(site, "10.0.0.2", mobile, { p: "/", u: "newsletter", l: "de", z: "Europe/Berlin" });
           await send(site, "10.0.0.3", ua, { p: "/pricing", r: "https://search.example/?q=x" });
@@ -176,6 +186,12 @@ for (const version of versions) {
         assert.equal(statsBefore[site].total.views, 8n);
         assert.ok(statsBefore[site].paths.length >= 3);
         assert.ok(statsBefore[site].events.length >= 1);
+        if (hasDurations) {
+          assert.deepEqual(statsBefore[site].durations, [
+            { day: BigInt(DAY1), seconds: 10n },
+            { day: BigInt(DAY2), seconds: 10n },
+          ]);
+        }
       }
 
       // Month check. Limit: the public API cannot see `upTo`, and a dropped rollup would be rebuilt
@@ -194,7 +210,7 @@ for (const version of versions) {
         assert.deepEqual(marchBefore[site].referrers, statsBefore[site].referrers, `${site} march referrers`);
         assert.deepEqual(marchBefore[site].events, statsBefore[site].events, `${site} march events`);
       }
-      const checkMonths = async (actor, label) => {
+      const checkMonths = async (actor, label, dayStats) => {
         const now = await readMarch(actor);
         for (const site of SITES) {
           const a = now[site];
@@ -202,6 +218,8 @@ for (const version of versions) {
           const strip = ({ bounces, ...r }) => r;
           assert.deepEqual(strip(a.total), strip(b.total), `${label} ${site} march total`);
           assert.deepEqual(a.days.map(strip), b.days.map(strip), `${label} ${site} march days`);
+          assert.deepEqual(a.durations, hasDurations ? b.durations : [], `${label} ${site} march durations`);
+          assert.deepEqual(a.durations, dayStats[site].durations, `${label} ${site} month and day durations`);
           assert.deepEqual(a.paths, b.paths, `${label} ${site} march paths`);
           assert.deepEqual(a.referrers, b.referrers, `${label} ${site} march referrers`);
           assert.deepEqual(
@@ -232,6 +250,7 @@ for (const version of versions) {
           const strip = ({ bounces, ...r }) => r;
           assert.deepEqual(strip(a.total), strip(b.total), `${label} ${site} total`);
           assert.deepEqual(a.days.map(strip), b.days.map(strip), `${label} ${site} days`);
+          assert.deepEqual(a.durations, hasDurations ? b.durations : [], `${label} ${site} durations`);
           assert.deepEqual(a.paths, b.paths, `${label} ${site} paths`);
           assert.deepEqual(a.referrers, b.referrers, `${label} ${site} referrers`);
           // Events stored before visitors existed keep their count and have 0 visitors.
@@ -253,6 +272,7 @@ for (const version of versions) {
             for (const d of a.days) assert.equal(d.bounces, 0n, `${label} ${site} day bounces`);
           }
         }
+        await checkMonths(actor, label, now);
       };
 
       await upgradeCanister(pic, canisterId, head);
@@ -263,22 +283,26 @@ for (const version of versions) {
       assert.deepEqual(okOf(await actor.list_sites()), expectedSites);
       assert.deepEqual(await actor.list_public_sites(), before.pub);
       await check(actor, "after upgrade");
-      await checkMonths(actor, "after upgrade");
 
-      // Still works. The time is in April now, so the new view lands on the April day.
-      const aprilViews = async (a) => okOf(await a.stats("alpha", BigInt(APRIL_DAY), BigInt(APRIL_DAY))).total.views;
-      const aprilBefore = await aprilViews(actor);
-      const status = await beacon(actor, {
-        site: "alpha",
-        origin: origin("alpha"),
-        ip: "10.0.0.9",
-        userAgent: ua,
-        body: form({ p: "/new" }),
-      });
-      assert.equal(status, 204);
-      const grown = okOf(await actor.stats("alpha", BigInt(DAY1), BigInt(DAY2)));
-      assert.equal(await aprilViews(actor), aprilBefore + 1n);
-      assert.equal(grown.total.views, statsBefore.alpha.total.views);
+      // The shared API factory decodes durations. Use the PocketIC factory to send HTTP beacons.
+      const ingress = pic.createActor({ idlFactory: picIdlFactory, canisterId });
+      const sendHead = (ip, path) =>
+        beacon(ingress, { site: "alpha", origin: origin("alpha"), ip, userAgent: ua, body: form({ p: path }) });
+      const readApril = async (a) => okOf(await a.stats("alpha", BigInt(APRIL_DAY), BigInt(APRIL_DAY)));
+      const aprilBefore = await readApril(actor);
+      const march = (await read(actor)).stats.alpha;
+      assert.equal(await sendHead("10.0.0.9", "/new"), 204);
+      await pic.advanceTime(40_000);
+      await pic.tick();
+      assert.equal(await sendHead("10.0.0.9", "/new"), 204);
+      const aprilAfter = await readApril(actor);
+      assert.equal(aprilAfter.total.views, aprilBefore.total.views + 2n);
+      assert.deepEqual(aprilAfter.durations, [
+        { day: BigInt(APRIL_DAY), seconds: (aprilBefore.durations[0]?.seconds ?? 0n) + 40n },
+      ]);
+      const grown = (await read(actor)).stats.alpha;
+      assert.deepEqual(grown.days, march.days);
+      assert.deepEqual(grown.total, march.total);
       const hour = BigInt(Math.floor(APRIL_NOW / 3_600_000));
       okOf(await actor.hourly("alpha", hour - 24n, hour + 1n));
       okOf(await actor.overview(hour - 24n, hour + 1n));
@@ -295,18 +319,12 @@ for (const version of versions) {
       assert.deepEqual(sb.days, okOf(await actor.stats("beta", BigInt(DAY1), BigInt(DAY2))).days);
       assert.deepEqual(okOf(await again.list_sites()), expectedSites);
       assert.deepEqual(okOf(await again.get_owners()), before.owners);
-      assert.equal(await aprilViews(again), aprilBefore + 1n);
+      const aprilAgain = await readApril(again);
+      assert.equal(aprilAgain.total.views, aprilAfter.total.views);
+      assert.deepEqual(aprilAgain.durations, aprilAfter.durations);
       await check(again, "after second upgrade");
-      await checkMonths(again, "after second upgrade");
-      const status2 = await beacon(again, {
-        site: "alpha",
-        origin: origin("alpha"),
-        ip: "10.0.0.10",
-        userAgent: ua,
-        body: form({ p: "/new2" }),
-      });
-      assert.equal(status2, 204);
-      assert.equal(await aprilViews(again), aprilBefore + 2n);
+      assert.equal(await sendHead("10.0.0.10", "/new2"), 204);
+      assert.equal((await readApril(again)).total.views, aprilAfter.total.views + 1n);
     } finally {
       await pic.tearDown();
     }

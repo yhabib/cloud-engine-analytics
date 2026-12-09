@@ -1,6 +1,7 @@
 // delete_site_data and remove_site wipe the data of one site and leave the other sites alone.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
+import { idlFactory } from "../../shared/api.ts";
 import { beacon, headWasm, identities, installCanister, startPic, okOf } from "./setup.mjs";
 
 // @dfinity/pic names the PocketIC port file after process.ppid, and every test file is a child of
@@ -23,6 +24,7 @@ const ids = identities();
 
 let pic;
 let actor;
+let statsActor;
 let day;
 let hour;
 
@@ -46,8 +48,10 @@ async function sendView(site, origin, ip) {
 async function views(site) {
   const a = asCaller("owner");
   const rt = okOf(await a.realtime(site));
+  const stats = okOf(await statsActor.stats(site, day - 1n, day + 1n));
   return {
-    stats: Number(okOf(await a.stats(site, day - 1n, day + 1n)).total.views),
+    stats: Number(stats.total.views),
+    durations: stats.durations,
     hourly: okOf(await a.hourly(site, hour - 1n, hour + 1n)).map((r) => Number(r.views)),
     live: Number(okOf(await a.live(site))),
     realtimeLive: Number(rt.live),
@@ -56,6 +60,7 @@ async function views(site) {
 }
 function assertEmpty(v, what) {
   assert.equal(v.stats, 0, `${what}: stats`);
+  assert.deepEqual(v.durations, [], `${what}: durations`);
   assert.ok(
     v.hourly.every((n) => n === 0),
     `${what}: hourly ${v.hourly}`,
@@ -67,11 +72,11 @@ function assertEmpty(v, what) {
     `${what}: realtime minutes ${v.minutes}`,
   );
 }
-function assertOneView(v, what) {
-  assert.equal(v.stats, 1, `${what}: stats`);
+function assertTwoViews(v, what) {
+  assert.equal(v.stats, 2, `${what}: stats`);
   assert.equal(
     v.hourly.reduce((x, y) => x + y, 0),
-    1,
+    2,
     `${what}: hourly`,
   );
   assert.equal(v.live, 1, `${what}: live`);
@@ -79,7 +84,12 @@ function assertOneView(v, what) {
 
 before(async () => {
   pic = await startPic();
-  ({ actor } = await installCanister(pic, await headWasm()));
+  await pic.setTime(Date.UTC(2026, 2, 10, 12));
+  await pic.tick();
+  const installed = await installCanister(pic, await headWasm());
+  actor = installed.actor;
+  statsActor = pic.createActor({ idlFactory, canisterId: installed.canisterId });
+  statsActor.setIdentity(ids.owner);
   const ms = BigInt(await pic.getTime());
   day = ms / 86_400_000n;
   hour = ms / 3_600_000n;
@@ -91,14 +101,22 @@ before(async () => {
   okOf(await actor.add_site(B, ORIGIN_B));
   await sendView(A, ORIGIN_A[0], "203.0.113.10");
   await sendView(B, ORIGIN_B[0], "203.0.113.11");
+  await pic.advanceTime(5_000);
+  await pic.tick();
+  await sendView(A, ORIGIN_A[0], "203.0.113.10");
+  await sendView(B, ORIGIN_B[0], "203.0.113.11");
 });
 after(async () => {
   await pic?.tearDown();
 });
 
 test("delete_site_data empties site A, keeps the site and leaves site B alone", async () => {
-  assertOneView(await views(A), "A before");
-  assertOneView(await views(B), "B before");
+  const beforeA = await views(A);
+  const beforeB = await views(B);
+  assertTwoViews(beforeA, "A before");
+  assertTwoViews(beforeB, "B before");
+  assert.deepEqual(beforeA.durations, [{ day, seconds: 5n }], "A before: durations");
+  assert.deepEqual(beforeB.durations, [{ day, seconds: 5n }], "B before: durations");
 
   okOf(await asCaller("owner").delete_site_data(A));
 
@@ -108,16 +126,25 @@ test("delete_site_data empties site A, keeps the site and leaves site B alone", 
     list.some((s) => s.id === A),
     "A is still listed",
   );
-  assertOneView(await views(B), "B after");
+  const afterB = await views(B);
+  assertTwoViews(afterB, "B after");
+  assert.deepEqual(afterB.durations, beforeB.durations, "B after: durations");
 });
 
 test("remove_site then add_site again starts site A from zero", async () => {
   await sendView(A, ORIGIN_A[0], "203.0.113.12");
-  assert.equal((await views(A)).stats, 1, "A has the new view");
+  const beforeA = await views(A);
+  const beforeB = await views(B);
+  assert.equal(beforeA.stats, 1, "A has the new view");
+  assert.deepEqual(beforeA.durations, [{ day, seconds: 0n }], "A before removal: durations");
 
   okOf(await asCaller("owner").remove_site(A));
   okOf(await asCaller("owner").add_site(A, ORIGIN_A));
 
   assertEmpty(await views(A), "A after remove_site and add_site");
-  assertOneView(await views(B), "B after");
+  const afterB = await views(B);
+  assertTwoViews(afterB, "B after");
+  assert.deepEqual(afterB.durations, beforeB.durations, "B after: durations");
+  await sendView(A, ORIGIN_A[0], "203.0.113.12");
+  assert.deepEqual((await views(A)).durations, [{ day, seconds: 0n }], "A after the first new view: durations");
 });
