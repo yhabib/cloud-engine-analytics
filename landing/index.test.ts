@@ -122,7 +122,7 @@ test("zero section: heading, six items", () => {
     [
       "The script sets no cookie and writes nothing to the browser. So you need no cookie banner for it.",
       "No other company receives a page view. Your own canister serves the script, and your own canister stores the numbers.",
-      "The canister hashes the IP with a salt that changes each day. It never stores the IP, and it deletes the salt at 00:00 UTC.",
+      "The canister looks up the country and hashes the IP with a salt that changes each day. It never stores the IP, and it deletes the salt at 00:00 UTC.",
       "No virtual machine, no database, no backup job. Your engine runs two canisters like your other apps.",
       "This product has no plan, no fee for each page view and no cycles to top up. Your engine already runs it.",
       "You can read each line that counts a visit. The license is Apache 2.0.",
