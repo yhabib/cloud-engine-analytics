@@ -60,7 +60,7 @@
 <section class="land-two" id="receipt" aria-labelledby="take-title">
 <div>
 <h2 class="land-h2 land-rv" id="take-title">What the script takes from a visitor.</h2>
-<p class="land-note">It counts a visit and forgets the person. The canister hashes the IP with a salt that changes each day, and never stores the IP.</p>
+<p class="land-note">It counts a visit and forgets the person. The canister hashes the IP with a salt that changes at the local midnight of the site and lives one day at most, and never stores the IP.</p>
 </div>
 <ul class="land-ledger">
 <li><span class="land-k">Cookies</span><span class="land-v">0</span></li>
@@ -148,7 +148,7 @@ bash scripts/install.sh <em>&lt;subnet-id&gt;</em></code></pre>
 <div><h3>Countries are approximate</h3><p>They come from the time zone of the browser, not from the IP address.</p></div>
 <div><h3>Numbers are estimates</h3><p>A visitor who blocks scripts is not counted, as with each script-based tool.</p></div>
 <div><h3>The IP passes through</h3><p>The nodes of your engine see the request. The canister hashes the IP and never stores it.</p></div>
-<div><h3>100000 visitors a day per site</h3><p>One site counts at most 100000 distinct visitors per UTC day. After that, page views are still counted, but not as new visitors or sessions.</p></div>
+<div><h3>100000 visitors a day per site</h3><p>One site counts at most 100000 distinct visitors per day of the site. After that, page views are still counted, but not as new visitors or sessions.</p></div>
 </div>
 </section>
 
