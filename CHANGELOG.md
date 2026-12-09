@@ -11,6 +11,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ### Added
 
+- Analytics canister: an IP-to-country table. The owner methods `geo_begin`, `geo_chunk` and `geo_commit` upload it and the public query `geo_info` reports it; `scripts/geo-update.mjs` converts DB-IP "IP to Country Lite" (CC BY 4.0) and uploads it. See Countries from IP in the README.
 - Site page: select an event in the Events panel to see its properties in tabs, and click a value to filter the page by it (`f.prop.<name>`).
 - Analytics canister: `filtered_stats` takes the optional last argument `recut` that groups the raw hits of the last 90 days by the days of the current zone of the site; old callers are unchanged.
 - Landing page: a section "Where a page view goes" compares the product with hosted and self-hosted analytics in three routes and a table; it replaces the sections "For teams with apps on a cloud engine." and the one that named two other products.

@@ -93,3 +93,38 @@ test("settings: #goals-<site> selects that site in the Goals select", async ({ p
   const goals = page.locator("#goals-section");
   await expect(goals.locator("#goals-site")).toHaveValue("shop");
 });
+
+test("settings: currency on an event goal", async ({ page }) => {
+  await page.goto("/settings/");
+  const goals = page.locator("#goals-section");
+  const currency = goals.getByLabel("Currency (optional)", { exact: true });
+  await expect(goals.getByText("No goals yet.")).toBeVisible();
+
+  await step(page, "an event goal with currency eur shows EUR in its row", async () => {
+    await goals.getByLabel("Name", { exact: true }).fill("Order");
+    await goals.getByLabel("Event name", { exact: true }).fill("order");
+    await currency.fill("eur");
+    await goals.getByRole("button", { name: "Add", exact: true }).click();
+    const row = goals.getByRole("row", { name: /Order/ });
+    await expect(row.getByRole("cell", { name: "EUR", exact: true })).toBeVisible();
+    await expect(currency).toHaveValue("");
+  });
+
+  await step(page, "the field is hidden for a page path goal", async () => {
+    await goals.getByLabel("Kind", { exact: true }).selectOption("path");
+    await expect(currency).toHaveCount(0);
+    await goals.getByLabel("Kind", { exact: true }).selectOption("event");
+    await expect(currency).toBeVisible();
+  });
+
+  await step(page, "an invalid currency shows the error and saves nothing", async () => {
+    await page.evaluate(() => localStorage.setItem("e2e-fail-set-goals", "unexpected call"));
+    await goals.getByLabel("Name", { exact: true }).fill("Bad");
+    await goals.getByLabel("Event name", { exact: true }).fill("bad");
+    await currency.fill("US1");
+    await goals.getByRole("button", { name: "Add", exact: true }).click();
+    await expect(goals.getByRole("alert")).toHaveText("A currency is 3 letters A to Z, for example USD.");
+    await page.evaluate(() => localStorage.removeItem("e2e-fail-set-goals"));
+    await expect(goals.getByRole("cell", { name: "Bad", exact: true })).toHaveCount(0);
+  });
+});

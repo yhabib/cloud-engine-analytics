@@ -75,7 +75,7 @@ export function validateCreate(
 }
 
 export function checkGoal(
-  input: { name: string; kind: "event" | "path"; value: string },
+  input: { name: string; kind: "event" | "path"; value: string; currency: string },
   existing: Goal[],
 ): { goal: Goal } | { error: string } {
   const name = input.name.trim();
@@ -87,5 +87,13 @@ export function checkGoal(
   if (value === "") return { error: input.kind === "event" ? "Enter an event name." : "Enter a path." };
   if (input.kind === "path" && value !== "*" && !value.startsWith("/")) return { error: "A path starts with /." };
   const kind = input.kind === "event" ? { event: value } : { path: value };
-  return { goal: { name, kind, currency: null } };
+  let currency: string | null = null;
+  if (input.kind === "event") {
+    const code = input.currency.trim().toUpperCase();
+    if (code !== "") {
+      if (!/^[A-Z]{3}$/.test(code)) return { error: "A currency is 3 letters A to Z, for example USD." };
+      currency = code;
+    }
+  }
+  return { goal: { name, kind, currency } };
 }

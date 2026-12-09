@@ -132,67 +132,79 @@ describe("checkGoal", () => {
   const goal = (name: string): Goal => ({ name, kind: { event: "e" }, currency: null });
 
   test("builds trimmed event and path goals with null currency", () => {
-    expect(checkGoal({ name: " Signup ", kind: "event", value: " signup " }, [])).toEqual({
+    expect(checkGoal({ name: " Signup ", kind: "event", value: " signup ", currency: "" }, [])).toEqual({
       goal: { name: "Signup", kind: { event: "signup" }, currency: null },
     });
-    expect(checkGoal({ name: "Docs", kind: "path", value: " /docs/* " }, [])).toEqual({
+    expect(checkGoal({ name: "Docs", kind: "path", value: " /docs/* ", currency: "" }, [])).toEqual({
       goal: { name: "Docs", kind: { path: "/docs/*" }, currency: null },
     });
-    expect(checkGoal({ name: "Any", kind: "path", value: "*" }, [])).toEqual({
+    expect(checkGoal({ name: "Any", kind: "path", value: "*", currency: "" }, [])).toEqual({
       goal: { name: "Any", kind: { path: "*" }, currency: null },
     });
+  });
+
+  test("checks the currency of an event goal", () => {
+    const run = (kind: "event" | "path", value: string, currency: string) =>
+      checkGoal({ name: "G", kind, value, currency }, []);
+    expect(run("event", "e", "")).toEqual({ goal: { name: "G", kind: { event: "e" }, currency: null } });
+    for (const c of ["usd", " usd ", "USD"])
+      expect(run("event", "e", c), c).toEqual({ goal: { name: "G", kind: { event: "e" }, currency: "USD" } });
+    for (const c of ["US", "USDT", "US1", "€"])
+      expect(run("event", "e", c), c).toEqual({ error: "A currency is 3 letters A to Z, for example USD." });
+    expect(run("path", "/x", "usd")).toEqual({ goal: { name: "G", kind: { path: "/x" }, currency: null } });
+    expect(run("path", "/x", "€€")).toEqual({ goal: { name: "G", kind: { path: "/x" }, currency: null } });
   });
 
   test("enforces the 20 goals limit", () => {
     const nineteen = Array.from({ length: 19 }, (_, i) => goal(`g${i}`));
     const twenty = [...nineteen, goal("g19")];
-    expect(checkGoal({ name: "g20", kind: "event", value: "e" }, nineteen)).toEqual({
+    expect(checkGoal({ name: "g20", kind: "event", value: "e", currency: "" }, nineteen)).toEqual({
       goal: { name: "g20", kind: { event: "e" }, currency: null },
     });
-    expect(checkGoal({ name: "", kind: "event", value: "" }, twenty)).toEqual({
+    expect(checkGoal({ name: "", kind: "event", value: "", currency: "" }, twenty)).toEqual({
       error: "A site has at most 20 goals.",
     });
   });
 
   test("checks goal name length in characters (1 to 64)", () => {
-    expect(checkGoal({ name: "   ", kind: "event", value: "e" }, [])).toEqual({
+    expect(checkGoal({ name: "   ", kind: "event", value: "e", currency: "" }, [])).toEqual({
       error: "A goal name has 1 to 64 characters.",
     });
-    expect(checkGoal({ name: "a".repeat(64), kind: "event", value: "e" }, [])).toEqual({
+    expect(checkGoal({ name: "a".repeat(64), kind: "event", value: "e", currency: "" }, [])).toEqual({
       goal: { name: "a".repeat(64), kind: { event: "e" }, currency: null },
     });
-    expect(checkGoal({ name: "a".repeat(65), kind: "event", value: "e" }, [])).toEqual({
+    expect(checkGoal({ name: "a".repeat(65), kind: "event", value: "e", currency: "" }, [])).toEqual({
       error: "A goal name has 1 to 64 characters.",
     });
     // 64 emoji characters = 128 UTF-16 code units, still valid.
     const emoji64 = "🎯".repeat(64);
     expect(emoji64.length).toBe(128);
-    expect(checkGoal({ name: emoji64, kind: "event", value: "e" }, [])).toEqual({
+    expect(checkGoal({ name: emoji64, kind: "event", value: "e", currency: "" }, [])).toEqual({
       goal: { name: emoji64, kind: { event: "e" }, currency: null },
     });
-    expect(checkGoal({ name: "🎯".repeat(65), kind: "event", value: "e" }, [])).toEqual({
+    expect(checkGoal({ name: "🎯".repeat(65), kind: "event", value: "e", currency: "" }, [])).toEqual({
       error: "A goal name has 1 to 64 characters.",
     });
   });
 
   test("rejects duplicate names case-sensitively", () => {
     const existing = [goal("Signup")];
-    expect(checkGoal({ name: "Signup", kind: "event", value: "signup" }, existing)).toEqual({
+    expect(checkGoal({ name: "Signup", kind: "event", value: "signup", currency: "" }, existing)).toEqual({
       error: "A goal with this name exists.",
     });
-    expect(checkGoal({ name: "signup", kind: "event", value: "signup" }, existing)).toEqual({
+    expect(checkGoal({ name: "signup", kind: "event", value: "signup", currency: "" }, existing)).toEqual({
       goal: { name: "signup", kind: { event: "signup" }, currency: null },
     });
   });
 
   test("checks value presence and path prefix", () => {
-    expect(checkGoal({ name: "Signup", kind: "event", value: "  " }, [])).toEqual({
+    expect(checkGoal({ name: "Signup", kind: "event", value: "  ", currency: "" }, [])).toEqual({
       error: "Enter an event name.",
     });
-    expect(checkGoal({ name: "Docs", kind: "path", value: "  " }, [])).toEqual({
+    expect(checkGoal({ name: "Docs", kind: "path", value: "  ", currency: "" }, [])).toEqual({
       error: "Enter a path.",
     });
-    expect(checkGoal({ name: "Docs", kind: "path", value: "docs/intro" }, [])).toEqual({
+    expect(checkGoal({ name: "Docs", kind: "path", value: "docs/intro", currency: "" }, [])).toEqual({
       error: "A path starts with /.",
     });
   });
