@@ -396,7 +396,10 @@ test("what it cannot do: four limits", () => {
   const section = labelledSection("limits-title");
   assert.equal(section.attrs.id, "limits");
   const { content } = section;
-  assert.equal(elementText(elements(content, "p").find(({ attrs }) => classes(attrs).includes("land-eyebrow"))!), "07 Honest limits");
+  assert.equal(
+    elementText(elements(content, "p").find(({ attrs }) => classes(attrs).includes("land-eyebrow"))!),
+    "07 Honest limits",
+  );
   assert.deepEqual(elements(content, "h2").map(elementText), ["What it cannot do."]);
   assert.deepEqual(elements(content, "h3").map(elementText), [
     "Countries are approximate",
@@ -518,7 +521,11 @@ test("cost section: three zeros and a note", () => {
   assert.equal(elementText(eyebrow!), "06 Cost");
   assert.deepEqual(elements(section.content, "h2").map(elementText), ["Unlimited page views. No extra bill."]);
   const norm = (e: ClosedElement) => elementText(e).replace(/\s+/g, " ").trim();
-  assert.deepEqual(elements(section.content, "h3").map(norm), ["0 plans", "0 fees for each event", "0 cycles to top up"]);
+  assert.deepEqual(elements(section.content, "h3").map(norm), [
+    "0 plans",
+    "0 fees for each event",
+    "0 cycles to top up",
+  ]);
   const facts = elements(section.content, "div").filter(({ attrs }) => classes(attrs).includes("land-fact"));
   assert.deepEqual(
     facts.map((f) => elementText(elements(f.content, "p")[0])),
@@ -549,15 +556,21 @@ test("faq section: six questions", () => {
   const details = elements(section.content, "details");
   assert.equal(details.length, 6);
   for (const d of details) assert.equal(elements(d.content, "summary").length, 1);
-  assert.deepEqual(details.map((d) => elementText(elements(d.content, "summary")[0])), [
-    "What is a cloud engine?",
-    "Can I count a site that does not run on my engine?",
-    "Do I need a cookie banner?",
-    "Who can see my numbers?",
-    "How do I upgrade?",
-    "Can I build it from the source?",
-  ]);
-  assert.deepEqual(details.map((d) => d.attrs.open !== undefined), [true, false, false, false, false, false]);
+  assert.deepEqual(
+    details.map((d) => elementText(elements(d.content, "summary")[0])),
+    [
+      "What is a cloud engine?",
+      "Can I count a site that does not run on my engine?",
+      "Do I need a cookie banner?",
+      "Who can see my numbers?",
+      "How do I upgrade?",
+      "Can I build it from the source?",
+    ],
+  );
+  assert.deepEqual(
+    details.map((d) => d.attrs.open !== undefined),
+    [true, false, false, false, false, false],
+  );
   assert.deepEqual(links(section.content), [
     ["https://opencloud.org", "Open Cloud"],
     ["/docs/index.html#origins-title", "allowed origins"],
