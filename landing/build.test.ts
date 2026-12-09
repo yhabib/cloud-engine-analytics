@@ -126,6 +126,7 @@ test("build writes the redirect pages and no dashboard or settings bundles", asy
     }
     assert.ok(existsSync(join(dir, "preview.js")));
     assert.ok(existsSync(join(dir, "motion.js")));
+    assert.ok(existsSync(join(dir, "receipt.js")));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -248,7 +249,7 @@ test("build passes plugins to every bundle", async () => {
     const plugin = markerPlugin(/redirect\.ts$/, "plugin-marker-landing", counter);
     await build(dir, {}, { plugins: [plugin] });
     assert.ok(readFileSync(join(dir, "redirect.js"), "utf8").includes("plugin-marker-landing"));
-    assert.equal(counter.calls, 4);
+    assert.equal(counter.calls, 5);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
