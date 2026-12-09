@@ -327,7 +327,7 @@ suite("conversionsWithRevenue", func() {
   test("an old version-2 block counts conversions with no revenue", func() {
     let st0 = revBase();
     let b3 = Hits.blocksIn(st0.h, "a", 10, 10)[0].block;
-    let b2 : Hits.Block = { b3 with version = 2 };
+    let b2 : Hits.Block = Hits.withVersion(b3, 2);
     let ds = PureMap.add(PureMap.empty<Nat, Hits.Block>(), Nat.compare, 10, b2);
     let h2 : Hits.State = { st0.h with sites = PureMap.add(PureMap.empty<Text, PureMap.Map<Nat, Hits.Block>>(), Text.compare, "a", ds) };
     let st2 : St = { st0 with h = h2 };

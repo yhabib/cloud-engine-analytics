@@ -107,7 +107,7 @@ suite("HitRevenue", func() {
     let e = entries(st, day);
     assert e == [(3, "USD", 19_990)];
     let b = block(st, day);
-    assert Hits.hasRevenue(b) and b.version == 3;
+    assert Hits.hasRevenue(b) and b.version == 4;
     assert Hits.hasProps(b);
   });
 
@@ -152,7 +152,7 @@ suite("HitRevenue", func() {
 
   test("a version-2 block gets no revenue entry and revenueColumns is empty for it", func() {
     let st0 = put(start(), day, base, [], null, 100);
-    let v2 : Hits.Block = { block(st0, day) with version = 2 };
+    let v2 : Hits.Block = Hits.withVersion(block(st0, day), 2);
     let ds = PureMap.add(PureMap.empty<Nat, Hits.Block>(), Nat.compare, day, v2);
     let h2 : Hits.State = { st0.h with sites = PureMap.add(PureMap.empty<Text, PureMap.Map<Nat, Hits.Block>>(), Text.compare, site, ds) };
     let st = put({ st0 with h = h2 }, day, event, [("k", "v")], ?{ amount = 19_990; currency = "USD" }, 100);

@@ -1,11 +1,16 @@
 import Bench "mo:bench";
 import Array "mo:core/Array";
+import Char "mo:core/Char";
+import Nat32 "mo:core/Nat32";
+import Text "mo:core/Text";
 import Debug "mo:core/Debug";
 import Nat "mo:core/Nat";
 import Runtime "mo:core/Runtime";
 import Prim "mo:⛔";
+import HitProps "../src/HitProps";
 import Hits "../src/Hits";
 
+// Measured: about 25 heap bytes per row (24-byte version-4 rows with a country, chunk overhead included)
 module {
   /// Target maximum heap bytes per stored row, chunk overhead included.
   let maxBytesPerRow : Nat = 50;
@@ -20,7 +25,7 @@ module {
   public func init() : Bench.Bench {
     let bench = Bench.Bench();
     bench.name("Hits row heap size");
-    bench.description("One site, one day, 1_000_000 rows (1000 paths, 50 referrers, 1000 events, 1000 values, 100000 visitors)");
+    bench.description("One site, one day, 1_000_000 rows (1000 paths, 50 referrers, 250 countries, 1000 events, 1000 values, 100000 visitors)");
 
     let batchNames = Array.tabulate<Text>(batches, func(i) = "batch " # Nat.toText(i + 1));
     bench.rows(Array.concat(["setup"], Array.concat(batchNames, ["resetDay", "gc1", "measure", "drop", "gc2", "verify"])));
@@ -42,6 +47,7 @@ module {
     let oses = ["linux", "macos", "windows", "ios", "android"];
     let languages = ["en", "fr", "de", "es", "ja", "zh"];
     let timeZones = ["UTC", "America/New_York", "Europe/Paris", "Asia/Tokyo"];
+    let countries = Array.tabulate<Text>(250, func(i) = Text.fromChar(Char.fromNat32(Nat32.fromNat(65 + i / 26))) # Text.fromChar(Char.fromNat32(Nat32.fromNat(65 + i % 26))));
     let eventNames = Array.tabulate<Text>(1000, func(i) = "ev" # Nat.toText(i));
     let eventValues = Array.tabulate<Text>(1000, func(i) = "val" # Nat.toText(i));
 
@@ -55,7 +61,7 @@ module {
         case ("gc1" or "gc2") {
           // Trigger a full incremental GC cycle so mops bench's waitForGcPause
           // completes reclamation before the next measurement cell.
-          for (_ in Nat.range(0, 2000)) {
+          for (_ in Nat.range(0, 8000)) {
             ignore Array.tabulate<Nat>(10_000, func(i) = i);
           };
         };
@@ -116,15 +122,21 @@ module {
               eventValue = if isEvent eventValues[(i / 4) % 1000] else "";
             };
             let nowNs = day * dayNs + (i % 1440) * minNs;
-            hits := Hits.record(
+            let (h, _) = Hits.recordWithCountry(
               hits,
+              HitProps.empty(),
               site,
               "v" # Nat.toText(visitorIdx),
               nowNs,
+              day,
+              day * 86_400,
               input,
+              countries[i % 250],
               not isEvent and isFirstVisit,
               totalRows,
+              [],
             );
+            hits := h;
           };
           written += batchSize;
         };
