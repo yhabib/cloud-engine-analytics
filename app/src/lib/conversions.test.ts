@@ -9,8 +9,8 @@ describe("goalRows", () => {
         partial: false,
         visitors: 200,
         goals: [
-          { name: "Signup", visitors: 25, conversions: 30 },
-          { name: "Docs", visitors: 100, conversions: 140 },
+          { name: "Signup", visitors: 25, conversions: 30, currency: null, revenue: null, revenueCount: null },
+          { name: "Docs", visitors: 100, conversions: 140, currency: null, revenue: null, revenueCount: null },
         ],
       }),
     ).toEqual([
@@ -25,7 +25,7 @@ describe("goalRows", () => {
         firstDay: null,
         partial: false,
         visitors: 0,
-        goals: [{ name: "Signup", visitors: 3, conversions: 5 }],
+        goals: [{ name: "Signup", visitors: 3, conversions: 5, currency: null, revenue: null, revenueCount: null }],
       }),
     ).toEqual([{ name: "Signup", visitors: 3, conversions: 5, rate: null }]);
   });
@@ -36,7 +36,7 @@ describe("goalRows", () => {
         firstDay: 20400,
         partial: false,
         visitors: 100,
-        goals: [{ name: "Signup", visitors: 0, conversions: 4 }],
+        goals: [{ name: "Signup", visitors: 0, conversions: 4, currency: null, revenue: null, revenueCount: null }],
       }),
     ).toEqual([{ name: "Signup", visitors: 0, conversions: 4, rate: null }]);
   });
@@ -47,7 +47,7 @@ describe("goalRows", () => {
         firstDay: 20400,
         partial: false,
         visitors: 100,
-        goals: [{ name: "Signup", visitors: 0, conversions: 0 }],
+        goals: [{ name: "Signup", visitors: 0, conversions: 0, currency: null, revenue: null, revenueCount: null }],
       }),
     ).toEqual([{ name: "Signup", visitors: 0, conversions: 0, rate: null }]);
   });
@@ -59,8 +59,8 @@ describe("goalRows", () => {
         partial: false,
         visitors: 3,
         goals: [
-          { name: "One third", visitors: 1, conversions: 1 },
-          { name: "Two thirds", visitors: 2, conversions: 2 },
+          { name: "One third", visitors: 1, conversions: 1, currency: null, revenue: null, revenueCount: null },
+          { name: "Two thirds", visitors: 2, conversions: 2, currency: null, revenue: null, revenueCount: null },
         ],
       }),
     ).toEqual([

@@ -202,7 +202,10 @@ type GoalKind =
 type GoalConversions = 
  record {
    conversions: nat;
+   currency: opt text;
    name: text;
+   revenue: opt nat;
+   revenueCount: opt nat;
    visitors: nat;
  };
 type Goal = 
@@ -210,6 +213,13 @@ type Goal =
    currency: opt text;
    kind: GoalKind;
    name: text;
+ };
+type GeoInfo = 
+ record {
+   bytes: nat;
+   ipv4Records: nat;
+   ipv6Records: nat;
+   version: text;
  };
 type FilteredStatsResult = 
  variant {
@@ -321,6 +331,10 @@ service : {
    vec Filter) -> (EventPropsResult) query;
   filtered_stats: (site: text, from: nat, to: nat, filters: vec Filter,
    recut: opt bool) -> (FilteredStatsResult) query;
+  geo_begin: (version: text) -> (UnitResult);
+  geo_chunk: (index: nat, data: blob) -> (UnitResult);
+  geo_commit: (sha256: blob) -> (UnitResult);
+  geo_info: () -> (GeoInfo) query;
   get_owners: () -> (PrincipalsResult) query;
   health: () -> (text) query;
   hourly: (site: text, fromHour: nat, toHour: nat) -> (HourRowsResult) query;

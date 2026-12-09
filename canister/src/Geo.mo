@@ -25,6 +25,9 @@ import Nat64 "mo:core/Nat64";
 import Text "mo:core/Text";
 import VarArray "mo:core/VarArray";
 import Int "mo:core/Int";
+import Iter "mo:core/Iter";
+import Result "mo:core/Result";
+import Sha256 "mo:sha2/Sha256";
 
 module {
   /// v4 = the IPv4 records (6 bytes each, no header), v6 = the IPv6 records (10 bytes each, no header).
@@ -264,5 +267,58 @@ module {
     ipv4Records = table.v4.size() / 6;
     ipv6Records = table.v6.size() / 10;
     bytes = table.v4.size() + table.v6.size();
+  };
+
+  // Upload of a new table by an owner: geo_begin, geo_chunk (in order), geo_commit. The functions are
+  // pure: the actor keeps the pending upload and stores the table that commit returns.
+
+  /// The chunks received so far and their total size in bytes.
+  public type Upload = { version : Text; chunks : [Blob]; size : Nat };
+
+  public let errInvalidVersion : Text = "invalid geo version";
+  public let errNoUpload : Text = "no geo upload";
+  public let errUnexpectedIndex : Text = "unexpected geo chunk index";
+  public let errChunkTooLarge : Text = "geo chunk too large";
+  public let errTableTooLarge : Text = "geo table too large";
+  public let errShaMismatch : Text = "geo sha256 mismatch";
+  public let errInvalidTable : Text = "invalid geo table";
+
+  // "YYYY-MM": 4 digits, "-", month 01..12.
+  func validVersion(v : Text) : Bool {
+    let c = Iter.toArray<Char>(v.chars());
+    if (c.size() != 7 or c[4] != '-') return false;
+    for (i in [0, 1, 2, 3, 5, 6].vals()) {
+      if (c[i] < '0' or c[i] > '9') return false;
+    };
+    let m = (c[5].toNat32() - 48) * 10 + (c[6].toNat32() - 48);
+    m >= 1 and m <= 12;
+  };
+
+  /// A new empty upload for `version`.
+  public func begin(version : Text) : Result.Result<Upload, Text> {
+    if (not validVersion(version)) return #err errInvalidVersion;
+    #ok { version; chunks = []; size = 0 };
+  };
+
+  /// Adds chunk `index`; a refused chunk leaves the upload as it was (the caller keeps it).
+  public func chunk(upload : ?Upload, index : Nat, data : Blob) : Result.Result<Upload, Text> {
+    let ?u = upload else return #err errNoUpload;
+    if (index != u.chunks.size()) return #err errUnexpectedIndex;
+    if (data.size() > maxChunkBytes) return #err errChunkTooLarge;
+    if (u.size + data.size() > maxTableBytes) return #err errTableTooLarge;
+    #ok { version = u.version; chunks = Array.concat(u.chunks, [data]); size = u.size + data.size() };
+  };
+
+  /// The table of a complete upload whose SHA-256 is `sha256`.
+  public func commit(upload : ?Upload, sha256 : Blob) : Result.Result<Table, Text> {
+    let ?u = upload else return #err errNoUpload;
+    let digest = Sha256.new(#sha256);
+    for (c in u.chunks.vals()) { digest.writeBlob(c) };
+    if (digest.sum() != sha256) return #err errShaMismatch;
+    let all = Array.flatten<Nat8>(Array.map<Blob, [Nat8]>(u.chunks, Blob.toArray));
+    switch (fromBytes(u.version, Array.toBlob(all))) {
+      case (?t) #ok t;
+      case null #err errInvalidTable;
+    };
   };
 };

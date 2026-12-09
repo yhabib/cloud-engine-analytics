@@ -133,6 +133,7 @@ function makeClient(overrides: Partial<FullClient> = {}): FullClient {
     getOwners: vi.fn(async () => []),
     addOwner: vi.fn(async () => {}),
     removeOwner: vi.fn(async () => {}),
+    geoInfo: vi.fn(async () => ({ version: "", ipv4Records: 0, ipv6Records: 0, bytes: 0 })),
     resources: vi.fn(async () => ({
       cycles: 0,
       stableMemoryBytes: 0,
@@ -1064,7 +1065,7 @@ describe("site goals", () => {
       firstDay: from + 2,
       partial: false,
       visitors: 20,
-      goals: [{ name: "Signup", conversions: 5, visitors: 3 }],
+      goals: [{ name: "Signup", conversions: 5, visitors: 3, currency: null, revenue: null, revenueCount: null }],
     }));
     const { client, store } = await open("?id=landing&range=7d", { conversions });
     expect(client.conversions).toHaveBeenCalledWith("landing", TODAY - 6, TODAY, []);
@@ -1075,7 +1076,7 @@ describe("site goals", () => {
         firstDay: TODAY - 4,
         partial: false,
         visitors: 20,
-        goals: [{ name: "Signup", conversions: 5, visitors: 3 }],
+        goals: [{ name: "Signup", conversions: 5, visitors: 3, currency: null, revenue: null, revenueCount: null }],
       },
       from: TODAY - 4,
     });

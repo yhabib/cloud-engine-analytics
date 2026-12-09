@@ -201,7 +201,10 @@ test("conversions gets BigInt from/to and the filters as given, and maps the rep
           firstDay: a[1] === 10n ? [] : [7n],
           partial: true,
           visitors: 12n,
-          goals: [{ name: "Buy", conversions: 5n, visitors: 3n }],
+          goals: [
+            { name: "Buy", conversions: 5n, visitors: 3n, currency: ["USD"], revenue: [59970n], revenueCount: [3n] },
+            { name: "Read", conversions: 2n, visitors: 1n, currency: [], revenue: [], revenueCount: [] },
+          ],
         },
       };
     },
@@ -213,7 +216,10 @@ test("conversions gets BigInt from/to and the filters as given, and maps the rep
     firstDay: null,
     partial: true,
     visitors: 12,
-    goals: [{ name: "Buy", conversions: 5, visitors: 3 }],
+    goals: [
+      { name: "Buy", conversions: 5, visitors: 3, currency: "USD", revenue: 59970, revenueCount: 3 },
+      { name: "Read", conversions: 2, visitors: 1, currency: null, revenue: null, revenueCount: null },
+    ],
   });
   expect((await c.conversions("s1", 11, 20, [])).firstDay).toBe(7);
 });
@@ -668,6 +674,21 @@ test("version returns the actor's text unchanged", async () => {
     },
   };
   expect(await createClient({ actor }).version()).toBe("1.2.3-rc.1");
+});
+
+test("geoInfo converts BigInt fields to Numbers", async () => {
+  let called = 0;
+  const actor = {
+    geo_info: async (...a) => {
+      called++;
+      expect(a).toStrictEqual([]);
+      return { version: "2026-12", ipv4Records: 5n, ipv6Records: 7n, bytes: 80n };
+    },
+  };
+  const out = await createClient({ actor }).geoInfo();
+  expect(called).toBe(1);
+  expect(!hasBigInt(out)).toBeTruthy();
+  expect(out).toStrictEqual({ version: "2026-12", ipv4Records: 5, ipv6Records: 7, bytes: 80 });
 });
 
 test("resources converts BigInt fields to Numbers", async () => {
