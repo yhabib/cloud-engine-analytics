@@ -164,7 +164,17 @@ const buildIdl = (IDL, withRecut) => {
     ),
   });
   const Result = (T) => IDL.Variant({ ok: T, err: IDL.Text });
+  const GeoInfo = IDL.Record({
+    version: IDL.Text,
+    ipv4Records: IDL.Nat,
+    ipv6Records: IDL.Nat,
+    bytes: IDL.Nat,
+  });
   return IDL.Service({
+    geo_begin: IDL.Func([IDL.Text], [Result(IDL.Null)], []),
+    geo_chunk: IDL.Func([IDL.Nat, IDL.Vec(IDL.Nat8)], [Result(IDL.Null)], []),
+    geo_commit: IDL.Func([IDL.Vec(IDL.Nat8)], [Result(IDL.Null)], []),
+    geo_info: IDL.Func([], [GeoInfo], ["query"]),
     add_owner: IDL.Func([IDL.Principal], [Result(IDL.Null)], []),
     add_viewer: IDL.Func([IDL.Text, IDL.Principal], [Result(IDL.Null)], []),
     add_site: IDL.Func([IDL.Text, IDL.Vec(IDL.Text)], [Result(IDL.Null)], []),
