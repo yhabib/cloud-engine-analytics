@@ -1,7 +1,7 @@
-// Scrub and key logic of the traffic chart. No DOM globals: elements are passed in.
+// Scrub and key logic of the panel chart. No DOM globals: elements are passed in.
 import { indexFromX, stepIndex } from "@cloud-engine-analytics/shared/scrub.ts";
 import { setHtml } from "@cloud-engine-analytics/shared/ui/html.ts";
-import { renderDaySentence, renderSentence } from "./render.ts";
+import type { Html } from "@cloud-engine-analytics/shared/ui/html.ts";
 
 /** A class list that can toggle a class. */
 export interface Toggler {
@@ -17,27 +17,28 @@ export interface ScrubOptions {
   bars: Toggler[];
   sentence: { innerHTML: string };
   rect(): { left: number; width: number };
-  values: number[];
-  from: number;
-  total: number;
+  /** The sentence of the whole range. */
+  rangeSentence(): Html;
+  /** The sentence of the day at index i. */
+  daySentence(i: number): Html;
 }
 
 /**
  * chart: element with addEventListener and classList; bars: elements with classList;
  * sentence: element whose markup setHtml replaces; rect(): {left, width} of the bar area.
  */
-export function mountScrub({ chart, bars, sentence, rect, values, from, total }: ScrubOptions) {
+export function mountScrub({ chart, bars, sentence, rect, rangeSentence, daySentence }: ScrubOptions) {
   const n = bars.length;
   let at: number | null = null;
   function scrub(i: number | null) {
     const next = i != null && Number.isInteger(i) && i >= 0 && i < n ? i : null;
     if (next === at) return;
     at = next;
-    chart.classList.toggle("land-traffic-chart--scrub", at != null);
+    chart.classList.toggle("land-panel-chart--scrub", at != null);
     bars.forEach((b, j) => {
-      b.classList.toggle("land-traffic-bar--on", j === at);
+      b.classList.toggle("land-panel-bar--on", j === at);
     });
-    setHtml(sentence, at == null ? renderSentence(total) : renderDaySentence(values[at], from + at));
+    setHtml(sentence, at == null ? rangeSentence() : daySentence(at));
   }
   chart.addEventListener("pointermove", (e) => {
     const r = rect();

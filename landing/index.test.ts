@@ -476,7 +476,7 @@ test("the traffic mount is in the sky and #install exists", () => {
   const mounts = startTags(sky.content).filter(({ attrs }) => attrs.id === "preview");
   assert.equal(mounts.length, 1);
   const [{ attrs }] = mounts;
-  assert.ok(classes(attrs).includes("preview"));
+  assert.ok(classes(attrs).includes("land-panel"));
   assert.equal(attrs["data-canister"], "%ANALYTICS_ID%");
   assert.equal(attrs["data-site"], "landing");
   assert.notEqual(attrs.hidden, undefined);
