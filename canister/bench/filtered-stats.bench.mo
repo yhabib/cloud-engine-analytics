@@ -8,6 +8,7 @@ import Result "mo:core/Result";
 import Runtime "mo:core/Runtime";
 import FilteredStats "../src/FilteredStats";
 import HitProps "../src/HitProps";
+import HitRevenue "../src/HitRevenue";
 import Hits "../src/Hits";
 import Types "../src/Types";
 
@@ -50,6 +51,7 @@ module {
 
     var hits = Hits.empty();
     var side = HitProps.empty();
+    var rev = HitRevenue.empty();
     var day = 0; // index of the block being filled
     var j = 0; // row index in that block
     var written = 0;
@@ -73,10 +75,18 @@ module {
       // each event row gets 8 properties; the values of each name cycle through 500 texts
       let props = if isEvent Array.tabulate<(Text, Text)>(8, func(q) = ("prop" # Nat.toText(q), "pv" # Nat.toText(((j / 4) * (q + 3)) % 500))) else [];
       let dayNo = Nat.fromInt(nowNs / dayNs);
+      let dayChanged = dayNo > hits.day;
       let (h0, p0) = Hits.resetDayWithProps(hits, side, dayNo);
-      let (h1, p1) = Hits.recordWithProps(h0, p0, site, visitor, nowNs, dayNo, dayNo * 86_400, input, not isEvent and (pvIdx % 1000) < visitorsPerDay, Hits.maxRowsPerDay, props);
+      let r0 = if dayChanged HitRevenue.retainSite(rev, site, func(d) = Hits.hasBlock(h0, site, d), dayNo) else rev;
+      // three quarters of event rows get revenue, split between USD and EUR
+      let eventRev : ?{ amount : Nat; currency : Text } = if (isEvent and (j / 4) % 4 != 3) ?{
+        amount = ((j / 4) % 100 + 1) * 1_000;
+        currency = if ((j / 4) % 2 == 0) "USD" else "EUR";
+      } else null;
+      let (h1, p1, r1) = Hits.recordWithRevenue(h0, p0, r0, site, visitor, nowNs, dayNo, dayNo * 86_400, input, not isEvent and (pvIdx % 1000) < visitorsPerDay, Hits.maxRowsPerDay, props, eventRev);
       hits := h1;
       side := p1;
+      rev := r1;
       written += 1;
       j += 1;
       if (j >= n) { j := 0; day += 1 };
@@ -87,28 +97,38 @@ module {
       { dimension = "event"; keys = Array.tabulate<Text>(64, func(i) = "ev" # Nat.toText(i * 15)) },
     ];
 
-    // 20 goals: 10 event names of the fill, 5 exact path keys and 5 path prefixes
+    // 20 goals: 10 event names of the fill (some with currency), 5 exact path keys and 5 path prefixes
     func goals() : [Types.Goal] = Array.tabulate<Types.Goal>(20, func(i) {
-      let kind : Types.GoalKind = if (i < 10) #event("ev" # Nat.toText(i * 7 + 3))
+      let kind : Types.GoalKind = if (i == 0) #event("ev0")
+      else if (i == 1) #event("ev735")
+      else if (i == 2) #event("ev630")
+      else if (i < 10) #event("ev" # Nat.toText(i * 105 % 1000))
       else if (i < 15) #path("/p" # Nat.toText((i - 10) * 31 + 1))
       else #path("/p" # Nat.toText(i - 15) # "*");
-      { name = "g" # Nat.toText(i); kind; currency = null };
+      let currency : ?Text = if (i < 8) (if (i % 2 == 0) ?"USD" else ?"EUR") else null;
+      { name = "g" # Nat.toText(i); kind; currency };
     });
 
     bench.runner(func(row, _col) {
       if (row == "conversions") {
         if (written != total) Runtime.trap("the fill is not complete");
-        let nowNs : Int = today * dayNs + 3_600 * secNs;
         var result : ?Result.Result<Types.Conversions, Text> = null;
         // the same call as `conversions` in main.mo
         let n = InternetComputer.countInstructions(func() {
-          result := ?FilteredStats.conversions(hits, site, today + 1 - days, today, filters(), goals(), nowNs, Hits.maxScanRows);
+          result := ?FilteredStats.conversionsWithRevenue(hits, side, rev, site, today + 1 - days, today, filters(), goals(), today, Hits.maxScanRows);
         });
         switch result {
           case (?(#ok r)) {
             var some = false;
-            for (g in r.goals.vals()) { if (g.conversions != 0) some := true };
-            if (r.goals.size() != 20 or not some) Runtime.trap("unexpected result of conversions");
+            var someRev = false;
+            for (g in r.goals.vals()) {
+              if (g.conversions != 0) some := true;
+              switch (g.revenue) {
+                case (?amt) if (amt > 0) someRev := true;
+                case null {};
+              };
+            };
+            if (r.goals.size() != 20 or not some or not someRev) Runtime.trap("unexpected result of conversions");
             Debug.print("conversions over " # Nat.toText(total) # " rows: " # Nat64.toText(n) # " instructions");
           };
           case _ Runtime.trap("conversions failed");

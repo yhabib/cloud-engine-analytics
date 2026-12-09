@@ -2,8 +2,12 @@ import { suite; test } "mo:test";
 import Array "mo:core/Array";
 import Nat "mo:core/Nat";
 import Result "mo:core/Result";
+import Text "mo:core/Text";
+import PureMap "mo:core/pure/Map";
 import Errors "../src/Errors";
 import FilteredStats "../src/FilteredStats";
+import HitProps "../src/HitProps";
+import HitRevenue "../src/HitRevenue";
 import Hits "../src/Hits";
 import Types "../src/Types";
 
@@ -88,12 +92,12 @@ suite("conversions", func() {
     assert g(r, 2) == (0, 0);
   });
 
-  test("currency is returned, revenue and revenueCount stay null", func() {
+  test("currency with no revenue rows returns ?0 and ?0; without currency returns null", func() {
     let eur : Types.Goal = { name = "buy"; kind = #event "signup"; currency = ?"EUR" };
     let r = conv(base(), 10, [], [eur, evGoal("plain", "signup")]);
     assert r.goals[0].currency == ?"EUR";
-    assert r.goals[0].revenue == null;
-    assert r.goals[0].revenueCount == null;
+    assert r.goals[0].revenue == ?0;
+    assert r.goals[0].revenueCount == ?0;
     assert r.goals[1].currency == null;
     assert r.goals[1].revenue == null;
     assert r.goals[1].revenueCount == null;
@@ -242,5 +246,96 @@ suite("goal filter of compute", func() {
     let many = Array.tabulate<Text>(65, func i = "k" # Nat.toText(i));
     assert errOf(FilteredStats.compute(base(), "a", 10, 10, [f("goal", many)], gs, now10, big)) == Errors.invalidFilter;
     assert errOf(FilteredStats.compute(base(), "a", 10, 10, [f("goal", ["a"])], gs, now10, big)) == "ok";
+  });
+});
+
+suite("conversionsWithRevenue", func() {
+  type Rev = ?{ amount : Nat; currency : Text };
+  type St = { h : Hits.State; p : HitProps.State; r : HitRevenue.State };
+
+  func start() : St = { h = Hits.empty(); p = HitProps.empty(); r = HitRevenue.empty() };
+
+  func put(st : St, day : Nat, v : Text, minOff : Nat, input : Hits.Input, newSession : Bool, rev : Rev) : St {
+    let t = (day * 86_400 + minOff * 60) * 1_000_000_000;
+    let (h, p, r) = Hits.recordWithRevenue(st.h, st.p, st.r, "a", v, t, day, day * 86_400, input, newSession, Hits.maxRowsPerDay, [], rev);
+    { h; p; r };
+  };
+
+  func convRev(st : St, from : Nat, to : Nat, fs : [Types.Filter], gs : [Types.Goal]) : Types.Conversions {
+    switch (FilteredStats.conversionsWithRevenue(st.h, st.p, st.r, "a", from, to, fs, gs, to, big)) {
+      case (#ok r) r;
+      case (#err _) { assert false; loop {} };
+    };
+  };
+
+  func revBase() : St {
+    var st = start();
+    // v1 (firefox): /a, buy (USD 19.99), buy (EUR 10.00), buy (no revenue)
+    st := put(st, 10, "v1", 0, pv("/a"), true, null);
+    st := put(st, 10, "v1", 1, ev("buy"), false, ?{ amount = 19_990; currency = "USD" });
+    st := put(st, 10, "v1", 2, ev("buy"), false, ?{ amount = 10_000; currency = "EUR" });
+    st := put(st, 10, "v1", 3, ev("buy"), false, null);
+    // v2 (chrome): /b, buy (USD 5.00), buy (USD 0.00)
+    st := put(st, 10, "v2", 4, { pv("/b") with browser = "chrome" }, true, null);
+    st := put(st, 10, "v2", 5, { ev("buy") with browser = "chrome" }, false, ?{ amount = 5_000; currency = "USD" });
+    st := put(st, 10, "v2", 6, { ev("buy") with browser = "chrome" }, false, ?{ amount = 0; currency = "USD" });
+    st;
+  };
+
+  test("revenue sum and count for a goal with a currency, and two currencies on one goal", func() {
+    let usd : Types.Goal = { name = "buy_usd"; kind = #event "buy"; currency = ?"USD" };
+    let eur : Types.Goal = { name = "buy_eur"; kind = #event "buy"; currency = ?"EUR" };
+    let r = convRev(revBase(), 10, 10, [], [usd, eur]);
+    // 5 buy rows in total (2 visitors); 3 in USD (19_990 + 5_000 + 0 = 24_990), 1 in EUR (10_000), 1 without revenue
+    assert g(r, 0) == (5, 2);
+    assert r.goals[0].currency == ?"USD";
+    assert r.goals[0].revenue == ?24_990;
+    assert r.goals[0].revenueCount == ?3;
+    assert g(r, 1) == (5, 2);
+    assert r.goals[1].currency == ?"EUR";
+    assert r.goals[1].revenue == ?10_000;
+    assert r.goals[1].revenueCount == ?1;
+  });
+
+  test("a goal without currency returns null and null; a goal with currency and no revenue rows returns ?0 and ?0", func() {
+    let plain : Types.Goal = { name = "plain"; kind = #event "buy"; currency = null };
+    let jpy : Types.Goal = { name = "buy_jpy"; kind = #event "buy"; currency = ?"JPY" };
+    let none : Types.Goal = { name = "never"; kind = #event "other"; currency = ?"USD" };
+    let r = convRev(revBase(), 10, 10, [], [plain, jpy, none]);
+    assert g(r, 0) == (5, 2);
+    assert r.goals[0].currency == null and r.goals[0].revenue == null and r.goals[0].revenueCount == null;
+    assert g(r, 1) == (5, 2);
+    assert r.goals[1].currency == ?"JPY" and r.goals[1].revenue == ?0 and r.goals[1].revenueCount == ?0;
+    assert g(r, 2) == (0, 0);
+    assert r.goals[2].currency == ?"USD" and r.goals[2].revenue == ?0 and r.goals[2].revenueCount == ?0;
+  });
+
+  test("a filter that drops a session drops its revenue", func() {
+    let usd : Types.Goal = { name = "buy_usd"; kind = #event "buy"; currency = ?"USD" };
+    // filter to firefox only: keeps v1 (3 buys, 1 USD of 19_990), drops v2 (2 USD buys of 5_000 + 0)
+    let r = convRev(revBase(), 10, 10, [f("browser", ["firefox"])], [usd]);
+    assert g(r, 0) == (3, 1);
+    assert r.goals[0].revenue == ?19_990;
+    assert r.goals[0].revenueCount == ?1;
+    // filter to chrome only: keeps v2 (2 buys, 2 USD of 5_000)
+    let r2 = convRev(revBase(), 10, 10, [f("browser", ["chrome"])], [usd]);
+    assert g(r2, 0) == (2, 1);
+    assert r2.goals[0].revenue == ?5_000;
+    assert r2.goals[0].revenueCount == ?2;
+  });
+
+  test("an old version-2 block counts conversions with no revenue", func() {
+    let st0 = revBase();
+    let b3 = Hits.blocksIn(st0.h, "a", 10, 10)[0].block;
+    let b2 : Hits.Block = { b3 with version = 2 };
+    let ds = PureMap.add(PureMap.empty<Nat, Hits.Block>(), Nat.compare, 10, b2);
+    let h2 : Hits.State = { st0.h with sites = PureMap.add(PureMap.empty<Text, PureMap.Map<Nat, Hits.Block>>(), Text.compare, "a", ds) };
+    let st2 : St = { st0 with h = h2 };
+    let usd : Types.Goal = { name = "buy_usd"; kind = #event "buy"; currency = ?"USD" };
+    let r = convRev(st2, 10, 10, [], [usd]);
+    assert g(r, 0) == (5, 2);
+    assert r.goals[0].currency == ?"USD";
+    assert r.goals[0].revenue == ?0;
+    assert r.goals[0].revenueCount == ?0;
   });
 });
