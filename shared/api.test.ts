@@ -186,6 +186,51 @@ test("setGoals and listGoals throw the err text", async () => {
   await expect(c.listGoals("s")).rejects.toSatisfy((e) => e instanceof Error && e.message === "not authorized");
 });
 
+test("idlFactory has set_funnels as an update and list_funnels as a query", () => {
+  const fields = idlFactory({ IDL })._fields;
+  const set = fields.find(([name]) => name === "set_funnels")?.[1];
+  const list = fields.find(([name]) => name === "list_funnels")?.[1];
+  expect(set.annotations).toStrictEqual([]);
+  expect(set.argTypes.length).toBe(2);
+  expect(set.retTypes.length).toBe(1);
+  expect(list.annotations).toStrictEqual(["query"]);
+  expect(list.argTypes.length).toBe(1);
+  expect(list.retTypes.length).toBe(1);
+});
+
+const FUNNELS = [
+  { name: "Buy", steps: [{ path: "/pricing" }, { event: "buy" }] },
+  { name: "Docs", steps: [{ path: "/docs/*" }, { path: "/docs/start" }, { event: "signup" }] },
+];
+
+test("setFunnels passes the steps through", async () => {
+  const calls = [];
+  const actor = { set_funnels: async (...a) => (calls.push(a), { ok: null }) };
+  expect(await createClient({ actor }).setFunnels("s1", FUNNELS)).toBe(undefined);
+  expect(calls).toStrictEqual([["s1", FUNNELS]]);
+});
+
+test("listFunnels returns the funnels", async () => {
+  const actor = {
+    list_funnels: async (...a) => {
+      expect(a).toStrictEqual(["s1"]);
+      return { ok: FUNNELS };
+    },
+  };
+  expect(await createClient({ actor }).listFunnels("s1")).toStrictEqual(FUNNELS);
+});
+
+test("setFunnels and listFunnels throw the err text", async () => {
+  const c = createClient({
+    actor: {
+      set_funnels: async () => ({ err: "too many funnels" }),
+      list_funnels: async () => ({ err: "not authorized" }),
+    },
+  });
+  await expect(c.setFunnels("s", [])).rejects.toSatisfy((e) => e instanceof Error && e.message === "too many funnels");
+  await expect(c.listFunnels("s")).rejects.toSatisfy((e) => e instanceof Error && e.message === "not authorized");
+});
+
 test("idlFactory has conversions as a query with four arguments and one result", () => {
   const f = idlFactory({ IDL })._fields.find(([name]) => name === "conversions")?.[1];
   expect(f.annotations).toStrictEqual(["query"]);

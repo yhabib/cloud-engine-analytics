@@ -222,6 +222,21 @@ type GeoInfo =
    ipv6Records: nat;
    version: text;
  };
+type FunnelsResult = 
+ variant {
+   err: text;
+   ok: vec Funnel;
+ };
+type FunnelStep = 
+ variant {
+   event: text;
+   path: text;
+ };
+type Funnel = 
+ record {
+   name: text;
+   steps: vec FunnelStep;
+ };
 type FilteredStatsResult = 
  variant {
    err: text;
@@ -342,6 +357,7 @@ service : {
   hourly: (site: text, fromHour: nat, toHour: nat) -> (HourRowsResult) query;
   http_request: (req: HttpRequest) -> (HttpResponse) query;
   http_request_update: (req: HttpUpdateRequest) -> (HttpResponse);
+  list_funnels: (site: text) -> (FunnelsResult) query;
   list_goals: (site: text) -> (GoalsResult) query;
   list_public_sites: () -> (vec text) query;
   list_sites: () -> (SiteInfosResult) query;
@@ -354,6 +370,7 @@ service : {
   remove_site: (id: text) -> (UnitResult);
   remove_viewer: (site: text, p: principal) -> (UnitResult);
   resources: () -> (ResourcesResult) query;
+  set_funnels: (site: text, funnels: vec Funnel) -> (UnitResult);
   set_goals: (site: text, goals: vec Goal) -> (UnitResult);
   set_owners: (list: vec principal) -> (UnitResult);
   set_path_patterns: (site: text, patterns: vec text) -> (UnitResult);

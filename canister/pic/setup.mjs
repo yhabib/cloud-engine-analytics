@@ -80,6 +80,8 @@ const buildIdl = (IDL, withRecut) => {
   });
   const GoalKind = IDL.Variant({ event: IDL.Text, path: IDL.Text });
   const Goal = IDL.Record({ name: IDL.Text, kind: GoalKind, currency: IDL.Opt(IDL.Text) });
+  const FunnelStep = IDL.Variant({ event: IDL.Text, path: IDL.Text });
+  const Funnel = IDL.Record({ name: IDL.Text, steps: IDL.Vec(FunnelStep) });
   const HourRow = IDL.Record({
     bounces: IDL.Nat,
     hour: IDL.Nat,
@@ -187,6 +189,7 @@ const buildIdl = (IDL, withRecut) => {
     hourly: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat], [Result(IDL.Vec(HourRow))], ["query"]),
     http_request: IDL.Func([HttpRequest], [HttpResponse], ["query"]),
     http_request_update: IDL.Func([HttpUpdateRequest], [HttpResponse], []),
+    list_funnels: IDL.Func([IDL.Text], [Result(IDL.Vec(Funnel))], ["query"]),
     list_goals: IDL.Func([IDL.Text], [Result(IDL.Vec(Goal))], ["query"]),
     list_public_sites: IDL.Func([], [IDL.Vec(IDL.Text)], ["query"]),
     list_sites: IDL.Func([], [Result(IDL.Vec(SiteInfo))], ["query"]),
@@ -197,6 +200,7 @@ const buildIdl = (IDL, withRecut) => {
     realtime: IDL.Func([IDL.Text], [Result(Realtime)], ["query"]),
     remove_owner: IDL.Func([IDL.Principal], [Result(IDL.Null)], []),
     remove_site: IDL.Func([IDL.Text], [Result(IDL.Null)], []),
+    set_funnels: IDL.Func([IDL.Text, IDL.Vec(Funnel)], [Result(IDL.Null)], []),
     set_goals: IDL.Func([IDL.Text, IDL.Vec(Goal)], [Result(IDL.Null)], []),
     set_path_patterns: IDL.Func([IDL.Text, IDL.Vec(IDL.Text)], [Result(IDL.Null)], []),
     remove_viewer: IDL.Func([IDL.Text, IDL.Principal], [Result(IDL.Null)], []),
