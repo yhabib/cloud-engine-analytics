@@ -12,11 +12,10 @@ import Geo "../src/Geo";
 
 // One country() call on a table of 400000 IPv4 and 400000 IPv6 records.
 module {
-  /// Most instructions one country() call may use, measured in a message of its own.
-  /// The lookup itself is about 40000 instructions (parse and a binary search of about 19 probes), but
-  /// the first access to each 64 KiB page of the heap in a message is charged 80000 instructions, and a
-  /// search of a table of this size reads about 6 to 8 different pages: the limit leaves room for 12 (the number varies with the heap layout).
-  let limit : Nat64 = 1_000_000;
+  /// Most instructions one country() call may use, measured in a message of its own after one untimed
+  /// warm-up call. The first access to each 64 KiB heap page in a message is charged extra, so the
+  /// warm-up touches the same pages first and the measured call shows the cost of the lookup itself.
+  let limit : Nat64 = 200_000;
   let records : Nat = 400_000;
 
   // byte j of the big-endian value v of len bytes
@@ -50,6 +49,7 @@ module {
         if (table.v4.size() == 0) Runtime.trap("the setup is not done");
         // record 200000 starts at 2000000000 and is "US"; the address is inside it
         var result : ?Text = null;
+        ignore Geo.country(table, "119.53.148.100"); // warm-up, not measured
         let n = InternetComputer.countInstructions(func() { result := Geo.country(table, "119.53.148.100") });
         Debug.print("geo ipv4: " # Nat64.toText(n) # " instructions");
         if (result != ?"US") Runtime.trap("unexpected country for ipv4");
@@ -58,6 +58,7 @@ module {
         if (table.v6.size() == 0) Runtime.trap("the setup is not done");
         // record 200001 starts at 200001 * 2^40 and is "DE"
         var result : ?Text = null;
+        ignore Geo.country(table, "30d:4100:0:0:0:0:0:1"); // warm-up, not measured
         let n = InternetComputer.countInstructions(func() { result := Geo.country(table, "30d:4100:0:0:0:0:0:1") });
         Debug.print("geo ipv6: " # Nat64.toText(n) # " instructions");
         if (result != ?"DE") Runtime.trap("unexpected country for ipv6");

@@ -18,6 +18,7 @@
 import Array "mo:core/Array";
 import Blob "mo:core/Blob";
 import Char "mo:core/Char";
+import Nat "mo:core/Nat";
 import Nat8 "mo:core/Nat8";
 import Nat32 "mo:core/Nat32";
 import Nat64 "mo:core/Nat64";
@@ -77,8 +78,8 @@ module {
     if (not validSection(a, o6, n6, 8)) return null;
     ?{
       version;
-      v4 = Blob.fromArray(Array.tabulate<Nat8>(6 * n4, func(i) = a[12 + i]));
-      v6 = Blob.fromArray(Array.tabulate<Nat8>(10 * n6, func(i) = a[o6 + i]));
+      v4 = Array.toBlob(Array.tabulate<Nat8>(6 * n4, func(i) = a[12 + i]));
+      v6 = Array.toBlob(Array.tabulate<Nat8>(10 * n6, func(i) = a[o6 + i]));
     };
   };
 
@@ -191,19 +192,18 @@ module {
     };
     if (n > 7) return null;
     let at = Int.abs(gapAt);
-    let tail = n - at; // groups after the "::"
-    var i = 7;
+    let tail = Int.abs(n.toInt() - at.toInt()); // groups after the "::"
     var k = 0;
     while (k < tail) { g[7 - k] := g[n - 1 - k]; k += 1 };
-    i := at;
-    while (i < 8 - tail) { g[i] := 0; i += 1 };
+    var i = at;
+    while (i + tail < 8) { g[i] := 0; i += 1 };
     ?g;
   };
 
   // The index of the last record of the section whose start <= key, or null.
   func find(blob : Blob, startLen : Nat, key : Nat) : ?Nat {
     let rec = startLen + 2;
-    let k64 = Nat64.fromNat(key);
+    let k64 = Nat.toNat64(key);
     var lo = 0; // records below lo have start <= key
     var hi = blob.size() / rec; // records from hi have start > key
     while (lo < hi) {
@@ -211,7 +211,7 @@ module {
       let at = mid * rec;
       var s : Nat64 = 0;
       var k = 0;
-      while (k < startLen) { s := (s << 8) | Nat64.fromNat(Nat8.toNat(blob.get(at + k))); k += 1 };
+      while (k < startLen) { s := (s << 8) | Nat.toNat64(Nat8.toNat(blob.get(at + k))); k += 1 };
       if (s <= k64) lo := mid + 1 else hi := mid;
     };
     if (lo == 0) null else ?(lo - 1);
@@ -222,8 +222,8 @@ module {
     let a = blob.get(at);
     let b = blob.get(at + 1);
     if (a == 90 and b == 90) return null;
-    func ch(x : Nat8) : Char = Char.fromNat32(Nat32.fromNat(Nat8.toNat(x)));
-    ?(Text.fromChar(ch(a)) # Text.fromChar(ch(b)));
+    func ch(x : Nat8) : Char = Nat32.toChar(Nat.toNat32(Nat8.toNat(x)));
+    ?(Char.toText(ch(a)) # Char.toText(ch(b)));
   };
 
   func lookup4(table : Table, key : Nat) : ?Text {
