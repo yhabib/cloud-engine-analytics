@@ -7,6 +7,7 @@ import type {
   Auth,
   Filter as FilterArg,
   DurationRow,
+  EngagementRow,
   FilteredStats as FilteredStatsResult,
   FullClient,
   Conversions,
@@ -35,6 +36,7 @@ type RawSite = { id: string; origins: string[]; isPublic: boolean; pathPatterns?
 type RawEventRow = { name: string; count: bigint; visitors: bigint };
 type RawEventDayRow = { day: bigint; name: string; count: bigint; visitors: bigint };
 type RawDurationRow = { day: bigint; seconds: bigint };
+type RawEngagementRow = { key: string; seconds: bigint; depth: bigint; count: bigint };
 type RawStats = {
   site: string;
   from: bigint;
@@ -56,6 +58,7 @@ type RawStats = {
   eventDays: RawEventDayRow[];
   durations?: RawDurationRow[];
   rejected: bigint;
+  engagement?: RawEngagementRow[];
   pages: RawPageRow[];
   exitPages: RawPageRow[];
 };
@@ -178,11 +181,18 @@ export const idlFactory = ({ IDL }: { IDL: typeof IDLNamespace }) => {
     day: IDL.Nat,
     seconds: IDL.Nat,
   });
+  const EngagementRow = IDL.Record({
+    count: IDL.Nat,
+    depth: IDL.Nat,
+    key: IDL.Text,
+    seconds: IDL.Nat,
+  });
   const Stats = IDL.Record({
     browsers: IDL.Vec(Row),
     days: IDL.Vec(DayRow),
     devices: IDL.Vec(Row),
     durations: IDL.Vec(DurationRow),
+    engagement: IDL.Vec(EngagementRow),
     eventDays: IDL.Vec(EventDayRow),
     events: IDL.Vec(EventRow),
     exitPages: IDL.Vec(PageRow),
@@ -325,6 +335,15 @@ function durationRows(rows: RawDurationRow[] | undefined): DurationRow[] {
   return (rows ?? []).map((r) => ({ day: num(r.day), seconds: num(r.seconds) }));
 }
 
+function engagementRows(rows: RawEngagementRow[] | undefined): EngagementRow[] {
+  return (rows ?? []).map((r) => ({
+    key: r.key,
+    seconds: num(r.seconds),
+    depth: num(r.depth),
+    count: num(r.count),
+  }));
+}
+
 function toStats(s: RawStats): Stats {
   return {
     site: s.site,
@@ -356,6 +375,7 @@ function toStats(s: RawStats): Stats {
     })),
     durations: durationRows(s.durations),
     rejected: num(s.rejected),
+    engagement: engagementRows(s.engagement),
     pages: s.pages.map(pageRow),
     exitPages: s.exitPages.map(pageRow),
   };

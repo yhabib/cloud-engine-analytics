@@ -87,18 +87,9 @@ module {
 
   func orNone(t : Text) : Text = if (t == "") none else t;
 
-  /// Parses the beacon body; null means a bad body.
-  public func parse(body : Blob, site : Sites.Site) : ?Types.Payload {
-    switch (parseWithValue(body, site)) {
-      case (?r) ?r.payload;
-      case null null;
-    };
-  };
-
-  /// Like `parse`, plus the event name and the event value apart: `eventName` is "" for a page
-  /// view, else the name cut to 64 characters; `eventValue` is "" for a page view or no value,
-  /// else the value cut to 64 characters.
-  public func parseWithValue(body : Blob, site : Sites.Site) : ?{ payload : Types.Payload; eventName : Text; eventValue : Text } {
+  /// The decoded key/value pairs of the body, the first of each key; null on a body that is too
+  /// long, not UTF-8 or has a bad escape.
+  func pairsOf(body : Blob) : ?List.List<(Text, Text)> {
     if (body.size() > maxBody) { return null };
     let text = switch (Text.decodeUtf8(body)) {
       case (?t) t;
@@ -124,12 +115,75 @@ module {
         if (not seen.any(func((k2, _)) { k2 == k })) { seen.add((k, v)) };
       };
     };
-    func get(key : Text) : Text {
-      switch (seen.find(func((k, _)) { k == key })) {
-        case (?(_, v)) Text.trim(v, #char ' ');
-        case null "";
-      };
+    ?seen;
+  };
+
+  func rawIn(seen : List.List<(Text, Text)>, key : Text) : ?Text {
+    switch (seen.find(func((k, _)) { k == key })) {
+      case (?(_, v)) ?v;
+      case null null;
     };
+  };
+
+  func trimmedIn(seen : List.List<(Text, Text)>, key : Text) : Text {
+    switch (rawIn(seen, key)) {
+      case (?v) Text.trim(v, #char ' ');
+      case null "";
+    };
+  };
+
+  /// The reserved name of the engagement beacon.
+  public let engagementName : Text = "engagement";
+
+  /// True when the body is readable and its `n` is `engagement`.
+  public func isEngagement(body : Blob) : Bool {
+    switch (pairsOf(body)) {
+      case (?seen) trimmedIn(seen, "n") == engagementName;
+      case null false;
+    };
+  };
+
+  // Decimal digits only (no sign, no space, no point), value at most `max`.
+  func digits(t : ?Text, max : Nat) : ?Nat {
+    let ?v = t else return null;
+    if (v == "" or Text.size(v) > 10) return null;
+    for (c in v.chars()) { if (c < '0' or c > '9') return null };
+    let ?n = Nat.fromText(v) else return null;
+    if (n > max) null else ?n;
+  };
+
+  public let maxEngagementSeconds : Nat = 3600;
+  public let maxEngagementDepth : Nat = 100;
+
+  /// Parses an engagement beacon: the path of the page view (not yet matched against the path
+  /// patterns), the engaged seconds, the scroll depth increase and whether it is the first beacon
+  /// of the page view. Null on a body that is not an engagement beacon or has a bad `e` or `d`.
+  public func parseEngagement(body : Blob, site : Sites.Site) : ?{ path : Text; seconds : Nat; depth : Nat; first : Bool } {
+    let ?seen = pairsOf(body) else return null;
+    if (trimmedIn(seen, "n") != engagementName) return null;
+    let ?seconds = digits(rawIn(seen, "e"), maxEngagementSeconds) else return null;
+    let ?depth = digits(rawIn(seen, "d"), maxEngagementDepth) else return null;
+    let ?pv = parseWithValue(body, site) else return null;
+    ?{ path = pv.payload.path; seconds; depth; first = trimmedIn(seen, "i") == "1" };
+  };
+
+  /// Parses the beacon body; null means a bad body.
+  public func parse(body : Blob, site : Sites.Site) : ?Types.Payload {
+    switch (parseWithValue(body, site)) {
+      case (?r) ?r.payload;
+      case null null;
+    };
+  };
+
+  /// Like `parse`, plus the event name and the event value apart: `eventName` is "" for a page
+  /// view, else the name cut to 64 characters; `eventValue` is "" for a page view or no value,
+  /// else the value cut to 64 characters.
+  public func parseWithValue(body : Blob, site : Sites.Site) : ?{ payload : Types.Payload; eventName : Text; eventValue : Text } {
+    let seen = switch (pairsOf(body)) {
+      case (?l) l;
+      case null { return null };
+    };
+    func get(key : Text) : Text = trimmedIn(seen, key);
 
     let n = get("n");
     let v = get("v");

@@ -2,6 +2,7 @@ import { suite; test } "mo:test";
 import Nat "mo:core/Nat";
 import Durations "../src/Durations";
 import DailyReset "../src/DailyReset";
+import Engagement "../src/Engagement";
 import Hits "../src/Hits";
 import Live "../src/Live";
 import RateLimit "../src/RateLimit";
@@ -69,7 +70,7 @@ suite("Durations", func() {
   test("DailyReset.run drops old days", func() {
     let d = Durations.add(Durations.add(Durations.empty(), "a", 10, 5), "a", 11, 6);
     let s : DailyReset.State = {
-      days = Store.empty(); live = Live.empty(); hits = Hits.empty(); durations = d; salt = null;
+      days = Store.empty(); live = Live.empty(); hits = Hits.empty(); durations = d; engagement = Engagement.empty(); salt = null;
       visitorWindow = RateLimit.empty(); siteWindow = RateLimit.empty();
     };
     let r = DailyReset.run(s, (10 + Store.retentionDays : Nat) * dayNs);

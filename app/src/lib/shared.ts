@@ -6,6 +6,7 @@ export type {
   Count,
   DayRow,
   DurationRow,
+  EngagementRow,
   EventRow,
   Filter,
   FilterDimension,
