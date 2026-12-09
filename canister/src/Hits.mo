@@ -10,6 +10,7 @@ import Text "mo:core/Text";
 import VarArray "mo:core/VarArray";
 import PureMap "mo:core/pure/Map";
 import HitProps "HitProps";
+import HitRevenue "HitRevenue";
 import Visitor "Visitor";
 
 module {
@@ -75,7 +76,14 @@ module {
   // (`maxPropNames`), and the values of name id i are in dimension 13 + i (ids 1..1000, then the
   // "(other)" id for every new value). The entries (row, name id, value id) are in the side list
   // of `HitProps`, outside the block. A version-1 block has no properties and never gets any.
+  //
+  // Version 3 blocks (all blocks created from the revenue-on-goals change on) keep everything
+  // version 2 has and may also have revenue on custom event rows: dimension 46 (`dimCurrency`)
+  // maps currency texts to ids 1..1000 (`maxCurrencies`; a new currency beyond that is not
+  // stored). The entries (row, currency id, amount in thousandths) are in the side list of
+  // `HitRevenue`, outside the block. Version 1 and 2 blocks have no revenue and never get any.
   let versionV2 : Nat = 2;
+  let versionV3 : Nat = 3;
   let bytesPerRowV1 : Nat = 23;
   // 2840 * 23 = 65_320 bytes: fits inside one 64 KiB Wasm page with < 0.4% overhead.
   let chunkRows : Nat = 2840;
@@ -94,11 +102,17 @@ module {
   public let dimTimeZone : Nat = 10;
   public let dimEventName : Nat = 11;
   public let dimEventValue : Nat = 12;
-  /// Property names of a version-2 block (ids 1..`maxPropNames`); the values of name id i are in
+  /// Property names of a version-2+ block (ids 1..`maxPropNames`); the values of name id i are in
   /// dimension `dimPropName + i`.
   public let dimPropName : Nat = 13;
   /// Most property names in one block; a property with a new name beyond it is not stored.
   public let maxPropNames : Nat = 32;
+  /// Currency texts of a version-3 block (ids 1..`maxCurrencies`); a currency beyond it is not stored.
+  public let dimCurrency : Nat = 46;
+  /// Most distinct currency texts in one block; a new currency beyond it is not stored.
+  public let maxCurrencies : Nat = 1000;
+  /// Largest revenue amount stored (in thousandths of a unit).
+  let maxRevenueAmount : Nat = 1_000_000_000_000;
 
   type Tables = PureMap.Map<Nat, PureMap.Map<Text, Nat>>;
 
@@ -191,7 +205,7 @@ module {
 
   func emptyBlock(startSec : Nat) : Block = {
     start = startSec;
-    version = versionV2;
+    version = versionV3;
     count = 0;
     full = false;
     nextVisitor = 1;
@@ -571,7 +585,7 @@ module {
 
   /// `recordOn` that also stores the custom properties `props` (name, value) of the row in the
   /// side list `side`, and returns both states. Only a stored row of an event (`eventName != ""`)
-  /// in a version-2 block gets properties; a property whose name is the 33rd new name of the block
+  /// in a version-2+ block gets properties; a property whose name is the 33rd new name of the block
   /// is not stored; a value beyond 1000 distinct values of a name becomes "(other)". Same
   /// in-place buffer rule as `record`, for the rows and for the side list.
   public func recordWithProps(
@@ -587,6 +601,31 @@ module {
     maxRows : Nat,
     props : [(Text, Text)],
   ) : (State, HitProps.State) {
+    let (s1, p1, _) = recordWithRevenue(s, side, HitRevenue.empty(), site, visitor, nowNs, today, startSec, input, newSession, maxRows, props, null);
+    (s1, p1);
+  };
+
+  /// `recordWithProps` that also stores the revenue `rev` (amount in thousandths, currency) of the
+  /// row in the side list `revenue`, and returns all three states. Only a stored row of an event
+  /// (`eventName != ""`) in a version-3+ block with `rev = ?{ amount; currency }` where
+  /// `amount <= 1_000_000_000_000` and the currency has an id (at most 1000 distinct currencies per
+  /// block) gets a revenue entry. Same in-place buffer rule as `record`, for the rows and for both
+  /// side lists.
+  public func recordWithRevenue(
+    s : State,
+    props : HitProps.State,
+    revenue : HitRevenue.State,
+    site : Text,
+    visitor : Text,
+    nowNs : Int,
+    today : Nat,
+    startSec : Nat,
+    input : Input,
+    newSession : Bool,
+    maxRows : Nat,
+    propList : [(Text, Text)],
+    rev : ?{ amount : Nat; currency : Text },
+  ) : (State, HitProps.State, HitRevenue.State) {
     let s1 = s;
     let ds = switch (PureMap.get(s1.sites, Text.compare, site)) {
       case (?x) x;
@@ -638,7 +677,7 @@ module {
     if (block.count >= maxRows) {
       let nb : Block = { block with full = true; nextVisitor };
       let sites = PureMap.add(s1.sites, Text.compare, site, PureMap.add(ds, Nat.compare, today, nb));
-      return ({ s1 with sites; visitors }, side);
+      return ({ s1 with sites; visitors }, props, revenue);
     };
 
     let (t0, idPath) = internDim(block.tables, dimPath, input.path, false);
@@ -697,9 +736,9 @@ module {
     } else block.chunks;
 
     var tables = t12;
-    var nextSide = side;
+    var nextProps = props;
     if (input.eventName != "" and block.version >= versionV2) {
-      for ((name, value) in props.vals()) {
+      for ((name, value) in propList.vals()) {
         let nameTable = switch (PureMap.get(tables, Nat.compare, dimPropName)) {
           case (?m) m;
           case null PureMap.empty<Text, Nat>();
@@ -708,8 +747,28 @@ module {
           let (t13, idName) = internDim(tables, dimPropName, name, false);
           let (t14, idValue) = internDim(t13, dimPropName + idName, value, true);
           tables := t14;
-          nextSide := HitProps.add(nextSide, site, today, rowIdx, idName, idValue);
+          nextProps := HitProps.add(nextProps, site, today, rowIdx, idName, idValue);
         };
+      };
+    };
+
+    var nextRevenue = revenue;
+    if (input.eventName != "" and block.version >= versionV3) {
+      switch (rev) {
+        case (?r) {
+          if (r.amount <= maxRevenueAmount and r.currency != "") {
+            let curTable = switch (PureMap.get(tables, Nat.compare, dimCurrency)) {
+              case (?m) m;
+              case null PureMap.empty<Text, Nat>();
+            };
+            if (PureMap.size(curTable) < maxCurrencies or PureMap.get(curTable, Text.compare, r.currency) != null) {
+              let (t15, idCur) = internDim(tables, dimCurrency, r.currency, false);
+              tables := t15;
+              nextRevenue := HitRevenue.add(nextRevenue, site, today, rowIdx, idCur, r.amount);
+            };
+          };
+        };
+        case null {};
       };
     };
 
@@ -722,11 +781,14 @@ module {
       tables;
     };
     let sites = PureMap.add(s1.sites, Text.compare, site, PureMap.add(ds, Nat.compare, today, nb));
-    ({ s1 with sites; visitors }, nextSide);
+    ({ s1 with sites; visitors }, nextProps, nextRevenue);
   };
 
-  /// True when the block can have properties (version 2); a version-1 block never has any.
+  /// True when the block can have properties (version >= 2); a version-1 block never has any.
   public func hasProps(b : Block) : Bool = b.version >= versionV2;
+
+  /// True when the block can have revenue (version >= 3); older blocks never have any.
+  public func hasRevenue(b : Block) : Bool = b.version >= versionV3;
 
   /// True when `site` has a block of `day`.
   public func hasBlock(s : State, site : Text, day : Nat) : Bool {
@@ -760,6 +822,18 @@ module {
   /// order. No allocation per entry. Empty for a version-1 block or a null side list.
   public func propColumns(b : Block, side : ?HitProps.Side) : HitProps.Columns {
     HitProps.columns(if (hasProps(b)) side else null);
+  };
+
+  /// The id of `currency` in the block; null when the block has no revenue in that currency.
+  public func currencyId(b : Block, currency : Text) : ?Nat = idOf(b, dimCurrency, currency);
+
+  /// The currency text of `id` in the block; "" for id 0 or an unknown id.
+  public func currencyOf(b : Block, id : Nat) : Text = textOf(b, dimCurrency, id);
+
+  /// The entries of the revenue side list `side` of the block as columns (row, currency id,
+  /// amount), in row order. No allocation per entry. Empty for a version < 3 block or a null side.
+  public func revenueColumns(b : Block, side : ?HitRevenue.Side) : HitRevenue.Columns {
+    HitRevenue.columns(if (hasRevenue(b)) side else null);
   };
 
   /// Unpacks all rows of `(site, day)` with numeric dimension ids (for tests).

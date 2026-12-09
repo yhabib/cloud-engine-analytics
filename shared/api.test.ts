@@ -201,7 +201,10 @@ test("conversions gets BigInt from/to and the filters as given, and maps the rep
           firstDay: a[1] === 10n ? [] : [7n],
           partial: true,
           visitors: 12n,
-          goals: [{ name: "Buy", conversions: 5n, visitors: 3n }],
+          goals: [
+            { name: "Buy", conversions: 5n, visitors: 3n, currency: ["USD"], revenue: [59970n], revenueCount: [3n] },
+            { name: "Read", conversions: 2n, visitors: 1n, currency: [], revenue: [], revenueCount: [] },
+          ],
         },
       };
     },
@@ -213,7 +216,10 @@ test("conversions gets BigInt from/to and the filters as given, and maps the rep
     firstDay: null,
     partial: true,
     visitors: 12,
-    goals: [{ name: "Buy", conversions: 5, visitors: 3 }],
+    goals: [
+      { name: "Buy", conversions: 5, visitors: 3, currency: "USD", revenue: 59970, revenueCount: 3 },
+      { name: "Read", conversions: 2, visitors: 1, currency: null, revenue: null, revenueCount: null },
+    ],
   });
   expect((await c.conversions("s1", 11, 20, [])).firstDay).toBe(7);
 });
