@@ -21,40 +21,37 @@ The country is approximate for now. The gateway computes it but does not forward
 
 ## Install on your engine
 
-The engine console shows them as one app, "Analytics". You need git, Node.js 24 or later (with npm; the landing build runs `build.ts` directly), the icp CLI, mops and ic-wasm. Install the last three with `npm install --global @icp-sdk/icp-cli@1.8.0 @icp-sdk/ic-wasm@0.11.1 ic-mops`. These are the versions CI tests with. The install script checks that all of them are on your PATH.
+The app is installed as two canisters: the backend (`analytics`) and the dashboard (`app`). The engine console shows them as one app, "Analytics". Each release carries a ready-to-deploy bundle, so the main path needs only the `icp` CLI and an engine admin account. No git, Node.js build, mops or ic-wasm.
 
 ### Install the app on your engine
 
-The app is installed as two canisters: the backend (`analytics`, from `canister/`) and the dashboard (`app`, from `app/`). Only an engine admin can create canisters. The subnet ID is on the Settings page of the engine.
+You need the `icp` CLI (`npm install --global @icp-sdk/icp-cli@1.8.0`, or another way from [cli.internetcomputer.org](https://cli.internetcomputer.org/)) and an engine admin account, because only an engine admin can create canisters.
 
 ```sh
-git clone https://github.com/yhabib/cloud-engine-analytics
-cd cloud-engine-analytics
-git checkout "$(git tag --list 'v*' --sort=-v:refname | head -n 1)"
+# one time: link your engine admin identity
 icp identity link web <name> --app <engine-console-host>
 icp identity default <name>
-bash scripts/install.sh <subnet-id>
+
+# download and unpack the release
+curl -fsSLO https://github.com/yhabib/cloud-engine-analytics/releases/latest/download/cloud-engine-analytics.tar.gz
+mkdir analytics && tar -xzf cloud-engine-analytics.tar.gz -C analytics
+cd analytics
+
+# deploy to your engine
+icp deploy -e ic --engine <your-engine>
 ```
 
-The script checks the tools, deploys both canisters (analytics and app) to that subnet, then prints the dashboard URL and the next step. The end of its output looks like this:
+`--engine <your-engine>` takes the name of the engine. `--subnet <subnet-id>` works too (the subnet ID is on the Settings page of the engine).
 
-```text
-Installed Cloud Engine Analytics.
-Dashboard: https://<app-id>.icp.net
-Backend: https://<analytics-id>.icp.net
-Next step: open the dashboard, sign in with Internet Identity, and run this once with the principal it shows:
-  icp canister call -e ic analytics add_owner '(principal "<your-principal>")'
-```
+After the deploy the canister IDs are in `analytics/.icp/data/mappings/ic.ids.json` and in the engine console (app "Analytics": Backend and Dashboard). The dashboard URL is `https://<app-id>.icp.net`.
 
-If the app is already installed, the script stops and points to the upgrade command (`icp deploy -e ic`).
-
-The checkout line picks the newest release tag, so you deploy a tested release and not the head of main.
+To check the download, get `SHA256SUMS` from the same release on the [releases page](https://github.com/yhabib/cloud-engine-analytics/releases) and run `sha256sum --ignore-missing -c SHA256SUMS` in the folder with both files.
 
 ### Add your site
 
-Open the dashboard URL the script printed (the "Open" button of the app in the engine console works too). Sign in with Internet Identity.
+Open the dashboard URL (the "Open" button of the app in the engine console works too). Sign in with Internet Identity.
 
-A new install has no owners. The dashboard says you are not an owner and shows your principal. Run this command once from the repo folder, with the identity that deployed (a controller):
+A new install has no owners. The dashboard says you are not an owner and shows your principal. Run this command once from the `analytics` folder (the repo folder for the source build), with the identity that deployed (a controller). It works there because the folder has `icp.yaml` and the ID mapping:
 
 ```sh
 icp canister call -e ic analytics add_owner '(principal "<your-principal>")'
@@ -79,7 +76,27 @@ The tracker comes from your own dashboard canister. It posts to your own backend
 
 ### Upgrade
 
-Before you upgrade, read the changelog ([CHANGELOG.md](CHANGELOG.md)) for the releases between your tag and the new one. Then run these commands from the repo folder. They keep the data.
+Before you upgrade, read the changelog ([CHANGELOG.md](CHANGELOG.md)) or the releases page for the releases between yours and the new one. Then download the new archive, unpack it over the same folder and deploy there:
+
+```sh
+curl -fsSLO https://github.com/yhabib/cloud-engine-analytics/releases/latest/download/cloud-engine-analytics.tar.gz
+tar -xzf cloud-engine-analytics.tar.gz -C analytics
+cd analytics
+icp deploy -e ic
+```
+
+The folder keeps `.icp/`, so the deploy upgrades the two canisters and keeps the data.
+
+Never use reinstall. It deletes all data.
+
+The IDs of the installed canisters live only in the folder that installed them, in `.icp/data/mappings/ic.ids.json` (`.icp/` is git-ignored in a clone). In a new folder or a new clone without that file, `icp deploy -e ic` does not upgrade the existing canisters. Restore the file before the upgrade, with the IDs from the engine console (in the app "Analytics", Backend is `analytics` and Dashboard is `app`):
+
+```sh
+mkdir -p .icp/data/mappings
+printf '{"analytics":"%s","app":"%s"}\n' '<analytics-id>' '<app-id>' > .icp/data/mappings/ic.ids.json
+```
+
+To upgrade a source build, run this from the repo folder:
 
 ```sh
 git fetch --tags
@@ -87,18 +104,34 @@ git checkout "$(git tag --list 'v*' --sort=-v:refname | head -n 1)"
 icp deploy -e ic
 ```
 
-Never use reinstall. It deletes all data.
+### Build from the source
 
-`.icp/` is git-ignored, so the IDs of the installed canisters live only in the clone that installed them, in `.icp/data/mappings/ic.ids.json`. In a new clone without that file, `icp deploy -e ic` does not upgrade the existing canisters. Restore the file before the upgrade, with the IDs from the engine console (in the app "Analytics", Backend is `analytics` and Dashboard is `app`):
+The second path builds the app yourself. You need git, Node.js 24 or later (with npm; the landing build runs `build.ts` directly), the icp CLI, mops and ic-wasm. Install the last three with `npm install --global @icp-sdk/icp-cli@1.8.0 @icp-sdk/ic-wasm@0.11.1 ic-mops`. These are the versions CI tests with. The install script checks that all of them are on your PATH.
 
 ```sh
-mkdir -p .icp/data/mappings
-printf '{"analytics":"%s","app":"%s"}\n' '<analytics-id>' '<app-id>' > .icp/data/mappings/ic.ids.json
+git clone https://github.com/yhabib/cloud-engine-analytics
+cd cloud-engine-analytics
+git checkout "$(git tag --list 'v*' --sort=-v:refname | head -n 1)"
+icp identity link web <name> --app <engine-console-host>
+icp identity default <name>
+bash scripts/install.sh <subnet-id>
 ```
+
+`bash scripts/install.sh --engine <name>` works instead of the subnet ID. The checkout line picks the newest release tag, so you deploy a tested release and not the head of main. The script checks the tools, deploys both canisters (analytics and app), then prints the dashboard URL and the next step. The end of its output looks like this:
+
+```text
+Installed Cloud Engine Analytics.
+Dashboard: https://<app-id>.icp.net
+Backend: https://<analytics-id>.icp.net
+Next step: open the dashboard, sign in with Internet Identity, and run this once with the principal it shows:
+  icp canister call -e ic analytics add_owner '(principal "<your-principal>")'
+```
+
+If the app is already installed, the script stops and points to the upgrade command (`icp deploy -e ic`).
 
 ### Engines with the operator app record
 
-On newer engines the engine operator holds the app record, so after the deploy you register the app with `setApp`, as shown in [Newer engines](#newer-engines) below.
+On newer engines the engine operator holds the app record, so after the deploy you register the app with `setApp`, as shown in [Newer engines](#newer-engines) below. This applies to both paths, the release bundle and the source build.
 
 ## Cost
 
@@ -613,25 +646,7 @@ What to do:
 
 Each release is a git tag `vX.Y.Z`. Its version is the version of `tracker/package.json`, and `CHANGELOG.md` has a section `## X.Y.Z` for it. On each such tag the workflow `.github/workflows/release.yml` runs `scripts/release.sh`. The script builds the analytics and app WASMs and a bundle, and attaches them to the [GitHub release](https://github.com/yhabib/cloud-engine-analytics/releases), with a `SHA256SUMS` file and the changelog section as the notes.
 
-The third file, `cloud-engine-analytics.tar.gz` (about 2 MB), is a ready-to-deploy bundle made by `icp project bundle`. It holds an `icp.yaml` with pre-built steps and their SHA-256 hashes, the two WASMs and the built dashboard (with `tracker.js` and `tracker.auto.js`). `scripts/release.sh` builds it without the production canister IDs, so the dashboard finds its backend through the asset canister (see "Dashboard"). To install from it you need only the `icp` CLI: no clone, Node.js, npm, mops or ic-wasm, and no build.
-
-```sh
-base=https://github.com/yhabib/cloud-engine-analytics/releases/latest/download
-curl -fLO "$base/cloud-engine-analytics.tar.gz"
-curl -fLO "$base/SHA256SUMS"
-sha256sum -c --ignore-missing SHA256SUMS
-mkdir cloud-engine-analytics && tar -xzf cloud-engine-analytics.tar.gz -C cloud-engine-analytics
-cd cloud-engine-analytics
-icp deploy -e ic --subnet <subnet-id>
-```
-
-`--ignore-missing` is for when only the bundle was downloaded. `icp deploy -e ic --subnet <subnet-id>` is the first install, as `scripts/install.sh` does it.
-
-To check a download, put the files in one folder and run:
-
-```sh
-sha256sum -c SHA256SUMS
-```
+The third file, `cloud-engine-analytics.tar.gz` (about 2 MB), is a ready-to-deploy bundle made by `icp project bundle`. It holds an `icp.yaml` with pre-built steps and their SHA-256 hashes, the two WASMs and the built dashboard (with `tracker.js` and `tracker.auto.js`). `scripts/release.sh` builds it without the production canister IDs, so the dashboard finds its backend through the asset canister (see "Dashboard"). To install from it you need only the `icp` CLI: no clone, Node.js, npm, mops or ic-wasm, and no build. The steps are in [Install the app on your engine](#install-the-app-on-your-engine), with the optional check of the download against `SHA256SUMS`.
 
 To make a release, a maintainer:
 

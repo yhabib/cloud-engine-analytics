@@ -234,19 +234,50 @@ test("no style element and no style attribute", () => {
 
 const CHECKOUT = `git checkout "$(git tag --list 'v*' --sort=-v:refname | head -n 1)"`;
 
+const BUNDLE_URL =
+  "https://github.com/yhabib/cloud-engine-analytics/releases/latest/download/cloud-engine-analytics.tar.gz";
+const readme = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "README.md"), "utf8");
+const readmeBlocks = [...readme.matchAll(/```sh\n([\s\S]*?)\n```/g)].map((m) => m[1]);
+const decode = (t: string): string =>
+  t
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&amp;/g, "&");
+const blockText = (id: string): string => {
+  const m = html.match(new RegExp(`<code id="${id}">([\\s\\S]*?)</code>`));
+  assert.ok(m, id);
+  return decode(m[1].replace(/<\/?em>/g, ""));
+};
+
 test("the install section has the steps, commands and copy buttons", () => {
   const secHtml = sectionOf("install-title");
   assert.ok(secHtml.length > 0);
   const sec = visibleText(secHtml);
-  for (const h of ["Install the app on your engine", "Add your site", "Add the script tag", "Upgrade"])
+  for (const h of [
+    "Install the app on your engine",
+    "Add your site",
+    "Add the script tag",
+    "Upgrade",
+    "Build from the source",
+  ])
     assert.ok(sec.includes(h), h);
   for (const t of [
+    `curl -fsSLO ${BUNDLE_URL}`,
+    "mkdir analytics && tar -xzf cloud-engine-analytics.tar.gz -C analytics",
+    "icp deploy -e ic --engine <your-engine>",
     "git clone %GITHUB_URL%",
     "cd cloud-engine-analytics",
     "icp identity link web <name> --app <engine-console-host>",
     "icp identity default <name>",
     "bash scripts/install.sh <subnet-id>",
+    "bash scripts/install.sh --engine <name>",
     "npm install --global @icp-sdk/icp-cli@1.8.0 @icp-sdk/ic-wasm@0.11.1 ic-mops",
+    "git",
+    "Node.js",
+    "icp",
+    "mops",
+    "ic-wasm",
     "Dashboard: https://<your-dashboard-id>.icp.net",
     "Backend: https://<your-backend-id>.icp.net",
     "Next step:",
@@ -255,20 +286,53 @@ test("the install section has the steps, commands and copy buttons", () => {
     "add_owner",
     "icp deploy -e ic",
     "reinstall",
+    "sha256sum --ignore-missing -c SHA256SUMS",
+    "analytics/.icp/data/mappings/ic.ids.json",
   ])
     assert.ok(sec.includes(t), t);
-  assert.ok(!sec.includes("--subnet"));
+  // --subnet appears once, in the sentence about the subnet.
+  assert.equal(sec.split("--subnet").length - 1, 1);
+  assert.match(sec, /--subnet <subnet-id> works too \(the subnet ID is on the Settings page of the engine\)/);
   const secTags = startTags(secHtml);
   const ids = secTags
     .filter((t) => t.name === "code")
     .map((t) => t.attrs.id)
     .filter((id): id is string => typeof id === "string");
   assert.ok(ids.length >= 5);
+  for (const id of ["docs-bundle", "docs-upgrade", "docs-upgrade-source", "docs-restore-ids"])
+    assert.ok(ids.includes(id), id);
   for (const id of ids) {
     assert.ok(
       secTags.some((t) => t.name === "button" && t.attrs.type === "button" && t.attrs["data-copy"] === id),
       id,
     );
+  }
+});
+
+test("the README bundle blocks equal the docs bundle blocks", () => {
+  const install = readmeBlocks.filter(
+    (b) =>
+      b.includes("releases/latest/download/cloud-engine-analytics.tar.gz") && b.includes("icp deploy -e ic --engine"),
+  );
+  assert.equal(install.length, 1);
+  assert.equal(install[0], blockText("docs-bundle"));
+  const upgrade = readmeBlocks.filter(
+    (b) => b.includes("releases/latest/download/cloud-engine-analytics.tar.gz") && !b.includes("--engine"),
+  );
+  assert.equal(upgrade.length, 1);
+  assert.equal(upgrade[0], blockText("docs-upgrade"));
+});
+
+test("every release download URL is the bundle URL", () => {
+  for (const [name, content] of [
+    ["README.md", readme],
+    ["docs page", html],
+  ] as const) {
+    const urls = content.match(/\/releases\/(?:latest\/)?download\/[^\s"'`)<]*/g) ?? [];
+    assert.ok(urls.length > 0, name);
+    for (const u of urls)
+      assert.equal(`https://github.com/yhabib/cloud-engine-analytics${u}`, BUNDLE_URL, `${name}: ${u}`);
+    assert.ok(!/releases\/(?:latest\/)?download(?![\/])/.test(content), name);
   }
 });
 
@@ -300,8 +364,11 @@ test("the docs say a wrong Origin is 503 through the production gateway", () => 
 
 test("the page has no %LANDING_URL% and uses the dashboard tracker URL", () => {
   assert.ok(!html.includes("%LANDING_URL%"));
-  // The restore command for ic.ids.json is the one place with <analytics-id> and <app-id> placeholders.
-  assert.doesNotMatch(text.replace(/printf [^\n]*ic\.ids\.json/, ""), /<(?:app|analytics)-id>/);
+  // The restore command for ic.ids.json and the dashboard URL after the deploy are the only places with these placeholders.
+  assert.doesNotMatch(
+    text.replace(/printf [^\n]*ic\.ids\.json/, "").replace("https://<app-id>.icp.net", ""),
+    /<(?:app|analytics)-id>/,
+  );
   assert.ok(text.includes("https://<your-dashboard-id>.icp.net/tracker.js"));
 });
 
@@ -398,7 +465,7 @@ test("code blocks: land-code markup, unique ids, copy buttons except the install
   assert.equal(new Set(allCodeIds).size, allCodeIds.length);
   for (const t of tags.filter((t) => typeof t.attrs["data-copy"] === "string"))
     assert.ok(allCodeIds.includes(t.attrs["data-copy"]), String(t.attrs["data-copy"]));
-  for (const id of ["docs-tools", "docs-install", "docs-owner", "docs-snippet", "docs-upgrade"])
+  for (const id of ["docs-tools", "docs-install", "docs-owner", "docs-snippet", "docs-upgrade", "docs-bundle"])
     assert.ok(allCodeIds.includes(id), id);
 });
 
