@@ -670,6 +670,21 @@ test("version returns the actor's text unchanged", async () => {
   expect(await createClient({ actor }).version()).toBe("1.2.3-rc.1");
 });
 
+test("geoInfo converts BigInt fields to Numbers", async () => {
+  let called = 0;
+  const actor = {
+    geo_info: async (...a) => {
+      called++;
+      expect(a).toStrictEqual([]);
+      return { version: "2026-12", ipv4Records: 5n, ipv6Records: 7n, bytes: 80n };
+    },
+  };
+  const out = await createClient({ actor }).geoInfo();
+  expect(called).toBe(1);
+  expect(!hasBigInt(out)).toBeTruthy();
+  expect(out).toStrictEqual({ version: "2026-12", ipv4Records: 5, ipv6Records: 7, bytes: 80 });
+});
+
 test("resources converts BigInt fields to Numbers", async () => {
   let called = 0;
   const actor = {
