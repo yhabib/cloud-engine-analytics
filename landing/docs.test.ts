@@ -502,3 +502,11 @@ test("documents the automatic outbound link and download events", () => {
   assert.ok(copies.length > 0);
   for (const t of copies) assert.ok(ids.has(t.attrs["data-copy"]), String(t.attrs["data-copy"]));
 });
+
+test("documents the Engagement tab of the Pages panel", () => {
+  const lower = text.toLowerCase();
+  assert.ok(text.includes("Engagement tab"));
+  assert.ok(lower.includes("time on page"));
+  assert.ok(lower.includes("scroll depth"));
+  assert.ok(html.includes('data-auto-events="engagement"'));
+});
