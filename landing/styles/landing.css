@@ -48,6 +48,7 @@ html {
 .land .land-link,
 .land .land-lede a,
 .land .land-note a,
+.land .land-faq p a,
 .land .land-footer span a {
   text-decoration: underline;
   text-decoration-color: var(--dash-rule);
@@ -55,6 +56,7 @@ html {
 }
 
 .land .land-note a,
+.land .land-faq p a,
 .land .land-footer span a {
   transition: text-decoration-color 150ms var(--ease-out);
 }
@@ -66,6 +68,7 @@ html {
 .land .land-link:hover,
 .land .land-lede a:hover,
 .land .land-note a:hover,
+.land .land-faq p a:hover,
 .land .land-footer span a:hover {
   text-decoration-color: var(--dash-ink);
 }

@@ -396,10 +396,9 @@ test("what it cannot do: four limits", () => {
   const section = labelledSection("limits-title");
   assert.equal(section.attrs.id, "limits");
   const { content } = section;
-  assert.equal(
-    elementText(elements(content, "p").find(({ attrs }) => classes(attrs).includes("land-eyebrow"))!),
-    "07 Honest limits",
-  );
+  const eyebrow = elements(content, "p").find(({ attrs }) => classes(attrs).includes("land-eyebrow"));
+  assert.ok(eyebrow);
+  assert.equal(elementText(eyebrow), "07 Honest limits");
   assert.deepEqual(elements(content, "h2").map(elementText), ["What it cannot do."]);
   assert.deepEqual(elements(content, "h3").map(elementText), [
     "Countries are approximate",
@@ -518,7 +517,8 @@ test("cost section: three zeros and a note", () => {
   const section = labelledSection("cost-title");
   assert.equal(section.attrs.id, "cost");
   const eyebrow = elements(section.content, "p").find(({ attrs }) => classes(attrs).includes("land-eyebrow"));
-  assert.equal(elementText(eyebrow!), "06 Cost");
+  assert.ok(eyebrow);
+  assert.equal(elementText(eyebrow), "06 Cost");
   assert.deepEqual(elements(section.content, "h2").map(elementText), ["Unlimited page views. No extra bill."]);
   const norm = (e: ClosedElement) => elementText(e).replace(/\s+/g, " ").trim();
   assert.deepEqual(elements(section.content, "h3").map(norm), [
@@ -536,8 +536,9 @@ test("cost section: three zeros and a note", () => {
     ],
   );
   const note = elements(section.content, "p").find(({ attrs }) => classes(attrs).includes("land-note"));
+  assert.ok(note);
   assert.equal(
-    elementText(note!),
+    elementText(note),
     "Your engine already runs the app. Analytics adds no plan, no fee for each event and no cycles. You pay for your engine, and that is all.",
   );
 });
@@ -551,7 +552,8 @@ test("faq section: six questions", () => {
   const section = labelledSection("faq-title");
   assert.equal(section.attrs.id, "faq");
   const eyebrow = elements(section.content, "p").find(({ attrs }) => classes(attrs).includes("land-eyebrow"));
-  assert.equal(elementText(eyebrow!), "08 Questions");
+  assert.ok(eyebrow);
+  assert.equal(elementText(eyebrow), "08 Questions");
   assert.deepEqual(elements(section.content, "h2").map(elementText), ["Before you install."]);
   const details = elements(section.content, "details");
   assert.equal(details.length, 6);
