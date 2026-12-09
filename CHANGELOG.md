@@ -11,6 +11,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ### Added
 
+- Landing: the hero shows a live dashboard panel with a range switch (7 or 30 days, keys W and T), five metric tiles, daily bars that read a day on hover or with the arrow keys, and the bar of today.
 - Analytics canister: the engagement beacon (`n=engagement` with `p`, `e`, `d` and `i`) stores time on page and scroll depth per site, UTC day and path, and `stats` returns them in the new `engagement` list; the tracker does not send it yet. See Beacons in the README.
 - Install: `scripts/install.sh --engine <name>` deploys to an engine by name.
 - Dashboard app: owners see a low-memory banner on each page when the memory used reaches 80 % of the limit or the guard is on, and the settings have a Canister section with the memory used, the limit and the backend version.
