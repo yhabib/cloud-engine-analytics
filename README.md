@@ -151,6 +151,15 @@ A page view costs about 69 million cycles.
 
 The beacon is `POST /e?site=<id>`. The `Origin` header must be one of the origins of that site, otherwise the canister answers 403. The canister checks the site and the `Origin` in the query call, so a rejected beacon gets no update call and is not counted. The canister answers 403. Through the production gateway on the IC mainnet, the client sees 503 with the header `x-ic-error-cause: backend_response_verification` instead, because the HTTP gateway does not pass the 403 on. Locally and in PocketIC the client sees the 403. The visitor hash is the SHA-256 of `X-Real-IP`, `User-Agent`, the site ID and a random salt that changes each UTC day. Only the current day's salt is kept, and the IP is never stored in analytics state. The rate limit of a visitor uses the visitor hash (IP, User-Agent, site and the daily salt), so people behind one shared IP (an office, a VPN, a carrier NAT) with different browsers each get their own limit, and a limit on one site does not affect another site. A client that changes its User-Agent gets a new visitor limit, and the per-site limit of 3000 per minute still caps every site. A visitor may send 30 beacons per minute and a site 3000 per minute, otherwise the canister answers 429. The canister counts these 429 answers per site and UTC day. It stores only counts, without visitor hashes, and applies the same 396-day retention as the other stats. A beacon without `X-Real-IP`, or with an empty one, gets 400. A beacon whose `User-Agent` matches a known bot, crawler, headless browser or uptime monitor (matched case-insensitively on substrings such as `bot`, `crawler`, `spider`, `headless` and the monitor names) gets 204 and is not counted. It does not use the rate limit.
 
+The canister also accepts an engagement beacon: the same request, with `n=engagement` in the body. The name `engagement` is reserved, so such a beacon is never a page view, a custom event or a raw hit row. The tracker does not send it yet. Keys:
+
+- `p`: the path of the page view, normalized like the path of a page view (query and hash cut, `/index.html` folded, the path patterns of the site applied).
+- `e`: the engaged seconds since the last engagement beacon of that page view, decimal digits only (no sign, space or decimal point), 0 to 3600.
+- `d`: the increase of the scroll depth in percent since the last engagement beacon of that page view, decimal digits only, 0 to 100.
+- `i`: `1` on the first engagement beacon of a page view. Absent or any other value means not the first.
+
+Other keys are ignored. A beacon whose `e` or `d` is missing, empty, not decimal digits or out of range gets 400. The bot check, the rate limits and the `inspect` check apply as for every beacon. An engagement beacon does not change any count: not the totals, the events, the raw hit rows, the hourly totals, the minutes or the live count. Its path is stored only if that path already has a page view on the same site and UTC day; for any other path the canister answers 204 and stores nothing, so the beacon never adds a key.
+
 ## Limits and abuse
 
 The canister stops these beacons:
@@ -224,6 +233,8 @@ A session ends after 30 minutes without a page view. Daily visitors are summed o
 
 The canister stores the sum of session durations in seconds for each site and UTC day. The daily reset drops sums outside the 396-day retention window. Both `delete_site_data` and `remove_site` delete the site's sums. Counting starts with the upgrade that adds visit duration. Earlier days and days without page views have no duration row. On the upgrade day only page views recorded after the upgrade add to the sum.
 
+For each site, UTC day and path the canister also stores the sums of the engagement beacons: `seconds` (sum of `e`), `depth` (sum of `d`) and `count` (the number of beacons with `i=1`). Paths are the keys of that day's `path` map. The daily reset drops the days outside the 396-day retention window, and `delete_site_data` and `remove_site` delete the sums of the site. Counting starts with the upgrade that adds it; earlier days have no sums.
+
 The canister keeps 13 months (396 days). Older days are dropped.
 
 Besides the days, the canister keeps one rollup of each UTC calendar month per site. A rollup is built from closed days. A day closes when the first beacon of a later day arrives. A rollup keeps at most 1000 keys in each dimension and in the events. Further keys count as "(other)". Rollups end with the retention, like the days.
@@ -250,6 +261,8 @@ A page view over the visitor cap counts as a view only. Custom events are not co
 The bounce count is correct from the first full UTC day after the canister was upgraded to the version that counts bounces. Days before that give 0 bounces. The day of that upgrade gives too few, because sessions that began before the upgrade are not counted as bounces.
 
 `rejected` is the number of beacons for the site that received HTTP 429 on the UTC days in the requested range, within the retention window. Days before the upgrade that starts counting 429 answers contribute 0.
+
+`engagement` has one row `{ key; seconds; depth; count }` for each row of `pages` that has engagement data in the range, in the order of `pages`; a page without data has no row. Average time on page is `seconds` divided by `count`, and average scroll depth is `depth` divided by `count`, in percent. The tracker does not send the engagement beacon yet, so the list is empty until it does. `filtered_stats` does not return it.
 
 `events` has one row per event name, the 100 with the most events: `name`, `count` (the number of times the event happened) and `visitors` (the distinct visitors of the event per day, summed over the range like the other visitor numbers).
 

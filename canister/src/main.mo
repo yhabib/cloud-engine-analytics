@@ -23,6 +23,7 @@ import PureMap "mo:core/pure/Map";
 import Random "mo:core/Random";
 import RateLimit "RateLimit";
 import Durations "Durations";
+import Engagement "Engagement";
 import Rejects "Rejects";
 import Rollup "Rollup";
 import Runtime "mo:core/Runtime";
@@ -80,6 +81,10 @@ persistent actor Analytics {
   // it starts empty on the upgrade that adds it; the other vars are unchanged.
   var durations : Durations.State = Durations.empty();
 
+  // Engaged seconds, scroll depth and first-beacon count per site, UTC day and path. Added after
+  // the first deploy: it starts empty on the upgrade that adds it; the other vars are unchanged.
+  var engagement : Engagement.State = Engagement.empty();
+
   // Time zone of a site, by site ID. Added after the first deploy: it starts empty on the upgrade
   // that adds it; the other vars are unchanged. A site without an entry is in UTC.
   var siteTimeZones : PureMap.Map<Text, { zone : Text; offsets : [Types.ZoneOffset]; setAt : Int }> = PureMap.empty();
@@ -96,11 +101,12 @@ persistent actor Analytics {
   transient var midnightTimer : ?Timer.TimerId = null;
 
   func resetNow() {
-    let s = DailyReset.run({ days = dayStateV5; live = liveState; hits; durations; salt; visitorWindow; siteWindow }, Time.now());
+    let s = DailyReset.run({ days = dayStateV5; live = liveState; hits; durations; engagement; salt; visitorWindow; siteWindow }, Time.now());
     dayStateV5 := s.days;
     liveState := s.live;
     hits := s.hits;
     durations := s.durations;
+    engagement := s.engagement;
     salt := s.salt;
     visitorWindow := s.visitorWindow;
     siteWindow := s.siteWindow;
@@ -242,6 +248,16 @@ persistent actor Analytics {
       visitorWindow := d.visitorWindow;
       siteWindow := d.siteWindow;
       if (d.response.status_code != 204) return d.response;
+      if (Event.isEngagement(req.body)) {
+        // Adds only to a path that already has a page view today; never a new key. It is not a page view or an event.
+        let ?e = Event.parseEngagement(req.body, site) else return Http.badRequest();
+        let path = PathPatterns.apply(patternsOf(site.id), e.path);
+        let day = Visitor.dayOf(Time.now());
+        if (Store.hasPath(dayStateV5, site.id, day, path)) {
+          engagement := Engagement.add(engagement, site.id, day, path, e.seconds, e.depth, e.first);
+        };
+        return d.response;
+      };
       let ?pv = Event.parseWithValue(req.body, site) else return Http.badRequest();
       let parsed = pv.payload;
       let payload = { parsed with path = PathPatterns.apply(patternsOf(site.id), parsed.path) };
@@ -285,6 +301,7 @@ persistent actor Analytics {
     rejects := Rejects.deleteSite(rejects, site);
     hits := Hits.deleteSite(hits, site);
     durations := Durations.deleteSite(durations, site);
+    engagement := Engagement.deleteSite(engagement, site);
   };
 
   public shared query ({ caller }) func get_owners() : async Types.PrincipalsResult {
@@ -425,9 +442,11 @@ persistent actor Analytics {
     if (from > to) return #err(Errors.invalidRange);
     let (f, t) = Stats.clampRange(from, to, Visitor.dayOf(Time.now()));
     let ds = Store.days(dayStateV5, site, f, t);
-    #ok { Stats.computeParts(site, from, to, ds, Rollup.parts(monthStateV5, site, f, t, ds)) with
+    let page = Stats.computeParts(site, from, to, ds, Rollup.parts(monthStateV5, site, f, t, ds));
+    #ok { page with
       rejected = Rejects.total(rejects, site, f, t);
       durations = Durations.rows(durations, site, f, t);
+      engagement = Engagement.rows(engagement, site, f, t, Array.map<Types.PageRow, Text>(page.pages, func r = r.key));
     };
   };
 

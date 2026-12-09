@@ -323,7 +323,7 @@ export function createSiteStore({
     const firstDay = result.firstDay;
     const shownFrom = firstDay === null ? from : Math.min(Math.max(from, firstDay), to);
     const { hours, firstDay: _first, partial, ...rest } = result;
-    const stats: SiteStats = { ...rest, from: shownFrom, eventDays: [], rejected: 0 };
+    const stats: SiteStats = { ...rest, from: shownFrom, eventDays: [], rejected: 0, engagement: [] };
     const filterInfo = {
       firstDay,
       partial,
@@ -340,7 +340,7 @@ export function createSiteStore({
             const p = await activeClient.filteredStats(site, prevPeriod.from, prevPeriod.to, filters);
             if (p) {
               const { hours: _h, firstDay: _f, partial: _p, ...pRest } = p;
-              prev = { ...pRest, from: prevPeriod.from, eventDays: [], rejected: 0 } as SiteStats;
+              prev = { ...pRest, from: prevPeriod.from, eventDays: [], rejected: 0, engagement: [] } as SiteStats;
               previousRows = { ...prevPeriod, days: p.days, durations: p.durations };
             }
           } else {

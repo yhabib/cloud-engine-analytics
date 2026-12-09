@@ -36,10 +36,12 @@ export const idlFactory = ({ IDL }) => {
   });
   const EventRow = IDL.Record({ count: IDL.Nat, name: IDL.Text, visitors: IDL.Nat });
   const EventDayRow = IDL.Record({ count: IDL.Nat, day: IDL.Nat, name: IDL.Text, visitors: IDL.Nat });
+  const EngagementRow = IDL.Record({ count: IDL.Nat, depth: IDL.Nat, key: IDL.Text, seconds: IDL.Nat });
   const Stats = IDL.Record({
     browsers: IDL.Vec(Row),
     days: IDL.Vec(DayRow),
     devices: IDL.Vec(Row),
+    engagement: IDL.Vec(EngagementRow),
     eventDays: IDL.Vec(EventDayRow),
     events: IDL.Vec(EventRow),
     from: IDL.Nat,

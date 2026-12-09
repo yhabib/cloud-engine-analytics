@@ -5,6 +5,7 @@ import PureMap "mo:core/pure/Map";
 import PureSet "mo:core/pure/Set";
 import DailyReset "../src/DailyReset";
 import Durations "../src/Durations";
+import Engagement "../src/Engagement";
 import Hits "../src/Hits";
 import Live "../src/Live";
 import RateLimit "../src/RateLimit";
@@ -44,7 +45,8 @@ func build(salt : ?{ day : Nat; bytes : Blob }) : DailyReset.State {
   let l = Live.record(Live.empty(), "a", "v1", t100 + 10 * minNs);
   let m = RateLimit.minuteOf(late);
   {
-    days = d; live = l; hits = hitsOf(100); durations = Durations.add(Durations.empty(), "a", 100, 5); salt;
+    days = d; live = l; hits = hitsOf(100); durations = Durations.add(Durations.empty(), "a", 100, 5);
+    engagement = Engagement.add(Engagement.empty(), "a", 100, "/", 5, 10, true); salt;
     visitorWindow = RateLimit.increment(RateLimit.roll(RateLimit.empty(), m), "h");
     siteWindow = RateLimit.increment(RateLimit.roll(RateLimit.empty(), m), "s");
   };
@@ -120,6 +122,13 @@ suite("DailyReset", func() {
     assert Durations.rows(keep.durations, "a", 0, 1000).size() == 1;
     let gone = DailyReset.run(st, (100 + Store.retentionDays : Nat) * dayNs);
     assert Durations.rows(gone.durations, "a", 0, 1000).size() == 0;
+  });
+
+  test("engagement: a day is dropped once d + 396 <= today", func() {
+    let keep = DailyReset.run(st, (100 + Store.retentionDays - 1 : Nat) * dayNs);
+    assert Engagement.rows(keep.engagement, "a", 0, 1000, ["/"]).size() == 1;
+    let gone = DailyReset.run(st, (100 + Store.retentionDays : Nat) * dayNs);
+    assert Engagement.rows(gone.engagement, "a", 0, 1000, ["/"]).size() == 0;
   });
 
   test("nsUntilNextDay returns nanoseconds remaining in the current day", func() {

@@ -286,6 +286,7 @@ module {
       eventDays = eventDayRows(events, days);
       durations = [];
       rejected = 0;
+      engagement = [];
       pages = sortRows(joined, func r = r.views);
       exitPages = sortRows(Array.filter<Types.PageRow>(joined, func r = r.exits > 0), func r = r.exits);
     };

@@ -39,6 +39,8 @@ module {
   public type EventDayRow = { day : Nat; name : Text; count : Nat; visitors : Nat };
   public type PageRow = { key : Text; views : Nat; sessions : Nat; exits : Nat; bounces : Nat };
   public type DurationRow = { day : Nat; seconds : Nat };
+  // Sums over the range for one path key: engaged seconds, scroll depth in percent, and the number of page views that sent an engagement beacon.
+  public type EngagementRow = { key : Text; seconds : Nat; depth : Nat; count : Nat };
   public type Stats = {
     site : Text; from : Nat; to : Nat;
     total : Count;
@@ -52,6 +54,8 @@ module {
     durations : [DurationRow];
     // Beacons of the site answered with HTTP 429 on the days of the range.
     rejected : Nat;
+    // One row per key of `pages` that has engagement data, in the order of `pages`.
+    engagement : [EngagementRow];
     pages : [PageRow];
     exitPages : [PageRow];
   };

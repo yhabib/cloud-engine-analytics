@@ -40,6 +40,7 @@ function makeStats(site: string, from: number, to: number, views = 10, overrides
     eventDays: [],
     durations: [],
     rejected: 0,
+    engagement: [],
     pages: [],
     exitPages: [],
     ...overrides,

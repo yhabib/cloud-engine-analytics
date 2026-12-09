@@ -83,6 +83,13 @@ module {
     { s with sites };
   };
 
+  /// True when the `path` map of `site` on `day` has `path` as a key. Read-only.
+  public func hasPath(s : State, site : Text, day : Nat, path : Text) : Bool {
+    let ?ds = PureMap.get(s.sites, Text.compare, site) else return false;
+    let ?d = PureMap.get(ds, Nat.compare, day) else return false;
+    PureMap.containsKey(d.path, Text.compare, path);
+  };
+
   /// Stored days of `site` in [from, to], ascending.
   public func days(s : State, site : Text, from : Nat, to : Nat) : [(Nat, Types.Day)] {
     if (from > to) return [];

@@ -26,6 +26,7 @@ const fullStats = {
   eventDays: [{ day: 20000n, name: "signup", count: 7n, visitors: 5n }],
   durations: [{ day: 20000n, seconds: 92n }],
   rejected: 4n,
+  engagement: [{ key: "/", seconds: 90n, depth: 150n, count: 3n }],
   pages: [pageRow("/")],
   exitPages: [pageRow("/bye")],
 };
@@ -75,6 +76,7 @@ test("stats converts every BigInt to Number and gets BigInt arguments", async ()
   expect(out.to).toBe(20);
   expect(out.site).toBe("s1");
   expect(out.rejected).toBe(4);
+  expect(out.engagement).toStrictEqual([{ key: "/", seconds: 90, depth: 150, count: 3 }]);
   expect(out.pages).toStrictEqual([{ key: "/", views: 5, sessions: 3, exits: 2, bounces: 1 }]);
   expect(out.exitPages).toStrictEqual([{ key: "/bye", views: 5, sessions: 3, exits: 2, bounces: 1 }]);
   for (const r of [...out.pages, ...out.exitPages]) {
@@ -233,6 +235,7 @@ test("filteredStats gets BigInt from/to and the filters as given, and maps the r
     hours: [hour],
     eventDays: undefined,
     rejected: undefined,
+    engagement: undefined,
   });
   const filters = [{ dimension: "path", keys: ["/a", "/b"] }];
   const actor = {
@@ -254,6 +257,7 @@ test("filteredStats gets BigInt from/to and the filters as given, and maps the r
   expect(none.durations).toStrictEqual([{ day: 20000, seconds: 92 }]);
   expect(none).not.toHaveProperty("eventDays");
   expect(none).not.toHaveProperty("rejected");
+  expect(none).not.toHaveProperty("engagement");
   const some = await c.filteredStats("s1", 11, 20, []);
   expect(some.firstDay).toBe(7);
 });
