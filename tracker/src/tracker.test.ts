@@ -247,7 +247,7 @@ describe("tracker", () => {
     expect(sent[2][1].get("v")).toBe("  plug  ");
   });
 
-  it("page views never include v", () => {
+  it("page views never include v or k. keys", () => {
     const { sent, api, win } = setup();
     expect(sent[0][1].has("v")).toBe(false);
     win.history.pushState(null, "", "/b");
@@ -255,6 +255,106 @@ describe("tracker", () => {
     api.track("", "plug");
     expect([...sent[2][1].keys()]).toEqual(["n", "p", "r", "u", "m", "c", "f", "l", "z"]);
     expect(sent[2][1].has("v")).toBe(false);
+    api.track("", { value: "plug", props: { plan: "pro" } });
+    expect([...sent[3][1].keys()]).toEqual(["n", "p", "r", "u", "m", "c", "f", "l", "z"]);
+    expect(sent[3][1].has("v")).toBe(false);
+    expect(sent[3][1].has("k.plan")).toBe(false);
+  });
+
+  it("track supports the object form with value only, props only, and both", () => {
+    const { sent, api } = setup();
+    api.track("wallet_connect", { value: "plug" });
+    expect([...sent[1][1].keys()]).toEqual(["n", "p", "r", "u", "m", "c", "f", "l", "z", "v"]);
+    expect(sent[1][1].get("v")).toBe("plug");
+
+    api.track("signup", { props: { plan: "pro", seats: 3, trial: false } });
+    expect([...sent[2][1].keys()]).toEqual([
+      "n",
+      "p",
+      "r",
+      "u",
+      "m",
+      "c",
+      "f",
+      "l",
+      "z",
+      "k.plan",
+      "k.seats",
+      "k.trial",
+    ]);
+    expect(sent[2][1].has("v")).toBe(false);
+    expect(sent[2][1].get("k.plan")).toBe("pro");
+    expect(sent[2][1].get("k.seats")).toBe("3");
+    expect(sent[2][1].get("k.trial")).toBe("false");
+
+    api.track("wallet_connect", { value: "plug", props: { network: "mainnet", retry: true } });
+    expect([...sent[3][1].keys()]).toEqual(["n", "p", "r", "u", "m", "c", "f", "l", "z", "v", "k.network", "k.retry"]);
+    expect(sent[3][1].get("v")).toBe("plug");
+    expect(sent[3][1].get("k.network")).toBe("mainnet");
+    expect(sent[3][1].get("k.retry")).toBe("true");
+  });
+
+  it("track serializes strings, finite numbers, booleans, and skips unsupported prop values", () => {
+    const { sent, api } = setup();
+    api.track("check", {
+      value: "",
+      props: {
+        s: "hello world",
+        n: 3.5,
+        zero: 0,
+        b1: true,
+        b2: false,
+        obj: { nested: 1 } as any,
+        nil: null as any,
+        undef: undefined as any,
+        nan: NaN,
+        inf: Infinity,
+        ninf: -Infinity,
+      },
+    });
+    const b = sent[1][1];
+    expect(b.has("v")).toBe(false);
+    expect([...b.keys()]).toEqual([
+      "n",
+      "p",
+      "r",
+      "u",
+      "m",
+      "c",
+      "f",
+      "l",
+      "z",
+      "k.s",
+      "k.n",
+      "k.zero",
+      "k.b1",
+      "k.b2",
+    ]);
+    expect(b.get("k.s")).toBe("hello world");
+    expect(b.get("k.n")).toBe("3.5");
+    expect(b.get("k.zero")).toBe("0");
+    expect(b.get("k.b1")).toBe("true");
+    expect(b.get("k.b2")).toBe("false");
+  });
+
+  it("drops trailing properties when the encoded body exceeds 2048 bytes and keeps earlier ones in order", () => {
+    const { sent, api } = setup();
+    const props: Record<string, string> = {};
+    for (let i = 0; i < 20; i++) props[`p${i}`] = "x".repeat(120);
+    api.track("big", { value: "v1", props });
+    const body = "" + sent[1][1];
+    expect(body.length).toBeLessThanOrEqual(2048);
+    expect(sent[1][1].get("v")).toBe("v1");
+    const keys = [...sent[1][1].keys()].filter((k) => k.startsWith("k."));
+    expect(keys.length).toBeGreaterThan(0);
+    expect(keys.length).toBeLessThan(20);
+    expect(keys).toEqual(keys.map((_, i) => `k.p${i}`));
+    for (const k of keys) expect(sent[1][1].get(k)).toBe("x".repeat(120));
+
+    // When a single property pushes the body over 2048 bytes, all properties are dropped and base body is sent
+    api.track("huge", { value: "v2", props: { only: "y".repeat(2100) } });
+    expect([...sent[2][1].keys()]).toEqual(["n", "p", "r", "u", "m", "c", "f", "l", "z", "v"]);
+    expect(sent[2][1].get("v")).toBe("v2");
   });
 
   it("does nothing on localhost", () => {
@@ -312,16 +412,21 @@ describe("tracker", () => {
     expect(sent).toHaveLength(0);
     expect(docListeners.prerenderingchange?.opts).toEqual({ once: true });
     api.track("early", "v1");
+    api.track("early_props", { value: "v2", props: { plan: "pro", trial: false } });
     expect(sent).toHaveLength(0);
     docListeners.prerenderingchange.fn();
-    expect(sent).toHaveLength(2);
+    expect(sent).toHaveLength(3);
     expect(sent[0][1].get("n")).toBe("");
     expect(sent[0][1].get("p")).toBe("/a");
     expect(sent[1][1].get("n")).toBe("early");
     expect(sent[1][1].get("v")).toBe("v1");
+    expect(sent[2][1].get("n")).toBe("early_props");
+    expect(sent[2][1].get("v")).toBe("v2");
+    expect(sent[2][1].get("k.plan")).toBe("pro");
+    expect(sent[2][1].get("k.trial")).toBe("false");
     // Firing again does nothing
     docListeners.prerenderingchange.fn();
-    expect(sent).toHaveLength(2);
+    expect(sent).toHaveLength(3);
   });
 
   it("sends a page view on pageshow only when persisted is true", () => {

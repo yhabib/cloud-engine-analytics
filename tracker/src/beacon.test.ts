@@ -19,6 +19,39 @@ describe("encode", () => {
       "n=filter&p=%2Fa+b&r=&u=x&m=&c=&f=&l=en&z=Europe%2FZurich&v=a+b%26c",
     );
   });
+
+  it("appends props as k.<name> after v, skips unsupported values, and omits props on page views", () => {
+    expect(
+      encode({
+        ...beacon,
+        n: "signup",
+        v: "hero",
+        props: {
+          plan: "pro",
+          seats: 3.5,
+          trial: false,
+          badNum: NaN,
+          inf: Infinity,
+          obj: {} as any,
+          nil: null as any,
+        },
+      }),
+    ).toBe("n=signup&p=%2Fa+b&r=&u=x&m=&c=&f=&l=en&z=Europe%2FZurich&v=hero&k.plan=pro&k.seats=3.5&k.trial=false");
+    expect(encode({ ...beacon, n: "", v: "hero", props: { plan: "pro" } })).toBe(
+      "n=&p=%2Fa+b&r=&u=x&m=&c=&f=&l=en&z=Europe%2FZurich",
+    );
+  });
+
+  it("drops trailing props to stay within 2048 bytes", () => {
+    const props: Record<string, string> = {};
+    for (let i = 0; i < 20; i++) props[`p${i}`] = "a".repeat(120);
+    const body = encode({ ...beacon, n: "big", props });
+    expect(body.length).toBeLessThanOrEqual(2048);
+    const keys = [...new URLSearchParams(body).keys()].filter((k) => k.startsWith("k."));
+    expect(keys.length).toBeGreaterThan(0);
+    expect(keys.length).toBeLessThan(20);
+    expect(keys).toEqual(keys.map((_, i) => `k.p${i}`));
+  });
 });
 
 describe("send", () => {

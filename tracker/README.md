@@ -47,12 +47,23 @@ With `allowLocalhost: true` the tracker sends from localhost. The localhost orig
 
 ## Custom events
 
-`track(name, value?)` records a custom event. The optional `value` is one string, and the canister stores the event as `name:value`.
+`track(name, value?)` records a custom event. The optional `value` is one string, and the canister stores the event as `name:value`. You can also pass an object `{ value?, props? }` to attach custom properties to the event.
 
 ```ts
 tracker.track("wallet_connect", "plug"); // stored as "wallet_connect:plug"
 tracker.track("signup");
+tracker.track("signup", {
+  value: "hero",
+  props: { plan: "pro", seats: 3, trial: false },
+});
 ```
+
+Property values are converted to text before sending: strings are sent as is, finite numbers as `String(n)`, and booleans as `"true"` or `"false"`. Any other value (such as `null`, an object, `NaN`, or `Infinity`) is skipped.
+
+- The canister keeps at most 8 properties per event. Names must be 1 to 32 characters of `A-Z`, `a-z`, `0-9`, or `_`, and values are cut to 64 characters.
+- Properties are kept for 90 days with the raw hits only.
+- The encoded beacon body is limited to 2048 bytes. If a call exceeds that limit, the tracker drops properties from the end until it fits.
+- Do not put personal data in a property: no email, no name, and no user ID.
 
 With `autoEvents` enabled, primary and middle clicks on HTTP or HTTPS links can record these custom events.
 
