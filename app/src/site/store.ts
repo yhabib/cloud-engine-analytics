@@ -22,6 +22,7 @@ import {
   sitePath,
 } from "../lib/shared.ts";
 import { dayHours, filteredHoursToUtc, siteToday, UTC_SITE_ZONE } from "../lib/site-zone.ts";
+import { keepsRecut, wantsRecut } from "../lib/recut.ts";
 import { topOfDay } from "../lib/spikes.ts";
 import { ZONES } from "../lib/zone.ts";
 import type { GoalsState, Note, SiteActions, SiteState, SiteStats } from "./types.ts";
@@ -66,6 +67,7 @@ const EMPTY_DATA = {
   current: null,
   hours: null,
   realtime: null,
+  recut: false,
 } as const;
 
 export type SiteStoreOptions = {
@@ -338,9 +340,17 @@ export function createSiteStore({
     from: number,
     to: number,
     prevPeriod: ReturnType<typeof previousPeriod>,
+    today: number,
   ): Promise<void> {
     const offsets = state.siteZone.offsets;
-    const result = await activeClient.filteredStats(site, from, to, filters);
+    const read = async (f: number, t: number) => {
+      if (wantsRecut(state.siteZone, f, today)) {
+        const r = await activeClient.filteredStats(site, f, t, filters, true);
+        if (keepsRecut(f, r.firstDay)) return { result: r, recut: true };
+      }
+      return { result: await activeClient.filteredStats(site, f, t, filters), recut: false };
+    };
+    const { result, recut } = await read(from, to);
     if (id !== seq) return;
     const firstDay = result.firstDay;
     const shownFrom = firstDay === null ? from : Math.min(Math.max(from, firstDay), to);
@@ -358,7 +368,7 @@ export function createSiteStore({
       if (prevStart >= firstDay) {
         try {
           if (prevPeriod.kind === "days") {
-            const p = await activeClient.filteredStats(site, prevPeriod.from, prevPeriod.to, filters);
+            const p = (await read(prevPeriod.from, prevPeriod.to)).result;
             if (p) {
               change = {
                 previous: asSiteStats(p, prevPeriod.from),
@@ -367,7 +377,7 @@ export function createSiteStore({
               };
             }
           } else {
-            const p = await activeClient.filteredStats(site, prevPeriod.prevDay, prevPeriod.prevDay, filters);
+            const p = (await read(prevPeriod.prevDay, prevPeriod.prevDay)).result;
             if (p)
               change = hoursChange(prevPeriod, filteredHoursToUtc(p.hours, prevPeriod.prevDay, offsets), hours ?? []);
           }
@@ -384,6 +394,7 @@ export function createSiteStore({
       from: shownFrom,
       stats,
       filterInfo,
+      recut,
       ...change,
       hours,
       realtime: null,
@@ -462,7 +473,7 @@ export function createSiteStore({
       const filters = state.filters;
       if (range !== "realtime") loadGoals(client, id, from, to, filters);
       if (filters.length > 0 && range !== "realtime") {
-        await loadFiltered(client, id, filters, range, kind, from, to, prevPeriod);
+        await loadFiltered(client, id, filters, range, kind, from, to, prevPeriod, today);
         return;
       }
       const shownHours = kind === "hour" ? dayHours(offsets, from) : null;
@@ -474,8 +485,20 @@ export function createSiteStore({
             (p) => p ?? null,
             () => null,
           );
-      const [stats, extra, previous] = await Promise.all([
-        client.stats(site, from, to),
+      const wantsMain = range !== "realtime" && wantsRecut(state.siteZone, from, today);
+      const readDays = async (f: number, t: number, wants: boolean) => {
+        if (wants) {
+          try {
+            const r = await client.filteredStats(site, f, t, [], true);
+            if (r && keepsRecut(f, r.firstDay)) return { stats: asSiteStats(r, f), recut: true };
+          } catch {
+            // falls back to the aggregates
+          }
+        }
+        return { stats: await client.stats(site, f, t), recut: false };
+      };
+      const [main, extra, previous] = await Promise.all([
+        readDays(from, to, wantsMain),
         shownHours
           ? client.hourly(site, shownHours.fromHour, shownHours.toHour)
           : range === "realtime"
@@ -484,7 +507,11 @@ export function createSiteStore({
         !prevPeriod
           ? null
           : prevPeriod.kind === "days"
-            ? catchNull(() => client.stats(site, prevPeriod.from, prevPeriod.to))
+            ? catchNull(
+                async () =>
+                  (await readDays(prevPeriod.from, prevPeriod.to, wantsRecut(state.siteZone, prevPeriod.from, today)))
+                    .stats,
+              )
             : catchNull(() =>
                 client.hourly(
                   site,
@@ -493,6 +520,7 @@ export function createSiteStore({
                 ),
               ),
       ]);
+      const { stats, recut } = main;
       if (id !== seq) return;
       if (!hasData(stats) && isOwner) {
         const wide = await retentionStats(client);
@@ -525,6 +553,7 @@ export function createSiteStore({
         loading: false,
         stats: stats as SiteStats,
         filterInfo: null,
+        recut,
         ...change,
         hours: kind === "hour" ? (extra as HourRow[]) : null,
         realtime: range === "realtime" ? (extra as Realtime) : null,

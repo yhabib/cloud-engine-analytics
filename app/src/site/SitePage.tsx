@@ -293,7 +293,12 @@ function Report({ state, actions }: { state: SiteState; actions: SiteActions }) 
       <div class="ledger">
         {state.range === "realtime" && <p class="ledger-window">Today ({state.siteZone.zone})</p>}
         <div class="ledger-cols">
-          <Pages stats={stats} owner={state.owner} filtered={state.filters.length > 0} onFilter={onFilter} />
+          <Pages
+            stats={stats}
+            owner={state.owner}
+            filtered={state.filters.length > 0 || state.recut}
+            onFilter={onFilter}
+          />
           <Sources stats={stats} onFilter={onFilter} />
         </div>
         <div class="ledger-strip">

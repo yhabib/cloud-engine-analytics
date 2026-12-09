@@ -94,6 +94,7 @@ export type SiteState = {
     | null;
   current: ChangeStats | null;
   hours: HourRow[] | null;
+  recut: boolean;
   realtime: Realtime | null;
   baseline: DayRow[] | null;
   live: number | null;
