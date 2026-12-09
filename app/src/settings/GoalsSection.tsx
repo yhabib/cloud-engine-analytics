@@ -19,6 +19,7 @@ export function GoalsSection(props: { client: FullClient; sites: { id: string }[
   const [name, setName] = useState("");
   const [kind, setKind] = useState<"event" | "path">("event");
   const [value, setValue] = useState("");
+  const [currency, setCurrency] = useState("");
   const [formError, setFormError] = useState("");
   const sectionRef = useRef<HTMLElement>(null);
   const sitesRef = useRef(sites);
@@ -71,6 +72,7 @@ export function GoalsSection(props: { client: FullClient; sites: { id: string }[
       setName("");
       setKind("event");
       setValue("");
+      setCurrency("");
     }
     setReload((n) => n + 1);
   }
@@ -78,7 +80,7 @@ export function GoalsSection(props: { client: FullClient; sites: { id: string }[
   function submit(event: Event) {
     event.preventDefault();
     if (busy || list.loading || list.error !== "") return;
-    const checked = checkGoal({ name, kind, value }, list.goals);
+    const checked = checkGoal({ name, kind, value, currency }, list.goals);
     if ("error" in checked) {
       setFormError(checked.error);
       return;
@@ -151,6 +153,7 @@ export function GoalsSection(props: { client: FullClient; sites: { id: string }[
                             <th>Name</th>
                             <th>Kind</th>
                             <th>Event or path</th>
+                            <th>Currency</th>
                             <th />
                           </tr>
                         </thead>
@@ -162,6 +165,7 @@ export function GoalsSection(props: { client: FullClient; sites: { id: string }[
                               <td>
                                 <code>{"event" in g.kind ? g.kind.event : g.kind.path}</code>
                               </td>
+                              <td>{g.currency ?? ""}</td>
                               <td>
                                 <button
                                   type="button"
@@ -232,6 +236,27 @@ export function GoalsSection(props: { client: FullClient; sites: { id: string }[
                     </span>
                   )}
                 </div>
+                {kind === "event" && (
+                  <div class="field">
+                    <label class="field__label" for="goal-currency">
+                      Currency (optional)
+                    </label>
+                    <input
+                      class="input"
+                      id="goal-currency"
+                      type="text"
+                      autocomplete="off"
+                      spellcheck={false}
+                      maxLength={3}
+                      value={currency}
+                      readOnly={busy}
+                      onInput={(e) => setCurrency(e.currentTarget.value)}
+                    />
+                    <span class="field__hint">
+                      Three letters, for example USD. The Goals panel then shows the revenue of this goal.
+                    </span>
+                  </div>
+                )}
                 <div class="settings__actions">
                   <button type="submit" class="button button--primary" disabled={formDisabled}>
                     Add
