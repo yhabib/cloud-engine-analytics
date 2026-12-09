@@ -233,63 +233,57 @@
 
 <section class="land-two" id="install" aria-labelledby="install-title">
 <div>
-<h2 class="land-h2 land-rv" id="install-title">Four steps, then real numbers.</h2>
-<p class="land-note">The app runs on your engine. Each page view is one small request to it.</p>
-<p class="land-note">You need:</p>
-<ul>
-<li>git</li>
-<li>Node.js (with npm)</li>
-<li>the icp CLI</li>
-<li>mops</li>
-<li>ic-wasm</li>
-<li>an engine admin account, because only an engine admin can create canisters</li>
-<li>the subnet ID, from the Settings page of the engine</li>
-</ul>
-<p class="land-note">This line installs the icp CLI, ic-wasm and mops:</p>
-<div class="land-code">
-<pre class="land-pre"><code id="install-tools">npm install --global @icp-sdk/icp-cli@1.8.0 @icp-sdk/ic-wasm@0.11.1 ic-mops</code></pre>
-<button type="button" class="land-copy" data-copy="install-tools" aria-live="polite">Copy</button>
-</div>
-</div>
+<p class="land-eyebrow"><b>05</b> Install</p>
+<h2 class="land-h2 land-rv" id="install-title">One download. One command. No build.</h2>
 <ol class="land-steps">
 <li>
-<h3>Install the app on your engine</h3>
-<p>This creates two canisters, the backend and the dashboard. The engine console shows them as one app, "Analytics". The first deploy builds the tracker, the dashboard and the canister, so it takes a few minutes.</p>
-<div class="land-code">
-<pre class="land-pre"><code id="install-commands">git clone %GITHUB_URL%
-cd cloud-engine-analytics
-git checkout "$(git tag --list 'v*' --sort=-v:refname | head -n 1)"
-icp identity link web <em>&lt;name&gt;</em> --app <em>&lt;engine-console-host&gt;</em>
-icp identity default <em>&lt;name&gt;</em>
-bash scripts/install.sh <em>&lt;subnet-id&gt;</em></code></pre>
-<button type="button" class="land-copy" data-copy="install-commands" aria-live="polite">Copy</button>
-</div>
+<h3>Deploy the release to your engine</h3>
+<p>The release is built and ready. The command creates two canisters, the backend and the dashboard.</p>
 </li>
 <li>
 <h3>Make yourself an owner</h3>
-<p>Open your dashboard with the "Open" button of the app in the engine console and sign in. A new install has no owners, so the dashboard shows your principal. Run this command once from the repo folder, with the identity that deployed (a controller). Then click "Check again".</p>
-<div class="land-code">
-<pre class="land-pre"><code id="install-owner">icp canister call -e ic analytics add_owner '(principal "<em>&lt;your-principal&gt;</em>")'</code></pre>
-<button type="button" class="land-copy" data-copy="install-owner" aria-live="polite">Copy</button>
-</div>
+<p>Open the dashboard and sign in. It shows one command with your principal. Run it one time.</p>
 </li>
 <li>
 <h3>Add your site</h3>
-<p>In the dashboard, add a site and list the origins that can send data.</p>
+<p>In the dashboard, add a site and the origins that can send data.</p>
 </li>
 <li>
 <h3>Add the script tag</h3>
-<p>Put it in the head of each page. It tracks the first load and each route change.</p>
-<div class="land-code">
-<pre class="land-pre"><code id="install-snippet">&lt;script defer
+<p>Put one tag in the head of your pages. It counts the first load and each route change.</p>
+</li>
+</ol>
+<p class="land-note">You need the <code>icp</code> CLI and an engine admin account. You do not need git, Node.js or a compiler.</p>
+<p class="land-note"><a href="/docs/index.html#install-title">Read the install guide</a></p>
+</div>
+<div class="land-term">
+<div class="land-term-bar">
+<i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i>
+<span>your terminal</span>
+<button type="button" class="land-term-copy" data-copy="install-deploy" aria-live="polite">Copy</button>
+</div>
+<pre><span class="land-term-c"># 1. download the release (already built)</span>
+<span class="land-term-p" aria-hidden="true">$ </span>curl -fsSLO %GITHUB_URL%/releases/latest/download/cloud-engine-analytics.tar.gz
+<span class="land-term-p" aria-hidden="true">$ </span>mkdir analytics &amp;&amp; tar -xzf cloud-engine-analytics.tar.gz -C analytics
+<span class="land-term-p" aria-hidden="true">$ </span>cd analytics
+
+<span class="land-term-c"># 2. deploy: creates the backend and the dashboard canister</span>
+<span class="land-term-p" aria-hidden="true">$ </span>icp deploy -e ic --engine <em>&lt;your-engine&gt;</em>
+
+<span class="land-term-c"># 3. then, in the head of your pages</span>
+<code id="install-snippet">&lt;script defer
   src="https://<em>&lt;your-dashboard-id&gt;</em>.icp.net/tracker.js"
   data-site-id="<em>&lt;your-site-id&gt;</em>"
   data-canister-url="https://<em>&lt;your-backend-id&gt;</em>.icp.net"&gt;
 &lt;/script&gt;</code></pre>
-<button type="button" class="land-copy" data-copy="install-snippet" aria-live="polite">Copy</button>
+<div class="land-term-foot">
+<button type="button" class="land-term-copy" data-copy="install-snippet" aria-live="polite">Copy</button>
 </div>
-</li>
-</ol>
+<code id="install-deploy" hidden>curl -fsSLO %GITHUB_URL%/releases/latest/download/cloud-engine-analytics.tar.gz
+mkdir analytics &amp;&amp; tar -xzf cloud-engine-analytics.tar.gz -C analytics
+cd analytics
+icp deploy -e ic --engine &lt;your-engine&gt;</code>
+</div>
 </section>
 
 <section aria-labelledby="limits-title">

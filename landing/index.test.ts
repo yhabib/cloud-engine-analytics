@@ -224,79 +224,114 @@ const codeLines = (h: string, id: string): string[] =>
     .map((l: string) => visibleText(l))
     .filter(Boolean);
 
-test("install section: commands, snippet and Copy buttons", () => {
-  const cmds = codeLines(html, "install-commands");
-  for (const line of [
-    "git clone %GITHUB_URL%",
-    "cd cloud-engine-analytics",
-    `git checkout "$(git tag --list 'v*' --sort=-v:refname | head -n 1)"`,
-    "icp identity link web <name> --app <engine-console-host>",
-    "icp identity default <name>",
-    "bash scripts/install.sh <subnet-id>",
-  ])
-    assert.ok(cmds.includes(line), line);
-  assert.ok(!cmds.some((l) => l.includes("--subnet")));
-  assert.equal(
-    visibleText(codeText(html, "install-tools")),
-    "npm install --global @icp-sdk/icp-cli@1.8.0 @icp-sdk/ic-wasm@0.11.1 ic-mops",
-  );
-  const owner = visibleText(codeText(html, "install-owner").replace(/<\/?em>/g, ""));
-  assert.equal(owner, `icp canister call -e ic analytics add_owner '(principal "<your-principal>")'`);
-  const snippet = visibleText(codeText(html, "install-snippet").replace(/<\/?em>/g, ""));
-  assert.ok(snippet.includes('src="https://<your-dashboard-id>.icp.net/tracker.js"'));
-  assert.ok(snippet.includes('data-canister-url="https://<your-backend-id>.icp.net"'));
-  assert.ok(snippet.includes('data-site-id="<your-site-id>"'));
-  for (const id of ["install-commands", "install-tools", "install-owner", "install-snippet"]) {
-    assert.ok(
-      tags.some((t) => t.name === "code" && t.attrs.id === id),
-      id,
-    );
-    const buttons = tags.filter((t) => t.name === "button" && t.attrs["data-copy"] === id);
-    assert.equal(buttons.length, 1, id);
-    assert.ok(classes(buttons[0].attrs).includes("land-copy"));
-    assert.equal(buttons[0].attrs.type, "button", id);
-    const copyButton = elements(html, "button").find(({ attrs }) => attrs["data-copy"] === id);
-    assert.ok(copyButton, id);
-    assert.equal(elementText(copyButton), "Copy", id);
-  }
-});
-
-test("install section: heading, intro, prerequisites, four steps and guidance", () => {
+const decode = (s: string): string =>
+  s
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&amp;/g, "&");
+const installSection = (): ClosedElement => {
   const install = elements(html, "section").find(({ attrs }) => attrs.id === "install");
   assert.ok(install, "#install");
+  return install;
+};
+const DEPLOY_LINES = (url: string): string[] => [
+  `curl -fsSLO ${url}/releases/latest/download/cloud-engine-analytics.tar.gz`,
+  "mkdir analytics && tar -xzf cloud-engine-analytics.tar.gz -C analytics",
+  "cd analytics",
+  "icp deploy -e ic --engine <your-engine>",
+];
+
+test("install section: eyebrow, heading, four steps, needs line and guide link", () => {
+  const install = installSection();
   const tags = startTags(install.content);
   assert.equal(tags.filter((t) => t.name === "ol").length, 1);
-  assert.equal(tags.filter((t) => t.name === "h3").length, 4);
-  const text = elementText(install);
-  for (const s of [
-    "Four steps, then real numbers.",
-    "The app runs on your engine.",
-    "You need:",
-    "git",
-    "Node.js",
-    "the icp CLI",
-    "mops",
-    "ic-wasm",
-    "the subnet ID",
-    "Install the app on your engine",
+  assert.ok(tags.some((t) => t.name === "ol" && classes(t.attrs).includes("land-steps")));
+  const h3s = elements(install.content, "h3").map(elementText);
+  assert.deepEqual(h3s, [
+    "Deploy the release to your engine",
     "Make yourself an owner",
     "Add your site",
     "Add the script tag",
-    "takes a few minutes",
-    "engine console",
-    '"Open" button',
-    '"Check again"',
+  ]);
+  const text = elementText(install);
+  for (const s of [
+    "05 Install",
+    "One download. One command. No build.",
+    "The release is built and ready. The command creates two canisters, the backend and the dashboard.",
+    "Open the dashboard and sign in. It shows one command with your principal. Run it one time.",
+    "In the dashboard, add a site and the origins that can send data.",
+    "Put one tag in the head of your pages. It counts the first load and each route change.",
+    "You need the icp CLI and an engine admin account. You do not need git, Node.js or a compiler.",
   ])
     assert.ok(text.includes(s), s);
+  assert.ok(
+    links(install.content).some(
+      ([href, label]) => href === "/docs/index.html#install-title" && label === "Read the install guide",
+    ),
+  );
+  for (const s of ["git clone", "You need:", "install-tools", "install-commands", "install-owner", "add_owner"])
+    assert.ok(!install.content.includes(s), s);
 });
 
-test("install steps match the docs page", () => {
-  const docs = readFileSync(join(here, "docs", "index.html"), "utf8");
-  const plain = (h: string, id: string) => visibleText(codeText(h, id).replace(/<\/?em>/g, ""));
-  assert.equal(plain(docs, "docs-tools"), plain(html, "install-tools"));
-  const last = (h: string, id: string) => codeLines(h, id).at(-1);
-  assert.equal(last(docs, "docs-install"), "bash scripts/install.sh <subnet-id>");
-  assert.equal(last(html, "install-commands"), "bash scripts/install.sh <subnet-id>");
+test("install section: Copy buttons point to existing code ids", () => {
+  const install = installSection();
+  const ids = new Set(
+    startTags(install.content)
+      .filter((t) => t.name === "code")
+      .map((t) => t.attrs.id),
+  );
+  const buttons = elements(install.content, "button");
+  assert.deepEqual(
+    buttons.map(({ attrs }) => attrs["data-copy"]),
+    ["install-deploy", "install-snippet"],
+  );
+  for (const b of buttons) {
+    assert.ok(ids.has(b.attrs["data-copy"] as string));
+    assert.equal(b.attrs.type, "button");
+    assert.equal(elementText(b), "Copy");
+  }
+});
+
+test("built install terminal matches the docs page and the deploy copy source", async () => {
+  const out = mkdtempSync(join(tmpdir(), "landing-"));
+  try {
+    await build(out, {
+      ANALYTICS_CANISTER_ID: "aaaaa-aa",
+      APP_CANISTER_ID: "ccccc-cc",
+    });
+    const built = readFileSync(join(out, "index.html"), "utf8");
+    const docs = readFileSync(join(out, "docs", "index.html"), "utf8");
+    assert.ok(elements(docs, "h2").some(({ attrs }) => attrs.id === "install-title"));
+    const strip = (s: string) => decode(s.replace(/<\/?em>/g, ""));
+    const bundle = strip(codeText(docs, "docs-bundle")).split("\n");
+    const install = elements(built, "section").find(({ attrs }) => attrs.id === "install");
+    assert.ok(install);
+    const pre = elements(install.content, "pre")[0].content;
+    const cmds = pre
+      .replace(/<code id="install-snippet">[\s\S]*?<\/code>/, "")
+      .replace(/<span class="land-term-c">[^\n]*?<\/span>/g, "")
+      .replace(/<span class="land-term-p"[^>]*>\$ <\/span>/g, "$ ")
+      .split("\n")
+      .filter((l) => l.startsWith("$ "))
+      .map((l) => strip(l.slice(2)));
+    assert.equal(cmds.length, 4);
+    for (const c of cmds) assert.ok(bundle.includes(c), c);
+    assert.equal(strip(codeText(built, "install-snippet")), strip(codeText(docs, "docs-snippet")));
+    assert.equal(decode(codeText(built, "install-deploy")), DEPLOY_LINES(GITHUB_URL).join("\n"));
+    assert.ok(built.includes(`${GITHUB_URL}/releases/latest/download/cloud-engine-analytics.tar.gz`));
+    assert.ok(!built.includes("%"));
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+});
+
+test("landing.css: the terminal scrolls inside itself and the prompt is not selectable", () => {
+  const rules = cssRules(readStyle("landing"));
+  const decls = (sel: string) => rules.filter((r) => r.selectors.includes(sel)).map((r) => r.decls);
+  const has = (sel: string, prop: string, value: string) => decls(sel).some((d) => d[prop] === value);
+  assert.ok(has(".land .land-term pre", "overflow-x", "auto"));
+  assert.ok(has(".land .land-term-p", "user-select", "none"));
 });
 
 test("the snippet never names the landing canister or %LANDING_URL%", async () => {
@@ -423,7 +458,12 @@ test("compare section: table, groups, rows and statuses", () => {
   const features = rows.filter(({ content }) => elements(content, "th").some(({ attrs }) => attrs.scope === "row"));
   assert.equal(features.length, 19);
   for (const row of features) assert.equal(elements(row.content, "td").length, 3);
-  const words: Record<string, string> = { yes: "Yes", part: "Partly", soon: "Coming", no: "No" };
+  const words: Record<string, string> = {
+    yes: "Yes",
+    part: "Partly",
+    soon: "Coming",
+    no: "No",
+  };
   const spans = elements(content, "span").filter(({ attrs }) => classes(attrs).includes("land-st"));
   assert.ok(spans.length > 0);
   for (const span of spans) {
@@ -486,7 +526,10 @@ test("index.html has no style element or style attribute", () => {
 test("build fills the canister URLs", async () => {
   const out = mkdtempSync(join(tmpdir(), "landing-"));
   try {
-    await build(out, { ANALYTICS_CANISTER_ID: "aaaaa-aa", LANDING_CANISTER_ID: "bbbbb-bb" });
+    await build(out, {
+      ANALYTICS_CANISTER_ID: "aaaaa-aa",
+      LANDING_CANISTER_ID: "bbbbb-bb",
+    });
     const built = readFileSync(join(out, "index.html"), "utf8");
     const tags = startTags(built);
     assert.equal(
@@ -719,7 +762,10 @@ test("built end band has its headline, install actions and footer", async () => 
 test("built links go to the app and carry no canister", async () => {
   const out = mkdtempSync(join(tmpdir(), "landing-"));
   try {
-    await build(out, { ANALYTICS_CANISTER_ID: "aaaaa-aa", APP_CANISTER_ID: "ccccc-cc" });
+    await build(out, {
+      ANALYTICS_CANISTER_ID: "aaaaa-aa",
+      APP_CANISTER_ID: "ccccc-cc",
+    });
     const built = readFileSync(join(out, "index.html"), "utf8");
     const hrefs = startTags(built)
       .filter((t) => t.name === "a")
@@ -731,7 +777,7 @@ test("built links go to the app and carry no canister", async () => {
     assert.equal(hrefCount("/docs/index.html"), 2);
     assert.equal(hrefCount("/docs/index.html#csp-title"), 1);
     assert.equal(hrefCount(GITHUB_URL), 2);
-    assert.ok(codeLines(built, "install-commands").includes(`git clone ${GITHUB_URL}`));
+    assert.ok(!built.includes("git clone"));
     assert.equal(hrefCount("#install"), 3);
   } finally {
     rmSync(out, { recursive: true, force: true });

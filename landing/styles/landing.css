@@ -261,6 +261,7 @@ html {
   margin: 0;
   padding: 0;
   border-top: 1px solid var(--dash-ink);
+  counter-reset: land-step;
 }
 
 /* Zero list */
@@ -466,8 +467,24 @@ html {
 }
 
 .land .land-steps li {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
   padding: 22px 0 24px;
   border-bottom: 1px solid var(--dash-rule);
+  counter-increment: land-step;
+}
+
+.land .land-steps li::before {
+  content: "0" counter(land-step);
+  grid-row: 1 / span 2;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 28px;
+  color: var(--dash-ink-2);
+}
+
+.land .land-steps li > * {
+  grid-column: 2;
 }
 
 .land .land-steps h3 {
@@ -481,6 +498,84 @@ html {
   margin: 0;
   font-size: 16px;
   color: var(--dash-ink-2);
+}
+
+.land .land-term {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--dash-code);
+  color: var(--dash-code-ink);
+}
+
+.land .land-term-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--dash-code-button);
+  font: 12px var(--font-mono);
+  color: var(--dash-code-dim);
+}
+
+.land .land-term-bar i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--dash-code-button);
+}
+
+.land .land-term-bar span {
+  margin-left: 6px;
+}
+
+.land .land-term-copy {
+  flex: none;
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--dash-code-button);
+  color: var(--dash-code-ink);
+  font: 500 13px var(--font-dash);
+  cursor: pointer;
+}
+
+.land .land-term-copy:hover {
+  background: var(--dash-code-button-hover);
+}
+
+.land .land-term-bar .land-term-copy {
+  margin-left: auto;
+}
+
+.land .land-term-foot {
+  display: flex;
+  padding: 0 22px 16px;
+}
+
+.land .land-term pre {
+  margin: 0;
+  padding: 20px 22px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  white-space: pre;
+  font: 13.5px / 1.75 var(--font-mono);
+}
+
+.land .land-term-c,
+.land .land-term-p {
+  color: var(--dash-code-dim);
+}
+
+.land .land-term-p {
+  user-select: none;
+}
+
+.land .land-term em {
+  color: var(--dash-code-em);
+  font-style: normal;
 }
 
 .land .land-code {
