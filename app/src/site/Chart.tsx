@@ -12,6 +12,7 @@ import {
 } from "../lib/plot.ts";
 import { type Bucket, indexFromX, isoOfDay, METRICS, noteHref, stepIndex } from "../lib/shared.ts";
 import type { Spike } from "../lib/spikes.ts";
+import type { SiteTimeZone } from "../lib/shared.ts";
 import type { Zone } from "../lib/zone.ts";
 import { ChartContext } from "./scrub.ts";
 import type { SiteState } from "./types.ts";
@@ -70,7 +71,7 @@ export function Chart({
   const active = index === null ? null : points[index];
   const bucket = index === null ? null : series[index];
   const unit = METRICS.find(({ id }) => id === metric)?.unit ?? METRICS[0].unit;
-  const label = chartLabel(unit.charAt(0).toUpperCase() + unit.slice(1), range, kind, zone);
+  const label = chartLabel(unit.charAt(0).toUpperCase() + unit.slice(1), range, kind, zone, state.siteZone);
   const spikeLabel = spikes.size ? " Marked bars are well above the usual for their weekday." : "";
   const previousLabel = previousLine ? " A faint line shows the previous period." : "";
   const byMinute = kind === "minute";
@@ -169,7 +170,7 @@ export function Chart({
         {kind === "day" && <ChartNotes state={state} series={series} />}
       </div>
       <p class="visually-hidden" aria-live="polite">
-        {announce && bucket ? barText(bucket, metric, range, kind, zone) : ""}
+        {announce && bucket ? barText(bucket, metric, range, kind, zone, state.siteZone) : ""}
       </p>
     </>
   );
@@ -184,18 +185,20 @@ export function ChartAxis({
   range,
   kind,
   zone,
+  site,
   stale,
 }: {
   series: readonly Bucket[];
   range: string;
   kind: string;
   zone: Zone;
+  site: SiteTimeZone;
   stale: boolean;
 }) {
   return (
     <div id="axis" class={stale ? "dash-axis plot-axis is-stale" : "dash-axis plot-axis"}>
       <div class="plot-axis-track">
-        {axisLabels(series, range, { kind, zone }).map(
+        {axisLabels(series, range, { kind, zone, site }).map(
           ({ text, end }, index) =>
             text && (
               <span
@@ -284,7 +287,7 @@ function ChartNotes({ state, series }: { state: SiteState; series: readonly Buck
                 role="group"
                 aria-label="Note"
               >
-                <p class="plot-note-date">{isoOfDay(note.day)} UTC</p>
+                <p class="plot-note-date">{isoOfDay(note.day)}</p>
                 <p class="plot-note-text">{note.text}</p>
                 <a
                   class="plot-note-link"

@@ -50,6 +50,16 @@ describe("csvFileName", () => {
   });
 });
 
+describe("csvFileName with site days", () => {
+  test("names the file with the dates of the site, as isoOfDay gives them", () => {
+    // Day numbers of a Pacific/Auckland site: its local dates, not the UTC dates of the same instants.
+    const from = dayOfIso("2026-12-01") as number;
+    const to = dayOfIso("2026-12-07") as number;
+    expect(csvFileName("landing", "pages", from, to)).toBe("landing-pages-2026-12-01-2026-12-07.csv");
+    expect(csvFileName("landing", "pages", to, to)).toBe("landing-pages-2026-12-07-2026-12-07.csv");
+  });
+});
+
 describe("filterRows", () => {
   const rows = [
     { name: "Windows", value: 300 },

@@ -3,9 +3,10 @@ import { createPortal } from "preact/compat";
 import { useContext, useEffect, useLayoutEffect, useMemo, useState } from "preact/hooks";
 import { bucketKey } from "../lib/plot.ts";
 import { chartMetric, kindOf, previousSeriesOf, seriesOf } from "../lib/series.ts";
-import { type Bucket, formatMetric, todayDay, unitOf } from "../lib/shared.ts";
+import { type Bucket, formatMetric, unitOf } from "../lib/shared.ts";
 import { type DayTop, findSpikes, type Spike, weekdayOf } from "../lib/spikes.ts";
-import { zoneNote } from "../lib/zone.ts";
+import { siteToday } from "../lib/site-zone.ts";
+import { olderDaysNote, zoneNote } from "../lib/zone.ts";
 import { Chart, ChartAxis } from "./Chart.tsx";
 import { MetricRow } from "./MetricRow.tsx";
 import { Notes } from "./Notes.tsx";
@@ -17,17 +18,17 @@ const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Frida
 export function ChartPanel({ state, actions }: { state: SiteState; actions: SiteActions }) {
   const { lower } = useContext(ChartContext);
   const [showPrevious, setShowPrevious] = useState(false);
-  const today = todayDay();
-  const { day, from, to, hours, realtime, stats, range, zone, loading: stale } = state;
+  const today = siteToday(state.siteZone);
+  const { day, from, to, hours, realtime, stats, range, zone, siteZone, loading: stale } = state;
   const kind = kindOf(state, today);
   const metric = chartMetric(state, kind);
   const series = useMemo(
-    () => seriesOf({ range, day, from, to, hours, realtime, stats, metric }, kind, today, Date.now()),
-    [range, day, from, to, hours, realtime, stats, metric, kind, today],
+    () => seriesOf({ range, day, from, to, hours, realtime, stats, metric, siteZone }, kind, today, Date.now()),
+    [range, day, from, to, hours, realtime, stats, metric, siteZone, kind, today],
   );
   const previous = useMemo(
-    () => previousSeriesOf({ range, previousRows: state.previousRows }, kind),
-    [range, state.previousRows, kind],
+    () => previousSeriesOf({ range, previousRows: state.previousRows, siteZone }, kind),
+    [range, state.previousRows, siteZone, kind],
   );
   return (
     <>
@@ -48,7 +49,7 @@ export function ChartPanel({ state, actions }: { state: SiteState; actions: Site
           <>
             {stats && kind && (
               <div class="dash-wrap">
-                <ChartAxis series={series} range={range} kind={kind} zone={zone} stale={stale} />
+                <ChartAxis series={series} range={range} kind={kind} zone={zone} site={state.siteZone} stale={stale} />
                 {kind !== "minute" && (
                   <div id="zone" class="dash-zone">
                     {kind === "hour" && (
@@ -76,8 +77,13 @@ export function ChartPanel({ state, actions }: { state: SiteState; actions: Site
                       </label>
                     )}
                     <p class="dash-zone-note" id="zone-note">
-                      {zoneNote({ kind, zone })}
+                      {zoneNote({ kind, zone }, state.siteZone)}
                     </p>
+                    {olderDaysNote(state.siteZone, from) && (
+                      <p class="dash-zone-note" id="zone-note-older">
+                        {olderDaysNote(state.siteZone, from)}
+                      </p>
+                    )}
                   </div>
                 )}
               </div>
@@ -154,6 +160,7 @@ function ReportChart({
   return (
     <>
       <MetricRow
+        zoneName={state.siteZone.zone}
         count={kind === "minute" ? rangeTotal : (bucket ?? rangeTotal)}
         rangeCount={rangeTotal}
         current={currentTotal}

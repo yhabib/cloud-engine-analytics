@@ -11,6 +11,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ### Added
 
+- Landing page: a section "Where a page view goes" compares the product with hosted and self-hosted analytics in three routes and a table; it replaces the sections "For teams with apps on a cloud engine." and the one that named two other products.
 - Landing page: a "0" section lists what the product does not have, and a receipt shows the values that the visitor's own browser sends with a page view; it replaces the section "What the script takes from a visitor.".
 - Dashboard app: the site page has a Goals panel with the visitors, conversions and conversion rate of each goal, and the goal filter (`f.goal`).
 - Dashboard app: the settings have a Goals section to add and remove the goals of a site.
@@ -42,6 +43,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ### Changed
 
+- Dashboard app: the site page shows its days, hours, today, custom range and notes in the time zone of the site, says which days are UTC days, and the hour labels no longer follow the browser zone (the choice "your time zone" is gone; `tz=utc` still gives UTC hours).
 - Analytics canister: days, salts and session state are cut at the local midnight of the zone of each site instead of 00:00 UTC (a site without a zone stays in UTC), and `site_time_zone` returns `since`, the first day cut in the current zone.
 - Docs: README.md and the docs page make the release bundle the main install and upgrade path (icp CLI only), with the source build as the second path.
 - Tracker: `tracker.js` and `tracker.auto.js` are about 147 B and 137 B smaller gzipped, with no change in behaviour.

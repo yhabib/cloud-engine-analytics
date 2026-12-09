@@ -1,7 +1,8 @@
 import type { TargetedSubmitEvent } from "preact";
 import { useRef, useState } from "preact/hooks";
 import { NOTE_MAX_CHARS } from "../lib/notes.ts";
-import { dayOfIso, isoOfDay, NOTE_RANGE, todayDay } from "../lib/shared.ts";
+import { siteToday } from "../lib/site-zone.ts";
+import { dayOfIso, isoOfDay, NOTE_RANGE } from "../lib/shared.ts";
 import type { SiteActions, SiteState } from "./types.ts";
 
 const dateFormat = new Intl.DateTimeFormat("en-US", {
@@ -17,7 +18,8 @@ export function Notes({ state, actions }: { state: SiteState; actions: SiteActio
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const field = useRef<HTMLInputElement>(null);
-  const defaultDay = state.range === NOTE_RANGE ? (state.day ?? todayDay()) : todayDay();
+  const today = siteToday(state.siteZone);
+  const defaultDay = state.range === NOTE_RANGE ? (state.day ?? today) : today;
   const shownDate = date ?? isoOfDay(defaultDay);
   const notes = [...state.notes].sort((a, b) => b.day - a.day);
 

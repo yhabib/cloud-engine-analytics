@@ -12,6 +12,7 @@ import { docsUrl } from "../lib/docs-url.ts";
 import { NO_SITE, NOT_PUBLIC } from "../lib/errors.ts";
 import { FILTER_RANGE_TOO_LARGE } from "../lib/filters.ts";
 import { canisterParam } from "../lib/links.ts";
+import { siteToday } from "../lib/site-zone.ts";
 import { reportStatus } from "../lib/status.ts";
 import { ownerCommand } from "../lib/onboarding.ts";
 import { type Bucket, type Filter, parseParams, parseRoute, RANGES, sitePath } from "../lib/shared.ts";
@@ -237,6 +238,8 @@ function SiteView({ site }: { site: string }) {
           onClose={() => setCustom(false)}
           from={view.from}
           to={view.to}
+          today={siteToday(state.siteZone)}
+          zoneName={state.siteZone.zone}
           onApply={actions.selectCustomRange}
         />
       )}
@@ -288,7 +291,7 @@ function Report({ state, actions }: { state: SiteState; actions: SiteActions }) 
   return (
     <div class="ledger-parts">
       <div class="ledger">
-        {state.range === "realtime" && <p class="ledger-window">Today (UTC)</p>}
+        {state.range === "realtime" && <p class="ledger-window">Today ({state.siteZone.zone})</p>}
         <div class="ledger-cols">
           <Pages stats={stats} owner={state.owner} filtered={state.filters.length > 0} onFilter={onFilter} />
           <Sources stats={stats} onFilter={onFilter} />

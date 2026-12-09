@@ -1,6 +1,6 @@
 // Spike detection for the dashboard chart: marks a day bar that is well above the median
-// of the same UTC weekday in the stored days, and finds the top source and page of one day.
-// Pure module: no DOM. Day numbers are UTC days since the Unix epoch.
+// of the same weekday of the site in the stored days, and finds the top source and page of one day.
+// Pure module: no DOM. Day numbers are days of the site (see isoOfDay) counted from the Unix epoch.
 import type { DayRow, Row } from "./shared.ts";
 
 export const SPIKE_FACTOR = 2;
@@ -16,7 +16,7 @@ function isSpikeMetric(metric: string): metric is SpikeMetric {
   return (SPIKE_METRICS as readonly string[]).includes(metric);
 }
 
-// UTC weekday of a UTC day number: 0 = Sunday ... 6 = Saturday.
+// Weekday of a site day number: 0 = Sunday ... 6 = Saturday.
 export function weekdayOf(day: number): number {
   return (((day + 4) % 7) + 7) % 7;
 }

@@ -27,6 +27,7 @@ export function MetricRow({
   holdChanges,
   durationNoteDay,
   onPick,
+  zoneName,
 }: {
   count: Count;
   rangeCount?: Count;
@@ -38,6 +39,7 @@ export function MetricRow({
   selectable: boolean;
   durationSelectable?: boolean;
   multiDay: boolean;
+  zoneName: string;
   // Keep the room of the hidden visitors note and changes, so the chart stays still under the pointer.
   keepNoteSpace: boolean;
   holdChanges: boolean;
@@ -104,7 +106,7 @@ export function MetricRow({
   );
   return (
     <>
-      {!selectable && <p class="metric-window">Today (UTC)</p>}
+      {!selectable && <p class="metric-window">Today ({zoneName})</p>}
       {row}
       {note ? (
         <p class="metric-window" id="visitors-note" data-visitors-note>
