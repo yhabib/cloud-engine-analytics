@@ -109,6 +109,63 @@
         }
       ],
       "search": "f.path=%2Fdocs%2F&f.referrer=%28none%29&f.utmSource=news&f.utmMedium=email&f.utmCampaign=spring+sale&f.ref=abc&f.device=desktop&f.browser=Firefox&f.os=Linux&f.language=de-DE&f.timeZone=Europe%2FBerlin&f.timeZone=Europe%2FBusingen&f.event=signup%3Apro+plan&f.goal=Signup"
+    },
+    {
+      "filters": [
+        {
+          "dimension": "prop:plan",
+          "keys": ["pro"]
+        }
+      ],
+      "search": "f.prop.plan=pro"
+    },
+    {
+      "filters": [
+        {
+          "dimension": "prop:billing_plan",
+          "keys": ["a&b=c d"]
+        }
+      ],
+      "search": "f.prop.billing_plan=a%26b%3Dc+d"
+    },
+    {
+      "filters": [
+        {
+          "dimension": "prop:q",
+          "keys": ["a=b"]
+        }
+      ],
+      "search": "f.prop.q=a%3Db"
+    },
+    {
+      "filters": [
+        {
+          "dimension": "prop:q",
+          "keys": ["a b"]
+        }
+      ],
+      "search": "f.prop.q=a+b"
+    },
+    {
+      "filters": [
+        {
+          "dimension": "path",
+          "keys": ["/docs/"]
+        },
+        {
+          "dimension": "event",
+          "keys": ["signup"]
+        },
+        {
+          "dimension": "prop:a_b",
+          "keys": ["x"]
+        },
+        {
+          "dimension": "prop:plan",
+          "keys": ["pro"]
+        }
+      ],
+      "search": "f.path=%2Fdocs%2F&f.event=signup&f.prop.a_b=x&f.prop.plan=pro"
     }
   ],
   "read": [
@@ -270,6 +327,95 @@
           "keys": ["Linux"]
         }
       ]
+    },
+    {
+      "filters": [
+        {
+          "dimension": "prop:plan",
+          "keys": ["a b"]
+        }
+      ],
+      "search": "f.prop.plan=a%20b"
+    },
+    {
+      "filters": [
+        {
+          "dimension": "prop:plan",
+          "keys": ["a", "b"]
+        }
+      ],
+      "search": "f.prop.plan=a&f.prop.plan=b"
+    },
+    {
+      "filters": [
+        {
+          "dimension": "prop:plan",
+          "keys": ["a"]
+        }
+      ],
+      "search": "f.prop.plan=a&f.prop.plan=a"
+    },
+    {
+      "filters": [
+        {
+          "dimension": "os",
+          "keys": ["Linux"]
+        },
+        {
+          "dimension": "prop:a",
+          "keys": ["2"]
+        },
+        {
+          "dimension": "prop:b",
+          "keys": ["1"]
+        }
+      ],
+      "search": "f.prop.b=1&f.prop.a=2&f.os=Linux"
+    },
+    {
+      "filters": [],
+      "search": "f.prop.=x"
+    },
+    {
+      "filters": [],
+      "search": "f.prop.a-b=x"
+    },
+    {
+      "filters": [],
+      "search": "f.prop.a.b=x"
+    },
+    {
+      "filters": [],
+      "search": "f.prop.a%20b=x"
+    },
+    {
+      "filters": [],
+      "search": "f.prop.caf%C3%A9=x"
+    },
+    {
+      "filters": [],
+      "search": "f.prop.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa=x"
+    },
+    {
+      "filters": [
+        {
+          "dimension": "prop:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "keys": ["x"]
+        }
+      ],
+      "search": "f.prop.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa=x"
+    },
+    {
+      "filters": [],
+      "search": "f.prop=x"
+    },
+    {
+      "filters": [],
+      "search": "f.prop.plan="
+    },
+    {
+      "filters": [],
+      "search": "f.prop.plan=a%00b"
     }
   ]
 }
