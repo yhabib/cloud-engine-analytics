@@ -38,6 +38,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ### Changed
 
+- Analytics canister: days, salts and session state are cut at the local midnight of the zone of each site instead of 00:00 UTC (a site without a zone stays in UTC), and `site_time_zone` returns `since`, the first day cut in the current zone.
 - Docs: README.md and the docs page make the release bundle the main install and upgrade path (icp CLI only), with the source build as the second path.
 - Tracker: `tracker.js` and `tracker.auto.js` are about 147 B and 137 B smaller gzipped, with no change in behaviour.
 - Docs: README.md and the docs say that on a cloud engine page views and storage cost no cycles and the canisters hold 0 cycles; the cycle figure is kept only for a normal application subnet.

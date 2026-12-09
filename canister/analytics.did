@@ -48,6 +48,7 @@ type SiteTimeZone =
  record {
    offsets: vec ZoneOffset;
    setAt: opt int;
+   since: opt nat;
    zone: text;
  };
 type SiteInfosResult = 
