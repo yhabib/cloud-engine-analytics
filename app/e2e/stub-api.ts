@@ -193,8 +193,13 @@ export function createClient(
       if (localStorage.getItem("e2e-fail-stats") === "1") throw new Error("stats unavailable");
       return clone(stats(site, from, to));
     },
-    filteredStats: async (site: string, from: number, to: number, filters: { dimension: string; keys: string[] }[]) =>
-      clone(filteredStats(site, from, to, filters)),
+    filteredStats: async (
+      site: string,
+      from: number,
+      to: number,
+      filters: { dimension: string; keys: string[] }[],
+      _recut?: boolean,
+    ) => clone(filteredStats(site, from, to, filters)),
     conversions: async (site: string, from: number, to: number, filters: { dimension: string; keys: string[] }[]) => {
       guard(site);
       const fs = filteredStats(site, from, to, filters);

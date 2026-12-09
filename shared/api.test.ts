@@ -286,7 +286,7 @@ test("filteredStats gets BigInt from/to and the filters as given, and maps the r
   };
   const c = createClient({ actor });
   const none = await c.filteredStats("s1", 10, 20, filters);
-  expect(args).toStrictEqual(["s1", 10n, 20n, filters]);
+  expect(args).toStrictEqual(["s1", 10n, 20n, filters, []]);
   expect(none.firstDay).toBeNull();
   expect(none.partial).toBe(true);
   expect(!hasBigInt(none)).toBeTruthy();
@@ -300,6 +300,10 @@ test("filteredStats gets BigInt from/to and the filters as given, and maps the r
   expect(none).not.toHaveProperty("engagement");
   const some = await c.filteredStats("s1", 11, 20, []);
   expect(some.firstDay).toBe(7);
+  await c.filteredStats("s1", 11, 20, [], true);
+  expect(args).toStrictEqual(["s1", 11n, 20n, [], [true]]);
+  await c.filteredStats("s1", 11, 20, [], false);
+  expect(args).toStrictEqual(["s1", 11n, 20n, [], []]);
 });
 
 test("filteredStats throws the err text", async () => {

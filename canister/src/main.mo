@@ -261,7 +261,7 @@ persistent actor Analytics {
       #delete_site_data : () -> (site : Text);
       #event_props : () -> (site : Text, from : Nat, to : Nat, event : Text, filters : [Types.Filter]);
       #get_owners : () -> ();
-      #filtered_stats : () -> (site : Text, from : Nat, to : Nat, filters : [Types.Filter]);
+      #filtered_stats : () -> (site : Text, from : Nat, to : Nat, filters : [Types.Filter], recut : ?Bool);
       #health : () -> ();
       #hourly : () -> (site : Text, fromHour : Nat, toHour : Nat);
       #http_request : () -> (req : Http.HttpRequest);
@@ -574,11 +574,16 @@ persistent actor Analytics {
     };
   };
 
-  // Totals, days and hours of the raw hits that match the filters (the lists come in a later change).
-  public shared query ({ caller }) func filtered_stats(site : Text, from : Nat, to : Nat, filters : [Types.Filter]) : async Types.FilteredStatsResult {
+  // Totals, days and hours of the raw hits that match the filters. `recut` null or ?false groups them by
+  // the day of their block, as before; ?true groups them by the day of the current zone of the site.
+  public shared query ({ caller }) func filtered_stats(site : Text, from : Nat, to : Nat, filters : [Types.Filter], recut : ?Bool) : async Types.FilteredStatsResult {
     if (not Sites.canRead(sites, publicSites, site, Owners.isOwner(owners, caller) or Viewers.isViewer(siteViewers, site, caller))) return #err(Errors.notAuthorized);
     if (from > to) return #err(Errors.invalidRange);
-    FilteredStats.computeWithProps(hits, hitProps, site, from, to, filters, Goals.get(siteGoals, site), siteDay(site), Hits.maxScanRows);
+    if (recut == ?true) {
+      FilteredStats.recutOn(hits, site, from, to, filters, Goals.get(siteGoals, site), offsetsOf(site), siteDay(site), Hits.maxScanRows);
+    } else {
+      FilteredStats.computeWithProps(hits, hitProps, site, from, to, filters, Goals.get(siteGoals, site), siteDay(site), Hits.maxScanRows);
+    };
   };
 
   // Per goal of the site: the rows that match it and their visitors, in the sessions that match the filters.

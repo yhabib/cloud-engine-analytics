@@ -57,6 +57,13 @@ test("every method of idlFactory exists in the .did with the same mode and arity
   }
 });
 
+test("filtered_stats takes `opt bool` last in the idlFactory and in the .did", () => {
+  const fn = service._fields.find(([name]) => name === "filtered_stats")![1];
+  const last = fn.argTypes[fn.argTypes.length - 1];
+  expect(last.display()).toBe("opt bool");
+  expect(did).toMatch(/filtered_stats:\s*\([^)]*recut:\s*opt bool\)/);
+});
+
 test("record field names in the .did equal those in idlFactory", () => {
   const records = didRecords(did);
   const src = idlFactory.toString();

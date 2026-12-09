@@ -4,6 +4,7 @@ import Nat "mo:core/Nat";
 import Nat32 "mo:core/Nat32";
 import Nat64 "mo:core/Nat64";
 import Result "mo:core/Result";
+import Runtime "mo:core/Runtime";
 import Text "mo:core/Text";
 import VarArray "mo:core/VarArray";
 import PureSet "mo:core/pure/Set";
@@ -765,6 +766,20 @@ module {
     today : Nat,
     maxRows : Nat,
   ) : Result.Result<Types.FilteredStats, Text> = computeWithProps(hits, HitProps.empty(), site, from, to, filters, goals, today, maxRows);
+
+  /// The filtered stats with the rows grouped by the local day of the current zone (`offsets`).
+  /// A stub: it traps until the recut is built.
+  public func recutOn(
+    _hits : Hits.State,
+    _site : Text,
+    _from : Nat,
+    _to : Nat,
+    _filters : [Types.Filter],
+    _goals : [Types.Goal],
+    _offsets : [Types.ZoneOffset],
+    _today : Nat,
+    _maxRows : Nat,
+  ) : Result.Result<Types.FilteredStats, Text> = Runtime.trap("not implemented");
 
   /// `computeOn` with the property side lists `props`, for the `prop:<name>` filters.
   public func computeWithProps(
