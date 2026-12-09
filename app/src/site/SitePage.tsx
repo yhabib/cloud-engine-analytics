@@ -305,7 +305,7 @@ function Report({ state, actions }: { state: SiteState; actions: SiteActions }) 
           <Places stats={stats} onFilter={onFilter} />
           <Devices stats={stats} onFilter={onFilter} />
         </div>
-        <LazyEvents stats={stats} onFilter={onFilter} />
+        <LazyEvents state={state} onSelect={actions.selectEvent} onFilter={onFilter} />
         {state.range !== "realtime" && <LazyGoals state={state} onFilter={onFilter} />}
       </div>
     </div>

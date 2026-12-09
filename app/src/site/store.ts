@@ -25,7 +25,7 @@ import { dayHours, filteredHoursToUtc, siteToday, UTC_SITE_ZONE } from "../lib/s
 import { keepsRecut, wantsRecut } from "../lib/recut.ts";
 import { topOfDay } from "../lib/spikes.ts";
 import { ZONES } from "../lib/zone.ts";
-import type { GoalsState, Note, SiteActions, SiteState, SiteStats } from "./types.ts";
+import type { EventPropsState, GoalsState, Note, SiteActions, SiteState, SiteStats } from "./types.ts";
 
 export const LIVE_MS = 30000;
 export const REALTIME_MS = 30000;
@@ -57,6 +57,7 @@ const hoursChange = (
 });
 
 const IDLE_GOALS: GoalsState = { status: "idle", error: "", data: null, from: null };
+const IDLE_EVENT_PROPS: EventPropsState = { event: null, status: "idle", error: "", data: null, from: null };
 const LOADING_GOALS: GoalsState = { status: "loading", error: "", data: null, from: null };
 const EMPTY_DATA = {
   loading: false,
@@ -155,6 +156,7 @@ export function createSiteStore({
       notes: [],
       noteError: "",
       goals: IDLE_GOALS,
+      eventProps: IDLE_EVENT_PROPS,
     };
   };
 
@@ -163,6 +165,7 @@ export function createSiteStore({
 
   const listeners = new Set<() => void>();
   let seq = 0;
+  let propsSeq = 0;
   let session = 0;
   let retryLoad = false;
   let isOwner = false;
@@ -437,6 +440,18 @@ export function createSiteStore({
       );
   }
 
+  function loadEventProps(event: string | null) {
+    const id = ++propsSeq;
+    const { from, to, filters } = state;
+    const put = (patch: Partial<EventPropsState>) => emit({ eventProps: { ...IDLE_EVENT_PROPS, event, ...patch } });
+    if (!client || event === null || state.range === "realtime" || from === null || to === null) return put({});
+    put({ status: "loading" });
+    client.eventProps(site, from, to, event.split(":", 1)[0], filters).then(
+      (data) => id === propsSeq && put({ status: "ready", data, from: Math.max(from, data.firstDay ?? 0) }),
+      (error) => id === propsSeq && put({ status: "error", error: formatError(error) }),
+    );
+  }
+
   async function load(): Promise<void> {
     if (!client) return;
     stopPoll();
@@ -472,6 +487,7 @@ export function createSiteStore({
       });
       const filters = state.filters;
       if (range !== "realtime") loadGoals(client, id, from, to, filters);
+      loadEventProps(state.eventProps.event);
       if (filters.length > 0 && range !== "realtime") {
         await loadFiltered(client, id, filters, range, kind, from, to, prevPeriod, today);
         return;
@@ -680,6 +696,9 @@ export function createSiteStore({
     },
     clearFilters() {
       changeFilters([]);
+    },
+    selectEvent(key: string | null) {
+      loadEventProps(key);
     },
     retry() {
       void (retryLoad ? load() : start());

@@ -232,7 +232,7 @@ export function createClient(
       site: string,
       from: number,
       to: number,
-      _event: string,
+      event: string,
       filters: { dimension: string; keys: string[] }[],
     ) => {
       guard(site);
@@ -240,15 +240,18 @@ export function createClient(
       return clone({
         firstDay: fs.firstDay,
         partial: fs.partial,
-        props: [
-          {
-            name: "plan",
-            values: [
-              { value: "pro", count: 4, visitors: 3 },
-              { value: "free", count: 2, visitors: 2 },
-            ],
-          },
-        ],
+        props:
+          event !== "signup"
+            ? []
+            : [
+                {
+                  name: "plan",
+                  values: [
+                    { value: "pro", count: 4, visitors: 3 },
+                    { value: "free", count: 2, visitors: 2 },
+                  ],
+                },
+              ],
       });
     },
     hourly: (site: string, from: number, to: number) => {
