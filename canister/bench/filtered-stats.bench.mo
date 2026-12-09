@@ -1,5 +1,8 @@
 import Bench "mo:bench";
 import Array "mo:core/Array";
+import Char "mo:core/Char";
+import Nat32 "mo:core/Nat32";
+import Text "mo:core/Text";
 import Debug "mo:core/Debug";
 import InternetComputer "mo:core/InternetComputer";
 import Nat "mo:core/Nat";
@@ -12,7 +15,10 @@ import HitRevenue "../src/HitRevenue";
 import Hits "../src/Hits";
 import Types "../src/Types";
 
-// Measured event_props: 1396058872 instructions
+// Measured, over 90 days and Hits.maxScanRows rows, each row of 250 country codes counted by the scan:
+//   filtered_stats: 1865935555 instructions, filtered_stats recut: 1944621331, conversions: 1748833559,
+//   event_props: 1421081721, filtered_stats without filter (information only): 4692354171
+// Measured event_props: 1421081721 instructions
 // (the `event_props` row below: 90 days, Hits.maxScanRows rows, 8 properties on each event row, the path and event filters)
 module {
   /// Most instructions the `filtered_stats` call of the widest range may use.
@@ -26,6 +32,8 @@ module {
   let keys : Nat = 1000;
   let visitorsPerDay : Nat = 200;
   let site = "s";
+  // 250 distinct country codes over the blocks (rows of a block cycle through them)
+  let countries : Nat = 250;
 
   // Multipliers coprime to 1000: row j holds key (j * m + d) % 1000 in dimension d, so any 1000
   // rows in a row cover all the keys of every dimension.
@@ -43,6 +51,7 @@ module {
 
     func names(prefix : Text) : [Text] = Array.tabulate<Text>(keys, func(i) = prefix # Nat.toText(i));
     let dimKeys : [[Text]] = [names("/p"), names("ref"), names("src"), names("med"), names("cmp"), names("r"), names("dev"), names("br"), names("os"), names("lang"), names("tz")];
+    let countryCodes = Array.tabulate<Text>(countries, func(i) = Text.fromChar(Char.fromNat32(Nat32.fromNat(65 + i / 26))) # Text.fromChar(Char.fromNat32(Nat32.fromNat(65 + i % 26))));
     let eventNames = names("ev");
     let eventValues = names("val");
 
@@ -83,7 +92,7 @@ module {
         amount = ((j / 4) % 100 + 1) * 1_000;
         currency = if ((j / 4) % 2 == 0) "USD" else "EUR";
       } else null;
-      let (h1, p1, r1) = Hits.recordWithRevenue(h0, p0, r0, site, visitor, nowNs, dayNo, dayNo * 86_400, input, not isEvent and (pvIdx % 1000) < visitorsPerDay, Hits.maxRowsPerDay, props, eventRev);
+      let (h1, p1, r1) = Hits.recordWithCountryRevenue(h0, p0, r0, site, visitor, nowNs, dayNo, dayNo * 86_400, input, countryCodes[(j * 7 + day * 11) % countries], not isEvent and (pvIdx % 1000) < visitorsPerDay, Hits.maxRowsPerDay, props, eventRev);
       hits := h1;
       side := p1;
       rev := r1;
@@ -165,7 +174,7 @@ module {
         });
         switch result {
           case (?(#ok r)) {
-            if (r.total.views == 0) Runtime.trap("unexpected result of the recut scan");
+            if (r.total.views == 0 or r.countries.size() == 0) Runtime.trap("unexpected result of the recut scan");
             Debug.print("filtered_stats recut over " # Nat.toText(total) # " rows: " # Nat64.toText(n) # " instructions");
           };
           case _ Runtime.trap("the recut scan failed");
@@ -182,6 +191,7 @@ module {
         switch result {
           case (?(#ok r)) {
             if (r.days.size() != days or r.total.views == 0 or r.total.views * 4 > total) Runtime.trap("unexpected result of the scan");
+            if (r.countries.size() == 0 or r.countries.size() > countries) Runtime.trap("unexpected countries of the scan");
             var secs : Nat = 0;
             for (x in r.durations.vals()) { secs += x.seconds };
             if (r.durations.size() != days or secs == 0) Runtime.trap("unexpected durations of the scan");

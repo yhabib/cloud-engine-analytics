@@ -64,7 +64,7 @@ func base() : St {
 func asV1(st : St, d : Nat) : St {
   let ?ds = PureMap.get(st.h.sites, Text.compare, site) else { assert false; loop {} };
   let ?b = PureMap.get(ds, Nat.compare, d) else { assert false; loop {} };
-  let ds1 = PureMap.add(ds, Nat.compare, d, { b with version = 1 });
+  let ds1 = PureMap.add(ds, Nat.compare, d, Hits.withVersion(b, 1));
   { st with h = { st.h with sites = PureMap.add(st.h.sites, Text.compare, site, ds1) } };
 };
 

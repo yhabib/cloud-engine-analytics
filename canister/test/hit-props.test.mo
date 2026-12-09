@@ -57,7 +57,7 @@ suite("HitProps", func() {
     for (i in Nat.range(0, 8)) assert e[i] == (1, nameOf(i), "v" # Nat.toText(i));
     assert e[8] == (2, "n0", "other");
     let b = block(st, day);
-    assert Hits.hasProps(b) and b.version == 3;
+    assert Hits.hasProps(b) and b.version == 4;
     assert Hits.propNameId(b, "n3") == ?4;
     assert Hits.propNameId(b, "zz") == null;
     assert Hits.propValueId(b, 1, "other") == ?2;
@@ -95,7 +95,7 @@ suite("HitProps", func() {
 
   test("a version-1 block has none and stays readable", func() {
     let st0 = put(start(), day, base, [], 100);
-    let v1 : Hits.Block = { block(st0, day) with version = 1 };
+    let v1 : Hits.Block = Hits.withVersion(block(st0, day), 1);
     let ds = PureMap.add(PureMap.empty<Nat, Hits.Block>(), Nat.compare, day, v1);
     let h1 : Hits.State = { st0.h with sites = PureMap.add(PureMap.empty<Text, PureMap.Map<Nat, Hits.Block>>(), Text.compare, site, ds) };
     let st = put({ st0 with h = h1 }, day, event, [("a", "1")], 100);

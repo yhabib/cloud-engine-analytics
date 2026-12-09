@@ -199,7 +199,7 @@ suite("FilteredStats", func() {
     let s = base();
     func e(fs : [Types.Filter]) : Text = errOf(FilteredStats.compute(s, "a", 10, 10, fs, [], now10, big));
     test("unknown dimension, case, twice, no keys and 65 keys", func() {
-      assert e([f("country", ["x"])]) == Errors.invalidFilter;
+      assert e([f("countries", ["x"])]) == Errors.invalidFilter;
       assert e([f("Path", ["x"])]) == Errors.invalidFilter;
       assert e([f("path", ["x"]), f("path", ["y"])]) == Errors.invalidFilter;
       assert e([f("path", [])]) == Errors.invalidFilter;
