@@ -1,5 +1,4 @@
 import { suite; test } "mo:test";
-import Nat "mo:core/Nat";
 import Durations "../src/Durations";
 import DailyReset "../src/DailyReset";
 import Engagement "../src/Engagement";
@@ -8,6 +7,7 @@ import Live "../src/Live";
 import RateLimit "../src/RateLimit";
 import Store "../src/Store";
 import Types "../src/Types";
+import Visitor "../src/Visitor";
 
 let dayNs : Int = 86_400_000_000_000;
 let secNs : Int = 1_000_000_000;
@@ -19,39 +19,90 @@ func hit() : Types.Hit = {
 };
 
 // Records page views the way main.mo does: (visitor, time) pairs.
-func run(views : [(Text, Int)]) : Durations.State {
+func run(views : [(Text, Int)]) : (Store.State, Durations.State) {
   var st = Store.empty();
   var d = Durations.empty();
   for ((v, t) in views.vals()) {
     let (n, c) = Store.recordCounted(st, "a", v, t, hit(), Store.maxVisitorsPerDay);
     st := n;
-    d := Durations.add(d, "a", Nat.fromInt(t / dayNs), c.seconds);
+    d := Durations.add(d, "a", Visitor.dayOf(t), c.seconds);
   };
-  d;
+  (st, d);
 };
 func sum(d : Durations.State, day : Nat) : ?Nat {
   let r = Durations.rows(d, "a", day, day);
   if (r.size() == 0) null else ?r[0].seconds;
 };
 
+func assertDay(result : (Store.State, Durations.State), day : Nat, seconds : Nat, sessions : Nat) {
+  let (store, durations) = result;
+  assert sum(durations, day) == ?seconds;
+  assert Store.days(store, "a", day, day)[0].1.total.sessions == sessions;
+};
+
 suite("Durations", func() {
   test("one page view has a row with 0", func() {
-    assert sum(run([("v", t0)]), 100) == ?0;
+    assertDay(run([("v", t0)]), 100, 0, 1);
+  });
+
+  test("a second page view adds time and a new session leaves the sum unchanged", func() {
+    let t1 = t0 + 40 * secNs;
+    assertDay(run([("v", t0), ("v", t1)]), 100, 40, 1);
+    assertDay(run([("v", t0), ("v", t1), ("v", t1 + 31 * 60 * secNs)]), 100, 40, 2);
+  });
+
+  test("two visitors contribute to the same daily sum", func() {
+    assertDay(run([("v", t0), ("w", t0), ("v", t0 + 10 * secNs), ("w", t0 + 50 * secNs)]), 100, 60, 2);
+  });
+
+  test("a custom event adds no time and leaves the previous page view in place", func() {
+    let (store, durations) = run([("v", t0)]);
+    let page = hit();
+    let event = { page with name = "signup" };
+    let (afterEvent, countedEvent) = Store.recordCounted(store, "a", "v", t0 + 10 * secNs, event, Store.maxVisitorsPerDay);
+    assert countedEvent.seconds == 0;
+    let t1 = t0 + 40 * secNs;
+    let (afterView, countedView) = Store.recordCounted(afterEvent, "a", "v", t1, page, Store.maxVisitorsPerDay);
+    let updated = Durations.add(durations, "a", Visitor.dayOf(t1), countedView.seconds);
+    assertDay((afterView, updated), 100, 40, 1);
+  });
+
+  test("both page views of a visitor over the daily cap add zero seconds", func() {
+    let page = hit();
+    let (store, first) = Store.recordCounted(Store.empty(), "a", "v", t0, page, 1);
+    assert first.visitors == 1;
+    let t1 = t0 + 10 * secNs;
+    let (afterFirst, cappedFirst) = Store.recordCounted(store, "a", "w", t1, page, 1);
+    assert cappedFirst.seconds == 0;
+    let t2 = t0 + 50 * secNs;
+    let (afterSecond, cappedSecond) = Store.recordCounted(afterFirst, "a", "w", t2, page, 1);
+    assert cappedSecond.seconds == 0;
+    var durations = Durations.add(Durations.empty(), "a", Visitor.dayOf(t0), first.seconds);
+    durations := Durations.add(durations, "a", Visitor.dayOf(t1), cappedFirst.seconds);
+    durations := Durations.add(durations, "a", Visitor.dayOf(t2), cappedSecond.seconds);
+    assertDay((afterSecond, durations), 100, 0, 1);
+  });
+
+  test("the first page view after midnight UTC starts a new session", func() {
+    let midnight = 101 * dayNs;
+    let result = run([("v", midnight - 50 * secNs), ("v", midnight - 10 * secNs), ("v", midnight + 10 * secNs)]);
+    assertDay(result, 100, 40, 1);
+    assertDay(result, 101, 0, 1);
   });
 
   test("three page views: 100 seconds", func() {
-    assert sum(run([("v", t0), ("v", t0 + 40 * secNs), ("v", t0 + 100 * secNs)]), 100) == ?100;
+    assertDay(run([("v", t0), ("v", t0 + 40 * secNs), ("v", t0 + 100 * secNs)]), 100, 100, 1);
   });
 
   test("two sessions: the gap is not counted", func() {
     let gap = Store.sessionTimeoutNs;
     let t1 = t0 + 10 * secNs + gap;
-    assert sum(run([("v", t0), ("v", t0 + 10 * secNs), ("v", t1), ("v", t1 + 20 * secNs)]), 100) == ?30;
+    assertDay(run([("v", t0), ("v", t0 + 10 * secNs), ("v", t1), ("v", t1 + 20 * secNs)]), 100, 30, 2);
   });
 
   test("the 30-minute session end", func() {
-    assert sum(run([("v", t0), ("v", t0 + Store.sessionTimeoutNs)]), 100) == ?0;
-    assert sum(run([("v", t0), ("v", t0 + Store.sessionTimeoutNs - secNs)]), 100) == ?1799;
+    assertDay(run([("v", t0), ("v", t0 + Store.sessionTimeoutNs)]), 100, 0, 2);
+    assertDay(run([("v", t0), ("v", t0 + Store.sessionTimeoutNs - secNs)]), 100, 1799, 1);
   });
 
   test("retention: a day is dropped once d + 396 <= today", func() {
