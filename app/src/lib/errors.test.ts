@@ -11,9 +11,9 @@ const SHAPES = [
 ];
 
 describe("errors contract", () => {
-  it("the fixture has 12 examples with all fields", () => {
+  it("the fixture has 13 examples with all fields", () => {
     const examples = errorExamples();
-    expect(examples).toHaveLength(12);
+    expect(examples).toHaveLength(13);
     for (const e of examples) {
       for (const field of ["title", "text", "methods", "message"] as const) {
         expect(typeof e[field]).toBe("string");

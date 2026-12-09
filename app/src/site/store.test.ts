@@ -146,6 +146,7 @@ function makeClient(overrides: Partial<FullClient> = {}): FullClient {
     listGoals: vi.fn(async () => []),
     setGoals: vi.fn(async () => {}),
     listFunnels: vi.fn(async () => []),
+    funnel: vi.fn(async () => ({ firstDay: null, partial: false, visitors: [] })),
     setFunnels: vi.fn(async () => {}),
     listViewers: vi.fn(async () => []),
     addViewer: vi.fn(async () => {}),

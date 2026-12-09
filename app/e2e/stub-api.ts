@@ -236,6 +236,23 @@ export function createClient(
         })),
       });
     },
+    funnel: async (
+      site: string,
+      name: string,
+      from: number,
+      to: number,
+      filters: { dimension: string; keys: string[] }[],
+    ) => {
+      guard(site);
+      const f = (readFunnels()[site] ?? []).find((x) => x.name === name);
+      if (!f) throw new Error("unknown funnel");
+      const fs = filteredStats(site, from, to, filters);
+      return clone({
+        firstDay: fs.firstDay,
+        partial: false,
+        visitors: f.steps.map((_, i) => Math.max(10 - 3 * i, 0)),
+      });
+    },
     eventProps: async (
       site: string,
       from: number,

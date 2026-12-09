@@ -360,7 +360,21 @@ A funnel is a named sequence of steps of a site: `{ name; steps }`. Each step is
 
 An owner sets the funnels of a site with `set_funnels(site, funnels)`. It replaces the whole list (an empty list clears it) and returns `#ok`. `set_funnels` returns `err` with these texts, checked in this order: "not an owner" for a caller that is not an owner, "unknown site" for a missing site, "too many funnels" for more than 10, then funnel by funnel in list order: "invalid funnel name: <name>" (characters are counted, not bytes), "duplicate funnel name: <name>" (a name used earlier in the list; case-sensitive) and "invalid funnel steps: <name>" (fewer than 2 or more than 8 steps). A rejected call keeps the old list. `list_funnels(site)` is a query with the access rule of `stats` ("not authorized"); it returns the funnels in the order they were set. `remove_site` deletes the funnels of the site; `delete_site_data` and `add_site` on an existing site keep them. The funnels are kept in a stable var that starts empty on the upgrade that adds it.
 
-The `funnel` query, which counts the visitors that reach each step, is described below.
+`funnel(site, name, from, to, filters)` is a query that counts, for the stored funnel `name`, the visitors that reach each step. It reads the raw rows, so it covers the last 90 days only. It has the access rule of `stats` and returns `err` at the first failed check, in this order: "not authorized" (also for a missing site), "invalid range" (`from > to`), "unknown funnel" (no funnel with that name in the site; names are case-sensitive), "invalid filter", and "range too large for a filter" (more than `Hits.maxScanRows` rows in the days of the range, checked before any row is read). It never traps. `filters` are those of `filtered_stats`, and `firstDay`, `partial`, "invalid filter" and the row limit are those of `filtered_stats` without `recut`.
+
+The result is `{ firstDay; partial; visitors }`. `visitors` has one entry per step, in step order: entry i is the number of visitors that reached step i+1.
+
+The counting rules, for each block (one site, one day):
+
+- A step matches rows as a goal does (see "Goals"): `#event` matches a custom event row with that name, `#path` a page view row with that path key (with the `*` rule above).
+- The rows of a block are read in time order (the stored order). Rows with visitor number 0 are ignored.
+- Each visitor starts at 0 steps. For each row of the visitor, in order: when the visitor has reached r steps (r below the number of steps) and the row matches step r+1, the visitor has r+1. One row advances at most one step, so each step needs its own row, and a row that matches a later step before the earlier steps are reached does nothing.
+- With an empty filter list every visitor (number not 0) is in the funnel. Otherwise a visitor is in the funnel in a block when at least one page view row of that visitor in that block is a row that `filtered_stats` counts with the filters (every filter matches; `event`, `goal` and `prop:<name>` work on the session, as in `filtered_stats`).
+- `visitors[i]` is the sum over the blocks of the visitors in the funnel that reached at least i+1 steps.
+
+A funnel does not cross midnight: a visitor number is valid only inside its day, so a visitor who does step 1 before midnight and step 2 after reaches only step 1 (and counts again on the new day if they start over).
+
+The `funnel` row in `canister/bench/filtered-stats.bench.mo` (a funnel of 8 steps with the path and event filters above, over 90 days and 100000 raw rows) measures 1,194,418,570 instructions in `mops bench`. CI fails the benchmark above 2 billion instructions.
 
 ## Hourly
 

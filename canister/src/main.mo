@@ -295,6 +295,7 @@ persistent actor Analytics {
       #geo_commit : () -> (sha256 : Blob);
       #geo_info : () -> ();
       #get_owners : () -> ();
+      #funnel : () -> (site : Text, name : Text, from : Nat, to : Nat, filters : [Types.Filter]);
       #filtered_stats : () -> (site : Text, from : Nat, to : Nat, filters : [Types.Filter], recut : ?Bool);
       #health : () -> ();
       #hourly : () -> (site : Text, fromHour : Nat, toHour : Nat);
@@ -685,6 +686,16 @@ persistent actor Analytics {
       FilteredStats.recutOn(hits, site, from, to, filters, Goals.get(siteGoals, site), offsetsOf(site), siteDay(site), Hits.maxScanRows);
     } else {
       FilteredStats.computeWithProps(hits, hitProps, site, from, to, filters, Goals.get(siteGoals, site), siteDay(site), Hits.maxScanRows);
+    };
+  };
+
+  // Per step of a stored funnel: the visitors that reach it, in time order inside one day, over the raw hits.
+  public shared query ({ caller }) func funnel(site : Text, name : Text, from : Nat, to : Nat, filters : [Types.Filter]) : async Types.FunnelResult {
+    if (not Sites.canRead(sites, publicSites, site, Owners.isOwner(owners, caller) or Viewers.isViewer(siteViewers, site, caller))) return #err(Errors.notAuthorized);
+    if (from > to) return #err(Errors.invalidRange);
+    switch (Funnels.find(siteFunnels, site, name)) {
+      case null #err(Errors.unknownFunnel);
+      case (?f) FilteredStats.funnelOn(hits, hitProps, site, from, to, f.steps, filters, Goals.get(siteGoals, site), siteDay(site), Hits.maxScanRows);
     };
   };
 

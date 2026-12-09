@@ -167,6 +167,7 @@ const buildIdl = (IDL, withRecut) => {
       }),
     ),
   });
+  const FunnelStats = IDL.Record({ firstDay: IDL.Opt(IDL.Nat), partial: IDL.Bool, visitors: IDL.Vec(IDL.Nat) });
   const Result = (T) => IDL.Variant({ ok: T, err: IDL.Text });
   const GeoInfo = IDL.Record({
     version: IDL.Text,
@@ -210,6 +211,7 @@ const buildIdl = (IDL, withRecut) => {
     set_site_time_zone: IDL.Func([IDL.Text, IDL.Text, IDL.Vec(ZoneOffset)], [Result(IDL.Null)], []),
     site_time_zone: IDL.Func([IDL.Text], [Result(SiteTimeZone)], ["query"]),
     stats: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat], [Result(Stats)], ["query"]),
+    funnel: IDL.Func([IDL.Text, IDL.Text, IDL.Nat, IDL.Nat, IDL.Vec(Filter)], [Result(FunnelStats)], ["query"]),
     conversions: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat, IDL.Vec(Filter)], [Result(Conversions)], ["query"]),
     event_props: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat, IDL.Text, IDL.Vec(Filter)], [Result(EventProps)], ["query"]),
     filtered_stats: IDL.Func(

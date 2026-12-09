@@ -5,6 +5,7 @@ import {
   headWasm,
   identities,
   idlFactory,
+  beacon,
   installCanister,
   startPic,
   errOf,
@@ -105,4 +106,34 @@ test("delete_site_data and add_site keep the funnels; an empty list clears them"
   assert.deepEqual(await funnels(), FUNNELS);
   okOf(await actor.set_funnels(SITE, []));
   assert.deepEqual(await funnels(), []);
+});
+
+test("funnel counts the visitors that reach each step, with filters and errors", async () => {
+  const FSITE = "funnel-count-site";
+  const origin = "https://count.example";
+  const UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36";
+  const MOBILE =
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1";
+  const send = (ip, body, ua = UA) => beacon(actor, { site: FSITE, origin, ip, userAgent: ua, body });
+  okOf(await actor.add_site(FSITE, [origin]));
+  okOf(await actor.set_funnels(FSITE, [FUNNELS[0]]));
+  // v1 (desktop) reaches all steps; v2 (mobile) only the first two
+  assert.equal(await send("10.1.0.1", "n=pageview&p=%2F"), 204);
+  assert.equal(await send("10.1.0.1", "n=pageview&p=%2Fpricing"), 204);
+  assert.equal(await send("10.1.0.1", "n=signup&p=%2Fpricing"), 204);
+  assert.equal(await send("10.1.0.2", "n=pageview&p=%2F", MOBILE), 204);
+  assert.equal(await send("10.1.0.2", "n=pageview&p=%2Fpricing", MOBILE), 204);
+
+  const today = BigInt(Math.floor(Number(await pic.getTime()) / 86_400_000));
+  const run = async (filters = [], name = "Signup", from = today, to = today) =>
+    actor.funnel(FSITE, name, from, to, filters);
+  const r = okOf(await run());
+  assert.deepEqual(r.visitors, [2n, 2n, 1n]);
+  assert.deepEqual(r.firstDay, [today]);
+  assert.equal(r.partial, false);
+
+  assert.equal(errOf(await run([], "Nope")), "unknown funnel");
+  assert.equal(errOf(await run([], "Signup", today + 1n, today)), "invalid range");
+  assert.equal(errOf(await run([{ dimension: "nope", keys: ["x"] }])), "invalid filter");
+  assert.deepEqual(okOf(await run([{ dimension: "device", keys: ["mobile"] }])).visitors, [1n, 1n, 0n]);
 });

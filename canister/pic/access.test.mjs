@@ -58,6 +58,7 @@ const GUARDED = new Set([
 const PRIVATE = "private-site";
 const PUBLIC = "public-site";
 const UNKNOWN = "no-such-site";
+const FUNNEL_F = { name: "F", steps: [{ path: "/" }, { event: "buy" }] };
 const CALLERS = ["controller", "owner", "stranger", "anonymous"];
 const ids = identities();
 // the target of add_owner/remove_owner: a fixed principal that is neither the controller nor an owner at the start
@@ -193,7 +194,7 @@ const rules = {
     result: true,
     rule: ownerOnly(trapText("notAnOwner")),
     call: (a) => a.set_funnels(PRIVATE, [{ name: "Buy", steps: [{ path: "/pricing" }, { event: "buy" }] }]),
-    restore: () => asCaller("owner").set_funnels(PRIVATE, []),
+    restore: () => asCaller("owner").set_funnels(PRIVATE, [FUNNEL_F]),
   },
   list_funnels: { result: true, site: siteRead, call: (a, s) => a.list_funnels(s) },
   set_site_time_zone: {
@@ -229,6 +230,7 @@ const rules = {
     call: (a, s) => a.stats(s, day - 1n, day + 1n),
   },
   filtered_stats: { result: true, site: siteRead, call: (a, s) => a.filtered_stats(s, day - 1n, day + 1n, []) },
+  funnel: { result: true, site: siteRead, call: (a, s) => a.funnel(s, "F", day - 1n, day + 1n, []) },
   conversions: { result: true, site: siteRead, call: (a, s) => a.conversions(s, day - 1n, day + 1n, []) },
   event_props: { result: true, site: siteRead, call: (a, s) => a.event_props(s, day - 1n, day + 1n, "buy", []) },
   hourly: {
@@ -293,6 +295,9 @@ before(async () => {
   okOf(await actor.add_site(PRIVATE, ["https://private.example"]));
   okOf(await actor.add_site(PUBLIC, ["https://public.example"]));
   okOf(await actor.set_site_public(PUBLIC, true));
+  for (const s of [PRIVATE, PUBLIC]) {
+    okOf(await actor.set_funnels(s, [FUNNEL_F]));
+  }
   await sendView(PRIVATE, "https://private.example", "203.0.113.10");
   await sendView(PUBLIC, "https://public.example", "203.0.113.11");
   ownerList = okOf(await asCaller("owner").get_owners());

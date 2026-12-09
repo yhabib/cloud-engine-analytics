@@ -15,6 +15,7 @@ let constants : [(Text, Text)] = [
   ("tooManyPathPatterns", Errors.tooManyPathPatterns),
   ("invalidTimeZone", Errors.invalidTimeZone),
   ("invalidOffsets", Errors.invalidOffsets),
+  ("unknownFunnel", Errors.unknownFunnel),
 ];
 
 assert Fixtures.examples.size() == constants.size();

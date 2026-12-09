@@ -13,6 +13,7 @@ import type {
   Conversions,
   EventProps,
   Funnel,
+  FunnelStats,
   Goal,
   HourRow,
   PageRow,
@@ -65,6 +66,7 @@ type RawStats = {
   pages: RawPageRow[];
   exitPages: RawPageRow[];
 };
+type RawFunnelStats = { firstDay: [] | [bigint]; partial: boolean; visitors: bigint[] };
 type RawConversions = {
   firstDay: [] | [bigint];
   partial: boolean;
@@ -138,6 +140,7 @@ type CanisterActor = {
     recut: [] | [boolean],
   ): Promise<Result<RawFilteredStats>>;
   conversions(site: string, from: bigint, to: bigint, filters: FilterArg[]): Promise<Result<RawConversions>>;
+  funnel(site: string, name: string, from: bigint, to: bigint, filters: FilterArg[]): Promise<Result<RawFunnelStats>>;
   event_props(
     site: string,
     from: bigint,
@@ -333,6 +336,7 @@ export const idlFactory = ({ IDL }: { IDL: typeof IDLNamespace }) => {
     partial: IDL.Bool,
     props: IDL.Vec(PropRows),
   });
+  const FunnelStats = IDL.Record({ firstDay: IDL.Opt(IDL.Nat), partial: IDL.Bool, visitors: IDL.Vec(IDL.Nat) });
   const Result = (T: IDLNamespace.Type) => IDL.Variant({ ok: T, err: IDL.Text });
   const GeoInfo = IDL.Record({
     version: IDL.Text,
@@ -353,6 +357,7 @@ export const idlFactory = ({ IDL }: { IDL: typeof IDLNamespace }) => {
       [Result(FilteredStats)],
       ["query"],
     ),
+    funnel: IDL.Func([IDL.Text, IDL.Text, IDL.Nat, IDL.Nat, IDL.Vec(Filter)], [Result(FunnelStats)], ["query"]),
     conversions: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat, IDL.Vec(Filter)], [Result(Conversions)], ["query"]),
     event_props: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat, IDL.Text, IDL.Vec(Filter)], [Result(EventProps)], ["query"]),
     hourly: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat], [Result(IDL.Vec(HourRow))], ["query"]),
@@ -454,6 +459,14 @@ function toStats(s: RawStats): Stats {
     })),
     rejected: num(s.rejected),
     engagement: engagementRows(s.engagement),
+  };
+}
+
+function toFunnelStats(f: RawFunnelStats): FunnelStats {
+  return {
+    firstDay: f.firstDay.length === 0 ? null : num(f.firstDay[0]),
+    partial: f.partial,
+    visitors: f.visitors.map(num),
   };
 }
 
@@ -623,6 +636,8 @@ export function createClient({
       ),
     conversions: (site, from, to, filters) =>
       ok((a) => a.conversions(site, BigInt(from), BigInt(to), filters)).then(toConversions),
+    funnel: (site, name, from, to, filters) =>
+      ok((a) => a.funnel(site, name, BigInt(from), BigInt(to), filters)).then(toFunnelStats),
     eventProps: (site, from, to, event, filters) =>
       ok((a) => a.event_props(site, BigInt(from), BigInt(to), event, filters)).then(toEventProps),
     hourly: (site, fromHour, toHour) =>
