@@ -1,8 +1,8 @@
-import { encodeBody, post, type PropValue } from "./beacon";
+import { encodeBody, post, type PropValue, type Revenue } from "./beacon";
 import { groupPath, parsePatterns } from "./paths";
 
 export type TrackProps = Record<string, PropValue>;
-export type TrackOptions = { value?: string; props?: TrackProps };
+export type TrackOptions = { value?: string; props?: TrackProps; revenue?: Revenue };
 export type TrackValue = string | TrackOptions;
 
 type Tracker = { track: (name: string, value?: TrackValue) => void };

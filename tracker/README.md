@@ -47,7 +47,7 @@ With `allowLocalhost: true` the tracker sends from localhost. The localhost orig
 
 ## Custom events
 
-`track(name, value?)` records a custom event. The optional `value` is one string, and the canister stores the event as `name:value`. You can also pass an object `{ value?, props? }` to attach custom properties to the event.
+`track(name, value?)` records a custom event. The optional `value` is one string, and the canister stores the event as `name:value`. You can also pass an object `{ value?, props?, revenue? }` to attach custom properties or a revenue amount to the event.
 
 ```ts
 tracker.track("wallet_connect", "plug"); // stored as "wallet_connect:plug"
@@ -64,6 +64,26 @@ Property values are converted to text before sending: strings are sent as is, fi
 - Properties are kept for 90 days with the raw hits only.
 - The encoded beacon body is limited to 2048 bytes. If a call exceeds that limit, the tracker drops properties from the end until it fits.
 - Do not put personal data in a property: no email, no name, and no user ID.
+
+### Revenue
+
+Pass `revenue: { amount, currency }` to record how much money a custom event brought in:
+
+```ts
+tracker.track("purchase", { revenue: { amount: 19.99, currency: "USD" } });
+tracker.track("purchase", {
+  value: "pro",
+  props: { seats: 3 },
+  revenue: { amount: "49.00", currency: "EUR" },
+});
+```
+
+- `amount` is a number (rounded to 3 decimals) or decimal text such as `"49.00"`, sent as given. `currency` is 3 letters, for example `"USD"`.
+- It can be used together with `value` and `props`.
+- The tracker sends nothing for a missing or non-object `revenue`, a non-finite amount (`NaN`, `Infinity`), or a currency that is not a string.
+- The canister drops the revenue, and keeps the event, when the amount is negative, has more than 3 decimals, or is above 1 billion units, or when the currency is not exactly 3 letters (lower case is stored as upper case).
+- Page views never carry revenue.
+- The canister stores only an amount and a currency, never payment data. Do not send card numbers, names, or order details.
 
 With `autoEvents` enabled, primary and middle clicks on HTTP or HTTPS links can record these custom events.
 
