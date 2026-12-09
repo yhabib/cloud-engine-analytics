@@ -1,5 +1,6 @@
 import PureMap "mo:core/pure/Map";
 import Text "mo:core/Text";
+import Countries "Countries";
 import Durations "Durations";
 import HitProps "HitProps";
 import HitRevenue "HitRevenue";
@@ -15,6 +16,7 @@ import Visitor "Visitor";
 module {
   public type State = {
     days : Store.State;
+    countries : Countries.State;
     live : Live.State;
     hits : Hits.State;
     hitProps : HitProps.State;
@@ -28,6 +30,7 @@ module {
     let hits = Hits.resetSite(s.hits, site, today);
     {
       days = Store.resetSite(s.days, site, today);
+      countries = Countries.pruneSite(s.countries, site, today);
       live = Live.deleteSite(s.live, site);
       hits;
       // The side lists go with their block: dropped with it, frozen with it.

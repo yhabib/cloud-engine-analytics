@@ -4,6 +4,7 @@ import Debug "mo:core/Debug";
 import Int "mo:core/Int";
 import Prim "mo:⛔";
 import Beacon "Beacon";
+import Countries "Countries";
 import Errors "Errors";
 import Event "Event";
 import FilteredStats "FilteredStats";
@@ -54,6 +55,9 @@ persistent actor Analytics {
   var siteWindow : RateLimit.Window = RateLimit.empty();
   var dayStateV5 : Store.State = Store.empty();
   var monthStateV5 : Rollup.State = Rollup.empty();
+
+  // Daily page views, sessions and visitors by country. Added after the first deploy: it starts empty on the upgrade that adds it; the other vars are unchanged.
+  var siteCountries : Countries.State = Countries.empty();
 
   // Visitors of the last 5 minutes, for `live`. Added after the first deploy; `store` is unchanged.
   var liveState : Live.State = Live.empty();
@@ -144,11 +148,12 @@ persistent actor Analytics {
   };
 
   func siteState() : SiteReset.State {
-    { days = dayStateV5; live = liveState; hits; hitProps; hitRevenue; durations; salts = siteSalts };
+    { days = dayStateV5; countries = siteCountries; live = liveState; hits; hitProps; hitRevenue; durations; salts = siteSalts };
   };
 
   func storeSiteState(s : SiteReset.State) {
     dayStateV5 := s.days;
+    siteCountries := s.countries;
     liveState := s.live;
     hits := s.hits;
     hitProps := s.hitProps;
@@ -365,7 +370,6 @@ persistent actor Analytics {
       let ua = Option.get(Http.header(req.headers, "user-agent"), "");
       if (UserAgent.isBot(ua)) return Http.noContent();
       let country = Geo.countryKey(geoTable(), ip);
-      ignore country; // read by a later change; `recordWithRevenue` below keeps the revenue side list
       let entry = stepSite(site.id, Time.now());
       let today = entry.day;
       let saltBytes = switch (PureMap.get(siteSalts, Text.compare, site.id)) {
@@ -398,6 +402,11 @@ persistent actor Analytics {
       monthStateV5 := Rollup.close(monthStateV5, dayStateV5, lowestDay(now));
       let (nextDays, counted) = Store.recordCountedOn(dayStateV5, site.id, keys.visitorKey, now, today, hit, Store.maxVisitorsPerDay);
       dayStateV5 := nextDays;
+      if (hit.name == Types.pageview) {
+        let (nextCountries, nextStore) = Countries.record(siteCountries, dayStateV5, site.id, keys.visitorKey, today, country, counted);
+        siteCountries := nextCountries;
+        dayStateV5 := nextStore;
+      };
       let stored = Store.storedHit(dayStateV5, site.id, today, hit);
       let (eventName, eventValue) = if (hit.name == Types.pageview) ("", "") else if (stored.name == "(other)") ("(other)", "") else (pv.eventName, pv.eventValue);
       let input : Hits.Input = {
@@ -429,6 +438,7 @@ persistent actor Analytics {
 
   func deleteData(site : Text) {
     dayStateV5 := Store.deleteSite(dayStateV5, site);
+    siteCountries := Countries.deleteSite(siteCountries, site);
     monthStateV5 := Rollup.deleteSite(monthStateV5, site);
     liveState := Live.deleteSite(liveState, site);
     minutes := Minutes.deleteSite(minutes, site);
@@ -637,6 +647,7 @@ persistent actor Analytics {
     let ds = Store.days(dayStateV5, site, f, t);
     let page = Stats.computeParts(site, from, to, ds, Rollup.parts(monthStateV5, site, f, t, ds));
     #ok { page with
+      countries = Stats.rows(Countries.maps(siteCountries, site, f, t));
       rejected = Rejects.total(rejects, site, f, t);
       durations = Durations.rows(durations, site, f, t);
       engagement = Engagement.rows(engagement, site, f, t, Array.map<Types.PageRow, Text>(page.pages, func r = r.key));
