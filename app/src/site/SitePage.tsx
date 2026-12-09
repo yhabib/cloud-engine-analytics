@@ -18,7 +18,6 @@ import { type Bucket, type Filter, parseParams, parseRoute, RANGES, sitePath } f
 import { readSingleKeys, shortcutOf, writeSingleKeys } from "../lib/shortcuts.ts";
 import { ChartPanel } from "./ChartPanel.tsx";
 import { Devices } from "./Devices.tsx";
-import { Events } from "./Events.tsx";
 import { FilterBar } from "./FilterBar.tsx";
 import { Header } from "./Header.tsx";
 import { Live } from "./Live.tsx";
@@ -277,6 +276,7 @@ function lazy<P extends object>(load: () => Promise<ComponentType<P>>) {
   };
 }
 
+const LazyEvents = lazy(() => import("./Events.tsx").then((m) => m.Events));
 const LazyGoals = lazy(() => import("./Goals.tsx").then((m) => m.Goals));
 const LazyHelp = lazy(() => import("./Help.tsx").then((m) => m.Help));
 const LazyRangeDialog = lazy(() => import("./RangeDialog.tsx").then((m) => m.RangeDialog));
@@ -297,7 +297,7 @@ function Report({ state, actions }: { state: SiteState; actions: SiteActions }) 
           <Places stats={stats} onFilter={onFilter} />
           <Devices stats={stats} onFilter={onFilter} />
         </div>
-        <Events stats={stats} onFilter={onFilter} />
+        <LazyEvents stats={stats} onFilter={onFilter} />
         {state.range !== "realtime" && <LazyGoals state={state} onFilter={onFilter} />}
       </div>
     </div>
