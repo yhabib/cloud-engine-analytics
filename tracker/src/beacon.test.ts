@@ -54,6 +54,57 @@ describe("encode", () => {
   });
 });
 
+describe("encode revenue", () => {
+  const base = "n=buy&p=%2Fa+b&r=&u=x&m=&c=&f=&l=en&z=Europe%2FZurich";
+  const ev = { ...beacon, n: "buy" };
+
+  it("writes a and q after v and before k. pairs", () => {
+    expect(
+      encode({
+        ...ev,
+        v: "x",
+        props: { p: "1" },
+        revenue: { amount: 19.99, currency: "USD" },
+      }),
+    ).toBe(base + "&v=x&a=19.99&q=USD&k.p=1");
+    expect(encode({ ...ev, revenue: { amount: 1.23456, currency: "usd" } })).toBe(base + "&a=1.235&q=usd");
+    expect(encode({ ...ev, revenue: { amount: "1.2345", currency: "EUR" } })).toBe(base + "&a=1.2345&q=EUR");
+  });
+
+  it("writes neither a nor q when not valid", () => {
+    const plain = encode(ev);
+    for (const revenue of [
+      undefined,
+      null,
+      "5",
+      5,
+      { amount: NaN, currency: "USD" },
+      { amount: Infinity, currency: "USD" },
+      { amount: 5, currency: 1 },
+      { amount: {}, currency: "USD" },
+    ]) {
+      expect(encode({ ...ev, revenue: revenue as any })).toBe(plain);
+    }
+    expect(encode({ ...beacon, revenue: { amount: 5, currency: "USD" } })).toBe(encode(beacon));
+  });
+
+  it("keeps a and q in the 2048-byte cut and drops only k. pairs", () => {
+    const props: Record<string, string> = {};
+    for (let i = 0; i < 20; i++) props[`p${i}`] = "a".repeat(120);
+    const body = encode({
+      ...ev,
+      revenue: { amount: 5, currency: "USD" },
+      props,
+    });
+    expect(body.length).toBeLessThanOrEqual(2048);
+    const keys = [...new URLSearchParams(body).keys()];
+    expect(keys.slice(9, 11)).toEqual(["a", "q"]);
+    const k = keys.filter((x) => x.startsWith("k."));
+    expect(k.length).toBeGreaterThan(0);
+    expect(k.length).toBeLessThan(20);
+  });
+});
+
 describe("send", () => {
   const url = "https://c.icp0.io/e?site=s";
   const body = "n=&p=%2Fa+b&r=&u=x&m=&c=&f=&l=en&z=Europe%2FZurich";
