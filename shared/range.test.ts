@@ -80,29 +80,51 @@ test("buckets treats mtd as daily", () => {
   expect(out.map((b) => b.views)).toStrictEqual([0, 4, 0]);
 });
 
-test("hourBuckets for Today", () => {
+test("hourBuckets for 23, 24 and 25 hours and future hours", () => {
   const d = day("2026-03-04");
   const now = Date.UTC(2026, 2, 4, 10, 30);
+  const from = d * 24;
   const out = hourBuckets(
     [
-      { hour: d * 24 + 3, views: 5, sessions: 2, visitors: 2, bounces: 1 },
-      { hour: d * 24 + 15, views: 9, sessions: 9, visitors: 9, bounces: 9 },
+      { hour: from + 3, views: 5, sessions: 2, visitors: 2, bounces: 1 },
+      { hour: from + 15, views: 9, sessions: 9, visitors: 9, bounces: 9 },
     ],
     d,
+    from,
+    from + 23,
     now,
   );
   expect(out.length).toBe(24);
-  expect(out[0].label).toBe("00:00");
-  expect(out[23].label).toBe("23:00");
   expect(out[3].views).toBe(5);
   expect(out[3].bounces).toBe(1);
   expect(out[4].views).toBe(0);
   expect(out[10].future).toBe(false);
   expect(out[11].future).toBe(true);
   expect(out[15].views).toBe(0);
-  expect(out[10].hour).toBe(d * 24 + 10);
+  expect(out[10].hour).toBe(from + 10);
   expect(out[0].start).toBe(d);
-  expect(hourBuckets([], d - 1, now).every((b) => !b.future)).toBe(true);
+  expect(hourBuckets([], d - 1, (d - 1) * 24, (d - 1) * 24 + 23, now).every((b) => !b.future)).toBe(true);
+
+  const spring = hourBuckets(
+    [{ hour: from + 22, views: 2, sessions: 1, visitors: 1, bounces: 0 }],
+    d,
+    from,
+    from + 22,
+    Infinity,
+  );
+  expect(spring.length).toBe(23);
+  expect(spring[0].hour).toBe(from);
+  expect(spring[22]).toMatchObject({ start: d, hour: from + 22, views: 2, future: false });
+
+  const fall = hourBuckets(
+    [{ hour: from + 24, views: 7, sessions: 2, visitors: 2, bounces: 0 }],
+    d,
+    from,
+    from + 24,
+    Infinity,
+  );
+  expect(fall.length).toBe(25);
+  expect(fall[24]).toMatchObject({ start: d, hour: from + 24, views: 7, future: false });
 });
 
 test("minuteBuckets", () => {

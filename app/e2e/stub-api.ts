@@ -30,9 +30,10 @@ const unknownSite = (site: string) => new Error(`unknown site: ${site}`);
 type StoredZone = {
   zone: string;
   offsets: { from: number; minutes: number }[];
-  setAt: number;
+  setAt: number | null;
+  since?: number | null;
 };
-// A test seeds entries with localStorage "e2e-time-zones" (JSON { [site]: { zone, offsets, setAt } }) and reads the
+// A test seeds entries with localStorage "e2e-time-zones" (JSON { [site]: { zone, offsets, setAt, since } }) and reads the
 // setSiteTimeZone calls from window.__e2eTimeZoneCalls.
 const timeZones: Record<string, StoredZone> = JSON.parse(localStorage.getItem("e2e-time-zones") ?? "{}");
 const timeZoneCalls: {
@@ -269,18 +270,27 @@ export function createClient(
     },
     siteTimeZone: async (site: string) => {
       if (!known(site)) throw new Error("not authorized");
+      const entry = timeZones[site];
       return clone(
-        timeZones[site] ?? {
-          zone: "UTC",
-          offsets: [{ from: 0, minutes: 0 }],
-          setAt: null,
-        },
+        entry
+          ? {
+              zone: entry.zone,
+              offsets: entry.offsets,
+              setAt: entry.setAt ?? null,
+              since: entry.since ?? null,
+            }
+          : {
+              zone: "UTC",
+              offsets: [{ from: 0, minutes: 0 }],
+              setAt: null,
+              since: null,
+            },
       );
     },
     setSiteTimeZone: async (site: string, zone: string, offsets: { from: number; minutes: number }[]) => {
       timeZoneCalls.push(clone({ site, zone, offsets }));
       if (!known(site)) throw new Error("unknown site");
-      timeZones[site] = clone({ zone, offsets, setAt: Date.now() });
+      timeZones[site] = clone({ zone, offsets, setAt: Date.now(), since: timeZones[site]?.since ?? null });
     },
     listGoals: async (site: string) => {
       guard(site);

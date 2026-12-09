@@ -179,7 +179,7 @@ suite("Event.parse", func() {
 });
 
 suite("Event.parseWithValue", func() {
-  func pw(t : Text) : { payload : Types.Payload; eventName : Text; eventValue : Text } {
+  func pw(t : Text) : { payload : Types.Payload; eventName : Text; eventValue : Text; props : [(Text, Text)] } {
     switch (Event.parseWithValue(Text.encodeUtf8(t), site)) { case (?x) x; case null { assert false; loop {} } };
   };
 
@@ -206,6 +206,61 @@ suite("Event.parseWithValue", func() {
   test("name and value are cut to 64 characters", func() {
     let r = pw("n=" # rep("é", 70) # "&v=" # rep("x", 70));
     assert r.eventName == rep("é", 64) and r.eventValue == rep("x", 64);
+  });
+
+  test("property names have 1 to 32 characters", func() {
+    let long = rep("a", 32);
+    let r = pw("n=x&k.=empty&k.A=one&k." # long # "=thirty-two&k." # long # "a=thirty-three");
+    assert r.props == [("A", "one"), (long, "thirty-two")];
+  });
+
+  test("property names allow only ASCII letters, digits and underscores", func() {
+    let r = pw("n=x&k.bad-name=1&k.bad.name=2&k.bad+name=3&k.caf%C3%A9=4&k.Az_09=ok");
+    assert r.props == [("Az_09", "ok")];
+  });
+
+  test("property values are trimmed and empty values are dropped", func() {
+    let r = pw("n=x&k.empty=&k.blank=+%20+&k.label=+New+York%20");
+    assert r.props == [("label", "New York")];
+  });
+
+  test("property values are cut to 64 characters after trimming", func() {
+    let r = pw("n=x&k.exact=" # rep("a", 64) # "&k.long=+" # rep("b", 65) # "+&k.utf8=" # rep("%C3%A9", 65));
+    assert r.props == [("exact", rep("a", 64)), ("long", rep("b", 64)), ("utf8", rep("é", 64))];
+  });
+
+  for ((count, extra) in [(8, ""), (9, "&k.j=9"), (12, "&k.j=9&k.invalid-name=x&k.i=10&k.h=11&k.g=12")].vals()) {
+    test("keeps the first eight valid properties in body order out of " # Nat.toText(count), func() {
+      let r = pw("n=x&k.z=1&k.bad-name=x&k.y=2&k.x=3&k.blank=+&k.w=4&k.b=5&k.c=6&k.=x&k.a=7&k.d=8" # extra);
+      assert r.props == [("z", "1"), ("y", "2"), ("x", "3"), ("w", "4"), ("b", "5"), ("c", "6"), ("a", "7"), ("d", "8")];
+    });
+  };
+
+  test("only the first occurrence of each decoded property key counts", func() {
+    let r = pw("n=x&k.a=first&k.%61=second&k.empty=&k.empty=too+late");
+    assert r.props == [("a", "first")];
+  });
+
+  test("page views and engagement beacons have no properties", func() {
+    for (body in ["k.a=1", "n=&k.a=1", "n=+pageview+&k.a=1", "n=engagement&e=1&d=10&i=1&k.a=1"].vals()) {
+      assert pw(body).props == [];
+    };
+  });
+
+  test("an event without property keys has no properties", func() {
+    assert pw("n=x&v=y&key=z").props == [];
+  });
+
+  test("property names and values are percent-decoded", func() {
+    let r = pw("n=x&%6B%2E%4C%61bel%5F1=caf%C3%A9%20%26%2B%3D");
+    assert r.props == [("Label_1", "café &+=")];
+  });
+
+  test("property beacons are limited to 2048 bytes", func() {
+    let body = "n=x&k.p=" # rep("é", 1020);
+    assert Text.encodeUtf8(body).size() == 2048;
+    assert pw(body).props == [("p", rep("é", 64))];
+    assert Event.parseWithValue(Text.encodeUtf8(body # "x"), site) == null;
   });
 
   test("a bad body gives null", func() {
