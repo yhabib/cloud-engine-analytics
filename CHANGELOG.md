@@ -48,6 +48,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 - Dashboard app: the Canister box shows `Included in your engine` for Cycles when the balance is 0.
 - Install: `scripts/install.sh` no longer sets a freezing threshold, so that step cannot fail the install.
 - The landing page has new navigation, a hero that explains where data stays, and a dark closing section with installation and live dashboard links.
+- Dashboard app: the Visit duration tile, chart labels and headline pad the seconds and minutes to two digits (2m 05s, 1h 03m).
 
 ### Fixed
 

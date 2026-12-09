@@ -73,13 +73,16 @@ test("visit-duration value", () => {
 test("visit-duration format and unit", () => {
   expect(formatMetric(0, "visit-duration")).toBe("0s");
   expect(formatMetric(45, "visit-duration")).toBe("45s");
+  expect(formatMetric(47, "visit-duration")).toBe("47s");
   expect(formatMetric(59.4, "visit-duration")).toBe("59s");
-  expect(formatMetric(59.6, "visit-duration")).toBe("1m 0s");
+  expect(formatMetric(59.6, "visit-duration")).toBe("1m 00s");
   expect(formatMetric(92, "visit-duration")).toBe("1m 32s");
-  expect(formatMetric(120, "visit-duration")).toBe("2m 0s");
+  expect(formatMetric(120, "visit-duration")).toBe("2m 00s");
+  expect(formatMetric(125, "visit-duration")).toBe("2m 05s");
   expect(formatMetric(3599, "visit-duration")).toBe("59m 59s");
-  expect(formatMetric(3600, "visit-duration")).toBe("1h 0m");
-  expect(formatMetric(3900, "visit-duration")).toBe("1h 5m");
+  expect(formatMetric(3600, "visit-duration")).toBe("1h 00m");
+  expect(formatMetric(3780, "visit-duration")).toBe("1h 03m");
+  expect(formatMetric(3900, "visit-duration")).toBe("1h 05m");
   expect(formatMetric(null, "visit-duration")).toBe("\u2013");
   for (const v of [0, 1, 92, null]) expect(unitOf(v, "visit-duration")).toBe("visit duration");
 });
