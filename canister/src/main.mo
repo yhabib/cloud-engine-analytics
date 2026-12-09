@@ -1,9 +1,9 @@
 import Array "mo:core/Array";
 import Cycles "mo:core/Cycles";
 import Debug "mo:core/Debug";
+import Int "mo:core/Int";
 import Prim "mo:⛔";
 import Beacon "Beacon";
-import DailyReset "DailyReset";
 import Errors "Errors";
 import Event "Event";
 import FilteredStats "FilteredStats";
@@ -27,6 +27,8 @@ import Engagement "Engagement";
 import Rejects "Rejects";
 import Rollup "Rollup";
 import Runtime "mo:core/Runtime";
+import SiteDays "SiteDays";
+import SiteReset "SiteReset";
 import Sites "Sites";
 import Stats "Stats";
 import Store "Store";
@@ -43,7 +45,7 @@ persistent actor Analytics {
   var publicSites : [Text] = [];
   var owners : [Principal] = [];
   var sites : [Sites.Site] = [];
-  // Only the current day's salt is kept; replacing it discards the old one.
+  // No longer used: the salts are in `siteSalts`. It stays for the stable signature and is null after the upgrade.
   var salt : ?Visitor.Salt = null;
   var visitorWindow : RateLimit.Window = RateLimit.empty();
   var siteWindow : RateLimit.Window = RateLimit.empty();
@@ -93,6 +95,15 @@ persistent actor Analytics {
   // other vars are unchanged. A site without goals has no entry.
   var siteGoals : Goals.State = Goals.empty();
 
+  // Current day of each site in its time zone, by site ID. Added after the first deploy: it starts
+  // empty on the upgrade that adds it; the other vars are unchanged. `postupgrade` fills it.
+  var siteDays : SiteDays.State = SiteDays.empty();
+
+  // Salt of each site for its current day, by site ID (`Salt.day` is the day of the site). Added
+  // after the first deploy: it starts empty on the upgrade that adds it; the other vars are
+  // unchanged. It replaces `salt`, which stays null.
+  var siteSalts : PureMap.Map<Text, Visitor.Salt> = PureMap.empty();
+
   func patternsOf(site : Text) : [Text] {
     Option.get(PureMap.get(pathPatterns, Text.compare, site), []);
   };
@@ -100,25 +111,72 @@ persistent actor Analytics {
   // Timers do not survive an upgrade, so this is transient and `postupgrade` arms it again.
   transient var midnightTimer : ?Timer.TimerId = null;
 
-  func resetNow() {
-    let s = DailyReset.run({ days = dayStateV5; live = liveState; hits; durations; engagement; salt; visitorWindow; siteWindow }, Time.now());
+  func offsetsOf(site : Text) : [Types.ZoneOffset] {
+    switch (PureMap.get(siteTimeZones, Text.compare, site)) {
+      case (?z) z.offsets;
+      case null [];
+    };
+  };
+
+  func siteState() : SiteReset.State {
+    { days = dayStateV5; live = liveState; hits; durations; salts = siteSalts };
+  };
+
+  func storeSiteState(s : SiteReset.State) {
     dayStateV5 := s.days;
     liveState := s.live;
     hits := s.hits;
     durations := s.durations;
-    engagement := s.engagement;
-    salt := s.salt;
-    visitorWindow := s.visitorWindow;
-    siteWindow := s.siteWindow;
+    siteSalts := s.salts;
   };
 
-  // A one-shot timer for the next 00:00 UTC, re-armed by `onMidnight`.
+  // Advances the day of `site` and resets it when its local midnight has passed.
+  func stepSite(site : Text, now : Int) : SiteDays.Entry {
+    let (s, d, e) = SiteReset.step(siteState(), siteDays, site, offsetsOf(site), now, monthStateV5.upTo);
+    storeSiteState(s);
+    siteDays := d;
+    e;
+  };
+
+  // Resets `site` for its stored day (after its zone changed).
+  func resetSiteNow(site : Text) {
+    let ?e = SiteDays.get(siteDays, site) else return;
+    storeSiteState(SiteReset.run(siteState(), site, e.day));
+  };
+
+  // The lowest current day of all sites (the UTC day when there is none).
+  func lowestDay(now : Int) : Nat {
+    var low : ?Nat = null;
+    for (site in sites.vals()) {
+      let d = SiteDays.current(siteDays, site.id, offsetsOf(site.id), now, monthStateV5.upTo).day;
+      switch (low) {
+        case (?l) { if (d < l) low := ?d };
+        case null { low := ?d };
+      };
+    };
+    switch (low) {
+      case (?l) l;
+      case null Visitor.dayOf(now);
+    };
+  };
+
+  func resetNow() {
+    let now = Time.now();
+    let minute = RateLimit.minuteOf(now);
+    visitorWindow := RateLimit.roll(visitorWindow, minute);
+    siteWindow := RateLimit.roll(siteWindow, minute);
+    for (site in sites.vals()) { ignore stepSite(site.id, now) };
+    engagement := Engagement.prune(engagement, lowestDay(now));
+  };
+
+  // A one-shot timer for the earliest next local midnight of all sites, re-armed by `onMidnight`.
   func armMidnight<system>() {
     switch (midnightTimer) {
       case (?id) Timer.cancelTimer(id);
       case null {};
     };
-    midnightTimer := ?Timer.setTimer<system>(#nanoseconds(DailyReset.nsUntilNextDay(Time.now())), onMidnight);
+    let list = Array.map<Sites.Site, [Types.ZoneOffset]>(sites, func(s) = offsetsOf(s.id));
+    midnightTimer := ?Timer.setTimer<system>(#nanoseconds(SiteDays.nextDelay(list, Time.now())), onMidnight);
   };
 
   func onMidnight() : async () {
@@ -129,6 +187,41 @@ persistent actor Analytics {
   armMidnight<system>();
 
   system func postupgrade() {
+    let now = Time.now();
+    let floor = monthStateV5.upTo;
+    for (site in sites.vals()) {
+      if (SiteDays.get(siteDays, site.id) == null) {
+        // Its stored days are UTC days.
+        let (d, _) = SiteDays.advance(siteDays, site.id, [], now, floor);
+        siteDays := d;
+        switch (PureMap.get(siteTimeZones, Text.compare, site.id)) {
+          case (?z) {
+            let (d2, _) = SiteDays.setZone(siteDays, site.id, [], z.offsets, false, now, floor);
+            siteDays := d2;
+            resetSiteNow(site.id);
+          };
+          case null {};
+        };
+      };
+    };
+    switch (salt) {
+      case (?s) {
+        if (s.day == Visitor.dayOf(now)) {
+          for (site in sites.vals()) {
+            switch (SiteDays.get(siteDays, site.id)) {
+              case (?e) {
+                if (e.day == s.day and PureMap.get(siteSalts, Text.compare, site.id) == null) {
+                  siteSalts := PureMap.add(siteSalts, Text.compare, site.id, s);
+                };
+              };
+              case null {};
+            };
+          };
+        };
+      };
+      case null {};
+    };
+    salt := null;
     resetNow();
     armMidnight<system>();
   };
@@ -136,15 +229,15 @@ persistent actor Analytics {
   transient let visitorLimitPerMinute : Nat = Beacon.visitorLimitPerMinute;
   transient let siteLimitPerMinute : Nat = Beacon.siteLimitPerMinute;
 
-  // Today's salt bytes. After the await, an existing salt for today wins, so
-  // all beacons of one day share the same salt.
-  func freshSalt(today : Nat) : async* Blob {
+  // The salt bytes of `site` for its day `today`. After the await, a salt stored meanwhile for
+  // that site and day wins, so all beacons of one site and day share the same salt.
+  func freshSalt(site : Text, today : Nat) : async* Blob {
     let bytes = await Random.blob();
-    switch (salt) {
-      case (?s) if (s.day == today) { return s.bytes };
-      case _ {};
+    switch (PureMap.get(siteSalts, Text.compare, site)) {
+      case (?s) { if (s.day == today) return s.bytes };
+      case null {};
     };
-    salt := ?{ day = today; bytes };
+    siteSalts := PureMap.add(siteSalts, Text.compare, site, { day = today; bytes });
     bytes;
   };
 
@@ -235,15 +328,16 @@ persistent actor Analytics {
       };
       let ua = Option.get(Http.header(req.headers, "user-agent"), "");
       if (UserAgent.isBot(ua)) return Http.noContent();
-      let today = Visitor.dayOf(Time.now());
-      let saltBytes = switch (salt) {
-        case (?s) if (s.day == today) { s.bytes } else { await* freshSalt(today) };
-        case null { await* freshSalt(today) };
+      let entry = stepSite(site.id, Time.now());
+      let today = entry.day;
+      let saltBytes = switch (PureMap.get(siteSalts, Text.compare, site.id)) {
+        case (?s) { if (s.day == today) { s.bytes } else { await* freshSalt(site.id, today) } };
+        case null { await* freshSalt(site.id, today) };
       };
       let ?keys = Beacon.keys(saltBytes, req.headers, site.id) else return Http.badRequest();
       let d = Beacon.limit(visitorWindow, siteWindow, RateLimit.minuteOf(Time.now()), keys.limitKey, site.id, visitorLimitPerMinute, siteLimitPerMinute);
       if (d.response.status_code == 429) {
-        rejects := Rejects.record(rejects, site.id, Visitor.dayOf(Time.now()));
+        rejects := Rejects.record(rejects, site.id, today);
       };
       visitorWindow := d.visitorWindow;
       siteWindow := d.siteWindow;
@@ -252,9 +346,8 @@ persistent actor Analytics {
         // Adds only to a path that already has a page view today; never a new key. It is not a page view or an event.
         let ?e = Event.parseEngagement(req.body, site) else return Http.badRequest();
         let path = PathPatterns.apply(patternsOf(site.id), e.path);
-        let day = Visitor.dayOf(Time.now());
-        if (Store.hasPath(dayStateV5, site.id, day, path)) {
-          engagement := Engagement.add(engagement, site.id, day, path, e.seconds, e.depth, e.first);
+        if (Store.hasPath(dayStateV5, site.id, today, path)) {
+          engagement := Engagement.add(engagement, site.id, today, path, e.seconds, e.depth, e.first);
         };
         return d.response;
       };
@@ -263,20 +356,20 @@ persistent actor Analytics {
       let payload = { parsed with path = PathPatterns.apply(patternsOf(site.id), parsed.path) };
       let c = UserAgent.classify(ua);
       let hit : Types.Hit = { payload with device = c.device; browser = c.browser; os = c.os };
-      monthStateV5 := Rollup.close(monthStateV5, dayStateV5, today);
       let now = Time.now();
-      let (nextDays, counted) = Store.recordCounted(dayStateV5, site.id, keys.visitorKey, now, hit, Store.maxVisitorsPerDay);
+      monthStateV5 := Rollup.close(monthStateV5, dayStateV5, lowestDay(now));
+      let (nextDays, counted) = Store.recordCountedOn(dayStateV5, site.id, keys.visitorKey, now, today, hit, Store.maxVisitorsPerDay);
       dayStateV5 := nextDays;
-      let stored = Store.storedHit(dayStateV5, site.id, Visitor.dayOf(now), hit);
+      let stored = Store.storedHit(dayStateV5, site.id, today, hit);
       let (eventName, eventValue) = if (hit.name == Types.pageview) ("", "") else if (stored.name == "(other)") ("(other)", "") else (pv.eventName, pv.eventValue);
       let input : Hits.Input = {
         path = stored.path; referrer = stored.referrer; utmSource = stored.utmSource; utmMedium = stored.utmMedium;
         utmCampaign = stored.utmCampaign; ref = stored.ref; device = stored.device; browser = stored.browser;
         os = stored.os; language = stored.language; timeZone = stored.timeZone; eventName; eventValue;
       };
-      hits := Hits.record(hits, site.id, keys.visitorKey, now, input, counted.sessions == 1 and hit.name == Types.pageview, Hits.maxRowsPerDay);
+      hits := Hits.recordOn(hits, site.id, keys.visitorKey, now, today, Int.abs(entry.start), input, counted.sessions == 1 and hit.name == Types.pageview, Hits.maxRowsPerDay);
       if (hit.name == Types.pageview) {
-        durations := Durations.add(durations, site.id, Visitor.dayOf(now), counted.seconds);
+        durations := Durations.add(durations, site.id, today, counted.seconds);
         hourlyState := Hourly.record(hourlyState, site.id, now, counted);
         // Read the visitor's last page view before `Live.record` updates it.
         let newInMinute = switch (Live.lastSeen(liveState, site.id, keys.visitorKey)) {
@@ -284,7 +377,7 @@ persistent actor Analytics {
           case null true;
         };
         minutes := Minutes.record(minutes, site.id, newInMinute, now);
-        liveState := Live.record(liveState, site.id, keys.visitorKey, now);
+        liveState := Live.recordOn(liveState, site.id, keys.visitorKey, now);
       };
       d.response;
     } else {
@@ -355,7 +448,11 @@ persistent actor Analytics {
     if (not Owners.isOwner(owners, caller)) return #err(Errors.notAnOwner);
     switch (Sites.make(id, origins)) {
       case (#err msg) #err msg;
-      case (#ok site) { sites := Sites.put(sites, site); #ok };
+      case (#ok site) {
+        sites := Sites.put(sites, site);
+        armMidnight<system>();
+        #ok;
+      };
     };
   };
 
@@ -405,6 +502,8 @@ persistent actor Analytics {
     siteViewers := Viewers.deleteSite(siteViewers, id);
     pathPatterns := PureMap.remove(pathPatterns, Text.compare, id);
     siteTimeZones := PureMap.remove(siteTimeZones, Text.compare, id);
+    siteDays := SiteDays.remove(siteDays, id);
+    siteSalts := PureMap.remove(siteSalts, Text.compare, id);
     siteGoals := Goals.deleteSite(siteGoals, id);
     #ok;
   };
@@ -423,7 +522,15 @@ persistent actor Analytics {
     switch (Zone.validate(zone, offsets, now / 1_000_000_000)) {
       case (#err msg) #err msg;
       case (#ok) {
+        let sameZone = switch (PureMap.get(siteTimeZones, Text.compare, site)) {
+          case (?e) e.zone == zone;
+          case null false;
+        };
+        let (days, reset) = SiteDays.setZone(siteDays, site, offsetsOf(site), offsets, sameZone, now, monthStateV5.upTo);
+        siteDays := days;
         siteTimeZones := PureMap.add(siteTimeZones, Text.compare, site, { zone; offsets; setAt = now });
+        if (reset) resetSiteNow(site);
+        armMidnight<system>();
         #ok;
       };
     };
@@ -432,15 +539,20 @@ persistent actor Analytics {
   public shared query ({ caller }) func site_time_zone(site : Text) : async Types.SiteTimeZoneResult {
     if (not Sites.canRead(sites, publicSites, site, Owners.isOwner(owners, caller) or Viewers.isViewer(siteViewers, site, caller))) return #err(Errors.notAuthorized);
     switch (PureMap.get(siteTimeZones, Text.compare, site)) {
-      case (?e) #ok({ zone = e.zone; offsets = e.offsets; setAt = ?e.setAt });
-      case null #ok({ zone = "UTC"; offsets = [{ from = 0; minutes = 0 }]; setAt = null });
+      case (?e) #ok({ zone = e.zone; offsets = e.offsets; setAt = ?e.setAt; since = ?SiteDays.current(siteDays, site, e.offsets, Time.now(), monthStateV5.upTo).since });
+      case null #ok({ zone = "UTC"; offsets = [{ from = 0; minutes = 0 }]; setAt = null; since = null });
     };
+  };
+
+  // The current day of `site`.
+  func siteDay(site : Text) : Nat {
+    SiteDays.current(siteDays, site, offsetsOf(site), Time.now(), monthStateV5.upTo).day;
   };
 
   public shared query ({ caller }) func stats(site : Text, from : Nat, to : Nat) : async Types.StatsResult {
     if (not Sites.canRead(sites, publicSites, site, Owners.isOwner(owners, caller) or Viewers.isViewer(siteViewers, site, caller))) return #err(Errors.notAuthorized);
     if (from > to) return #err(Errors.invalidRange);
-    let (f, t) = Stats.clampRange(from, to, Visitor.dayOf(Time.now()));
+    let (f, t) = Stats.clampRange(from, to, siteDay(site));
     let ds = Store.days(dayStateV5, site, f, t);
     let page = Stats.computeParts(site, from, to, ds, Rollup.parts(monthStateV5, site, f, t, ds));
     #ok { page with
@@ -454,14 +566,14 @@ persistent actor Analytics {
   public shared query ({ caller }) func filtered_stats(site : Text, from : Nat, to : Nat, filters : [Types.Filter]) : async Types.FilteredStatsResult {
     if (not Sites.canRead(sites, publicSites, site, Owners.isOwner(owners, caller) or Viewers.isViewer(siteViewers, site, caller))) return #err(Errors.notAuthorized);
     if (from > to) return #err(Errors.invalidRange);
-    FilteredStats.compute(hits, site, from, to, filters, Goals.get(siteGoals, site), Time.now(), Hits.maxScanRows);
+    FilteredStats.computeOn(hits, site, from, to, filters, Goals.get(siteGoals, site), siteDay(site), Hits.maxScanRows);
   };
 
   // Per goal of the site: the rows that match it and their visitors, in the sessions that match the filters.
   public shared query ({ caller }) func conversions(site : Text, from : Nat, to : Nat, filters : [Types.Filter]) : async Types.ConversionsResult {
     if (not Sites.canRead(sites, publicSites, site, Owners.isOwner(owners, caller) or Viewers.isViewer(siteViewers, site, caller))) return #err(Errors.notAuthorized);
     if (from > to) return #err(Errors.invalidRange);
-    FilteredStats.conversions(hits, site, from, to, filters, Goals.get(siteGoals, site), Time.now(), Hits.maxScanRows);
+    FilteredStats.conversionsOn(hits, site, from, to, filters, Goals.get(siteGoals, site), siteDay(site), Hits.maxScanRows);
   };
 
   public shared query ({ caller }) func hourly(site : Text, fromHour : Nat, toHour : Nat) : async Types.HourRowsResult {
@@ -479,19 +591,21 @@ persistent actor Analytics {
     #ok(Hourly.overview(hourlyState, ids, fromHour, Nat.min(toHour, nowHour), nowHour));
   };
 
+  // Visitors of the last 5 minutes who came since the local midnight of the site.
+  func liveCount(site : Text, now : Int) : Nat {
+    let offsets = offsetsOf(site);
+    Live.countSince(liveState, site, now, Zone.startOf(offsets, Zone.dayOf(offsets, now / 1_000_000_000)) * 1_000_000_000);
+  };
+
   public shared query ({ caller }) func realtime(site : Text) : async Types.RealtimeResult {
+    if (not Sites.canRead(sites, publicSites, site, Owners.isOwner(owners, caller) or Viewers.isViewer(siteViewers, site, caller))) return #err(Errors.notAuthorized);
     let now = Time.now();
-    switch (Live.read(liveState, sites, publicSites, site, Owners.isOwner(owners, caller) or Viewers.isViewer(siteViewers, site, caller), now)) {
-      case (?n) { #ok { live = n; minutes = Minutes.rows(minutes, site, now) } };
-      case null #err(Errors.notAuthorized);
-    };
+    #ok { live = liveCount(site, now); minutes = Minutes.rows(minutes, site, now) };
   };
 
   public shared query ({ caller }) func live(site : Text) : async Types.NatResult {
-    switch (Live.read(liveState, sites, publicSites, site, Owners.isOwner(owners, caller) or Viewers.isViewer(siteViewers, site, caller), Time.now())) {
-      case (?n) #ok n;
-      case null #err(Errors.notAuthorized);
-    };
+    if (not Sites.canRead(sites, publicSites, site, Owners.isOwner(owners, caller) or Viewers.isViewer(siteViewers, site, caller))) return #err(Errors.notAuthorized);
+    #ok(liveCount(site, Time.now()));
   };
 
   public shared ({ caller }) func delete_site_data(site : Text) : async Types.UnitResult {

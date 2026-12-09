@@ -95,7 +95,7 @@ type RawFilteredStats = {
 };
 type RawGoal = { name: string; kind: { event: string } | { path: string }; currency: [] | [string] };
 type RawZoneOffset = { from: bigint; minutes: bigint };
-type RawSiteTimeZone = { zone: string; offsets: RawZoneOffset[]; setAt: [] | [bigint] };
+type RawSiteTimeZone = { zone: string; offsets: RawZoneOffset[]; setAt: [] | [bigint]; since: [] | [bigint] };
 type RawHitDay = { day: bigint; rows: bigint; full: boolean };
 type Result<T> = { ok: T } | { err: string };
 
@@ -269,7 +269,12 @@ export const idlFactory = ({ IDL }: { IDL: typeof IDLNamespace }) => {
     lowMemory: IDL.Opt(IDL.Bool),
   });
   const ZoneOffset = IDL.Record({ from: IDL.Int, minutes: IDL.Int });
-  const SiteTimeZone = IDL.Record({ zone: IDL.Text, offsets: IDL.Vec(ZoneOffset), setAt: IDL.Opt(IDL.Int) });
+  const SiteTimeZone = IDL.Record({
+    zone: IDL.Text,
+    offsets: IDL.Vec(ZoneOffset),
+    setAt: IDL.Opt(IDL.Int),
+    since: IDL.Opt(IDL.Nat),
+  });
   const GoalConversions = IDL.Record({ name: IDL.Text, conversions: IDL.Nat, visitors: IDL.Nat });
   const Conversions = IDL.Record({
     firstDay: IDL.Opt(IDL.Nat),
