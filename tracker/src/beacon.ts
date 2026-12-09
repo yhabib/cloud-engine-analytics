@@ -1,5 +1,7 @@
 export type PropValue = string | number | boolean;
 
+export type Revenue = { amount: number | string; currency: string };
+
 export type Beacon = {
   n: string;
   p: string;
@@ -12,18 +14,27 @@ export type Beacon = {
   z: string;
   v?: string;
   props?: Record<string, PropValue>;
+  revenue?: Revenue;
 };
 
 export function encodeBody(
   pairs: [string, string][],
-  v?: string | { value?: string; props?: Record<string, PropValue> },
+  v?: string | { value?: string; props?: Record<string, PropValue>; revenue?: Revenue },
 ): string {
   let n = pairs.length;
   if (pairs[0][1]) {
     const val = typeof v === "string" ? v : v?.value;
     if (val && typeof val === "string") pairs.push(["v", val]);
+    const o = typeof v === "object" ? v : 0;
+    const rev = o && o.revenue;
+    if (rev && typeof rev === "object") {
+      const a = rev.amount;
+      if (typeof rev.currency === "string" && (typeof a === "string" || (typeof a === "number" && isFinite(a)))) {
+        pairs.push(["a", typeof a === "string" ? a : "" + Math.round(a * 1000) / 1000], ["q", rev.currency]);
+      }
+    }
     n = pairs.length;
-    const props = typeof v === "object" ? v?.props : 0;
+    const props = o && o.props;
     if (props && typeof props === "object") {
       for (const [k, x] of Object.entries(props)) {
         const t = typeof x;
@@ -42,7 +53,7 @@ export function encodeBody(
 export function encode(b: Beacon): string {
   return encodeBody(
     [..."nprumcflz"].map((k) => [k, b[k as "n"]]),
-    { value: b.v, props: b.props },
+    { value: b.v, props: b.props, revenue: b.revenue },
   );
 }
 

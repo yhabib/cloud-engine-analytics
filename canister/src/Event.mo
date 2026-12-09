@@ -178,6 +178,40 @@ module {
     if (n > max) null else ?n;
   };
 
+  let maxRevenue : Nat = 1_000_000_000_000;
+
+  func allDigits(t : Text, max : Nat) : Bool {
+    let n = Text.size(t);
+    if (n == 0 or n > max) return false;
+    for (c in t.chars()) { if (c < '0' or c > '9') return false };
+    true;
+  };
+
+  /// The amount in thousandths of a unit: 1 to 10 digits, optionally `.` and 1 to 3 digits, at
+  /// most 1 billion units; null for anything else.
+  public func amountOf(t : Text) : ?Nat {
+    let parts = Iter.toArray(Text.split(t, #char '.'));
+    if (parts.size() == 0 or parts.size() > 2 or not allDigits(parts[0], 10)) return null;
+    var frac = 0;
+    if (parts.size() == 2) {
+      if (not allDigits(parts[1], 3)) return null;
+      let f = parts[1] # (if (Text.size(parts[1]) == 1) "00" else if (Text.size(parts[1]) == 2) "0" else "");
+      frac := switch (Nat.fromText(f)) { case (?x) x; case null return null };
+    };
+    let ?whole = Nat.fromText(parts[0]) else return null;
+    let total = whole * 1000 + frac;
+    if (total > maxRevenue) null else ?total;
+  };
+
+  /// The currency in upper case: exactly 3 letters a-z or A-Z; null for anything else.
+  public func currencyOf(t : Text) : ?Text {
+    if (Text.size(t) != 3) return null;
+    for (c in t.chars()) {
+      if (not ((c >= 'a' and c <= 'z') or (c >= 'A' and c <= 'Z'))) return null;
+    };
+    ?Text.toUpper(t);
+  };
+
   public let maxEngagementSeconds : Nat = 3600;
   public let maxEngagementDepth : Nat = 100;
 
@@ -203,8 +237,9 @@ module {
 
   /// Like `parse`, plus the event name, value and custom properties. `eventName` is "" for a page
   /// view, else the name cut to 64 characters; `eventValue` is "" for a page view or no value,
-  /// else the value cut to 64 characters. Page views and engagement beacons have no `props`.
-  public func parseWithValue(body : Blob, site : Sites.Site) : ?{ payload : Types.Payload; eventName : Text; eventValue : Text; props : [(Text, Text)] } {
+  /// else the value cut to 64 characters. Page views and engagement beacons have no `props` and no `revenue`; `revenue` is the valid `a` and `q`
+  /// (agreement: amount in thousandths, currency in upper case), else null.
+  public func parseWithValue(body : Blob, site : Sites.Site) : ?{ payload : Types.Payload; eventName : Text; eventValue : Text; props : [(Text, Text)]; revenue : ?{ amount : Nat; currency : Text } } {
     let seen = switch (pairsOf(body)) {
       case (?l) l;
       case null { return null };
@@ -266,6 +301,10 @@ module {
       eventName;
       eventValue;
       props = if (isView or n == engagementName) [] else propsIn(seen);
+      revenue = if (isView or n == engagementName) null else switch (amountOf(get("a")), currencyOf(get("q"))) {
+        case (?amount, ?currency) ?{ amount; currency };
+        case _ null;
+      };
     };
   };
 };
