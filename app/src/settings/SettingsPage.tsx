@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "preact/hooks";
 import { AppHeader } from "../components/AppHeader.tsx";
+import { MemoryWarning } from "../components/MemoryWarning.tsx";
 import { Footer } from "../components/Footer.tsx";
 import { Notice } from "../components/Notice.tsx";
 import { useAuth } from "../components/useAuth.ts";
@@ -8,6 +9,7 @@ import { pageCanisterId } from "../lib/canister-id.ts";
 import { canisterParam } from "../lib/links.ts";
 import type { SiteInfo } from "../lib/shared.ts";
 import { errorText } from "../lib/errors.ts";
+import { CanisterSection } from "./CanisterSection.tsx";
 import { OwnersSection } from "./OwnersSection.tsx";
 import { SitesSection, type Site } from "./SitesSection.tsx";
 import { ViewersSection } from "./ViewersSection.tsx";
@@ -96,6 +98,7 @@ export function SettingsPage() {
       <div class="dash-sky">
         <div class="dash-wrap">
           <AppHeader page="settings" auth={auth} />
+          <MemoryWarning client={client} signedIn={auth.signedIn} />
           <p class="dash-message" id="message" role="status">
             {message || auth.error}
           </p>
@@ -120,6 +123,7 @@ export function SettingsPage() {
             />
             <ViewersSection client={client} sites={load.sites} />
             <OwnersSection client={client} principal={auth.principal} notify={setMessage} restart={retry} />
+            <CanisterSection client={client} />
           </>
         )}
       </main>

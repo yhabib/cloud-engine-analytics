@@ -59,6 +59,7 @@ const viewerSites = (): string[] | null => {
 const ownerOnly = (): Promise<never> | null =>
   viewerSites() !== null ? Promise.reject(new Error("not an owner")) : null;
 const noPublicSites = () => localStorage.getItem("e2e-no-public-sites") === "1";
+const lowMemory = () => localStorage.getItem("e2e-low-memory") === "1";
 const zeroCycles = () => localStorage.getItem("e2e-zero-cycles") === "1";
 const readable = (site: string, viewer: string[] | null) =>
   data.sites.some((s) => s.id === site && ((s.isPublic && !noPublicSites()) || viewer?.includes(site)));
@@ -180,7 +181,11 @@ export function createClient(
 ) {
   return {
     version: () => later("0.1.0"),
-    resources: () => ownerOnly() ?? later(zeroCycles() ? { ...data.resources, cycles: 0 } : data.resources),
+    resources: () => {
+      const base = zeroCycles() ? { ...data.resources, cycles: 0 } : data.resources;
+      // 90 % of the 3 GiB limit
+      return ownerOnly() ?? later(lowMemory() ? { ...base, memoryBytes: 2899102925 } : base);
+    },
     stats: async (site: string, from: number, to: number) => {
       if (localStorage.getItem("e2e-fail-stats") === "1") throw new Error("stats unavailable");
       return clone(stats(site, from, to));

@@ -493,6 +493,8 @@ It manages the canister's sites and their allowed origins, whether a site is pub
 
 The Viewers section lists the viewers of a site. Pick a site, see its viewers, and add or remove a principal. A viewer cannot use `/settings/`.
 
+The Canister section shows the memory used (with its share of the limit), the memory limit and the backend version. See [Memory](#memory).
+
 ### Signing in on the app's origin
 
 Internet Identity gives a different principal on each origin. The principal on the app's origin is not the one you had on the landing page's origin (`https://<landing-canister-id>.icp.net`), so an existing owner is not an owner there yet. The app shows the new principal and the `add_owner` command. An owner, or a controller of the analytics canister, runs it once:
@@ -597,6 +599,8 @@ A canister there needs a cycle balance. When the balance falls to the freezing t
 `canister/canister.yaml` sets `wasm_memory_limit: 3gib` (3 GiB) and `wasm_memory_threshold: 256mib` (256 MiB). They match `memoryLimitBytes` and `memoryReserveBytes` in `canister/src/Health.mo`.
 
 The canister guards itself: when the heap plus 256 MiB reaches the limit, each beacon gets HTTP 503 ("service unavailable") and is not stored or counted. Owner calls keep working, so you can still delete data. `resources()` shows the state: `memoryLimitBytes` is the limit and `lowMemory` is true while the guard is on. The IC also calls the canister's `lowmemory` hook, which writes one line, `low memory: <memory bytes> of <limit> bytes used`, to the canister log. Read it with `icp canister logs analytics -e ic`.
+
+Dashboard warning: owners see a banner on each dashboard page when the memory used reaches 80 % of `memoryLimitBytes`, or while the guard is on (`lowMemory`). The banner links here.
 
 What to do:
 

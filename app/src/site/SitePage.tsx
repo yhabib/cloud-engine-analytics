@@ -1,6 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { AppHeader } from "../components/AppHeader.tsx";
+import { MemoryWarning } from "../components/MemoryWarning.tsx";
 import { Footer } from "../components/Footer.tsx";
 import type { MenuHandle } from "../components/Menu.tsx";
 import { Notice } from "../components/Notice.tsx";
@@ -52,11 +53,13 @@ export function SitePage() {
 // The page without a site: the header, a message and the footer.
 function Frame({ children }: { children: ComponentChildren }) {
   const auth = useAuth();
+  const client = useClient(auth);
   return (
     <>
       <div class="dash-sky">
         <div class="dash-wrap">
           <AppHeader page="dashboard" auth={auth} />
+          <MemoryWarning client={client} signedIn={auth.signedIn} />
           <div class="dash-say">
             <h1 class="say-h1">Dashboard</h1>
           </div>
@@ -190,6 +193,7 @@ function SiteView({ site }: { site: string }) {
       <div class="dash-sky">
         <div class="dash-wrap">
           <AppHeader page="dashboard" auth={auth} onHelp={() => setHelp(true)} />
+          <MemoryWarning client={client} signedIn={auth.signedIn} />
           <p class="dash-message" id="message" role="status">
             {auth.error}
           </p>
