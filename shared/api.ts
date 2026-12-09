@@ -349,7 +349,7 @@ function engagementRows(rows: RawEngagementRow[] | undefined): EngagementRow[] {
   }));
 }
 
-function toStats(s: RawStats): Stats {
+function toBaseStats(s: RawStats | RawFilteredStats) {
   return {
     site: s.site,
     from: num(s.from),
@@ -367,22 +367,24 @@ function toStats(s: RawStats): Stats {
     oses: s.oses.map(row),
     languages: s.languages.map(row),
     timeZones: s.timeZones.map(row),
-    events: s.events.map((e) => ({
-      name: e.name,
-      count: num(e.count),
-      visitors: num(e.visitors),
-    })),
+    events: s.events.map((e) => ({ name: e.name, count: num(e.count), visitors: num(e.visitors) })),
+    durations: durationRows(s.durations),
+    pages: s.pages.map(pageRow),
+    exitPages: s.exitPages.map(pageRow),
+  };
+}
+
+function toStats(s: RawStats): Stats {
+  return {
+    ...toBaseStats(s),
     eventDays: s.eventDays.map((e) => ({
       day: num(e.day),
       name: e.name,
       count: num(e.count),
       visitors: num(e.visitors),
     })),
-    durations: durationRows(s.durations),
     rejected: num(s.rejected),
     engagement: engagementRows(s.engagement),
-    pages: s.pages.map(pageRow),
-    exitPages: s.exitPages.map(pageRow),
   };
 }
 
@@ -397,29 +399,10 @@ function toConversions(c: RawConversions): Conversions {
 
 function toFilteredStats(s: RawFilteredStats): FilteredStatsResult {
   return {
-    site: s.site,
-    from: num(s.from),
-    to: num(s.to),
+    ...toBaseStats(s),
     firstDay: s.firstDay.length === 0 ? null : num(s.firstDay[0]),
     partial: s.partial,
-    total: count(s.total),
-    days: s.days.map((d) => ({ day: num(d.day), ...count(d) })),
     hours: s.hours.map(hourRow),
-    durations: durationRows(s.durations),
-    paths: s.paths.map(row),
-    referrers: s.referrers.map(row),
-    utmSources: s.utmSources.map(row),
-    utmMediums: s.utmMediums.map(row),
-    utmCampaigns: s.utmCampaigns.map(row),
-    refs: s.refs.map(row),
-    devices: s.devices.map(row),
-    browsers: s.browsers.map(row),
-    oses: s.oses.map(row),
-    languages: s.languages.map(row),
-    timeZones: s.timeZones.map(row),
-    events: s.events.map((e) => ({ name: e.name, count: num(e.count), visitors: num(e.visitors) })),
-    pages: s.pages.map(pageRow),
-    exitPages: s.exitPages.map(pageRow),
   };
 }
 
@@ -521,108 +504,62 @@ export function createClient({
     }
     return real;
   };
+  const run = <T>(fn: (a: CanisterActor) => Promise<T>) => call(async () => fn(await getActor()));
+  const ok = <T>(fn: (a: CanisterActor) => Promise<Result<T>>) => run(async (a) => unwrap(await fn(a)));
+  const unit = (fn: (a: CanisterActor) => Promise<Result<null>>) => ok(fn).then(() => {});
   return {
-    version: () => call(async () => (await getActor()).version()),
+    version: () => run((a) => a.version()),
     resources: () =>
-      call(async () => {
-        const r = unwrap(await (await getActor()).resources());
-        return {
-          cycles: Number(r.cycles),
-          stableMemoryBytes: Number(r.stableMemoryBytes),
-          memoryBytes: Number(r.memoryBytes),
-          memoryLimitBytes: r.memoryLimitBytes.length ? Number(r.memoryLimitBytes[0]) : null,
-          lowMemory: r.lowMemory.length ? r.lowMemory[0] : null,
-        };
-      }),
-    stats: (site, from, to) =>
-      call(async () => toStats(unwrap(await (await getActor()).stats(site, BigInt(from), BigInt(to))))),
+      ok((a) => a.resources()).then((r) => ({
+        cycles: num(r.cycles),
+        stableMemoryBytes: num(r.stableMemoryBytes),
+        memoryBytes: num(r.memoryBytes),
+        memoryLimitBytes: r.memoryLimitBytes.length ? num(r.memoryLimitBytes[0]) : null,
+        lowMemory: r.lowMemory.length ? r.lowMemory[0] : null,
+      })),
+    stats: (site, from, to) => ok((a) => a.stats(site, BigInt(from), BigInt(to))).then(toStats),
     filteredStats: (site, from, to, filters) =>
-      call(async () =>
-        toFilteredStats(unwrap(await (await getActor()).filtered_stats(site, BigInt(from), BigInt(to), filters))),
-      ),
+      ok((a) => a.filtered_stats(site, BigInt(from), BigInt(to), filters)).then(toFilteredStats),
     conversions: (site, from, to, filters) =>
-      call(async () =>
-        toConversions(unwrap(await (await getActor()).conversions(site, BigInt(from), BigInt(to), filters))),
-      ),
+      ok((a) => a.conversions(site, BigInt(from), BigInt(to), filters)).then(toConversions),
     hourly: (site, fromHour, toHour) =>
-      call(async () => unwrap(await (await getActor()).hourly(site, BigInt(fromHour), BigInt(toHour))).map(hourRow)),
+      ok((a) => a.hourly(site, BigInt(fromHour), BigInt(toHour))).then((rs) => rs.map(hourRow)),
     overview: (fromHour, toHour) =>
-      call(async () =>
-        unwrap(await (await getActor()).overview(BigInt(fromHour), BigInt(toHour))).map((e) => ({
-          site: e.site,
-          hours: e.hours.map(hourRow),
-        })),
+      ok((a) => a.overview(BigInt(fromHour), BigInt(toHour))).then((es) =>
+        es.map((e) => ({ site: e.site, hours: e.hours.map(hourRow) })),
       ),
-    realtime: (site) => call(async () => toRealtime(unwrap(await (await getActor()).realtime(site)))),
-    live: (site) => call(async () => num(unwrap(await (await getActor()).live(site)))),
-    listSites: () => call(async () => unwrap(await (await getActor()).list_sites()).map(toSite)),
-    listPublicSites: () => call(async () => [...(await (await getActor()).list_public_sites())]),
-    addSite: (id, origins) =>
-      call(async () => {
-        unwrap(await (await getActor()).add_site(id, origins));
-      }),
-    removeSite: (id) =>
-      call(async () => {
-        unwrap(await (await getActor()).remove_site(id));
-      }),
+    realtime: (site) => ok((a) => a.realtime(site)).then(toRealtime),
+    live: (site) => ok((a) => a.live(site)).then(num),
+    listSites: () => ok((a) => a.list_sites()).then((rs) => rs.map(toSite)),
+    listPublicSites: () => run((a) => a.list_public_sites()).then((rs) => [...rs]),
+    addSite: (id, origins) => unit((a) => a.add_site(id, origins)),
+    removeSite: (id) => unit((a) => a.remove_site(id)),
     siteTimeZone: (site) =>
-      call(async () => {
-        const r = unwrap(await (await getActor()).site_time_zone(site));
-        return {
-          zone: r.zone,
-          offsets: r.offsets.map((o) => ({ from: Number(o.from), minutes: Number(o.minutes) })),
-          setAt: r.setAt.length === 0 ? null : Number(r.setAt[0] / 1_000_000n),
-        };
-      }),
+      ok((a) => a.site_time_zone(site)).then((r) => ({
+        zone: r.zone,
+        offsets: r.offsets.map((o) => ({ from: num(o.from), minutes: num(o.minutes) })),
+        setAt: r.setAt.length === 0 ? null : num(r.setAt[0] / 1_000_000n),
+        since: !r.since || r.since.length === 0 ? null : num(r.since[0]),
+      })),
     setSiteTimeZone: (site, zone, offsets) =>
-      call(async () => {
-        unwrap(
-          await (await getActor()).set_site_time_zone(
-            site,
-            zone,
-            offsets.map((o) => ({ from: BigInt(o.from), minutes: BigInt(o.minutes) })),
-          ),
-        );
-      }),
-    setPathPatterns: (id, patterns) =>
-      call(async () => {
-        unwrap(await (await getActor()).set_path_patterns(id, patterns));
-      }),
-    listGoals: (site) => call(async () => unwrap(await (await getActor()).list_goals(site)).map(toGoal)),
-    setGoals: (site, goals) =>
-      call(async () => {
-        unwrap(await (await getActor()).set_goals(site, goals.map(fromGoal)));
-      }),
-    setSitePublic: (id, isPublic) =>
-      call(async () => {
-        unwrap(await (await getActor()).set_site_public(id, Boolean(isPublic)));
-      }),
-    deleteSiteData: (id) =>
-      call(async () => {
-        unwrap(await (await getActor()).delete_site_data(id));
-      }),
-    getOwners: () => call(async () => unwrap(await (await getActor()).get_owners()).map((p) => p.toText())),
-    addOwner: (principal) =>
-      call(async () => {
-        const p = parsePrincipal(principal);
-        unwrap(await (await getActor()).add_owner(p));
-      }),
-    removeOwner: (principal) =>
-      call(async () => {
-        const p = parsePrincipal(principal);
-        unwrap(await (await getActor()).remove_owner(p));
-      }),
-    listViewers: (site) => call(async () => unwrap(await (await getActor()).list_viewers(site)).map((p) => p.toText())),
-    addViewer: (site, principal) =>
-      call(async () => {
-        const p = parsePrincipal(principal);
-        unwrap(await (await getActor()).add_viewer(site, p));
-      }),
-    removeViewer: (site, principal) =>
-      call(async () => {
-        const p = parsePrincipal(principal);
-        unwrap(await (await getActor()).remove_viewer(site, p));
-      }),
+      unit((a) =>
+        a.set_site_time_zone(
+          site,
+          zone,
+          offsets.map((o) => ({ from: BigInt(o.from), minutes: BigInt(o.minutes) })),
+        ),
+      ),
+    setPathPatterns: (id, patterns) => unit((a) => a.set_path_patterns(id, patterns)),
+    listGoals: (site) => ok((a) => a.list_goals(site)).then((rs) => rs.map(toGoal)),
+    setGoals: (site, goals) => unit((a) => a.set_goals(site, goals.map(fromGoal))),
+    setSitePublic: (id, isPublic) => unit((a) => a.set_site_public(id, Boolean(isPublic))),
+    deleteSiteData: (id) => unit((a) => a.delete_site_data(id)),
+    getOwners: () => ok((a) => a.get_owners()).then((ps) => ps.map((p) => p.toText())),
+    addOwner: (principal) => unit((a) => a.add_owner(parsePrincipal(principal))),
+    removeOwner: (principal) => unit((a) => a.remove_owner(parsePrincipal(principal))),
+    listViewers: (site) => ok((a) => a.list_viewers(site)).then((ps) => ps.map((p) => p.toText())),
+    addViewer: (site, principal) => unit((a) => a.add_viewer(site, parsePrincipal(principal))),
+    removeViewer: (site, principal) => unit((a) => a.remove_viewer(site, parsePrincipal(principal))),
   };
 }
 

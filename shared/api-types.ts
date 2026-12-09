@@ -118,7 +118,7 @@ export type Auth = {
 };
 
 export type ZoneOffset = { from: number; minutes: number }; // from: Unix seconds
-export type SiteTimeZone = { zone: string; offsets: ZoneOffset[]; setAt: number | null }; // setAt: Unix milliseconds, null if no entry
+export type SiteTimeZone = { zone: string; offsets: ZoneOffset[]; setAt: number | null; since: number | null }; // setAt: Unix milliseconds, since: day number, null if absent
 
 /** The client of the dashboard plus the methods only the settings page uses. */
 export type FullClient = Client & {
