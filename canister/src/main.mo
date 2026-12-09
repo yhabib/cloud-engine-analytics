@@ -422,7 +422,7 @@ persistent actor Analytics {
         os = stored.os; language = stored.language; timeZone = stored.timeZone; eventName; eventValue;
       };
       let props = if (hit.name == Types.pageview) [] else pv.props;
-      let (nextHits, nextHitProps, nextHitRevenue) = Hits.recordWithRevenue(hits, hitProps, hitRevenue, site.id, keys.visitorKey, now, today, Int.abs(entry.start), input, counted.sessions == 1 and hit.name == Types.pageview, Hits.maxRowsPerDay, props, pv.revenue);
+      let (nextHits, nextHitProps, nextHitRevenue) = Hits.recordWithCountryRevenue(hits, hitProps, hitRevenue, site.id, keys.visitorKey, now, today, Int.abs(entry.start), input, country, counted.sessions == 1 and hit.name == Types.pageview, Hits.maxRowsPerDay, props, pv.revenue);
       hits := nextHits;
       hitProps := nextHitProps;
       hitRevenue := nextHitRevenue;

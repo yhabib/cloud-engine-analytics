@@ -212,7 +212,10 @@ test("links to the script snippet and deletion instructions without repeating th
   const stores = visibleText(sectionOf("stores-title"));
   assert.match(stores, /time zone and country/);
   assert.match(stores, /uses the IP in memory only, for the country lookup and the visitor hash, and never stores it/);
-  assert.match(stores, /now stores the country from the IP\. The dashboard still shows the country from the browser time zone/);
+  assert.match(
+    stores,
+    /now stores the country from the IP\. The dashboard still shows the country from the browser time zone/,
+  );
   assert.equal(
     html.match(/<section\b[\s\S]*?<\/section>/g)?.filter((section) => section.includes("delete_site_data")).length,
     1,

@@ -72,7 +72,12 @@ test("a beacon without an x-real-ip header is rejected", async () => {
 });
 
 const IPS = ["192.0.2.10", "192.0.2.77", "203.0.113.5", "198.51.100.9", "2001:db8::1"];
-const row = (key, views, visitors) => ({ key, views: BigInt(views), visitors: BigInt(visitors), sessions: BigInt(visitors) });
+const row = (key, views, visitors) => ({
+  key,
+  views: BigInt(views),
+  visitors: BigInt(visitors),
+  sessions: BigInt(visitors),
+});
 const EXPECTED = [row("FR", 2, 2), row("(none)", 1, 1), row("DE", 1, 1), row("JP", 1, 1)];
 // views descending, then key ascending
 EXPECTED.sort((a, b) => Number(b.views - a.views) || (a.key < b.key ? -1 : 1));
@@ -114,7 +119,10 @@ test("filtered_stats lists the countries and filters by country", async () => {
   for (const [name, value] of Object.entries(fr)) {
     // every list of rows holds only the 2 FR views
     if (Array.isArray(value) && value.length && typeof value[0] === "object" && "views" in value[0]) {
-      assert.ok(value.every((r) => r.views <= 2n), name);
+      assert.ok(
+        value.every((r) => r.views <= 2n),
+        name,
+      );
     }
   }
 
