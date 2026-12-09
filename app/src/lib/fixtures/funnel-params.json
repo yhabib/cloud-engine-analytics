@@ -1,0 +1,29 @@
+{
+  "write": [
+    { "path": "/site/?id=landing", "name": "Checkout", "href": "/site/?id=landing&funnel=Checkout" },
+    {
+      "path": "/site/?id=landing&range=7d&f.path=%2Fdocs%2F",
+      "name": "Checkout flow",
+      "href": "/site/?id=landing&range=7d&f.path=%2Fdocs%2F&funnel=Checkout+flow"
+    },
+    { "path": "/site/", "name": "A&B=/ü", "href": "/site/?funnel=A%26B%3D%2F%C3%BC" },
+    { "path": "/site/?id=landing", "name": null, "href": "/site/?id=landing" },
+    {
+      "path": "/site/?id=docs",
+      "name": "12345678901234567890123456789012345678901234567890123456789012345",
+      "href": "/site/?id=docs"
+    }
+  ],
+  "read": [
+    { "search": "?id=landing&funnel=Checkout", "funnel": "Checkout" },
+    { "search": "?id=landing&range=7d&f.path=%2Fdocs%2F&funnel=Checkout+flow", "funnel": "Checkout flow" },
+    { "search": "?funnel=A%26B%3D%2F%C3%BC", "funnel": "A&B=/ü" },
+    { "search": "?id=landing", "funnel": null },
+    { "search": "?id=docs", "funnel": null },
+    { "search": "?id=a&funnel=", "funnel": null },
+    { "search": "?id=a", "funnel": null },
+    { "search": "?funnel=Check%0Aout", "funnel": null },
+    { "search": "funnel=A&funnel=B", "funnel": "A" },
+    { "search": "id=a&funnel=Checkout+flow", "funnel": "Checkout flow" }
+  ]
+}
