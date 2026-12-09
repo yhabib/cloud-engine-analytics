@@ -1,7 +1,10 @@
 import { listenAutoEvents } from "./auto";
 import { start } from "./tracker";
 
-export type Tracker = { track(name: string, value?: string): void };
+export type PropValue = string | number | boolean;
+export type TrackProps = Record<string, PropValue>;
+export type TrackOptions = { value?: string; props?: TrackProps };
+export type Tracker = { track(name: string, value?: string | TrackOptions): void };
 
 export function init(options: {
   siteId: string;

@@ -142,6 +142,17 @@ describe("init", () => {
     expect(sent).toHaveLength(3);
     expect(sent[2][1].get("n")).toBe("signup");
     expect(sent[2][1].get("v")).toBe("x");
+    track("purchase", { value: "pro", props: { amount: 3.5, trial: false } });
+    expect(sent).toHaveLength(4);
+    expect(sent[3][1].get("n")).toBe("purchase");
+    expect(sent[3][1].get("v")).toBe("pro");
+    expect(sent[3][1].get("k.amount")).toBe("3.5");
+    expect(sent[3][1].get("k.trial")).toBe("false");
+    track("filter", { props: { city: "Zurich" } });
+    expect(sent).toHaveLength(5);
+    expect(sent[4][1].get("n")).toBe("filter");
+    expect(sent[4][1].has("v")).toBe(false);
+    expect(sent[4][1].get("k.city")).toBe("Zurich");
   });
 
   it("sends opted-in beacons through track once after repeated init", async () => {
