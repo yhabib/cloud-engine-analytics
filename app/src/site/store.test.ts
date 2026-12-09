@@ -133,6 +133,7 @@ function makeClient(overrides: Partial<FullClient> = {}): FullClient {
     getOwners: vi.fn(async () => []),
     addOwner: vi.fn(async () => {}),
     removeOwner: vi.fn(async () => {}),
+    geoInfo: vi.fn(async () => ({ version: "", ipv4Records: 0, ipv6Records: 0, bytes: 0 })),
     resources: vi.fn(async () => ({
       cycles: 0,
       stableMemoryBytes: 0,

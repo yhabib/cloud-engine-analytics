@@ -93,6 +93,11 @@ const rules = {
     call: (a) => a.version(),
     check: (r) => assert.equal(r, packageVersion),
   },
+  // Owners only, controllers included: inspect traps every other caller, so no case expects an err.
+  geo_begin: { rule: ownerOnly(trapText("notAnOwner")), call: (a) => a.geo_begin("2026-12") },
+  geo_chunk: { rule: ownerOnly(trapText("notAnOwner")), call: (a) => a.geo_chunk(0n, new Uint8Array(1)) },
+  geo_commit: { rule: ownerOnly(trapText("notAnOwner")), call: (a) => a.geo_commit(new Uint8Array(32)) },
+  geo_info: { rule: all, call: (a) => a.geo_info() },
   resources: { result: true, rule: ownerOnly(trapText("notAnOwner")), call: (a) => a.resources() },
   add_viewer: {
     result: true,

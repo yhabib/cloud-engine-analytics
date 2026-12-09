@@ -438,3 +438,29 @@ test("upgrade from HEAD to HEAD keeps the day and since of a site, and its next 
     await pic.tearDown();
   }
 });
+
+test("upgrade from HEAD to HEAD keeps the geo table", { timeout: 300_000 }, async () => {
+  const head = await headWasm();
+  const { owner } = identities();
+  const fixture = readFileSync(join(import.meta.dirname, "..", "test", "fixtures", "geo.mo"), "utf8");
+  const field = (name) => fixture.match(new RegExp(`public let ${name} : Text = "([^"]*)";`))[1];
+  const table = Uint8Array.from(Buffer.from(field("table"), "hex"));
+  const sha = Uint8Array.from(Buffer.from(field("sha256"), "hex"));
+  const pic = await startPic();
+  try {
+    const { actor, canisterId } = await installCanister(pic, head);
+    okOf(await actor.add_owner(owner.getPrincipal()));
+    actor.setIdentity(owner);
+    okOf(await actor.geo_begin("2026-12"));
+    okOf(await actor.geo_chunk(0n, table.slice(0, 40)));
+    okOf(await actor.geo_chunk(1n, table.slice(40)));
+    okOf(await actor.geo_commit(sha));
+    const expected = { version: "2026-12", ipv4Records: 5n, ipv6Records: 5n, bytes: 80n };
+    assert.deepEqual(await actor.geo_info(), expected);
+
+    await upgradeCanister(pic, canisterId, head);
+    assert.deepEqual(await actor.geo_info(), expected);
+  } finally {
+    await pic.tearDown();
+  }
+});
