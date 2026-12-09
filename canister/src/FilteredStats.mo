@@ -1089,7 +1089,7 @@ module {
         case null {};
       };
     };
-    #ok { firstDay = first; partial; visitors = total; goals = Array.tabulate<Types.GoalConversions>(ng, func g = { name = goals[g].name; conversions = convs[g]; visitors = visitors[g] }) };
+    #ok { firstDay = first; partial; visitors = total; goals = Array.tabulate<Types.GoalConversions>(ng, func g = { name = goals[g].name; conversions = convs[g]; visitors = visitors[g]; currency = goals[g].currency; revenue = null; revenueCount = null }) };
   };
 
   /// `conversionsOn` for the UTC day of `nowNs`.

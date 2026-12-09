@@ -225,6 +225,9 @@ export function createClient(
           name: g.name,
           conversions: 5 - i,
           visitors: 3 - Math.min(i, 2),
+          currency: g.currency ?? null,
+          revenue: g.currency ? 59980 : null,
+          revenueCount: g.currency ? 2 : null,
         })),
       });
     },
@@ -353,6 +356,8 @@ export function createClient(
         if (len < 1 || len > 64) throw new Error(`invalid goal name: ${g.name}`);
         if (seen.has(g.name)) throw new Error(`duplicate goal name: ${g.name}`);
         seen.add(g.name);
+        if (g.currency != null && !/^[A-Za-z]{3}$/.test(g.currency))
+          throw new Error(`invalid goal currency: ${g.currency}`);
       }
       const all = readGoals();
       all[site] = clone(list);

@@ -190,6 +190,16 @@ test("idlFactory has conversions as a query with four arguments and one result",
   expect(f.retTypes.length).toBe(1);
 });
 
+test("idlFactory GoalConversions has the three opt fields", () => {
+  const conv = idlFactory({ IDL })._fields.find(([name]) => name === "conversions")?.[1].retTypes[0];
+  const ok = conv._fields.find(([n]) => n === "ok")[1];
+  const goal = ok._fields.find(([n]) => n === "goals")[1]._type;
+  const fields = Object.fromEntries(goal._fields.map(([n, t]) => [n, t.name]));
+  expect(fields.currency).toBe("opt text");
+  expect(fields.revenue).toBe("opt nat");
+  expect(fields.revenueCount).toBe("opt nat");
+});
+
 test("conversions gets BigInt from/to and the filters as given, and maps the reply", async () => {
   let args;
   const filters = [{ dimension: "goal", keys: ["Buy"] }];
@@ -201,7 +211,11 @@ test("conversions gets BigInt from/to and the filters as given, and maps the rep
           firstDay: a[1] === 10n ? [] : [7n],
           partial: true,
           visitors: 12n,
-          goals: [{ name: "Buy", conversions: 5n, visitors: 3n }],
+          goals: [
+            { name: "Buy", conversions: 5n, visitors: 3n, currency: ["USD"], revenue: [59980n], revenueCount: [2n] },
+            { name: "Old", conversions: 1n, visitors: 1n, currency: [], revenue: [], revenueCount: [] },
+            { name: "Older", conversions: 1n, visitors: 1n },
+          ],
         },
       };
     },
@@ -213,7 +227,11 @@ test("conversions gets BigInt from/to and the filters as given, and maps the rep
     firstDay: null,
     partial: true,
     visitors: 12,
-    goals: [{ name: "Buy", conversions: 5, visitors: 3 }],
+    goals: [
+      { name: "Buy", conversions: 5, visitors: 3, currency: "USD", revenue: 59980, revenueCount: 2 },
+      { name: "Old", conversions: 1, visitors: 1, currency: null, revenue: null, revenueCount: null },
+      { name: "Older", conversions: 1, visitors: 1, currency: null, revenue: null, revenueCount: null },
+    ],
   });
   expect((await c.conversions("s1", 11, 20, [])).firstDay).toBe(7);
 });

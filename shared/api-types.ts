@@ -86,7 +86,14 @@ export type SiteHours = { site: string; hours: HourRow[] };
 export type GoalKind = { event: string } | { path: string };
 export type Goal = { name: string; kind: GoalKind; currency: string | null };
 
-export type GoalConversions = { name: string; conversions: number; visitors: number };
+export type GoalConversions = {
+  name: string;
+  conversions: number;
+  visitors: number;
+  currency: string | null;
+  revenue: number | null;
+  revenueCount: number | null;
+};
 export type Conversions = { firstDay: number | null; partial: boolean; visitors: number; goals: GoalConversions[] };
 
 export type PropValueRow = { value: string; count: number; visitors: number };

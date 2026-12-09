@@ -84,13 +84,17 @@ module {
   public type SiteTimeZone = { zone : Text; offsets : [ZoneOffset]; setAt : ?Int; since : ?Nat };
 
   // A goal of a site: an `#event` name or a `#path` key (a text ending in `*` is a prefix). `currency` is
-  // null or three letters A to Z; it is stored and returned, nothing else reads it yet.
+  // null or three letters A to Z; it is the currency of the revenue of the goal.
   public type GoalKind = { #event : Text; #path : Text };
   public type Goal = { name : Text; kind : GoalKind; currency : ?Text };
 
   // Conversions of one goal: the rows that match the goal in a session that matches the filters, and the
-  // distinct visitors of those rows within a day, summed over the days.
-  public type GoalConversions = { name : Text; conversions : Nat; visitors : Nat };
+  // distinct visitors of those rows within a day, summed over the days. `currency` is the currency of the
+  // goal (null when it has none). For a goal with a currency, `revenue` is the sum of the amounts, in
+  // thousandths of a unit, of the counted rows that have revenue in that currency, and `revenueCount` is
+  // the number of those rows; both are null when the canister has no revenue data (a goal without a
+  // currency, or revenue not filled in yet).
+  public type GoalConversions = { name : Text; conversions : Nat; visitors : Nat; currency : ?Text; revenue : ?Nat; revenueCount : ?Nat };
   // `visitors` is the visitors of the filtered range (the `total.visitors` of `filtered_stats`); `goals`
   // has one row per goal of the site in the stored order.
   public type Conversions = { firstDay : ?Nat; partial : Bool; visitors : Nat; goals : [GoalConversions] };

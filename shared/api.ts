@@ -67,7 +67,14 @@ type RawConversions = {
   firstDay: [] | [bigint];
   partial: boolean;
   visitors: bigint;
-  goals: { name: string; conversions: bigint; visitors: bigint }[];
+  goals: {
+    name: string;
+    conversions: bigint;
+    visitors: bigint;
+    currency?: [] | [string];
+    revenue?: [] | [bigint];
+    revenueCount?: [] | [bigint];
+  }[];
 };
 type RawEventProps = {
   firstDay: [] | [bigint];
@@ -294,7 +301,14 @@ export const idlFactory = ({ IDL }: { IDL: typeof IDLNamespace }) => {
     setAt: IDL.Opt(IDL.Int),
     since: IDL.Opt(IDL.Nat),
   });
-  const GoalConversions = IDL.Record({ name: IDL.Text, conversions: IDL.Nat, visitors: IDL.Nat });
+  const GoalConversions = IDL.Record({
+    name: IDL.Text,
+    conversions: IDL.Nat,
+    visitors: IDL.Nat,
+    currency: IDL.Opt(IDL.Text),
+    revenue: IDL.Opt(IDL.Nat),
+    revenueCount: IDL.Opt(IDL.Nat),
+  });
   const Conversions = IDL.Record({
     firstDay: IDL.Opt(IDL.Nat),
     partial: IDL.Bool,
@@ -424,7 +438,14 @@ function toConversions(c: RawConversions): Conversions {
     firstDay: c.firstDay.length === 0 ? null : num(c.firstDay[0]),
     partial: c.partial,
     visitors: num(c.visitors),
-    goals: c.goals.map((g) => ({ name: g.name, conversions: num(g.conversions), visitors: num(g.visitors) })),
+    goals: c.goals.map((g) => ({
+      name: g.name,
+      conversions: num(g.conversions),
+      visitors: num(g.visitors),
+      currency: g.currency?.[0] ?? null,
+      revenue: g.revenue?.length ? num(g.revenue[0]) : null,
+      revenueCount: g.revenueCount?.length ? num(g.revenueCount[0]) : null,
+    })),
   };
 }
 

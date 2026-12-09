@@ -151,7 +151,16 @@ const buildIdl = (IDL, withRecut) => {
     firstDay: IDL.Opt(IDL.Nat),
     partial: IDL.Bool,
     visitors: IDL.Nat,
-    goals: IDL.Vec(IDL.Record({ name: IDL.Text, conversions: IDL.Nat, visitors: IDL.Nat })),
+    goals: IDL.Vec(
+      IDL.Record({
+        name: IDL.Text,
+        conversions: IDL.Nat,
+        visitors: IDL.Nat,
+        currency: IDL.Opt(IDL.Text),
+        revenue: IDL.Opt(IDL.Nat),
+        revenueCount: IDL.Opt(IDL.Nat),
+      }),
+    ),
   });
   const EventProps = IDL.Record({
     firstDay: IDL.Opt(IDL.Nat),

@@ -202,7 +202,10 @@ type GoalKind =
 type GoalConversions = 
  record {
    conversions: nat;
+   currency: opt text;
    name: text;
+   revenue: opt nat;
+   revenueCount: opt nat;
    visitors: nat;
  };
 type Goal = 

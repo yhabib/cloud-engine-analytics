@@ -1064,7 +1064,7 @@ describe("site goals", () => {
       firstDay: from + 2,
       partial: false,
       visitors: 20,
-      goals: [{ name: "Signup", conversions: 5, visitors: 3 }],
+      goals: [{ name: "Signup", conversions: 5, visitors: 3, currency: null, revenue: null, revenueCount: null }],
     }));
     const { client, store } = await open("?id=landing&range=7d", { conversions });
     expect(client.conversions).toHaveBeenCalledWith("landing", TODAY - 6, TODAY, []);
@@ -1075,7 +1075,7 @@ describe("site goals", () => {
         firstDay: TODAY - 4,
         partial: false,
         visitors: 20,
-        goals: [{ name: "Signup", conversions: 5, visitors: 3 }],
+        goals: [{ name: "Signup", conversions: 5, visitors: 3, currency: null, revenue: null, revenueCount: null }],
       },
       from: TODAY - 4,
     });
@@ -1168,7 +1168,7 @@ describe("site goals", () => {
         firstDay: TODAY - 29,
         partial: false,
         visitors: 40,
-        goals: [{ name: "Docs", conversions: 2, visitors: 2 }],
+        goals: [{ name: "Docs", conversions: 2, visitors: 2, currency: null, revenue: null, revenueCount: null }],
       });
     const { store } = await open("?id=landing&range=7d", { conversions });
     store.selectRange("30d");
