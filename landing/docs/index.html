@@ -144,6 +144,18 @@ Next step: open the dashboard, sign in with Internet Identity, and run this once
 <button type="button" class="land-copy" data-copy="docs-track-signup" aria-live="polite">Copy</button>
 </div>
 <p>A custom event may also have one optional value: <code>window.cea?.track("signup", "newsletter")</code>.</p>
+<h3>Custom event properties</h3>
+<p>Pass <code>{ value, props }</code> as the second argument to add properties. Both fields are optional.</p>
+<div class="land-code">
+<pre class="land-pre"><code id="docs-track-props">window.cea?.track("signup", {
+  value: "newsletter",
+  props: { plan: "pro", seats: 3, trial: false },
+});</code></pre>
+<button type="button" class="land-copy" data-copy="docs-track-props" aria-live="polite">Copy</button>
+</div>
+<p>Property values can be strings, finite numbers or booleans. The tracker sends them as text and drops properties from the end if the encoded beacon exceeds 2048 bytes.</p>
+<p>The canister keeps the first 8 valid properties. Names must have 1 to 32 characters from <code>A-Z</code>, <code>a-z</code>, <code>0-9</code> and <code>_</code>. The canister trims spaces, skips empty values and cuts the rest to 64 characters.</p>
+<p>Properties are kept for 90 days. <strong>Never put personal data in a property. This includes email addresses, people's names and user IDs.</strong></p>
 <p>To keep calls made before <code>tracker.js</code> runs, put this inline classic script before the tracker tag:</p>
 <div class="land-code">
 <pre class="land-pre"><code id="docs-queue-stub">&lt;script&gt;window.cea=window.cea||{q:[],track:function(n,v){cea.q.push([n,v])}}&lt;/script&gt;</code></pre>

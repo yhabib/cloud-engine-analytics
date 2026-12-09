@@ -151,6 +151,8 @@ A page view costs about 69 million cycles.
 
 The beacon is `POST /e?site=<id>`. The `Origin` header must be one of the origins of that site, otherwise the canister answers 403. The canister checks the site and the `Origin` in the query call, so a rejected beacon gets no update call and is not counted. The canister answers 403. Through the production gateway on the IC mainnet, the client sees 503 with the header `x-ic-error-cause: backend_response_verification` instead, because the HTTP gateway does not pass the 403 on. Locally and in PocketIC the client sees the 403. The visitor hash is the SHA-256 of `X-Real-IP`, `User-Agent`, the site ID and a random salt that changes at the local midnight of the site. Each site has its own salt, and a salt lives one local day at most (25 hours at most). Only the current salt of a site is kept, and the IP is never stored in analytics state. The rate limit of a visitor uses the visitor hash (IP, User-Agent, site and the salt of the site), so people behind one shared IP (an office, a VPN, a carrier NAT) with different browsers each get their own limit, and a limit on one site does not affect another site. A client that changes its User-Agent gets a new visitor limit, and the per-site limit of 3000 per minute still caps every site. A visitor may send 30 beacons per minute and a site 3000 per minute, otherwise the canister answers 429. The canister counts these 429 answers per site and day of the site. It stores only counts, without visitor hashes, and applies the same 396-day retention as the other stats. A beacon without `X-Real-IP`, or with an empty one, gets 400. A beacon whose `User-Agent` matches a known bot, crawler, headless browser or uptime monitor (matched case-insensitively on substrings such as `bot`, `crawler`, `spider`, `headless` and the monitor names) gets 204 and is not counted. It does not use the rate limit.
 
+The tracker sends the body as `text/plain` and encodes it with `URLSearchParams` (spaces become `+`). It writes `n p r u m c f l z` in that order, then `v` when the event value is a non-empty string, then one `k.<name>=<text>` pair per property in `Object.keys(props)` order. Page view beacons carry no `k.` keys, and the canister ignores properties on page views and engagement beacons.
+
 The canister also accepts an engagement beacon: the same request, with `n=engagement` in the body. The name `engagement` is reserved, so such a beacon is never a page view, a custom event or a raw hit row. The tracker does not send it yet. Keys:
 
 - `p`: the path of the page view, normalized like the path of a page view (query and hash cut, `/index.html` folded, the path patterns of the site applied).
@@ -193,6 +195,8 @@ The canister stores daily aggregates per site, and one small row for each accept
 
 A row holds the minute since the local midnight of the site; one integer id for each of path, referrer, `utm_source`, `utm_medium`, `utm_campaign`, `ref`, device, browser, OS, language, time zone, event name and event value; and a visitor number and a session number, both counted from 1 on that site and day. The ids point to lookup tables of the block of that site and day (text key to id). A row never holds the visitor hash, the IP or the User-Agent. A block is one site and one local day, so it has 23 to 25 hours. Rows are kept 90 days. A site stores at most 500000 rows for each day of the site. Over that, the aggregates still count the hit, no row is stored, and the day is marked `full`. A row takes about 35 bytes of heap (measured for 1 million rows with `mops bench` and `canister/bench/hits-size.bench.mo`). Only an owner can call `raw_hit_days(site)`, a query that returns `day`, `rows` and `full` for each kept day of the site. `delete_site_data` and `remove_site` delete the rows of the site. `filtered_stats` reads them (see "Filtered stats" under "Stats").
 
+Event properties live only with the raw-hit blocks for 90 days. The daily aggregates and monthly rollups hold no properties. Each version-2 block has a table of up to 32 property names. Once the name table is full, properties with new names are dropped. Each name has its own value table with up to 1000 distinct values, with further values stored under `(other)`. A side list keyed by site and day stores integer ids for the hit row, property name and property value. It expires with the block. Older version-1 blocks have no properties. The benchmark in `canister/bench/hit-props-size.bench.mo` measured 4.98 heap bytes per property for the side list with 1,000,000 properties. Both `delete_site_data` and `remove_site` delete the site's properties.
+
 For each day of the site it counts page views, sessions and unique visitors, in total and by:
 
 - path
@@ -225,7 +229,7 @@ Custom events keep a count and unique visitors per name and day of the site. A v
 
 One site counts at most 100000 distinct visitors per day of the site. After that, page views of new visitors are still counted, but not as new visitors or sessions.
 
-The body of a beacon is UTF-8 text in `application/x-www-form-urlencoded` form, at most 2048 bytes. The keys are `n` (event name, empty or `pageview` for a page view), `p` (path), `r` (referrer origin, e.g. https://news.ycombinator.com), `u` (`utm_source`), `m` (`utm_medium`), `c` (`utm_campaign`), `f` (`ref`), `l` (browser language) and `z` (IANA time zone), plus the optional `v` (event value, ignored on page views). The canister also accepts a full referrer URL and stores only its host, up to 100 characters. Unknown keys are ignored. A body that does not parse gets a 400.
+The body of a beacon is UTF-8 text in `application/x-www-form-urlencoded` form, at most 2048 bytes. The keys are `n` (event name, empty or `pageview` for a page view), `p` (path), `r` (referrer origin, e.g. https://news.ycombinator.com), `u` (`utm_source`), `m` (`utm_medium`), `c` (`utm_campaign`), `f` (`ref`), `l` (browser language) and `z` (IANA time zone), plus the optional `v` (event value, ignored on page views) and `k.<name>` keys for custom event properties. The canister also accepts a full referrer URL and stores only its host, up to 100 characters. Unknown keys are ignored. A body that does not parse gets a 400.
 
 Device class, browser and OS come from the `User-Agent` header.
 
@@ -280,9 +284,11 @@ An owner can always call it. A viewer of the site can call it. Anyone can call i
 
 ### Filtered stats
 
-`filtered_stats(site, from, to, filters)` is a query that counts the raw rows of the last 90 days, kept only to answer filters. `filters` is a list of `{ dimension; keys }`. `dimension` is one of the 13 names `path`, `referrer`, `utmSource`, `utmMedium`, `utmCampaign`, `ref`, `device`, `browser`, `os`, `language`, `timeZone`, `event` and `goal` (case-sensitive), and `keys` holds 1 to 64 texts. A dimension occurs at most once. An empty list is valid and filters nothing. The result has the fields of `stats` (`total`, `days`, `durations`, the 11 dimension lists, `events`, `pages`, `exitPages`; no `eventDays` and no `rejected`) and also `firstDay`, `partial` and `hours`. `from` and `to` are returned as given. `firstDay` and the read range are days of the site.
+`filtered_stats(site, from, to, filters)` is a query that counts the raw rows of the last 90 days, kept only to answer filters. `filters` is a list of `{ dimension; keys }`. `dimension` accepts the standard names `path`, `referrer`, `utmSource`, `utmMedium`, `utmCampaign`, `ref`, `device`, `browser`, `os`, `language`, `timeZone`, `event` and `goal`, or `prop:<name>` for a custom event property. Dimensions are case-sensitive, and `keys` holds 1 to 64 texts. A dimension occurs at most once. An empty list is valid and filters nothing. The result has the fields of `stats` (`total`, `days`, `durations`, the 11 dimension lists, `events`, `pages`, `exitPages`; no `eventDays` and no `rejected`) and also `firstDay`, `partial` and `hours`. `from` and `to` are returned as given. `firstDay` and the read range are days of the site.
 
 A row matches a filter when its key in that dimension is one of the keys of the filter; a key that the lookup table of a day does not hold matches no row of that day. A row counts when it matches every filter. The `event` filter works on the session: a row matches when its visitor number is not 0 and its session (the same visitor and session number on that day) holds at least one event row whose name equals a key, or whose `name:value` equals a key (a value that is not empty; a key `name:` matches nothing). The list `events` has one row per event name, so a key `name:value` filters on the event but the row still reads `name`.
+
+Like `event`, `prop:<name>` filters at the session level. The name must be 1 to 32 characters from `A-Z`, `a-z`, `0-9` and `_`, and the keys are stored property values. For example, `{ dimension: "prop:plan", keys: ["pro"] }` matches rows in sessions that contain an event with `plan=pro`. A row without a session cannot match a property filter. When you combine property filters, each can match a different event in the same session.
 
 The `goal` filter also works on the session, like `event`. Its keys are goal names of the site (see "Goals"): a row matches when its visitor number is not 0 and its session (the same visitor and session number on that day) holds at least one row that matches one of the goals named by the keys. A key that is not a goal of the site is ignored, and when no key names a goal no row matches. It is combined with the other filters like them (a row must match all of them).
 
@@ -296,13 +302,28 @@ The counting rules, for the matching rows of a day: a page view is a row without
 
 `Hits.maxScanRows` is 100000. The scan costs instructions in proportion to the rows and the keys of every day, and a query has 5 billion of them. `canister/bench/filtered-stats.bench.mo` builds one site with 90 days of 100000 rows in total, 1000 keys in each dimension of each day, and measures the call with a `path` filter and an `event` filter of 64 keys each: about 1.82 billion instructions. CI runs it with `mops bench` and fails above 2 billion. The `conversions` row of the same bench (the same two filters and 20 goals: 10 `#event` goals, 5 exact `#path` goals and 5 prefix goals) measures about 1.69 billion instructions, and CI fails it above the same 2 billion. The same scan with no filter, where every row matches, takes about 4.5 billion. Above 100000 rows in the days of the range the call gives "range too large for a filter"; a shorter range, which holds fewer rows, still works.
 
+#### Event properties
+
+`event_props(site, from, to, event, filters)` reads the last 90 days of raw hits and groups the stored properties of an event by name and value. Pass the stored event name, such as `signup`, even if the event also had a value. It accepts the same filters as `filtered_stats`, including `prop:<name>`. With filters, it counts event rows in sessions with at least one page view that matches all the filters. With an empty filter list, all rows for that event count, including those without a session.
+
+The access rule is the same as for `stats`. Anyone can read a public site. Owners and the site's viewers can read a private site. The query returns `err` at the first failed check, in this order.
+
+1. "not authorized" if the caller cannot read the site or the site does not exist.
+2. "invalid range" if `from > to`.
+3. "invalid filter" if the filter list breaks the rules above.
+4. "range too large for a filter" if the days in range hold more than 100000 raw rows, checked before any row is read.
+
+The `ok` result has `firstDay`, `partial` and `props`. As in `filtered_stats`, `firstDay` is the oldest kept raw-hit day for the site (absent if there is none), and `partial` is true when any block in the read range is full. `props` contains one `{ name; values }` group per matching property name, sorted by name ascending. Each `{ value; count; visitors }` row gives the number of matching event rows with that value and their distinct visitors per day, summed over the range. Rows without a session add zero visitors. Values sort by count descending, then by value ascending, with up to 100 values per property.
+
+The `event_props` row in `canister/bench/filtered-stats.bench.mo` measured 1,396,058,872 instructions over 90 days and 100000 raw rows, with 8 properties per event row and the path and event filters above. CI fails the benchmark above 2 billion instructions.
+
 ### Goals
 
 A goal is a named outcome of a site: `{ name; kind; currency }`. `kind` is `#event` with the name of a custom event, or `#path` with a path key. An `#event` goal matches the custom events with that name. A `#path` goal matches page views with that path key; a text ending in `*` matches each path key that starts with the text before the `*`. The text is stored as given. `currency` is null or three letters A to Z (for example "EUR"); it is stored and returned, and nothing reads it yet (a later feature uses it for revenue).
 
 An owner sets the goals of a site with `set_goals(site, goals)`. It replaces the whole list (an empty list clears it) and returns `#ok`. `list_goals(site)` is a query with the access rule of `stats`; it returns the goals in the order they were set. A site has at most 20 goals. `set_goals` returns `err` with these texts, checked in this order: "not an owner" for a caller that is not an owner, "unknown site" for a missing site, "too many goals" for more than 20, then goal by goal in list order: "invalid goal name: <name>" (a name has 1 to 64 characters; characters are counted, not bytes), "duplicate goal name: <name>" (a name used earlier in the list; case-sensitive) and "invalid goal currency: <currency>". A rejected call keeps the old list. `remove_site` deletes the goals of the site; `delete_site_data` and `add_site` on an existing site keep them. The goals are kept in a stable var that starts empty on the upgrade that adds it.
 
-`conversions(site, from, to, filters)` is a query with the access rule of `stats`: "not authorized" first, then "invalid range" when `from > to`, then the checks of `filtered_stats` ("invalid filter", and "range too large for a filter" above `Hits.maxScanRows` rows in the days of the range, before any row is read). It counts the raw rows, so it covers the last 90 days only, and `filters` are the filters of `filtered_stats` (including `goal`). The result is `{ firstDay; partial; visitors; goals }`. `firstDay` and `partial` are those of `filtered_stats`. `visitors` are the visitors of the filtered range, equal to `total.visitors` of `filtered_stats` for the same arguments. `goals` has one row `{ name; conversions; visitors }` for each goal of the site, in the stored order, also when its counts are 0; a site without goals gives `[]`.
+`conversions(site, from, to, filters)` is a query with the access rule of `stats`: "not authorized" first, then "invalid range" when `from > to`, then the checks of `filtered_stats` ("invalid filter", and "range too large for a filter" above `Hits.maxScanRows` rows in the days of the range, before any row is read). It counts the raw rows, so it covers the last 90 days only, and `filters` are the filters of `filtered_stats` (including `goal` and the session-level `prop:<name>`). The result is `{ firstDay; partial; visitors; goals }`. `firstDay` and `partial` are those of `filtered_stats`. `visitors` are the visitors of the filtered range, equal to `total.visitors` of `filtered_stats` for the same arguments. `goals` has one row `{ name; conversions; visitors }` for each goal of the site, in the stored order, also when its counts are 0; a site without goals gives `[]`.
 
 A session matches the filters when it holds at least one page view that `filtered_stats` counts with them; with an empty filter list every row counts, rows without a session too. For each goal, `conversions` are the rows that match the goal and are in a session that matches the filters, and `visitors` are the distinct visitor numbers of those rows within a day, summed over the days (a row without a session adds no visitor). A `#event` goal matches a custom event row with that name. A `#path` goal matches a page view row with that path key; when the key ends with `*`, a page view matches when its path key starts with the key without that last `*` (`*` alone matches every page view, `/docs/*` matches `/docs/` and `/docs/a/b`); a `*` anywhere else is a literal character. The canister resolves each goal once per day block to the path ids and event name ids it matches, so a row costs the same with 1 or 20 goals. The conversion rate is the visitors of a goal over the `visitors` of the range; the canister does not divide, the dashboard does.
 
@@ -398,6 +419,19 @@ The script sends one page view when the page is shown (a prerendered page waits 
 
 A hash change to a route hash (`#/...`) sends a page view whose path is the pathname joined with the route, without the `#` and without any query or second `#` in the fragment: `/#/about` is recorded as `/about`, and `/app/#/about?token=x` as `/app/about`. A plain anchor like `#section` sends nothing. Custom events use the same path. To turn this off, add `data-hash-routes="false"` to the script tag: the script then ignores the hash and records only the pathname. Known limit: a hash route `/#/about` and a real page `/about` on the same site are recorded as the same path.
 
+Call `window.cea?.track(name)` to record a custom event. The optional call does nothing if the tracker is blocked or still loading and `window.cea` is absent. Pass a string as the second argument to record an event value, as in `window.cea?.track("wallet_connect", "plug")`, stored as `wallet_connect:plug`. To attach custom properties, use `window.cea?.track(name, { value, props })`. Both fields are optional.
+
+```js
+window.cea?.track("signup", {
+  value: "hero",
+  props: { plan: "pro", seats: 3, trial: false },
+});
+```
+
+The tracker sends property strings as given, finite numbers as `String(n)`, and booleans as `"true"` or `"false"`. It skips objects, `null`, `NaN`, infinities and other unsupported values. When the encoded body exceeds 2048 bytes, the tracker drops properties from the end until the body fits or no properties remain.
+
+The tracker leaves name validation to the canister, which keeps the first 8 valid properties in body order. Names must have 1 to 32 characters from `A-Z`, `a-z`, `0-9` and `_`. For repeated keys only the first pair counts. The canister trims leading and trailing spaces, skips empty values, and cuts the rest to 64 characters. It keeps properties for 90 days. **Never put personal data in a property. This includes email addresses, people's names and user IDs.**
+
 To keep custom event calls made before `tracker.js` runs, put this inline classic script before the tracker tag:
 
 ```html
@@ -411,7 +445,7 @@ To keep custom event calls made before `tracker.js` runs, put this inline classi
 </script>
 ```
 
-When `tracker.js` loads, it sends the queued calls in order after the first page view. A Content Security Policy without `'unsafe-inline'` must allow this inline script with a hash or nonce in `script-src`.
+The queue accepts the object form as well as the string form. When `tracker.js` loads, it sends the queued calls in order after the first page view. A Content Security Policy without `'unsafe-inline'` must allow this inline script with a hash or nonce in `script-src`.
 
 ### Outbound links and downloads
 
@@ -467,15 +501,7 @@ tracker.track("signup");
 
 Pass `hashRoutes: false` to turn off hash route page views, like `data-hash-routes="false"`. Pass `allowLocalhost: true` to send from localhost while you test, like `data-allow-localhost="true"`. The `cea_ignore` opt-out applies to `init` too. Pass `pathPatterns: ["/proposal/:id"]` for the same list as `data-path-patterns`. Pass `autoEvents: ["outbound", "downloads"]` for the automatic outbound link and download events, like `data-auto-events` (off by default; the package has no size limit).
 
-The body of a beacon is URL-encoded text sent as `text/plain`, with the keys `n` (event name, empty for a page view), `p` (path), `r` (referrer origin), `u` (`utm_source`), `m` (`utm_medium`), `c` (`utm_campaign`), `f` (`ref`), `l` (language) and `z` (time zone), plus `v` (event value) as the last key, only when it is not empty. It sets no cookie and writes no `localStorage` or `sessionStorage`; it only reads the `cea_ignore` opt-out flag that you set by hand.
-
-To record a custom event, call `window.cea?.track(name)`. The optional call does nothing instead of throwing when `tracker.js` is blocked or has not loaded yet:
-
-```js
-window.cea?.track("signup");
-```
-
-`window.cea?.track(name, value)` takes an optional second argument, one string. It is sent as the key `v` (the last key, only when it is not empty) and the canister stores the event as `name:value`, for example `wallet_connect:plug`. With the package, call `tracker.track(name, value?)` on the object that `init` returns.
+The returned tracker accepts the same object form, such as `tracker.track("signup", { value: "hero", props: { plan: "pro" } })`. It sets no cookie and writes no `localStorage` or `sessionStorage`. It only reads the `cea_ignore` opt-out flag that you set by hand.
 
 ### Recipes for dapps
 
@@ -491,7 +517,7 @@ After an awaited canister call returns without error, with the method name as th
 window.cea?.track("canister_call_ok", "transfer");
 ```
 
-The same works with the `track` of the object that `init` returns. Never send a principal, account ID, wallet address or any other user identifier as the name or the value. Values must come from a small fixed set, such as a wallet kind (`ii`, `plug`, `oisy`) or a method name.
+The same works with the `track` of the object that `init` returns. Never send a principal, account ID, wallet address or any other user identifier as the name, value or a property. Values must come from a small fixed set, such as a wallet kind (`ii`, `plug`, `oisy`) or a method name.
 
 ## Dashboard
 
