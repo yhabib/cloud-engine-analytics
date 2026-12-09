@@ -338,18 +338,102 @@ test("what it cannot do: four limits", () => {
   assert.ok(visibleText(content).includes("at most 100000 distinct visitors per day of the site"));
 });
 
-test("who it is for and why: headings and four points", () => {
-  const audience = labelledSection("for-title");
-  const heading = elements(audience.content, "h2").find(({ attrs }) => attrs.id === "for-title");
-  assert.ok(heading);
-  assert.ok(elementText(heading));
-  assert.ok(elementText(audience).includes("A cloud engine is a subnet of Internet Computer nodes"));
-  const { content } = labelledSection("why-title");
-  const why = elements(content, "h2").find(({ attrs }) => attrs.id === "why-title");
-  assert.ok(why);
-  assert.equal(elementText(why), "Why not Plausible or Google Analytics?");
-  assert.equal(elements(content, "h3").length, 4);
-  assert.ok(links(content).some(([href]) => href === "/docs/index.html#csp-title"));
+test("compare section: eyebrow, heading and three routes", () => {
+  const section = labelledSection("compare-title");
+  assert.equal(section.attrs.id, "compare");
+  const eyebrow = elements(section.content, "p").find(({ attrs }) => classes(attrs).includes("land-eyebrow"));
+  assert.ok(eyebrow);
+  assert.equal(elementText(eyebrow), "03 Where a page view goes");
+  const h2 = elements(section.content, "h2").find(({ attrs }) => attrs.id === "compare-title");
+  assert.ok(h2);
+  assert.equal(elementText(h2), "A typical analytics tool sends it away. This one keeps it at home.");
+  const routes = elements(section.content, "div").filter(({ attrs }) => classes(attrs).includes("land-route"));
+  assert.equal(routes.length, 3);
+  const count = (route: ClosedElement, cls: string) =>
+    elements(route.content, "li").filter(({ attrs }) => classes(attrs).includes(cls)).length;
+  for (const route of routes) {
+    const lists = elements(route.content, "ol");
+    assert.equal(lists.length, 1);
+    assert.ok(classes(lists[0].attrs).includes("land-hops"));
+  }
+  const arrows = elements(section.content, "li").filter(({ attrs }) => classes(attrs).includes("land-hop-arrow"));
+  assert.ok(arrows.length > 0);
+  for (const { attrs } of arrows) assert.equal(attrs["aria-hidden"], "true");
+  assert.deepEqual(
+    routes.map((r) => count(r, "land-hop-warn")),
+    [3, 1, 0],
+  );
+  assert.deepEqual(
+    routes.map((r) => count(r, "land-hop-me")),
+    [0, 0, 1],
+  );
+  assert.ok(classes(routes[2].attrs).includes("land-route-ours"));
+});
+
+test("compare section: table, groups, rows and statuses", () => {
+  const { content } = labelledSection("compare-title");
+  const wrappers = elements(content, "div").filter(({ attrs }) => classes(attrs).includes("land-cmp-scroll"));
+  assert.equal(wrappers.length, 1);
+  const [wrap] = wrappers;
+  assert.equal(wrap.attrs.tabindex, "0");
+  assert.equal(wrap.attrs.role, "region");
+  assert.ok(String(wrap.attrs["aria-label"]).length > 0);
+  const tables = elements(wrap.content, "table");
+  assert.equal(tables.length, 1);
+  assert.ok(classes(tables[0].attrs).includes("land-cmp"));
+  const rows = elements(tables[0].content, "tr");
+  const groups = rows.filter(({ attrs }) => classes(attrs).includes("land-cmp-grp"));
+  assert.deepEqual(groups.map(elementText), [
+    "Where we are different",
+    "Where we are equal",
+    "Where a typical tool does more today",
+  ]);
+  const features = rows.filter(({ content }) => elements(content, "th").some(({ attrs }) => attrs.scope === "row"));
+  assert.equal(features.length, 19);
+  for (const row of features) assert.equal(elements(row.content, "td").length, 3);
+  const words: Record<string, string> = { yes: "Yes", part: "Partly", soon: "Coming", no: "No" };
+  const spans = elements(content, "span").filter(({ attrs }) => classes(attrs).includes("land-st"));
+  assert.ok(spans.length > 0);
+  for (const span of spans) {
+    const kinds = Object.keys(words).filter((k) => classes(span.attrs).includes(`land-st-${k}`));
+    assert.equal(kinds.length, 1);
+    assert.equal(elementText(span), words[kinds[0]]);
+  }
+  const rowByName = (name: string) => {
+    const found = features.find((row) => elementText(elements(row.content, "th")[0]) === name);
+    assert.ok(found, name);
+    return found;
+  };
+  const duration = elements(rowByName("Visit duration, entry pages, page exclusion").content, "td")[2];
+  assert.ok(duration.content.includes("land-st-soon"));
+  assert.ok(!duration.content.includes("land-st-yes"));
+  const filter = elements(rowByName("Filter by a click on a row").content, "td")[2];
+  assert.ok(filter.content.includes("land-st-yes"));
+  assert.ok(elementText(filter).endsWith("For the last 90 days."));
+  const script = features.find((row) => elementText(elements(row.content, "th")[0]).startsWith("Script domain"));
+  assert.ok(script);
+  assert.ok(links(script.content).some(([href]) => href === "/docs/index.html#csp-title"));
+});
+
+test("the page names no other analytics product", () => {
+  assert.doesNotMatch(html, otherProducts);
+});
+
+test("the built page has no for-title or why-title section", async () => {
+  const built = await builtIndex();
+  for (const tag of startTags(built)) {
+    assert.ok(!["for-title", "why-title"].includes(String(tag.attrs.id)));
+    assert.ok(!["for-title", "why-title"].includes(String(tag.attrs["aria-labelledby"])));
+  }
+});
+
+test("landing.css: the table scrolls on its own and the routes stack on a phone", () => {
+  const rules = cssRules(readStyle("landing"));
+  const find = (sel: string, media: string | null) =>
+    rules.find((r) => r.media === media && r.selectors.includes(sel))?.decls;
+  assert.equal(find(".land .land-cmp-scroll", null)?.["overflow-x"], "auto");
+  assert.ok(find(".land .land-cmp", null)?.["min-width"]);
+  assert.equal(find(".land .land-route", "(max-width: 600px)")?.["grid-template-columns"], "1fr");
 });
 
 test("cost section states the figure from README.md", () => {
@@ -561,13 +645,6 @@ test("built hero has the headline, the lede and the install actions", async () =
   checkCommand(hero.content, "hero-cmd");
   assert.doesNotMatch(elementText(hero), otherProducts);
   assert.doesNotMatch(elementText(hero), /\b(?:cycles|costs)\b/i);
-});
-
-test("the built audience section links its cloud engine definition to Open Cloud", async () => {
-  const built = await builtIndex();
-  const audience = elements(built, "section").find(({ attrs }) => attrs["aria-labelledby"] === "for-title");
-  assert.ok(audience);
-  assert.deepEqual(links(audience.content), [["https://opencloud.org", "cloud engine"]]);
 });
 
 test("the traffic mount is in the sky and #install exists", () => {
