@@ -11,9 +11,34 @@ import {
   scaleTop,
   seriesValues,
 } from "./plot.ts";
-import { type Bucket, hourBuckets, minuteBuckets } from "./shared.ts";
+import { type Bucket, hourBuckets, minuteBuckets, type SiteTimeZone } from "./shared.ts";
+import { dayHours } from "./site-zone.ts";
 
 const D = 86400000;
+const auckland = (since: number | null): SiteTimeZone => ({
+  zone: "Pacific/Auckland",
+  offsets: [
+    { from: 1790431200, minutes: 780 },
+    { from: 1806760800, minutes: 720 },
+  ],
+  setAt: null,
+  since,
+});
+const berlin: SiteTimeZone = {
+  zone: "Europe/Berlin",
+  offsets: [
+    { from: 0, minutes: 60 },
+    { from: Date.UTC(2026, 2, 29, 1) / 1000, minutes: 120 },
+    { from: Date.UTC(2026, 9, 25, 1) / 1000, minutes: 60 },
+  ],
+  setAt: null,
+  since: null,
+};
+const berlinDay = (y: number, m: number, d: number) => Date.UTC(y, m, d) / D;
+const hourBars = (site: SiteTimeZone, d: number) => {
+  const { fromHour, toHour } = dayHours(site.offsets, d);
+  return hourBuckets([], d, fromHour, toHour, Date.UTC(2030, 0, 1));
+};
 const day = (n: number) => Math.floor(Date.UTC(2026, 11, 3) / D) - n;
 const mk = (vals: number[], startFn = (i: number) => day(vals.length - 1 - i)): Bucket[] =>
   vals.map((v, i) => ({ label: "", start: startFn(i), views: v * 2, sessions: v, visitors: v, bounces: 0 }));
@@ -161,8 +186,8 @@ test("barText for a day, an hour, a minute, a month, a future bucket and null", 
     d,
     Date.UTC(2026, 11, 3, 23, 30),
   );
-  assert.equal(barText(hb[9], "views", "today"), "09:00 to 10:00 UTC: 4 page views.");
-  assert.equal(barText(hb[23], "views", "today"), "23:00 to 00:00 UTC: 2 page views.");
+  assert.equal(barText(hb[9], "views", "today"), "from 09:00 to 10:00 UTC: 4 page views.");
+  assert.equal(barText(hb[23], "views", "today"), "from 23:00 to 00:00 UTC: 2 page views.");
   const mb = minuteBuckets([{ minute: 9 * 60 + 5, views: 3, visitors: 2 }]);
   assert.equal(barText(mb[0], "visitors", "realtime"), "09:05 UTC: 2 visitors.");
   const m = { start: Math.floor(Date.UTC(2026, 11, 1) / D), visitors: 5, sessions: 5, views: 5 };
@@ -240,11 +265,74 @@ test("custom and note ranges label actual dates, and hourly ticks follow the sel
       .map(({ text }) => text),
     ["Nov 26", "Dec 3"],
   );
-  const hours = hourBuckets([], day(0), Date.UTC(2026, 11, 4));
+  const site = auckland(null);
+  const { fromHour, toHour } = dayHours(site.offsets, day(0));
+  const hours = hourBuckets([], day(0), fromHour, toHour, Date.UTC(2026, 11, 5));
   const labels = (zone: "local" | "utc") =>
-    axisLabels(hours, "today", { kind: "hour", zone, timeZone: "America/New_York" })
+    axisLabels(hours, "today", { kind: "hour", zone, site })
       .filter(({ text }) => text)
       .map(({ text }) => text);
-  assert.deepEqual(labels("local"), ["19:00", "01:00", "07:00", "13:00"]);
-  assert.deepEqual(labels("utc"), ["00:00", "06:00", "12:00", "18:00"]);
+  assert.deepEqual(labels("local"), ["00:00", "06:00", "12:00", "18:00"]);
+  assert.deepEqual(labels("utc"), ["11:00", "17:00", "23:00", "05:00"]);
+});
+
+test("hour labels of a 23-hour day, a 25-hour day and UTC+13", () => {
+  const texts = (bars: Bucket[], zone: "local" | "utc", site: SiteTimeZone) =>
+    axisLabels(bars, "today", { kind: "hour", zone, site })
+      .map(({ text }, i) => [i, text])
+      .filter(([, text]) => text);
+
+  const short = hourBars(berlin, berlinDay(2026, 2, 29));
+  assert.equal(short.length, 23);
+  assert.deepEqual(texts(short, "local", berlin), [
+    [0, "00:00"],
+    [6, "07:00"],
+    [12, "13:00"],
+    [18, "19:00"],
+  ]);
+
+  const long = hourBars(berlin, berlinDay(2026, 9, 25));
+  assert.equal(long.length, 25);
+  assert.deepEqual(texts(long, "local", berlin), [
+    [0, "00:00"],
+    [6, "05:00"],
+    [12, "11:00"],
+    [18, "17:00"],
+    [24, "23:00"],
+  ]);
+
+  const nz = auckland(null);
+  const nzBars = hourBars(nz, berlinDay(2026, 11, 7));
+  assert.equal(nzBars.length, 24);
+  assert.deepEqual(texts(nzBars, "local", nz), [
+    [0, "00:00"],
+    [6, "06:00"],
+    [12, "12:00"],
+    [18, "18:00"],
+  ]);
+  assert.deepEqual(texts(nzBars, "utc", nz), [
+    [0, "11:00"],
+    [6, "17:00"],
+    [12, "23:00"],
+    [18, "05:00"],
+  ]);
+});
+
+test("barText and chartLabel use the site zone name", () => {
+  const nz = auckland(null);
+  const bars = hourBars(nz, berlinDay(2026, 11, 7));
+  const b = { ...bars[0], views: 3 };
+  assert.equal(
+    barText(b, "views", "today", "hour", "local", nz),
+    "from 00:00 to 01:00 on Mon, Dec 7 (Pacific/Auckland): 3 page views.",
+  );
+  assert.equal(barText(b, "views", "today", "hour", "utc", nz), "from 11:00 to 12:00 UTC: 3 page views.");
+  assert.equal(
+    chartLabel("Visitors", "today", "hour", "local", nz),
+    "Visitors for each hour (Pacific/Auckland). Use the arrow keys to read an hour.",
+  );
+  assert.equal(
+    chartLabel("Visitors", "today", "hour", "utc", nz),
+    "Visitors for each hour (UTC). Use the arrow keys to read an hour.",
+  );
 });

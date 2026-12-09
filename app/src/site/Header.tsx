@@ -14,9 +14,10 @@ import {
   metricValue,
   NOTE_RANGE,
   RANGES,
-  todayDay,
+  type SiteTimeZone,
   unitOf,
 } from "../lib/shared.ts";
+import { siteToday } from "../lib/site-zone.ts";
 import { hourDay, hourLabel, zoneName } from "../lib/zone.ts";
 import { ChartContext } from "./scrub.ts";
 import type { SiteActions, SiteState } from "./types.ts";
@@ -53,10 +54,10 @@ export function pageTitle({ site, rangeId }: { site?: string | null; rangeId?: s
 const hh = (h: number) => String(h % 24).padStart(2, "0");
 
 // The words after the metric for one bar.
-function when(bucket: Bucket, kind: string | null, rangeId: string, zone: "local" | "utc") {
+function when(bucket: Bucket, kind: string | null, rangeId: string, zone: "local" | "utc", site: SiteTimeZone) {
   const date = new Date((bucket.start as number) * DAY_MS);
   if (bucket.hour != null && zone === "local") {
-    return `from ${hourLabel(bucket.hour, zone)} to ${hourLabel(bucket.hour + 1, zone)} on ${hourDay(bucket.hour, zone)} (${zoneName(zone)})`;
+    return `from ${hourLabel(bucket.hour, zone, site)} to ${hourLabel(bucket.hour + 1, zone, site)} on ${hourDay(bucket.hour, zone, site)} (${zoneName(zone, site)})`;
   }
   if (bucket.hour != null) return `from ${hh(bucket.hour)}:00 to ${hh(bucket.hour + 1)}:00 UTC`;
   if (bucket.minute != null) return `at ${bucket.label} UTC`;
@@ -82,7 +83,7 @@ export function Header(props: {
   const { state, actions, onCustom, siteMenu, metricMenu, stale, children } = props;
   const { bucket } = useContext(ChartContext);
   const { stats, site } = state;
-  const today = todayDay();
+  const today = siteToday(state.siteZone);
   const kind = kindOf(state, today);
 
   useEffect(() => {
@@ -155,7 +156,7 @@ export function Header(props: {
       sentence = (
         <>
           {had}
-          {when(bucket, kind, state.range, state.zone)}.
+          {when(bucket, kind, state.range, state.zone, state.siteZone)}.
         </>
       );
     } else if (state.range === CUSTOM_RANGE.id && state.from !== null && state.to !== null) {
