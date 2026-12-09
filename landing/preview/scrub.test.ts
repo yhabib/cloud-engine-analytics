@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { html } from "@cloud-engine-analytics/shared/ui/html.ts";
 import { mountScrub } from "./scrub.ts";
 import type { ScrubOptions } from "./scrub.ts";
 
@@ -29,15 +30,13 @@ function setup() {
   };
   const bars = Array.from({ length: 30 }, mk);
   const sentence = { innerHTML: "" };
-  const values = Array.from({ length: 30 }, (_, i) => i + 1);
   const api = mountScrub({
     chart,
     bars,
     sentence,
     rect: () => ({ left: 10, width: 300 }),
-    values,
-    from: 20790 - 29,
-    total: 465,
+    rangeSentence: () => html`This page had <b>465 visitors</b> in the last 30 days.`,
+    daySentence: (i) => html`This page had <b>${i + 1} visitors</b> on day ${i}.`,
   });
   const key = (k: string) => {
     const e = {
@@ -57,9 +56,9 @@ test("pointer picks the bar under it and leave clears", () => {
   const t = setup();
   t.handlers.pointermove({ clientX: 10 + 305 * 0 + 155 });
   assert.equal(t.api.index(), 15);
-  assert.ok(t.bars[15].classList.has("land-traffic-bar--on"));
-  assert.ok(t.chart.classList.has("land-traffic-chart--scrub"));
-  assert.match(t.sentence.innerHTML, /<b>16 visitors<\/b> on /);
+  assert.ok(t.bars[15].classList.has("land-panel-bar--on"));
+  assert.ok(t.chart.classList.has("land-panel-chart--scrub"));
+  assert.match(t.sentence.innerHTML, /<b>16 visitors<\/b> on day 15/);
   t.handlers.pointermove({ clientX: 500 });
   assert.equal(t.api.index(), null);
   t.handlers.pointermove({ clientX: 12 });
@@ -72,7 +71,7 @@ test("keys: left from nothing goes to last, right to first, escape clears", () =
   const t = setup();
   assert.equal(t.key("ArrowLeft").prevented, true);
   assert.equal(t.api.index(), 29);
-  assert.match(t.sentence.innerHTML, /<b>30 visitors<\/b> on Thursday, Dec 3\./);
+  assert.match(t.sentence.innerHTML, /<b>30 visitors<\/b> on day 29\./);
   t.key("ArrowLeft");
   assert.equal(t.api.index(), 28);
   t.key("Escape");
