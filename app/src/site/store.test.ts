@@ -1180,6 +1180,145 @@ describe("site goals", () => {
   });
 });
 
+describe("site event props", () => {
+  async function open(search: string, overrides: Partial<FullClient> = {}) {
+    const client = makeClient({
+      filteredStats: vi.fn(async (site: string, from: number, to: number) => {
+        const { eventDays: _e, rejected: _r, ...base } = makeStats(site, from, to, 5);
+        return {
+          ...base,
+          firstDay: from,
+          partial: false,
+          hours: [] as HourRow[],
+        };
+      }),
+      ...overrides,
+    });
+    const timers = makeFakeTimers();
+    const store = createSiteStore({
+      client,
+      site: "landing",
+      canister: null,
+      signedIn: true,
+      search,
+      now: () => NOW_MS,
+      setTimer: timers.setTimer,
+      clearTimer: timers.clearTimer,
+    });
+    await store.start();
+    await flush();
+    return { client, store };
+  }
+  const data = {
+    firstDay: TODAY - 3,
+    partial: false,
+    props: [{ name: "plan", values: [] }],
+  };
+
+  it("loads with the name before the first colon, range and filters, and reloads on a filter change", async () => {
+    const eventProps = vi.fn(async () => data);
+    const { client, store } = await open("?id=landing&range=7d", {
+      eventProps,
+    });
+    store.selectEvent("wallet_connect:plug");
+    expect(store.getState().eventProps.status).toBe("loading");
+    await flush();
+    const { from, to } = store.getState();
+    expect(client.eventProps).toHaveBeenCalledWith("landing", from, to, "wallet_connect", []);
+    expect(store.getState().eventProps).toEqual({
+      event: "wallet_connect:plug",
+      status: "ready",
+      error: "",
+      data,
+      from: TODAY - 3,
+    });
+    store.setFilter({ dimension: "browser", keys: ["Firefox"] });
+    await flush();
+    expect(eventProps).toHaveBeenCalledTimes(2);
+    expect(eventProps).toHaveBeenLastCalledWith("landing", from, to, "wallet_connect", [
+      { dimension: "browser", keys: ["Firefox"] },
+    ]);
+    store.dispose();
+  });
+
+  it("shows FILTER_RANGE_TOO_LARGE", async () => {
+    const eventProps = vi.fn(async () => {
+      throw new Error("range too large for a filter");
+    });
+    const { store } = await open("?id=landing&range=7d", { eventProps });
+    store.selectEvent("signup");
+    await flush();
+    expect(store.getState().eventProps).toMatchObject({
+      event: "signup",
+      status: "error",
+      error: FILTER_RANGE_TOO_LARGE,
+      data: null,
+    });
+    store.dispose();
+  });
+
+  it("ignores a stale answer after the selection changes", async () => {
+    let resolveFirst!: (v: typeof data) => void;
+    const second = { ...data, firstDay: TODAY - 1 };
+    const eventProps = vi
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveFirst = resolve;
+          }),
+      )
+      .mockResolvedValueOnce(second);
+    const { store } = await open("?id=landing&range=7d", { eventProps });
+    store.selectEvent("a");
+    store.selectEvent("b");
+    await flush();
+    resolveFirst(data);
+    await flush();
+    expect(store.getState().eventProps.event).toBe("b");
+    expect(store.getState().eventProps.data).toEqual(second);
+    store.dispose();
+  });
+
+  it("makes no call in Realtime, keeps the selection and clears on null", async () => {
+    const { client, store } = await open("?id=landing&range=realtime");
+    store.selectEvent("signup");
+    await flush();
+    expect(client.eventProps).not.toHaveBeenCalled();
+    expect(store.getState().eventProps).toEqual({
+      event: "signup",
+      status: "idle",
+      error: "",
+      data: null,
+      from: null,
+    });
+
+    store.selectRange("7d");
+    await flush();
+    expect(client.eventProps).toHaveBeenCalledTimes(1);
+    store.selectRange("realtime");
+    await flush();
+    expect(client.eventProps).toHaveBeenCalledTimes(1);
+    expect(store.getState().eventProps).toEqual({
+      event: "signup",
+      status: "idle",
+      error: "",
+      data: null,
+      from: null,
+    });
+
+    store.selectEvent(null);
+    expect(store.getState().eventProps).toEqual({
+      event: null,
+      status: "idle",
+      error: "",
+      data: null,
+      from: null,
+    });
+    store.dispose();
+  });
+});
+
 describe("site time zone", () => {
   const AUCKLAND: SiteTimeZone = {
     zone: "Pacific/Auckland",

@@ -1,4 +1,6 @@
-import { useEffect, useState } from "preact/hooks";
+import { useEffect } from "preact/hooks";
+import { Tabs } from "../components/Tabs.tsx";
+import { FILTER_DAYS_NOTICE, FILTER_PARTIAL_NOTICE } from "../lib/filters.ts";
 import { Sparkline } from "../components/Sparkline.tsx";
 import { eventTrend } from "../lib/event-trend.ts";
 import { eventUnit, grouped, rateOf, rejectedText, sortBy } from "../lib/ledger.ts";
@@ -6,7 +8,7 @@ import { type Filter, isoOfDay } from "../lib/shared.ts";
 import { Details } from "./Details.tsx";
 import { keyFilter } from "./row-filters.ts";
 import { type BarItem, BarList } from "./BarList.tsx";
-import type { SiteEventRow, SiteStats } from "./types.ts";
+import type { SiteEventRow, SiteState } from "./types.ts";
 
 function TrendIcon() {
   return (
@@ -17,43 +19,50 @@ function TrendIcon() {
 }
 
 // The events, with an optional per-day trend and the rejected note below.
-export function Events(props: { stats: SiteStats; onFilter?: (filter: Filter) => void }) {
-  const { stats } = props;
+export function Events(props: {
+  state: SiteState;
+  onSelect: (key: string | null) => void;
+  onFilter?: (filter: Filter) => void;
+}) {
+  const { state, onSelect } = props;
+  const stats = state.stats as NonNullable<SiteState["stats"]>;
   const rows = sortBy<SiteEventRow>(stats.events, (e) => Number(e.count) || 0);
-  const [picked, setPicked] = useState<string | null>(null);
+  const picked = state.eventProps.event;
   const active = picked !== null && rows.some((r) => r.name === picked) ? picked : null;
   useEffect(() => {
-    if (picked !== null && active === null) setPicked(null);
-  }, [picked, active]);
+    if (picked !== null && active === null) onSelect(null);
+  }, [picked, active, onSelect]);
 
-  const hasDays = stats.eventDays.length > 0;
   const total = stats.total?.visitors;
   const items: BarItem[] = rows.map((e) => ({
     id: e.name,
     label: <span>{e.name}</span>,
     filter: keyFilter("event", e.name),
     name: e.name,
-    after: hasDays ? (
+    after: (
       <button
         type="button"
         class="ledger-trend-btn"
-        aria-label={`${e.name} per day`}
-        title={`${e.name} per day`}
+        aria-label={`Select ${e.name}`}
+        title={`Select ${e.name}`}
         aria-pressed={active === e.name}
-        onClick={() => setPicked((cur) => (cur === e.name ? null : e.name))}
+        onClick={() => onSelect(active === e.name ? null : e.name)}
       >
         <TrendIcon />
       </button>
-    ) : null,
+    ),
     value: Number(e.count) || 0,
     unit: eventUnit,
     rate: rateOf(e.visitors, total),
   }));
-  const trend = active !== null ? eventTrend(stats.eventDays, active, stats.from, stats.to) : null;
+  const trend =
+    active !== null && stats.eventDays.length > 0 ? eventTrend(stats.eventDays, active, stats.from, stats.to) : null;
   const counts = trend ? trend.map((d) => d.count) : null;
   const trendTotal = counts ? counts.reduce((a, b) => a + b, 0) : 0;
   const firstDate = isoOfDay(stats.from);
   const lastDate = isoOfDay(stats.to);
+  const ep = state.eventProps;
+  const propsData = ep.status === "ready" && active !== null ? ep.data : null;
   const rejected = rejectedText(stats.rejected);
   return (
     <>
@@ -96,7 +105,81 @@ export function Events(props: { stats: SiteStats; onFilter?: (filter: Filter) =>
           </p>
         </section>
       )}
+      {active !== null && ep.status === "error" ? (
+        <p class="ledger-line" role="alert">
+          {ep.error}
+        </p>
+      ) : null}
+      {active !== null && propsData && propsData.props.length > 0 ? (
+        <PropTabs state={state} event={active} data={propsData} onFilter={props.onFilter} />
+      ) : null}
       {rejected ? <p class="ledger-note ledger-rejected-note">{rejected}</p> : null}
     </>
   );
+}
+
+function PropTabs(props: {
+  state: SiteState;
+  event: string;
+  data: NonNullable<SiteState["eventProps"]["data"]>;
+  onFilter?: (filter: Filter) => void;
+}) {
+  const { state, data, onFilter } = props;
+  const eventName = props.event.split(":", 1)[0];
+  const from = state.eventProps.from ?? state.from ?? 0;
+  const to = state.to ?? 0;
+  const clipped =
+    data.firstDay === null || (state.from !== null && data.firstDay > state.from) || state.range === "12m";
+  const tabs = data.props.map((prop) => {
+    const items: BarItem[] = prop.values.map((v) => ({
+      id: v.value,
+      label: <span>{v.value}</span>,
+      filter: keyFilter(`prop:${prop.name}`, v.value),
+      name: v.value,
+      after: <span class="ledger-of">{`${grouped(v.visitors)} visitors`}</span>,
+      value: v.count,
+      unit: eventUnit,
+    }));
+    return {
+      id: `prop-${prop.name}`,
+      title: prop.name,
+      body: <BarList items={items} limit={items.length} shared onFilter={onFilter} />,
+      action: (
+        <Details
+          title={prop.name}
+          dimension={`prop-${prop.name}`}
+          nameLabel="Value"
+          valueLabel="Times"
+          rows={prop.values.map((v) => ({
+            name: v.value,
+            value: v.count,
+            visitors: v.visitors,
+          }))}
+          extraColumns={[
+            {
+              label: "Visitors",
+              text: (r) => grouped(r.visitors),
+              csv: (r) => r.visitors,
+            },
+          ]}
+          site={state.site}
+          from={from}
+          to={to}
+        />
+      ),
+    };
+  });
+  const after =
+    clipped || data.partial ? (
+      <>
+        {clipped ? (
+          <p class="ledger-note">
+            {state.eventProps.from !== null ? `From ${isoOfDay(state.eventProps.from)}. ` : ""}
+            {FILTER_DAYS_NOTICE}
+          </p>
+        ) : null}
+        {data.partial ? <p class="ledger-note">{FILTER_PARTIAL_NOTICE}</p> : null}
+      </>
+    ) : undefined;
+  return <Tabs title={`Properties of ${eventName}`} name="event-props" tabs={tabs} after={after} />;
 }
