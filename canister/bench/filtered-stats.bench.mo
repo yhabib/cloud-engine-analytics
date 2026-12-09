@@ -46,7 +46,7 @@ module {
 
     let total = Hits.maxScanRows;
     let batches = (total + batchSize - 1) / batchSize;
-    bench.rows(Array.concat(Array.tabulate<Text>(batches, func(i) = "fill " # Nat.toText(i + 1)), ["scan", "scan recut", "conversions", "event_props", "scan without filter"]));
+    bench.rows(Array.concat(Array.tabulate<Text>(batches, func(i) = "fill " # Nat.toText(i + 1)), ["scan", "scan recut", "conversions", "funnel", "event_props", "scan without filter"]));
     bench.cols(["90 days"]);
 
     func names(prefix : Text) : [Text] = Array.tabulate<Text>(keys, func(i) = prefix # Nat.toText(i));
@@ -143,6 +143,21 @@ module {
           case _ Runtime.trap("conversions failed");
         };
         if (n > limit) Runtime.trap("conversions used " # Nat64.toText(n) # " instructions, more than " # Nat64.toText(limit));
+      } else if (row == "funnel") {
+        if (written != total) Runtime.trap("the fill is not complete");
+        let steps : [Types.GoalKind] = [#path "/p1", #event "ev0", #path "/p3*", #event "ev7", #path "/p4", #event "ev14", #path "/p6", #event "ev21"];
+        var result : ?Result.Result<{ firstDay : ?Nat; partial : Bool; visitors : [Nat] }, Text> = null;
+        let n = InternetComputer.countInstructions(func() {
+          result := ?FilteredStats.funnelOn(hits, side, site, today + 1 - days, today, steps, filters(), goals(), today, Hits.maxScanRows);
+        });
+        switch result {
+          case (?(#ok r)) {
+            if (r.visitors.size() != 8) Runtime.trap("unexpected result of funnel");
+            Debug.print("funnel over " # Nat.toText(total) # " rows: " # Nat64.toText(n) # " instructions");
+          };
+          case _ Runtime.trap("funnel failed");
+        };
+        if (n > limit) Runtime.trap("funnel used " # Nat64.toText(n) # " instructions, more than " # Nat64.toText(limit));
       } else if (row == "event_props") {
         if (written != total) Runtime.trap("the fill is not complete");
         let nowNs : Int = today * dayNs + 3_600 * secNs;
