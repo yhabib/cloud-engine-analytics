@@ -226,6 +226,9 @@ export function createClient(
           name: g.name,
           conversions: 5 - i,
           visitors: 3 - Math.min(i, 2),
+          currency: g.currency ?? null,
+          revenue: g.currency ? 59970 : null,
+          revenueCount: g.currency ? 3 : null,
         })),
       });
     },
