@@ -256,6 +256,13 @@ suite("Event.parseWithValue", func() {
     assert r.props == [("Label_1", "café &+=")];
   });
 
+  test("property beacons are limited to 2048 bytes", func() {
+    let body = "n=x&k.p=" # rep("é", 1020);
+    assert Text.encodeUtf8(body).size() == 2048;
+    assert pw(body).props == [("p", rep("é", 64))];
+    assert Event.parseWithValue(Text.encodeUtf8(body # "x"), site) == null;
+  });
+
   test("a bad body gives null", func() {
     assert Event.parseWithValue(Text.encodeUtf8("n=%zz"), site) == null;
   });
