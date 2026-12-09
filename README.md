@@ -252,6 +252,25 @@ For the dashboard, the canister also keeps a total for each UTC hour of the last
 
 A page view over the visitor cap counts as a view only. Custom events are not counted. An hour `h` is kept while `h + 192` is greater than the current hour; older hours are dropped by the next page view of the site and are never returned. The hourly totals start empty after the upgrade that adds them: they are not rebuilt from the daily data.
 
+## Countries from IP
+
+The canister can map an IP address to a country with a table from DB-IP "IP to Country Lite" ([download page](https://db-ip.com/db/download/ip-to-country-lite)). The data is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Attribution: [IP Geolocation by DB-IP](https://db-ip.com).
+
+An owner uploads the table each month, with an owner identity:
+
+```sh
+node scripts/geo-update.mjs --month YYYY-MM           # downloads the CSV of that month
+node scripts/geo-update.mjs --file <path> [--month YYYY-MM]   # a local .csv or .csv.gz
+```
+
+The script converts the CSV to the GEO1 table and calls `geo_begin`, `geo_chunk` (chunks of at most 1 MiB, 16 MiB in total) and `geo_commit` (owners only). Options: `--canister`, `--environment`, `--identity`, `--out <path>` (also write the binary table) and `--dry-run` (convert and print the counts, no call). The new table replaces the old one only when `geo_commit` has checked its SHA-256 and the order of its records; until then the old table answers.
+
+The public query `geo_info()` returns `version`, `ipv4Records`, `ipv6Records` and `bytes`. The version is empty while there is no table.
+
+Memory: the table takes 12 bytes plus 6 bytes per IPv4 record and 10 bytes per IPv6 record in the heap, and up to 16 MiB more while an upload is pending.
+
+The visitor IP is never stored. No beacon uses the table yet.
+
 ## Stats
 
 `stats(site, from, to)` returns the aggregates of a site for the days `from` to `to`, both included. Days are the day numbers of the site: its local days from the zone change on. Days stored before the change stay UTC days, and a site with no zone is in UTC. "Today" in the clamp is the day of the site. A caller who is not an owner and not a viewer of the site gets `err` with "not authorized" for a private site, and every caller gets the same `err` for a site that does not exist, so the answer does not reveal which site IDs exist. This check runs before the range check. It then returns `err` with "invalid range" if `from` is greater than `to`. Days older than the retention are not returned. Every method that can fail returns `variant { ok: ...; err: text }` (`variant { ok; err: text }` for a method that returns nothing), so a caller reads `ok` or `err` and the call does not trap. Each Result type has its own name in `canister/analytics.did` (`UnitResult`, `StatsResult`, `FilteredStatsResult`, `PrincipalsResult`, `HourRowsResult`, `SiteHoursResult`, `SiteInfosResult`, `NatResult`, `RawHitDaysResult`, `RealtimeResult`, `ResourcesResult`), so adding a method does not rename the others.
