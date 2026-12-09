@@ -7,7 +7,7 @@ import { gzipSync } from "node:zlib";
 // shared runtime + @icp-sdk/core ~95 kB, site entry ~39 kB), with WorldMap + world.ts
 // loaded lazily (~40.9 kB gzipped; ~175.1 kB total). Keep ~5 kB headroom on start JS
 // and 200 kB on total JS to catch accidental bundle regressions.
-const MAX_JS_BYTES = 140 * 1024;
+const MAX_JS_BYTES = 141 * 1024;
 const MAX_TOTAL_JS_BYTES = 200 * 1024;
 const MAX_CSS_BYTES = 30 * 1024;
 

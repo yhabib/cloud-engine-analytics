@@ -11,6 +11,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ### Added
 
+- Site page: select an event in the Events panel to see its properties in tabs, and click a value to filter the page by it (`f.prop.<name>`).
 - Analytics canister: `filtered_stats` takes the optional last argument `recut` that groups the raw hits of the last 90 days by the days of the current zone of the site; old callers are unchanged.
 - Landing page: a section "Where a page view goes" compares the product with hosted and self-hosted analytics in three routes and a table; it replaces the sections "For teams with apps on a cloud engine." and the one that named two other products.
 - Landing page: a "0" section lists what the product does not have, and a receipt shows the values that the visitor's own browser sends with a page view; it replaces the section "What the script takes from a visitor.".
