@@ -319,8 +319,8 @@ service : {
   delete_site_data: (site: text) -> (UnitResult);
   event_props: (site: text, from: nat, to: nat, event: text, filters:
    vec Filter) -> (EventPropsResult) query;
-  filtered_stats: (site: text, from: nat, to: nat, filters: vec Filter) ->
-   (FilteredStatsResult) query;
+  filtered_stats: (site: text, from: nat, to: nat, filters: vec Filter,
+   recut: opt bool) -> (FilteredStatsResult) query;
   get_owners: () -> (PrincipalsResult) query;
   health: () -> (text) query;
   hourly: (site: text, fromHour: nat, toHour: nat) -> (HourRowsResult) query;

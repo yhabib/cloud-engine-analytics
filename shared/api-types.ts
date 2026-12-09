@@ -96,7 +96,7 @@ export type EventProps = { firstDay: number | null; partial: boolean; props: Pro
 export type Client = {
   version(): Promise<string>;
   stats(site: string, from: number, to: number): Promise<Stats>;
-  filteredStats(site: string, from: number, to: number, filters: Filter[]): Promise<FilteredStats>;
+  filteredStats(site: string, from: number, to: number, filters: Filter[], recut?: boolean): Promise<FilteredStats>;
   conversions(site: string, from: number, to: number, filters: Filter[]): Promise<Conversions>;
   eventProps(site: string, from: number, to: number, event: string, filters: Filter[]): Promise<EventProps>;
   hourly(site: string, fromHour: number, toHour: number): Promise<HourRow[]>;

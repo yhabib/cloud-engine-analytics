@@ -13,8 +13,13 @@ const here = dirname(fileURLToPath(import.meta.url));
 const canisterDir = resolve(here, "..");
 const distDir = join(here, "dist");
 
-/** The Candid IDL factory of canister/analytics.did. */
-export const idlFactory = ({ IDL }) => {
+/** The Candid IDL factory of canister/analytics.did, with `filtered_stats` as an old caller sees it (4 arguments). */
+export const idlFactory = ({ IDL }) => buildIdl(IDL, false);
+
+/** The same factory with the 5 arguments of `filtered_stats` (`recut : opt bool` last). */
+export const idlFactoryWithRecut = ({ IDL }) => buildIdl(IDL, true);
+
+const buildIdl = (IDL, withRecut) => {
   const Count = IDL.Record({
     bounces: IDL.Nat,
     sessions: IDL.Nat,
@@ -191,7 +196,13 @@ export const idlFactory = ({ IDL }) => {
     stats: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat], [Result(Stats)], ["query"]),
     conversions: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat, IDL.Vec(Filter)], [Result(Conversions)], ["query"]),
     event_props: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat, IDL.Text, IDL.Vec(Filter)], [Result(EventProps)], ["query"]),
-    filtered_stats: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat, IDL.Vec(Filter)], [Result(FilteredStats)], ["query"]),
+    filtered_stats: IDL.Func(
+      withRecut
+        ? [IDL.Text, IDL.Nat, IDL.Nat, IDL.Vec(Filter), IDL.Opt(IDL.Bool)]
+        : [IDL.Text, IDL.Nat, IDL.Nat, IDL.Vec(Filter)],
+      [Result(FilteredStats)],
+      ["query"],
+    ),
   });
 };
 

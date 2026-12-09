@@ -118,7 +118,13 @@ type CanisterActor = {
     }>
   >;
   stats(site: string, from: bigint, to: bigint): Promise<Result<RawStats>>;
-  filtered_stats(site: string, from: bigint, to: bigint, filters: FilterArg[]): Promise<Result<RawFilteredStats>>;
+  filtered_stats(
+    site: string,
+    from: bigint,
+    to: bigint,
+    filters: FilterArg[],
+    recut: [] | [boolean],
+  ): Promise<Result<RawFilteredStats>>;
   conversions(site: string, from: bigint, to: bigint, filters: FilterArg[]): Promise<Result<RawConversions>>;
   event_props(
     site: string,
@@ -307,7 +313,11 @@ export const idlFactory = ({ IDL }: { IDL: typeof IDLNamespace }) => {
     resources: IDL.Func([], [Result(Resources)], ["query"]),
     version: IDL.Func([], [IDL.Text], ["query"]),
     stats: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat], [Result(Stats)], ["query"]),
-    filtered_stats: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat, IDL.Vec(Filter)], [Result(FilteredStats)], ["query"]),
+    filtered_stats: IDL.Func(
+      [IDL.Text, IDL.Nat, IDL.Nat, IDL.Vec(Filter), IDL.Opt(IDL.Bool)],
+      [Result(FilteredStats)],
+      ["query"],
+    ),
     conversions: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat, IDL.Vec(Filter)], [Result(Conversions)], ["query"]),
     event_props: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat, IDL.Text, IDL.Vec(Filter)], [Result(EventProps)], ["query"]),
     hourly: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat], [Result(IDL.Vec(HourRow))], ["query"]),
@@ -550,8 +560,10 @@ export function createClient({
         lowMemory: r.lowMemory.length ? r.lowMemory[0] : null,
       })),
     stats: (site, from, to) => ok((a) => a.stats(site, BigInt(from), BigInt(to))).then(toStats),
-    filteredStats: (site, from, to, filters) =>
-      ok((a) => a.filtered_stats(site, BigInt(from), BigInt(to), filters)).then(toFilteredStats),
+    filteredStats: (site, from, to, filters, recut) =>
+      ok((a) => a.filtered_stats(site, BigInt(from), BigInt(to), filters, recut === true ? [true] : [])).then(
+        toFilteredStats,
+      ),
     conversions: (site, from, to, filters) =>
       ok((a) => a.conversions(site, BigInt(from), BigInt(to), filters)).then(toConversions),
     eventProps: (site, from, to, event, filters) =>

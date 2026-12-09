@@ -1,7 +1,7 @@
 // filtered_stats: totals, days, lists, events and firstDay of the raw hits, with and without filters.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
-import { beacon, headWasm, identities, installCanister, startPic, errOf, okOf } from "./setup.mjs";
+import { beacon, headWasm, idlFactoryWithRecut, identities, installCanister, startPic, errOf, okOf } from "./setup.mjs";
 
 // @dfinity/pic names the PocketIC port file after process.ppid, and every test file is a child of
 // the same `node --test` process, so all files would share one server and the first tearDown would
@@ -25,6 +25,7 @@ const DAY = BigInt(Math.floor(START / 86_400_000));
 
 let pic;
 let actor;
+let canisterId;
 
 const send = (ip, body, userAgent = DESKTOP) => beacon(actor, { site: SITE, origin: ORIGIN, ip, userAgent, body });
 const filtered = async (filters, from = DAY, to = DAY) => okOf(await actor.filtered_stats(SITE, from, to, filters));
@@ -36,7 +37,7 @@ before(async () => {
   pic = await startPic();
   await pic.setTime(START);
   await pic.tick();
-  ({ actor } = await installCanister(pic, await headWasm()));
+  ({ actor, canisterId } = await installCanister(pic, await headWasm()));
   okOf(await actor.add_owner(identities().controller.getPrincipal()));
   okOf(await actor.add_site(SITE, [ORIGIN]));
 
@@ -142,4 +143,13 @@ test("an invalid filter gives err invalid filter", async () => {
     assert.equal(errOf(await actor.filtered_stats(SITE, DAY, DAY, filters)), "invalid filter");
   }
   assert.equal(errOf(await actor.filtered_stats(SITE, DAY + 1n, DAY, [])), "invalid range");
+});
+
+test("an old 4-argument caller and recut null or false get the same result", async () => {
+  const withRecut = pic.createActor({ idlFactory: idlFactoryWithRecut, canisterId });
+  withRecut.setIdentity(identities().controller);
+  const filters = [{ dimension: "path", keys: ["/docs"] }];
+  const old = okOf(await actor.filtered_stats(SITE, DAY, DAY, filters));
+  assert.deepEqual(okOf(await withRecut.filtered_stats(SITE, DAY, DAY, filters, [])), old);
+  assert.deepEqual(okOf(await withRecut.filtered_stats(SITE, DAY, DAY, filters, [false])), old);
 });
