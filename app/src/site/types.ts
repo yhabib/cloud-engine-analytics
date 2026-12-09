@@ -10,6 +10,7 @@ import type {
   HourRow,
   Realtime,
   Row,
+  SiteTimeZone,
 } from "../lib/shared.ts";
 
 export type PageRow = {
@@ -78,6 +79,7 @@ export type SiteState = {
   from: number | null;
   to: number | null;
   zone: "local" | "utc";
+  siteZone: SiteTimeZone;
   metric: string;
   filters: Filter[];
   filterInfo: { firstDay: number | null; partial: boolean; clipped: boolean } | null;
@@ -88,7 +90,7 @@ export type SiteState = {
   previous: ChangeStats | null;
   previousRows:
     | { kind: "days"; from: number; to: number; days: DayRow[]; durations?: DurationRow[] }
-    | { kind: "hours"; fromHour: number; hours: HourRow[] }
+    | { kind: "hours"; day: number; fromHour: number; hours: HourRow[] }
     | null;
   current: ChangeStats | null;
   hours: HourRow[] | null;

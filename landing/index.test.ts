@@ -1,12 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { gzipSync } from "node:zlib";
 import { mkdtempSync, readFileSync, rmSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { stylesDir, uiDir } from "@cloud-engine-analytics/shared/paths.mjs";
-import { build, trackerFile, formatKb } from "./build.ts";
+import { build, trackerFile } from "./build.ts";
 import { GITHUB_URL } from "@cloud-engine-analytics/shared/shell.mjs";
 import { readStyle, tokenNames, usedVars, hasRawColor, cssRules } from "./css-helpers.ts";
 import { startTags as rawStartTags, visibleText } from "./html-helpers.mjs";
@@ -52,7 +51,7 @@ const labelledSection = (id: string): ClosedElement => {
 };
 const links = (markup: string) => elements(markup, "a").map(({ attrs, content }) => [attrs.href, visibleText(content)]);
 
-test("index.html scripts: one inline theme script, one deferred classic tracker, three modules", () => {
+test("index.html scripts: one inline theme script, one deferred classic tracker, four modules", () => {
   assert.equal(html.match(/<!-- shell:theme -->/g)?.length, 1);
   const scripts = tags.filter((t) => t.name === "script");
   const classic = scripts.filter((t) => t.attrs.type === undefined || t.attrs.type === "text/javascript");
@@ -68,6 +67,7 @@ test("index.html scripts: one inline theme script, one deferred classic tracker,
       ["module", "/ui/copy.js"],
       ["module", "/preview.js"],
       ["module", "/motion.js"],
+      ["module", "/receipt.js"],
     ],
   );
 });
@@ -93,22 +93,122 @@ test("index.html has no placeholder wording", () => {
   }
 });
 
-test("what the script takes: heading, paragraph and five rows", () => {
-  const { content } = labelledSection("take-title");
-  assert.deepEqual(elements(content, "h2").map(elementText), ["What the script takes from a visitor."]);
+test("the first two sections of main are #zero and #receipt, and id receipt appears once", () => {
+  const main = elements(html.replace(/<!--[\s\S]*?-->/g, ""), "main")[0];
+  const sections = elements(main.content, "section");
+  assert.deepEqual(
+    sections.slice(0, 2).map(({ attrs }) => attrs.id),
+    ["zero", "receipt"],
+  );
+  assert.equal(tags.filter((t) => t.attrs.id === "receipt").length, 1);
+});
+
+test("zero section: heading, six items", () => {
+  const { content } = labelledSection("zero-title");
+  const [h2] = elements(content, "h2");
+  assert.equal(elementText(h2), "01 What you do not get");
+  assert.ok(classes(h2.attrs).includes("land-eyebrow") && classes(h2.attrs).includes("land-rv"));
+  assert.deepEqual(elements(content, "h3").map(elementText), [
+    "0 cookies",
+    "0 third parties",
+    "0 IP addresses stored",
+    "0 servers to run",
+    "0 plans and fees",
+    "0 hidden code",
+  ]);
+  assert.deepEqual(
+    elements(content, "li").map((li) => elementText(elements(li.content, "p")[0])),
+    [
+      "The script sets no cookie and writes nothing to the browser. So you need no cookie banner for it.",
+      "No other company receives a page view. Your own canister serves the script, and your own canister stores the numbers.",
+      "The canister hashes the IP with a salt that changes each day. It never stores the IP, and it deletes the salt at 00:00 UTC.",
+      "No virtual machine, no database, no backup job. Your engine runs two canisters like your other apps.",
+      "This product has no plan, no fee for each page view and no cycles to top up. Your engine already runs it.",
+      "You can read each line that counts a visit. The license is Apache 2.0.",
+    ],
+  );
+});
+
+test("receipt section: heading, paragraphs and slip", () => {
+  const { content } = labelledSection("receipt-title");
+  assert.deepEqual(elements(content, "h2").map(elementText), ["This is all that we kept about your visit."]);
+  const texts = elements(content, "p").map(elementText);
   assert.ok(
-    visibleText(content).includes(
-      "It counts a visit and forgets the person. The canister hashes the IP with a salt that changes at the local midnight of the site and lives one day at most, and never stores the IP.",
+    texts.includes(
+      "The values on the receipt are real. Your browser read them just now, and they are what a page view sends to the canister. The canister stores them as one small row, without a name, an IP or an ID that lasts past the day.",
     ),
   );
-  assert.deepEqual(elements(content, "li").map(elementText), [
-    "Cookies 0",
-    "Identifiers kept in the browser 0",
-    "IP addresses stored 0",
-    "Companies that receive the data 0",
-    "Size of the script gzipped, one request %TRACKER_KB% kB",
+  assert.ok(
+    texts.includes(
+      "At 00:00 UTC the canister deletes the salt of the day. After that, nobody can connect the row to you. Not your team, and not us.",
+    ),
+  );
+  const slip = elements(content, "div").find(({ attrs }) => classes(attrs).includes("land-slip"));
+  assert.ok(slip);
+  assert.equal(slip.attrs["aria-label"], "Receipt for your visit");
+  assert.deepEqual(elements(slip.content, "dt").map(elementText), [
+    "Page",
+    "Came from",
+    "Language",
+    "Time zone",
+    "Device",
+    "Browser",
+    "System",
+    "Cookies set",
+    "Browser storage used",
+    "IP addresses stored",
+    "Companies informed",
   ]);
-  assert.doesNotMatch(visibleText(html), /\d+\.\d+\s*kB/);
+  const dd = Object.fromEntries(elements(slip.content, "dd").map((d) => [d.attrs.id, elementText(d)]));
+  assert.deepEqual(dd, {
+    "receipt-page": "/",
+    "receipt-ref": "(direct)",
+    "receipt-lang": "-",
+    "receipt-tz": "-",
+    "receipt-device": "-",
+    "receipt-browser": "-",
+    "receipt-os": "-",
+    undefined: "0",
+  });
+  assert.ok(visibleText(slip.content).includes("PERSONAL DATA KEPT 0"));
+  assert.ok(visibleText(slip.content).includes("Thank you for your visit. We forget you at midnight (UTC)."));
+  const rows = elements(slip.content, "dl").flatMap((dl) => elements(dl.content, "div"));
+  assert.equal(rows.length, 11);
+  for (const row of rows) assert.ok(classes(row.attrs).includes("land-slip-ln"));
+});
+
+test("the built page has no take-from-visitor section and no land-ledger", async () => {
+  const built = await builtIndex();
+  assert.ok(!built.includes("What the script takes from a visitor."));
+  assert.ok(!built.includes("land-ledger"));
+  assert.ok(!built.includes("%TRACKER_KB%"));
+});
+
+const luminance = (hex: string): number => {
+  const [r, g, b] = [1, 3, 5]
+    .map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+    .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (a: string, b: string): number => {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
+
+test("tokens: slip colours in both themes and contrast of the dark band and the slip", () => {
+  const tokens = readStyle("tokens");
+  const light = tokens.slice(0, tokens.indexOf(':root[data-theme="dark"]'));
+  const dark = tokens.slice(tokens.indexOf(':root[data-theme="dark"]'));
+  for (const block of [light, dark]) {
+    const value = (name: string): string => {
+      const m = new RegExp(`${name}:\\s*(#[0-9a-fA-F]{6})\\s*;`).exec(block);
+      assert.ok(m, name);
+      return m[1];
+    };
+    assert.ok(contrast(value("--dash-code-ink"), value("--dash-code")) >= 4.5);
+    assert.ok(contrast(value("--dash-code-dim"), value("--dash-code")) >= 4.5);
+    assert.ok(contrast(value("--dash-slip-ink"), value("--dash-slip")) >= 4.5);
+  }
 });
 
 const codeText = (markup: string, id: string): string => {
@@ -572,15 +672,6 @@ test("landing.css widens .land-note outside .land-two and keeps 40ch inside it",
 
 test("build fills the gzipped tracker size and keeps the dashboard tracker URL in the snippet", async () => {
   const built = await builtIndex();
-  const kb = formatKb(gzipSync(readFileSync(trackerFile)).length);
-  const take = elements(built, "section").find(({ attrs }) => attrs["aria-labelledby"] === "take-title");
-  assert.ok(take);
-  const { content } = take;
-  assert.ok(
-    elements(content, "li")
-      .map(elementText)
-      .some((text) => text.endsWith(` ${kb} kB`)),
-  );
   assert.ok(
     visibleText(codeText(built, "install-snippet").replace(/<\/?em>/g, "")).includes(
       'src="https://<your-dashboard-id>.icp.net/tracker.js"',
