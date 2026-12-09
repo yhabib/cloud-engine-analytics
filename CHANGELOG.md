@@ -11,6 +11,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ### Added
 
+- Install: `scripts/install.sh --engine <name>` deploys to an engine by name.
 - Dashboard app: owners see a low-memory banner on each page when the memory used reaches 80 % of the limit or the guard is on, and the settings have a Canister section with the memory used, the limit and the backend version.
 - Analytics canister: `resources` also returns `memoryLimitBytes` (3 GiB) and `lowMemory`, both `opt`, and `canister.yaml` sets `wasm_memory_limit: 3gib` and `wasm_memory_threshold: 256mib`. See Memory in the README.
 - Analytics canister: while the heap plus 256 MiB reaches the memory limit, beacons get HTTP 503 ("service unavailable") and are not stored, so owners can still delete data; the `lowmemory` hook writes a log line.
@@ -35,6 +36,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ### Changed
 
+- Docs: README.md and the docs page make the release bundle the main install and upgrade path (icp CLI only), with the source build as the second path.
 - Tracker: `tracker.js` and `tracker.auto.js` are about 147 B and 137 B smaller gzipped, with no change in behaviour.
 - Docs: README.md and the docs say that on a cloud engine page views and storage cost no cycles and the canisters hold 0 cycles; the cycle figure is kept only for a normal application subnet.
 - Dashboard app: the Canister box shows `Included in your engine` for Cycles when the balance is 0.

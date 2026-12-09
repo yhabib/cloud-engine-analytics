@@ -36,34 +36,30 @@
 <div class="docs-body">
 <section aria-labelledby="install-title">
 <h2 class="land-h2" id="install-title">Install the app</h2>
-<p>The app is two canisters: the backend and the dashboard. The engine console shows them as one app, "Analytics". You need git, Node.js (with npm), the icp CLI, mops and ic-wasm. The install script checks that they are installed. This line installs the last three:</p>
-<div class="land-code">
-<pre class="land-pre"><code id="docs-tools">npm install --global @icp-sdk/icp-cli@1.8.0 @icp-sdk/ic-wasm@0.11.1 ic-mops</code></pre>
-<button type="button" class="land-copy" data-copy="docs-tools" aria-live="polite">Copy</button>
-</div>
+<p>The app is two canisters: the backend and the dashboard. The engine console shows them as one app, "Analytics". Each release carries a ready-to-deploy bundle, so you need only the <code>icp</code> CLI (<code>npm install --global @icp-sdk/icp-cli@1.8.0</code>, or the install way of <a href="https://cli.internetcomputer.org/">cli.internetcomputer.org</a>) and an engine admin account. No git, Node.js build, mops or ic-wasm.</p>
 <h3>Install the app on your engine</h3>
-<p>Only an engine admin can create canisters. The subnet ID is on the Settings page of the engine.</p>
+<p>Only an engine admin can create canisters.</p>
 <div class="land-code">
-<pre class="land-pre"><code id="docs-install">git clone %GITHUB_URL%
-cd cloud-engine-analytics
-git checkout "$(git tag --list 'v*' --sort=-v:refname | head -n 1)"
+<pre class="land-pre"><code id="docs-bundle"># one time: link your engine admin identity
 icp identity link web <em>&lt;name&gt;</em> --app <em>&lt;engine-console-host&gt;</em>
 icp identity default <em>&lt;name&gt;</em>
-bash scripts/install.sh <em>&lt;subnet-id&gt;</em></code></pre>
-<button type="button" class="land-copy" data-copy="docs-install" aria-live="polite">Copy</button>
+
+# download and unpack the release
+curl -fsSLO https://github.com/yhabib/cloud-engine-analytics/releases/latest/download/cloud-engine-analytics.tar.gz
+mkdir analytics &amp;&amp; tar -xzf cloud-engine-analytics.tar.gz -C analytics
+cd analytics
+
+# deploy to your engine
+icp deploy -e ic --engine <em>&lt;your-engine&gt;</em></code></pre>
+<button type="button" class="land-copy" data-copy="docs-bundle" aria-live="polite">Copy</button>
 </div>
-<p>The checkout line picks the highest version tag. The script deploys both canisters to that subnet. If the project already has both canister IDs, the script points to the upgrade command. The end of its output looks like this:</p>
-<div class="land-code">
-<pre class="land-pre"><code>Installed Cloud Engine Analytics.
-Dashboard: https://<em>&lt;your-dashboard-id&gt;</em>.icp.net
-Backend: https://<em>&lt;your-backend-id&gt;</em>.icp.net
-Next step: open the dashboard, sign in with Internet Identity, and run this once with the principal it shows:
-  icp canister call -e ic analytics add_owner '(principal "<em>&lt;your-principal&gt;</em>")'</code></pre>
-</div>
+<p><code>--engine &lt;your-engine&gt;</code> takes the name of the engine. <code>--subnet &lt;subnet-id&gt;</code> works too (the subnet ID is on the Settings page of the engine).</p>
+<p>After the deploy the canister IDs are in <code>analytics/.icp/data/mappings/ic.ids.json</code> and in the engine console (app "Analytics": Backend and Dashboard). The dashboard URL is <code>https://&lt;app-id&gt;.icp.net</code>.</p>
+<p>To check the download, get <code>SHA256SUMS</code> from the same release on the <a href="%GITHUB_URL%/releases">releases page</a> and run <code>sha256sum --ignore-missing -c SHA256SUMS</code> in the folder with both files.</p>
 <p>On a cloud engine the app costs no cycles. The engine includes computation and storage, the canisters hold 0 cycles, and there is nothing to top up.</p>
 <h3>Add your site</h3>
-<p>Open the dashboard at the URL the script printed and sign in with Internet Identity.</p>
-<p>A new install has no owners. If the dashboard says "not an owner", it shows your principal. Run this command once from the repo folder, with the identity that deployed. It works because that identity is a controller.</p>
+<p>Open the dashboard (the "Open" button of the app in the engine console works too) and sign in with Internet Identity.</p>
+<p>A new install has no owners. If the dashboard says "not an owner", it shows your principal. Run this command once from the <code>analytics</code> folder (the repo folder for the source build), with the identity that deployed. It works there because the folder has <code>icp.yaml</code> and the ID mapping, and because that identity is a controller.</p>
 <div class="land-code">
 <pre class="land-pre"><code id="docs-owner">icp canister call -e ic analytics add_owner '(principal "<em>&lt;your-principal&gt;</em>")'</code></pre>
 <button type="button" class="land-copy" data-copy="docs-owner" aria-live="polite">Copy</button>
@@ -83,19 +79,52 @@ Next step: open the dashboard, sign in with Internet Identity, and run this once
 <button type="button" class="land-copy" data-copy="docs-snippet" aria-live="polite">Copy</button>
 </div>
 <h3>Upgrade</h3>
-<p>Run these commands from the repo folder: fetch the tags, check out the newest release and deploy. It keeps the data. See the <a href="%GITHUB_URL%/releases">releases page</a> for what changed.</p>
+<p>Read the <a href="%GITHUB_URL%/releases">releases page</a> for what changed. Then download the new archive, unpack it over the same folder and deploy there:</p>
 <div class="land-code">
-<pre class="land-pre"><code id="docs-upgrade">git fetch --tags
-git checkout "$(git tag --list 'v*' --sort=-v:refname | head -n 1)"
+<pre class="land-pre"><code id="docs-upgrade">curl -fsSLO https://github.com/yhabib/cloud-engine-analytics/releases/latest/download/cloud-engine-analytics.tar.gz
+tar -xzf cloud-engine-analytics.tar.gz -C analytics
+cd analytics
 icp deploy -e ic</code></pre>
 <button type="button" class="land-copy" data-copy="docs-upgrade" aria-live="polite">Copy</button>
 </div>
+<p>The folder keeps <code>.icp/</code>, so the deploy upgrades the two canisters and keeps the data.</p>
 <p>Never use reinstall. It deletes all data.</p>
-<p>The IDs of the installed canisters live only in the clone that installed them, in <code>.icp/data/mappings/ic.ids.json</code>. In a new clone without that file, <code>icp deploy -e ic</code> does not upgrade the existing canisters. Restore the file before the upgrade, with the IDs from the engine console (in the app "Analytics", Backend is <code>analytics</code> and Dashboard is <code>app</code>):</p>
+<p>The IDs of the installed canisters live only in the folder that installed them, in <code>.icp/data/mappings/ic.ids.json</code>. In a new folder or a new clone without that file, <code>icp deploy -e ic</code> does not upgrade the existing canisters. Restore the file before the upgrade, with the IDs from the engine console (in the app "Analytics", Backend is <code>analytics</code> and Dashboard is <code>app</code>):</p>
 <div class="land-code">
 <pre class="land-pre"><code id="docs-restore-ids">mkdir -p .icp/data/mappings
 printf '{"analytics":"%s","app":"%s"}\n' '<em>&lt;analytics-id&gt;</em>' '<em>&lt;app-id&gt;</em>' &gt; .icp/data/mappings/ic.ids.json</code></pre>
 <button type="button" class="land-copy" data-copy="docs-restore-ids" aria-live="polite">Copy</button>
+</div>
+<p>To upgrade a source build, run these commands from the repo folder:</p>
+<div class="land-code">
+<pre class="land-pre"><code id="docs-upgrade-source">git fetch --tags
+git checkout "$(git tag --list 'v*' --sort=-v:refname | head -n 1)"
+icp deploy -e ic</code></pre>
+<button type="button" class="land-copy" data-copy="docs-upgrade-source" aria-live="polite">Copy</button>
+</div>
+<h3>Build from the source</h3>
+<p>The second path builds the app yourself. You need git, Node.js 24 or later (with npm), the icp CLI, mops and ic-wasm. The install script checks that they are installed. This line installs the last three:</p>
+<div class="land-code">
+<pre class="land-pre"><code id="docs-tools">npm install --global @icp-sdk/icp-cli@1.8.0 @icp-sdk/ic-wasm@0.11.1 ic-mops</code></pre>
+<button type="button" class="land-copy" data-copy="docs-tools" aria-live="polite">Copy</button>
+</div>
+<p>Clone the repository, link your identity and run the install script:</p>
+<div class="land-code">
+<pre class="land-pre"><code id="docs-install">git clone %GITHUB_URL%
+cd cloud-engine-analytics
+git checkout "$(git tag --list 'v*' --sort=-v:refname | head -n 1)"
+icp identity link web <em>&lt;name&gt;</em> --app <em>&lt;engine-console-host&gt;</em>
+icp identity default <em>&lt;name&gt;</em>
+bash scripts/install.sh <em>&lt;subnet-id&gt;</em></code></pre>
+<button type="button" class="land-copy" data-copy="docs-install" aria-live="polite">Copy</button>
+</div>
+<p>The checkout line picks the highest version tag. The script deploys both canisters. <code>bash scripts/install.sh --engine &lt;name&gt;</code> works instead of the subnet ID. If the project already has both canister IDs, the script points to the upgrade command. The end of its output looks like this:</p>
+<div class="land-code">
+<pre class="land-pre"><code>Installed Cloud Engine Analytics.
+Dashboard: https://<em>&lt;your-dashboard-id&gt;</em>.icp.net
+Backend: https://<em>&lt;your-backend-id&gt;</em>.icp.net
+Next step: open the dashboard, sign in with Internet Identity, and run this once with the principal it shows:
+  icp canister call -e ic analytics add_owner '(principal "<em>&lt;your-principal&gt;</em>")'</code></pre>
 </div>
 </section>
 
