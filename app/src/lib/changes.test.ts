@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { type ChangeStats, describeChange, hourTotals, previousPeriod } from "./changes.ts";
+import { dayHours } from "./site-zone.ts";
+import { zoneOffsets } from "./zone-offsets.ts";
 
 const row = (key: string, visitors: number, views = visitors, sessions = visitors) => ({
   key,
@@ -155,12 +157,103 @@ describe("previousPeriod", () => {
       kind: "hours",
       fromHour: today * 24,
       toHour: today * 24 + 8,
+      prevDay: today - 1,
       prevFromHour: (today - 1) * 24,
       prevToHour: (today - 1) * 24 + 8,
     };
     expect(p("today", today, today)).toEqual(hours);
     expect(p("custom", today, today)).toEqual(hours);
     expect(p("today", today, today, { nowMs: today * DAY + 30 * 60000 })).toBeNull();
+  });
+
+  it("today compares complete hours in UTC+13 and UTC-8 and caps at previous day toHour", () => {
+    const auckland = [
+      { from: 1790431200, minutes: 780 },
+      { from: 1806760800, minutes: 720 },
+    ];
+    const dec7 = d(2026, 12, 7);
+    // 2026-12-06T15:00:40Z = 04:00:40 NZDT on Dec 7 -> 4 completed hours (00..03 local)
+    const nzNow = Date.UTC(2026, 11, 6, 15, 0, 40);
+    const nzToday = dayHours(auckland, dec7);
+    const nzPrev = dayHours(auckland, dec7 - 1);
+    expect(
+      previousPeriod({
+        rangeId: "today",
+        from: dec7,
+        to: dec7,
+        today: dec7,
+        nowMs: nzNow,
+        oldestDay: 0,
+        offsets: auckland,
+      }),
+    ).toEqual({
+      kind: "hours",
+      fromHour: nzToday.fromHour,
+      toHour: nzToday.fromHour + 3,
+      prevDay: dec7 - 1,
+      prevFromHour: nzPrev.fromHour,
+      prevToHour: nzPrev.fromHour + 3,
+    });
+    // 30 min after NZDT midnight -> k = 0 -> null
+    expect(
+      previousPeriod({
+        rangeId: "today",
+        from: dec7,
+        to: dec7,
+        today: dec7,
+        nowMs: Date.UTC(2026, 11, 6, 11, 30, 0),
+        oldestDay: 0,
+        offsets: auckland,
+      }),
+    ).toBeNull();
+
+    // UTC-8 (America/Los_Angeles winter): 2026-12-06T10:30:00Z = 02:30 PST -> 2 completed hours
+    const laWinter = [{ from: 0, minutes: -480 }];
+    const dec6 = d(2026, 12, 6);
+    const laToday = dayHours(laWinter, dec6);
+    const laPrev = dayHours(laWinter, dec6 - 1);
+    expect(
+      previousPeriod({
+        rangeId: "custom",
+        from: dec6,
+        to: dec6,
+        today: dec6,
+        nowMs: Date.UTC(2026, 11, 6, 10, 30, 0),
+        oldestDay: 0,
+        offsets: laWinter,
+      }),
+    ).toEqual({
+      kind: "hours",
+      fromHour: laToday.fromHour,
+      toHour: laToday.fromHour + 1,
+      prevDay: dec6 - 1,
+      prevFromHour: laPrev.fromHour,
+      prevToHour: laPrev.fromHour + 1,
+    });
+
+    // Day after 23-hour spring-forward day (2026-03-09 at 23:30 PDT = 23 completed hours, prev day has 23 hours)
+    const la2026 = zoneOffsets("America/Los_Angeles", Date.UTC(2026, 0, 1));
+    const mar9 = d(2026, 3, 9);
+    const mar9Hours = dayHours(la2026, mar9);
+    const mar8Hours = dayHours(la2026, mar9 - 1);
+    expect(
+      previousPeriod({
+        rangeId: "today",
+        from: mar9,
+        to: mar9,
+        today: mar9,
+        nowMs: Date.UTC(2026, 2, 10, 6, 30, 0), // 23:30 PDT -> k = 23
+        oldestDay: 0,
+        offsets: la2026,
+      }),
+    ).toEqual({
+      kind: "hours",
+      fromHour: mar9Hours.fromHour,
+      toHour: mar9Hours.fromHour + 22,
+      prevDay: mar9 - 1,
+      prevFromHour: mar8Hours.fromHour,
+      prevToHour: mar8Hours.toHour,
+    });
   });
 
   it("month to date uses the first days of the previous month", () => {

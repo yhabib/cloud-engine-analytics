@@ -10,8 +10,11 @@ import {
   seriesKind,
 } from "./shared.ts";
 import type { SiteState } from "../site/types.ts";
+import { dayHours, UTC_SITE_ZONE } from "./site-zone.ts";
 
-type Shown = Pick<SiteState, "range" | "from" | "to" | "day" | "metric" | "stats" | "hours" | "realtime">;
+type Shown = Pick<SiteState, "range" | "from" | "to" | "day" | "metric" | "stats" | "hours" | "realtime"> & {
+  siteZone?: SiteState["siteZone"];
+};
 
 // The series kind of a state: custom ranges depend on their days. null without a report.
 export function kindOf(state: Shown, today: number): string | null {
@@ -37,21 +40,26 @@ export function chartMetric(state: Pick<SiteState, "metric">, kind: string | nul
 export function seriesOf(state: Shown, kind: string | null, today: number, nowMs: number): Bucket[] {
   const stats = state.stats;
   if (!stats) return [];
-  if (kind === "hour") return hourBuckets(state.hours ?? [], state.from as number, nowMs);
+  if (kind === "hour") {
+    const day = state.from as number;
+    const { fromHour, toHour } = dayHours((state.siteZone ?? UTC_SITE_ZONE).offsets, day);
+    return hourBuckets(state.hours ?? [], day, fromHour, toHour, nowMs);
+  }
   if (kind === "minute") return minuteBuckets(state.realtime?.minutes ?? []);
   if (state.range === NOTE_RANGE) return noteBuckets(stats.days, state.day as number, today, stats.durations);
   return buckets(stats.days, state.range, stats.from, stats.to, stats.durations);
 }
 
 export function previousSeriesOf(
-  { range, previousRows }: Pick<SiteState, "range" | "previousRows">,
+  { range, previousRows, siteZone }: Pick<SiteState, "range" | "previousRows"> & { siteZone?: SiteState["siteZone"] },
   kind: string | null,
 ): Bucket[] {
   if ((kind === "day" || kind === "month") && previousRows?.kind === "days") {
     return buckets(previousRows.days, range, previousRows.from, previousRows.to, previousRows.durations);
   }
   if (kind === "hour" && previousRows?.kind === "hours") {
-    return hourBuckets(previousRows.hours, previousRows.fromHour / 24, Infinity);
+    const { fromHour, toHour } = dayHours((siteZone ?? UTC_SITE_ZONE).offsets, previousRows.day);
+    return hourBuckets(previousRows.hours, previousRows.day, fromHour, toHour, Infinity);
   }
   return [];
 }

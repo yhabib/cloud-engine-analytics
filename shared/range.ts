@@ -193,15 +193,31 @@ export function noteBuckets(
 const pad2 = (n: number): string => String(n).padStart(2, "0");
 const HOUR_MS = 3600000;
 
-export function hourBuckets(rows: HourRow[] | null | undefined, day: number, nowMs = Date.now()): Bucket[] {
+export function hourBuckets(
+  rows: HourRow[] | null | undefined,
+  day: number,
+  fromHour: number,
+  toHour: number,
+  nowMs?: number,
+): Bucket[];
+export function hourBuckets(rows: HourRow[] | null | undefined, day: number, nowMs?: number): Bucket[];
+export function hourBuckets(
+  rows: HourRow[] | null | undefined,
+  day: number,
+  fromHourOrNowMs?: number,
+  toHour?: number,
+  nowMs?: number,
+): Bucket[] {
+  const hasRange = toHour !== undefined;
+  const from = hasRange ? (fromHourOrNowMs as number) : day * 24;
+  const to = hasRange ? toHour : from + 23;
+  const nowHour = Math.floor((hasRange ? (nowMs ?? Date.now()) : (fromHourOrNowMs ?? Date.now())) / HOUR_MS);
   const byHour = new Map<number, HourRow>();
   for (const r of Array.isArray(rows) ? rows : []) byHour.set(Number(r.hour), r);
-  const nowHour = Math.floor(nowMs / HOUR_MS);
   const out: Bucket[] = [];
-  for (let i = 0; i < 24; i++) {
-    const hour = day * 24 + i;
+  for (let hour = from; hour <= to; hour++) {
     const future = hour > nowHour;
-    const b = { label: `${pad2(i)}:00`, start: day, hour, views: 0, sessions: 0, visitors: 0, bounces: 0, future };
+    const b: Bucket = { ...empty(`${pad2(((hour % 24) + 24) % 24)}:00`, day), hour, future };
     const r = future ? null : byHour.get(hour);
     if (r) add(b, r);
     out.push(b);

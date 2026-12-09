@@ -1,7 +1,17 @@
 import { describe, expect, it, vi } from "vitest";
 import type { NoteStorage } from "../lib/notes.ts";
 import { FILTER_RANGE_TOO_LARGE } from "../lib/filters.ts";
-import { type DayRow, type FullClient, type HourRow, isoOfDay, type Realtime } from "../lib/shared.ts";
+import {
+  type DayRow,
+  dayOfIso,
+  type FullClient,
+  type HourRow,
+  isoOfDay,
+  type Realtime,
+  type SiteTimeZone,
+} from "../lib/shared.ts";
+import { dayHours, UTC_SITE_ZONE } from "../lib/site-zone.ts";
+import { zoneOffsets } from "../lib/zone-offsets.ts";
 import {
   createSiteStore,
   LIVE_MS,
@@ -135,7 +145,7 @@ function makeClient(overrides: Partial<FullClient> = {}): FullClient {
     listViewers: vi.fn(async () => []),
     addViewer: vi.fn(async () => {}),
     removeViewer: vi.fn(async () => {}),
-    siteTimeZone: vi.fn(async () => ({ zone: "UTC", offsets: [{ from: 0, minutes: 0 }], setAt: null })),
+    siteTimeZone: vi.fn(async () => ({ zone: "UTC", offsets: [{ from: 0, minutes: 0 }], setAt: null, since: null })),
     setSiteTimeZone: vi.fn(async () => {}),
     ...overrides,
   };
@@ -727,7 +737,7 @@ describe("change sentence periods", () => {
     expect(hourly).toHaveBeenCalledWith("landing", fromHour, fromHour + 23);
     expect(statsCalls(client).some(([, f]) => f === TODAY - 1)).toBe(false);
     expect(state.previous?.total?.visitors).toBe(12);
-    expect(state.previousRows).toEqual({ kind: "hours", fromHour, hours: hourRows(fromHour, 24) });
+    expect(state.previousRows).toEqual({ kind: "hours", day: TODAY - 1, fromHour, hours: hourRows(fromHour, 24) });
     expect(state.current?.total?.visitors).toBe(12);
   });
 
@@ -936,7 +946,7 @@ describe("site filters", () => {
     );
     expect(client.filteredStats).toHaveBeenCalledWith("landing", TODAY - 1, TODAY - 1, [PATH]);
     const s = store.getState();
-    expect(s.previousRows).toMatchObject({ kind: "hours", fromHour: (TODAY - 1) * 24 });
+    expect(s.previousRows).toMatchObject({ kind: "hours", day: TODAY - 1, fromHour: (TODAY - 1) * 24 });
     expect(s.previous?.total?.views).toBe(3);
     expect(s.current?.total?.views).toBe(3);
     store.dispose();
@@ -1165,6 +1175,211 @@ describe("site goals", () => {
     resolveFirst({ firstDay: TODAY - 6, partial: false, visitors: 10, goals: [] });
     await flush();
     expect(store.getState().goals.data?.visitors).toBe(40);
+    store.dispose();
+  });
+});
+
+describe("site time zone", () => {
+  const AUCKLAND: SiteTimeZone = {
+    zone: "Pacific/Auckland",
+    offsets: [
+      { from: 1790431200, minutes: 780 },
+      { from: 1806760800, minutes: 720 },
+    ],
+    setAt: 1796000000000,
+    since: dayOfIso("2026-12-01") as number,
+  };
+  const LA_2026: SiteTimeZone = {
+    zone: "America/Los_Angeles",
+    offsets: zoneOffsets("America/Los_Angeles", Date.UTC(2026, 0, 1)),
+    setAt: 1796000000000,
+    since: null,
+  };
+
+  it("loads siteTimeZone first, then queries stats and hourly using the site's local day", async () => {
+    const nowMs = Date.UTC(2026, 11, 6, 15, 0, 40); // 2026-12-07 04:00:40 NZDT -> day 20794
+    const dec7 = 20794;
+    const dec7Hours = dayHours(AUCKLAND.offsets, dec7);
+    const dec6Hours = dayHours(AUCKLAND.offsets, dec7 - 1);
+    const client = makeClient({
+      siteTimeZone: vi.fn(async () => AUCKLAND),
+      hourly: vi.fn(
+        async (_site: string, fromHour: number, toHour: number): Promise<HourRow[]> => [
+          { hour: fromHour, views: 5, sessions: 3, visitors: 2, bounces: 0 },
+          { hour: toHour, views: 1, sessions: 1, visitors: 1, bounces: 0 },
+        ],
+      ),
+    });
+    const timers = makeFakeTimers();
+    const store = createSiteStore({
+      client,
+      site: "landing",
+      canister: null,
+      signedIn: false,
+      search: "?id=landing&range=today",
+      now: () => nowMs,
+      setTimer: timers.setTimer,
+      clearTimer: timers.clearTimer,
+    });
+
+    await store.start();
+    await flush();
+
+    expect(client.siteTimeZone).toHaveBeenCalledWith("landing");
+    expect(client.stats).toHaveBeenCalledWith("landing", dec7, dec7);
+    expect(client.hourly).toHaveBeenCalledWith("landing", dec7Hours.fromHour, dec7Hours.toHour);
+    expect(client.hourly).toHaveBeenCalledWith("landing", dec6Hours.fromHour, dec6Hours.toHour);
+    const s = store.getState();
+    expect(s.siteZone).toEqual(AUCKLAND);
+    expect(s.from).toBe(dec7);
+    expect(s.to).toBe(dec7);
+    expect(s.previousRows).toMatchObject({ kind: "hours", day: dec7 - 1, fromHour: dec6Hours.fromHour });
+    store.dispose();
+  });
+
+  it("queries all 25 UTC hours for a 25-hour Yesterday", async () => {
+    const nov2 = dayOfIso("2026-11-02") as number;
+    const nov1 = nov2 - 1;
+    const nov1Hours = dayHours(LA_2026.offsets, nov1);
+    expect(nov1Hours.toHour - nov1Hours.fromHour + 1).toBe(25);
+    const client = makeClient({
+      siteTimeZone: vi.fn(async () => LA_2026),
+    });
+    const timers = makeFakeTimers();
+    const store = createSiteStore({
+      client,
+      site: "landing",
+      canister: null,
+      signedIn: false,
+      search: "?id=landing&range=yesterday",
+      now: () => Date.UTC(2026, 10, 2, 18, 0, 0), // 10:00 PST on Nov 2
+      setTimer: timers.setTimer,
+      clearTimer: timers.clearTimer,
+    });
+
+    await store.start();
+    await flush();
+
+    expect(client.stats).toHaveBeenCalledWith("landing", nov1, nov1);
+    expect(client.hourly).toHaveBeenCalledWith("landing", nov1Hours.fromHour, nov1Hours.toHour);
+    store.dispose();
+  });
+
+  it("converts filtered hours for both the shown day and the previous day", async () => {
+    const nowMs = Date.UTC(2026, 11, 6, 15, 0, 40); // 04:00:40 NZDT on Dec 7 (day 20794)
+    const dec7 = 20794;
+    const dec6 = dec7 - 1;
+    const dec7Hours = dayHours(AUCKLAND.offsets, dec7);
+    const dec6Hours = dayHours(AUCKLAND.offsets, dec6);
+    const client = makeClient({
+      siteTimeZone: vi.fn(async () => AUCKLAND),
+      filteredStats: vi.fn(async (site: string, from: number, to: number) => {
+        const { eventDays: _e, rejected: _r, engagement: _g, ...base } = makeStats(site, from, to, 4);
+        return {
+          ...base,
+          firstDay: dec6,
+          partial: false,
+          hours: [
+            { hour: from * 24 + 1, views: 6, sessions: 4, visitors: 3, bounces: 0 },
+            { hour: (from - 1) * 24 + 23, views: 99, sessions: 99, visitors: 99, bounces: 0 },
+          ],
+        };
+      }),
+    });
+    const timers = makeFakeTimers();
+    const store = createSiteStore({
+      client,
+      site: "landing",
+      canister: null,
+      signedIn: false,
+      search: "?id=landing&range=today&f.path=/docs/",
+      now: () => nowMs,
+      setTimer: timers.setTimer,
+      clearTimer: timers.clearTimer,
+    });
+
+    await store.start();
+    await flush();
+
+    expect(client.filteredStats).toHaveBeenCalledWith("landing", dec7, dec7, [{ dimension: "path", keys: ["/docs/"] }]);
+    expect(client.filteredStats).toHaveBeenCalledWith("landing", dec6, dec6, [{ dimension: "path", keys: ["/docs/"] }]);
+    const s = store.getState();
+    expect(s.hours).toEqual([{ hour: dec7Hours.fromHour + 1, views: 6, sessions: 4, visitors: 3, bounces: 0 }]);
+    expect(s.previousRows).toEqual({
+      kind: "hours",
+      day: dec6,
+      fromHour: dec6Hours.fromHour,
+      hours: [{ hour: dec6Hours.fromHour + 1, views: 6, sessions: 4, visitors: 3, bounces: 0 }],
+    });
+    expect(s.current?.total?.views).toBe(6);
+    expect(s.previous?.total?.views).toBe(6);
+    store.dispose();
+  });
+
+  it("selectCustomRange accepts the site's today even when ahead of UTC today", async () => {
+    const nowMs = Date.UTC(2026, 11, 6, 15, 0, 40); // UTC day is 20793, Auckland today is 20794
+    const dec7 = 20794;
+    const client = makeClient({ siteTimeZone: vi.fn(async () => AUCKLAND) });
+    const timers = makeFakeTimers();
+    const store = createSiteStore({
+      client,
+      site: "landing",
+      canister: null,
+      signedIn: false,
+      search: "?id=landing&range=7d",
+      now: () => nowMs,
+      setTimer: timers.setTimer,
+      clearTimer: timers.clearTimer,
+    });
+
+    await store.start();
+    await flush();
+
+    store.selectCustomRange(dec7 - 2, dec7);
+    await flush();
+
+    expect(store.getState().range).toBe("custom");
+    expect(store.getState().from).toBe(dec7 - 2);
+    expect(store.getState().to).toBe(dec7);
+    expect(client.stats).toHaveBeenCalledWith("landing", dec7 - 2, dec7);
+
+    // Day after site's today is still rejected
+    store.selectCustomRange(dec7, dec7 + 1);
+    await flush();
+    expect(store.getState().to).toBe(dec7);
+    store.dispose();
+  });
+
+  it("falls back to UTC when siteTimeZone rejects", async () => {
+    const nowMs = Date.UTC(2026, 11, 6, 15, 0, 40); // UTC day is 20793
+    const dec6 = 20793;
+    const client = makeClient({
+      siteTimeZone: vi.fn(async () => {
+        throw new Error("time zone unavailable");
+      }),
+    });
+    const timers = makeFakeTimers();
+    const store = createSiteStore({
+      client,
+      site: "landing",
+      canister: null,
+      signedIn: false,
+      search: "?id=landing&range=today",
+      now: () => nowMs,
+      setTimer: timers.setTimer,
+      clearTimer: timers.clearTimer,
+    });
+
+    await store.start();
+    await flush();
+
+    const s = store.getState();
+    expect(s.status).toBe("ready");
+    expect(s.siteZone).toEqual(UTC_SITE_ZONE);
+    expect(s.from).toBe(dec6);
+    expect(s.to).toBe(dec6);
+    expect(client.stats).toHaveBeenCalledWith("landing", dec6, dec6);
+    expect(client.hourly).toHaveBeenCalledWith("landing", dec6 * 24, dec6 * 24 + 23);
     store.dispose();
   });
 });
