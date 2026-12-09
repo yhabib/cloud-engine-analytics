@@ -9,6 +9,7 @@ import Event "Event";
 import FilteredStats "FilteredStats";
 import Goals "Goals";
 import Health "Health";
+import HitProps "HitProps";
 import Hits "Hits";
 import Hourly "Hourly";
 import Http "Http";
@@ -79,6 +80,11 @@ persistent actor Analytics {
   // deploy: it starts empty on the upgrade that adds it; the other vars are unchanged.
   var hits : Hits.State = Hits.empty();
 
+  // Custom properties of the event rows of `hits`, one side list for each site and day (a side list
+  // goes with its block). Added after the first deploy: it starts empty on the upgrade that adds
+  // it; the other vars are unchanged.
+  var hitProps : HitProps.State = HitProps.empty();
+
   // Sum of the session durations in seconds per site and UTC day. Added after the first deploy:
   // it starts empty on the upgrade that adds it; the other vars are unchanged.
   var durations : Durations.State = Durations.empty();
@@ -119,13 +125,14 @@ persistent actor Analytics {
   };
 
   func siteState() : SiteReset.State {
-    { days = dayStateV5; live = liveState; hits; durations; salts = siteSalts };
+    { days = dayStateV5; live = liveState; hits; hitProps; durations; salts = siteSalts };
   };
 
   func storeSiteState(s : SiteReset.State) {
     dayStateV5 := s.days;
     liveState := s.live;
     hits := s.hits;
+    hitProps := s.hitProps;
     durations := s.durations;
     siteSalts := s.salts;
   };
@@ -367,7 +374,10 @@ persistent actor Analytics {
         utmCampaign = stored.utmCampaign; ref = stored.ref; device = stored.device; browser = stored.browser;
         os = stored.os; language = stored.language; timeZone = stored.timeZone; eventName; eventValue;
       };
-      hits := Hits.recordOn(hits, site.id, keys.visitorKey, now, today, Int.abs(entry.start), input, counted.sessions == 1 and hit.name == Types.pageview, Hits.maxRowsPerDay);
+      let props = if (hit.name == Types.pageview) [] else pv.props;
+      let (nextHits, nextHitProps) = Hits.recordWithProps(hits, hitProps, site.id, keys.visitorKey, now, today, Int.abs(entry.start), input, counted.sessions == 1 and hit.name == Types.pageview, Hits.maxRowsPerDay, props);
+      hits := nextHits;
+      hitProps := nextHitProps;
       if (hit.name == Types.pageview) {
         durations := Durations.add(durations, site.id, today, counted.seconds);
         hourlyState := Hourly.record(hourlyState, site.id, now, counted);
@@ -393,6 +403,7 @@ persistent actor Analytics {
     hourlyState := Hourly.deleteSite(hourlyState, site);
     rejects := Rejects.deleteSite(rejects, site);
     hits := Hits.deleteSite(hits, site);
+    hitProps := HitProps.deleteSite(hitProps, site);
     durations := Durations.deleteSite(durations, site);
     engagement := Engagement.deleteSite(engagement, site);
   };

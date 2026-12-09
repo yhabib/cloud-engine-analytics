@@ -1,6 +1,7 @@
 import PureMap "mo:core/pure/Map";
 import Text "mo:core/Text";
 import Durations "Durations";
+import HitProps "HitProps";
 import Hits "Hits";
 import Live "Live";
 import SiteDays "SiteDays";
@@ -9,22 +10,26 @@ import Types "Types";
 import Visitor "Visitor";
 
 /// The reset of one site at its local midnight (or when its zone changes): its salt, session
-/// state, live visitors and raw-hit visitor numbers go. Pure; no other site is touched.
+/// state, live visitors and raw-hit visitor numbers go; the side lists of the dropped raw-hit blocks go too. Pure; no other site is touched.
 module {
   public type State = {
     days : Store.State;
     live : Live.State;
     hits : Hits.State;
+    hitProps : HitProps.State;
     durations : Durations.State;
     salts : PureMap.Map<Text, Visitor.Salt>;
   };
 
   /// Resets `site` for its day `today`.
   public func run(s : State, site : Text, today : Nat) : State {
+    let hits = Hits.resetSite(s.hits, site, today);
     {
       days = Store.resetSite(s.days, site, today);
       live = Live.deleteSite(s.live, site);
-      hits = Hits.resetSite(s.hits, site, today);
+      hits;
+      // The side list goes with its block: dropped with it, frozen with it.
+      hitProps = HitProps.retainSite(s.hitProps, site, func(d) = Hits.hasBlock(hits, site, d), today);
       durations = Durations.pruneSite(s.durations, site, today);
       salts = PureMap.remove(s.salts, Text.compare, site);
     };

@@ -9,6 +9,7 @@ import Nat64 "mo:core/Nat64";
 import Text "mo:core/Text";
 import VarArray "mo:core/VarArray";
 import PureMap "mo:core/pure/Map";
+import HitProps "HitProps";
 import Visitor "Visitor";
 
 module {
@@ -68,7 +69,13 @@ module {
   //   bits 20..29 (10 bits): dim 10 timeZone
   //   bits 30..39 (10 bits): dim 11 eventName  (0 = page view)
   //   bits 40..49 (10 bits): dim 12 eventValue (0 = no value)
-  let versionV1 : Nat = 1;
+  //
+  // Version 2 blocks (all blocks created from the custom-properties change on) have the same row
+  // format and may also have properties: dimension 13 maps property names to ids 1..32
+  // (`maxPropNames`), and the values of name id i are in dimension 13 + i (ids 1..1000, then the
+  // "(other)" id for every new value). The entries (row, name id, value id) are in the side list
+  // of `HitProps`, outside the block. A version-1 block has no properties and never gets any.
+  let versionV2 : Nat = 2;
   let bytesPerRowV1 : Nat = 23;
   // 2840 * 23 = 65_320 bytes: fits inside one 64 KiB Wasm page with < 0.4% overhead.
   let chunkRows : Nat = 2840;
@@ -87,6 +94,11 @@ module {
   public let dimTimeZone : Nat = 10;
   public let dimEventName : Nat = 11;
   public let dimEventValue : Nat = 12;
+  /// Property names of a version-2 block (ids 1..`maxPropNames`); the values of name id i are in
+  /// dimension `dimPropName + i`.
+  public let dimPropName : Nat = 13;
+  /// Most property names in one block; a property with a new name beyond it is not stored.
+  public let maxPropNames : Nat = 32;
 
   type Tables = PureMap.Map<Nat, PureMap.Map<Text, Nat>>;
 
@@ -179,7 +191,7 @@ module {
 
   func emptyBlock(startSec : Nat) : Block = {
     start = startSec;
-    version = versionV1;
+    version = versionV2;
     count = 0;
     full = false;
     nextVisitor = 1;
@@ -553,6 +565,28 @@ module {
     newSession : Bool,
     maxRows : Nat,
   ) : State {
+    let (s1, _) = recordWithProps(s, HitProps.empty(), site, visitor, nowNs, today, startSec, input, newSession, maxRows, []);
+    s1;
+  };
+
+  /// `recordOn` that also stores the custom properties `props` (name, value) of the row in the
+  /// side list `side`, and returns both states. Only a stored row of an event (`eventName != ""`)
+  /// in a version-2 block gets properties; a property whose name is the 33rd new name of the block
+  /// is not stored; a value beyond 1000 distinct values of a name becomes "(other)". Same
+  /// in-place buffer rule as `record`, for the rows and for the side list.
+  public func recordWithProps(
+    s : State,
+    side : HitProps.State,
+    site : Text,
+    visitor : Text,
+    nowNs : Int,
+    today : Nat,
+    startSec : Nat,
+    input : Input,
+    newSession : Bool,
+    maxRows : Nat,
+    props : [(Text, Text)],
+  ) : (State, HitProps.State) {
     let s1 = s;
     let ds = switch (PureMap.get(s1.sites, Text.compare, site)) {
       case (?x) x;
@@ -604,7 +638,7 @@ module {
     if (block.count >= maxRows) {
       let nb : Block = { block with full = true; nextVisitor };
       let sites = PureMap.add(s1.sites, Text.compare, site, PureMap.add(ds, Nat.compare, today, nb));
-      return { s1 with sites; visitors };
+      return ({ s1 with sites; visitors }, side);
     };
 
     let (t0, idPath) = internDim(block.tables, dimPath, input.path, false);
@@ -619,7 +653,7 @@ module {
     let (t9, idLanguage) = internDim(t8, dimLanguage, input.language, false);
     let (t10, idTimeZone) = internDim(t9, dimTimeZone, input.timeZone, false);
     let (t11, idEventName) = internDim(t10, dimEventName, input.eventName, true);
-    let (tables, idEventValue) = internDim(t11, dimEventValue, input.eventValue, true);
+    let (t12, idEventValue) = internDim(t11, dimEventValue, input.eventValue, true);
 
     let (w0, w1, w2) = packRow({
       minute = minuteOf(block.start, nowNs);
@@ -662,6 +696,23 @@ module {
       Array.concat(block.chunks, [VarArray.toBlob(active)]);
     } else block.chunks;
 
+    var tables = t12;
+    var nextSide = side;
+    if (input.eventName != "" and block.version >= versionV2) {
+      for ((name, value) in props.vals()) {
+        let nameTable = switch (PureMap.get(tables, Nat.compare, dimPropName)) {
+          case (?m) m;
+          case null PureMap.empty<Text, Nat>();
+        };
+        if (PureMap.size(nameTable) < maxPropNames or PureMap.get(nameTable, Text.compare, name) != null) {
+          let (t13, idName) = internDim(tables, dimPropName, name, false);
+          let (t14, idValue) = internDim(t13, dimPropName + idName, value, true);
+          tables := t14;
+          nextSide := HitProps.add(nextSide, site, today, rowIdx, idName, idValue);
+        };
+      };
+    };
+
     let nb : Block = {
       block with
       count = rowIdx + 1;
@@ -671,7 +722,44 @@ module {
       tables;
     };
     let sites = PureMap.add(s1.sites, Text.compare, site, PureMap.add(ds, Nat.compare, today, nb));
-    { s1 with sites; visitors };
+    ({ s1 with sites; visitors }, nextSide);
+  };
+
+  /// True when the block can have properties (version 2); a version-1 block never has any.
+  public func hasProps(b : Block) : Bool = b.version >= versionV2;
+
+  /// True when `site` has a block of `day`.
+  public func hasBlock(s : State, site : Text, day : Nat) : Bool {
+    switch (PureMap.get(s.sites, Text.compare, site)) {
+      case null false;
+      case (?ds) PureMap.containsKey(ds, Nat.compare, day);
+    };
+  };
+
+  /// `resetDay` that also drops the side lists of the blocks it drops and freezes those of past days.
+  public func resetDayWithProps(s : State, side : HitProps.State, today : Nat) : (State, HitProps.State) {
+    let s1 = resetDay(s, today);
+    (s1, HitProps.retain(side, func(site, d) = hasBlock(s1, site, d), today));
+  };
+
+  /// The property names of the block as texts indexed by name id (index 0 is ""); size 33 at most.
+  public func propNames(b : Block) : [Text] = textsOf(b, dimPropName);
+
+  /// The values of property name id `nameId` as texts indexed by value id (index 0 is "").
+  /// Includes "(other)" when the block has overflowed. [""] for an unknown id.
+  public func propValues(b : Block, nameId : Nat) : [Text] = textsOf(b, dimPropName + nameId);
+
+  /// The id of property name `name` in the block; null when it has none of that name.
+  public func propNameId(b : Block, name : Text) : ?Nat = idOf(b, dimPropName, name);
+
+  /// The id of `value` in the values of name id `nameId`; null when it was never stored (it is
+  /// stored as "(other)" when the block overflowed).
+  public func propValueId(b : Block, nameId : Nat, value : Text) : ?Nat = idOf(b, dimPropName + nameId, value);
+
+  /// The entries of the side list `side` of the block as columns (row, name id, value id), in row
+  /// order. No allocation per entry. Empty for a version-1 block or a null side list.
+  public func propColumns(b : Block, side : ?HitProps.Side) : HitProps.Columns {
+    HitProps.columns(if (hasProps(b)) side else null);
   };
 
   /// Unpacks all rows of `(site, day)` with numeric dimension ids (for tests).
