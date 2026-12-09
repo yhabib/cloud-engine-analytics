@@ -1,10 +1,10 @@
-import { start } from "./tracker";
+import { start, type TrackValue } from "./tracker";
 
 declare global {
   interface Window {
     cea?: {
-      q?: [string, string?][];
-      track: (name: string, value?: string) => void;
+      q?: [string, TrackValue?][];
+      track: (name: string, value?: TrackValue) => void;
     };
   }
 }

@@ -1,7 +1,11 @@
-import { post } from "./beacon";
+import { encodeBody, post, type PropValue } from "./beacon";
 import { groupPath, parsePatterns } from "./paths";
 
-type Tracker = { track: (name: string, value?: string) => void };
+export type TrackProps = Record<string, PropValue>;
+export type TrackOptions = { value?: string; props?: TrackProps };
+export type TrackValue = string | TrackOptions;
+
+type Tracker = { track: (name: string, value?: TrackValue) => void };
 
 type Win = {
   location: { hostname: string; pathname: string; search: string; hash?: string };
@@ -15,7 +19,7 @@ type Win = {
     addEventListener?: (type: string, fn: () => void, opts?: { once?: boolean }) => void;
   };
   addEventListener: (type: string, fn: (e?: { persisted?: boolean }) => void) => void;
-  __cea?: Record<string, Tracker>;
+  __cea?: Record<string, unknown>;
 };
 
 export type Script = { getAttribute(name: string): string | null } | null;
@@ -42,7 +46,7 @@ export function start(win: Win, script: Script): Tracker {
     return none;
   const endpoint = url.replace(/\/+$/, "") + "/e?site=" + encodeURIComponent(site);
   if (!win.__cea) Object.defineProperty(win, "__cea", { value: {} });
-  const reg = win.__cea!;
+  const reg = win.__cea as Record<string, Tracker>;
   if (reg[endpoint]) return reg[endpoint];
 
   const hashRoutes = a("hash-routes") !== "false";
@@ -59,7 +63,7 @@ export function start(win: Win, script: Script): Tracker {
       return "";
     }
   };
-  const emit = (n: string, v?: string) => {
+  const emit = (n: string, v?: TrackValue) => {
     const q = new URLSearchParams(location.search);
     const g = (k: string) => q.get(k) || "";
     const vals = [
@@ -76,12 +80,16 @@ export function start(win: Win, script: Script): Tracker {
       tryGet(() => navigator.language),
       tryGet(() => Intl.DateTimeFormat().resolvedOptions().timeZone),
     ];
-    const b = new URLSearchParams([..."nprumcflz"].map((k, i) => [k, vals[i]]));
-    if (n && v && typeof v === "string") b.append("v", v);
-    post(endpoint, "" + b);
+    post(
+      endpoint,
+      encodeBody(
+        [..."nprumcflz"].map((k, i) => [k, vals[i]]),
+        v,
+      ),
+    );
   };
   let last = "";
-  let pending: [string, string | undefined][] | null = doc.prerendering ? [] : null;
+  let pending: [string, TrackValue | undefined][] | null = doc.prerendering ? [] : null;
   const view = () => {
     last = path();
     emit("");
