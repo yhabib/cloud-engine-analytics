@@ -259,6 +259,7 @@ persistent actor Analytics {
       #add_viewer : () -> (site : Text, p : Principal);
       #conversions : () -> (site : Text, from : Nat, to : Nat, filters : [Types.Filter]);
       #delete_site_data : () -> (site : Text);
+      #event_props : () -> (site : Text, from : Nat, to : Nat, event : Text, filters : [Types.Filter]);
       #get_owners : () -> ();
       #filtered_stats : () -> (site : Text, from : Nat, to : Nat, filters : [Types.Filter]);
       #health : () -> ();
@@ -577,14 +578,21 @@ persistent actor Analytics {
   public shared query ({ caller }) func filtered_stats(site : Text, from : Nat, to : Nat, filters : [Types.Filter]) : async Types.FilteredStatsResult {
     if (not Sites.canRead(sites, publicSites, site, Owners.isOwner(owners, caller) or Viewers.isViewer(siteViewers, site, caller))) return #err(Errors.notAuthorized);
     if (from > to) return #err(Errors.invalidRange);
-    FilteredStats.computeOn(hits, site, from, to, filters, Goals.get(siteGoals, site), siteDay(site), Hits.maxScanRows);
+    FilteredStats.computeWithProps(hits, hitProps, site, from, to, filters, Goals.get(siteGoals, site), siteDay(site), Hits.maxScanRows);
   };
 
   // Per goal of the site: the rows that match it and their visitors, in the sessions that match the filters.
   public shared query ({ caller }) func conversions(site : Text, from : Nat, to : Nat, filters : [Types.Filter]) : async Types.ConversionsResult {
     if (not Sites.canRead(sites, publicSites, site, Owners.isOwner(owners, caller) or Viewers.isViewer(siteViewers, site, caller))) return #err(Errors.notAuthorized);
     if (from > to) return #err(Errors.invalidRange);
-    FilteredStats.conversionsOn(hits, site, from, to, filters, Goals.get(siteGoals, site), siteDay(site), Hits.maxScanRows);
+    FilteredStats.conversionsWithProps(hits, hitProps, site, from, to, filters, Goals.get(siteGoals, site), siteDay(site), Hits.maxScanRows);
+  };
+
+  // The property values of the rows of one event in the sessions that match the filters.
+  public shared query ({ caller }) func event_props(site : Text, from : Nat, to : Nat, event : Text, filters : [Types.Filter]) : async Types.EventPropsResult {
+    if (not Sites.canRead(sites, publicSites, site, Owners.isOwner(owners, caller) or Viewers.isViewer(siteViewers, site, caller))) return #err(Errors.notAuthorized);
+    if (from > to) return #err(Errors.invalidRange);
+    FilteredStats.eventPropsOn(hits, hitProps, site, from, to, event, filters, Goals.get(siteGoals, site), siteDay(site), Hits.maxScanRows);
   };
 
   public shared query ({ caller }) func hourly(site : Text, fromHour : Nat, toHour : Nat) : async Types.HourRowsResult {

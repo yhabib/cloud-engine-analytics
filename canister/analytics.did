@@ -114,6 +114,17 @@ type RawHitDay =
    full: bool;
    rows: nat;
  };
+type PropValueRow = 
+ record {
+   count: nat;
+   value: text;
+   visitors: nat;
+ };
+type PropRows = 
+ record {
+   name: text;
+   values: vec PropValueRow;
+ };
 type PrincipalsResult = 
  variant {
    err: text;
@@ -242,6 +253,17 @@ type EventRow =
    name: text;
    visitors: nat;
  };
+type EventPropsResult = 
+ variant {
+   err: text;
+   ok: EventProps;
+ };
+type EventProps = 
+ record {
+   firstDay: opt nat;
+   partial: bool;
+   props: vec PropRows;
+ };
 type EventDayRow = 
  record {
    count: nat;
@@ -295,6 +317,8 @@ service : {
   conversions: (site: text, from: nat, to: nat, filters: vec Filter) ->
    (ConversionsResult) query;
   delete_site_data: (site: text) -> (UnitResult);
+  event_props: (site: text, from: nat, to: nat, event: text, filters:
+   vec Filter) -> (EventPropsResult) query;
   filtered_stats: (site: text, from: nat, to: nat, filters: vec Filter) ->
    (FilteredStatsResult) query;
   get_owners: () -> (PrincipalsResult) query;

@@ -88,11 +88,16 @@ export type Goal = { name: string; kind: GoalKind; currency: string | null };
 export type GoalConversions = { name: string; conversions: number; visitors: number };
 export type Conversions = { firstDay: number | null; partial: boolean; visitors: number; goals: GoalConversions[] };
 
+export type PropValueRow = { value: string; count: number; visitors: number };
+export type PropRows = { name: string; values: PropValueRow[] };
+export type EventProps = { firstDay: number | null; partial: boolean; props: PropRows[] };
+
 export type Client = {
   version(): Promise<string>;
   stats(site: string, from: number, to: number): Promise<Stats>;
   filteredStats(site: string, from: number, to: number, filters: Filter[]): Promise<FilteredStats>;
   conversions(site: string, from: number, to: number, filters: Filter[]): Promise<Conversions>;
+  eventProps(site: string, from: number, to: number, event: string, filters: Filter[]): Promise<EventProps>;
   hourly(site: string, fromHour: number, toHour: number): Promise<HourRow[]>;
   overview(fromHour: number, toHour: number): Promise<SiteHours[]>;
   realtime(site: string): Promise<Realtime>;

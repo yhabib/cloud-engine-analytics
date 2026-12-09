@@ -218,6 +218,46 @@ test("conversions gets BigInt from/to and the filters as given, and maps the rep
   expect((await c.conversions("s1", 11, 20, [])).firstDay).toBe(7);
 });
 
+test("idlFactory has event_props as a query with five arguments and one result", () => {
+  const f = idlFactory({ IDL })._fields.find(([name]) => name === "event_props")?.[1];
+  expect(f.annotations).toStrictEqual(["query"]);
+  expect(f.argTypes.length).toBe(5);
+  expect(f.retTypes.length).toBe(1);
+});
+
+test("eventProps gets BigInt from/to, the event and the filters, and maps the reply", async () => {
+  let args;
+  const filters = [{ dimension: "prop:plan", keys: ["pro"] }];
+  const actor = {
+    event_props: async (...a) => {
+      args = a;
+      return {
+        ok: {
+          firstDay: a[1] === 10n ? [] : [7n],
+          partial: true,
+          props: [{ name: "plan", values: [{ value: "pro", count: 5n, visitors: 3n }] }],
+        },
+      };
+    },
+  };
+  const c = createClient({ actor });
+  const none = await c.eventProps("s1", 10, 20, "signup", filters);
+  expect(args).toStrictEqual(["s1", 10n, 20n, "signup", filters]);
+  expect(none).toStrictEqual({
+    firstDay: null,
+    partial: true,
+    props: [{ name: "plan", values: [{ value: "pro", count: 5, visitors: 3 }] }],
+  });
+  expect((await c.eventProps("s1", 11, 20, "signup", [])).firstDay).toBe(7);
+});
+
+test("eventProps throws the err text", async () => {
+  const actor = { event_props: async () => ({ err: "invalid filter" }) };
+  await expect(createClient({ actor }).eventProps("s", 1, 2, "e", [])).rejects.toSatisfy(
+    (e) => e instanceof Error && e.message === "invalid filter",
+  );
+});
+
 test("conversions throws the err text", async () => {
   const actor = { conversions: async () => ({ err: "range too large for a filter" }) };
   await expect(createClient({ actor }).conversions("s", 1, 2, [])).rejects.toSatisfy(

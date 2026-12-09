@@ -5,6 +5,7 @@ import Nat "mo:core/Nat";
 import Result "mo:core/Result";
 import Errors "../src/Errors";
 import FilteredStats "../src/FilteredStats";
+import HitProps "../src/HitProps";
 import Hits "../src/Hits";
 import Stats "../src/Stats";
 import Store "../src/Store";
@@ -61,6 +62,44 @@ func base() : Hits.State {
 let now10 = 10 * dayNs + 23 * hourNs;
 
 suite("FilteredStats", func() {
+  suite("prop: dimension", func() {
+    test("validation by rule B", func() {
+      assert FilteredStats.validate([f("prop:plan", ["x"]), f("prop:size", ["y"])]);
+      assert not FilteredStats.validate([f("prop:", ["x"])]);
+      assert not FilteredStats.validate([f("prop:a-b", ["x"])]);
+      assert not FilteredStats.validate([f("prop:plan", ["x"]), f("prop:plan", ["y"])]);
+      assert not FilteredStats.validate([f("prop:plan", [])]);
+      assert errOf(FilteredStats.compute(base(), "a", 10, 10, [f("prop:a-b", ["x"])], [], now10, big)) == "invalid filter";
+    });
+
+    test("page views have no props, and without a side list a prop filter matches nothing", func() {
+      assert run(base(), 10, 10, [f("prop:plan", ["x"])], now10).total == c(0, 0, 0, 0);
+    });
+
+    test("a session with a matching event row matches", func() {
+      var s = Hits.empty();
+      var side = HitProps.empty();
+      let d = 10 * dayNs;
+      func put(v : Text, t : Int, i : Hits.Input, ns : Bool, props : [(Text, Text)]) {
+        let (h, p) = Hits.recordWithProps(s, side, "a", v, t, 10, 10 * 86_400, i, ns, Hits.maxRowsPerDay, props);
+        s := h;
+        side := p;
+      };
+      put("v1", d, pv("/a"), true, []);
+      put("v1", d + minNs, ev("buy", ""), false, [("plan", "pro")]);
+      put("v2", d + 2 * minNs, pv("/a"), true, []);
+      put("v2", d + 3 * minNs, ev("buy", ""), false, [("plan", "free")]);
+      let go = func(fs : [Types.Filter]) : Types.Count = switch (FilteredStats.computeWithProps(s, side, "a", 10, 10, fs, [], 10, big)) {
+        case (#ok r) r.total;
+        case (#err _) { assert false; loop {} };
+      };
+      assert go([]) == c(2, 2, 2, 2);
+      assert go([f("prop:plan", ["pro"])]) == c(1, 1, 1, 1);
+      assert go([f("prop:plan", ["pro", "free"])]) == c(2, 2, 2, 2);
+      assert go([f("prop:plan", ["none"])]) == c(0, 0, 0, 0);
+    });
+  });
+
   suite("counting rules", func() {
     test("views, visitors, sessions and bounces without a filter", func() {
       let r = run(base(), 10, 10, [], now10);

@@ -11,6 +11,7 @@ import type {
   FilteredStats as FilteredStatsResult,
   FullClient,
   Conversions,
+  EventProps,
   Goal,
   HourRow,
   PageRow,
@@ -68,6 +69,11 @@ type RawConversions = {
   visitors: bigint;
   goals: { name: string; conversions: bigint; visitors: bigint }[];
 };
+type RawEventProps = {
+  firstDay: [] | [bigint];
+  partial: boolean;
+  props: { name: string; values: { value: string; count: bigint; visitors: bigint }[] }[];
+};
 type RawFilteredStats = {
   site: string;
   from: bigint;
@@ -114,6 +120,13 @@ type CanisterActor = {
   stats(site: string, from: bigint, to: bigint): Promise<Result<RawStats>>;
   filtered_stats(site: string, from: bigint, to: bigint, filters: FilterArg[]): Promise<Result<RawFilteredStats>>;
   conversions(site: string, from: bigint, to: bigint, filters: FilterArg[]): Promise<Result<RawConversions>>;
+  event_props(
+    site: string,
+    from: bigint,
+    to: bigint,
+    event: string,
+    filters: FilterArg[],
+  ): Promise<Result<RawEventProps>>;
   hourly(site: string, from: bigint, to: bigint): Promise<Result<RawHourRow[]>>;
   overview(from: bigint, to: bigint): Promise<Result<RawSiteHours[]>>;
   realtime(site: string): Promise<Result<RawRealtime>>;
@@ -282,6 +295,13 @@ export const idlFactory = ({ IDL }: { IDL: typeof IDLNamespace }) => {
     visitors: IDL.Nat,
     goals: IDL.Vec(GoalConversions),
   });
+  const PropValueRow = IDL.Record({ value: IDL.Text, count: IDL.Nat, visitors: IDL.Nat });
+  const PropRows = IDL.Record({ name: IDL.Text, values: IDL.Vec(PropValueRow) });
+  const EventProps = IDL.Record({
+    firstDay: IDL.Opt(IDL.Nat),
+    partial: IDL.Bool,
+    props: IDL.Vec(PropRows),
+  });
   const Result = (T: IDLNamespace.Type) => IDL.Variant({ ok: T, err: IDL.Text });
   return IDL.Service({
     resources: IDL.Func([], [Result(Resources)], ["query"]),
@@ -289,6 +309,7 @@ export const idlFactory = ({ IDL }: { IDL: typeof IDLNamespace }) => {
     stats: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat], [Result(Stats)], ["query"]),
     filtered_stats: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat, IDL.Vec(Filter)], [Result(FilteredStats)], ["query"]),
     conversions: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat, IDL.Vec(Filter)], [Result(Conversions)], ["query"]),
+    event_props: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat, IDL.Text, IDL.Vec(Filter)], [Result(EventProps)], ["query"]),
     hourly: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat], [Result(IDL.Vec(HourRow))], ["query"]),
     overview: IDL.Func([IDL.Nat, IDL.Nat], [Result(IDL.Vec(SiteHours))], ["query"]),
     realtime: IDL.Func([IDL.Text], [Result(Realtime)], ["query"]),
@@ -394,6 +415,17 @@ function toConversions(c: RawConversions): Conversions {
     partial: c.partial,
     visitors: num(c.visitors),
     goals: c.goals.map((g) => ({ name: g.name, conversions: num(g.conversions), visitors: num(g.visitors) })),
+  };
+}
+
+function toEventProps(e: RawEventProps): EventProps {
+  return {
+    firstDay: e.firstDay.length === 0 ? null : num(e.firstDay[0]),
+    partial: e.partial,
+    props: e.props.map((p) => ({
+      name: p.name,
+      values: p.values.map((v) => ({ value: v.value, count: num(v.count), visitors: num(v.visitors) })),
+    })),
   };
 }
 
@@ -522,6 +554,8 @@ export function createClient({
       ok((a) => a.filtered_stats(site, BigInt(from), BigInt(to), filters)).then(toFilteredStats),
     conversions: (site, from, to, filters) =>
       ok((a) => a.conversions(site, BigInt(from), BigInt(to), filters)).then(toConversions),
+    eventProps: (site, from, to, event, filters) =>
+      ok((a) => a.event_props(site, BigInt(from), BigInt(to), event, filters)).then(toEventProps),
     hourly: (site, fromHour, toHour) =>
       ok((a) => a.hourly(site, BigInt(fromHour), BigInt(toHour))).then((rs) => rs.map(hourRow)),
     overview: (fromHour, toHour) =>

@@ -112,6 +112,7 @@ function makeClient(overrides: Partial<FullClient> = {}): FullClient {
       visitors: 10,
       goals: [],
     })),
+    eventProps: vi.fn(async (_site: string, from: number) => ({ firstDay: from, partial: false, props: [] })),
     hourly: vi.fn(
       async (_site: string, fromHour: number): Promise<HourRow[]> => [
         { hour: fromHour, views: 4, sessions: 3, visitors: 2, bounces: 0 },
