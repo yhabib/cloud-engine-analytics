@@ -1,4 +1,4 @@
-import { goalRows, rateText } from "../lib/conversions.ts";
+import { goalRows, rateText, revenueText } from "../lib/conversions.ts";
 import { FILTER_DAYS_NOTICE, FILTER_PARTIAL_NOTICE } from "../lib/filters.ts";
 import { grouped } from "../lib/ledger.ts";
 import { goalsLink } from "../lib/links.ts";
@@ -65,15 +65,19 @@ export function Goals(props: { state: SiteState; onFilter?: (filter: Filter) => 
     state.range === "12m" ||
     Boolean(state.filterInfo?.clipped);
 
-  const items: BarItem[] = rows.map((row) => ({
-    id: row.name,
-    label: <span>{row.name}</span>,
-    filter: keyFilter("goal", row.name),
-    name: row.name,
-    after: <span class="ledger-of">{`${grouped(row.conversions)} conversions`}</span>,
-    value: row.visitors,
-    rate: rateText(row.rate),
-  }));
+  const items: BarItem[] = rows.map((row) => {
+    const revenue = revenueText(row);
+    const after = `${grouped(row.conversions)} conversions${revenue ? ` · ${revenue}` : ""}`;
+    return {
+      id: row.name,
+      label: <span>{row.name}</span>,
+      filter: keyFilter("goal", row.name),
+      name: row.name,
+      after: <span class="ledger-of">{after}</span>,
+      value: row.visitors,
+      rate: rateText(row.rate),
+    };
+  });
 
   return (
     <section class="ledger-goals" aria-labelledby="goals-heading">
