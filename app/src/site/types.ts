@@ -1,4 +1,5 @@
 import type { ChangeStats } from "../lib/changes.ts";
+import type { Funnel, FunnelStats } from "@cloud-engine-analytics/shared/api-types.ts";
 import type {
   Conversions,
   Count,
@@ -73,6 +74,16 @@ export type GoalsState = {
   from: number | null;
 };
 
+export type FunnelsState = {
+  list: Funnel[] | null;
+  listError: string;
+  selected: string | null;
+  status: "idle" | "loading" | "ready" | "error";
+  error: string;
+  data: FunnelStats | null;
+  from: number | null;
+};
+
 export type EventPropsState = {
   event: string | null;
   status: "idle" | "loading" | "ready" | "error";
@@ -114,6 +125,7 @@ export type SiteState = {
   noteError: string;
   goals: GoalsState;
   eventProps: EventPropsState;
+  funnels: FunnelsState;
 };
 
 export type SiteActions = {
@@ -126,6 +138,7 @@ export type SiteActions = {
   removeFilter(dimension: FilterDimension): void;
   clearFilters(): void;
   selectEvent(key: string | null): void;
+  selectFunnel(name: string): void;
   retry(): void;
   dayTop(day: number): Promise<{ source: string | null; page: string | null } | null>;
   saveNote(day: number, text: string): Promise<{ error?: string }>;

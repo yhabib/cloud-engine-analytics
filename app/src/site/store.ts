@@ -25,7 +25,7 @@ import { dayHours, filteredHoursToUtc, siteToday, UTC_SITE_ZONE } from "../lib/s
 import { keepsRecut, wantsRecut } from "../lib/recut.ts";
 import { topOfDay } from "../lib/spikes.ts";
 import { ZONES } from "../lib/zone.ts";
-import type { EventPropsState, GoalsState, Note, SiteActions, SiteState, SiteStats } from "./types.ts";
+import type { EventPropsState, FunnelsState, GoalsState, Note, SiteActions, SiteState, SiteStats } from "./types.ts";
 
 export const LIVE_MS = 30000;
 export const REALTIME_MS = 30000;
@@ -56,9 +56,15 @@ const hoursChange = (
   current: hourTotals(curHours, p.fromHour, p.toHour),
 });
 
-const IDLE_GOALS: GoalsState = { status: "idle", error: "", data: null, from: null };
-const IDLE_EVENT_PROPS: EventPropsState = { event: null, status: "idle", error: "", data: null, from: null };
-const LOADING_GOALS: GoalsState = { status: "loading", error: "", data: null, from: null };
+const settled = <T>(fn: () => Promise<T> | T, fallback: T) =>
+  Promise.resolve()
+    .then(fn)
+    .catch(() => fallback);
+
+const IDLE_GOALS = { status: "idle", error: "", data: null, from: null } as const satisfies GoalsState;
+const IDLE_EVENT_PROPS: EventPropsState = { ...IDLE_GOALS, event: null };
+const LOADING_GOALS: GoalsState = { ...IDLE_GOALS, status: "loading" };
+const NO_FUNNELS: FunnelsState = { ...IDLE_GOALS, list: null, listError: "", selected: null };
 const EMPTY_DATA = {
   loading: false,
   stats: null,
@@ -157,15 +163,20 @@ export function createSiteStore({
       noteError: "",
       goals: IDLE_GOALS,
       eventProps: IDLE_EVENT_PROPS,
+      funnels: NO_FUNNELS,
     };
   };
 
   let custom: { from: number | null; to: number | null } = { from: null, to: null };
   let state: SiteState = makeInitialState(readSearch());
+  // The funnel helpers load on start, so they stay out of the start bundle of the page.
+  let funnelLib: typeof import("../lib/funnels.ts") | null = null;
+  let wantedFunnel: string | null = null;
 
   const listeners = new Set<() => void>();
   let seq = 0;
   let propsSeq = 0;
+  let funnelSeq = 0;
   let session = 0;
   let retryLoad = false;
   let isOwner = false;
@@ -317,7 +328,7 @@ export function createSiteStore({
   }
 
   function pathForSite(targetSite: string, filters: readonly Filter[] = []): string {
-    return withFilters(
+    const path = withFilters(
       sitePath(targetSite, {
         canister: canister ?? undefined,
         range: state.range,
@@ -328,6 +339,7 @@ export function createSiteStore({
       }),
       filters,
     );
+    return (targetSite === state.site && wantedFunnel && funnelLib?.withFunnel(path, state.funnels.selected)) || path;
   }
 
   function writeUrl(): void {
@@ -442,13 +454,26 @@ export function createSiteStore({
 
   function loadEventProps(event: string | null) {
     const id = ++propsSeq;
-    const { from, to, filters } = state;
+    const { from, to, filters, range } = state;
     const put = (patch: Partial<EventPropsState>) => emit({ eventProps: { ...IDLE_EVENT_PROPS, event, ...patch } });
-    if (!client || event === null || state.range === "realtime" || from === null || to === null) return put({});
+    if (!client || event === null || range === "realtime" || from === null || to === null) return put({});
     put({ status: "loading" });
     client.eventProps(site, from, to, event.split(":", 1)[0], filters).then(
       (data) => id === propsSeq && put({ status: "ready", data, from: Math.max(from, data.firstDay ?? 0) }),
       (error) => id === propsSeq && put({ status: "error", error: formatError(error) }),
+    );
+  }
+
+  function loadFunnel(selected = state.funnels.selected) {
+    const id = ++funnelSeq;
+    const { from, to, filters, range } = state;
+    const put = (patch: Partial<FunnelsState>) =>
+      emit({ funnels: { ...state.funnels, ...IDLE_GOALS, selected, ...patch } });
+    if (!client || !selected || range === "realtime" || from === null || to === null) return put({});
+    put({ status: "loading" });
+    client.funnel(site, selected, from, to, filters).then(
+      (data) => id === funnelSeq && put({ status: "ready", data, from: Math.max(from, data.firstDay ?? 0) }),
+      (error) => id === funnelSeq && put({ status: "error", error: formatError(error) }),
     );
   }
 
@@ -488,19 +513,13 @@ export function createSiteStore({
       const filters = state.filters;
       if (range !== "realtime") loadGoals(client, id, from, to, filters);
       loadEventProps(state.eventProps.event);
+      loadFunnel();
       if (filters.length > 0 && range !== "realtime") {
         await loadFiltered(client, id, filters, range, kind, from, to, prevPeriod, today);
         return;
       }
       const shownHours = kind === "hour" ? dayHours(offsets, from) : null;
       const prevDayHours = prevPeriod?.kind === "hours" ? dayHours(offsets, prevPeriod.prevDay) : null;
-      const catchNull = <T>(fn: () => Promise<T>) =>
-        Promise.resolve()
-          .then(fn)
-          .then(
-            (p) => p ?? null,
-            () => null,
-          );
       const wantsMain = range !== "realtime" && wantsRecut(state.siteZone, from, today);
       const readDays = async (f: number, t: number, wants: boolean) => {
         if (wants) {
@@ -523,17 +542,20 @@ export function createSiteStore({
         !prevPeriod
           ? null
           : prevPeriod.kind === "days"
-            ? catchNull(
+            ? settled(
                 async () =>
                   (await readDays(prevPeriod.from, prevPeriod.to, wantsRecut(state.siteZone, prevPeriod.from, today)))
                     .stats,
+                null,
               )
-            : catchNull(() =>
-                client.hourly(
-                  site,
-                  (prevDayHours as { fromHour: number; toHour: number }).fromHour,
-                  (prevDayHours as { fromHour: number; toHour: number }).toHour,
-                ),
+            : settled(
+                () =>
+                  client.hourly(
+                    site,
+                    (prevDayHours as { fromHour: number; toHour: number }).fromHour,
+                    (prevDayHours as { fromHour: number; toHour: number }).toHour,
+                  ),
+                null,
               ),
       ]);
       const { stats, recut } = main;
@@ -602,10 +624,6 @@ export function createSiteStore({
     emit(makeInitialState(readSearch()));
 
     try {
-      const settled = <T>(fn: () => Promise<T> | T, fallback: T) =>
-        Promise.resolve()
-          .then(fn)
-          .catch(() => fallback);
       const zonePromise = settled(() => client.siteTimeZone(site), UTC_SITE_ZONE);
       let ids: string[] = [];
       try {
@@ -629,15 +647,30 @@ export function createSiteStore({
         return;
       }
 
-      const [resolvedZone, listedNotes] = await Promise.all([
+      const funnelsPromise = (async () => client.listFunnels(site))().then(
+        (list) => ({ ...NO_FUNNELS, list }),
+        (error) => ({ ...NO_FUNNELS, listError: formatError(error) }),
+      );
+      const [resolvedZone, listedNotes, listedFunnels, lib] = await Promise.all([
         zonePromise,
         settled(() => noteStore.list(site), [] as Note[]),
+        funnelsPromise,
+        import("../lib/funnels.ts"),
       ]);
+      funnelLib = lib;
+      wantedFunnel = lib.readFunnelParam(readSearch());
       if (started !== session) return;
 
       const siteZone = resolvedZone ?? UTC_SITE_ZONE;
-      const siteNotes = Array.isArray(listedNotes) ? listedNotes : [];
-      emit({ sites: sitesWith(ids, site), notes: siteNotes, owner: isOwner, siteZone });
+      const list = listedFunnels.list ?? [];
+      const selected = (list.find((f) => f.name === wantedFunnel) ?? list[0])?.name ?? null;
+      emit({
+        sites: sitesWith(ids, site),
+        notes: Array.isArray(listedNotes) ? listedNotes : [],
+        owner: isOwner,
+        siteZone,
+        funnels: { ...listedFunnels, selected },
+      });
       retryLoad = true;
       startLive(true);
       if (id === seq) await load();
@@ -699,6 +732,13 @@ export function createSiteStore({
     },
     selectEvent(key: string | null) {
       loadEventProps(key);
+    },
+    selectFunnel(name: string) {
+      const { list, selected } = state.funnels;
+      if (name === selected || !list?.some((f) => f.name === name)) return;
+      wantedFunnel = name;
+      loadFunnel(name);
+      writeUrl();
     },
     retry() {
       void (retryLoad ? load() : start());

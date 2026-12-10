@@ -1185,6 +1185,138 @@ describe("site goals", () => {
   });
 });
 
+describe("site funnels", () => {
+  const FUNNELS = [
+    { name: "Checkout", steps: [{ event: "a" }, { event: "b" }] },
+    { name: "Docs", steps: [{ path: "/d" }, { path: "/e" }] },
+  ];
+  async function open(search: string, overrides: Partial<FullClient> = {}) {
+    const client = makeClient({
+      listFunnels: vi.fn(async () => FUNNELS),
+      funnel: vi.fn(async (_s: string, _n: string, from: number) => ({
+        firstDay: from + 1,
+        partial: false,
+        visitors: [10, 5],
+      })),
+      filteredStats: vi.fn(async (site: string, from: number, to: number) => {
+        const { eventDays: _e, rejected: _r, ...base } = makeStats(site, from, to, 5);
+        return { ...base, firstDay: from, partial: false, hours: [] as HourRow[] };
+      }),
+      ...overrides,
+    });
+    const urls: string[] = [];
+    const timers = makeFakeTimers();
+    const store = createSiteStore({
+      client,
+      site: "landing",
+      canister: null,
+      signedIn: true,
+      search,
+      setUrl: (u) => urls.push(u),
+      now: () => NOW_MS,
+      setTimer: timers.setTimer,
+      clearTimer: timers.clearTimer,
+    });
+    await store.start();
+    await flush();
+    return { client, store, urls };
+  }
+
+  it("selects the funnel named by the address", async () => {
+    const { store } = await open("?id=landing&range=7d&funnel=Docs");
+    expect(store.getState().funnels.selected).toBe("Docs");
+    store.dispose();
+  });
+
+  it("selects the first funnel for a missing or unknown name", async () => {
+    for (const search of ["?id=landing&range=7d", "?id=landing&range=7d&funnel=Nope"]) {
+      const { store } = await open(search);
+      expect(store.getState().funnels.selected).toBe("Checkout");
+      store.dispose();
+    }
+  });
+
+  it("calls funnel with the range and filters of the page and clips from", async () => {
+    const { client, store } = await open("?id=landing&range=7d&f.path=%2Fa");
+    expect(client.funnel).toHaveBeenCalledWith("landing", "Checkout", TODAY - 6, TODAY, [
+      { dimension: "path", keys: ["/a"] },
+    ]);
+    const f = store.getState().funnels;
+    expect(f.status).toBe("ready");
+    expect(f.from).toBe(TODAY - 5);
+    store.dispose();
+  });
+
+  it("selectFunnel writes the address after the filters and loads only the funnel", async () => {
+    const { client, store, urls } = await open("?id=landing&range=7d&f.path=%2Fa");
+    expect(urls).toEqual([]);
+    const stats = vi.mocked(client.filteredStats).mock.calls.length;
+    const conv = vi.mocked(client.conversions).mock.calls.length;
+    store.selectFunnel("Docs");
+    store.selectFunnel("Docs");
+    store.selectFunnel("Unknown");
+    await flush();
+    expect(urls).toHaveLength(1);
+    expect(urls[0]).toMatch(/f\.path=%2Fa&funnel=Docs$/);
+    expect(client.funnel).toHaveBeenCalledTimes(2);
+    expect(client.funnel).toHaveBeenLastCalledWith("landing", "Docs", TODAY - 6, TODAY, expect.any(Array));
+    expect(vi.mocked(client.filteredStats).mock.calls.length).toBe(stats);
+    expect(vi.mocked(client.conversions).mock.calls.length).toBe(conv);
+    store.dispose();
+  });
+
+  it("does not add the funnel parameter on a plain load", async () => {
+    const { store, urls } = await open("?id=landing&range=7d");
+    store.selectRange("30d");
+    await flush();
+    expect(urls.at(-1)).not.toContain("funnel=");
+    store.dispose();
+  });
+
+  it("makes no funnel call in Realtime", async () => {
+    const { client, store } = await open("?id=landing&range=realtime");
+    expect(client.funnel).not.toHaveBeenCalled();
+    expect(store.getState().funnels.status).toBe("idle");
+    store.dispose();
+  });
+
+  it("keeps a list error out of the page", async () => {
+    const { store } = await open("?id=landing&range=7d", {
+      listFunnels: vi.fn(async () => {
+        throw new Error("boom");
+      }),
+    });
+    expect(store.getState().status).toBe("ready");
+    expect(store.getState().funnels.listError).toBe("boom");
+    store.dispose();
+  });
+
+  it("maps range too large", async () => {
+    const { store } = await open("?id=landing&range=7d", {
+      funnel: vi.fn(async () => {
+        throw new Error("range too large for a filter");
+      }),
+    });
+    expect(store.getState().funnels).toMatchObject({ status: "error", error: FILTER_RANGE_TOO_LARGE });
+    store.dispose();
+  });
+
+  it("drops a stale answer after a new load", async () => {
+    let first!: (v: { firstDay: number | null; partial: boolean; visitors: number[] }) => void;
+    const funnel = vi
+      .fn()
+      .mockImplementationOnce(() => new Promise((resolve) => (first = resolve)))
+      .mockResolvedValueOnce({ firstDay: null, partial: false, visitors: [40, 20] });
+    const { store } = await open("?id=landing&range=7d", { funnel });
+    store.selectRange("30d");
+    await flush();
+    first({ firstDay: null, partial: false, visitors: [1, 1] });
+    await flush();
+    expect(store.getState().funnels.data?.visitors).toEqual([40, 20]);
+    store.dispose();
+  });
+});
+
 describe("site event props", () => {
   async function open(search: string, overrides: Partial<FullClient> = {}) {
     const client = makeClient({
