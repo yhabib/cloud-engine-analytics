@@ -49,3 +49,52 @@
 .dash .ledger-goals .ledger-line a {
   text-decoration: underline;
 }
+
+.dash .funnel-pick {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-family: var(--font-dash);
+  color: var(--dash-ink);
+}
+
+.dash .funnel-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.dash .funnel-step {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 14px;
+  padding: 13px 0 12px;
+  border-bottom: 1px solid var(--dash-rule);
+  font-family: var(--font-dash);
+  font-variant-numeric: tabular-nums;
+  color: var(--dash-ink);
+}
+
+.dash .funnel-numbers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+
+.dash .funnel-bar {
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  height: 2px;
+  background: var(--dash-bar);
+  border-radius: 0 2px 2px 0;
+}
+
+.dash .funnel-rate {
+  margin: 14px 0 0;
+  font-family: var(--font-dash);
+  color: var(--dash-ink);
+}

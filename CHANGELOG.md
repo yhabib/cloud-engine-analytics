@@ -11,6 +11,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ### Added
 
+- Site page: a Funnels panel shows the visitors, percent of step 1 and drop-off of each step of a funnel, and its conversion rate.
 - Settings: a Funnels section to add, reorder the steps of and remove the funnels of a site.
 - Analytics canister: it stores funnels (`set_funnels`, `list_funnels`) and the query `funnel` returns the visitors that reach each step over the last 90 days.
 - Revenue on goals: `cea.track(name, { revenue: { amount, currency } })` sends `a` and `q` on custom event beacons, the analytics canister stores them in version-3 raw-hit blocks (90 days) and returns `revenue` and `revenueCount` from `conversions`, and the Goals panel shows total and average revenue for goals with a currency.

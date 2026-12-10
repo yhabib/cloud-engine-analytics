@@ -244,6 +244,8 @@ export function createClient(
       filters: { dimension: string; keys: string[] }[],
     ) => {
       guard(site);
+      const fail = localStorage.getItem("e2e-fail-funnel");
+      if (fail) throw new Error(fail);
       const f = (readFunnels()[site] ?? []).find((x) => x.name === name);
       if (!f) throw new Error("unknown funnel");
       const fs = filteredStats(site, from, to, filters);
