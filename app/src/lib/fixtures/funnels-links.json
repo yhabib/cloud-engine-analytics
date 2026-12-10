@@ -1,0 +1,8 @@
+[
+  { "site": "landing", "canister": null, "href": "/settings/#funnels-landing" },
+  {
+    "site": "my-blog",
+    "canister": "rrkah-fqaaa-aaaaa-aaaaq-cai",
+    "href": "/settings/?canister=rrkah-fqaaa-aaaaa-aaaaq-cai#funnels-my-blog"
+  }
+]

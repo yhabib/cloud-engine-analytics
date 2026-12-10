@@ -27,6 +27,7 @@
 <li><a href="#package-title">Install with the npm package</a></li>
 <li><a href="#recipes-title">Recipes for dapps</a></li>
 <li><a href="#goals-title">Goals</a></li>
+<li><a href="#funnels-title">Funnels</a></li>
 <li><a href="#csp-title">Content Security Policy</a></li>
 <li><a href="#origins-title">Allowed origins and custom domains</a></li>
 <li><a href="#stores-title">What the canister stores</a></li>
@@ -232,6 +233,10 @@ tracker.track(name, value);</code></pre>
 <h2 class="land-h2" id="goals-title">Goals</h2>
 <p>Define goals in the Goals section of <code>/settings/</code>. Pick a site and add a goal with a name (1 to 64 characters, unique per site) and a match: a Custom event (an event name such as <code>signup</code>) or a Page path (a path starting with <code>/</code>, or <code>*</code> to match every page). A path ending in <code>*</code> matches every page starting with the text before it, for example <code>/docs/*</code>. A site has at most 20 goals.</p>
 <p>The Goals panel on the site page shows, for each goal in stored order, the visitors who converted, the number of conversions and the conversion rate (converting visitors divided by the visitors of the range, rounded to one decimal). It counts the raw hits of the last 90 days, is hidden in Realtime, and has a Details dialog with CSV export. Clicking a goal filters the whole site page with <code>f.goal=&lt;name&gt;</code>, so the tiles, chart and Sources panel show only sessions that converted.</p>
+</section>
+<section aria-labelledby="funnels-title">
+<h2 class="land-h2" id="funnels-title">Funnels</h2>
+<p>Define funnels in the Funnels section of <code>/settings/</code>. Pick a site and add a funnel with a name (1 to 64 characters, unique per site) and 2 to 8 steps. Each step is a Custom event (an event name) or a Page path (a path starting with <code>/</code>, or <code>*</code> to match every page); a path ending in <code>*</code> matches every page starting with the text before it, for example <code>/docs/*</code>. Add, remove and reorder the steps with the buttons. A site has at most 10 funnels, and Remove deletes a funnel.</p>
 </section>
 
 <section aria-labelledby="csp-title">
