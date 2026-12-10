@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
-import type { Goal } from "@cloud-engine-analytics/shared/api-types.ts";
+import type { Funnel, Goal } from "@cloud-engine-analytics/shared/api-types.ts";
 import { describe, expect, test } from "vitest";
 import {
+  checkFunnel,
   checkGoal,
   isValidPathPattern,
   isValidSiteId,
@@ -207,5 +208,72 @@ describe("checkGoal", () => {
     expect(checkGoal({ name: "Docs", kind: "path", value: "docs/intro", currency: "" }, [])).toEqual({
       error: "A path starts with /.",
     });
+  });
+});
+
+describe("checkFunnel", () => {
+  const ev = (value: string) => ({ kind: "event" as const, value });
+  const pa = (value: string) => ({ kind: "path" as const, value });
+  const two = [ev("a"), ev("b")];
+  const err = (name: string, steps: { kind: "event" | "path"; value: string }[], existing: Funnel[] = []) => {
+    const r = checkFunnel({ name, steps }, existing);
+    return "error" in r ? r.error : "ok";
+  };
+  const stored = (name: string): Funnel => ({ name, steps: [{ event: "a" }, { event: "b" }] });
+
+  test("trims and keeps the order of the steps", () => {
+    expect(checkFunnel({ name: " Checkout ", steps: [ev(" add "), pa(" /checkout/* "), ev("buy")] }, [])).toEqual({
+      funnel: { name: "Checkout", steps: [{ event: "add" }, { path: "/checkout/*" }, { event: "buy" }] },
+    });
+  });
+  test("accepts * and /docs/* paths", () => {
+    expect(err("f", [pa("*"), pa("/docs/*")])).toBe("ok");
+  });
+  test("accepts 2 and 8 steps, rejects 1 and 9", () => {
+    expect(
+      err(
+        "f",
+        Array.from({ length: 2 }, () => ev("a")),
+      ),
+    ).toBe("ok");
+    expect(
+      err(
+        "f",
+        Array.from({ length: 8 }, () => ev("a")),
+      ),
+    ).toBe("ok");
+    expect(err("f", [ev("a")])).toBe("A funnel has 2 to 8 steps.");
+    expect(
+      err(
+        "f",
+        Array.from({ length: 9 }, () => ev("a")),
+      ),
+    ).toBe("A funnel has 2 to 8 steps.");
+  });
+  test("name length counts characters", () => {
+    expect(err("😀", two)).toBe("ok");
+    expect(err("😀".repeat(64), two)).toBe("ok");
+    expect(err("😀".repeat(65), two)).toBe("A funnel name has 1 to 64 characters.");
+    expect(err("  ", two)).toBe("A funnel name has 1 to 64 characters.");
+  });
+  test("10 funnels limit, duplicates are case-sensitive", () => {
+    const ten = Array.from({ length: 10 }, (_, i) => stored(`f${i}`));
+    expect(err("new", two, ten)).toBe("A site has at most 10 funnels.");
+    expect(err("new", two, ten.slice(0, 9))).toBe("ok");
+    expect(err("f1", two, [stored("f1")])).toBe("A funnel with this name exists.");
+    expect(err("F1", two, [stored("f1")])).toBe("ok");
+  });
+  test("step errors", () => {
+    expect(err("f", [ev("a"), ev(" ")])).toBe("Step 2: enter an event name.");
+    expect(err("f", [pa(""), ev("a")])).toBe("Step 1: enter a path.");
+    expect(err("f", [ev("a"), pa("docs")])).toBe("Step 2: a path starts with / or is *.");
+  });
+  test("order of the checks", () => {
+    const ten = Array.from({ length: 10 }, (_, i) => stored(`f${i}`));
+    expect(err("", [], ten)).toBe("A site has at most 10 funnels.");
+    expect(err("", [], [])).toBe("A funnel name has 1 to 64 characters.");
+    expect(err("f0", [], [stored("f0")])).toBe("A funnel with this name exists.");
+    expect(err("f", [ev("")])).toBe("A funnel has 2 to 8 steps.");
+    expect(err("f", [ev(""), pa("x")])).toBe("Step 1: enter an event name.");
   });
 });

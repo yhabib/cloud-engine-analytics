@@ -4,6 +4,7 @@ import { isValidSiteId } from "./validate.ts";
 
 export const ADD_SITE_HASH = "#add-site";
 const GOALS_HASH_PREFIX = "#goals-";
+const FUNNELS_HASH_PREFIX = "#funnels-";
 
 // The canister query parameter of the current URL, or null. It is null when the parameter is not allowed.
 export function canisterParam(search: string, allowed: boolean = QUERY_CANISTER_ALLOWED): string | null {
@@ -37,5 +38,16 @@ export function goalsLink(site: string, canister?: string | null): string {
 export function goalsSiteOfHash(hash: unknown): string | null {
   if (typeof hash !== "string" || !hash.startsWith(GOALS_HASH_PREFIX)) return null;
   const site = hash.slice(GOALS_HASH_PREFIX.length);
+  return isValidSiteId(site) ? site : null;
+}
+
+// /settings/[?canister=<id>]#funnels-<site>
+export function funnelsLink(site: string, canister?: string | null): string {
+  return `${settingsPath(canister)}${FUNNELS_HASH_PREFIX}${site}`;
+}
+
+export function funnelsSiteOfHash(hash: unknown): string | null {
+  if (typeof hash !== "string" || !hash.startsWith(FUNNELS_HASH_PREFIX)) return null;
+  const site = hash.slice(FUNNELS_HASH_PREFIX.length);
   return isValidSiteId(site) ? site : null;
 }

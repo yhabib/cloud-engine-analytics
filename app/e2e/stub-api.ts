@@ -390,6 +390,8 @@ export function createClient(
     setFunnels: async (site: string, list: Funnel[]) => {
       await ownerOnly();
       if (!known(site)) throw new Error("unknown site");
+      const fail = localStorage.getItem("e2e-fail-set-funnels");
+      if (fail) throw new Error(fail);
       if (list.length > 10) throw new Error("too many funnels");
       const seen = new Set<string>();
       for (const f of list) {

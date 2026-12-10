@@ -95,7 +95,7 @@ test("has the tracker tag for the landing site", () => {
   assert.equal(tag.attrs["data-canister-url"], "%ANALYTICS_URL%");
 });
 
-test("has the ten sections in order", () => {
+test("has the eleven sections in order", () => {
   assert.deepEqual(
     tags.filter((t) => t.name === "section").map((t) => t.attrs["aria-labelledby"]),
     [
@@ -104,6 +104,7 @@ test("has the ten sections in order", () => {
       "package-title",
       "recipes-title",
       "goals-title",
+      "funnels-title",
       "csp-title",
       "origins-title",
       "stores-title",
@@ -413,7 +414,7 @@ test("the page uses the landing look: no old classes, land-h2, table of contents
   for (const old of ["card", "card__body", "snippet", "copy__button", "page__heading"])
     assert.ok(!tags.some((t) => classes(t).includes(old)), old);
   const h2s = tags.filter((t) => t.name === "h2");
-  assert.equal(h2s.length, 10);
+  assert.equal(h2s.length, 11);
   for (const t of h2s) assert.ok(classes(t).includes("land-h2"));
   const ids = h2s.map((t) => t.attrs.id);
   assert.deepEqual(ids, [
@@ -422,6 +423,7 @@ test("the page uses the landing look: no old classes, land-h2, table of contents
     "package-title",
     "recipes-title",
     "goals-title",
+    "funnels-title",
     "csp-title",
     "origins-title",
     "stores-title",

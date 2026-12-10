@@ -1,5 +1,5 @@
 // Input validation of the settings forms.
-import type { Goal } from "@cloud-engine-analytics/shared/api-types.ts";
+import type { Funnel, Goal } from "@cloud-engine-analytics/shared/api-types.ts";
 
 export function isValidSiteId(id: unknown): id is string {
   return typeof id === "string" && /^[a-z0-9-]{1,64}$/.test(id);
@@ -96,4 +96,27 @@ export function checkGoal(
     }
   }
   return { goal: { name, kind, currency } };
+}
+
+export function checkFunnel(
+  input: { name: string; steps: { kind: "event" | "path"; value: string }[] },
+  existing: Funnel[],
+): { funnel: Funnel } | { error: string } {
+  const name = input.name.trim();
+  if (existing.length >= 10) return { error: "A site has at most 10 funnels." };
+  const len = [...name].length;
+  if (len < 1 || len > 64) return { error: "A funnel name has 1 to 64 characters." };
+  if (existing.some((f) => f.name === name)) return { error: "A funnel with this name exists." };
+  if (input.steps.length < 2 || input.steps.length > 8) return { error: "A funnel has 2 to 8 steps." };
+  const steps: Funnel["steps"] = [];
+  for (const [i, step] of input.steps.entries()) {
+    const n = i + 1;
+    const value = step.value.trim();
+    if (value === "")
+      return { error: step.kind === "event" ? `Step ${n}: enter an event name.` : `Step ${n}: enter a path.` };
+    if (step.kind === "path" && value !== "*" && !value.startsWith("/"))
+      return { error: `Step ${n}: a path starts with / or is *.` };
+    steps.push(step.kind === "event" ? { event: value } : { path: value });
+  }
+  return { funnel: { name, steps } };
 }
