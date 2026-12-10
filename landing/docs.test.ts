@@ -512,3 +512,15 @@ test("documents the Engagement tab of the Pages panel", () => {
   assert.ok(lower.includes("scroll depth"));
   assert.ok(html.includes('data-auto-events="engagement"'));
 });
+
+test("documents country storage and IP-in-memory privacy", () => {
+  const stores = visibleText(sectionOf("stores-title"));
+  assert.ok(stores.includes("language, time zone and country"));
+  assert.ok(stores.includes("language, time zone, country, event name and event value"));
+  assert.ok(stores.includes("A row takes about 25 bytes."));
+  assert.ok(
+    stores.includes("The IP is used in memory only, for the country lookup and the visitor hash, and is never stored."),
+  );
+  assert.ok(stores.includes("The canister now stores the country from the IP"));
+  assert.ok(stores.includes("dashboard still shows the country from the browser time zone"));
+});

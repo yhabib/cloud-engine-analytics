@@ -410,7 +410,11 @@ test("what it cannot do: four limits", () => {
     "100,000 visitors a day for each site",
   ]);
   assert.equal(elements(content, "p").filter(({ attrs }) => !classes(attrs).includes("land-eyebrow")).length, 4);
-  assert.ok(visibleText(content).includes("at most 100000 distinct visitors per day of the site"));
+  const text = visibleText(content);
+  assert.ok(text.includes("at most 100000 distinct visitors per day of the site"));
+  assert.ok(text.includes("The canister now stores the country from the IP"));
+  assert.ok(text.includes("dashboard still shows the country from the browser time zone"));
+  assert.ok(text.includes("The canister looks up the country and hashes the IP, and never stores the IP."));
 });
 
 test("compare section: eyebrow, heading and three routes", () => {
@@ -505,6 +509,9 @@ test("compare section: table, groups, rows and statuses", () => {
   assert.equal(order.indexOf("Filter by a click on a row"), moreAt - 1);
   assert.ok(filter.content.includes("land-st-yes"));
   assert.ok(elementText(filter).endsWith("For the last 90 days."));
+  const country = lastCell("Country of a visitor");
+  assert.ok(country.content.includes("land-st-part"));
+  assert.ok(elementText(country).includes("Stored from the IP; dashboard still shows the time zone."));
   for (const row of features) {
     const at = rows.indexOf(row);
     if (at <= equalAt) continue;

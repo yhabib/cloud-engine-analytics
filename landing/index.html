@@ -159,7 +159,7 @@
 <tr><th scope="row">Filter by a click on a row</th><td><span class="land-st land-st-yes">Yes</span></td><td><span class="land-st land-st-yes">Yes</span></td><td><span class="land-st land-st-yes">Yes</span> For the last 90 days.</td></tr>
 <tr class="land-cmp-grp"><th colspan="4" scope="colgroup">Where a typical tool does more today</th></tr>
 <tr><th scope="row">Page exclusion</th><td><span class="land-st land-st-yes">Yes</span></td><td><span class="land-st land-st-yes">Yes</span></td><td><span class="land-st land-st-soon">Coming</span></td></tr>
-<tr><th scope="row">Country of a visitor</th><td>From the IP</td><td>From the IP</td><td><span class="land-st land-st-part">Partly</span> Approximate, from the time zone.</td></tr>
+<tr><th scope="row">Country of a visitor</th><td>From the IP</td><td>From the IP</td><td><span class="land-st land-st-part">Partly</span> Stored from the IP; dashboard still shows the time zone.</td></tr>
 <tr><th scope="row">API for the numbers</th><td>REST</td><td>REST</td><td><span class="land-st land-st-part">Partly</span> Candid queries on your canister.</td></tr>
 <tr><th scope="row">Regions and cities, time on page, scroll depth</th><td>Often</td><td>Often</td><td><span class="land-st land-st-no">No</span></td></tr>
 <tr><th scope="row">Funnels, revenue, saved segments</th><td>Often</td><td>Sometimes</td><td><span class="land-st land-st-no">No</span></td></tr>
@@ -302,9 +302,9 @@ icp deploy -e ic --engine &lt;your-engine&gt;</code>
 <p class="land-eyebrow"><b>07</b> Honest limits</p>
 <h2 class="land-h2 land-rv" id="limits-title">What it cannot do.</h2>
 <div class="land-limits land-rv">
-<div><h3>Countries are approximate</h3><p>They come from the time zone of the browser, not from the IP address.</p></div>
+<div><h3>Countries are approximate</h3><p>The canister now stores the country from the IP, and the dashboard still shows the country from the browser time zone until a later version.</p></div>
 <div><h3>Numbers are estimates</h3><p>A visitor who blocks scripts is not counted, as with each script-based tool.</p></div>
-<div><h3>The IP passes through</h3><p>The nodes of your engine see the request. The canister hashes the IP and never stores it.</p></div>
+<div><h3>The IP passes through</h3><p>The nodes of your engine see the request. The canister looks up the country and hashes the IP, and never stores the IP.</p></div>
 <div><h3>100,000 visitors a day for each site</h3><p>One site counts at most 100000 distinct visitors per day of the site. After that, page views are still counted, but not as new visitors or sessions.</p></div>
 </div>
 </section>
