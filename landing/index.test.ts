@@ -267,7 +267,7 @@ test("install section: eyebrow, heading, four steps, needs line and guide link",
     assert.ok(text.includes(s), s);
   assert.ok(
     links(install.content).some(
-      ([href, label]) => href === "/docs/index.html#install-title" && label === "Read the install guide",
+      ([href, label]) => href === "/docs/#install-title" && label === "Read the install guide",
     ),
   );
   for (const s of ["git clone", "You need:", "install-tools", "install-commands", "install-owner", "add_owner"])
@@ -513,7 +513,7 @@ test("compare section: table, groups, rows and statuses", () => {
   }
   const script = features.find((row) => elementText(elements(row.content, "th")[0]).startsWith("Script domain"));
   assert.ok(script);
-  assert.ok(links(script.content).some(([href]) => href === "/docs/index.html#csp-title"));
+  assert.ok(links(script.content).some(([href]) => href === "/docs/#csp-title"));
 });
 
 test("the page names no other analytics product", () => {
@@ -599,9 +599,9 @@ test("faq section: six questions", () => {
   );
   assert.deepEqual(links(section.content), [
     ["https://opencloud.org", "Open Cloud"],
-    ["/docs/index.html#origins-title", "allowed origins"],
-    ["/docs/index.html#upgrade", "upgrade"],
-    ["/docs/index.html#install-title", "The docs"],
+    ["/docs/#origins-title", "allowed origins"],
+    ["/docs/#upgrade", "upgrade"],
+    ["/docs/#install-title", "The docs"],
   ]);
   assert.doesNotMatch(elementText(section), otherProducts);
 });
@@ -885,7 +885,7 @@ test("built links go to the app and carry no canister", async () => {
     assert.ok(!built.includes("?canister="));
     assert.ok(hrefs.includes("/index.html"));
     assert.equal(hrefCount("/docs/index.html"), 2);
-    assert.equal(hrefCount("/docs/index.html#csp-title"), 1);
+    assert.equal(hrefCount("/docs/#csp-title"), 1);
     assert.equal(hrefCount(GITHUB_URL), 2);
     assert.ok(!built.includes("git clone"));
     assert.equal(hrefCount("#install"), 3);
