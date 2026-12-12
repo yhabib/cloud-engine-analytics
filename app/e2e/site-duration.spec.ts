@@ -28,7 +28,7 @@ test("visit duration tile is sixth, selects the chart metric, and shows the coun
   await expect(tile).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("img", { name: /^Visit duration for each day/ })).toBeVisible();
   // One bar per day that has a duration row (14 days in the 30-day fixture).
-  await expect(page.locator("#plot rect.plot-bar")).toHaveCount(14);
+  await expect(page.locator("#plot path.plot-bar")).toHaveCount(14);
 });
 
 test("visit duration tile is a plain tile without sparkline on Today and not offered in the metric menu", async ({
