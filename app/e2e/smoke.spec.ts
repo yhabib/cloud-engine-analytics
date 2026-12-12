@@ -52,6 +52,15 @@ test("dashboard smoke", async ({ page }) => {
   });
 });
 
+test("first load shows the frame instead of Loading text", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("e2e-hold-stats", "1"));
+  await page.goto("/site/?id=landing");
+  await expect(page.locator(".metric-tile")).toHaveCount(6);
+  await expect(page.locator(".plot-grid")).toHaveCount(2);
+  await expect(page.locator(".ledger-rows--frame")).toHaveCount(4);
+  await expect(page.getByText("Loading…")).toHaveCount(0);
+});
+
 test("a missing path shows the 404 page", async ({ page, baseURL }) => {
   const url = new URL("/no/such/page", baseURL).href;
   expect404(page, url);

@@ -305,6 +305,31 @@
   color: var(--dash-ink);
 }
 
+/* First-load frame: muted dashes in the tiles, quiet grid in the plot. */
+.dash .dash-frame {
+  pointer-events: none;
+}
+
+.dash .dash-frame .metric-tile {
+  padding-bottom: var(--space-6);
+}
+
+.dash .dash-frame .metric-label::first-letter {
+  text-transform: uppercase;
+}
+
+.dash .dash-frame .metric-num {
+  color: var(--dash-ink-3);
+}
+
+.dash .dash-frame .plot-grid {
+  top: 0;
+}
+
+.dash .dash-frame .plot-grid:last-child {
+  top: 50%;
+}
+
 /* Loading, error and notices: no box */
 .dash .dashboard__state {
   padding: 54px 0 0;
