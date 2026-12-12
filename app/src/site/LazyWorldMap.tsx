@@ -24,6 +24,9 @@ function loadWorldMap(): Promise<WorldMapComponent> {
   return pending;
 }
 
+// The map chunk starts to load with the page, so it downloads while the data loads.
+loadWorldMap().catch(() => {});
+
 export function LazyWorldMap(props: { places: readonly CountryRow[] }) {
   const [MapComponent, setMapComponent] = useState<WorldMapComponent | null>(() => loaded);
   const [failed, setFailed] = useState(false);
