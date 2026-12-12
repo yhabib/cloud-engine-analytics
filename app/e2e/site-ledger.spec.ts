@@ -176,3 +176,15 @@ test("tabs move with the arrow keys", async ({ page }) => {
   await expect(tabs.nth(1)).toBeFocused();
   await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
 });
+
+test("the value head lines up with the values in the Devices strip", async ({ page }) => {
+  await page.goto(SITE);
+  const section = page.locator(".ledger-section--devices");
+  const head = section.locator(".ledger-colhead > span").nth(1);
+  const value = section.locator(".ledger-row .ledger-value").first();
+  const h = await head.boundingBox();
+  const v = await value.boundingBox();
+  expect(h).not.toBeNull();
+  expect(v).not.toBeNull();
+  expect(Math.abs(h!.x + h!.width - (v!.x + v!.width))).toBeLessThanOrEqual(1);
+});
