@@ -248,3 +248,13 @@ for (const path of ["/", "/site/?id=landing"]) {
     await expect(nav.getByRole("link", { name: "Sites" })).toHaveAttribute("aria-current", "page");
   });
 }
+
+test("site header: the change line compares with the 30 days before and names the best day", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`${SITE}&range=30d`);
+  const change = page.locator("#change");
+  await expect(change).toHaveText(/^(Up|Down|The same as) /);
+  await expect(change).toContainText("the 30 days before");
+  await expect(change).toContainText("The best day was");
+  await expect(sentence(page)).toHaveCSS("font-size", "40px");
+});

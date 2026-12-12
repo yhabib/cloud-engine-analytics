@@ -75,3 +75,24 @@ test("the Sources tabs wrap and nothing is clipped at 360 px", async ({ page }) 
     await expect(page.locator(`#${await ref.getAttribute("aria-controls")}`)).toBeVisible();
   });
 });
+
+test("the sentence is 28 px with room for two lines, and a scrub does not move the chart", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/site/?id=landing&range=30d");
+  const say = page.locator("#say");
+  await expect(say).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  await expect(say).toHaveCSS("font-size", "28px");
+  const box = await say.boundingBox();
+  expect(box!.height).toBeGreaterThanOrEqual(28 * 1.15 * 2 - 1);
+  const plot = page.locator("#plot").getByRole("img");
+  await plot.scrollIntoViewIfNeeded();
+  const before = await plot.boundingBox();
+  if (!before) throw new Error("Chart has no bounds");
+  const scroll = await page.evaluate(() => window.scrollY);
+  await page.mouse.move(before.x + before.width / 3, before.y + before.height / 2);
+  await expect(page.locator("#say .say-day")).toBeVisible();
+  expect(await page.evaluate(() => window.scrollY)).toBe(scroll);
+  const after = await plot.boundingBox();
+  expect(after!.y).toBeCloseTo(before.y, 0);
+});
