@@ -524,16 +524,25 @@ test("documents the Engagement tab of the Pages panel", () => {
   assert.ok(html.includes('data-auto-events="engagement"'));
 });
 
-test("has a countries-from-ip section with DB-IP attribution, update steps and f.country", () => {
+test("has a countries-from-ip section with linked DB-IP attribution and both update commands", () => {
   assert.ok(tags.some((t) => t.name === "h2" && t.attrs.id === "countries-from-ip"));
   const secHtml = sectionOf("countries-from-ip");
   assert.ok(secHtml.length > 0);
-  const secText = visibleText(secHtml);
-  assert.ok(secText.includes("IP Geolocation by DB-IP"));
-  assert.ok(startTags(secHtml).some((t) => t.name === "a" && t.attrs.href === "https://db-ip.com"));
-  assert.ok(secText.includes("node scripts/geo-update.mjs"));
-  assert.ok(secText.includes("geo_info()"));
-  assert.ok(text.includes("f.country"));
+  const attribution = [...secHtml.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/g)].find(
+    (link) => visibleText(link[1]) === "IP Geolocation by DB-IP",
+  );
+  assert.ok(attribution);
+  assert.equal(startTags(attribution[0])[0].attrs.href, "https://db-ip.com");
+  assert.ok(visibleText(secHtml).includes("geo_info()"));
+  const updateBlock = secHtml.match(/<pre class="land-pre">([\s\S]*?)<\/pre>/);
+  assert.ok(updateBlock);
+  const commands = visibleText(updateBlock[1]);
+  assert.ok(commands.includes("node scripts/geo-update.mjs --month YYYY-MM"));
+  assert.ok(commands.includes("node scripts/geo-update.mjs --file <path> [--month YYYY-MM]"));
+});
+
+test("the landing docs and README describe IP countries and time zone fallback", () => {
+  assert.ok(text.includes("f.country=FR"));
   assert.ok(!text.includes("The dashboard still shows the approximate country from the time zone for now."));
   assert.ok(readme.split("\n").includes("## Countries from IP"));
   assert.ok(!readme.includes("Countries are approximate: they come from the visitor's time zone"));
