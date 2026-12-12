@@ -1,31 +1,22 @@
-import type { Locator, Page } from "@playwright/test";
 import { expect, step, test } from "./helpers.ts";
 
 const CANISTER = "ryjl3-tyaaa-aaaaa-aaaba-cai";
 
-async function inViewport(page: Page, box: Locator) {
-  const rect = await box.boundingBox();
-  const view = page.viewportSize();
-  expect(rect, "the menu has a box").not.toBeNull();
-  if (!rect || !view) return;
-  expect(rect.x).toBeGreaterThanOrEqual(0);
-  expect(rect.y).toBeGreaterThanOrEqual(0);
-  expect(rect.x + rect.width).toBeLessThanOrEqual(view.width);
-  expect(rect.y + rect.height).toBeLessThanOrEqual(view.height);
-}
-
-test("sites grid shows fixture sites, totals, canister status and search", async ({ page }) => {
-  await step(page, "open the sites grid", async () => {
+test("sites list shows fixture sites, totals, canister status and search", async ({ page }) => {
+  await step(page, "open the sites list", async () => {
     await page.goto("/");
     const landing = page.locator('[data-site-card="landing"]');
     const shop = page.locator('[data-site-card="shop"]');
     await expect(landing).toBeVisible();
     await expect(shop).toBeVisible();
-    await expect(landing).toContainText("142");
-    await expect(landing).toContainText("visitors in last 24h");
+    await expect(landing).toHaveAccessibleName("landing, 142 visitors in the last 24 hours");
+    await expect(landing).toContainText("landing.example");
+    await expect(landing.locator(".s-spark rect")).toHaveCount(24);
+    await expect(landing.locator(".s-meta")).toContainText("237");
     await expect(shop).toContainText("48");
-    await expect(page.locator("[data-all-sites]")).toContainText("All sites");
-    await expect(page.locator("[data-all-sites]")).toContainText("190");
+    await expect(page.locator("#say")).toHaveText("2 sites had 190 visitors in the last 24 hours.");
+    await expect(page.locator("#say b")).toHaveText("190 visitors");
+    await expect(page.locator(".say-sub")).toHaveText("Down 2% on the 24 hours before.");
     const status = page.locator("[data-canister-status]");
     await expect(status).toContainText("5.00 T cycles");
     await expect(status).toContainText("4.0 MiB");
@@ -36,7 +27,7 @@ test("sites grid shows fixture sites, totals, canister status and search", async
     await page.keyboard.press("/");
     const search = page.getByLabel("Search sites");
     await expect(search).toBeFocused();
-    await search.fill("shop");
+    await search.fill("shop.example");
     await expect(page.locator('[data-site-card="shop"]')).toBeVisible();
     await expect(page.locator('[data-site-card="landing"]')).toHaveCount(0);
 
@@ -59,50 +50,73 @@ test("the canister box shows Included in your engine for 0 cycles", async ({ pag
   await expect(status).toContainText("1.0 MiB");
 });
 
-test("sort menu stays in the viewport at 360 px and switches sort order", async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 740 });
+test("segmented sort keeps new sites last and shows silent trackers", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.addInitScript(() => localStorage.setItem("e2e-ledger-sites", "1"));
   await page.goto("/");
-  const sortButton = page.getByRole("button", { name: "Most visitors" });
-  await expect(sortButton).toBeVisible();
-  await expect(sortButton).toHaveAttribute("aria-haspopup", "menu");
+  const sort = page.getByRole("group", { name: "Sort sites" });
+  const rows = page.locator("[data-site-card] .s-name b");
+  await expect(sort.getByRole("button", { name: "Most visitors", pressed: true })).toBeVisible();
+  await expect(rows).toHaveText(["landing", "shop", "retired", "beta"]);
 
-  await step(page, "open the sort menu and choose Name", async () => {
-    await sortButton.click();
-    const menu = page.getByRole("menu", { name: "Sort sites" });
-    await expect(menu).toBeVisible();
-    await inViewport(page, menu);
-    await menu.getByRole("menuitemradio", { name: "Name" }).click();
-    await expect(menu).toBeHidden();
-    const updated = page.getByRole("button", { name: "Name" });
-    await expect(updated).toBeVisible();
-    await expect(updated).toBeFocused();
-    const ids = await page.locator("[data-site-card]").evaluateAll((els) => els.map((e) => e.dataset.siteCard));
-    expect(ids).toEqual(["landing", "shop"]);
-  });
+  await sort.getByRole("button", { name: "Biggest change" }).click();
+  await expect(sort.getByRole("button", { name: "Biggest change", pressed: true })).toBeFocused();
+  await expect(rows).toHaveText(["retired", "landing", "shop", "beta"]);
+  const silent = page.locator('[data-site-card="retired"]');
+  await expect(silent.locator("[data-silent-flag]")).toHaveText("Tracker silent");
+  await expect(silent.locator("[data-change]")).toHaveText("–");
 
-  await step(page, "switch back to Most visitors", async () => {
-    await page.getByRole("button", { name: "Name" }).click();
-    const menu = page.getByRole("menu", { name: "Sort sites" });
-    await expect(menu.getByRole("menuitemradio", { name: "Name" })).toHaveAttribute("aria-checked", "true");
-    await menu.getByRole("menuitemradio", { name: "Most visitors" }).click();
-    await expect(page.getByRole("button", { name: "Most visitors" })).toBeVisible();
-    const ids = await page.locator("[data-site-card]").evaluateAll((els) => els.map((e) => e.dataset.siteCard));
-    expect(ids).toEqual(["landing", "shop"]);
-  });
+  await sort.getByRole("button", { name: "Name" }).click();
+  await expect(sort.getByRole("button", { name: "Name", pressed: true })).toBeFocused();
+  await expect(rows).toHaveText(["landing", "retired", "shop", "beta"]);
+  const newSite = page.locator(".s-list li").last();
+  await expect(newSite.getByText("Waiting for the first page view.")).toBeVisible();
+  await newSite.getByRole("button", { name: "Copy" }).click();
+  await expect(newSite.getByRole("button", { name: "Copied" })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('data-site-id="beta"');
 
-  const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-  );
-  expect(overflow).toBeLessThanOrEqual(0);
+  await sort.getByRole("button", { name: "Most visitors" }).click();
+  await expect(rows).toHaveText(["landing", "shop", "retired", "beta"]);
 });
 
-test("a site card carries the canister query parameter", async ({ page }) => {
+test("hovering a bar shows the same UTC hour across all rows", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-08-10T13:30:00Z"));
+  await page.goto("/");
+  const rows = page.locator("[data-site-card]");
+  const landingBars = rows.first().locator(".s-spark");
+  const box = await landingBars.boundingBox();
+  if (!box) throw new Error("Expected the landing site bars to have a bounding box");
+  await landingBars.hover({ position: { x: box.width / 48, y: 15 } });
+  await expect(page.locator(".s-head .hour")).toHaveText("14:00 to 15:00");
+  await expect(rows.locator(".s-cell.big")).toHaveText(["7", "2"]);
+  await expect(rows.locator(".s-meta")).toHaveText(["", ""]);
+  await expect(rows.locator(".s-spark rect:first-of-type.on")).toHaveCount(2);
+
+  await landingBars.hover({ position: { x: (box.width * 47) / 48, y: 15 } });
+  await expect(page.locator(".s-head .hour")).toHaveText("13:00, this hour so far");
+  await expect(rows.locator(".s-cell.big")).toHaveText(["3", "2"]);
+
+  await page.locator("#say").hover();
+  await expect(page.locator(".s-head")).toContainText("Visitors per hour, last 24 hours");
+  await expect(rows.locator(".s-cell.big")).toHaveText(["142", "48"]);
+  await landingBars.dispatchEvent("pointermove", { pointerType: "touch", clientX: box.x + 10 });
+  await expect(page.locator(".s-head .hour")).toHaveCount(0);
+});
+
+test("the headline names a single public site without showing its host", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("e2e-signed-out", "1"));
+  await page.goto("/");
+  await expect(page.locator("#say")).toHaveText("landing had 142 visitors in the last 24 hours.");
+  await expect(page.locator("[data-site-card] .s-name")).toHaveText("landing");
+});
+
+test("a site row carries the canister query parameter", async ({ page }) => {
   await page.goto(`/?canister=${CANISTER}`);
   await expect(page.getByRole("link", { name: "Add site" })).toHaveAttribute(
     "href",
     `/settings/?canister=${CANISTER}#add-site`,
   );
-  await page.getByRole("link", { name: "landing" }).click();
+  await page.getByRole("link", { name: "landing, 142 visitors in the last 24 hours" }).click();
   await expect(page).toHaveURL(new RegExp(`/site/\\?id=landing&canister=${CANISTER}$`));
 });
 

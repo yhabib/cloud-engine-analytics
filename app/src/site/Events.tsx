@@ -3,7 +3,7 @@ import { Tabs } from "../components/Tabs.tsx";
 import { FILTER_DAYS_NOTICE, FILTER_PARTIAL_NOTICE } from "../lib/filters.ts";
 import { Sparkline } from "../components/Sparkline.tsx";
 import { eventTrend } from "../lib/event-trend.ts";
-import { eventUnit, grouped, rateOf, rejectedText, sortBy } from "../lib/ledger.ts";
+import { eventRate, eventUnit, grouped, rejectedText } from "../lib/ledger.ts";
 import { type Filter, isoOfDay } from "../lib/shared.ts";
 import { Details } from "./Details.tsx";
 import { keyFilter } from "./row-filters.ts";
@@ -26,14 +26,20 @@ export function Events(props: {
 }) {
   const { state, onSelect } = props;
   const stats = state.stats as NonNullable<SiteState["stats"]>;
-  const rows = sortBy<SiteEventRow>(stats.events, (e) => Number(e.count) || 0);
+  const rows = [...stats.events].sort(
+    (a, b) =>
+      (Number(b.visitors) || 0) - (Number(a.visitors) || 0) ||
+      (Number(b.count) || 0) - (Number(a.count) || 0) ||
+      a.name.localeCompare(b.name),
+  );
   const picked = state.eventProps.event;
   const active = picked !== null && rows.some((r) => r.name === picked) ? picked : null;
   useEffect(() => {
     if (picked !== null && active === null) onSelect(null);
   }, [picked, active, onSelect]);
 
-  const total = stats.total?.visitors;
+  // Realtime loads today only, so its divisor is today's visitors; never mix in another window.
+  const divisor = state.range === "realtime" && stats.from !== stats.to ? undefined : stats.total?.visitors;
   const items: BarItem[] = rows.map((e) => ({
     id: e.name,
     label: <span>{e.name}</span>,
@@ -51,9 +57,12 @@ export function Events(props: {
         <TrendIcon />
       </button>
     ),
-    value: Number(e.count) || 0,
-    unit: eventUnit,
-    rate: rateOf(e.visitors, total),
+    value: Number(e.visitors) || 0,
+    rate: eventRate(e.visitors, divisor),
+    second: {
+      text: grouped(Number(e.count) || 0),
+      label: `${grouped(Number(e.count) || 0)} ${eventUnit(Number(e.count) || 0)}`,
+    },
   }));
   const trend =
     active !== null && stats.eventDays.length > 0 ? eventTrend(stats.eventDays, active, stats.from, stats.to) : null;
@@ -71,18 +80,33 @@ export function Events(props: {
           <div class="ledger-head">
             <h2 class="ledger-title">Events</h2>
             <span class="ledger-of">percent of visitors who sent the event</span>
-            <Details
-              title="Events"
-              dimension="events"
-              nameLabel="Event"
-              valueLabel="Times"
-              rows={items.map((i) => ({ name: i.id, value: i.value }))}
-              site={stats.site}
-              from={stats.from}
-              to={stats.to}
-            />
           </div>
-          <BarList items={items} limit={items.length} shared={false} rates onFilter={props.onFilter} />
+          <BarList
+            items={items}
+            limit={items.length}
+            shared={false}
+            rates
+            columns={{
+              name: "Event",
+              value: "Visitors",
+              rate: "Rate",
+              second: "Times",
+            }}
+            onFilter={props.onFilter}
+          />
+          <Details
+            title="Events"
+            dimension="events"
+            nameLabel="Event"
+            valueLabel="Times"
+            rows={rows.map((r) => ({
+              name: r.name,
+              value: Number(r.count) || 0,
+            }))}
+            site={stats.site}
+            from={stats.from}
+            to={stats.to}
+          />
           {active !== null && counts ? (
             <div class="ledger-trend">
               <h3 class="ledger-trend__title">{active} per day</h3>
@@ -147,6 +171,7 @@ function PropTabs(props: {
       action: (
         <Details
           title={prop.name}
+          noun="values"
           dimension={`prop-${prop.name}`}
           nameLabel="Value"
           valueLabel="Times"

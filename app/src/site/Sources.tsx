@@ -16,6 +16,7 @@ export function Sources(props: { stats: SiteStats; onFilter?: (filter: Filter) =
     nameLabel: string,
     data: SiteStats["referrers"],
     nameOf: (key: string) => string,
+    noun?: string,
   ) => {
     const rows = sortBy<SiteStats["referrers"][number]>(data, visitorsOf).map((r) => ({
       key: r.key,
@@ -37,10 +38,18 @@ export function Sources(props: { stats: SiteStats; onFilter?: (filter: Filter) =
     return {
       id,
       title,
-      body: <BarList items={items} limit={FIRST_ROWS} onFilter={props.onFilter} />,
+      body: (
+        <BarList
+          items={items}
+          limit={FIRST_ROWS}
+          onFilter={props.onFilter}
+          columns={{ name: nameLabel, value: "Visitors" }}
+        />
+      ),
       action: (
         <Details
           title={title}
+          noun={noun}
           dimension={id}
           nameLabel={nameLabel}
           valueLabel="Visitors"
@@ -58,12 +67,34 @@ export function Sources(props: { stats: SiteStats; onFilter?: (filter: Filter) =
       name="sources"
       tabs={[
         tab("referrers", "referrer", "Referrers", "Referrer", s.referrers, referrerName),
-        tab("utm-sources", "utmSource", "Source", "Source", s.utmSources, (key) => noneLabel(key, "No source")),
-        tab("utm-mediums", "utmMedium", "Medium", "Medium", s.utmMediums, (key) => noneLabel(key, "No medium")),
-        tab("utm-campaigns", "utmCampaign", "Campaign", "Campaign", s.utmCampaigns, (key) =>
-          noneLabel(key, "No campaign"),
+        tab(
+          "utm-sources",
+          "utmSource",
+          "Source",
+          "Source",
+          s.utmSources,
+          (key) => noneLabel(key, "No source"),
+          "sources",
         ),
-        tab("refs", "ref", "Ref", "Ref", s.refs, (key) => noneLabel(key, "No ref")),
+        tab(
+          "utm-mediums",
+          "utmMedium",
+          "Medium",
+          "Medium",
+          s.utmMediums,
+          (key) => noneLabel(key, "No medium"),
+          "mediums",
+        ),
+        tab(
+          "utm-campaigns",
+          "utmCampaign",
+          "Campaign",
+          "Campaign",
+          s.utmCampaigns,
+          (key) => noneLabel(key, "No campaign"),
+          "campaigns",
+        ),
+        tab("refs", "ref", "Ref", "Ref", s.refs, (key) => noneLabel(key, "No ref"), "refs"),
       ]}
     />
   );

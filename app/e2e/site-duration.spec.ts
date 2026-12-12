@@ -18,17 +18,20 @@ test("visit duration tile is sixth, selects the chart metric, and shows the coun
   const tile = tiles.nth(5);
   await expect(tile.locator(".metric-label")).toHaveText("Visit duration");
   await expect(tile.locator(".metric-num")).toHaveText("1m 38s");
+  await expect(row.locator(".sparkline")).toHaveCount(0);
 
-  const note = page.locator("[data-duration-note]");
+  const note = page.locator("#chart-foot [data-duration-note]");
   await expect(note).toBeVisible();
-  await expect(note).toContainText("Visit duration is counted from Nov 23, 2026.");
+  const noteText = "Visit duration is counted from Nov 23, 2026.";
+  await expect(note).toHaveText(noteText);
+  await expect(tile).toHaveAttribute("title", noteText);
 
   await tile.click();
   await expect(page).toHaveURL(/metric=visit-duration/);
   await expect(tile).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("img", { name: /^Visit duration for each day/ })).toBeVisible();
   // One bar per day that has a duration row (14 days in the 30-day fixture).
-  await expect(page.locator("#plot rect.plot-bar")).toHaveCount(14);
+  await expect(page.locator("#plot path.plot-bar")).toHaveCount(14);
 });
 
 test("visit duration tile is a plain tile without sparkline on Today and not offered in the metric menu", async ({
@@ -42,7 +45,7 @@ test("visit duration tile is a plain tile without sparkline on Today and not off
   await expect(tile).toBeVisible();
   expect(await tile.evaluate((el) => el.tagName)).toBe("DIV");
   await expect(tile).not.toHaveAttribute("aria-pressed", /.*/);
-  await expect(tile.locator(".sparkline")).toHaveCount(0);
+  await expect(row.locator(".sparkline")).toHaveCount(0);
   await expect(tile.locator(".metric-change")).toHaveCount(0);
   await expect(tile.locator(".metric-num")).toHaveText(/^(\d+s|\d+m \d{2}s|\d+h \d{2}m)$/);
 
@@ -61,6 +64,7 @@ test("a site with no duration rows shows a dash", async ({ page }) => {
 
   const tile = page.locator('[data-metric="visit-duration"]');
   await expect(tile.locator(".metric-num")).toHaveText("–");
+  await expect(tile).not.toHaveAttribute("title", /.+/);
   await expect(page.locator("[data-duration-note]")).toHaveCount(0);
 });
 

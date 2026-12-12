@@ -1,10 +1,9 @@
 import { durationTotals } from "@cloud-engine-analytics/shared/metrics.ts";
 import type { ComponentChildren, Ref } from "preact";
 import { useContext, useEffect } from "preact/hooks";
-import { type MenuHandle, type MenuItem, Menu } from "../components/Menu.tsx";
-import { describeChange } from "../lib/changes.ts";
-import { articleFor, headline } from "../lib/headline.ts";
-import { chartMetric, daysOf, kindOf } from "../lib/series.ts";
+import { Chevron, type MenuHandle, type MenuItem, Menu } from "../components/Menu.tsx";
+import { articleFor, headline, subline } from "../lib/headline.ts";
+import { chartMetric, daysOf, kindOf, seriesOf } from "../lib/series.ts";
 import {
   type Bucket,
   CUSTOM_RANGE,
@@ -74,13 +73,14 @@ export function Header(props: {
   actions: SiteActions;
   // Opens the custom range dialog.
   onCustom: () => void;
-  siteMenu?: Ref<MenuHandle>;
+  // Opens the site switcher under the site name; without it the name is plain text.
+  onSite?: (anchor: HTMLElement) => void;
   metricMenu?: Ref<MenuHandle>;
   stale?: boolean;
   // Goes between the sentence and the change sentence: the live count.
   children?: ComponentChildren;
 }) {
-  const { state, actions, onCustom, siteMenu, metricMenu, stale, children } = props;
+  const { state, actions, onCustom, onSite, metricMenu, stale, children } = props;
   const { bucket } = useContext(ChartContext);
   const { stats, site } = state;
   const today = siteToday(state.siteZone);
@@ -90,11 +90,13 @@ export function Header(props: {
     document.title = pageTitle({ site, rangeId: state.range });
   }, [site, state.range]);
 
-  const siteItems: MenuItem[] = state.sites.map((s) => ({ value: s, label: s, checked: s === site }));
-  const siteChip = (
-    <Menu items={siteItems} onPick={actions.selectSite} handle={siteMenu} label="Site">
+  const siteChip = onSite ? (
+    <button type="button" class="say-tok" aria-haspopup="menu" onClick={(e) => onSite(e.currentTarget)}>
       {site}
-    </Menu>
+      <Chevron />
+    </button>
+  ) : (
+    site
   );
 
   let sentence: ComponentChildren;
@@ -187,17 +189,25 @@ export function Header(props: {
     }
   }
 
-  const change = stats
-    ? describeChange({
-        stats: state.current ?? stats,
-        previous: state.previous,
-        metric: state.metric,
-        rangeId: state.range,
-      })
-    : null;
-  const [first, second] = change?.contributors ?? [];
-  const key = (label: string) => <span class="say-change-key">{label}</span>;
-  const num = (amount: string) => <span class="say-change-num">{amount}</span>;
+  let line: ReturnType<typeof subline> | null = null;
+  if (stats) {
+    const duration = durationTotals(stats.days, stats.durations);
+    const current = { ...(state.current?.total ?? stats.total), ...duration };
+    const previousRows = state.previousRows?.kind === "days" ? state.previousRows : null;
+    const prevDuration = previousRows ? durationTotals(previousRows.days, previousRows.durations) : null;
+    const previous = state.previous?.total
+      ? { ...state.previous.total, ...(kind === "day" || kind === "month" ? prevDuration : null) }
+      : null;
+    line = subline({
+      rangeId: state.range,
+      metric: state.metric,
+      current,
+      previous,
+      days: state.from !== null && state.to !== null ? state.to - state.from + 1 : 1,
+      series: kind === "day" ? seriesOf(state, kind, today, Date.now()) : [],
+    });
+  }
+  const colour = line?.change?.good == null ? null : line.change.good ? "say-change-good" : "say-change-bad";
 
   return (
     <>
@@ -206,19 +216,10 @@ export function Header(props: {
         {sentence}
       </h1>
       {!showDot && children}
-      <p class={stale ? "say-change is-stale" : "say-change"} id="change" hidden={!change}>
-        {change && (
-          <>
-            {change.lead}
-            {first && (
-              <>
-                {" "}
-                Most of it comes from {key(first.label)} ({num(first.amount)})
-                {second ? <> and {key(second.label)}</> : null}.
-              </>
-            )}
-          </>
-        )}
+      <p class={stale ? "say-change is-stale" : "say-change"} id="change">
+        {line?.change && (colour ? <span class={colour}>{line.change.text}</span> : line.change.text)}
+        {line?.rest}
+        {line?.best && (line.change || line.rest ? ` ${line.best}` : line.best)}
       </p>
     </>
   );

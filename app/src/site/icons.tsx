@@ -40,8 +40,13 @@ const DRAWN: Record<string, { s?: boolean; d: string }> = {
     s: true,
     d: '<circle cx="12" cy="12" r="9"/><path d="M15 9.5C14.3 8.4 13.3 8 12 8c-1.5 0-2.5.8-2.5 1.8 0 2.7 5.5 1.3 5.5 4.4 0 1.1-1.2 2-3 2-1.4 0-2.5-.5-3.2-1.6"/>',
   },
-  windows: { d: '<path d="M3 3h8.2v8.2H3zM12.8 3H21v8.2h-8.2zM3 12.8h8.2V21H3zM12.8 12.8H21V21h-8.2z"/>' },
-  bing: { s: true, d: '<path d="M7 3.5v14.2l4.6 2.8 5.4-3.2v-3.8l-6.2-2.3-1.7-4.4z"/>' },
+  windows: {
+    d: '<path d="M3 3h8.2v8.2H3zM12.8 3H21v8.2h-8.2zM3 12.8h8.2V21H3zM12.8 12.8H21V21h-8.2z"/>',
+  },
+  bing: {
+    s: true,
+    d: '<path d="M7 3.5v14.2l4.6 2.8 5.4-3.2v-3.8l-6.2-2.3-1.7-4.4z"/>',
+  },
   linkedin: {
     s: true,
     d: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 10.5V16M8 7.6v.01M12 16v-5.5M12 13c0-1.6.9-2.5 2.2-2.5S16 11.4 16 13v3"/>',
@@ -58,28 +63,17 @@ const DRAWN: Record<string, { s?: boolean; d: string }> = {
     s: true,
     d: '<circle cx="12" cy="12" r="9"/><path d="M3 9h18"/><circle cx="6.5" cy="6" r=".6"/>',
   },
-  "system-other": { s: true, d: '<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16v4"/>' },
+  "system-other": {
+    s: true,
+    d: '<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16v4"/>',
+  },
   chromeos: {
     s: true,
     d: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/><path d="M12 8.5h8M8.97 13.75 4.97 20.7M15.03 13.75 11.03 20.7"/>',
   },
-  desktop: {
-    s: true,
-    d: '<rect x="2.5" y="4" width="19" height="12.5" rx="1.5"/><path d="M8 20.5h8M12 16.5v4"/>',
-  },
-  mobile: { s: true, d: '<rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/>' },
-  tablet: { s: true, d: '<rect x="4" y="2.5" width="16" height="19" rx="2"/><path d="M11 18.5h2"/>' },
-  "screen-unknown": {
-    s: true,
-    d: '<rect x="2.5" y="4" width="19" height="14" rx="1.5"/><path d="M10 9.5a2 2 0 1 1 2.8 1.8c-.6.3-.8.7-.8 1.2M12 15h.01"/>',
-  },
   link: {
     s: true,
     d: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
-  },
-  globe: {
-    s: true,
-    d: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/>',
   },
 };
 
@@ -128,7 +122,6 @@ const SYSTEMS: Record<string, string> = {
   Linux: "linux",
   ChromeOS: "chromeos",
 };
-const SCREENS: Record<string, string> = { desktop: "desktop", mobile: "mobile", tablet: "tablet" };
 
 const own = (table: Record<string, string>, key: unknown) =>
   typeof key === "string" && Object.hasOwn(table, key) ? table[key] : null;
@@ -139,10 +132,6 @@ export function BrowserIcon(props: { name: unknown }) {
 
 export function SystemIcon(props: { name: unknown }) {
   return <Svg id={own(SYSTEMS, props.name) || "system-other"} />;
-}
-
-export function ScreenIcon(props: { name: unknown }) {
-  return <Svg id={own(SCREENS, props.name) || "screen-unknown"} />;
 }
 
 // [id, host suffixes]. A host matches a suffix itself or as a subdomain.
@@ -159,6 +148,7 @@ const SOURCES: [string, string[]][] = [
 
 const GOOGLE = /(^|\.)google\.(com?\.)?[a-z]{2,3}$/;
 
+// "" for a host without an icon.
 function sourceId(host: unknown): string {
   let h = typeof host === "string" ? host.trim().toLowerCase() : "";
   if (h === "" || h === "(none)") return "link";
@@ -167,9 +157,10 @@ function sourceId(host: unknown): string {
   for (const [id, suffixes] of SOURCES) {
     if (suffixes.some((s) => h === s || h.endsWith("." + s))) return id;
   }
-  return "globe";
+  return "";
 }
 
 export function SourceIcon(props: { host: unknown }) {
-  return <Svg id={sourceId(props.host)} />;
+  const id = sourceId(props.host);
+  return id ? <Svg id={id} /> : null;
 }

@@ -50,13 +50,14 @@ test("settings: nothing overflows at 360 px", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto("/settings/");
   await expect(page.locator("#sites-section").getByRole("cell", { name: "landing", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Menu" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Account:/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Site:/ })).toHaveCount(0);
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
   expect(overflow).toBeLessThanOrEqual(0);
 
-  await page.getByRole("button", { name: "Menu" }).click();
+  await page.getByRole("button", { name: /^Account:/ }).click();
   await expect(page.getByRole("link", { name: "Settings", exact: true })).toBeVisible();
 });
 

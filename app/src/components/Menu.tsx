@@ -37,10 +37,26 @@ export function placeMenu(trigger: HTMLElement, menu: HTMLElement): void {
   const shown = Math.min(height, room);
   const left = Math.max(GAP, Math.min(t.left, vw - width - GAP));
   const top = underneath ? t.bottom + GAP : t.top - GAP - shown;
+  // Grows from the corner that stays near the trigger.
+  const side = Math.abs(left + width - t.right) < Math.abs(left - t.left) ? "right" : "left";
+  menu.style.transformOrigin = `${underneath ? "top" : "bottom"} ${side}`;
   menu.style.left = `${left}px`;
   menu.style.top = `${Math.max(GAP, top)}px`;
   menu.style.maxHeight = `${room}px`;
 }
+
+export const Chevron = () => (
+  <svg class="say-chev" viewBox="0 0 12 12" aria-hidden="true" focusable="false">
+    <path
+      d="M2.5 4.5 6 8l3.5-3.5"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.8"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+  </svg>
+);
 
 export function Menu(props: {
   items: MenuItem[];
@@ -207,16 +223,7 @@ export function Menu(props: {
         popovertarget={id}
       >
         {children}
-        <svg class="say-chev" viewBox="0 0 12 12" aria-hidden="true" focusable="false">
-          <path
-            d="M2.5 4.5 6 8l3.5-3.5"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.8"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          />
-        </svg>
+        <Chevron />
       </button>
       {/* biome-ignore lint/a11y/useSemanticElements: a menu of radio items has no native element */}
       <div id={id} ref={menu} class="pick-menu" role="menu" aria-label={label} popover="auto" onKeyDown={onKeyDown}>

@@ -21,8 +21,7 @@ test("dashboard smoke", async ({ page }) => {
   const panels: Record<string, string[]> = {
     Sources: ["Referrers", "Source", "Medium", "Campaign", "Ref"],
     Pages: ["Top pages", "Entry pages", "Exit pages", "Bounce rate"],
-    Countries: ["Map", "Countries", "Languages"],
-    Devices: ["Browsers", "Systems", "Screens"],
+    Countries: ["Countries", "Languages"],
   };
   for (const [panel, tabs] of Object.entries(panels)) {
     for (const name of tabs) {
@@ -49,8 +48,17 @@ test("dashboard smoke", async ({ page }) => {
     await page.getByRole("link", { name: "Settings", exact: true }).click();
     await expect(page).toHaveURL(/\/settings\//);
     await expect(page.getByRole("heading", { name: "Settings", exact: true, level: 1 })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Account:/ })).toBeVisible();
   });
+});
+
+test("first load shows the frame instead of Loading text", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("e2e-hold-stats", "1"));
+  await page.goto("/site/?id=landing");
+  await expect(page.locator(".metric-tile")).toHaveCount(6);
+  await expect(page.locator(".plot-grid")).toHaveCount(2);
+  await expect(page.locator(".ledger-rows--frame")).toHaveCount(4);
+  await expect(page.getByText("Loading…")).toHaveCount(0);
 });
 
 test("a missing path shows the 404 page", async ({ page, baseURL }) => {

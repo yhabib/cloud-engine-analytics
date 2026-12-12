@@ -19,7 +19,7 @@ body > .page {
 .shell-footer {
   border-top: 1px solid var(--color-border);
   color: var(--color-text-muted);
-  font-size: var(--text-sm);
+  font-size: var(--t-13);
 }
 
 .shell-footer__inner {
@@ -33,4 +33,8 @@ body > .page {
 .shell-footer__link {
   margin-left: auto;
   color: var(--color-text-muted);
+}
+
+.shell-footer .attribution {
+  color: inherit;
 }

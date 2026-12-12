@@ -7,7 +7,7 @@ const NOW = new Date("2026-12-06T15:00:40Z");
 test("the metric row selects all six chart metrics", async ({ page }) => {
   await page.goto(SITE);
   const row = page.getByRole("group", { name: "Metrics" });
-  await expect(row.locator(".sparkline")).toHaveCount(6);
+  await expect(row.locator(".sparkline")).toHaveCount(0);
 
   for (const [id, label] of [
     ["visitors", "Visitors"],
@@ -42,7 +42,15 @@ test("pointer and keyboard scrubbing show a day's metrics", async ({ page }) => 
   await expect(page.locator("#say .say-day")).toHaveText("Monday, Nov 30");
   await expect(visitors.locator(".metric-num")).toHaveText("67");
   await expect(row.locator(".metric-change:not(.is-held)")).toHaveCount(0);
+  await expect(visitors.locator(".metric-change.is-held .metric-change-from")).toHaveText("from 408");
+  await expect(visitors.locator(".metric-change-from")).toBeHidden();
   await expect(page.locator("#spike")).toContainText("Top source: news.example · Top page: /");
+  await expect(page.locator("#spike")).toHaveClass(/visually-hidden/);
+  const tip = plot.locator(".plot-tip");
+  await expect(tip).toContainText("Monday, Nov 30");
+  await expect(tip.locator(".plot-tip-row", { hasText: "Top source" })).toContainText("news.example");
+  await expect(tip.locator(".plot-tip-row", { hasText: "Top page" })).toContainText("/");
+  await expect(plot.locator(".plot-band")).toHaveCount(1);
 
   await plot.focus();
   await page.keyboard.press("ArrowRight");
@@ -54,7 +62,55 @@ test("pointer and keyboard scrubbing show a day's metrics", async ({ page }) => 
   await expect(visitors.locator(".metric-num")).toHaveText(total ?? "");
   await expect(row.locator(".metric-change")).toHaveCount(6);
   await expect(page.locator("#spike")).toBeEmpty();
+  await expect(plot.locator(".plot-tip")).toHaveCount(0);
+  await expect(plot.locator(".plot-band")).toHaveCount(0);
   await expect(page.locator("#say")).toContainText("last 7 days");
+});
+
+test("drag across days to zoom and return to the last 30 days", async ({ page }) => {
+  await page.clock.setFixedTime(NOW);
+  await page.goto(SITE);
+  const legend = page.locator("#plot-legend");
+  await expect(legend.getByText("Drag across days to zoom")).toBeVisible();
+  const plot = page.locator("#plot");
+  const chart = plot.getByRole("img", { name: /^Visitors for each day.*Drag to zoom\.$/ });
+  await chart.scrollIntoViewIfNeeded();
+  const bars = chart.locator("path.plot-bar");
+  await expect(bars).toHaveCount(30);
+  const start = await bars.nth(13).boundingBox();
+  const end = await bars.nth(17).boundingBox();
+  if (!start || !end) throw new Error("Chart bars have no bounds");
+  const drag = async () => {
+    await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(end.x + end.width / 2, end.y + end.height / 2, { steps: 5 });
+  };
+
+  await drag();
+  const brush = plot.locator(".plot-brush");
+  const tip = plot.locator(".plot-tip--brush");
+  await expect(brush).toBeVisible();
+  await expect(plot.locator(".plot-band")).toHaveCount(0);
+  await expect(tip.locator(".plot-tip-date")).toHaveText("Nov 20 to Nov 24");
+  await expect(tip.locator(".plot-tip-val b")).toHaveText("288");
+  await expect(tip).toContainText("visitors in 5 days");
+  await expect(tip.getByText("Release to zoom")).toBeVisible();
+
+  await page.keyboard.press("Escape");
+  await expect(brush).toHaveCount(0);
+  await page.mouse.up();
+  const period = page.getByRole("button", { name: "last 30 days", exact: true });
+  await expect(period).toBeVisible();
+
+  await drag();
+  await page.mouse.up();
+  await expect(page).toHaveURL(/range=custom&from=2026-11-20&to=2026-11-24/);
+  await expect(page.locator("#axis .plot-axis-label")).toHaveText(["Nov 20", "Nov 21", "Nov 22", "Nov 23", "Nov 24"]);
+  const back = legend.getByRole("button", { name: "Back to 30 days" });
+  await expect(back).toBeVisible();
+  await back.click();
+  await expect(period).toBeVisible();
+  await expect(back).toHaveCount(0);
 });
 
 test("Last 7 days compares all tiles and can draw the previous period", async ({ page }) => {
@@ -62,22 +118,61 @@ test("Last 7 days compares all tiles and can draw the previous period", async ({
   await page.goto(`${SITE}&range=7d`);
   const changes = page.locator("#metrics .metric-change");
   await expect(changes).toHaveCount(6);
-  for (const change of await changes.all()) await expect(change).toHaveAttribute("aria-label", /^(Up|Down|Same) /);
+  for (const change of await changes.all()) {
+    await expect(change.getByRole("img")).toHaveAccessibleName(/^(Up|Down|Same) /);
+    await expect(change.locator(".metric-change-from")).toBeVisible();
+  }
+  await expect(changes.locator(".metric-change-from")).toHaveText([
+    "from 408",
+    "from 680",
+    "from 476",
+    "from 1.4",
+    "from 29%",
+    "from 1m 25s",
+  ]);
 
   const toggle = page.getByRole("checkbox", { name: "Compare with previous period" });
-  const line = page.locator(".plot-line--previous");
+  const line = page.locator("path.plot-bar--prev");
   await expect(toggle).not.toBeChecked();
   await expect(line).toHaveCount(0);
+  await expect(page.locator("#plot-legend")).not.toContainText("Period before");
   await toggle.check();
-  await expect(line).toBeVisible();
-  await expect(page.locator("#plot [role=img]")).toHaveAccessibleName(/A faint line shows the previous period\.$/);
+  await expect(line.first()).toBeVisible();
+  await expect(page.locator("#plot [role=img]")).toHaveAccessibleName(/show the previous period\. Drag to zoom\.$/);
+  await expect(page.locator("#plot-legend")).toContainText("Period before");
 
   await page.getByRole("button", { name: "last 7 days" }).click();
   await page.getByRole("menuitemradio", { name: /^Last 30 days/ }).click();
   await expect(toggle).toBeChecked();
-  await expect(line).toBeVisible();
+  await expect(line.first()).toBeVisible();
   await toggle.uncheck();
   await expect(line).toHaveCount(0);
+});
+
+test("bars are paths, the last day is partial, and scrubbing keeps the other bars at full ink", async ({ page }) => {
+  await page.clock.setFixedTime(NOW);
+  await page.goto(`${SITE}&range=30d`);
+  const plot = page.locator("#plot");
+  await expect(plot.locator("rect.plot-bar")).toHaveCount(0);
+  await expect(plot.locator("path.plot-bar").first()).toBeVisible();
+  const last = plot.locator("path.plot-bar").last();
+  await expect(last).toHaveClass(/plot-bar--partial/);
+  await expect(plot.locator("path.plot-bar--partial")).toHaveCount(1);
+  await expect(page.locator("#plot-legend")).toContainText("Today so far");
+
+  await plot.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(plot.locator("path.plot-bar--on")).toHaveCount(1);
+  await expect(plot).not.toHaveClass(/plot-chart--scrub/);
+});
+
+test("Realtime draws one bar per minute", async ({ page }) => {
+  await page.clock.setFixedTime(NOW);
+  await page.goto(`${SITE}&range=realtime`);
+  const plot = page.locator("#plot");
+  await expect(plot.locator("path.plot-bar").first()).toBeVisible();
+  await expect(plot.locator(".plot-line")).toHaveCount(0);
+  await expect(page.locator("#plot-legend")).toHaveCount(0);
 });
 
 test.describe("hourly chart", () => {
@@ -112,11 +207,12 @@ test("Realtime refresh keeps the selected minute", async ({ page }) => {
   await plot.focus();
   await page.keyboard.press("ArrowLeft");
   await expect(page.locator("#say")).toContainText("at 15:00 UTC");
-  const marker = plot.locator("circle.plot-bar--on");
-  const initialX = await marker.getAttribute("cx");
+  await expect(plot.locator("path.plot-bar")).not.toHaveCount(0);
+  const marker = plot.locator("path.plot-bar--on");
+  const initialX = await marker.getAttribute("d");
   await page.clock.fastForward(30_000);
   // The new minute shifts the selected one left within the moving window.
-  await expect(marker).not.toHaveAttribute("cx", initialX ?? "");
+  await expect(marker).not.toHaveAttribute("d", initialX ?? "");
   await expect(page.locator("#say")).toContainText("at 15:00 UTC");
 });
 
@@ -138,10 +234,10 @@ test("Realtime labels the time windows and its tiles are plain", async ({ page }
   await expect(page.getByText("not only the last 30 minutes")).toHaveCount(0);
   await expect(metrics.locator("button")).toHaveCount(0);
   await expect(metrics.locator("[aria-pressed]")).toHaveCount(0);
-  await expect(metrics.locator(".sparkline")).toHaveCount(5);
+  await expect(metrics.locator(".sparkline")).toHaveCount(0);
   await expect(metrics.locator(".metric-change")).toHaveCount(0);
   await expect(page.locator("#previous-switch")).toHaveCount(0);
-  await expect(page.locator(".plot-line--previous")).toHaveCount(0);
+  await expect(page.locator(".plot-bar--prev")).toHaveCount(0);
   await metrics.getByText("Page views", { exact: true }).click();
   await expect(page).toHaveURL(/metric=visitors/);
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
@@ -179,6 +275,11 @@ test("notes add a marker, can be edited, and link to the note's days", async ({ 
   await notes.getByRole("button", { name: "Save note" }).click();
 
   const updated = page.getByRole("button", { name: "Note on Dec 3: Version 2 shipped" });
+  const marks = await updated.boundingBox();
+  const area = await page.locator("#plot").getByRole("img").boundingBox();
+  if (!marks || !area) throw new Error("Chart has no bounds");
+  await page.mouse.move(marks.x + marks.width / 2, area.y + area.height - 4);
+  await expect(page.locator("#plot .plot-tip .plot-tip-note")).toHaveText("Note: Version 2 shipped");
   await updated.hover();
   const pop = page.getByRole("group", { name: "Note", exact: true });
   await expect(pop).toContainText("Version 2 shipped");
@@ -204,7 +305,7 @@ test("the chart stays in place while the pointer reads a day", async ({ page }) 
   if (!before) throw new Error("Chart has no bounds");
   await page.mouse.move(before.x + before.width / 14, before.y + before.height / 2);
   await expect(page.locator("#say .say-day")).toHaveText("Monday, Nov 30");
-  await expect(page.locator("#visitors-note")).toHaveCount(0);
+  await expect(page.locator("#chart-foot #visitors-note")).toBeVisible();
   expect((await series.boundingBox())?.y).toBe(before.y);
 });
 
@@ -221,6 +322,34 @@ test("the chart, axis, and metrics fit a 360 px viewport", async ({ page }) => {
     expect(await el.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+});
+
+test("at 390 px the tiles show three per row and keep the change visible", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.setFixedTime(NOW);
+  await page.goto(`${SITE}&range=7d`);
+
+  const tiles = page.locator("#metrics [data-metric]");
+  await expect(tiles).toHaveCount(6);
+  for (const tile of await tiles.all()) {
+    await expect(tile.locator(".metric-change")).toBeVisible();
+    const from = tile.locator(".metric-change-from");
+    await expect(from).toHaveCount(1);
+    await expect(from).toBeHidden();
+  }
+
+  const [a, b, c, d, e, f] = await tiles.evaluateAll((elements) =>
+    elements.map((tile) => {
+      const { x, y } = tile.getBoundingClientRect();
+      return { x, y };
+    }),
+  );
+  expect([b.y, c.y]).toEqual([a.y, a.y]);
+  expect([e.y, f.y]).toEqual([d.y, d.y]);
+  expect(d.y).toBeGreaterThan(a.y);
+  expect([d.x, e.x, f.x]).toEqual([a.x, b.x, c.x]);
+  expect(b.x).toBeGreaterThan(a.x);
+  expect(c.x).toBeGreaterThan(b.x);
 });
 
 test.describe("switch row under the chart", () => {
@@ -290,4 +419,83 @@ test.describe("switch row under the chart", () => {
       await expectCentered(page, viewport.width, [["#zone-note"]]);
     });
   }
+});
+
+test("with the previous period drawn the tip shows it and flips at the right edge", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.clock.setFixedTime(NOW);
+  await page.goto(`${SITE}&range=7d`);
+  await page.getByRole("checkbox", { name: "Compare with previous period" }).check();
+  const plot = page.locator("#plot");
+  const series = plot.getByRole("img");
+  await series.scrollIntoViewIfNeeded();
+  const box = await series.boundingBox();
+  if (!box) throw new Error("Chart has no bounds");
+  const tip = plot.locator(".plot-tip");
+  await page.mouse.move(box.x + box.width / 14, box.y + box.height / 2);
+  await expect(tip.locator(".plot-tip-key")).toHaveCount(1);
+  await expect(tip.locator(".plot-tip-row", { hasText: "Change" })).toContainText("%");
+
+  // The last full day is the second to last slot: no room to the right.
+  await page.mouse.move(box.x + (box.width * 5.5) / 7, box.y + box.height / 2);
+  await expect(tip).toContainText("Saturday, Dec 5");
+  const bar = await plot.locator("path.plot-bar--on").boundingBox();
+  const tipBox = await tip.boundingBox();
+  if (!bar || !tipBox) throw new Error("No bar or tip");
+  expect(tipBox.x + tipBox.width).toBeLessThanOrEqual(bar.x);
+});
+
+test("at 390 px the tip sits above the plot and inside the viewport", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.setFixedTime(NOW);
+  await page.goto(`${SITE}&range=7d`);
+  const plot = page.locator("#plot");
+  const series = plot.getByRole("img");
+  await series.scrollIntoViewIfNeeded();
+  const box = await series.boundingBox();
+  if (!box) throw new Error("Chart has no bounds");
+  await page.mouse.move(box.x + box.width / 14, box.y + box.height / 2);
+  const tip = plot.locator(".plot-tip");
+  await expect(tip).toBeVisible();
+  const tipBox = await tip.boundingBox();
+  if (!tipBox) throw new Error("No tip");
+  expect(tipBox.y + tipBox.height).toBeLessThanOrEqual(box.y);
+  expect(tipBox.x).toBeGreaterThanOrEqual(0);
+  expect(tipBox.x + tipBox.width).toBeLessThanOrEqual(390);
+});
+
+test("a spike wears an ink ring and only the scrubbed bar takes the accent", async ({ page }) => {
+  await page.clock.setFixedTime(NOW);
+  await page.goto(`${SITE}&range=7d`);
+  const plot = page.locator("#plot");
+  // The stub data has no spike day: put the mark on the plot to read its style.
+  await plot.locator("path.plot-bar").first().waitFor();
+  const spike = plot.locator("circle.plot-bar--spike");
+  await plot.locator("svg").evaluate((svg) => {
+    const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    circle.setAttribute("class", "plot-bar--spike");
+    circle.setAttribute("r", "3.5");
+    svg.append(circle);
+  });
+  const style = await spike.evaluate((el) => {
+    const css = getComputedStyle(el);
+    return { stroke: css.stroke, fill: css.fill };
+  });
+  const accent = await page.evaluate(() => {
+    const probe = document.createElement("i");
+    probe.style.color = "var(--dash-accent)";
+    document.body.append(probe);
+    const color = getComputedStyle(probe).color;
+    probe.remove();
+    return color;
+  });
+  expect(style.stroke).not.toBe(accent);
+  expect(style.fill).not.toBe(accent);
+  const ink = await spike.evaluate((el) => getComputedStyle(el).strokeWidth);
+  expect(Number.parseFloat(ink)).toBeGreaterThan(1);
+
+  await plot.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(plot.locator("path.plot-bar--on")).toHaveCount(1);
+  await expect(plot.locator("circle.plot-bar--on")).toHaveCount(0);
 });

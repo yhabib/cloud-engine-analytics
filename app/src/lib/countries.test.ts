@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countries, countryOf, flagOf, topZones, zonesOfCountry } from "./countries.ts";
+import { countries, countryOf, countryPlaces, flagOf, topZones, zonesOfCountry } from "./countries.ts";
 
 describe("countries", () => {
   it("countryOf resolves canonical zones", () => {
@@ -82,5 +82,36 @@ describe("zonesOfCountry", () => {
     expect(top).not.toContain("Zone/Z05");
     expect(top).toContain("Zone/Z06");
     expect(topZones(zones, rows, 2)).toEqual(["Zone/Z69", "Zone/Z68"]);
+  });
+});
+
+describe("countryPlaces", () => {
+  const r = (key: string, views: number) => ({
+    key,
+    views,
+    sessions: views,
+    visitors: views,
+  });
+  const zones = [r("Europe/Paris", 5)];
+
+  it("uses the time zones when there are only (none) rows or no rows", () => {
+    for (const ip of [[r("(none)", 9)], [], undefined]) {
+      const out = countryPlaces({ countries: ip, timeZones: zones });
+      expect(out.source).toBe("timeZone");
+      expect(out.places.map((p) => p.key)).toEqual(["FR"]);
+    }
+  });
+
+  it("uses the IP rows when one has a country, with an Unknown row", () => {
+    const out = countryPlaces({
+      countries: [r("(none)", 2), r("FR", 7), r("DE", 3)],
+      timeZones: zones,
+    });
+    expect(out.source).toBe("ip");
+    expect(out.places.map((p) => [p.key, p.name, p.views])).toEqual([
+      ["FR", "France", 7],
+      ["DE", "Germany", 3],
+      ["", "Unknown", 2],
+    ]);
   });
 });

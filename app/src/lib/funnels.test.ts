@@ -1,7 +1,16 @@
 import type { FunnelStep } from "@cloud-engine-analytics/shared/api-types.ts";
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
-import { conversionRate, funnelRows, percentText, readFunnelParam, stepLabel, withFunnel } from "./funnels.ts";
+import {
+  conversionRate,
+  finishText,
+  funnelRows,
+  leftText,
+  percentText,
+  readFunnelParam,
+  stepLabel,
+  withFunnel,
+} from "./funnels.ts";
 
 const params: {
   write: { path: string; name: string | null; href: string }[];
@@ -41,9 +50,9 @@ test("stepLabel distinguishes events and page paths", () => {
 describe("funnelRows", () => {
   test("labels the steps and rounds percentages to one decimal", () => {
     expect(funnelRows(steps, [10, 7, 4])).toEqual([
-      { label: "Event: signup", visitors: 10, ofFirst: 100, dropOff: null },
-      { label: "Page: /docs/*", visitors: 7, ofFirst: 70, dropOff: 30 },
-      { label: "Event: purchase", visitors: 4, ofFirst: 40, dropOff: 42.9 },
+      { label: "Event: signup", visitors: 10, ofFirst: 100, left: 3, leftPercent: 30 },
+      { label: "Page: /docs/*", visitors: 7, ofFirst: 70, left: 3, leftPercent: 42.9 },
+      { label: "Event: purchase", visitors: 4, ofFirst: 40, left: null, leftPercent: null },
     ]);
   });
 
@@ -53,12 +62,22 @@ describe("funnelRows", () => {
   ])("uses null percentages with counts [%i, %i]", (first, second) => {
     const rows = funnelRows(steps.slice(0, 2), [first, second]);
     expect(rows.map(({ ofFirst }) => ofFirst)).toEqual([null, null]);
-    expect(rows.map(({ dropOff }) => dropOff)).toEqual([null, null]);
+    expect(rows.map(({ leftPercent }) => leftPercent)).toEqual([first === 0 ? null : 100, null]);
   });
 
-  test("shows full drop-off at zero and null after zero", () => {
+  test("shows everyone left before a zero step and null leftPercent on it", () => {
     const rows = funnelRows(steps, [5, 0, 0]);
-    expect(rows.map(({ dropOff }) => dropOff)).toEqual([null, 100, null]);
+    expect(rows.map(({ leftPercent }) => leftPercent)).toEqual([100, null, null]);
+    expect(rows.map(({ left }) => left)).toEqual([5, 0, null]);
+  });
+
+  test("a step that grows counts as zero left", () => {
+    const rows = funnelRows(steps, [5, 8, 2]);
+    expect(rows.map(({ left, leftPercent }) => [left, leftPercent])).toEqual([
+      [0, 0],
+      [6, 75],
+      [null, null],
+    ]);
   });
 
   test("reads missing counts as zero", () => {
@@ -87,4 +106,18 @@ test.each([
   [null, "n/a"],
 ])("percentText formats %s as %s", (percent, text) => {
   expect(percentText(percent)).toBe(text);
+});
+
+describe("leftText and finishText", () => {
+  test("format the lines", () => {
+    const rows = funnelRows(steps, [18432, 6263, 2194]);
+    expect(leftText(rows[0])).toBe("12,169 left here, 66.0%");
+    expect(leftText(rows[2])).toBeNull();
+    expect(finishText([18432, 6263, 2194])).toBe("11.9% of the visitors finish the flow");
+  });
+
+  test("a single step has no finish text", () => {
+    expect(finishText([5])).toBeNull();
+    expect(leftText(funnelRows(steps.slice(0, 1), [5])[0])).toBeNull();
+  });
 });

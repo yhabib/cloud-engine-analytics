@@ -1,6 +1,7 @@
 // The words of the site headline for a range. Pure module: no DOM, no Preact.
 import type { Count } from "@cloud-engine-analytics/shared/metrics.ts";
-import { formatMetric, metricValue, RANGES, unitOf } from "./shared.ts";
+import { type Bucket, formatMetric, metricValue, NOTE_RANGE, RANGES, unitOf } from "./shared.ts";
+import { tileChange } from "./tile-change.ts";
 
 export type Headline = {
   verb: "has" | "had";
@@ -56,4 +57,91 @@ export function headline(input: { rangeId: string; metric: string; total: Count;
 /** The headline as plain text. */
 export function headlineText(site: string, h: Headline): string {
   return `${site} ${h.verb} ${h.article}${h.num} ${h.unit} ${h.lead}${h.phrase}.`;
+}
+
+export type Subline = {
+  // "Up 19%" or "Down 8%" (good tells the colour), "The same" (good null), or null without a comparison.
+  change: { text: string; good: boolean | null } | null;
+  // The words after the change, or the whole line when there is no change.
+  rest: string;
+  // "The best day was Tuesday, Dec 2, with 412.", or "".
+  best: string;
+};
+
+const COMPARED: Record<string, string> = {
+  today: "the same hours yesterday",
+  yesterday: "the day before",
+  "7d": "the 7 days before",
+  "30d": "the 30 days before",
+  "12m": "the 12 months before",
+  mtd: "the same days last month",
+};
+const COUNTS = new Set(["visitors", "views", "sessions"]);
+const dayFormat = new Intl.DateTimeFormat("en-US", {
+  timeZone: "UTC",
+  weekday: "long",
+  month: "short",
+  day: "numeric",
+});
+
+function comparedWith(rangeId: string, days: number): string | null {
+  if (rangeId === "custom") return days <= 1 ? "the day before" : `the ${days.toLocaleString("en-US")} days before`;
+  return COMPARED[rangeId] ?? null;
+}
+
+// The earliest day with the most; null when every day is 0.
+function bestDay(series: readonly Bucket[], metric: string): string {
+  const elapsed = series.filter((b) => !b.future && b.start !== undefined);
+  if (elapsed.length < 2) return "";
+  let top: Bucket | null = null;
+  let max = 0;
+  for (const b of elapsed) {
+    const n = Number(metricValue(b, metric)) || 0;
+    if (n > max) {
+      max = n;
+      top = b;
+    }
+  }
+  if (!top) return "";
+  return `The best day was ${dayFormat.format(new Date((top.start as number) * 86400000))}, with ${max.toLocaleString("en-US")}.`;
+}
+
+/** The second line under the sentence: the change against the period before, and the best day. */
+export function subline(input: {
+  rangeId: string;
+  metric: string;
+  current: Partial<Count> | null | undefined;
+  previous: Partial<Count> | null | undefined;
+  // Days of a custom range.
+  days?: number;
+  // The bars when they are shown by day, else empty.
+  series?: readonly Bucket[];
+}): Subline {
+  const none: Subline = { change: null, rest: "", best: "" };
+  if (input.rangeId === "realtime") {
+    return {
+      ...none,
+      rest: "The chart shows page views per minute. The tiles show today so far.",
+    };
+  }
+  if (input.rangeId === NOTE_RANGE) return none;
+  const compared = comparedWith(input.rangeId, input.days ?? 1);
+  const best = COUNTS.has(input.metric) ? bestDay(input.series ?? [], input.metric) : "";
+  const change = compared ? tileChange(input.current, input.previous, input.metric) : null;
+  if (!compared || !change) return { ...none, best };
+  if (change.pct === 0)
+    return {
+      change: { text: "The same", good: null },
+      rest: ` as ${compared}.`,
+      best,
+    };
+  const amount = `${Math.abs(change.pct).toLocaleString("en-US")}%`;
+  return {
+    change: {
+      text: `${change.direction === "up" ? "Up" : "Down"} ${amount}`,
+      good: change.good,
+    },
+    rest: ` on ${compared}.`,
+    best,
+  };
 }

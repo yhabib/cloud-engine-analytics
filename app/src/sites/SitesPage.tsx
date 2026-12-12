@@ -1,9 +1,9 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { AppHeader } from "../components/AppHeader.tsx";
+import { SiteSwitcher, type SiteSwitcherHandle } from "../components/SiteSwitcher.tsx";
 import { MemoryWarning } from "../components/MemoryWarning.tsx";
 import { Footer } from "../components/Footer.tsx";
-import { Menu } from "../components/Menu.tsx";
 import { Notice } from "../components/Notice.tsx";
 import { useAuth } from "../components/useAuth.ts";
 import { useClient } from "../components/useClient.ts";
@@ -11,11 +11,11 @@ import { pageCanisterId } from "../lib/canister-id.ts";
 import { docsUrl } from "../lib/docs-url.ts";
 import { addSiteLink, canisterParam } from "../lib/links.ts";
 import { ownerCommand } from "../lib/onboarding.ts";
-import { DEFAULT_SORT, filterSites, SORTS, type SortId, sortSites } from "../lib/overview.ts";
+import { DEFAULT_SORT, filterSites, hourLabel, siteSentence, SORTS, type SortId, sortSites } from "../lib/overview.ts";
 import { shortcutOf } from "../lib/shortcuts.ts";
 import { CanisterStatus } from "./CanisterStatus.tsx";
 import { CreateSite } from "./CreateSite.tsx";
-import { AllSitesCard, SiteCard, SitesLoading } from "./SiteCard.tsx";
+import { SiteRow, SitesLoading } from "./SiteRow.tsx";
 import { useOverview } from "./useOverview.ts";
 
 const NO_CANISTER =
@@ -30,12 +30,20 @@ export function SitesPage() {
 
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SortId>(DEFAULT_SORT);
+  const [hour, setHour] = useState<number | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  const switcher = useRef<SiteSwitcherHandle>(null);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (document.querySelector(".pick-menu:popover-open, dialog[open]")) return;
-      if (shortcutOf(e) !== "search") return;
+      const action = shortcutOf(e);
+      if (action === "site" && switcher.current) {
+        e.preventDefault();
+        switcher.current.open();
+        return;
+      }
+      if (action !== "search") return;
       const input = searchRef.current;
       if (!input) return;
       e.preventDefault();
@@ -50,7 +58,13 @@ export function SitesPage() {
     return sortSites(filterSites(state.sites, query), sort);
   }, [state, query, sort]);
 
-  const currentSort = SORTS.find((s) => s.id === sort) ?? SORTS[0];
+  const sentence =
+    state.status === "ready"
+      ? siteSentence(
+          state.sites.map((site) => site.site),
+          state.all.visitors,
+        )
+      : null;
 
   const statusText = useMemo(() => {
     if (!canisterId) return "";
@@ -62,33 +76,39 @@ export function SitesPage() {
     return "";
   }, [canisterId, state.status, visibleSites.length, query]);
 
-  const renderHeader = (owner: boolean, single: boolean) => (
-    <div class="sites-head" data-sites-head>
-      {!single && (
-        <>
-          <label class="sites-head__label" for="site-search">
-            Search sites
-          </label>
-          <input
-            ref={searchRef}
-            type="search"
-            id="site-search"
-            class="input sites-head__search"
-            data-site-search
-            placeholder="Press / to search"
-            value={query}
-            onInput={(e) => setQuery((e.currentTarget as HTMLInputElement).value)}
-          />
-          <Menu
-            items={SORTS.map((s) => ({ value: s.id, label: s.label, checked: s.id === sort }))}
-            onPick={(v) => setSort(v as SortId)}
-            triggerClass="button sites-head__sort"
-            label="Sort sites"
-          >
-            <span>{currentSort.label}</span>
-          </Menu>
-        </>
-      )}
+  const renderTools = (owner: boolean) => (
+    <div class="sites-tools" data-sites-head>
+      <div class="sites-search">
+        <label class="visually-hidden" for="site-search">
+          Search sites
+        </label>
+        <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" aria-hidden="true">
+          <circle cx="7" cy="7" r="4.5" />
+          <path d="m10.5 10.5 3 3" stroke-linecap="round" />
+        </svg>
+        <input
+          ref={searchRef}
+          type="search"
+          id="site-search"
+          class="input"
+          data-site-search
+          placeholder="Search sites"
+          value={query}
+          onInput={(e) => {
+            setQuery(e.currentTarget.value);
+            setHour(null);
+          }}
+        />
+        <kbd>/</kbd>
+      </div>
+      <fieldset class="sites-sort" aria-label="Sort sites">
+        {SORTS.map(({ id, label }) => (
+          <button key={id} type="button" aria-pressed={sort === id} onClick={() => setSort(id)}>
+            {label}
+          </button>
+        ))}
+      </fieldset>
+      <span class="sites-spacer" />
       {owner && (
         <a class="button button--primary" data-add-site href={addSiteLink(canister)}>
           Add site
@@ -100,36 +120,38 @@ export function SitesPage() {
   let body: ComponentChildren = null;
   if (!canisterId) {
     body = <Notice text={NO_CANISTER} action={{ label: "Read the docs", href: docsUrl() }} />;
-  } else if (state.status === "loading") {
-    body = (
-      <div class="dashboard__state" aria-busy="true">
-        <p>Loading…</p>
-      </div>
-    );
-  } else if (state.status === "loading-overview") {
+  } else if (state.status === "loading" || state.status === "loading-overview" || state.status === "ready") {
+    const label = state.status === "ready" && hour !== null ? hourLabel(state.toHour, hour) : null;
     body = (
       <div class="sites" data-sites>
-        {renderHeader(state.owner, state.ids.length === 1)}
-        <SitesLoading ids={state.ids} />
-      </div>
-    );
-  } else if (state.status === "ready") {
-    const none = visibleSites.length === 0 && query.trim() !== "";
-    body = (
-      <div class="sites" data-sites>
-        {renderHeader(state.owner, state.sites.length === 1)}
-        <div class="site-grid" data-site-grid>
-          {state.sites.length >= 2 && <AllSitesCard all={state.all} />}
-          {visibleSites.map((s) => (
-            <SiteCard key={s.site} site={s} canister={canister} />
-          ))}
-          {none && (
-            <p class="site-grid__none" data-site-none>
-              No site matches your search.
-            </p>
-          )}
+        {renderTools(state.status !== "loading" && state.owner)}
+        <div class="s-head">
+          <span>Site</span>
+          <span class={label ? "hour" : undefined}>{label ?? "Visitors per hour, last 24 hours"}</span>
+          <span>Visitors</span>
+          <span>Change</span>
+          <span>Page views</span>
         </div>
-        {state.resources && <CanisterStatus resources={state.resources} />}
+        {state.status === "ready" ? (
+          <>
+            <ul class="s-list">
+              {visibleSites.map((site) => (
+                <SiteRow
+                  key={site.site}
+                  site={site}
+                  canister={canister}
+                  canisterId={canisterId}
+                  hour={hour}
+                  onHour={setHour}
+                />
+              ))}
+            </ul>
+            {visibleSites.length === 0 && query.trim() !== "" && <p data-site-none>No site matches your search.</p>}
+            {state.resources && <CanisterStatus resources={state.resources} geoVersion={state.geoVersion} />}
+          </>
+        ) : (
+          <SitesLoading ids={state.status === "loading-overview" ? state.ids : []} />
+        )}
       </div>
     );
   } else if (state.status === "empty-owner" && client) {
@@ -167,15 +189,41 @@ export function SitesPage() {
     <>
       <div class="dash-sky">
         <div class="dash-wrap">
-          <AppHeader page="dashboard" auth={auth} />
+          <AppHeader
+            page="dashboard"
+            auth={auth}
+            switcher={
+              <SiteSwitcher
+                client={client}
+                signedIn={auth.signedIn}
+                site={null}
+                canister={canister}
+                overview={state}
+                handle={switcher}
+              />
+            }
+          />
           <MemoryWarning client={client} signedIn={auth.signedIn} />
           <p class="dash-message" id="message" role="status">
             {auth.error}
           </p>
-          <div class="dash-say">
+          <div class="dash-say sites-say">
             <h1 class="say-h1" id="say">
-              Dashboard
+              {sentence ? (
+                <>
+                  {sentence.subject} had <b>{sentence.count}</b> in the last 24 hours.
+                </>
+              ) : (
+                "Site visitors in the last day."
+              )}
             </h1>
+            <p class="say-sub">
+              {sentence?.change && (
+                <>
+                  <span data-change={sentence.direction}>{sentence.change}</span> on the 24 hours before.
+                </>
+              )}
+            </p>
           </div>
         </div>
       </div>

@@ -1,37 +1,81 @@
-.canister-status {
-  margin-block-start: var(--space-8);
-  padding-block-start: var(--space-4);
-  border-block-start: 1px solid var(--dash-rule);
+.engine {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-8);
+  margin-block-start: var(--space-12);
 }
 
-.canister-status__title {
-  margin: 0 0 var(--space-3);
-  color: var(--dash-ink-3);
-  font-size: var(--text-sm);
+.engine__title {
+  grid-column: 1 / -1;
+  margin: 0 0 calc(-1 * var(--space-6));
+  padding-block-end: var(--space-3);
+  border-block-end: 1px solid var(--dash-rule);
+  color: var(--dash-ink);
+  font-size: var(--t-17);
   font-weight: var(--weight-medium);
 }
 
-.canister-status__list {
+.engine__top {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-8);
-  margin: 0;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  color: var(--dash-ink-2);
+  font-size: var(--t-13);
 }
 
-.canister-status__item {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-.canister-status__label {
-  color: var(--dash-ink-3);
-  font-size: var(--text-xs);
-}
-
-.canister-status__value {
-  margin: 0;
+.engine__top b {
   color: var(--dash-ink);
-  font-size: var(--text-md);
+  font-size: var(--t-17);
+  font-weight: var(--weight-medium);
   font-variant-numeric: tabular-nums;
+}
+
+.engine__track {
+  height: 4px;
+  margin-block-start: var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--dash-wash-2);
+  overflow: hidden;
+}
+
+.engine__fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-sm);
+  background: var(--dash-bar);
+}
+
+.engine__fill--warn {
+  background: var(--dash-warn);
+}
+
+.engine__note {
+  margin: var(--space-2) 0 0;
+  color: var(--dash-ink-3);
+  font-size: var(--t-13);
+}
+
+@media (max-width: 900px) {
+  .engine {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+
+  .engine__title {
+    margin-block-end: calc(-1 * var(--space-2));
+  }
+}
+
+.engine__geo {
+  grid-column: 1 / -1;
+}
+
+.engine__note--warn {
+  color: var(--dash-ink-2);
+}
+
+.engine__note a {
+  color: inherit;
+  text-decoration: underline;
 }

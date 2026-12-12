@@ -1,18 +1,4 @@
-.dash .ledger-details {
-  flex: none;
-  margin-inline-start: auto;
-  color: var(--dash-ink);
-}
-
-.dash .ledger-tabs + .ledger-details {
-  margin-inline-start: 0;
-}
-
-#ledger-panel-languages:not([hidden]) ~ .ledger-note {
-  display: none;
-}
-
-.ledger-details + .dialog[open] {
+.ledger-more + .dialog[open] {
   display: flex;
   flex-direction: column;
   width: min(44rem, 100vw - 2 * var(--space-4));
@@ -65,4 +51,14 @@
 
 .dash .ledger-events .ledger-of {
   min-width: 0;
+}
+
+.details-note {
+  margin: var(--space-3) 0 0;
+  font-size: var(--t-13);
+  color: var(--color-text-muted);
+}
+
+.details-note:empty {
+  display: none;
 }

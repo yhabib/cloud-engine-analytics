@@ -25,14 +25,6 @@ const PANELS = [
       ["Engagement", "/"],
     ],
   },
-  {
-    name: "Devices",
-    tabs: [
-      ["Browsers", "Chrome"],
-      ["Systems", "Windows"],
-      ["Screens", "Desktop"],
-    ],
-  },
 ] as const;
 
 async function expectSelected(page: Page, tablist: Locator, title: string, firstRow: string) {
@@ -49,7 +41,10 @@ async function expectSelected(page: Page, tablist: Locator, title: string, first
 for (const panel of PANELS) {
   test(`${panel.name}: select every tab with the mouse`, async ({ page }) => {
     await page.goto(SITE);
-    const tablist = page.getByRole("tablist", { name: panel.name, exact: true });
+    const tablist = page.getByRole("tablist", {
+      name: panel.name,
+      exact: true,
+    });
     for (const [title, first] of panel.tabs) {
       await tablist.getByRole("tab", { name: title, exact: true }).click();
       await expectSelected(page, tablist, title, first);
@@ -59,7 +54,10 @@ for (const panel of PANELS) {
 
   test(`${panel.name}: select every tab with the arrow keys, Home and End`, async ({ page }) => {
     await page.goto(SITE);
-    const tablist = page.getByRole("tablist", { name: panel.name, exact: true });
+    const tablist = page.getByRole("tablist", {
+      name: panel.name,
+      exact: true,
+    });
     await tablist.getByRole("tab").first().focus();
     for (const [title, first] of panel.tabs.slice(1)) {
       await page.keyboard.press("ArrowRight");
@@ -109,8 +107,11 @@ test("events: names, counts and rates of visitors", async ({ page }) => {
   const rows = events.locator(".ledger-row");
   await expect(rows).toHaveCount(2);
   await expect(rows.nth(0).locator(".ledger-key")).toHaveText("signup");
-  await expect(rows.nth(0).locator(".ledger-value")).toHaveText("120 times");
-  await expect(rows.nth(0).locator(".ledger-share")).toHaveAttribute("aria-label", /\d+% of visitors/);
+  await expect(rows.nth(0).locator(".ledger-value")).toHaveText(/^\d+$/);
+  await expect(rows.nth(0).locator(".ledger-share").first()).toHaveAttribute("aria-label", /\d+% of visitors/);
+  await expect(rows.nth(0).locator(".ledger-second")).toHaveText("120");
+  await expect(rows.nth(0).locator(".ledger-second")).toHaveAttribute("aria-label", "120 times");
+  await expect(events.locator(".ledger-colhead")).toHaveText("EventVisitorsRateTimes");
   await expect(rows.nth(1).locator(".ledger-key")).toHaveText("download");
   await expect(page.locator(".ledger-rejected-note")).toContainText("7 beacons were turned away");
 });
@@ -123,7 +124,10 @@ for (const width of [360, 1280]) {
     for (const selector of [
       ".ledger-section--sources",
       ".ledger-section--pages",
-      ".ledger-section--devices",
+      ".ledger-section--browsers",
+      ".ledger-section--systems",
+      ".ledger-section--screens",
+      ".ledger-section--places",
       ".ledger-events",
     ]) {
       const box = await page.locator(selector).boundingBox();
@@ -137,3 +141,104 @@ for (const width of [360, 1280]) {
     expect(overflow).toBeLessThanOrEqual(0);
   });
 }
+
+test("the lists have column heads", async ({ page }) => {
+  await page.goto(SITE);
+  const pages = page.locator(".ledger-section--pages");
+  await expect(pages.locator(".ledger-colhead").first()).toContainText("Page");
+  await expect(pages.locator(".ledger-colhead").first()).toContainText("Share");
+});
+
+test("at 390 px every tab is visible and nothing scrolls sideways", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto(SITE);
+  for (const selector of [".ledger-section--sources", ".ledger-section--pages"]) {
+    for (const tab of await page.locator(`${selector} [role=tab]`).all()) {
+      const box = await tab.boundingBox();
+      expect(box).not.toBeNull();
+      expect(box!.x).toBeGreaterThanOrEqual(0);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(390);
+    }
+  }
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test("tabs move with the arrow keys", async ({ page }) => {
+  await page.goto(SITE);
+  const tabs = page.locator(".ledger-section--sources").getByRole("tab");
+  await tabs.first().focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(tabs.nth(1)).toBeFocused();
+  await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
+});
+
+test("the value and share heads line up with their values in the Devices strip", async ({ page }) => {
+  await page.goto(SITE);
+  for (const name of ["browsers", "systems", "screens"]) {
+    const section = page.locator(`.ledger-section--${name}`);
+    for (const [n, cell] of [
+      [1, ".ledger-value"],
+      [2, ".ledger-share"],
+    ] as const) {
+      const h = await section.locator(".ledger-colhead > span").nth(n).boundingBox();
+      const v = await section.locator(`.ledger-row ${cell}`).first().boundingBox();
+      expect(h).not.toBeNull();
+      expect(v).not.toBeNull();
+      expect(Math.abs(h!.x + h!.width - (v!.x + v!.width)), `${name} ${cell}`).toBeLessThanOrEqual(1);
+    }
+  }
+});
+
+test("Devices has three sections without tabs and a Screens bar", async ({ page }) => {
+  await page.goto(SITE);
+  for (const name of ["browsers", "systems", "screens"]) {
+    await expect(page.locator(`.ledger-section--${name} .ledger-title`)).toBeVisible();
+    await expect(page.locator(`.ledger-section--${name}`).getByRole("tab")).toHaveCount(0);
+  }
+  const split = page.locator(".ledger-section--screens .ledger-split");
+  await expect(split).toHaveAttribute("aria-label", /^Desktop \d+%/);
+  await expect(split.locator("span")).not.toHaveCount(0);
+});
+
+test("first-load tile row and plot keep the same height after data loads", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("e2e-hold-stats", "1"));
+  await page.goto(SITE);
+  await expect(page.locator(".dash-frame .metric-tile")).toHaveCount(6);
+  const frameTiles = await page.locator(".dash-frame .metric-row").boundingBox();
+  const framePlot = await page.locator(".dash-frame .plot-chart").boundingBox();
+  expect(frameTiles).not.toBeNull();
+  expect(framePlot).not.toBeNull();
+
+  await page.addInitScript(() => localStorage.removeItem("e2e-hold-stats"));
+  await page.evaluate(() => localStorage.removeItem("e2e-hold-stats"));
+  await page.reload();
+  await expect(page.locator("#metrics .metric-btn")).toHaveCount(6);
+  const loadedTiles = await page.locator("#metrics").boundingBox();
+  const loadedPlot = await page.locator("#plot").boundingBox();
+  expect(loadedTiles).not.toBeNull();
+  expect(loadedPlot).not.toBeNull();
+  expect(Math.abs(frameTiles!.height - loadedTiles!.height)).toBeLessThanOrEqual(2);
+  expect(Math.abs(framePlot!.height - loadedPlot!.height)).toBeLessThanOrEqual(2);
+});
+
+test("an empty filtered list says why and offers a button to clear filters", async ({ page }) => {
+  await page.goto(`${SITE}&f.path=/no-such-page`);
+  const panel = page.locator("#ledger-panel-top-pages");
+  await expect(panel.locator(".ledger-empty")).toContainText("No visitors in this period.");
+  const clear = panel.getByRole("button", { name: "Clear the filters" });
+  await expect(clear).toBeVisible();
+  await clear.click();
+  await expect(page).not.toHaveURL(/f\.path=/);
+  await expect(panel.locator(".ledger-row").first().locator(".ledger-key")).toHaveText("/");
+});
+
+test("an empty unfiltered list shows the empty text and no clear button", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("e2e-empty-stats", "1"));
+  await page.goto(SITE);
+  const panel = page.locator("#ledger-panel-top-pages");
+  await expect(panel.locator(".ledger-empty")).toHaveText("No visitors in this period.");
+  await expect(panel.getByRole("button", { name: "Clear the filters" })).toHaveCount(0);
+});
