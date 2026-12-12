@@ -714,7 +714,7 @@ icp canister call <engine-operator-id> setApp '(record { key = "cloud-engine-ana
 
 ## Security headers
 
-The app sends a `Content-Security-Policy`, `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin` from `app/public/.ic-assets.json5`. A change that loads from a new origin must add it there, or the browser blocks it.
+The app sends a `Content-Security-Policy`, `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin` from `app/public/_headers`. The `@dfinity/static-site` recipe reads this file. A change that loads from a new origin must add it there, or the browser blocks it. The same file sets `Cache-Control`: one year for the hashed files in `/assets/`, one week for `/fonts/`, and `no-cache` for HTML.
 
 ## Cycles
 

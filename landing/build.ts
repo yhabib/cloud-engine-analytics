@@ -240,6 +240,7 @@ export async function build(
   }
   cpSync(resolve(here, "../design/icon.svg"), join(outDir, "icon.svg"));
   cpSync(resolve(here, "../design/og.png"), join(outDir, "og.png"));
+  cpSync(join(here, "_headers"), join(outDir, "_headers"));
 
   if (existsSync(uiDir)) {
     const entryPoints = readdirSync(uiDir)

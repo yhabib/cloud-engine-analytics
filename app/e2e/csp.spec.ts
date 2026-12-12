@@ -1,6 +1,6 @@
 import { expect, step, test } from "./helpers.ts";
 
-// Fails on any CSP violation seen in the page, while the headers of .ic-assets.json5 are served.
+// Fails on any CSP violation seen in the page, while the headers of _headers are served.
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     (window as unknown as { __csp: string[] }).__csp = [];
@@ -25,6 +25,7 @@ test("the response of / carries the security headers", async ({ page }) => {
   const csp = headers["content-security-policy"];
   expect(csp).toContain("default-src 'self'");
   expect(csp).toContain("frame-ancestors 'none'");
+  expect(headers["cache-control"]).toBe("no-cache");
 });
 
 test("sign-in, dashboard, site page with map and settings run under the CSP", async ({ page }) => {

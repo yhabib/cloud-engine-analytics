@@ -132,7 +132,7 @@ test("build writes the redirect pages and no dashboard or settings bundles", asy
   }
 });
 
-test("build copies fonts and icon and emits Switzer @font-face rules", async () => {
+test("build copies fonts, icon and _headers and emits Switzer @font-face rules", async () => {
   const dir = mkdtempSync(join(tmpdir(), "landing-build-"));
   try {
     await build(dir, {});
@@ -142,6 +142,7 @@ test("build copies fonts and icon and emits Switzer @font-face rules", async () 
       assert.equal(bytes.subarray(0, 4).toString("latin1"), "wOF2");
     }
     assert.deepEqual(readFileSync(join(dir, "icon.svg")), readFileSync(new URL("../design/icon.svg", import.meta.url)));
+    assert.match(readFileSync(join(dir, "_headers"), "utf8"), /^\/fonts\/\*\n  Cache-Control: public, max-age=\d+$/m);
     const css = readFileSync(join(dir, "styles.css"), "utf8");
     const fontFaces = css.match(/@font-face\s*{[^}]*}/g);
     assert.ok(fontFaces);
