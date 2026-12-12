@@ -1,5 +1,6 @@
+import type { ComponentChildren } from "preact";
 import { Tabs } from "../components/Tabs.tsx";
-import { type CountryRow, countries, flagOf } from "../lib/countries.ts";
+import { type CountryRow, countryPlaces, flagOf } from "../lib/countries.ts";
 import { languageName } from "../lib/languages.ts";
 import { sortBy, visitorsOf } from "../lib/ledger.ts";
 import type { Filter } from "../lib/shared.ts";
@@ -9,7 +10,8 @@ import { LazyWorldMap } from "./LazyWorldMap.tsx";
 import { countryFilter, keyFilter } from "./row-filters.ts";
 import type { SiteStats } from "./types.ts";
 
-const COUNTRIES_NOTE = "Approximate, from the time zone.";
+const NOTE_TIME_ZONE = "Approximate, from the time zone.";
+const NOTE_IP = "Countries come from the IP address. The IP address is not stored.";
 
 function label(c: CountryRow) {
   return (
@@ -24,9 +26,9 @@ function label(c: CountryRow) {
   );
 }
 
-export function Places(props: { stats: SiteStats; onFilter?: (filter: Filter) => void }) {
+export function Places(props: { stats: SiteStats; note?: ComponentChildren; onFilter?: (filter: Filter) => void }) {
   const { site, from, to, timeZones, languages } = props.stats;
-  const places = countries(timeZones);
+  const { source, places } = countryPlaces(props.stats);
   const countryRows = sortBy<CountryRow>(places, visitorsOf).map((c) => ({
     ...c,
     value: visitorsOf(c),
@@ -35,7 +37,7 @@ export function Places(props: { stats: SiteStats; onFilter?: (filter: Filter) =>
     id: c.key || "unknown",
     label: label(c),
     value: c.value,
-    filter: countryFilter(c.key, timeZones),
+    filter: countryFilter(c.key, timeZones, source),
     name: c.name,
   }));
   const languageRows = sortBy<SiteStats["languages"][number]>(languages, visitorsOf).map((r) => ({
@@ -50,7 +52,7 @@ export function Places(props: { stats: SiteStats; onFilter?: (filter: Filter) =>
     filter: keyFilter("language", r.key),
     name: r.name,
   }));
-  const note = countryRows.length ? <p class="ledger-note">{COUNTRIES_NOTE}</p> : null;
+  const note = countryRows.length ? <p class="ledger-note">{source === "ip" ? NOTE_IP : NOTE_TIME_ZONE}</p> : null;
   const countryDetails = (
     <Details
       title="Countries"
@@ -58,6 +60,7 @@ export function Places(props: { stats: SiteStats; onFilter?: (filter: Filter) =>
       nameLabel="Country"
       valueLabel="Visitors"
       rows={countryRows}
+      note={props.note}
       site={site}
       from={from}
       to={to}

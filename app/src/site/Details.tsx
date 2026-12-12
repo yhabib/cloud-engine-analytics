@@ -1,4 +1,4 @@
-import type { ComponentType } from "preact";
+import type { ComponentChildren, ComponentType } from "preact";
 import { useRef, useState } from "preact/hooks";
 
 export type DetailRow = { name: string; value: number | null };
@@ -18,6 +18,8 @@ export type DetailsProps<Row extends DetailRow = DetailRow> = {
     csv: (row: Row) => string | number;
   }[];
   rows: Row[];
+  // Shown under the table in the dialog.
+  note?: ComponentChildren;
   shared?: boolean;
   percent?: boolean;
   site: string;

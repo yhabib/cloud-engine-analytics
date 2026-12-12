@@ -105,6 +105,14 @@ describe("describeChange", () => {
     ]);
   });
 
+  it("country lines follow the IP source of the current stats", () => {
+    const stats = mk(200, { countries: [row("DE", 60)], timeZones: [row("Europe/Paris", 90)] });
+    const previous = mk(100, { countries: [], timeZones: [row("Europe/Paris", 10)] });
+    expect(run(stats, previous)?.contributors).toEqual([{ label: "Germany", delta: 60, amount: "+60 visitors" }]);
+    const none = mk(200, { countries: [row("(none)", 50)], timeZones: [row("Europe/Paris", 90)] });
+    expect(run(none, mk(100))?.contributors).toEqual([{ label: "France", delta: 90, amount: "+90 visitors" }]);
+  });
+
   it("rows only in one period", () => {
     expect(run(mk(100, { paths: [row("/new", 30)] }), mk(50, { paths: [row("/gone", 5)] }))?.contributors).toEqual([
       { label: "/new", delta: 30, amount: "+30 visitors" },

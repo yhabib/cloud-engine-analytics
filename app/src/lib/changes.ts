@@ -1,5 +1,5 @@
 // The "what changed" sentence of the site page. Pure: no DOM, no network.
-import { countries } from "./countries.ts";
+import { countryPlaces } from "./countries.ts";
 import { type Count, formatNumber, type HourRow, NOTE_RANGE, rangeDays, type Row, type ZoneOffset } from "./shared.ts";
 import { dayHours, UTC_SITE_ZONE } from "./site-zone.ts";
 
@@ -14,6 +14,7 @@ export type ChangeStats = {
   browsers?: readonly Row[] | null;
   oses?: readonly Row[] | null;
   timeZones?: readonly Row[] | null;
+  countries?: readonly Row[] | null;
 };
 
 export type ChangeContributor = {
@@ -47,7 +48,7 @@ const MINUS = "−";
 const val = (row: Partial<Count> | null | undefined, m: ChangeMetric): number => Number(row?.[m]) || 0;
 
 type Dimension<R extends Row = Row> = {
-  rows: (s: ChangeStats) => readonly R[] | null | undefined;
+  rows: (s: ChangeStats, source: "ip" | "timeZone") => readonly R[] | null | undefined;
   skip?: (r: R) => boolean;
   label: (r: R) => string;
 };
@@ -56,7 +57,7 @@ const DIMENSIONS: readonly Dimension<Row & { name?: string }>[] = [
   { rows: (s) => s.referrers, label: (r) => (r.key === "" || r.key === "(none)" ? "Direct" : r.key) },
   { rows: (s) => s.paths, label: (r) => r.key },
   { rows: (s) => s.utmSources, skip: (r) => r.key === "(none)", label: (r) => r.key },
-  { rows: (s) => countries(s.timeZones), label: (r) => r.name ?? r.key },
+  { rows: (s, source) => countryPlaces(s, source).places, label: (r) => r.name ?? r.key },
   { rows: (s) => s.devices, label: (r) => (Object.hasOwn(DEVICES, r.key) ? DEVICES[r.key] : r.key) },
   { rows: (s) => s.browsers, label: (r) => r.key },
   { rows: (s) => s.oses, label: (r) => r.key },
@@ -69,8 +70,9 @@ function best(
   m: ChangeMetric,
   sign: number,
 ): { delta: number; label: string } | null {
-  const cur = (dim.rows(stats) || []).filter((r) => !dim.skip?.(r));
-  const prev = (dim.rows(previous) || []).filter((r) => !dim.skip?.(r));
+  const { source } = countryPlaces(stats);
+  const cur = (dim.rows(stats, source) || []).filter((r) => !dim.skip?.(r));
+  const prev = (dim.rows(previous, source) || []).filter((r) => !dim.skip?.(r));
   const keys = new Map<
     string,
     { cur?: Row & { name?: string }; prev?: Row & { name?: string }; row: Row & { name?: string } }

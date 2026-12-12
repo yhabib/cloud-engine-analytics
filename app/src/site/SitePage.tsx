@@ -23,7 +23,6 @@ import { FilterBar } from "./FilterBar.tsx";
 import { Header } from "./Header.tsx";
 import { Live } from "./Live.tsx";
 import { Pages } from "./Pages.tsx";
-import { Places } from "./Places.tsx";
 import { ChartContext, type ChartLink } from "./scrub.ts";
 import { Sources } from "./Sources.tsx";
 import type { SiteActions, SiteState } from "./types.ts";
@@ -77,6 +76,7 @@ function Frame({ children }: { children: ComponentChildren }) {
 function SiteView({ site }: { site: string }) {
   const auth = useAuth();
   const client = useClient(auth);
+  const credit = <LazyAttribution client={client} />;
   const canisterId = pageCanisterId();
   const canister = canisterParam(window.location.search);
   const { state, actions } = useSite({
@@ -151,7 +151,7 @@ function SiteView({ site }: { site: string }) {
   if (!canisterId) {
     body = <Notice text={NO_CANISTER} action={{ label: "Read the docs", href: docsUrl() }} />;
   } else if (stats) {
-    body = <Report state={view} actions={actions} />;
+    body = <Report state={view} actions={actions} credit={credit} />;
   } else if (status === "not-found") {
     const href = sitePath(null, {
       canister: canisterParam(window.location.search) ?? undefined,
@@ -232,7 +232,7 @@ function SiteView({ site }: { site: string }) {
           {body}
         </div>
       </main>
-      <Footer client={client} />
+      <Footer client={client} credit={credit} />
       {help && (
         <LazyHelp
           open={help}
@@ -291,6 +291,8 @@ function lazy<P extends object>(load: () => Promise<ComponentType<P>>) {
   };
 }
 
+const LazyAttribution = lazy(() => import("../components/Attribution.tsx").then((m) => m.Attribution));
+const LazyPlaces = lazy(() => import("./Places.tsx").then((m) => m.Places));
 const LazyEvents = lazy(() => import("./Events.tsx").then((m) => m.Events));
 const LazyGoals = lazy(() => import("./Goals.tsx").then((m) => m.Goals));
 const LazyFunnels = lazy(() => import("./Funnels.tsx").then((m) => m.Funnels));
@@ -300,7 +302,7 @@ const LazyMemoryWarning = lazy(() => import("../components/MemoryWarning.tsx").t
 const LazyHelp = lazy(() => import("./Help.tsx").then((m) => m.Help));
 const LazyRangeDialog = lazy(() => import("./RangeDialog.tsx").then((m) => m.RangeDialog));
 
-function Report({ state, actions }: { state: SiteState; actions: SiteActions }) {
+function Report({ state, actions, credit }: { state: SiteState; actions: SiteActions; credit: ComponentChildren }) {
   const { stats } = state;
   if (!stats) return null;
   const onFilter = state.range === "realtime" ? undefined : actions.setFilter;
@@ -319,7 +321,7 @@ function Report({ state, actions }: { state: SiteState; actions: SiteActions }) 
             <Sources stats={stats} onFilter={onFilter} />
           </div>
           <div class="ledger-strip">
-            <Places stats={stats} onFilter={onFilter} />
+            <LazyPlaces stats={stats} note={credit} onFilter={onFilter} />
             <Devices stats={stats} onFilter={onFilter} />
           </div>
           <LazyEvents state={state} onSelect={actions.selectEvent} onFilter={onFilter} />

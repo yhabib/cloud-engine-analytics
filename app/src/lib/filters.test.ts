@@ -20,10 +20,10 @@ describe("filter links fixture", () => {
       expect(readFilters(c.search)).toEqual(c.filters);
     });
   }
-  it("covers all 13 dimensions", () => {
+  it("covers all 14 dimensions", () => {
     const standard = (c: { filters: { dimension: string }[] }) =>
       c.filters.filter((x) => !x.dimension.startsWith("prop:")).length;
-    expect(Math.max(...fixture.canonical.map(standard))).toBe(13);
+    expect(Math.max(...fixture.canonical.map(standard))).toBe(14);
   });
 });
 
@@ -153,6 +153,11 @@ describe("filterLabel", () => {
       dimension: "Time zone",
       key: "Europe/Berlin, Asia/Kolkata",
     });
+  });
+  it("labels countries", () => {
+    expect(filterLabel(f("country", "FR"))).toEqual({ dimension: "Country", key: "France" });
+    expect(filterLabel(f("country", "ZZZZ"))).toEqual({ dimension: "Country", key: "ZZZZ" });
+    expect(filterLabel(f("country", "(none)"))).toEqual({ dimension: "Country", key: "Unknown" });
   });
   it("shows (none) referrer as Direct", () => {
     expect(filterLabel(f("referrer", "(none)"))).toEqual({

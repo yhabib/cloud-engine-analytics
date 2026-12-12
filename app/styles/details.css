@@ -56,3 +56,13 @@
 .dash .ledger-events .ledger-of {
   min-width: 0;
 }
+
+.details-note {
+  margin: var(--space-3) 0 0;
+  font-size: var(--t-13);
+  color: var(--color-text-muted);
+}
+
+.details-note:empty {
+  display: none;
+}
