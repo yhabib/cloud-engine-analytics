@@ -139,7 +139,7 @@ export function SitesPage() {
               ))}
             </ul>
             {visibleSites.length === 0 && query.trim() !== "" && <p data-site-none>No site matches your search.</p>}
-            {state.resources && <CanisterStatus resources={state.resources} />}
+            {state.resources && <CanisterStatus resources={state.resources} geoVersion={state.geoVersion} />}
           </>
         ) : (
           <SitesLoading ids={state.status === "loading-overview" ? state.ids : []} />
