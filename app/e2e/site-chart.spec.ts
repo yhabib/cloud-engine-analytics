@@ -65,19 +65,47 @@ test("Last 7 days compares all tiles and can draw the previous period", async ({
   for (const change of await changes.all()) await expect(change).toHaveAttribute("aria-label", /^(Up|Down|Same) /);
 
   const toggle = page.getByRole("checkbox", { name: "Compare with previous period" });
-  const line = page.locator(".plot-line--previous");
+  const line = page.locator("path.plot-bar--prev");
   await expect(toggle).not.toBeChecked();
   await expect(line).toHaveCount(0);
+  await expect(page.locator("#plot-legend")).not.toContainText("Period before");
   await toggle.check();
-  await expect(line).toBeVisible();
-  await expect(page.locator("#plot [role=img]")).toHaveAccessibleName(/A faint line shows the previous period\.$/);
+  await expect(line.first()).toBeVisible();
+  await expect(page.locator("#plot [role=img]")).toHaveAccessibleName(/show the previous period\.$/);
+  await expect(page.locator("#plot-legend")).toContainText("Period before");
 
   await page.getByRole("button", { name: "last 7 days" }).click();
   await page.getByRole("menuitemradio", { name: /^Last 30 days/ }).click();
   await expect(toggle).toBeChecked();
-  await expect(line).toBeVisible();
+  await expect(line.first()).toBeVisible();
   await toggle.uncheck();
   await expect(line).toHaveCount(0);
+});
+
+test("bars are paths, the last day is partial, and scrubbing keeps the other bars at full ink", async ({ page }) => {
+  await page.clock.setFixedTime(NOW);
+  await page.goto(`${SITE}&range=30d`);
+  const plot = page.locator("#plot");
+  await expect(plot.locator("rect.plot-bar")).toHaveCount(0);
+  await expect(plot.locator("path.plot-bar").first()).toBeVisible();
+  const last = plot.locator("path.plot-bar").last();
+  await expect(last).toHaveClass(/plot-bar--partial/);
+  await expect(plot.locator("path.plot-bar--partial")).toHaveCount(1);
+  await expect(page.locator("#plot-legend")).toContainText("Today so far");
+
+  await plot.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(plot.locator("path.plot-bar--on")).toHaveCount(1);
+  await expect(plot).not.toHaveClass(/plot-chart--scrub/);
+});
+
+test("Realtime draws one bar per minute", async ({ page }) => {
+  await page.clock.setFixedTime(NOW);
+  await page.goto(`${SITE}&range=realtime`);
+  const plot = page.locator("#plot");
+  await expect(plot.locator("path.plot-bar").first()).toBeVisible();
+  await expect(plot.locator(".plot-line")).toHaveCount(0);
+  await expect(page.locator("#plot-legend")).toHaveCount(0);
 });
 
 test.describe("hourly chart", () => {
@@ -112,11 +140,12 @@ test("Realtime refresh keeps the selected minute", async ({ page }) => {
   await plot.focus();
   await page.keyboard.press("ArrowLeft");
   await expect(page.locator("#say")).toContainText("at 15:00 UTC");
-  const marker = plot.locator("circle.plot-bar--on");
-  const initialX = await marker.getAttribute("cx");
+  await expect(plot.locator("path.plot-bar")).not.toHaveCount(0);
+  const marker = plot.locator("path.plot-bar--on");
+  const initialX = await marker.getAttribute("d");
   await page.clock.fastForward(30_000);
   // The new minute shifts the selected one left within the moving window.
-  await expect(marker).not.toHaveAttribute("cx", initialX ?? "");
+  await expect(marker).not.toHaveAttribute("d", initialX ?? "");
   await expect(page.locator("#say")).toContainText("at 15:00 UTC");
 });
 
@@ -141,7 +170,7 @@ test("Realtime labels the time windows and its tiles are plain", async ({ page }
   await expect(metrics.locator(".sparkline")).toHaveCount(5);
   await expect(metrics.locator(".metric-change")).toHaveCount(0);
   await expect(page.locator("#previous-switch")).toHaveCount(0);
-  await expect(page.locator(".plot-line--previous")).toHaveCount(0);
+  await expect(page.locator(".plot-bar--prev")).toHaveCount(0);
   await metrics.getByText("Page views", { exact: true }).click();
   await expect(page).toHaveURL(/metric=visitors/);
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
