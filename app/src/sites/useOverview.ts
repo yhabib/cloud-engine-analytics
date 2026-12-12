@@ -14,6 +14,7 @@ export type OverviewState =
       owner: boolean;
       toHour: number;
       resources: CanisterResources | null;
+      geoVersion: string | null;
     }
   | { status: "empty-owner" }
   | { status: "empty-guest" }
@@ -71,6 +72,7 @@ export function useOverview(client: FullClient | null, signedIn: boolean): { sta
                 owner: false,
                 toHour,
                 resources: null,
+                geoVersion: null,
               });
             }
           } catch (overviewError) {
@@ -102,11 +104,25 @@ export function useOverview(client: FullClient | null, signedIn: boolean): { sta
                   () => null,
                 )
             : Promise.resolve(null);
-        const [entries, resources] = await Promise.all([client.overview(fromHour, toHour), resourcesPromise]);
+        // A failed geoInfo call gives no geo state (null).
+        const geoPromise: Promise<string | null> =
+          owner && typeof client.geoInfo === "function"
+            ? Promise.resolve()
+                .then(() => client.geoInfo())
+                .then(
+                  (g) => (typeof g?.version === "string" ? g.version : null),
+                  () => null,
+                )
+            : Promise.resolve(null);
+        const [entries, resources, geoVersion] = await Promise.all([
+          client.overview(fromHour, toHour),
+          resourcesPromise,
+          geoPromise,
+        ]);
         if (cancelled) return;
         const summary = summarize(entries, toHour);
         const sites = summary.sites.map((site) => ({ ...site, host: hosts.get(site.site) }));
-        setState({ status: "ready", sites, all: summary.all, owner, toHour, resources });
+        setState({ status: "ready", sites, all: summary.all, owner, toHour, resources, geoVersion });
       } catch (error) {
         if (cancelled) return;
         setState({ status: "error", error: errorMessage(error) });
