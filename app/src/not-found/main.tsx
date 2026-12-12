@@ -16,7 +16,7 @@ function NotFoundPage() {
       <main class="dash-main">
         <Notice text="This page does not exist." action={{ label: "Show all sites", href: "/" }} />
       </main>
-      <Footer />
+      <Footer client={client} />
     </div>
   );
 }

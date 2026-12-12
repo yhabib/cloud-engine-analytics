@@ -1,21 +1,20 @@
 import { useEffect, useState } from "preact/hooks";
 import { pageCanisterId } from "../lib/canister-id.ts";
 import { outsideLinkAttrs } from "../lib/outside-link.ts";
-import { createClient } from "../lib/shared.ts";
+import type { FullClient } from "../lib/shared.ts";
 import { footerVersions } from "../lib/versions.ts";
 
 const GITHUB_URL = "https://github.com/yhabib/cloud-engine-analytics";
 
-export function Footer() {
+// The client of the page, so the footer shares its agent.
+export function Footer({ client }: { client: FullClient | null }) {
   const [canisterId] = useState(pageCanisterId);
   const [backendVersion, setBackendVersion] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!canisterId) return;
-    void createClient({ canisterId })
-      .version()
-      .then(setBackendVersion, () => setBackendVersion(null));
-  }, [canisterId]);
+    if (!client) return;
+    void client.version().then(setBackendVersion, () => setBackendVersion(null));
+  }, [client]);
 
   return (
     <footer class="shell-footer">
