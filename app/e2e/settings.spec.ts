@@ -51,6 +51,7 @@ test("settings: nothing overflows at 360 px", async ({ page }) => {
   await page.goto("/settings/");
   await expect(page.locator("#sites-section").getByRole("cell", { name: "landing", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Account:/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Site:/ })).toHaveCount(0);
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );

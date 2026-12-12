@@ -45,6 +45,19 @@ export function placeMenu(trigger: HTMLElement, menu: HTMLElement): void {
   menu.style.maxHeight = `${room}px`;
 }
 
+export const Chevron = () => (
+  <svg class="say-chev" viewBox="0 0 12 12" aria-hidden="true" focusable="false">
+    <path
+      d="M2.5 4.5 6 8l3.5-3.5"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.8"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+  </svg>
+);
+
 export function Menu(props: {
   items: MenuItem[];
   onPick: (value: string) => void;
@@ -210,16 +223,7 @@ export function Menu(props: {
         popovertarget={id}
       >
         {children}
-        <svg class="say-chev" viewBox="0 0 12 12" aria-hidden="true" focusable="false">
-          <path
-            d="M2.5 4.5 6 8l3.5-3.5"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.8"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          />
-        </svg>
+        <Chevron />
       </button>
       {/* biome-ignore lint/a11y/useSemanticElements: a menu of radio items has no native element */}
       <div id={id} ref={menu} class="pick-menu" role="menu" aria-label={label} popover="auto" onKeyDown={onKeyDown}>

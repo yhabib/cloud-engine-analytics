@@ -48,3 +48,139 @@
 .menu__item--danger {
   color: var(--color-danger);
 }
+
+/* The site switcher menu: search, list, footer. */
+.dash .pick-menu--wide {
+  width: 340px;
+  max-width: calc(100vw - 16px);
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.dash .pick-menu--wide:not(:popover-open) {
+  display: none;
+}
+
+.dash .pick-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  height: 44px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--dash-rule);
+  color: var(--dash-ink-3);
+}
+
+.dash .pick-search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--dash-ink);
+  font: inherit;
+  font-size: var(--t-14);
+  caret-color: var(--dash-accent);
+}
+
+.dash .pick-list {
+  max-height: 300px;
+  overflow-y: auto;
+  padding: 6px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--dash-wash-2) transparent;
+}
+
+.dash .pick-cap {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 10px 4px;
+  color: var(--dash-ink-3);
+  font-size: var(--t-12);
+  font-weight: 500;
+}
+
+.dash a.pick-item {
+  text-decoration: none;
+}
+
+.dash .pick-item[aria-current="true"] {
+  font-weight: 600;
+}
+
+.dash .pick-item .pick-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dash .pick-item small {
+  margin-left: 8px;
+  color: var(--dash-ink-3);
+  font-size: var(--t-13);
+  font-weight: 400;
+}
+
+.dash .pick-item .dash-mono {
+  margin-right: -6px;
+}
+
+.dash .pick-empty {
+  margin: 0;
+  padding: 12px 10px;
+  color: var(--dash-ink-3);
+  font-size: var(--t-14);
+}
+
+.dash .pick-retry {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: var(--dash-accent-ink);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.dash .pick-foot {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  padding: 6px;
+  border-top: 1px solid var(--dash-rule);
+}
+
+.dash .pick-foot a {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  padding: 9px 12px;
+  border-radius: 9px;
+  color: var(--dash-ink-2);
+  text-decoration: none;
+}
+
+.dash .pick-foot a:hover,
+.dash .pick-foot a:focus-visible {
+  background: var(--dash-rule);
+}
+
+.dash .dash-mono {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  background: var(--dash-wash-2);
+  color: var(--dash-ink-2);
+  font-size: var(--t-12);
+  font-style: normal;
+  font-weight: 600;
+  line-height: 1;
+}

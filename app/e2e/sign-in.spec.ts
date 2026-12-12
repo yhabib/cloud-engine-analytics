@@ -60,3 +60,12 @@ test("the header Sign in signs in", async ({ page }) => {
   await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page.locator("header.dash-top").getByRole("button", { name: "Sign in", exact: true })).toHaveCount(1);
 });
+
+test("signed out on a public site: the switcher lists the public sites", async ({ page }) => {
+  await signedOut(page);
+  await page.goto("/site/?id=landing");
+  await page.getByRole("button", { name: /^Site: landing/ }).click();
+  const menu = page.getByRole("menu", { name: "Sites" });
+  await expect(menu.getByRole("menuitem", { name: /landing/ })).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: "Add site" })).toHaveCount(0);
+});

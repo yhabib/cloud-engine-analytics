@@ -43,3 +43,15 @@ test("a viewer of no site and no public site sees the principal", async ({ page 
   await expect(page.getByText("This Internet Identity is not an owner yet.")).toBeVisible();
   await expect(page.locator("[data-principal]")).toBeVisible();
 });
+
+test("a viewer sees no Add site in the switcher", async ({ page }) => {
+  await viewerOf(page, "shop");
+  await page.goto("/");
+  await expect(page.locator('[data-site-card="shop"]')).toBeVisible();
+  await page.getByRole("button", { name: /^Site:/ }).click();
+  const menu = page.getByRole("menu", { name: "Sites" });
+  await expect(menu.getByRole("menuitem", { name: /shop/ })).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: "All sites" })).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: "Add site" })).toHaveCount(0);
+  await expect(page.locator("[data-add-site]")).toHaveCount(0);
+});

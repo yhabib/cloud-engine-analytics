@@ -36,16 +36,17 @@ for (const size of SIZES) {
       await expect(chip).toBeVisible();
       await expect(chip).toHaveAttribute("aria-haspopup", "menu");
     }
-    for (const chip of chips) {
+    for (const [at, chip] of chips.entries()) {
       await step(page, `open ${await chip.innerText()}`, async () => {
         await chip.click();
-        await expect(chip).toHaveAttribute("aria-expanded", "true");
+        // The site name opens the switcher of the bar; focus goes into its search and back to its button.
+        if (at > 0) await expect(chip).toHaveAttribute("aria-expanded", "true");
         const menu = page.getByRole("menu");
         await expect(menu).toBeVisible();
         await inViewport(page, menu);
         await page.keyboard.press("Escape");
         await expect(menu).toBeHidden();
-        await expect(chip).toBeFocused();
+        await expect(at === 0 ? page.getByRole("button", { name: /^Site: landing/ }) : chip).toBeFocused();
       });
     }
     const overflow = await page.evaluate(
@@ -54,6 +55,38 @@ for (const size of SIZES) {
     expect(overflow).toBeLessThanOrEqual(0);
   });
 }
+
+test("site header: S opens the site switcher, typing filters, Enter opens the match", async ({ page }) => {
+  await page.goto(SITE);
+  await expect(sentence(page).getByRole("button", { name: /last 30 days/ })).toBeVisible();
+  const button = page.getByRole("button", { name: "Site: landing. Change the site." });
+  await expect(button).toHaveAttribute("aria-haspopup", "menu");
+  await page.keyboard.press("s");
+  const menu = page.getByRole("menu", { name: "Sites" });
+  await expect(menu).toBeVisible();
+  await expect(button).toHaveAttribute("aria-expanded", "true");
+  const search = menu.getByRole("textbox", { name: "Search sites" });
+  await expect(search).toBeFocused();
+  await search.fill("nothing-like-it");
+  await expect(menu.getByText("No site matches “nothing-like-it”.")).toBeVisible();
+  await search.fill("LAND");
+  const item = menu.getByRole("menuitem", { name: /landing/ });
+  await expect(item).toHaveCount(1);
+  await expect(item).toHaveAttribute("aria-current", "true");
+  await search.press("Enter");
+  await expect(page).toHaveURL(/\/site\/\?id=landing/);
+  await expect(menu).toBeHidden();
+});
+
+test("site header: the site in the sentence opens the same menu, Escape closes it", async ({ page }) => {
+  await page.goto(SITE);
+  await sentence(page).getByRole("button", { name: "landing", exact: true }).click();
+  const menu = page.getByRole("menu", { name: "Sites" });
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole("textbox", { name: "Search sites" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+});
 
 test("site header: pick a metric and a range with the keyboard", async ({ page }) => {
   await page.goto(SITE);
