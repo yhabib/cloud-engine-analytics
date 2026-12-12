@@ -282,10 +282,10 @@ function lazy<P extends object>(load: () => Promise<ComponentType<P>>) {
 
 const LazyAttribution = lazy(() => import("../components/Attribution.tsx").then((m) => m.Attribution));
 const LazyPlaces = lazy(() => import("./Places.tsx").then((m) => m.Places));
-const LazyEvents = lazy(() => import("./Events.tsx").then((m) => m.Events));
-const LazyNotes = lazy(() => import("./Notes.tsx").then((m) => m.Notes));
-const LazyGoals = lazy(() => import("./Goals.tsx").then((m) => m.Goals));
-const LazyFunnels = lazy(() => import("./Funnels.tsx").then((m) => m.Funnels));
+const LazyEvents = lazy(() => import("./ledger.ts").then((m) => m.Events));
+const LazyNotes = lazy(() => import("./ledger.ts").then((m) => m.Notes));
+const LazyGoals = lazy(() => import("./ledger.ts").then((m) => m.Goals));
+const LazyFunnels = lazy(() => import("./ledger.ts").then((m) => m.Funnels));
 const LazyWaiting = lazy(() => import("./Waiting.tsx").then((m) => m.Waiting));
 const LazyNotOwner = lazy(() => import("./Waiting.tsx").then((m) => m.NotOwner));
 const LazyMemoryWarning = lazy(() => import("../components/MemoryWarning.tsx").then((m) => m.MemoryWarning));

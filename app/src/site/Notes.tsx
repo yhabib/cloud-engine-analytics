@@ -8,7 +8,11 @@ import type { SiteActions, SiteState } from "./types.ts";
 export type NoteRequest = { day: number; seq: number };
 
 const DAY_MS = 86400000;
-const shortDate = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+const shortDate = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  timeZone: "UTC",
+});
 
 function formatDay(day: number) {
   const date = new Date(day * DAY_MS);
@@ -26,52 +30,43 @@ export function Notes({
   request?: NoteRequest | null;
 }) {
   const [text, setText] = useState("");
-  const [editing, setEditing] = useState<{ day: number; seq: number; returnTo: HTMLElement | null } | null>(null);
+  const [editing, setEditing] = useState<{
+    day: number;
+    from: HTMLElement | null;
+  } | null>(null);
   const [dayText, setDayText] = useState("");
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-
   const dayField = useRef<HTMLInputElement>(null);
-  const seqRef = useRef({ req: -1, local: 0 });
 
   const notes = newestNotes(state.notes);
   const canister = state.canister ?? undefined;
 
-  function openDay(day: number, returnTo: HTMLElement | null) {
-    seqRef.current.local += 1;
+  function openDay(day: number, from: Element | null) {
     setError("");
     setDayText(state.notes.find((n) => n.day === day)?.text ?? "");
-    setEditing({ day, seq: seqRef.current.local, returnTo });
+    setEditing({ day, from: from as HTMLElement | null });
   }
 
   useEffect(() => {
-    if (!request || request.seq === seqRef.current.req) return;
-    seqRef.current.req = request.seq;
-    openDay(request.day, document.activeElement instanceof HTMLElement ? document.activeElement : null);
+    if (request) openDay(request.day, document.activeElement);
   }, [request]);
 
   useEffect(() => {
-    const input = dayField.current;
-    if (!editing || !input) return;
-    input.scrollIntoView({ block: "nearest" });
-    input.focus({ preventScroll: true });
-  }, [editing?.seq]);
+    dayField.current?.scrollIntoView({ block: "nearest" });
+    dayField.current?.focus({ preventScroll: true });
+  }, [editing]);
 
-  async function save(day: number, value: string): Promise<boolean> {
-    if (busy) return false;
+  async function save(day: number, value: string) {
     setError("");
-    setBusy(true);
     const { error: failed } = await actions.saveNote(day, value);
-    setBusy(false);
-    if (failed) setError(failed);
+    setError(failed ?? "");
     return !failed;
   }
 
   function closeDay() {
-    const target = editing?.returnTo;
+    editing?.from?.focus();
     setEditing(null);
     setError("");
-    if (target?.isConnected) target.focus();
   }
 
   async function submitToday(event: TargetedSubmitEvent<HTMLFormElement>) {
@@ -85,16 +80,13 @@ export function Notes({
   }
 
   function onDayKeyDown(event: TargetedKeyboardEvent<HTMLFormElement>) {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      closeDay();
-    }
+    if (event.key === "Escape") closeDay();
   }
 
   const alert = error || state.noteError;
 
   return (
-    <section id="notes" class="notes" data-notes>
+    <section id="notes" class="notes">
       <div class="ledger-head">
         <h2 class="ledger-title">Notes</h2>
         <span class="ledger-of">kept in this browser only</span>
@@ -122,7 +114,6 @@ export function Notes({
                     type="button"
                     class="notes-link"
                     aria-label={`Edit note of ${full}`}
-                    disabled={busy}
                     onClick={(event) => openDay(note.day, event.currentTarget)}
                   >
                     Edit
@@ -141,7 +132,7 @@ export function Notes({
             <label class="notes-day-label" for="note-day-text">
               Note for {formatDay(editing.day).short}
             </label>
-            <button type="button" class="notes-link" disabled={busy} onClick={closeDay}>
+            <button type="button" class="notes-link" onClick={closeDay}>
               Cancel
             </button>
           </div>
@@ -154,10 +145,9 @@ export function Notes({
               maxLength={NOTE_MAX_CHARS}
               aria-describedby="note-day-hint"
               value={dayText}
-              disabled={busy}
               onInput={(event) => setDayText(event.currentTarget.value)}
             />
-            <button type="submit" class="button button--secondary" disabled={busy}>
+            <button type="submit" class="button button--secondary">
               Save
             </button>
           </div>
@@ -166,7 +156,7 @@ export function Notes({
           </p>
         </form>
       )}
-      <form class="notes-add" data-form="note" onSubmit={submitToday}>
+      <form class="notes-add" onSubmit={submitToday}>
         <label class="visually-hidden" for="note-today">
           New note for today
         </label>
@@ -177,10 +167,9 @@ export function Notes({
           maxLength={NOTE_MAX_CHARS}
           placeholder="Add a note for today, for example: v2 launch"
           value={text}
-          disabled={busy}
           onInput={(event) => setText(event.currentTarget.value)}
         />
-        <button type="submit" class="button button--secondary" disabled={busy}>
+        <button type="submit" class="button button--secondary">
           Add
         </button>
       </form>
