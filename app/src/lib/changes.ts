@@ -1,5 +1,15 @@
 // The previous period of the site page and the hour sums. Pure: no DOM, no network.
-import { type Count, type HourRow, NOTE_RANGE, rangeDays, type Row, seriesKind, type ZoneOffset } from "./shared.ts";
+import {
+  type Count,
+  dayOfIso,
+  type HourRow,
+  isoOfDay,
+  NOTE_RANGE,
+  rangeDays,
+  type Row,
+  seriesKind,
+  type ZoneOffset,
+} from "./shared.ts";
 import { dayHours, UTC_SITE_ZONE } from "./site-zone.ts";
 
 export type ChangeStats = {
@@ -25,16 +35,28 @@ export type PreviousPeriod =
       prevToHour: number;
     };
 
-export type Compare = { mode: "off" } | { mode: "previous" } | { mode: "year" };
+export type Compare =
+  | { mode: "off" }
+  | { mode: "previous" }
+  | { mode: "year" }
+  | { mode: "custom"; from: number; to: number };
 export const DEFAULT_COMPARE: Compare = { mode: "previous" };
 export type ComparedPeriod = PreviousPeriod & { label: string; dates: string };
 
 export function readCompare(search: string): Compare {
   const mode = new URLSearchParams(search).get("compare");
-  return mode === "off" || mode === "year" ? { mode } : DEFAULT_COMPARE;
+  if (mode === "off" || mode === "year") return { mode };
+  const dates = mode?.split("..");
+  if (dates?.length === 2) {
+    const from = dayOfIso(dates[0]);
+    const to = dayOfIso(dates[1]);
+    if (from !== null && to !== null && from <= to) return { mode: "custom", from, to };
+  }
+  return DEFAULT_COMPARE;
 }
 
 export function compareParam(compare: Compare): string | null {
+  if (compare.mode === "custom") return `${isoOfDay(compare.from)}..${isoOfDay(compare.to)}`;
   return compare.mode === "previous" ? null : compare.mode;
 }
 
@@ -51,7 +73,7 @@ const dateOptions = { timeZone: "UTC", month: "short", day: "numeric" } as const
 const shortDay = new Intl.DateTimeFormat("en-US", dateOptions);
 const weekday = new Intl.DateTimeFormat("en-US", { ...dateOptions, weekday: "short" });
 
-function comparedDates(from: number, to: number, today: number): string {
+export function comparedDates(from: number, to: number, today: number): string {
   const year = new Date(today * DAY_MS).getUTCFullYear();
   const format = (day: number) => {
     const date = new Date(day * DAY_MS);
@@ -86,13 +108,15 @@ export function previousPeriod({
 }): ComparedPeriod | null {
   if (compare.mode === "off" || rangeId === "realtime" || rangeId === NOTE_RANGE) return null;
   const year = compare.mode === "year";
+  const custom = compare.mode === "custom" ? compare : null;
   const elapsed = from === today && to === today && (rangeId === "today" || rangeId === "custom");
-  if (elapsed || (year && seriesKind(rangeId, { from, to, today }) === "hour")) {
+  if (elapsed || ((year || custom) && seriesKind(rangeId, { from, to, today }) === "hour")) {
     const { fromHour, toHour } = dayHours(offsets, from);
     const end = elapsed ? Math.floor(nowMs / HOUR_MS) - 1 : toHour;
-    const prevDay = from - (year ? 364 : 1);
+    const prevDay = custom?.from ?? from - (year ? 364 : 1);
     if (end < fromHour || prevDay < oldestDay) return null;
     const prev = dayHours(offsets, prevDay);
+    const dates = comparedDates(prevDay, prevDay, today);
     return {
       kind: "hours",
       fromHour,
@@ -100,14 +124,17 @@ export function previousPeriod({
       prevDay,
       prevFromHour: prev.fromHour,
       prevToHour: elapsed ? Math.min(prev.fromHour + end - fromHour, prev.toHour) : prev.toHour,
-      label: year ? "the same weekday last year" : "the same hours yesterday",
-      dates: comparedDates(prevDay, prevDay, today),
+      label: custom ? dates : year ? "the same weekday last year" : "the same hours yesterday",
+      dates,
     };
   }
   let prevFrom: number;
   let prevTo: number;
   const span = to - from + 1;
-  if (year) {
+  if (custom) {
+    prevFrom = custom.from;
+    prevTo = custom.to;
+  } else if (year) {
     prevFrom = from - 364;
     prevTo = to - 364;
   } else if (rangeId === "mtd") {
@@ -120,10 +147,12 @@ export function previousPeriod({
     prevTo = from - 1;
   }
   if (prevFrom < oldestDay) return null;
+  const dates = comparedDates(prevFrom, prevTo, today);
+  if (custom) return { kind: "days", from: prevFrom, to: prevTo, label: dates, dates };
   const label = year
     ? "the same days last year"
     : (PREVIOUS_LABEL[rangeId] ?? (span === 1 ? "the day before" : `the ${span.toLocaleString("en-US")} days before`));
-  return { kind: "days", from: prevFrom, to: prevTo, label, dates: comparedDates(prevFrom, prevTo, today) };
+  return { kind: "days", from: prevFrom, to: prevTo, label, dates };
 }
 
 const FIELDS = ["views", "sessions", "visitors", "bounces"] as const;

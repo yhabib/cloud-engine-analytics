@@ -181,6 +181,43 @@ describe("previousPeriod", () => {
     expect(p("today", today, today, { compare: { mode: "year" }, oldestDay: today - 363 })).toBeNull();
   });
 
+  it("compares a day view with the picked bounds, regardless of the current span", () => {
+    const from = d(2025, 12, 27);
+    const to = d(2026, 1, 4);
+    const dates = "Dec 27, 2025 – Jan 4";
+    expect(p("7d", today - 6, today, { compare: { mode: "custom", from, to } })).toEqual({
+      kind: "days",
+      from,
+      to,
+      label: dates,
+      dates,
+    });
+  });
+
+  it.each([
+    ["today", today, 9],
+    ["custom", today - 2, 24],
+  ] as const)("compares %s hourly using only the first picked day", (rangeId, day, hours) => {
+    const from = d(2026, 1, 5);
+    const dates = "Mon, Jan 5";
+    expect(p(rangeId, day, day, { compare: { mode: "custom", from, to: from + 4 } })).toEqual({
+      kind: "hours",
+      fromHour: day * 24,
+      toHour: day * 24 + hours - 1,
+      prevDay: from,
+      prevFromHour: from * 24,
+      prevToHour: from * 24 + hours - 1,
+      label: dates,
+      dates,
+    });
+  });
+
+  it("rejects custom comparisons that start before retention", () => {
+    const compare = { mode: "custom", from: oldestDay - 1, to: oldestDay } as const;
+    expect(p("7d", today - 6, today, { compare })).toBeNull();
+    expect(p("today", today, today, { compare })).toBeNull();
+  });
+
   it("formats dates in UTC and adds the year to each endpoint as needed", () => {
     const oct6 = d(2026, 10, 6);
     const jan10 = d(2026, 1, 10);

@@ -152,6 +152,7 @@ test("the comparison menu shows dates, updates the legend, and supports X", asyn
     "Off",
     "Previous periodNov 23 – Nov 29",
     "Same period last yearDec 1, 2025 – Dec 7, 2025",
+    "Custom period…",
   ]);
   await expect(rows.nth(1)).toHaveAttribute("aria-checked", "true");
   await expect(rows.nth(1)).toBeFocused();
@@ -180,6 +181,38 @@ test("the comparison menu shows dates, updates the legend, and supports X", asyn
   await expect(trigger).toHaveText("No comparison");
   await trigger.click();
   await expect(menu.getByText("No earlier data")).toHaveCount(2);
+});
+
+test("a custom comparison uses the picked dates in the legend, trigger, and URL", async ({ page }) => {
+  await page.clock.setFixedTime(NOW);
+  await page.goto(`${SITE}&range=7d`);
+  const trigger = page.locator(".bar .cmp-btn");
+  const legend = page.locator("#plot-legend");
+  const custom = page.getByRole("menuitemradio", { name: /^Custom period…/ });
+  await expect(legend).toContainText("Period before");
+  await trigger.click();
+  await custom.click();
+
+  const dialog = page.getByRole("dialog", { name: "Compare with" });
+  await expect(dialog.getByLabel("From")).toHaveValue("2026-11-23");
+  await expect(dialog.getByLabel("To")).toHaveValue("2026-11-29");
+  await dialog.getByLabel("From").fill("2026-09-13");
+  await dialog.getByLabel("To").fill("2026-10-12");
+  await dialog.getByRole("button", { name: "Apply" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(/range=7d.*&compare=2026-09-13\.\.2026-10-12$/);
+  await expect(legend).toContainText("Sep 13 – Oct 12");
+  await expect(trigger).toHaveText("vs Sep 13 – Oct 12");
+
+  await trigger.click();
+  await expect(custom).toHaveAttribute("aria-checked", "true");
+  await expect(custom).toContainText("Sep 13 – Oct 12");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("x");
+  await expect(page).toHaveURL(/compare=off$/);
+  await expect(trigger).toHaveText("No comparison");
+  await page.keyboard.press("x");
+  await expect(trigger).toHaveText("vs previous period");
 });
 
 test("bars are paths, the last day is partial, and scrubbing keeps the other bars at full ink", async ({ page }) => {
