@@ -1,10 +1,12 @@
 import { expect, test } from "./helpers.ts";
 
-test("/sites opens the sites grid", async ({ page }) => {
+test("/sites opens the sites list", async ({ page }) => {
   const response = await page.goto("/sites");
   expect(response?.status()).toBe(200);
   await expect(page).toHaveURL("/");
-  await expect(page.locator('[data-site-card="landing"]')).toBeVisible();
+  const landing = page.locator('[data-site-card="landing"]');
+  await expect(landing).toBeVisible();
+  await expect(landing).toHaveAttribute("href", "/site/?id=landing");
 });
 
 test("/sites/landing opens the landing site", async ({ page }) => {

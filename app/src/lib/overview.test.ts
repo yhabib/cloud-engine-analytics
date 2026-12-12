@@ -5,14 +5,13 @@ import {
   DEFAULT_SORT,
   filterSites,
   formatChange,
-  formatCompact,
-  formatRatio,
+  hourLabel,
   isTrackerSilent,
   overviewRange,
   SORTS,
   sortSites,
   summarize,
-  visitorsLabel,
+  siteSentence,
 } from "./overview.ts";
 
 const T = 500000;
@@ -27,7 +26,7 @@ const row = (hour: number, visitors: number, sessions = visitors, views = visito
 describe("overview", () => {
   it("exports sort constants", () => {
     expect(DEFAULT_SORT).toBe("visitors");
-    expect(SORTS.map((s) => s.label)).toEqual(["Most visitors", "Name"]);
+    expect(SORTS.map((s) => s.label)).toEqual(["Most visitors", "Biggest change", "Name"]);
   });
 
   it("computes the 48-hour overview range", () => {
@@ -120,26 +119,27 @@ describe("overview", () => {
     expect(formatChange(25)).toBe("25%");
   });
 
-  it("formats compact numbers and ratios", () => {
-    const cases: [number, string][] = [
-      [0, "0"],
-      [7, "7"],
-      [999, "999"],
-      [1000, "1k"],
-      [1400, "1.4k"],
-      [12345, "12.3k"],
-      [999999, "1M"],
-      [1500000, "1.5M"],
-    ];
-    for (const [n, s] of cases) expect(formatCompact(n)).toBe(s);
-    expect(formatRatio(1.8)).toBe("1.8");
-    expect(formatRatio(0)).toBe("0.0");
+  it("labels UTC windows across midnight and the partial hour", () => {
+    const toHour = 24 * 100 + 13;
+    expect(hourLabel(toHour, 0)).toBe("14:00 to 15:00");
+    expect(hourLabel(toHour, 9)).toBe("23:00 to 00:00");
+    expect(hourLabel(toHour, 23)).toBe("13:00, this hour so far");
   });
 
-  it("formats singular and plural visitors label", () => {
-    expect(visitorsLabel(1)).toBe("visitor in last 24h");
-    expect(visitorsLabel(0)).toBe("visitors in last 24h");
-    expect(visitorsLabel(2)).toBe("visitors in last 24h");
+  it("builds the sentence parts for one or many sites", () => {
+    expect(siteSentence(["landing"], { value: 1, previous: 0, change: null })).toEqual({
+      subject: "landing",
+      count: "1 visitor",
+      change: null,
+      direction: "new",
+    });
+    expect(siteSentence(["landing", "shop"], { value: 1120, previous: 1000, change: 12 })).toEqual({
+      subject: "2 sites",
+      count: "1,120 visitors",
+      change: "Up 12%",
+      direction: "up",
+    });
+    expect(siteSentence(["landing"], { value: 96, previous: 100, change: -4 }).change).toBe("Down 4%");
   });
 
   it("filters sites by case-insensitive trimmed substring", () => {
@@ -167,6 +167,33 @@ describe("overview", () => {
     expect(sortSites(list, "name").map((s) => s.site)).toEqual(["a", "b", "c"]);
     expect(sortSites(list, "bogus").map((s) => s.site)).toEqual(["c", "a", "b"]);
     expect(list).toEqual(copy);
+  });
+
+  it("sorts absolute changes, with null and new sites last", () => {
+    const list = [
+      { site: "a", visitors: 0, change: 0, isNewSite: true },
+      { site: "b", visitors: 50, change: null },
+      { site: "c", visitors: 10, change: 20 },
+      { site: "d", visitors: 0, change: -100 },
+      { site: "e", visitors: 12, change: 0 },
+    ];
+    expect(sortSites(list, "change").map((s) => s.site)).toEqual(["d", "c", "e", "b", "a"]);
+    expect(sortSites(list, "name").map((s) => s.site)).toEqual(["b", "c", "d", "e", "a"]);
+    expect(sortSites(list, "visitors").map((s) => s.site)).toEqual(["b", "e", "c", "d", "a"]);
+  });
+
+  it("requires both visitors and page views to be zero across both windows for a new site", () => {
+    const { sites } = summarize(
+      [
+        { site: "new", hours: [row(T - 48, 2)] },
+        { site: "visited", hours: [row(T, 1, 0, 0)] },
+        { site: "visited-earlier", hours: [row(T - 24, 1, 0, 0)] },
+        { site: "viewed", hours: [row(T, 0, 0, 1)] },
+        { site: "viewed-earlier", hours: [row(T - 24, 0, 0, 1)] },
+      ],
+      T,
+    );
+    expect(sites.map((s) => s.isNewSite)).toEqual([true, false, false, false, false]);
   });
 
   it("flags silent trackers accurately", () => {
