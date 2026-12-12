@@ -95,7 +95,7 @@ test("has the tracker tag for the landing site", () => {
   assert.equal(tag.attrs["data-canister-url"], "%ANALYTICS_URL%");
 });
 
-test("has the eleven sections in order", () => {
+test("has the twelve sections in order", () => {
   assert.deepEqual(
     tags.filter((t) => t.name === "section").map((t) => t.attrs["aria-labelledby"]),
     [
@@ -108,6 +108,7 @@ test("has the eleven sections in order", () => {
       "csp-title",
       "origins-title",
       "stores-title",
+      "countries-from-ip",
       "memory",
       "limits-title",
     ],
@@ -421,7 +422,7 @@ test("the page uses the landing look: no old classes, land-h2, table of contents
   for (const old of ["card", "card__body", "snippet", "copy__button", "page__heading"])
     assert.ok(!tags.some((t) => classes(t).includes(old)), old);
   const h2s = tags.filter((t) => t.name === "h2");
-  assert.equal(h2s.length, 11);
+  assert.equal(h2s.length, 12);
   for (const t of h2s) assert.ok(classes(t).includes("land-h2"));
   const ids = h2s.map((t) => t.attrs.id);
   assert.deepEqual(ids, [
@@ -434,6 +435,7 @@ test("the page uses the landing look: no old classes, land-h2, table of contents
     "csp-title",
     "origins-title",
     "stores-title",
+    "countries-from-ip",
     "memory",
     "limits-title",
   ]);
@@ -520,4 +522,19 @@ test("documents the Engagement tab of the Pages panel", () => {
   assert.ok(lower.includes("time on page"));
   assert.ok(lower.includes("scroll depth"));
   assert.ok(html.includes('data-auto-events="engagement"'));
+});
+
+test("has a countries-from-ip section with DB-IP attribution, update steps and f.country", () => {
+  assert.ok(tags.some((t) => t.name === "h2" && t.attrs.id === "countries-from-ip"));
+  const secHtml = sectionOf("countries-from-ip");
+  assert.ok(secHtml.length > 0);
+  const secText = visibleText(secHtml);
+  assert.ok(secText.includes("IP Geolocation by DB-IP"));
+  assert.ok(startTags(secHtml).some((t) => t.name === "a" && t.attrs.href === "https://db-ip.com"));
+  assert.ok(secText.includes("node scripts/geo-update.mjs"));
+  assert.ok(secText.includes("geo_info()"));
+  assert.ok(text.includes("f.country"));
+  assert.ok(!text.includes("The dashboard still shows the approximate country from the time zone for now."));
+  assert.ok(readme.split("\n").includes("## Countries from IP"));
+  assert.ok(!readme.includes("Countries are approximate: they come from the visitor's time zone"));
 });
