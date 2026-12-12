@@ -131,7 +131,7 @@ export function SettingsPage() {
           </>
         )}
       </main>
-      <Footer />
+      <Footer client={client} />
     </>
   );
 }
