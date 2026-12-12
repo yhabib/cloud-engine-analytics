@@ -5,8 +5,8 @@
 
 .dash .plot-chart {
   position: relative;
-  height: 260px;
-  margin-top: 44px;
+  height: 300px;
+  margin-top: var(--space-6);
   outline-offset: 6px;
 }
 
@@ -184,7 +184,7 @@
   }
 
   .dash .plot-chart {
-    height: 200px;
+    height: 220px;
   }
 
   .dash .plot-grid-label {
@@ -223,6 +223,16 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
+}
+
+.dash .chart-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  color: var(--dash-ink-3);
+  font-family: var(--font-dash);
+  font-size: var(--t-13);
 }
 
 .dash .plot-legend-item i {

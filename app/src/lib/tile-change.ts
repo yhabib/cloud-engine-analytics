@@ -1,5 +1,5 @@
 import type { Count } from "@cloud-engine-analytics/shared/metrics.ts";
-import { metricValue } from "./shared.ts";
+import { formatMetric, metricValue } from "./shared.ts";
 
 export type TileChange = {
   pct: number;
@@ -7,6 +7,7 @@ export type TileChange = {
   good: boolean | null;
   text: string;
   label: string;
+  previous: string;
 };
 
 export function tileChange(
@@ -20,8 +21,16 @@ export function tileChange(
   if (cur === null || base === null || base === 0) return null;
 
   const pct = Math.round((100 * (cur - base)) / base);
+  const previousValue = formatMetric(base, metric);
   if (pct === 0) {
-    return { pct: 0, direction: "same", good: null, text: "→ 0%", label: "Same as the previous period" };
+    return {
+      pct: 0,
+      direction: "same",
+      good: null,
+      text: "→ 0%",
+      label: "Same as the previous period",
+      previous: previousValue,
+    };
   }
   const up = pct > 0;
   const amount = `${Math.abs(pct).toLocaleString("en-US")}%`;
@@ -31,5 +40,6 @@ export function tileChange(
     good: metric === "bounce-rate" ? !up : up,
     text: `${up ? "↑" : "↓"} ${amount}`,
     label: `${up ? "Up" : "Down"} ${amount} from the previous period`,
+    previous: previousValue,
   };
 }
