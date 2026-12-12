@@ -45,6 +45,12 @@ test("pointer and keyboard scrubbing show a day's metrics", async ({ page }) => 
   await expect(visitors.locator(".metric-change.is-held .metric-change-from")).toHaveText("from 408");
   await expect(visitors.locator(".metric-change-from")).toBeHidden();
   await expect(page.locator("#spike")).toContainText("Top source: news.example · Top page: /");
+  await expect(page.locator("#spike")).toHaveClass(/visually-hidden/);
+  const tip = plot.locator(".plot-tip");
+  await expect(tip).toContainText("Monday, Nov 30");
+  await expect(tip.locator(".plot-tip-row", { hasText: "Top source" })).toContainText("news.example");
+  await expect(tip.locator(".plot-tip-row", { hasText: "Top page" })).toContainText("/");
+  await expect(plot.locator(".plot-band")).toHaveCount(1);
 
   await plot.focus();
   await page.keyboard.press("ArrowRight");
@@ -56,6 +62,8 @@ test("pointer and keyboard scrubbing show a day's metrics", async ({ page }) => 
   await expect(visitors.locator(".metric-num")).toHaveText(total ?? "");
   await expect(row.locator(".metric-change")).toHaveCount(6);
   await expect(page.locator("#spike")).toBeEmpty();
+  await expect(plot.locator(".plot-tip")).toHaveCount(0);
+  await expect(plot.locator(".plot-band")).toHaveCount(0);
   await expect(page.locator("#say")).toContainText("last 7 days");
 });
 
@@ -221,6 +229,11 @@ test("notes add a marker, can be edited, and link to the note's days", async ({ 
   await notes.getByRole("button", { name: "Save note" }).click();
 
   const updated = page.getByRole("button", { name: "Note on Dec 3: Version 2 shipped" });
+  const marks = await updated.boundingBox();
+  const area = await page.locator("#plot").getByRole("img").boundingBox();
+  if (!marks || !area) throw new Error("Chart has no bounds");
+  await page.mouse.move(marks.x + marks.width / 2, area.y + area.height - 4);
+  await expect(page.locator("#plot .plot-tip .plot-tip-note")).toHaveText("Note: Version 2 shipped");
   await updated.hover();
   const pop = page.getByRole("group", { name: "Note", exact: true });
   await expect(pop).toContainText("Version 2 shipped");
@@ -360,4 +373,83 @@ test.describe("switch row under the chart", () => {
       await expectCentered(page, viewport.width, [["#zone-note"]]);
     });
   }
+});
+
+test("with the previous period drawn the tip shows it and flips at the right edge", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.clock.setFixedTime(NOW);
+  await page.goto(`${SITE}&range=7d`);
+  await page.getByRole("checkbox", { name: "Compare with previous period" }).check();
+  const plot = page.locator("#plot");
+  const series = plot.getByRole("img");
+  await series.scrollIntoViewIfNeeded();
+  const box = await series.boundingBox();
+  if (!box) throw new Error("Chart has no bounds");
+  const tip = plot.locator(".plot-tip");
+  await page.mouse.move(box.x + box.width / 14, box.y + box.height / 2);
+  await expect(tip.locator(".plot-tip-key")).toHaveCount(1);
+  await expect(tip.locator(".plot-tip-row", { hasText: "Change" })).toContainText("%");
+
+  // The last full day is the second to last slot: no room to the right.
+  await page.mouse.move(box.x + (box.width * 5.5) / 7, box.y + box.height / 2);
+  await expect(tip).toContainText("Saturday, Dec 5");
+  const bar = await plot.locator("path.plot-bar--on").boundingBox();
+  const tipBox = await tip.boundingBox();
+  if (!bar || !tipBox) throw new Error("No bar or tip");
+  expect(tipBox.x + tipBox.width).toBeLessThanOrEqual(bar.x);
+});
+
+test("at 390 px the tip sits above the plot and inside the viewport", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.setFixedTime(NOW);
+  await page.goto(`${SITE}&range=7d`);
+  const plot = page.locator("#plot");
+  const series = plot.getByRole("img");
+  await series.scrollIntoViewIfNeeded();
+  const box = await series.boundingBox();
+  if (!box) throw new Error("Chart has no bounds");
+  await page.mouse.move(box.x + box.width / 14, box.y + box.height / 2);
+  const tip = plot.locator(".plot-tip");
+  await expect(tip).toBeVisible();
+  const tipBox = await tip.boundingBox();
+  if (!tipBox) throw new Error("No tip");
+  expect(tipBox.y + tipBox.height).toBeLessThanOrEqual(box.y);
+  expect(tipBox.x).toBeGreaterThanOrEqual(0);
+  expect(tipBox.x + tipBox.width).toBeLessThanOrEqual(390);
+});
+
+test("a spike wears an ink ring and only the scrubbed bar takes the accent", async ({ page }) => {
+  await page.clock.setFixedTime(NOW);
+  await page.goto(`${SITE}&range=7d`);
+  const plot = page.locator("#plot");
+  // The stub data has no spike day: put the mark on the plot to read its style.
+  await plot.locator("path.plot-bar").first().waitFor();
+  const spike = plot.locator("circle.plot-bar--spike");
+  await plot.locator("svg").evaluate((svg) => {
+    const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    circle.setAttribute("class", "plot-bar--spike");
+    circle.setAttribute("r", "3.5");
+    svg.append(circle);
+  });
+  const style = await spike.evaluate((el) => {
+    const css = getComputedStyle(el);
+    return { stroke: css.stroke, fill: css.fill };
+  });
+  const accent = await page.evaluate(() => {
+    const probe = document.createElement("i");
+    probe.style.color = "var(--dash-accent)";
+    document.body.append(probe);
+    const color = getComputedStyle(probe).color;
+    probe.remove();
+    return color;
+  });
+  expect(style.stroke).not.toBe(accent);
+  expect(style.fill).not.toBe(accent);
+  const ink = await spike.evaluate((el) => getComputedStyle(el).strokeWidth);
+  expect(Number.parseFloat(ink)).toBeGreaterThan(1);
+
+  await plot.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(plot.locator("path.plot-bar--on")).toHaveCount(1);
+  await expect(plot.locator("circle.plot-bar--on")).toHaveCount(0);
 });

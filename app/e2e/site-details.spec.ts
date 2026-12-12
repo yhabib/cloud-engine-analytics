@@ -129,3 +129,14 @@ test("Entry pages details list the entries, search them and name the CSV", async
   ]);
   expect(download.suggestedFilename()).toMatch(/^landing-entry-pages-\d{4}-\d{2}-\d{2}-\d{4}-\d{2}-\d{2}\.csv$/);
 });
+
+test("the chart shows no tip while a dialog is open", async ({ page }) => {
+  await page.goto("/site/?id=landing");
+  await page.getByRole("tab", { name: "Systems" }).click();
+  await page.getByRole("button", { name: /^All \d+ systems$/ }).click();
+  await expect(page.getByRole("dialog", { name: "Systems" })).toBeVisible();
+  const box = await page.locator("#plot").getByRole("img").boundingBox();
+  if (!box) throw new Error("Chart has no bounds");
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(page.locator("#plot .plot-tip")).toHaveCount(0);
+});
