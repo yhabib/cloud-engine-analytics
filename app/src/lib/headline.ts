@@ -68,14 +68,6 @@ export type Subline = {
   best: string;
 };
 
-const COMPARED: Record<string, string> = {
-  today: "the same hours yesterday",
-  yesterday: "the day before",
-  "7d": "the 7 days before",
-  "30d": "the 30 days before",
-  "12m": "the 12 months before",
-  mtd: "the same days last month",
-};
 const COUNTS = new Set(["visitors", "views", "sessions"]);
 const dayFormat = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC",
@@ -83,11 +75,6 @@ const dayFormat = new Intl.DateTimeFormat("en-US", {
   month: "short",
   day: "numeric",
 });
-
-function comparedWith(rangeId: string, days: number): string | null {
-  if (rangeId === "custom") return days <= 1 ? "the day before" : `the ${days.toLocaleString("en-US")} days before`;
-  return COMPARED[rangeId] ?? null;
-}
 
 // The earliest day with the most; null when every day is 0.
 function bestDay(series: readonly Bucket[], metric: string): string {
@@ -112,8 +99,7 @@ export function subline(input: {
   metric: string;
   current: Partial<Count> | null | undefined;
   previous: Partial<Count> | null | undefined;
-  // Days of a custom range.
-  days?: number;
+  compared: string | null;
   // The bars when they are shown by day, else empty.
   series?: readonly Bucket[];
 }): Subline {
@@ -125,7 +111,7 @@ export function subline(input: {
     };
   }
   if (input.rangeId === NOTE_RANGE) return none;
-  const compared = comparedWith(input.rangeId, input.days ?? 1);
+  const { compared } = input;
   const best = COUNTS.has(input.metric) ? bestDay(input.series ?? [], input.metric) : "";
   const change = compared ? tileChange(input.current, input.previous, input.metric) : null;
   if (!compared || !change) return { ...none, best };

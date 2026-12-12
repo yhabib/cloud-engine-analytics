@@ -18,13 +18,16 @@ import { reportStatus } from "../lib/status.ts";
 import { type Bucket, METRICS, parseRoute, RANGES, sitePath } from "../lib/shared.ts";
 import { readSingleKeys, shortcutOf, writeSingleKeys } from "../lib/shortcuts.ts";
 import { ActiveFilters, RuledRows } from "./BarList.tsx";
-import { ChartPanel, CompareSwitch } from "./ChartPanel.tsx";
+import { ChartPanel } from "./ChartPanel.tsx";
+import { CompareMenu } from "./CompareMenu.tsx";
 import { ControlBar } from "./ControlBar.tsx";
 import { Devices } from "./Devices.tsx";
 import { Header } from "./Header.tsx";
+import { Help } from "./Help.tsx";
 import { Live } from "./Live.tsx";
 import type { NoteRequest } from "./Notes.tsx";
 import { Pages } from "./Pages.tsx";
+import { RangeDialog } from "./RangeDialog.tsx";
 import { ChartContext, type ChartLink } from "./scrub.ts";
 import { Sources } from "./Sources.tsx";
 import type { SiteActions, SiteState } from "./types.ts";
@@ -87,11 +90,7 @@ function SiteView({ site }: { site: string }) {
   const [bucket, setBucket] = useState<Bucket | null>(null);
   const [lower, setLower] = useState<HTMLElement | null>(null);
   const controls = useRef<ChartLink["controls"]["current"]>(null);
-  const [showPrevious, setShowPrevious] = useState(false);
-  const link = useMemo<ChartLink>(
-    () => ({ bucket, setBucket, lower, controls, showPrevious, setShowPrevious }),
-    [bucket, lower, showPrevious],
-  );
+  const link = useMemo<ChartLink>(() => ({ bucket, setBucket, lower, controls }), [bucket, lower]);
 
   // The sky is painted behind the page, down to the bottom of the chart, so that the control bar can stay sticky.
   const page = useRef<HTMLDivElement>(null);
@@ -114,13 +113,13 @@ function SiteView({ site }: { site: string }) {
     setNoteRequest(null);
   }, [site]);
 
-  const now = useRef({ view, actions, stale, singleKeys });
-  now.current = { view, actions, stale, singleKeys };
+  const now = useRef({ view, actions, stale, singleKeys, compare: state.compare });
+  now.current = { view, actions, stale, singleKeys, compare: state.compare };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (document.querySelector(".pick-menu:popover-open, dialog[open]")) return;
-      const { view: v, actions: a, stale: frozen, singleKeys: single } = now.current;
+      const { view: v, actions: a, stale: frozen, singleKeys: single, compare } = now.current;
       const action = shortcutOf(e, { singleKeys: single });
       if (!action) return;
       const menu = action === "site" ? switcher.current : action === "metric" ? metricMenu.current : null;
@@ -138,6 +137,7 @@ function SiteView({ site }: { site: string }) {
         const kind = kindOf(v, siteToday(v.siteZone));
         if (id !== "visit-duration" || kind === "day" || kind === "month") a.selectMetric(id);
       } else if (RANGES.some((r) => r.id === action)) a.selectRange(action);
+      else if (action === "compare") a.selectCompare({ mode: compare.mode === "off" ? "previous" : "off" });
       else if (action === "prev" || action === "next") {
         if (!frozen && v.stats) controls.current?.step(action === "prev" ? -1 : 1);
       } else if (action === "escape") controls.current?.reset();
@@ -229,7 +229,7 @@ function SiteView({ site }: { site: string }) {
           state={view}
           actions={actions}
           onCustom={() => setCustom(true)}
-          compare={<CompareSwitch state={view} />}
+          compare={<CompareMenu state={view} actions={actions} />}
           live={
             <Live count={view.range === "realtime" ? null : view.live} onOpen={() => actions.selectRange("realtime")} />
           }
@@ -251,7 +251,7 @@ function SiteView({ site }: { site: string }) {
       </div>
       <Footer client={client} credit={credit} />
       {help && (
-        <LazyHelp
+        <Help
           open
           onClose={() => setHelp(false)}
           singleKeys={singleKeys}
@@ -262,7 +262,7 @@ function SiteView({ site }: { site: string }) {
         />
       )}
       {custom && (
-        <LazyRangeDialog
+        <RangeDialog
           open
           onClose={() => setCustom(false)}
           from={view.from}
@@ -317,8 +317,6 @@ const LazyFunnels = lazy(() => import("./ledger.ts").then((m) => m.Funnels));
 const LazyWaiting = lazy(() => import("./Waiting.tsx").then((m) => m.Waiting));
 const LazyNotOwner = lazy(() => import("./Waiting.tsx").then((m) => m.NotOwner));
 const LazyMemoryWarning = lazy(() => import("../components/MemoryWarning.tsx").then((m) => m.MemoryWarning));
-const LazyHelp = lazy(() => import("./Help.tsx").then((m) => m.Help));
-const LazyRangeDialog = lazy(() => import("./RangeDialog.tsx").then((m) => m.RangeDialog));
 
 function Report({
   state,

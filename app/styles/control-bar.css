@@ -33,18 +33,52 @@
 .dash .period {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-3);
   max-width: 100%;
-  padding-right: var(--space-3);
   border-radius: 11px;
   background: var(--dash-wash-2);
 }
 
-.dash .period .dash-zone-switch {
-  flex: none;
+.dash .cmp-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  margin-right: 5px;
+  padding: 0 6px 0 var(--space-3);
+  border: 0;
+  border-left: 1px solid var(--dash-rule);
+  background: none;
   color: var(--dash-ink-2);
-  font-size: var(--t-13);
+  font: inherit;
+  font-size: var(--t-14);
+  font-weight: 500;
   white-space: nowrap;
+  cursor: pointer;
+  transition: color 120ms ease;
+}
+
+.dash .cmp-btn b {
+  color: var(--dash-ink);
+  font-weight: 500;
+}
+
+.dash .cmp-btn svg {
+  width: 12px;
+  height: 12px;
+  opacity: 0.6;
+}
+
+.dash .cmp-btn + .pick-menu {
+  min-width: min(320px, calc(100vw - var(--space-4)));
+}
+
+.dash .cmp-btn + .pick-menu :is(.pick-caption, .pick-note) {
+  color: var(--dash-ink-3);
+  font-size: var(--t-13);
+}
+
+.dash .cmp-btn + .pick-menu .pick-caption {
+  padding: var(--space-2) var(--space-3);
 }
 
 .dash .seg {
@@ -94,7 +128,8 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .dash .seg button:hover {
+  .dash .seg button:hover,
+  .dash .cmp-btn:hover {
     color: var(--dash-ink);
   }
 }
@@ -112,6 +147,15 @@
     width: 100%;
     padding-right: 0;
     background: none;
+  }
+
+  .dash .cmp-btn {
+    height: 34px;
+    margin: 0;
+    padding: 0 10px 0 14px;
+    border: 0;
+    border-radius: var(--radius-full);
+    background: var(--dash-wash-2);
   }
 
   .dash .seg {

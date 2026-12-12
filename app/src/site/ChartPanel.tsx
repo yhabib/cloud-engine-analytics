@@ -22,7 +22,8 @@ const durationDateFormat = new Intl.DateTimeFormat("en-US", {
 });
 
 export function ChartPanel({ state, actions }: { state: SiteState; actions: SiteActions }) {
-  const { lower, showPrevious } = useContext(ChartContext);
+  const { lower } = useContext(ChartContext);
+  const mode = state.compare.mode;
   const [chart, setChart] = useState<typeof import("./Chart.tsx")>();
   const { Chart, ChartAxis } = chart ?? {};
   // Fetch the plot code while the dashboard loads the report.
@@ -74,7 +75,7 @@ export function ChartPanel({ state, actions }: { state: SiteState; actions: Site
           durationNote={durationNote}
           series={series}
           partial={partial}
-          previous={showPrevious ? previous : []}
+          previous={mode === "off" ? [] : previous}
         />
       )}
       {lower &&
@@ -87,7 +88,15 @@ export function ChartPanel({ state, actions }: { state: SiteState; actions: Site
             )}
             <ChartLegend
               period={range === "custom" ? "This period" : (RANGES.find(({ id }) => id === range)?.label ?? "")}
-              compared={showPrevious && previous.length > 0}
+              compared={
+                mode === "off" || previous.length === 0
+                  ? null
+                  : mode === "previous"
+                    ? "Period before"
+                    : mode === "year"
+                      ? "Last year"
+                      : (state.compared?.dates ?? null)
+              }
               partial={partial >= 0 ? partialText(kind) : null}
               note={hasNote}
               zoomable={kind === "day" && series.length > 2}
@@ -131,24 +140,6 @@ export function ChartPanel({ state, actions }: { state: SiteState; actions: Site
           lower,
         )}
     </>
-  );
-}
-
-// The switch of the control bar: the period before as a second line on the chart.
-export function CompareSwitch({ state }: { state: SiteState }) {
-  const { showPrevious, setShowPrevious } = useContext(ChartContext);
-  if (!previousSeriesOf(state, kindOf(state, siteToday(state.siteZone))).length) return null;
-  return (
-    <label class="dash-zone-switch" id="previous-switch-label">
-      <input
-        type="checkbox"
-        class="switch"
-        id="previous-switch"
-        checked={showPrevious}
-        onChange={(event) => setShowPrevious(event.currentTarget.checked)}
-      />{" "}
-      Compare with previous period
-    </label>
   );
 }
 
@@ -229,6 +220,15 @@ function ReportChart({
         rangeCount={rangeTotal}
         current={currentTotal}
         previous={previousTotal}
+        compared={
+          state.compare.mode === "off"
+            ? null
+            : state.compare.mode === "previous"
+              ? "the previous period"
+              : state.compare.mode === "year"
+                ? "last year"
+                : (state.compared?.dates ?? null)
+        }
         metric={metric}
         stale={stale}
         selectable={kind !== "minute"}
@@ -280,7 +280,7 @@ function ChartLegend({
   onBack,
 }: {
   period: string;
-  compared: boolean;
+  compared: string | null;
   partial: string | null;
   note: boolean;
   zoomable: boolean;
@@ -298,7 +298,7 @@ function ChartLegend({
       {compared && (
         <span class="plot-legend-item">
           <i class="plot-legend--prev" />
-          Period before
+          {compared}
         </span>
       )}
       {partial && (

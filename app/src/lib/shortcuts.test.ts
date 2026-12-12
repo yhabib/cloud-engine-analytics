@@ -18,6 +18,7 @@ describe("shortcutOf", () => {
       l: "12m",
       u: "custom",
       n: "note",
+      x: "compare",
       ArrowLeft: "prev",
       ArrowRight: "next",
       Escape: "escape",
@@ -53,7 +54,7 @@ describe("shortcutOf", () => {
   });
 
   it("ignores unknown keys", () => {
-    expect(shortcutOf(ev("x"))).toBeNull();
+    expect(shortcutOf(ev("x"))).toBe("compare");
     expect(shortcutOf(ev("constructor"))).toBeNull();
     expect(shortcutOf(ev(""))).toBeNull();
   });

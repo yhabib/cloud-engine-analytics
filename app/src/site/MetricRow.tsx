@@ -10,6 +10,7 @@ export function MetricRow({
   rangeCount,
   current,
   previous,
+  compared,
   metric,
   stale,
   selectable,
@@ -24,6 +25,7 @@ export function MetricRow({
   rangeCount?: Count;
   current: Partial<Count> | null;
   previous: Partial<Count> | null;
+  compared: string | null;
   metric: string;
   stale: boolean;
   selectable: boolean;
@@ -45,7 +47,7 @@ export function MetricRow({
       title: describeVisitors ? VISITORS_NOTE : isDuration ? durationNote : undefined,
       "aria-describedby": describeVisitors ? "visitors-note" : undefined,
     };
-    const change = tileChange(current, previous, id);
+    const change = compared === null ? null : tileChange(current, previous, id, compared);
     const tone = change?.good == null ? "same" : change.good ? "good" : "bad";
     const inner = (
       <>
