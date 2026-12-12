@@ -36,6 +36,34 @@ export function seriesValues(series: readonly Bucket[], metric?: string) {
   return series.map((b) => (b.future ? null : metricValue(b, metric)));
 }
 
+type BrushRange = { from: number; to: number; first: number; last: number; days: number; visitors: number };
+
+export function brushRange(startIndex: number, endIndex: number, series: readonly Bucket[]): BrushRange | null {
+  const first = Math.max(0, Math.min(startIndex, endIndex));
+  let last = Math.min(series.length - 1, Math.max(startIndex, endIndex));
+  while (last > first && series[last].future) last--;
+  if (last <= first) return null;
+  const from = series[first].start;
+  const to = series[last].start;
+  if (from === undefined || to === undefined) return null;
+
+  let visitors = 0;
+  for (let i = first; i <= last; i++) {
+    const bucket = series[i];
+    if (bucket.start === undefined || bucket.future) return null;
+    visitors += bucket.visitors;
+  }
+  return { from, to, first, last, days: last - first + 1, visitors };
+}
+
+export function brushText({ from, to, days, visitors }: BrushRange) {
+  return {
+    dates: `${shortDate.format(from * DAY_MS)} to ${shortDate.format(to * DAY_MS)}`,
+    value: formatMetric(visitors),
+    unit: `visitors in ${days} days`,
+  };
+}
+
 /**
  * Bar heights in percent of the scale top. null for a null value.
  */

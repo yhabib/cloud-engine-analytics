@@ -4,6 +4,8 @@ import {
   axisLabels,
   barPath,
   barText,
+  brushRange,
+  brushText,
   bucketKey,
   chartLabel,
   gridLines,
@@ -38,6 +40,7 @@ export function Chart({
   index,
   dayTop,
   onScrub,
+  onZoom,
 }: {
   state: SiteState;
   series: readonly Bucket[];
@@ -49,6 +52,7 @@ export function Chart({
   index: number | null;
   dayTop: TipData["top"];
   onScrub: (index: number | null) => void;
+  onZoom: (from: number, to: number) => void;
 }) {
   const { controls } = useContext(ChartContext);
   const plot = useRef<SVGSVGElement>(null);
@@ -56,6 +60,8 @@ export function Chart({
   const [announce, setAnnounce] = useState(false);
   const tip = useRef<HTMLDivElement | null>(null);
   const touch = useRef(false);
+  const [brush, setBrush] = useState<ReturnType<typeof brushRange>>(null);
+  const drag = useRef<{ start: number; pointerId: number; target: HTMLDivElement } | null>(null);
   const [grow, setGrow] = useState(() => lastInput === "pointer");
   const { range, zone, loading: stale } = state;
 
@@ -94,8 +100,10 @@ export function Chart({
   const label = chartLabel(unit.charAt(0).toUpperCase() + unit.slice(1), range, kind, zone, state.siteZone);
   const spikeLabel = spikes.size ? " Marked bars are well above the usual for their weekday." : "";
   const previousLabel = compared ? " The lighter bars on the left show the previous period." : "";
+  const zoomable = kind === "day" && series.length > 2;
+  const readout = brush ? brushText(brush) : null;
 
-  const shown = bucket && !bucket.future ? bucket : null;
+  const shown = !brush && bucket && !bucket.future ? bucket : null;
   const note = kind === "day" ? state.notes.find((n) => n.day === shown?.start)?.text : undefined;
 
   // Snap the tip beside the slot, or above the plot when a finger or a narrow plot would cover it.
@@ -103,17 +111,17 @@ export function Chart({
     const el = tip.current;
     const svg = plot.current;
     const host = el?.parentElement;
-    if (!el || !svg || !host || index === null) return;
+    const first = brush?.first ?? index;
+    if (!el || !svg || !host || first === null) return;
     const inset = svg.getBoundingClientRect().left - host.getBoundingClientRect().left;
-    const { slot } = plotCoordinates(values, top, size, previousValues);
-    const x = inset + slot * index;
+    const x = inset + slot * first;
     const tw = el.offsetWidth;
-    const narrow = size.width < 500;
     let tx: number;
     let ty = -6;
-    if (touch.current || narrow) {
-      tx = Math.max(inset, Math.min(inset + size.width - tw, x + slot / 2 - tw / 2));
-      ty = -el.offsetHeight - 6;
+    if (brush || touch.current || size.width < 500) {
+      const left = brush ? x : x + (slot - tw) / 2;
+      tx = Math.max(inset, Math.min(inset + size.width - tw, left));
+      ty = brush ? -8 : -el.offsetHeight - 6;
     } else {
       const right = x + slot + 10;
       tx = right + tw <= inset + size.width ? right : x - 10 - tw;
@@ -131,8 +139,22 @@ export function Chart({
     scrub(stepIndex(index, delta, series.length), true);
   }
 
+  function endDrag(pointerId = drag.current?.pointerId) {
+    const active = drag.current;
+    if (!active || active.pointerId !== pointerId) return false;
+    drag.current = null;
+    setBrush(null);
+    if (active.target.hasPointerCapture(pointerId)) active.target.releasePointerCapture(pointerId);
+    return true;
+  }
+
+  function reset() {
+    endDrag();
+    scrub(null);
+  }
+
   useLayoutEffect(() => {
-    const handle = { step, reset: () => scrub(null) };
+    const handle = { step, reset };
     controls.current = handle;
     return () => {
       if (controls.current === handle) controls.current = null;
@@ -148,7 +170,7 @@ export function Chart({
     if (event.target !== event.currentTarget || event.altKey || event.ctrlKey || event.metaKey) return;
     if (event.key === "ArrowLeft") step(-1);
     else if (event.key === "ArrowRight") step(1);
-    else if (event.key === "Escape") scrub(null);
+    else if (event.key === "Escape") reset();
     else return;
     event.preventDefault();
   }
@@ -164,20 +186,38 @@ export function Chart({
         tabIndex={0}
         onKeyDown={onKeyDown}
         onPointerMove={(event) => {
+          const next = atX(event.clientX);
+          const active = drag.current;
+          if (active) {
+            if (event.pointerId !== active.pointerId) return;
+            const selection = stale || next === null ? null : brushRange(active.start, next, series);
+            setBrush(selection);
+            scrub(selection ? null : next);
+            return;
+          }
           touch.current = event.pointerType === "touch";
-          if (event.pointerType !== "touch" && !isNoteTarget(event.target)) scrub(atX(event.clientX));
+          if (event.pointerType !== "touch" && !isNoteTarget(event.target)) scrub(next);
         }}
         onPointerDown={(event) => {
+          if (drag.current || isNoteTarget(event.target)) return;
           touch.current = event.pointerType === "touch";
-          if (isNoteTarget(event.target)) return;
           const next = atX(event.clientX);
           scrub(event.pointerType === "touch" && index === next ? null : next);
+          if (!zoomable || stale || next === null || event.button !== 0) return;
+          if (event.pointerType !== "mouse" && event.pointerType !== "pen") return;
+          const { currentTarget: target, pointerId } = event;
+          target.setPointerCapture(pointerId);
+          drag.current = { start: next, pointerId, target };
         }}
+        onPointerUp={(event) => {
+          if (endDrag(event.pointerId) && brush && !stale) onZoom(brush.from, brush.to);
+        }}
+        onPointerCancel={(event) => endDrag(event.pointerId)}
         onPointerLeave={(event) => {
-          if (event.pointerType !== "touch") scrub(null);
+          if (!drag.current && event.pointerType !== "touch") scrub(null);
         }}
         onBlur={(event) => {
-          if (event.target === event.currentTarget) scrub(null);
+          if (event.target === event.currentTarget) reset();
         }}
       >
         {gridLines(top, metric).map(({ at, label }) => (
@@ -190,11 +230,20 @@ export function Chart({
           class="plot-bars"
           viewBox={`0 0 ${size.width} ${size.height}`}
           role="img"
-          aria-label={`${label}${spikeLabel}${previousLabel}`}
+          aria-label={`${label}${spikeLabel}${previousLabel}${zoomable ? " Drag to zoom." : ""}`}
         >
-          {shown && index !== null && (
+          {brush ? (
+            <rect
+              class="plot-brush"
+              x={slot * brush.first}
+              y={0}
+              width={slot * brush.days}
+              height={size.height}
+              rx={4}
+            />
+          ) : shown && index !== null ? (
             <rect class="plot-band" x={slot * index} y={0} width={slot} height={size.height} rx={4} />
-          )}
+          ) : null}
           <title>{label}</title>
           {points.map((point, i) => {
             const start = series[i].start;
@@ -218,23 +267,34 @@ export function Chart({
           })}
         </svg>
         {kind === "day" && <ChartNotes state={state} series={series} />}
-        {shown && (
-          <ChartTip
-            data={{
-              bucket: shown,
-              previous: compared ? previous[index as number] : undefined,
-              partial: index === partial,
-              note,
-              top: dayTop,
-            }}
-            kind={kind}
-            metric={metric}
-            zone={zone}
-            site={state.siteZone}
-            tipRef={(el) => {
-              tip.current = el;
-            }}
-          />
+        {readout ? (
+          <div class="plot-tip plot-tip--brush" ref={tip}>
+            <div class="plot-tip-date">{readout.dates}</div>
+            <div class="plot-tip-val">
+              <b>{readout.value}</b>
+              <span>{readout.unit}</span>
+            </div>
+            <div class="plot-tip-row">Release to zoom</div>
+          </div>
+        ) : (
+          shown && (
+            <ChartTip
+              data={{
+                bucket: shown,
+                previous: compared ? previous[index as number] : undefined,
+                partial: index === partial,
+                note,
+                top: dayTop,
+              }}
+              kind={kind}
+              metric={metric}
+              zone={zone}
+              site={state.siteZone}
+              tipRef={(el) => {
+                tip.current = el;
+              }}
+            />
+          )
         )}
       </div>
       <p class="visually-hidden" aria-live="polite">

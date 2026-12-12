@@ -76,6 +76,11 @@
   fill: var(--dash-wash);
 }
 
+.dash .plot-brush {
+  fill: var(--dash-accent-wash);
+  pointer-events: none;
+}
+
 .dash .plot-tip {
   position: absolute;
   top: 0;
@@ -312,6 +317,29 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
+}
+
+.dash .plot-drag-hint {
+  margin-left: auto;
+}
+
+@media (pointer: coarse) {
+  .dash .plot-drag-hint {
+    display: none;
+  }
+}
+
+.dash .plot-back {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--dash-accent-ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.dash .plot-back:hover {
+  text-decoration: underline;
 }
 
 .dash .chart-foot {

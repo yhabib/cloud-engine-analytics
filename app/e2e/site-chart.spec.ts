@@ -67,6 +67,52 @@ test("pointer and keyboard scrubbing show a day's metrics", async ({ page }) => 
   await expect(page.locator("#say")).toContainText("last 7 days");
 });
 
+test("drag across days to zoom and return to the last 30 days", async ({ page }) => {
+  await page.clock.setFixedTime(NOW);
+  await page.goto(SITE);
+  const legend = page.locator("#plot-legend");
+  await expect(legend.getByText("Drag across days to zoom")).toBeVisible();
+  const plot = page.locator("#plot");
+  const chart = plot.getByRole("img", { name: /^Visitors for each day.*Drag to zoom\.$/ });
+  await chart.scrollIntoViewIfNeeded();
+  const bars = chart.locator("path.plot-bar");
+  await expect(bars).toHaveCount(30);
+  const start = await bars.nth(13).boundingBox();
+  const end = await bars.nth(17).boundingBox();
+  if (!start || !end) throw new Error("Chart bars have no bounds");
+  const drag = async () => {
+    await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(end.x + end.width / 2, end.y + end.height / 2, { steps: 5 });
+  };
+
+  await drag();
+  const brush = plot.locator(".plot-brush");
+  const tip = plot.locator(".plot-tip--brush");
+  await expect(brush).toBeVisible();
+  await expect(plot.locator(".plot-band")).toHaveCount(0);
+  await expect(tip.locator(".plot-tip-date")).toHaveText("Nov 20 to Nov 24");
+  await expect(tip.locator(".plot-tip-val b")).toHaveText("288");
+  await expect(tip).toContainText("visitors in 5 days");
+  await expect(tip.getByText("Release to zoom")).toBeVisible();
+
+  await page.keyboard.press("Escape");
+  await expect(brush).toHaveCount(0);
+  await page.mouse.up();
+  const period = page.getByRole("button", { name: "last 30 days", exact: true });
+  await expect(period).toBeVisible();
+
+  await drag();
+  await page.mouse.up();
+  await expect(page).toHaveURL(/range=custom&from=2026-11-20&to=2026-11-24/);
+  await expect(page.locator("#axis .plot-axis-label")).toHaveText(["Nov 20", "Nov 21", "Nov 22", "Nov 23", "Nov 24"]);
+  const back = legend.getByRole("button", { name: "Back to 30 days" });
+  await expect(back).toBeVisible();
+  await back.click();
+  await expect(period).toBeVisible();
+  await expect(back).toHaveCount(0);
+});
+
 test("Last 7 days compares all tiles and can draw the previous period", async ({ page }) => {
   await page.clock.setFixedTime(NOW);
   await page.goto(`${SITE}&range=7d`);
@@ -92,7 +138,7 @@ test("Last 7 days compares all tiles and can draw the previous period", async ({
   await expect(page.locator("#plot-legend")).not.toContainText("Period before");
   await toggle.check();
   await expect(line.first()).toBeVisible();
-  await expect(page.locator("#plot [role=img]")).toHaveAccessibleName(/show the previous period\.$/);
+  await expect(page.locator("#plot [role=img]")).toHaveAccessibleName(/show the previous period\. Drag to zoom\.$/);
   await expect(page.locator("#plot-legend")).toContainText("Period before");
 
   await page.getByRole("button", { name: "last 7 days" }).click();
