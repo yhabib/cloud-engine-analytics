@@ -251,7 +251,7 @@
 }
 
 .dash .dash-say {
-  padding: 54px 0 0;
+  padding: var(--space-12) 0 0;
 }
 
 .dash .dash-plot[hidden],
@@ -431,12 +431,13 @@
   }
 
   .dash .dash-say {
-    padding-top: 34px;
+    padding-top: var(--space-6);
   }
 
   .dash .dash-say .say-h1 {
-    font-size: 32px;
-    line-height: 1.22;
+    font-size: var(--t-28);
+    line-height: 1.15;
+    min-height: 3.45em;
   }
 
   .dash .shell-footer {
