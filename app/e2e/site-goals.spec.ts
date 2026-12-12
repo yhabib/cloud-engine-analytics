@@ -60,7 +60,9 @@ test("site goals: Realtime hides the Goals panel", async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem(
       "e2e-goals",
-      JSON.stringify({ landing: [{ name: "Signup", kind: { event: "signup" }, currency: null }] }),
+      JSON.stringify({
+        landing: [{ name: "Signup", kind: { event: "signup" }, currency: null }],
+      }),
     );
   });
   await page.goto("/site/?id=landing&range=realtime");
@@ -82,7 +84,7 @@ test("site goals: Details dialog lists goals and downloads CSV", async ({ page }
   });
   await page.goto("/site/?id=landing&range=30d");
   const panel = goalsRegion(page);
-  await panel.getByRole("button", { name: "Details: Goals" }).click();
+  await panel.getByRole("button", { name: /^All \d+ goals$/ }).click();
   const dialog = page.getByRole("dialog", { name: "Goals" });
   const rows = dialog.locator("tbody").getByRole("row");
   await expect(rows).toHaveCount(2);

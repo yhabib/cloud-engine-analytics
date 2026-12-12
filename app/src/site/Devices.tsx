@@ -39,7 +39,14 @@ export function Devices(props: { stats: SiteStats; onFilter?: (filter: Filter) =
     return {
       id,
       title,
-      body: <BarList items={items} limit={SECOND_ROWS} onFilter={props.onFilter} />,
+      body: (
+        <BarList
+          items={items}
+          limit={SECOND_ROWS}
+          onFilter={props.onFilter}
+          columns={{ name: nameLabel, value: "Visitors" }}
+        />
+      ),
       action: (
         <Details
           title={title}

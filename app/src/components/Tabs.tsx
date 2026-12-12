@@ -1,4 +1,4 @@
-import type { ComponentChildren } from "preact";
+import { type ComponentChildren, Fragment } from "preact";
 import { useRef, useState } from "preact/hooks";
 import { nextTabIndex } from "../lib/ledger.ts";
 
@@ -9,10 +9,6 @@ export type TabSpec = {
   class?: string;
   action?: ComponentChildren;
 };
-
-function TabAction({ action }: { action: ComponentChildren }) {
-  return <>{action}</>;
-}
 
 // A ledger section with a heading and an accessible tab list: roving tabindex, arrow keys, Home and End. Panels stay mounted, hidden.
 export function Tabs(props: { title: string; name: string; tabs: TabSpec[]; after?: ComponentChildren }) {
@@ -56,11 +52,11 @@ export function Tabs(props: { title: string; name: string; tabs: TabSpec[]; afte
             </button>
           ))}
         </div>
-        {active?.action && <TabAction key={active.id} action={active.action} />}
       </div>
       {props.tabs.map((tab) => (
         <TabPanel key={tab.id} tab={tab} prefix={prefix} shown={tab.id === active?.id} />
       ))}
+      {active?.action && <Fragment key={active.id}>{active.action}</Fragment>}
       {props.after}
     </section>
   );
