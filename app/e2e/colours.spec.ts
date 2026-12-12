@@ -28,34 +28,33 @@ for (const theme of ["light", "dark"] as const) {
       await assertNoBlueBackgrounds(page);
 
       const addSite = page.getByRole("link", { name: "Add site" });
-      const signOut = page.locator("header .dash-pill");
       await expect(addSite).toBeVisible();
-      await expect(signOut).toBeVisible();
-
-      const [addStyle, pillStyle] = await Promise.all([
-        addSite.evaluate((el) => {
-          const s = getComputedStyle(el);
-          return { bg: s.backgroundColor, color: s.color, radius: s.borderRadius };
-        }),
-        signOut.evaluate((el) => {
-          const s = getComputedStyle(el);
-          return { bg: s.backgroundColor, color: s.color, radius: s.borderRadius };
-        }),
-      ]);
-      expect(addStyle).toEqual(pillStyle);
-
+      const addStyle = await addSite.evaluate((el) => {
+        const s = getComputedStyle(el);
+        return { bg: s.backgroundColor, color: s.color, radius: s.borderRadius };
+      });
       const [skyBox, addBox] = await Promise.all([page.locator(".dash-sky").boundingBox(), addSite.boundingBox()]);
       expect(skyBox, ".dash-sky has a box").not.toBeNull();
       expect(addBox, "Add site link has a box").not.toBeNull();
       if (skyBox && addBox) {
         expect(addBox.y - (skyBox.y + skyBox.height)).toBeGreaterThanOrEqual(16);
       }
+      // Sign out through the account menu; the Sign in pill shows after it.
+      await page.getByRole("button", { name: /^Account:/ }).click();
+      await page.getByRole("menuitem", { name: "Sign out" }).click();
+      const signIn = page.locator("header .dash-pill");
+      await expect(signIn).toBeVisible();
+      const pillStyle = await signIn.evaluate((el) => {
+        const s = getComputedStyle(el);
+        return { bg: s.backgroundColor, color: s.color, radius: s.borderRadius };
+      });
+      expect(addStyle).toEqual(pillStyle);
     });
 
     await step(page, `open /site/?id=landing with shortcuts dialog in ${theme} theme`, async () => {
       await page.goto("/site/?id=landing");
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-      await page.getByRole("button", { name: "Keyboard shortcuts" }).click();
+      await page.getByRole("button", { name: "Jump to" }).click();
       const dialog = page.getByRole("dialog", { name: "Keyboard shortcuts" });
       await expect(dialog).toBeVisible();
       const singleKeys = dialog.getByRole("switch", { name: "Single-key shortcuts" });
@@ -73,17 +72,18 @@ for (const theme of ["light", "dark"] as const) {
       await assertNoBlueBackgrounds(page);
 
       const createSite = page.getByRole("button", { name: "Create site" });
-      const signOut = page.locator("header .dash-pill");
-      const [createStyle, pillStyle] = await Promise.all([
-        createSite.evaluate((el) => {
-          const s = getComputedStyle(el);
-          return { bg: s.backgroundColor, color: s.color, radius: s.borderRadius };
-        }),
-        signOut.evaluate((el) => {
-          const s = getComputedStyle(el);
-          return { bg: s.backgroundColor, color: s.color, radius: s.borderRadius };
-        }),
-      ]);
+      const createStyle = await createSite.evaluate((el) => {
+        const s = getComputedStyle(el);
+        return { bg: s.backgroundColor, color: s.color, radius: s.borderRadius };
+      });
+      await page.getByRole("button", { name: /^Account:/ }).click();
+      await page.getByRole("menuitem", { name: "Sign out" }).click();
+      const signIn = page.locator("header .dash-pill");
+      await expect(signIn).toBeVisible();
+      const pillStyle = await signIn.evaluate((el) => {
+        const s = getComputedStyle(el);
+        return { bg: s.backgroundColor, color: s.color, radius: s.borderRadius };
+      });
       expect(createStyle).toEqual(pillStyle);
     });
   });

@@ -17,7 +17,7 @@ const PAGES: Array<{ path: string; ready: (page: import("@playwright/test").Page
     {
       path: "/settings/",
       ready: async (page) => {
-        await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+        await expect(page.getByRole("button", { name: /^Account:/ })).toBeVisible();
       },
     },
     {

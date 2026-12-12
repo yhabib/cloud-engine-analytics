@@ -1,97 +1,209 @@
-import { useEffect, useRef, useState } from "preact/hooks";
+import type { ComponentChildren } from "preact";
+import { useEffect, useId, useRef, useState } from "preact/hooks";
 import { docsUrl } from "../lib/docs-url.ts";
 import { canisterParam } from "../lib/links.ts";
 import { outsideLinkAttrs } from "../lib/outside-link.ts";
 import { settingsPath, sitePath } from "../lib/shared.ts";
+import { placeMenu } from "./Menu.tsx";
 import { ThemeToggle } from "./ThemeToggle.tsx";
 import type { AuthState } from "./useAuth.ts";
 
-export function AppHeader(props: { page: "dashboard" | "settings"; auth: AuthState; onHelp?: () => void }) {
-  const { page, auth, onHelp } = props;
-  const [open, setOpen] = useState(false);
-  const toggle = useRef<HTMLButtonElement>(null);
-  const nav = useRef<HTMLElement>(null);
+const isApple = () => /Mac|iPhone|iPad|iPod/.test(globalThis.navigator?.platform ?? "");
+
+const shorten = (p: string) => (p.length > 9 ? `${p.slice(0, 5)}…${p.slice(-3)}` : p);
+
+const icon = {
+  width: 16,
+  height: 16,
+  viewBox: "0 0 24 24",
+  fill: "none",
+  stroke: "currentColor",
+  "stroke-width": 2,
+  "stroke-linecap": "round" as const,
+  focusable: "false",
+};
+
+// The popover menu of the bar: the account when signed in, else only the nav links (under 900 px).
+function BarMenu(props: {
+  trigger: (id: string) => ComponentChildren;
+  children: ComponentChildren;
+  menuClass?: string;
+  label: string;
+}) {
+  const id = useId();
+  const menu = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = menu.current;
+    if (!el) return;
+    const items = () =>
+      [...el.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled), .dash-account-links a')].filter(
+        (i) => i.offsetParent !== null,
+      );
+    const onBefore = (e: Event) => {
+      if ((e as ToggleEvent).newState !== "open") return;
+      el.style.visibility = "hidden";
+      el.style.left = "0px";
+      el.style.top = "0px";
+    };
+    const onToggle = (e: Event) => {
+      if ((e as ToggleEvent).newState !== "open") return;
+      const trigger = el.parentElement?.querySelector<HTMLElement>(`[popovertarget="${CSS.escape(id)}"]`);
+      if (trigger) placeMenu(trigger, el);
+      el.style.visibility = "";
+      items()[0]?.focus();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      const all = items();
+      const at = all.indexOf(document.activeElement as HTMLElement);
+      let next: number | null = null;
+      if (e.key === "ArrowDown") next = (at + 1) % all.length;
+      else if (e.key === "ArrowUp") next = (at - 1 + all.length) % all.length;
+      else if (e.key === "Home") next = 0;
+      else if (e.key === "End") next = all.length - 1;
+      if (next === null || all.length === 0) return;
+      e.preventDefault();
+      all[next]?.focus();
+    };
+    el.addEventListener("beforetoggle", onBefore);
+    el.addEventListener("toggle", onToggle);
+    el.addEventListener("keydown", onKey);
+    return () => {
+      el.removeEventListener("beforetoggle", onBefore);
+      el.removeEventListener("toggle", onToggle);
+      el.removeEventListener("keydown", onKey);
+    };
+  }, [id]);
+
+  return (
+    <>
+      {props.trigger(id)}
+      {/* biome-ignore lint/a11y/useSemanticElements: a popover menu has no native element */}
+      <div
+        id={id}
+        ref={menu}
+        class={`pick-menu dash-account-menu ${props.menuClass ?? ""}`}
+        role="menu"
+        aria-label={props.label}
+        popover="auto"
+      >
+        {props.children}
+      </div>
+    </>
+  );
+}
+
+export function AppHeader(props: {
+  page: "dashboard" | "settings";
+  auth: AuthState;
+  switcher?: ComponentChildren;
+  onJump?: () => void;
+}) {
+  const { page, auth, switcher, onJump } = props;
   const canister = canisterParam(globalThis.location?.search ?? "") ?? undefined;
   const home = sitePath(null, { canister });
   const docs = docsUrl();
   const current = (name: string) => (page === name ? "page" : undefined);
-
-  // The compact menu closes on Escape and on a click outside of it.
-  useEffect(() => {
-    if (!open) return;
-    nav.current?.querySelector("a")?.focus();
-    const onClick = (e: MouseEvent) => {
-      const t = e.target as Node;
-      if (!toggle.current?.contains(t) && !nav.current?.contains(t)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      setOpen(false);
-      toggle.current?.focus();
-    };
-    document.addEventListener("click", onClick);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("click", onClick);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
+  const links = (menu: boolean) => (
+    <>
+      <a href={home} aria-current={current("dashboard")} tabIndex={menu ? -1 : undefined}>
+        Sites
+      </a>
+      <a href={settingsPath(canister)} aria-current={current("settings")} tabIndex={menu ? -1 : undefined}>
+        Settings
+      </a>
+      <a href={docs} {...outsideLinkAttrs(docs)} tabIndex={menu ? -1 : undefined}>
+        Docs
+      </a>
+    </>
+  );
+  const signedIn = auth.ready && auth.signedIn && auth.principal;
 
   return (
     <header class="dash-top">
-      <a class="dash-brand" href={home}>
-        <img src="/icon.svg" width="28" height="28" alt="" />
-        Analytics
-      </a>
-      <button
-        type="button"
-        ref={toggle}
-        class="dash-nav-toggle"
-        aria-controls="dash-nav"
-        aria-expanded={open}
-        aria-label="Menu"
-        onClick={() => setOpen(!open)}
-      >
-        <svg
-          width="20"
-          height="20"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          aria-hidden="true"
-          focusable="false"
-        >
-          <path d="M4 7h16M4 12h16M4 17h16" />
-        </svg>
-      </button>
-      <nav class="dash-nav" id="dash-nav" aria-label="Main" ref={nav}>
-        <a href={home} aria-current={current("dashboard")}>
-          Dashboard
+      <div class="dash-lead">
+        <a class="dash-brand" href={home}>
+          <img src="/icon.svg" width="28" height="28" alt="" />
+          <span class="dash-brand-word">Analytics</span>
         </a>
-        <a href={settingsPath(canister)} aria-current={current("settings")}>
-          Settings
-        </a>
-        <a href={docs} {...outsideLinkAttrs(docs)}>
-          Docs
-        </a>
+        {switcher && (
+          <>
+            <span class="dash-slash" aria-hidden="true">
+              /
+            </span>
+            {switcher}
+          </>
+        )}
+      </div>
+      <nav class="dash-nav" aria-label="Main">
+        {links(false)}
       </nav>
       <span class="dash-spacer" />
-      <ThemeToggle />
-      {onHelp && (
-        <button type="button" id="help-button" aria-label="Keyboard shortcuts" onClick={onHelp}>
-          ?
+      {onJump && (
+        <button type="button" class="dash-jump" aria-label="Jump to" onClick={onJump}>
+          <svg {...icon} aria-hidden="true">
+            <circle cx="11" cy="11" r="6.5" />
+            <path d="m16 16 4.5 4.5" />
+          </svg>
+          <span>Jump to…</span>
+          <kbd>{isApple() ? "⌘K" : "Ctrl K"}</kbd>
         </button>
       )}
-      <button
-        type="button"
-        class="dash-pill"
-        disabled={!auth.ready || auth.busy}
-        onClick={() => void (auth.signedIn ? auth.signOut() : auth.signIn())}
-      >
-        {auth.signedIn ? "Sign out" : "Sign in"}
-      </button>
+      <ThemeToggle />
+      {signedIn ? (
+        <BarMenu
+          label="Account"
+          trigger={(id) => (
+            <button
+              type="button"
+              class="dash-who"
+              popovertarget={id}
+              aria-haspopup="menu"
+              aria-label={`Account: ${auth.principal}. Sign out is in this menu.`}
+            >
+              <i aria-hidden="true" />
+              <span>{shorten(auth.principal ?? "")}</span>
+            </button>
+          )}
+        >
+          <div class="dash-account-id">{auth.principal}</div>
+          <div class="dash-account-links">{links(true)}</div>
+          <button
+            type="button"
+            role="menuitem"
+            class="pick-item"
+            tabIndex={-1}
+            disabled={auth.busy}
+            onClick={() => void auth.signOut()}
+          >
+            Sign out
+          </button>
+        </BarMenu>
+      ) : (
+        <>
+          <BarMenu
+            menuClass="dash-nav-menu"
+            label="Menu"
+            trigger={(id) => (
+              <button type="button" class="dash-menu-btn" popovertarget={id} aria-haspopup="menu" aria-label="Menu">
+                <svg {...icon} aria-hidden="true">
+                  <path d="M4 7h16M4 12h16M4 17h16" />
+                </svg>
+              </button>
+            )}
+          >
+            <div class="dash-account-links">{links(true)}</div>
+          </BarMenu>
+          <button
+            type="button"
+            class="dash-pill"
+            disabled={!auth.ready || auth.busy}
+            onClick={() => void auth.signIn()}
+          >
+            Sign in
+          </button>
+        </>
+      )}
     </header>
   );
 }

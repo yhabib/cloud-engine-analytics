@@ -111,6 +111,23 @@
   color: var(--dash-ink);
 }
 
+.dash .pick-menu:popover-open {
+  transition:
+    opacity 140ms ease,
+    transform 160ms var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dash .pick-menu:popover-open {
+    transition: none;
+  }
+}
+
 .dash .pick-menu:not(:popover-open) {
   display: none;
 }
