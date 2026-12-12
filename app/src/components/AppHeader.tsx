@@ -20,7 +20,6 @@ const icon = {
   stroke: "currentColor",
   "stroke-width": 2,
   "stroke-linecap": "round" as const,
-  "aria-hidden": true,
   focusable: "false",
 };
 
@@ -32,7 +31,6 @@ function BarMenu(props: {
   label: string;
 }) {
   const id = useId();
-  const button = useRef<HTMLElement>(null);
   const menu = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -143,7 +141,7 @@ export function AppHeader(props: {
       <span class="dash-spacer" />
       {onJump && (
         <button type="button" class="dash-jump" aria-label="Jump to" onClick={onJump}>
-          <svg {...icon}>
+          <svg {...icon} aria-hidden="true">
             <circle cx="11" cy="11" r="6.5" />
             <path d="m16 16 4.5 4.5" />
           </svg>
@@ -188,7 +186,7 @@ export function AppHeader(props: {
             label="Menu"
             trigger={(id) => (
               <button type="button" class="dash-menu-btn" popovertarget={id} aria-haspopup="menu" aria-label="Menu">
-                <svg {...icon}>
+                <svg {...icon} aria-hidden="true">
                   <path d="M4 7h16M4 12h16M4 17h16" />
                 </svg>
               </button>
