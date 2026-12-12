@@ -186,6 +186,8 @@
 
 .dash .ledger-check {
   flex: none;
+  width: 14px;
+  height: 14px;
   color: var(--dash-accent-ink);
 }
 

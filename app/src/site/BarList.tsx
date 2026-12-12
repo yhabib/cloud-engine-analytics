@@ -27,13 +27,11 @@ export const ActiveFilters = createContext<{
   onRemove?: (dimension: FilterDimension) => void;
 }>({ filters: [] });
 
-function sameKeys(a: readonly string[], b: readonly string[]) {
-  return a.length === b.length && a.every((key) => b.includes(key));
-}
+const sameKeys = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((k) => b.includes(k));
 
 function Check() {
   return (
-    <svg class="ledger-check" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">
+    <svg class="ledger-check" viewBox="0 0 16 16" aria-hidden="true">
       <path d="M3 8.5l3.2 3L13 4.5" fill="none" stroke="currentColor" stroke-width="1.75" />
     </svg>
   );
@@ -68,7 +66,7 @@ export function BarList(props: {
   return (
     <>
       {columns ? (
-        <div class={shared ? "ledger-colhead" : "ledger-colhead ledger-colhead--plain"} aria-hidden="true">
+        <div class={`ledger-colhead${shared ? "" : " ledger-colhead--plain"}`} aria-hidden="true">
           <span>{columns.name}</span>
           <span>{columns.value}</span>
           {shared ? <span>Share</span> : null}
@@ -81,9 +79,7 @@ export function BarList(props: {
             value === null ? "" : (item.text ?? (item.unit ? `${grouped(value)} ${item.unit(value)}` : grouped(value)));
           const filter = item.filter;
           const pressed =
-            !!onFilter &&
-            !!filter &&
-            active.filters.some((f) => f.dimension === filter.dimension && sameKeys(f.keys, filter.keys));
+            !!filter && active.filters.some((f) => f.dimension === filter.dimension && sameKeys(f.keys, filter.keys));
           const name = item.name ?? filter?.keys[0];
           const label =
             onFilter && filter ? (
