@@ -4,6 +4,7 @@ import {
   axisLabels,
   barHeights,
   barText,
+  bucketWhen,
   chartLabel,
   gridLines,
   niceMax,
@@ -384,4 +385,13 @@ test("barText and chartLabel use the site zone name", () => {
     chartLabel("Visitors", "today", "hour", "utc", nz),
     "Visitors for each hour (UTC). Use the arrow keys to read an hour.",
   );
+});
+
+test("bucketWhen names a day, a month, an hour and a minute", () => {
+  const start = Math.floor(Date.UTC(2026, 10, 30) / D);
+  assert.equal(bucketWhen({ start }, "day"), "Monday, Nov 30");
+  assert.equal(bucketWhen({ start }, "day", "utc", undefined, true), "Nov 30");
+  assert.equal(bucketWhen({ start }, "month"), "November");
+  assert.equal(bucketWhen({ start, hour: start * 24 + 14 }, "hour"), "from 14:00 to 15:00 UTC");
+  assert.equal(bucketWhen({ minute: 5, label: "14:05" }, "minute"), "14:05 UTC");
 });

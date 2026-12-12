@@ -16,6 +16,7 @@ import { type Bucket, indexFromX, isoOfDay, METRICS, noteHref, stepIndex } from 
 import type { Spike } from "../lib/spikes.ts";
 import type { SiteTimeZone } from "../lib/shared.ts";
 import type { Zone } from "../lib/zone.ts";
+import { ChartTip, type TipData } from "./ChartTip.tsx";
 import { ChartContext } from "./scrub.ts";
 import type { SiteState } from "./types.ts";
 
@@ -35,6 +36,7 @@ export function Chart({
   spikes,
   partial,
   index,
+  dayTop,
   onScrub,
 }: {
   state: SiteState;
@@ -45,12 +47,15 @@ export function Chart({
   spikes: ReadonlyMap<number, Spike>;
   partial: number;
   index: number | null;
+  dayTop: TipData["top"];
   onScrub: (index: number | null) => void;
 }) {
   const { controls } = useContext(ChartContext);
   const plot = useRef<SVGSVGElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [announce, setAnnounce] = useState(false);
+  const tip = useRef<HTMLDivElement | null>(null);
+  const touch = useRef(false);
   const [grow, setGrow] = useState(() => lastInput === "pointer");
   const { range, zone, loading: stale } = state;
 
@@ -80,7 +85,7 @@ export function Chart({
   );
   const top = scaleTop([...values, ...previousValues], metric);
   const compared = previousValues.length > 0;
-  const { points, previousBars, paired } = useMemo(
+  const { points, previousBars, paired, slot } = useMemo(
     () => plotCoordinates(values, top, size, previousValues),
     [values, top, size, previousValues],
   );
@@ -89,6 +94,32 @@ export function Chart({
   const label = chartLabel(unit.charAt(0).toUpperCase() + unit.slice(1), range, kind, zone, state.siteZone);
   const spikeLabel = spikes.size ? " Marked bars are well above the usual for their weekday." : "";
   const previousLabel = compared ? " The lighter bars on the left show the previous period." : "";
+
+  const shown = bucket && !bucket.future ? bucket : null;
+  const note = kind === "day" ? state.notes.find((n) => n.day === shown?.start)?.text : undefined;
+
+  // Snap the tip beside the slot, or above the plot when a finger or a narrow plot would cover it.
+  useLayoutEffect(() => {
+    const el = tip.current;
+    const svg = plot.current;
+    const host = el?.parentElement;
+    if (!el || !svg || !host || index === null) return;
+    const inset = svg.getBoundingClientRect().left - host.getBoundingClientRect().left;
+    const { slot } = plotCoordinates(values, top, size, previousValues);
+    const x = inset + slot * index;
+    const tw = el.offsetWidth;
+    const narrow = size.width < 500;
+    let tx: number;
+    let ty = -6;
+    if (touch.current || narrow) {
+      tx = Math.max(inset, Math.min(inset + size.width - tw, x + slot / 2 - tw / 2));
+      ty = -el.offsetHeight - 6;
+    } else {
+      const right = x + slot + 10;
+      tx = right + tw <= inset + size.width ? right : x - 10 - tw;
+    }
+    el.style.transform = `translate(${Math.round(tx)}px, ${Math.round(ty)}px)`;
+  });
 
   function scrub(next: number | null, speak = false) {
     if (stale || document.querySelector(".pick-menu:popover-open, dialog[open]")) return;
@@ -133,9 +164,11 @@ export function Chart({
         tabIndex={0}
         onKeyDown={onKeyDown}
         onPointerMove={(event) => {
+          touch.current = event.pointerType === "touch";
           if (event.pointerType !== "touch" && !isNoteTarget(event.target)) scrub(atX(event.clientX));
         }}
         onPointerDown={(event) => {
+          touch.current = event.pointerType === "touch";
           if (isNoteTarget(event.target)) return;
           const next = atX(event.clientX);
           scrub(event.pointerType === "touch" && index === next ? null : next);
@@ -159,6 +192,9 @@ export function Chart({
           role="img"
           aria-label={`${label}${spikeLabel}${previousLabel}`}
         >
+          {shown && index !== null && (
+            <rect class="plot-band" x={slot * index} y={0} width={slot} height={size.height} rx={4} />
+          )}
           <title>{label}</title>
           {points.map((point, i) => {
             const start = series[i].start;
@@ -175,13 +211,31 @@ export function Chart({
                 )}
                 {point.bar.height > 0 && <path class={bar} d={barPath(point.bar, radius)} style={delay} />}
                 {start !== undefined && spikes.has(start) && point.bar.height > 0 && (
-                  <circle class="plot-bar--spike" cx={point.x} cy={point.bar.y - 6} r={3} />
+                  <circle class="plot-bar--spike" cx={point.x} cy={point.bar.y - 6} r={3.5} />
                 )}
               </g>
             );
           })}
         </svg>
         {kind === "day" && <ChartNotes state={state} series={series} />}
+        {shown && (
+          <ChartTip
+            data={{
+              bucket: shown,
+              previous: compared ? previous[index as number] : undefined,
+              partial: index === partial,
+              note,
+              top: dayTop,
+            }}
+            kind={kind}
+            metric={metric}
+            zone={zone}
+            site={state.siteZone}
+            tipRef={(el) => {
+              tip.current = el;
+            }}
+          />
+        )}
       </div>
       <p class="visually-hidden" aria-live="polite">
         {announce && bucket ? barText(bucket, metric, range, kind, zone, state.siteZone) : ""}
