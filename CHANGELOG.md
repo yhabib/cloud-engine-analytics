@@ -11,6 +11,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ### Added
 
+- Dashboard app: the site chart draws thin bars (24 px at most), shows the previous period as a paired bar in the same slot, shades the bucket that is still filling ("Today so far"), draws Realtime as bars, and has a legend line under the axis. The bars grow only after a period change by pointer.
 - Site page: a Funnels panel shows the visitors, percent of step 1 and drop-off of each step of a funnel, and its conversion rate.
 - Settings: a Funnels section to add, reorder the steps of and remove the funnels of a site.
 - Analytics canister: it stores funnels (`set_funnels`, `list_funnels`) and the query `funnel` returns the visitors that reach each step over the last 90 days.

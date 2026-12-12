@@ -45,22 +45,26 @@
     fill 100ms var(--ease-out);
 }
 
-.dash .plot-line {
-  fill: none;
-  stroke: var(--dash-bar);
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 2;
+.dash .plot-bar--prev {
+  fill: var(--dash-bar-prev);
 }
 
-.dash .plot-line--previous {
-  stroke: var(--dash-ink);
-  stroke-dasharray: 4 5;
-  opacity: 0.45;
+.dash .plot-bar--partial {
+  fill: var(--dash-bar-partial);
 }
 
-.dash .plot-chart--scrub :is(.plot-bar, .plot-line:not(.plot-line--previous)) {
-  opacity: 0.22;
+/* Bars grow from 55% only after a period change by pointer. */
+.dash .plot-chart--grow .plot-bar {
+  animation: plot-grow 320ms var(--ease-out) backwards;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+
+@keyframes plot-grow {
+  from {
+    transform: scaleY(0.55);
+    opacity: 0;
+  }
 }
 
 .dash .plot-chart .plot-bar--on,
@@ -204,8 +208,51 @@
   }
 }
 
+.dash .plot-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  align-items: center;
+  margin: -22px 0 18px var(--plot-inset);
+  color: var(--dash-ink-3);
+  font-family: var(--font-dash);
+  font-size: var(--t-13);
+}
+
+.dash .plot-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.dash .plot-legend-item i {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px 2px 0 0;
+  background: var(--dash-bar);
+}
+
+.dash .plot-legend-item .plot-legend--prev {
+  background: var(--dash-bar-prev);
+}
+
+.dash .plot-legend-item .plot-legend--partial {
+  background: var(--dash-bar-partial);
+}
+
+.dash .plot-legend-item .plot-legend--note {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--dash-accent);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .dash .plot-bar {
     transition: none;
+  }
+
+  .dash .plot-chart--grow .plot-bar {
+    animation: none;
   }
 }
