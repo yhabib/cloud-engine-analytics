@@ -1,4 +1,4 @@
-import { goalRows, rateText, revenueText } from "../lib/conversions.ts";
+import { goalRows, rateText, revenueCell } from "../lib/conversions.ts";
 import { FILTER_DAYS_NOTICE, FILTER_PARTIAL_NOTICE } from "../lib/filters.ts";
 import { grouped } from "../lib/ledger.ts";
 import { goalsLink } from "../lib/links.ts";
@@ -66,8 +66,7 @@ export function Goals(props: { state: SiteState; onFilter?: (filter: Filter) => 
     Boolean(state.filterInfo?.clipped);
 
   const items: BarItem[] = rows.map((row) => {
-    const revenue = revenueText(row);
-    const after = `${grouped(row.conversions)} conversions${revenue ? ` · ${revenue}` : ""}`;
+    const after = `${grouped(row.conversions)} conversions`;
     return {
       id: row.name,
       label: <span>{row.name}</span>,
@@ -76,6 +75,7 @@ export function Goals(props: { state: SiteState; onFilter?: (filter: Filter) => 
       after: <span class="ledger-of">{after}</span>,
       value: row.visitors,
       rate: rateText(row.rate),
+      second: revenueCell(row),
     };
   });
 
@@ -87,7 +87,19 @@ export function Goals(props: { state: SiteState; onFilter?: (filter: Filter) => 
         </h2>
         <span class="ledger-of">percent of visitors who converted</span>
       </div>
-      <BarList items={items} limit={items.length} shared={false} rates onFilter={onFilter} />
+      <BarList
+        items={items}
+        limit={items.length}
+        shared={false}
+        rates
+        columns={{
+          name: "Goal",
+          value: "Visitors",
+          rate: "Rate",
+          second: "Revenue",
+        }}
+        onFilter={onFilter}
+      />
       <Details
         title="Goals"
         dimension="goals"

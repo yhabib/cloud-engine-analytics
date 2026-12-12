@@ -10,6 +10,7 @@ import {
   grouped,
   isDirect,
   noneLabel,
+  eventRate,
   rateOf,
   referrerName,
   rejectedText,
@@ -39,6 +40,15 @@ describe("ledger", () => {
     expect(rateOf(0, 10)).toBe("");
     expect(rateOf(5, 0)).toBe("");
     expect(rateOf(undefined, 10)).toBe("");
+  });
+
+  it("eventRate is capped at 100%", () => {
+    expect(eventRate(90, 540)).toBe("17%");
+    expect(eventRate(10, 10)).toBe("100%");
+    expect(eventRate(214, 100)).toBe("100%");
+    expect(eventRate(5, 0)).toBe("");
+    expect(eventRate(5, undefined)).toBe("");
+    expect(eventRate(0, 10)).toBe("");
   });
 
   it("sortBy is stable and tolerates non lists", () => {

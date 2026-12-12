@@ -50,18 +50,19 @@ test("site funnels: add funnels in settings, select one and read the steps", asy
     await expect(rows.nth(0)).toContainText("100.0% of step 1");
     await expect(rows.nth(1)).toContainText("7 visitors");
     await expect(rows.nth(1)).toContainText("70.0% of step 1");
-    await expect(rows.nth(1)).toContainText("30.0% drop-off");
+    await expect(rows.nth(1)).toContainText("70.0%");
+    await expect(rows.nth(0)).toContainText("3 left here, 30.0%");
+    await expect(rows.nth(1)).toContainText("3 left here, 42.9%");
     await expect(rows.nth(2)).toContainText("4 visitors");
     await expect(rows.nth(2)).toContainText("40.0% of step 1");
-    await expect(rows.nth(2)).toContainText("42.9% drop-off");
-    await expect(panel).toContainText("Conversion rate: 40.0%");
+    await expect(rows.nth(2)).toContainText("40.0% of the visitors finish the flow");
     await expect(panel).toContainText("does not cross midnight");
   });
 
   await step(page, "reload keeps Checkout", async () => {
     await page.reload();
     await expect(region(page).getByLabel("Funnel", { exact: true })).toHaveValue("Checkout");
-    await expect(region(page)).toContainText("Conversion rate: 40.0%");
+    await expect(region(page)).toContainText("40.0% of the visitors finish the flow");
   });
 });
 

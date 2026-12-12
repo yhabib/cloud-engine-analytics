@@ -21,10 +21,12 @@ test("site goals: revenue total and average for a goal with a currency", async (
     await page.goto("/site/?id=landing&range=30d");
     const panel = page.getByRole("region", { name: "Goals" });
     const purchase = panel.getByRole("listitem").filter({ hasText: "Purchase" });
-    await expect(purchase).toContainText("$59.97 revenue");
-    await expect(purchase).toContainText("$19.99 average");
+    const cell = purchase.locator(".ledger-second");
+    await expect(cell).toHaveText("$59.97");
+    await expect(cell).toHaveAttribute("aria-label", /\$59\.97 revenue/);
+    await expect(cell).toHaveAttribute("aria-label", /\$19\.99 average/);
     const signup = panel.getByRole("listitem").filter({ hasText: "Signup" });
     await expect(signup).toContainText("conversions");
-    await expect(signup).not.toContainText("revenue");
+    await expect(signup.locator(".ledger-second")).toHaveText("–");
   });
 });
