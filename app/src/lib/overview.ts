@@ -11,6 +11,8 @@ export type SiteSummary = {
   views: number;
   previousViews: number;
   silent: boolean;
+  isNewSite: boolean;
+  host?: string;
 };
 export type AllSummary = {
   series: number[];
@@ -19,11 +21,12 @@ export type AllSummary = {
   views: MetricSummary;
   viewsPerSession: MetricSummary;
 };
-export type SortId = "visitors" | "name";
+export type SortId = "visitors" | "change" | "name";
 export type ChangeDirection = "new" | "up" | "down" | "flat";
 
 export const SORTS: readonly { id: SortId; label: string }[] = [
   { id: "visitors", label: "Most visitors" },
+  { id: "change", label: "Biggest change" },
   { id: "name", label: "Name" },
 ];
 export const DEFAULT_SORT: SortId = "visitors";
@@ -49,22 +52,21 @@ export function changeDirection(p: number | null): ChangeDirection {
   return p > 0 ? "up" : p < 0 ? "down" : "flat";
 }
 
-const compact = new Intl.NumberFormat("en-US", {
-  notation: "compact",
-  maximumFractionDigits: 1,
-});
+export const formatCount = new Intl.NumberFormat("en-US").format;
 
-export function formatCompact(n: number): string {
-  if (n < 1000) return String(Math.round(n));
-  return compact.format(n).replace("K", "k");
+export function hourLabel(toHour: number, index: number): string {
+  const utc = (offset: number) => `${String((((toHour - 23 + offset) % 24) + 24) % 24).padStart(2, "0")}:00`;
+  return index === 23 ? `${utc(index)}, this hour so far` : `${utc(index)} to ${utc(index + 1)}`;
 }
 
-export function formatRatio(x: number): string {
-  return x.toFixed(1);
-}
-
-export function visitorsLabel(n: number): string {
-  return n === 1 ? "visitor in last 24h" : "visitors in last 24h";
+export function siteSentence(ids: readonly string[], visitors: MetricSummary) {
+  const { value, change } = visitors;
+  return {
+    subject: ids.length === 1 ? ids[0] : `${formatCount(ids.length)} sites`,
+    count: `${formatCount(value)} ${value === 1 ? "visitor" : "visitors"}`,
+    change: change === null ? null : `${change < 0 ? "Down" : "Up"} ${formatChange(change)}`,
+    direction: changeDirection(change),
+  };
 }
 
 const zeroTotals = (): Totals => ({ visitors: 0, sessions: 0, views: 0 });
@@ -118,6 +120,7 @@ export function summarize(entries: readonly SiteHours[], toHour: number): { site
       views: w.last.views,
       previousViews: w.prev.views,
       silent: isTrackerSilent(w.prev.views, w.last.views),
+      isNewSite: w.last.visitors === 0 && w.prev.visitors === 0 && w.last.views === 0 && w.prev.views === 0,
     };
   });
   const ratio = (m: Totals) => (m.sessions === 0 ? 0 : m.views / m.sessions);
@@ -133,16 +136,23 @@ export function summarize(entries: readonly SiteHours[], toHour: number): { site
   };
 }
 
-export function filterSites<T extends { site: string }>(sites: readonly T[], query: string): T[] {
+export function filterSites<T extends { site: string; host?: string }>(sites: readonly T[], query: string): T[] {
   const q = query.trim().toLowerCase();
   if (q === "") return [...sites];
-  return sites.filter((s) => s.site.toLowerCase().includes(q));
+  return sites.filter((s) => s.site.toLowerCase().includes(q) || s.host?.toLowerCase().includes(q));
 }
 
 const byName = (a: { site: string }, b: { site: string }) => (a.site < b.site ? -1 : a.site > b.site ? 1 : 0);
 
-export function sortSites<T extends { site: string; visitors: number }>(sites: readonly T[], sortId: string): T[] {
-  const copy = [...sites];
-  if (sortId === "name") return copy.sort(byName);
-  return copy.sort((a, b) => b.visitors - a.visitors || byName(a, b));
+export function sortSites<T extends { site: string; visitors: number; change?: number | null; isNewSite?: boolean }>(
+  sites: readonly T[],
+  sortId: string,
+): T[] {
+  const magnitude = (site: T) => (site.change == null ? -1 : Math.abs(site.change));
+  return [...sites].sort((a, b) => {
+    const newLast = Number(!!a.isNewSite) - Number(!!b.isNewSite);
+    if (newLast || sortId === "name") return newLast || byName(a, b);
+    const rank = sortId === "change" ? magnitude(b) - magnitude(a) : b.visitors - a.visitors;
+    return rank || byName(a, b);
+  });
 }

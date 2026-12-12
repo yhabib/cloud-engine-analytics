@@ -20,6 +20,14 @@ const thisMinute = () => Math.floor(nowMs() / 60000);
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 const data: Data = clone(fixture);
+const overview: Record<string, Data["overview"]["landing"]> = data.overview;
+if (localStorage.getItem("e2e-ledger-sites") === "1") {
+  for (const id of ["retired", "beta"]) {
+    data.sites.push({ id, origins: [`https://${id}.example`], isPublic: false, pathPatterns: [] });
+  }
+  overview.retired = [{ hoursAgo: 25, visitors: 10, sessions: 10, views: 10, bounces: 0 }];
+  overview.beta = [];
+}
 const sum = (rows: Count[]): Count => ({
   views: rows.reduce((a, r) => a + r.views, 0),
   sessions: rows.reduce((a, r) => a + r.sessions, 0),
@@ -292,10 +300,10 @@ export function createClient(
     },
     overview: (from: number, to: number) =>
       later(
-        Object.entries(data.overview)
+        Object.entries(overview)
           .filter(([site]) => {
             const viewer = viewerSites();
-            return viewer === null || readable(site, viewer);
+            return (signedIn && viewer === null) || readable(site, viewer);
           })
           .map(([site, rows]) => ({
             site,
