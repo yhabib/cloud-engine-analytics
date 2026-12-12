@@ -9,7 +9,6 @@ import { siteToday } from "../lib/site-zone.ts";
 import { olderDaysNote, zoneNote } from "../lib/zone.ts";
 import { useDayTop } from "./ChartTip.tsx";
 import { MetricRow, VISITORS_NOTE } from "./MetricRow.tsx";
-import { Notes } from "./Notes.tsx";
 import { ChartContext } from "./scrub.ts";
 import type { SiteActions, SiteState, SiteStats } from "./types.ts";
 
@@ -80,71 +79,68 @@ export function ChartPanel({ state, actions }: { state: SiteState; actions: Site
         />
       )}
       {lower &&
+        stats &&
+        kind &&
         createPortal(
-          <>
-            {stats && kind && (
-              <div class="dash-wrap">
-                {ChartAxis && (
-                  <ChartAxis series={series} range={range} kind={kind} zone={zone} site={siteZone} stale={stale} />
+          <div class="dash-wrap">
+            {ChartAxis && (
+              <ChartAxis series={series} range={range} kind={kind} zone={zone} site={siteZone} stale={stale} />
+            )}
+            <ChartLegend
+              period={range === "custom" ? "This period" : (RANGES.find(({ id }) => id === range)?.label ?? "")}
+              compared={showPrevious && previous.length > 0}
+              partial={partial >= 0 ? partialText(kind) : null}
+              note={hasNote}
+              zoomable={kind === "day" && series.length > 2}
+              onBack={range === "custom" ? () => actions.selectRange("30d") : undefined}
+            />
+            {(multiDayRange || durationNote) && (
+              <p class="chart-foot" id="chart-foot">
+                {multiDayRange && (
+                  <span id="visitors-note" data-visitors-note>
+                    {VISITORS_NOTE}
+                  </span>
                 )}
-                <ChartLegend
-                  period={range === "custom" ? "This period" : (RANGES.find(({ id }) => id === range)?.label ?? "")}
-                  compared={showPrevious && previous.length > 0}
-                  partial={partial >= 0 ? partialText(kind) : null}
-                  note={hasNote}
-                  zoomable={kind === "day" && series.length > 2}
-                  onBack={range === "custom" ? () => actions.selectRange("30d") : undefined}
-                />
-                {(multiDayRange || durationNote) && (
-                  <p class="chart-foot" id="chart-foot">
-                    {multiDayRange && (
-                      <span id="visitors-note" data-visitors-note>
-                        {VISITORS_NOTE}
-                      </span>
-                    )}
-                    {durationNote && <span data-duration-note>{durationNote}</span>}
+                {durationNote && <span data-duration-note>{durationNote}</span>}
+              </p>
+            )}
+            {kind !== "minute" && (
+              <div id="zone" class="dash-zone">
+                {kind === "hour" && (
+                  <label class="dash-zone-switch" id="zone-switch-label">
+                    <input
+                      type="checkbox"
+                      class="switch"
+                      id="zone-switch"
+                      checked={zone === "utc"}
+                      onChange={(event) => actions.selectZone(event.currentTarget.checked ? "utc" : "local")}
+                    />{" "}
+                    Hours in UTC
+                  </label>
+                )}
+                {previous.length > 0 && (
+                  <label class="dash-zone-switch" id="previous-switch-label">
+                    <input
+                      type="checkbox"
+                      class="switch"
+                      id="previous-switch"
+                      checked={showPrevious}
+                      onChange={(event) => setShowPrevious(event.currentTarget.checked)}
+                    />{" "}
+                    Compare with previous period
+                  </label>
+                )}
+                <p class="dash-zone-note" id="zone-note">
+                  {zoneNote({ kind, zone }, state.siteZone)}
+                </p>
+                {!state.recut && olderDaysNote(state.siteZone, from) && (
+                  <p class="dash-zone-note" id="zone-note-older">
+                    {olderDaysNote(state.siteZone, from)}
                   </p>
-                )}
-                {kind !== "minute" && (
-                  <div id="zone" class="dash-zone">
-                    {kind === "hour" && (
-                      <label class="dash-zone-switch" id="zone-switch-label">
-                        <input
-                          type="checkbox"
-                          class="switch"
-                          id="zone-switch"
-                          checked={zone === "utc"}
-                          onChange={(event) => actions.selectZone(event.currentTarget.checked ? "utc" : "local")}
-                        />{" "}
-                        Hours in UTC
-                      </label>
-                    )}
-                    {previous.length > 0 && (
-                      <label class="dash-zone-switch" id="previous-switch-label">
-                        <input
-                          type="checkbox"
-                          class="switch"
-                          id="previous-switch"
-                          checked={showPrevious}
-                          onChange={(event) => setShowPrevious(event.currentTarget.checked)}
-                        />{" "}
-                        Compare with previous period
-                      </label>
-                    )}
-                    <p class="dash-zone-note" id="zone-note">
-                      {zoneNote({ kind, zone }, state.siteZone)}
-                    </p>
-                    {!state.recut && olderDaysNote(state.siteZone, from) && (
-                      <p class="dash-zone-note" id="zone-note-older">
-                        {olderDaysNote(state.siteZone, from)}
-                      </p>
-                    )}
-                  </div>
                 )}
               </div>
             )}
-            {state.owner && state.site && <Notes key={state.site} state={state} actions={actions} />}
-          </>,
+          </div>,
           lower,
         )}
     </>

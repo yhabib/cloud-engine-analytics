@@ -5,10 +5,10 @@ import type { Bucket } from "../lib/shared.ts";
 export type ChartLink = {
   bucket: Bucket | null;
   setBucket(bucket: Bucket | null): void;
-  // Where the chart puts what lies below the sky of the page: the axis, the zone switch, the notes.
+  // Where the chart puts what lies below the sky of the page: the axis and the zone switch.
   lower: HTMLElement | null;
-  // Filled by the chart: read the next or the previous bar, or go back to the total.
-  controls: { current: { step(delta: number): void; reset(): void } | null };
+  // Filled by the chart: read the next or the previous bar, go back to the total, or read the scrubbed day.
+  controls: { current: { step(delta: number): void; reset(): void; day(): number | null } | null };
 };
 
 export const ChartContext = createContext<ChartLink>({

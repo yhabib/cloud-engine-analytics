@@ -24,6 +24,10 @@ export function storageKey(site: string): string {
 const validDay = (day: unknown): day is number => typeof day === "number" && Number.isInteger(day) && day >= 0;
 const sortByDay = (notes: Iterable<Note>): Note[] => [...notes].sort((a, b) => a.day - b.day);
 
+export function newestNotes(notes: readonly Note[]): Note[] {
+  return [...notes].sort((a, b) => b.day - a.day);
+}
+
 export function parseNotes(raw: string | null | undefined): Note[] {
   if (typeof raw !== "string") return [];
   let value: unknown;

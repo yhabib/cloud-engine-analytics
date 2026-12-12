@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyNote,
   createNoteStore,
+  newestNotes,
   NOTE_MAX_CHARS,
   NOTE_MAX_PER_SITE,
   type Note,
@@ -129,6 +130,20 @@ describe("notes", () => {
     for (const d of [-1, 1.5, Number.NaN, "3", null, undefined]) {
       expect(applyNote([], d, "x")).toEqual({ error: "The date is not valid." });
     }
+  });
+
+  it("newestNotes orders notes newest first without mutating the input", () => {
+    const input: Note[] = [
+      { day: 10, text: "a" },
+      { day: 30, text: "c" },
+      { day: 20, text: "b" },
+    ];
+    expect(newestNotes(input)).toEqual([
+      { day: 30, text: "c" },
+      { day: 20, text: "b" },
+      { day: 10, text: "a" },
+    ]);
+    expect(input.map((n) => n.day)).toEqual([10, 30, 20]);
   });
 
   it("store: list and save per site", async () => {

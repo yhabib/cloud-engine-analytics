@@ -1,6 +1,7 @@
 import type { ComponentChildren, ComponentType } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { AppHeader } from "../components/AppHeader.tsx";
+import { Attribution } from "../components/Attribution.tsx";
 import { Footer } from "../components/Footer.tsx";
 import type { MenuHandle } from "../components/Menu.tsx";
 import { SiteSwitcher, type SiteSwitcherHandle } from "../components/SiteSwitcher.tsx";
@@ -21,12 +22,16 @@ import { ChartPanel } from "./ChartPanel.tsx";
 import { Devices } from "./Devices.tsx";
 import { FilterBar } from "./FilterBar.tsx";
 import { Header } from "./Header.tsx";
+import { Help } from "./Help.tsx";
 import { Live } from "./Live.tsx";
+import type { NoteRequest } from "./Notes.tsx";
 import { Pages } from "./Pages.tsx";
+import { RangeDialog } from "./RangeDialog.tsx";
 import { ChartContext, type ChartLink } from "./scrub.ts";
 import { Sources } from "./Sources.tsx";
 import type { SiteActions, SiteState } from "./types.ts";
 import { useSite } from "./useSite.ts";
+import { NotOwner, Waiting } from "./Waiting.tsx";
 
 const NO_CANISTER =
   "This app does not know its analytics canister. Build it with ANALYTICS_CANISTER_ID, deploy it with icp deploy next to the analytics canister, or add ?canister=<canister-id> to the address for development.";
@@ -66,7 +71,7 @@ function NotFound() {
 function SiteView({ site }: { site: string }) {
   const auth = useAuth();
   const client = useClient(auth);
-  const credit = <LazyAttribution client={client} />;
+  const credit = <Attribution client={client} />;
   const canisterId = pageCanisterId();
   const canister = canisterParam(location.search);
   const { state, actions } = useSite({
@@ -89,9 +94,14 @@ function SiteView({ site }: { site: string }) {
 
   const [help, setHelp] = useState(false);
   const [custom, setCustom] = useState(false);
+  const [noteRequest, setNoteRequest] = useState<NoteRequest | null>(null);
   const [singleKeys, setSingleKeys] = useState(() => readSingleKeys(safeStorage()));
   const switcher = useRef<SiteSwitcherHandle>(null);
   const metricMenu = useRef<MenuHandle>(null);
+
+  useEffect(() => {
+    setNoteRequest(null);
+  }, [site]);
 
   const now = useRef({ view, actions, stale, singleKeys });
   now.current = { view, actions, stale, singleKeys };
@@ -115,7 +125,13 @@ function SiteView({ site }: { site: string }) {
       else if (action === "prev" || action === "next") {
         if (!frozen && v.stats) controls.current?.step(action === "prev" ? -1 : 1);
       } else if (action === "escape") controls.current?.reset();
-      else if (action === "help") setHelp((open) => !open);
+      else if (action === "note") {
+        if (v.owner && v.site) {
+          e.preventDefault();
+          const day = controls.current?.day() ?? siteToday(v.siteZone);
+          setNoteRequest((prev) => ({ day, seq: (prev?.seq ?? 0) + 1 }));
+        }
+      } else if (action === "help") setHelp((open) => !open);
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
@@ -135,11 +151,11 @@ function SiteView({ site }: { site: string }) {
   if (!canisterId) {
     body = <Notice text={NO_CANISTER} action={{ label: "Read the docs", href: docsUrl() }} />;
   } else if (stats) {
-    body = <Report state={view} stats={stats} actions={actions} credit={credit} />;
+    body = <Report state={view} stats={stats} actions={actions} credit={credit} noteRequest={noteRequest} />;
   } else if (status === "not-found") {
     body = allSites(NO_SITE, canister ?? undefined);
   } else if (status === "waiting") {
-    body = <LazyWaiting site={site} canisterId={canisterId} />;
+    body = <Waiting site={site} canisterId={canisterId} />;
   } else if (status === "error") {
     const err = state.error;
     const notPublic = err === NOT_PUBLIC;
@@ -147,7 +163,7 @@ function SiteView({ site }: { site: string }) {
       err === FILTER_RANGE_TOO_LARGE || (notPublic && !auth.signedIn) ? (
         <Notice text={err} />
       ) : notPublic && !state.owner ? (
-        <LazyNotOwner canisterId={canisterId} principal={auth.principal} onRetry={actions.retry} />
+        <NotOwner canisterId={canisterId} principal={auth.principal} onRetry={actions.retry} />
       ) : (
         <div class="dashboard__state dashboard__state--error" role="alert">
           <p>{err}</p>
@@ -211,7 +227,7 @@ function SiteView({ site }: { site: string }) {
       </main>
       <Footer client={client} credit={credit} />
       {help && (
-        <LazyHelp
+        <Help
           open
           onClose={() => setHelp(false)}
           singleKeys={singleKeys}
@@ -222,7 +238,7 @@ function SiteView({ site }: { site: string }) {
         />
       )}
       {custom && (
-        <LazyRangeDialog
+        <RangeDialog
           open
           onClose={() => setCustom(false)}
           from={view.from}
@@ -268,29 +284,28 @@ function lazy<P extends object>(load: () => Promise<ComponentType<P>>) {
   };
 }
 
-const LazyAttribution = lazy(() => import("../components/Attribution.tsx").then((m) => m.Attribution));
 const LazyPlaces = lazy(() => import("./Places.tsx").then((m) => m.Places));
 const LazyEvents = lazy(() => import("./Events.tsx").then((m) => m.Events));
+const LazyNotes = lazy(() => import("./Notes.tsx").then((m) => m.Notes));
 const LazyGoals = lazy(() => import("./Goals.tsx").then((m) => m.Goals));
 const LazyFunnels = lazy(() => import("./Funnels.tsx").then((m) => m.Funnels));
-const LazyWaiting = lazy(() => import("./Waiting.tsx").then((m) => m.Waiting));
-const LazyNotOwner = lazy(() => import("./Waiting.tsx").then((m) => m.NotOwner));
 const LazyMemoryWarning = lazy(() => import("../components/MemoryWarning.tsx").then((m) => m.MemoryWarning));
-const LazyHelp = lazy(() => import("./Help.tsx").then((m) => m.Help));
-const LazyRangeDialog = lazy(() => import("./RangeDialog.tsx").then((m) => m.RangeDialog));
 
 function Report({
   state,
   stats,
   actions,
   credit,
+  noteRequest,
 }: {
   state: SiteState;
   stats: NonNullable<SiteState["stats"]>;
   actions: SiteActions;
   credit: ComponentChildren;
+  noteRequest: NoteRequest | null;
 }) {
   const onFilter = state.range === "realtime" ? undefined : actions.setFilter;
+  const showNotes = Boolean(state.owner && state.site);
   return (
     <div class="ledger-parts">
       <ActiveFilters.Provider
@@ -309,7 +324,12 @@ function Report({
           </div>
           <LazyPlaces stats={stats} note={credit} onFilter={onFilter} />
           <Devices stats={stats} onFilter={onFilter} />
-          <LazyEvents state={state} onSelect={actions.selectEvent} onFilter={onFilter} />
+          <div class={showNotes ? "ledger-pair" : "ledger-pair ledger-pair--single"}>
+            <div class="ledger-pair__col">
+              <LazyEvents state={state} onSelect={actions.selectEvent} onFilter={onFilter} />
+            </div>
+            {showNotes && <LazyNotes key={state.site} state={state} actions={actions} request={noteRequest} />}
+          </div>
           {state.range !== "realtime" && (
             <>
               <LazyGoals state={state} onFilter={onFilter} />

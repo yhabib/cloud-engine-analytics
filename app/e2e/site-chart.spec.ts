@@ -258,25 +258,62 @@ test("Last 30 days keeps selectable tiles and no Realtime labels", async ({ page
 });
 
 test("notes add a marker, can be edited, and link to the note's days", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.clock.setFixedTime(NOW);
   await page.goto(`${SITE}&canister=rrkah-fqaaa-aaaaa-aaaaq-cai`);
   const notes = page.locator("#notes");
-  await notes.getByLabel("Date", { exact: true }).fill("2026-12-03");
-  await notes.getByRole("textbox", { name: "Note", exact: true }).fill("Version 2 launch");
-  await notes.getByRole("button", { name: "Save note" }).click();
+  await expect(notes).toBeVisible();
+
+  // Notes sits beside Events in .ledger-pair at 1440 px.
+  const pair = page.locator(".ledger-pair");
+  await expect(pair.locator("#notes")).toBeVisible();
+  await expect(pair.locator(".ledger-events")).toBeVisible();
+  const eventsWide = await pair.locator(".ledger-events").boundingBox();
+  const notesWide = await notes.boundingBox();
+  if (!eventsWide || !notesWide) throw new Error("Pair sections have no bounds");
+  expect(notesWide.x).toBeGreaterThanOrEqual(eventsWide.x + eventsWide.width);
+  expect(Math.abs(notesWide.y - eventsWide.y)).toBeLessThanOrEqual(4);
+
+  // (a) Add a note for today with "New note for today" and "Add".
+  const todayInput = notes.getByRole("textbox", { name: "New note for today" });
+  await todayInput.fill("Today check");
+  // Pressing n inside a text input types into the input and does not open the day field.
+  await todayInput.press("n");
+  await expect(todayInput).toHaveValue("Today checkn");
+  await expect(notes.locator(".notes-day")).toHaveCount(0);
+  await todayInput.fill("Today launch");
+  await notes.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(todayInput).toHaveValue("");
+  await expect(notes.locator(".notes-row")).toHaveCount(1);
+  await expect(notes.locator(".notes-row").first()).toContainText("Dec 6");
+  await expect(notes.locator(".notes-row").first()).toContainText("Today launch");
+  const todayMarker = page.getByRole("button", { name: "Note on Dec 6: Today launch" });
+  await expect(todayMarker).toBeVisible();
+
+  // (b) Read a day with ArrowLeft and press n.
+  const plot = page.locator("#plot");
+  await plot.focus();
+  for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("n");
+  const dayField = notes.getByRole("textbox", { name: "Note for Dec 3" });
+  await expect(dayField).toBeFocused();
+  await dayField.fill("Version 2 launch");
+  await dayField.press("Enter");
   const marker = page.getByRole("button", { name: "Note on Dec 3: Version 2 launch" });
   await expect(marker).toBeVisible();
 
+  // (c) "Edit note of …" opens the field filled with the text; edit, check tooltip/popover, then clear to delete.
   await notes.getByRole("button", { name: "Edit note of Dec 3, 2026" }).click();
-  const text = notes.getByRole("textbox", { name: "Note", exact: true });
-  await expect(text).toBeFocused();
-  await expect(text).toHaveValue("Version 2 launch");
-  await text.fill("Version 2 shipped");
-  await notes.getByRole("button", { name: "Save note" }).click();
+  await expect(dayField).toBeFocused();
+  await expect(dayField).toHaveValue("Version 2 launch");
+  await dayField.fill("Version 2 shipped");
+  await dayField.press("Enter");
 
   const updated = page.getByRole("button", { name: "Note on Dec 3: Version 2 shipped" });
+  await expect(updated).toBeVisible();
+  await plot.scrollIntoViewIfNeeded();
   const marks = await updated.boundingBox();
-  const area = await page.locator("#plot").getByRole("img").boundingBox();
+  const area = await plot.getByRole("img").boundingBox();
   if (!marks || !area) throw new Error("Chart has no bounds");
   await page.mouse.move(marks.x + marks.width / 2, area.y + area.height - 4);
   await expect(page.locator("#plot .plot-tip .plot-tip-note")).toHaveText("Note: Version 2 shipped");
@@ -287,13 +324,33 @@ test("notes add a marker, can be edited, and link to the note's days", async ({ 
   await expect(pop).toBeHidden();
 
   await updated.focus();
-  const link = pop.getByRole("link", { name: "Show 7 days before and after" });
-  await expect(link).toHaveAttribute("href", /canister=rrkah-fqaaa-aaaaa-aaaaq-cai&range=note&day=\d+/);
-  await page.keyboard.press("Tab");
-  await expect(link).toBeFocused();
-  await page.keyboard.press("Enter");
+  const popLink = pop.getByRole("link", { name: "Show 7 days before and after" });
+  await expect(popLink).toHaveAttribute("href", /canister=rrkah-fqaaa-aaaaa-aaaaq-cai&range=note&day=\d+/);
+  await page.keyboard.press("Escape");
+  await expect(pop).toBeHidden();
+
+  // Clear Dec 3 note to delete it.
+  await notes.getByRole("button", { name: "Edit note of Dec 3, 2026" }).click();
+  await expect(dayField).toHaveValue("Version 2 shipped");
+  await dayField.fill("");
+  await dayField.press("Enter");
+  await expect(updated).toHaveCount(0);
+  await expect(notes.locator(".notes-row")).toHaveCount(1);
+
+  // At 390 px Notes sits below Events in .ledger-pair.
+  await page.setViewportSize({ width: 390, height: 844 });
+  const eventsNarrow = await pair.locator(".ledger-events").boundingBox();
+  const notesNarrow = await notes.boundingBox();
+  if (!eventsNarrow || !notesNarrow) throw new Error("Narrow pair sections have no bounds");
+  expect(notesNarrow.y).toBeGreaterThanOrEqual(eventsNarrow.y + eventsNarrow.height);
+
+  // (d) The "7 days around" link navigates to range=note&day=.
+  const aroundLink = notes.getByRole("link", { name: "Show 7 days around Dec 6, 2026" });
+  await expect(aroundLink).toHaveText("7 days around");
+  await expect(aroundLink).toHaveAttribute("href", /canister=rrkah-fqaaa-aaaaa-aaaaq-cai&range=note&day=\d+/);
+  await aroundLink.click();
   await expect(page).toHaveURL(/range=note&day=\d+/);
-  await expect(updated).toBeVisible();
+  await expect(todayMarker).toBeVisible();
 });
 
 test("the chart stays in place while the pointer reads a day", async ({ page }) => {
