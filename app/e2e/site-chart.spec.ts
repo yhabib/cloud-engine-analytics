@@ -7,7 +7,7 @@ const NOW = new Date("2026-12-06T15:00:40Z");
 test("the metric row selects all six chart metrics", async ({ page }) => {
   await page.goto(SITE);
   const row = page.getByRole("group", { name: "Metrics" });
-  await expect(row.locator(".sparkline")).toHaveCount(6);
+  await expect(row.locator(".sparkline")).toHaveCount(0);
 
   for (const [id, label] of [
     ["visitors", "Visitors"],
@@ -42,6 +42,8 @@ test("pointer and keyboard scrubbing show a day's metrics", async ({ page }) => 
   await expect(page.locator("#say .say-day")).toHaveText("Monday, Nov 30");
   await expect(visitors.locator(".metric-num")).toHaveText("67");
   await expect(row.locator(".metric-change:not(.is-held)")).toHaveCount(0);
+  await expect(visitors.locator(".metric-change.is-held .metric-change-from")).toHaveText("from 408");
+  await expect(visitors.locator(".metric-change-from")).toBeHidden();
   await expect(page.locator("#spike")).toContainText("Top source: news.example · Top page: /");
 
   await plot.focus();
@@ -62,7 +64,18 @@ test("Last 7 days compares all tiles and can draw the previous period", async ({
   await page.goto(`${SITE}&range=7d`);
   const changes = page.locator("#metrics .metric-change");
   await expect(changes).toHaveCount(6);
-  for (const change of await changes.all()) await expect(change).toHaveAttribute("aria-label", /^(Up|Down|Same) /);
+  for (const change of await changes.all()) {
+    await expect(change.getByRole("img")).toHaveAccessibleName(/^(Up|Down|Same) /);
+    await expect(change.locator(".metric-change-from")).toBeVisible();
+  }
+  await expect(changes.locator(".metric-change-from")).toHaveText([
+    "from 408",
+    "from 680",
+    "from 476",
+    "from 1.4",
+    "from 29%",
+    "from 1m 25s",
+  ]);
 
   const toggle = page.getByRole("checkbox", { name: "Compare with previous period" });
   const line = page.locator("path.plot-bar--prev");
@@ -167,7 +180,7 @@ test("Realtime labels the time windows and its tiles are plain", async ({ page }
   await expect(page.getByText("not only the last 30 minutes")).toHaveCount(0);
   await expect(metrics.locator("button")).toHaveCount(0);
   await expect(metrics.locator("[aria-pressed]")).toHaveCount(0);
-  await expect(metrics.locator(".sparkline")).toHaveCount(5);
+  await expect(metrics.locator(".sparkline")).toHaveCount(0);
   await expect(metrics.locator(".metric-change")).toHaveCount(0);
   await expect(page.locator("#previous-switch")).toHaveCount(0);
   await expect(page.locator(".plot-bar--prev")).toHaveCount(0);
@@ -233,7 +246,7 @@ test("the chart stays in place while the pointer reads a day", async ({ page }) 
   if (!before) throw new Error("Chart has no bounds");
   await page.mouse.move(before.x + before.width / 14, before.y + before.height / 2);
   await expect(page.locator("#say .say-day")).toHaveText("Monday, Nov 30");
-  await expect(page.locator("#visitors-note")).toHaveCount(0);
+  await expect(page.locator("#chart-foot #visitors-note")).toBeVisible();
   expect((await series.boundingBox())?.y).toBe(before.y);
 });
 
@@ -250,6 +263,34 @@ test("the chart, axis, and metrics fit a 360 px viewport", async ({ page }) => {
     expect(await el.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+});
+
+test("at 390 px the tiles show three per row and keep the change visible", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.setFixedTime(NOW);
+  await page.goto(`${SITE}&range=7d`);
+
+  const tiles = page.locator("#metrics [data-metric]");
+  await expect(tiles).toHaveCount(6);
+  for (const tile of await tiles.all()) {
+    await expect(tile.locator(".metric-change")).toBeVisible();
+    const from = tile.locator(".metric-change-from");
+    await expect(from).toHaveCount(1);
+    await expect(from).toBeHidden();
+  }
+
+  const [a, b, c, d, e, f] = await tiles.evaluateAll((elements) =>
+    elements.map((tile) => {
+      const { x, y } = tile.getBoundingClientRect();
+      return { x, y };
+    }),
+  );
+  expect([b.y, c.y]).toEqual([a.y, a.y]);
+  expect([e.y, f.y]).toEqual([d.y, d.y]);
+  expect(d.y).toBeGreaterThan(a.y);
+  expect([d.x, e.x, f.x]).toEqual([a.x, b.x, c.x]);
+  expect(b.x).toBeGreaterThan(a.x);
+  expect(c.x).toBeGreaterThan(b.x);
 });
 
 test.describe("switch row under the chart", () => {

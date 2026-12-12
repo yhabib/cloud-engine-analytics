@@ -1,4 +1,4 @@
-import { durationTotals } from "@cloud-engine-analytics/shared/metrics.ts";
+import { type DurationSummary, durationTotals } from "@cloud-engine-analytics/shared/metrics.ts";
 import { createPortal } from "preact/compat";
 import { useContext, useEffect, useLayoutEffect, useMemo, useState } from "preact/hooks";
 import { bucketKey, partialIndex } from "../lib/plot.ts";
@@ -8,12 +8,19 @@ import { type DayTop, findSpikes, type Spike, weekdayOf } from "../lib/spikes.ts
 import { siteToday } from "../lib/site-zone.ts";
 import { olderDaysNote, zoneNote } from "../lib/zone.ts";
 import { Chart, ChartAxis } from "./Chart.tsx";
-import { MetricRow } from "./MetricRow.tsx";
+import { MetricRow, VISITORS_NOTE } from "./MetricRow.tsx";
 import { Notes } from "./Notes.tsx";
 import { ChartContext } from "./scrub.ts";
 import type { SiteActions, SiteState, SiteStats } from "./types.ts";
 
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const DAY_MS = 86400000;
+const durationDateFormat = new Intl.DateTimeFormat("en-US", {
+  timeZone: "UTC",
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+});
 
 export function ChartPanel({ state, actions }: { state: SiteState; actions: SiteActions }) {
   const { lower } = useContext(ChartContext);
@@ -22,6 +29,12 @@ export function ChartPanel({ state, actions }: { state: SiteState; actions: Site
   const { day, from, to, hours, realtime, stats, range, zone, siteZone, loading: stale } = state;
   const kind = kindOf(state, today);
   const metric = chartMetric(state, kind);
+  const multiDayRange = kind !== "minute" && from !== null && to !== null && to > from;
+  const duration = useMemo(() => durationTotals(stats?.days, stats?.durations), [stats?.days, stats?.durations]);
+  const durationNote =
+    duration.hasUncounted && duration.firstDay !== null
+      ? `Visit duration is counted from ${durationDateFormat.format(new Date(duration.firstDay * DAY_MS))}.`
+      : undefined;
   const series = useMemo(
     () => seriesOf({ range, day, from, to, hours, realtime, stats, metric, siteZone }, kind, today, Date.now()),
     [range, day, from, to, hours, realtime, stats, metric, siteZone, kind, today],
@@ -42,6 +55,9 @@ export function ChartPanel({ state, actions }: { state: SiteState; actions: Site
           stats={stats}
           kind={kind}
           metric={metric}
+          multiDayRange={multiDayRange}
+          duration={duration}
+          durationNote={durationNote}
           series={series}
           partial={partial}
           previous={showPrevious ? previous : []}
@@ -59,6 +75,16 @@ export function ChartPanel({ state, actions }: { state: SiteState; actions: Site
                   partial={partial >= 0 ? partialText(kind) : null}
                   note={hasNote}
                 />
+                {(multiDayRange || durationNote) && (
+                  <p class="chart-foot" id="chart-foot">
+                    {multiDayRange && (
+                      <span id="visitors-note" data-visitors-note>
+                        {VISITORS_NOTE}
+                      </span>
+                    )}
+                    {durationNote && <span data-duration-note>{durationNote}</span>}
+                  </p>
+                )}
                 {kind !== "minute" && (
                   <div id="zone" class="dash-zone">
                     {kind === "hour" && (
@@ -111,6 +137,9 @@ function ReportChart({
   stats,
   kind,
   metric,
+  multiDayRange,
+  duration,
+  durationNote,
   series,
   partial,
   previous,
@@ -120,6 +149,9 @@ function ReportChart({
   stats: SiteStats;
   kind: string;
   metric: string;
+  multiDayRange: boolean;
+  duration: DurationSummary;
+  durationNote: string | undefined;
   series: readonly Bucket[];
   partial: number;
   previous: readonly Bucket[];
@@ -146,11 +178,8 @@ function ReportChart({
         : new Map<number, Spike>(),
     [baseline, series, kind, metric, state.filters.length, state.recut],
   );
-  const { from, to } = state;
-  const multiDayRange = kind !== "minute" && from !== null && to !== null && to > from;
   const multiDay = bucket ? kind === "month" : multiDayRange;
   const scrubbedDay = kind === "day" ? bucket?.start : undefined;
-  const duration = useMemo(() => durationTotals(stats.days, stats.durations), [stats.days, stats.durations]);
   const rangeTotal = useMemo(
     () => ({ ...stats.total, seconds: duration.seconds, durationSessions: duration.durationSessions }),
     [stats.total, duration.seconds, duration.durationSessions],
@@ -176,15 +205,13 @@ function ReportChart({
         rangeCount={rangeTotal}
         current={currentTotal}
         previous={previousTotal}
-        series={kind === "minute" ? stats.days : series}
         metric={metric}
         stale={stale}
         selectable={kind !== "minute"}
         durationSelectable={durationSelectable}
         multiDay={multiDay}
-        keepNoteSpace={multiDayRange}
         holdChanges={!!bucket}
-        durationNoteDay={duration.hasUncounted ? duration.firstDay : null}
+        durationNote={durationNote}
         onPick={actions.selectMetric}
       />
       <p id="spike" class="dash-spike" aria-live="polite">

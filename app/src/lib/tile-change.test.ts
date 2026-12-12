@@ -27,6 +27,7 @@ describe("tileChange", () => {
       good: null,
       text: "→ 0%",
       label: "Same as the previous period",
+      previous: "100",
     });
   });
 
@@ -37,6 +38,7 @@ describe("tileChange", () => {
       good: true,
       text: "↑ 12%",
       label: "Up 12% from the previous period",
+      previous: "100",
     });
     expect(tileChange({ sessions: 95 }, { sessions: 100 }, "sessions")).toEqual({
       pct: -5,
@@ -44,7 +46,17 @@ describe("tileChange", () => {
       good: false,
       text: "↓ 5%",
       label: "Down 5% from the previous period",
+      previous: "100",
     });
+  });
+
+  it("formats the previous value in the metric's units", () => {
+    expect(tileChange({ views: 1200 }, { views: 1000 }, "views")?.previous).toBe("1,000");
+    expect(tileChange({ sessions: 10, bounces: 3 }, { sessions: 10, bounces: 4 }, "bounce-rate")?.previous).toBe("40%");
+    expect(
+      tileChange({ seconds: 300, durationSessions: 2 }, { seconds: 250, durationSessions: 2 }, "visit-duration")
+        ?.previous,
+    ).toBe("2m 05s");
   });
 
   it("uses relative change and favors a lower bounce rate", () => {
