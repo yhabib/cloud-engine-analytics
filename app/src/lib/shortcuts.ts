@@ -1,5 +1,5 @@
 // The single-key shortcuts of the site page. Pure: no DOM.
-import { RANGES } from "./shared.ts";
+import { METRICS, RANGES } from "./shared.ts";
 
 export const SHORTCUT_STORE_KEY = "dash-shortcuts";
 
@@ -21,6 +21,7 @@ const FIXED: Record<string, ShortcutAction> = {
 
 export const KEYS: Readonly<Record<string, ShortcutAction>> = Object.freeze({
   ...Object.fromEntries(RANGES.map((r) => [r.key.toLowerCase(), r.id])),
+  ...Object.fromEntries(METRICS.map((m, i) => [String(i + 1), `metric:${m.id}`])),
   ...FIXED,
 });
 
@@ -71,6 +72,7 @@ export const SITE_SHORTCUT_ROWS: readonly (readonly [string, readonly string[]])
   ["Realtime, today, yesterday", ["R", "D", "E"]],
   ["Last 7 days, last 30 days", ["W", "T"]],
   ["Month to date, last 12 months", ["M", "L"]],
+  ["Pick a metric", ["1", "6"]],
   ["Custom range", ["U"]],
   ["Read one bar", ["←", "→"]],
   ["Back to the total", ["Esc"]],

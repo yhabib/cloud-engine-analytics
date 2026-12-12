@@ -12,14 +12,15 @@ import { docsUrl } from "../lib/docs-url.ts";
 import { NO_SITE, NOT_PUBLIC } from "../lib/errors.ts";
 import { FILTER_RANGE_TOO_LARGE } from "../lib/filters.ts";
 import { canisterParam } from "../lib/links.ts";
+import { kindOf } from "../lib/series.ts";
 import { siteToday } from "../lib/site-zone.ts";
 import { reportStatus } from "../lib/status.ts";
 import { type Bucket, METRICS, parseRoute, RANGES, sitePath } from "../lib/shared.ts";
 import { readSingleKeys, shortcutOf, writeSingleKeys } from "../lib/shortcuts.ts";
 import { ActiveFilters, RuledRows } from "./BarList.tsx";
-import { ChartPanel } from "./ChartPanel.tsx";
+import { ChartPanel, CompareSwitch } from "./ChartPanel.tsx";
+import { ControlBar } from "./ControlBar.tsx";
 import { Devices } from "./Devices.tsx";
-import { FilterBar } from "./FilterBar.tsx";
 import { Header } from "./Header.tsx";
 import { Live } from "./Live.tsx";
 import type { NoteRequest } from "./Notes.tsx";
@@ -86,7 +87,21 @@ function SiteView({ site }: { site: string }) {
   const [bucket, setBucket] = useState<Bucket | null>(null);
   const [lower, setLower] = useState<HTMLElement | null>(null);
   const controls = useRef<ChartLink["controls"]["current"]>(null);
-  const link = useMemo<ChartLink>(() => ({ bucket, setBucket, lower, controls }), [bucket, lower]);
+  const [showPrevious, setShowPrevious] = useState(false);
+  const link = useMemo<ChartLink>(
+    () => ({ bucket, setBucket, lower, controls, showPrevious, setShowPrevious }),
+    [bucket, lower, showPrevious],
+  );
+
+  // The sky is painted behind the page, down to the bottom of the chart, so that the control bar can stay sticky.
+  const page = useRef<HTMLDivElement>(null);
+  const horizon = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // The marker after the chart is a block in the wrapper, which is its offset parent.
+    const ro = new ResizeObserver(() => page.current?.style.setProperty("--sky-h", `${horizon.current?.offsetTop}px`));
+    ro.observe(page.current as Element);
+    return () => ro.disconnect();
+  }, []);
 
   const [help, setHelp] = useState(false);
   const [custom, setCustom] = useState(false);
@@ -117,6 +132,11 @@ function SiteView({ site }: { site: string }) {
           e.preventDefault();
           setCustom(true);
         }
+      } else if (action.startsWith("metric:")) {
+        const id = action.slice(7);
+        // Visit duration is only for days and months, as in the menu of the sentence.
+        const kind = kindOf(v, siteToday(v.siteZone));
+        if (id !== "visit-duration" || kind === "day" || kind === "month") a.selectMetric(id);
       } else if (RANGES.some((r) => r.id === action)) a.selectRange(action);
       else if (action === "prev" || action === "next") {
         if (!frozen && v.stats) controls.current?.step(action === "prev" ? -1 : 1);
@@ -174,7 +194,7 @@ function SiteView({ site }: { site: string }) {
 
   return (
     <ChartContext.Provider value={link}>
-      <div class="dash-sky">
+      <div class="dash-page" ref={page}>
         <div class="dash-wrap">
           <AppHeader
             page="dashboard"
@@ -199,28 +219,36 @@ function SiteView({ site }: { site: string }) {
             <Header
               state={view}
               actions={actions}
-              onCustom={() => setCustom(true)}
               onSite={(el) => switcher.current?.open(el)}
               metricMenu={metricMenu}
               stale={stale}
-            >
-              <Live count={view.site ? view.live : null} onOpen={() => actions.selectRange("realtime")} />
-            </Header>
+            />
           </div>
-          <FilterBar state={view} actions={actions} />
+        </div>
+        <ControlBar
+          state={view}
+          actions={actions}
+          onCustom={() => setCustom(true)}
+          compare={<CompareSwitch state={view} />}
+          live={
+            <Live count={view.range === "realtime" ? null : view.live} onOpen={() => actions.selectRange("realtime")} />
+          }
+        />
+        <div class="dash-wrap">
           <ChartPanel state={view} actions={actions} />
           {firstLoad && <SkyFrame />}
         </div>
+        <div ref={horizon} />
+        <div style="display: contents" ref={setLower} />
+        <main class="dash-wrap dash-main">
+          <p id="report-status" class="visually-hidden" role="status">
+            {text}
+          </p>
+          <div id="report" class={stale ? "is-stale" : undefined} aria-busy={stale ? "true" : undefined}>
+            {body}
+          </div>
+        </main>
       </div>
-      <div style="display: contents" ref={setLower} />
-      <main class="dash-wrap dash-main">
-        <p id="report-status" class="visually-hidden" role="status">
-          {text}
-        </p>
-        <div id="report" class={stale ? "is-stale" : undefined} aria-busy={stale ? "true" : undefined}>
-          {body}
-        </div>
-      </main>
       <Footer client={client} credit={credit} />
       {help && (
         <LazyHelp

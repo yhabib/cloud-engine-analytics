@@ -1,0 +1,146 @@
+/* The control bar: the period, the comparison, the filter and the live count. Sticky under the sentence. */
+.dash .bar-sentinel {
+  height: 1px;
+  margin-top: var(--space-6);
+}
+
+.dash .bar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+
+.dash .bar.is-stuck {
+  background: color-mix(in srgb, var(--dash-paper) 86%, transparent);
+  backdrop-filter: blur(14px) saturate(1.3);
+  box-shadow: 0 1px 0 var(--dash-rule);
+}
+
+.dash .bar-in {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 56px;
+  padding: 10px 0;
+}
+
+.dash .bar .filter-bar {
+  flex-basis: 100%;
+  padding-bottom: var(--space-3);
+}
+
+.dash .period {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: 100%;
+  padding-right: var(--space-3);
+  border-radius: 11px;
+  background: var(--dash-wash-2);
+}
+
+.dash .period .dash-zone-switch {
+  flex: none;
+  color: var(--dash-ink-2);
+  font-size: var(--t-13);
+  white-space: nowrap;
+}
+
+.dash .seg {
+  display: inline-flex;
+  padding: 3px;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.dash .seg::-webkit-scrollbar {
+  display: none;
+}
+
+.dash .seg button {
+  flex: none;
+  height: 30px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--dash-ink-2);
+  font: inherit;
+  font-size: var(--t-14);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 120ms ease;
+}
+
+.dash .seg button[aria-pressed="true"] {
+  background: var(--dash-menu);
+  color: var(--dash-ink);
+  box-shadow: 0 0 0 1px var(--dash-rule);
+}
+
+/* The live dot of the Realtime button. */
+.dash .seg button[title^="Realtime"]::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 7px;
+  border-radius: var(--radius-full);
+  background: var(--dash-live-dot);
+  vertical-align: 1px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .dash .seg button:hover {
+    color: var(--dash-ink);
+  }
+}
+
+@media (max-width: 600px) {
+  .dash .bar-in {
+    gap: 6px;
+    padding: var(--space-2) 0;
+  }
+
+  .dash .period {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    width: 100%;
+    padding-right: 0;
+    background: none;
+  }
+
+  .dash .seg {
+    gap: var(--space-1);
+    width: calc(100% + var(--space-4) * 2);
+    max-width: none;
+    margin: 0 calc(var(--space-4) * -1);
+    padding-inline: var(--space-4);
+    scroll-snap-type: x proximity;
+  }
+
+  .dash .seg button {
+    height: 34px;
+    padding: 0 14px;
+    border-radius: var(--radius-full);
+    background: var(--dash-wash-2);
+    scroll-snap-align: start;
+  }
+
+  .dash .seg button[aria-pressed="true"] {
+    background: var(--dash-pill);
+    color: var(--dash-pill-ink);
+    box-shadow: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dash .bar,
+  .dash .seg button {
+    transition: none;
+  }
+}
