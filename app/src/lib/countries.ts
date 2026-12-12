@@ -267,23 +267,28 @@ const names = new Intl.DisplayNames(["en"], { type: "region" });
 export function countryOf(timeZone: string): { code: string; name: string } | null {
   const code = ZONES.get(timeZone);
   if (!code) return null;
-  let name: string | undefined;
-  try {
-    name = names.of(code);
-  } catch {
-    name = undefined;
-  }
-  return { code, name: name || code };
+  return { code, name: regionName(code) };
 }
 
-export function countries(timeZoneRows: readonly Row[] | null | undefined): CountryRow[] {
+export function regionName(code: string): string {
+  try {
+    return names.of(code) || code;
+  } catch {
+    return code;
+  }
+}
+
+export type CountryPlaces = { source: "ip" | "timeZone"; places: CountryRow[] };
+
+// Rows added up per country, most views first. The keys are time zones or, from the IP, country codes.
+// A key without a country (such as "(none)") counts to Unknown (key "").
+export function countries(rows: readonly Row[] | null | undefined): CountryRow[] {
   const byKey = new Map<string, CountryRow>();
-  for (const row of timeZoneRows || []) {
-    const c = countryOf(row.key);
-    const key = c ? c.code : "";
+  for (const row of rows || []) {
+    const key = ZONES.get(row.key) ?? (/^[A-Z]{2}$/.test(row.key) ? row.key : "");
     let acc = byKey.get(key);
     if (!acc) {
-      acc = { key, name: c ? c.name : "Unknown", views: 0, sessions: 0, visitors: 0 };
+      acc = { key, name: key ? regionName(key) : "Unknown", views: 0, sessions: 0, visitors: 0 };
       byKey.set(key, acc);
     }
     acc.views += Number(row.views) || 0;
@@ -291,6 +296,16 @@ export function countries(timeZoneRows: readonly Row[] | null | undefined): Coun
     acc.visitors += Number(row.visitors) || 0;
   }
   return [...byKey.values()].sort((a, b) => b.views - a.views || a.name.localeCompare(b.name, "en"));
+}
+
+// The IP rows when one has a country, else the time zone rows. Never a mix. `force` picks a source (the previous period).
+export function countryPlaces(
+  stats: { countries?: readonly Row[] | null; timeZones?: readonly Row[] | null },
+  force?: "ip" | "timeZone",
+): CountryPlaces {
+  const ip = countries(stats.countries);
+  const source = force ?? (ip.some((p) => p.key) ? "ip" : "timeZone");
+  return { source, places: source === "ip" ? ip : countries(stats.timeZones) };
 }
 
 export function topZones(

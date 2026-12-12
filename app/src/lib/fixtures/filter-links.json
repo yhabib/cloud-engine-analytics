@@ -34,6 +34,32 @@
     {
       "filters": [
         {
+          "dimension": "country",
+          "keys": ["FR"]
+        }
+      ],
+      "search": "f.country=FR"
+    },
+    {
+      "filters": [
+        {
+          "dimension": "timeZone",
+          "keys": ["Europe/Paris"]
+        },
+        {
+          "dimension": "country",
+          "keys": ["FR"]
+        },
+        {
+          "dimension": "event",
+          "keys": ["signup"]
+        }
+      ],
+      "search": "f.timeZone=Europe%2FParis&f.country=FR&f.event=signup"
+    },
+    {
+      "filters": [
+        {
           "dimension": "event",
           "keys": ["signup:pro plan"]
         }
@@ -100,6 +126,10 @@
           "keys": ["Europe/Berlin", "Europe/Busingen"]
         },
         {
+          "dimension": "country",
+          "keys": ["DE"]
+        },
+        {
           "dimension": "event",
           "keys": ["signup:pro plan"]
         },
@@ -108,7 +138,7 @@
           "keys": ["Signup"]
         }
       ],
-      "search": "f.path=%2Fdocs%2F&f.referrer=%28none%29&f.utmSource=news&f.utmMedium=email&f.utmCampaign=spring+sale&f.ref=abc&f.device=desktop&f.browser=Firefox&f.os=Linux&f.language=de-DE&f.timeZone=Europe%2FBerlin&f.timeZone=Europe%2FBusingen&f.event=signup%3Apro+plan&f.goal=Signup"
+      "search": "f.path=%2Fdocs%2F&f.referrer=%28none%29&f.utmSource=news&f.utmMedium=email&f.utmCampaign=spring+sale&f.ref=abc&f.device=desktop&f.browser=Firefox&f.os=Linux&f.language=de-DE&f.timeZone=Europe%2FBerlin&f.timeZone=Europe%2FBusingen&f.country=DE&f.event=signup%3Apro+plan&f.goal=Signup"
     },
     {
       "filters": [
@@ -316,8 +346,25 @@
       ]
     },
     {
-      "search": "f.PATH=/x&f.country=DE&range=7d&id=abc",
+      "search": "f.PATH=/x&f.city=Berlin&range=7d&id=abc",
       "filters": []
+    },
+    {
+      "search": "f.event=signup&f.country=FR&f.timeZone=Europe/Paris",
+      "filters": [
+        {
+          "dimension": "timeZone",
+          "keys": ["Europe/Paris"]
+        },
+        {
+          "dimension": "country",
+          "keys": ["FR"]
+        },
+        {
+          "dimension": "event",
+          "keys": ["signup"]
+        }
+      ]
     },
     {
       "search": "id=abc&range=7d&f.os=Linux",

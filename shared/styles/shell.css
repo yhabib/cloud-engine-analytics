@@ -34,3 +34,7 @@ body > .page {
   margin-left: auto;
   color: var(--color-text-muted);
 }
+
+.shell-footer .attribution {
+  color: inherit;
+}

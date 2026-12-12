@@ -83,6 +83,12 @@ const guard = (site: string) => {
     throw new Error("not authorized");
 };
 
+// A test seeds the IP countries of the landing site with localStorage "e2e-countries" (JSON array of rows).
+const e2eCountries = (site: string): Row[] | null => {
+  const raw = localStorage.getItem("e2e-countries");
+  return site === "landing" && raw ? (JSON.parse(raw) as Row[]) : null;
+};
+
 function stats(site: string, from: number, to: number) {
   guard(site);
   // A site without its own fixture rows gets the rows of "landing", scaled down.
@@ -113,7 +119,7 @@ function stats(site: string, from: number, to: number) {
     oses: rows(src.oses),
     languages: rows(src.languages),
     timeZones: rows(src.timeZones),
-    countries: rows((src as { countries?: Row[] }).countries ?? []),
+    countries: rows(e2eCountries(site) ?? (src as { countries?: Row[] }).countries ?? []),
     events: src.events,
     eventDays: src.eventDays
       .map(({ daysAgo, ...e }) => ({ day: today() - daysAgo, ...e }))
@@ -210,7 +216,8 @@ export function createClient(
 ) {
   return {
     version: () => later("0.1.0"),
-    geoInfo: () => later({ version: "", ipv4Records: 0, ipv6Records: 0, bytes: 0 }),
+    geoInfo: () =>
+      later({ version: localStorage.getItem("e2e-geo-version") ?? "", ipv4Records: 0, ipv6Records: 0, bytes: 0 }),
     resources: () => {
       const base = zeroCycles() ? { ...data.resources, cycles: 0 } : data.resources;
       // 90 % of the 3 GiB limit

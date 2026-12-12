@@ -1,5 +1,5 @@
 // Dashboard filters in the page address. Pure module, no DOM.
-import { countryOf } from "./countries.ts";
+import { countryOf, regionName } from "./countries.ts";
 import { languageName } from "./languages.ts";
 import { deviceName, noneLabel, referrerName } from "./ledger.ts";
 import type { Filter, FilterDimension } from "./shared.ts";
@@ -16,6 +16,7 @@ export const FILTER_DIMENSIONS: readonly FilterDimension[] = [
   "os",
   "language",
   "timeZone",
+  "country",
   "event",
   "goal",
 ];
@@ -48,7 +49,7 @@ function propName(dimension: string): string | null {
   return PROP_NAME.test(name) ? name : null;
 }
 
-// The 13 standard dimensions in order, then the property filters by name (code unit order).
+// The 14 standard dimensions in order, then the property filters by name (code unit order).
 function canonical(filters: readonly Filter[]): Filter[] {
   const standard = FILTER_DIMENSIONS.flatMap((d) => filters.filter((f) => f.dimension === d));
   const props = filters
@@ -102,7 +103,7 @@ export function removeFilter(filters: readonly Filter[], dimension: FilterDimens
   return filters.filter((f) => f.dimension !== dimension);
 }
 
-const DIMENSION_LABELS: Record<Exclude<FilterDimension, "timeZone" | "country" | `prop:${string}`>, string> = {
+const DIMENSION_LABELS: Record<Exclude<FilterDimension, `prop:${string}`>, string> = {
   path: "Page",
   referrer: "Referrer",
   utmSource: "Source",
@@ -113,6 +114,8 @@ const DIMENSION_LABELS: Record<Exclude<FilterDimension, "timeZone" | "country" |
   browser: "Browser",
   os: "System",
   language: "Language",
+  timeZone: "Time zone",
+  country: "Country",
   event: "Event",
   goal: "Goal",
 };
@@ -133,6 +136,8 @@ function keyText(dimension: FilterDimension, key: string): string {
       return deviceName(key);
     case "language":
       return languageName(key);
+    case "country":
+      return key === "(none)" ? "Unknown" : regionName(key);
     default:
       return key;
   }
@@ -151,12 +156,7 @@ export function filterLabel(filter: Filter): {
     }
   }
   const name = propName(dimension);
-  const label =
-    name !== null
-      ? name
-      : dimension === "timeZone"
-        ? "Time zone"
-        : DIMENSION_LABELS[dimension as keyof typeof DIMENSION_LABELS];
+  const label = name ?? DIMENSION_LABELS[dimension as keyof typeof DIMENSION_LABELS];
   const texts = keys.map((k) => keyText(dimension, k));
   const key = texts.length <= 3 ? texts.join(", ") : `${texts.slice(0, 3).join(", ")} and ${texts.length - 3} more`;
   return { dimension: label, key };

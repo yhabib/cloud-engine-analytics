@@ -129,6 +129,7 @@ export default function DetailsDialog<Row extends DetailRow>(
             </tbody>
           </table>
         </div>
+        {props.note ? <p class="details-note">{props.note}</p> : null}
       </div>
       <form method="dialog" class="dialog__footer details-footer">
         <span role="status">

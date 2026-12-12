@@ -22,3 +22,17 @@ describe("countryFilter", () => {
     expect(countryFilter("ZZ", [])).toBeUndefined();
   });
 });
+
+describe("countryFilter by source", () => {
+  const zones = [{ key: "Europe/Paris", views: 1, sessions: 1, visitors: 1 }];
+  it("filters by country with the IP source", () => {
+    expect(countryFilter("FR", zones, "ip")).toEqual({ dimension: "country", keys: ["FR"] });
+  });
+  it("filters by time zones with the time zone source", () => {
+    expect(countryFilter("FR", zones, "timeZone")).toEqual({ dimension: "timeZone", keys: ["Europe/Paris"] });
+  });
+  it("adds nothing for Unknown", () => {
+    expect(countryFilter("", zones, "ip")).toBeUndefined();
+    expect(countryFilter("", zones, "timeZone")).toBeUndefined();
+  });
+});
