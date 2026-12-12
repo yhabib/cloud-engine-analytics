@@ -56,11 +56,11 @@ export function Tabs(props: { title: string; name: string; tabs: TabSpec[]; afte
             </button>
           ))}
         </div>
-        {active?.action && <TabAction key={active.id} action={active.action} />}
       </div>
       {props.tabs.map((tab) => (
         <TabPanel key={tab.id} tab={tab} prefix={prefix} shown={tab.id === active?.id} />
       ))}
+      {active?.action && <TabAction key={active.id} action={active.action} />}
       {props.after}
     </section>
   );

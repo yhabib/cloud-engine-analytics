@@ -17,6 +17,7 @@ import { reportStatus } from "../lib/status.ts";
 import { ownerCommand } from "../lib/onboarding.ts";
 import { type Bucket, type Filter, parseParams, parseRoute, RANGES, sitePath } from "../lib/shared.ts";
 import { readSingleKeys, shortcutOf, writeSingleKeys } from "../lib/shortcuts.ts";
+import { ActiveFilters } from "./BarList.tsx";
 import { ChartPanel } from "./ChartPanel.tsx";
 import { Devices } from "./Devices.tsx";
 import { FilterBar } from "./FilterBar.tsx";
@@ -41,7 +42,13 @@ export function SitePage() {
     const canister = canisterParam(window.location.search) ?? undefined;
     return (
       <Frame>
-        <Notice text={NO_PAGE} action={{ label: "Show all sites", href: sitePath(null, { canister }) }} />
+        <Notice
+          text={NO_PAGE}
+          action={{
+            label: "Show all sites",
+            href: sitePath(null, { canister }),
+          }}
+        />
       </Frame>
     );
   }
@@ -74,7 +81,12 @@ function SiteView({ site }: { site: string }) {
   const client = useClient(auth);
   const canisterId = pageCanisterId();
   const canister = canisterParam(window.location.search);
-  const { state, actions } = useSite({ client, site, canister, signedIn: auth.signedIn });
+  const { state, actions } = useSite({
+    client,
+    site,
+    canister,
+    signedIn: auth.signedIn,
+  });
 
   // While a new range loads, the report on screen stays as it was, dimmed.
   const stale = state.loading && state.stats !== null;
@@ -143,7 +155,9 @@ function SiteView({ site }: { site: string }) {
   } else if (stats) {
     body = <Report state={view} actions={actions} />;
   } else if (status === "not-found") {
-    const href = sitePath(null, { canister: canisterParam(window.location.search) ?? undefined });
+    const href = sitePath(null, {
+      canister: canisterParam(window.location.search) ?? undefined,
+    });
     body = <Notice text={NO_SITE} action={{ label: "Show all sites", href }} />;
   } else if (status === "waiting") {
     body = <Waiting site={site} canisterId={canisterId} />;
@@ -291,25 +305,27 @@ function Report({ state, actions }: { state: SiteState; actions: SiteActions }) 
   const onFilter = state.range === "realtime" ? undefined : actions.setFilter;
   return (
     <div class="ledger-parts">
-      <div class="ledger">
-        {state.range === "realtime" && <p class="ledger-window">Today ({state.siteZone.zone})</p>}
-        <div class="ledger-cols">
-          <Pages
-            stats={stats}
-            owner={state.owner}
-            filtered={state.filters.length > 0 || state.recut}
-            onFilter={onFilter}
-          />
-          <Sources stats={stats} onFilter={onFilter} />
+      <ActiveFilters.Provider value={{ filters: state.filters, onRemove: actions.removeFilter }}>
+        <div class="ledger">
+          {state.range === "realtime" && <p class="ledger-window">Today ({state.siteZone.zone})</p>}
+          <div class="ledger-cols">
+            <Pages
+              stats={stats}
+              owner={state.owner}
+              filtered={state.filters.length > 0 || state.recut}
+              onFilter={onFilter}
+            />
+            <Sources stats={stats} onFilter={onFilter} />
+          </div>
+          <div class="ledger-strip">
+            <Places stats={stats} onFilter={onFilter} />
+            <Devices stats={stats} onFilter={onFilter} />
+          </div>
+          <LazyEvents state={state} onSelect={actions.selectEvent} onFilter={onFilter} />
+          {state.range !== "realtime" && <LazyGoals state={state} onFilter={onFilter} />}
+          {state.range !== "realtime" && <LazyFunnels state={state} actions={actions} />}
         </div>
-        <div class="ledger-strip">
-          <Places stats={stats} onFilter={onFilter} />
-          <Devices stats={stats} onFilter={onFilter} />
-        </div>
-        <LazyEvents state={state} onSelect={actions.selectEvent} onFilter={onFilter} />
-        {state.range !== "realtime" && <LazyGoals state={state} onFilter={onFilter} />}
-        {state.range !== "realtime" && <LazyFunnels state={state} actions={actions} />}
-      </div>
+      </ActiveFilters.Provider>
     </div>
   );
 }

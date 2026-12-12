@@ -49,7 +49,10 @@ async function expectSelected(page: Page, tablist: Locator, title: string, first
 for (const panel of PANELS) {
   test(`${panel.name}: select every tab with the mouse`, async ({ page }) => {
     await page.goto(SITE);
-    const tablist = page.getByRole("tablist", { name: panel.name, exact: true });
+    const tablist = page.getByRole("tablist", {
+      name: panel.name,
+      exact: true,
+    });
     for (const [title, first] of panel.tabs) {
       await tablist.getByRole("tab", { name: title, exact: true }).click();
       await expectSelected(page, tablist, title, first);
@@ -59,7 +62,10 @@ for (const panel of PANELS) {
 
   test(`${panel.name}: select every tab with the arrow keys, Home and End`, async ({ page }) => {
     await page.goto(SITE);
-    const tablist = page.getByRole("tablist", { name: panel.name, exact: true });
+    const tablist = page.getByRole("tablist", {
+      name: panel.name,
+      exact: true,
+    });
     await tablist.getByRole("tab").first().focus();
     for (const [title, first] of panel.tabs.slice(1)) {
       await page.keyboard.press("ArrowRight");
@@ -137,3 +143,36 @@ for (const width of [360, 1280]) {
     expect(overflow).toBeLessThanOrEqual(0);
   });
 }
+
+test("the lists have column heads", async ({ page }) => {
+  await page.goto(SITE);
+  const pages = page.locator(".ledger-section--pages");
+  await expect(pages.locator(".ledger-colhead").first()).toContainText("Page");
+  await expect(pages.locator(".ledger-colhead").first()).toContainText("Share");
+});
+
+test("at 390 px every tab is visible and nothing scrolls sideways", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto(SITE);
+  for (const selector of [".ledger-section--sources", ".ledger-section--pages"]) {
+    for (const tab of await page.locator(`${selector} [role=tab]`).all()) {
+      const box = await tab.boundingBox();
+      expect(box).not.toBeNull();
+      expect(box!.x).toBeGreaterThanOrEqual(0);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(390);
+    }
+  }
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test("tabs move with the arrow keys", async ({ page }) => {
+  await page.goto(SITE);
+  const tabs = page.locator(".ledger-section--sources").getByRole("tab");
+  await tabs.first().focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(tabs.nth(1)).toBeFocused();
+  await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
+});

@@ -7,12 +7,18 @@ export type DetailRow = { name: string; value: number | null };
 
 export type DetailsProps<Row extends DetailRow = DetailRow> = {
   title: string;
+  // The plural in the foot link, "All 48 pages". Defaults to the lower case title.
+  noun?: string;
   dimension: string;
   nameLabel: string;
   valueLabel: string;
   csvValueLabel?: string;
   valueText?: (value: Row["value"]) => string;
-  extraColumns?: { label: string; text: (row: Row) => string; csv: (row: Row) => string | number }[];
+  extraColumns?: {
+    label: string;
+    text: (row: Row) => string;
+    csv: (row: Row) => string | number;
+  }[];
   rows: Row[];
   shared?: boolean;
   percent?: boolean;
@@ -25,7 +31,7 @@ const SHARE_LABEL = "Share (%)";
 
 export function Details<Row extends DetailRow>(props: DetailsProps<Row>) {
   const { title, dimension, nameLabel, valueLabel, rows, shared = true, percent = false, site, from, to } = props;
-  const { csvValueLabel = valueLabel, valueText, extraColumns = [] } = props;
+  const { noun = title.toLowerCase(), csvValueLabel = valueLabel, valueText, extraColumns = [] } = props;
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const trigger = useRef<HTMLButtonElement>(null);
@@ -35,7 +41,12 @@ export function Details<Row extends DetailRow>(props: DetailsProps<Row>) {
   const percentages = open && shared ? shares(rows.map((row) => row.value ?? 0)) : [];
   const visible = open
     ? filterRows(
-        rows.map((row, index) => ({ name: row.name, row, index, share: percentages[index] })),
+        rows.map((row, index) => ({
+          name: row.name,
+          row,
+          index,
+          share: percentages[index],
+        })),
         query,
       )
     : [];
@@ -53,7 +64,9 @@ export function Details<Row extends DetailRow>(props: DetailsProps<Row>) {
       ...(shared ? [share] : []),
       ...extraColumns.map((col) => col.csv(row)),
     ]);
-    const blob = new Blob(["\uFEFF", csvText(headers, records)], { type: "text/csv;charset=utf-8" });
+    const blob = new Blob(["\uFEFF", csvText(headers, records)], {
+      type: "text/csv;charset=utf-8",
+    });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
@@ -64,19 +77,19 @@ export function Details<Row extends DetailRow>(props: DetailsProps<Row>) {
     setTimeout(() => URL.revokeObjectURL(url), 0);
   }
 
+  if (!rows.length) return null;
   return (
     <>
       <button
         ref={trigger}
-        class="button button--sm ledger-details"
+        class="ledger-more"
         type="button"
-        aria-label={`Details: ${title}`}
         onClick={() => {
           setQuery("");
           setOpen(true);
         }}
       >
-        Details
+        All {rows.length} {noun} <span aria-hidden="true">→</span>
       </button>
       <Dialog
         open={open}
