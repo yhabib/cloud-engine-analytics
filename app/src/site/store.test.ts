@@ -95,7 +95,7 @@ function makeFakeStorage(initial: Record<string, string> = {}): NoteStorage & { 
 }
 
 async function flush() {
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 12; i++) {
     await Promise.resolve();
   }
 }
@@ -1658,6 +1658,136 @@ describe("site time zone", () => {
     expect(client.stats).toHaveBeenCalledWith("landing", dec6, dec6);
     expect(client.hourly).toHaveBeenCalledWith("landing", dec6 * 24, dec6 * 24 + 23);
     store.dispose();
+  });
+
+  describe("start", () => {
+    const nowMs = Date.UTC(2026, 11, 6, 15, 0, 40); // UTC day 20793, Auckland day 20794
+    const NZ: SiteTimeZone = { ...AUCKLAND, since: null };
+    const deferred = <T>() => {
+      let resolve!: (value: T) => void;
+      const promise = new Promise<T>((r) => {
+        resolve = r;
+      });
+      return { promise, resolve };
+    };
+
+    function openStore(client: FullClient, storage = makeFakeStorage(), signedIn = false) {
+      const timers = makeFakeTimers();
+      const store = createSiteStore({
+        client,
+        site: "landing",
+        canister: null,
+        signedIn,
+        search: "?id=landing&range=30d",
+        now: () => nowMs,
+        setTimer: timers.setTimer,
+        clearTimer: timers.clearTimer,
+        storage,
+      });
+      return { store, storage };
+    }
+
+    it("starts the zone, sites, funnels and live queries at once", async () => {
+      const sites = deferred<string[]>();
+      const client = makeClient({ listPublicSites: vi.fn(() => sites.promise) });
+      const { store } = openStore(client);
+
+      const started = store.start();
+      await Promise.resolve();
+      expect(client.listPublicSites).toHaveBeenCalledTimes(1);
+      expect(client.siteTimeZone).toHaveBeenCalledTimes(1);
+      expect(client.listFunnels).toHaveBeenCalledTimes(1);
+      expect(client.live).toHaveBeenCalledTimes(1);
+      expect(client.stats).not.toHaveBeenCalled();
+
+      sites.resolve(["landing"]);
+      await started;
+      await flush();
+      expect(store.getState().status).toBe("ready");
+      expect(client.live).toHaveBeenCalledTimes(1);
+      expect(store.getState().live).toBe(7);
+      store.dispose();
+    });
+
+    it("keeps the zone of the site in the storage", async () => {
+      const client = makeClient({ siteTimeZone: vi.fn(async () => NZ) });
+      const { store, storage } = openStore(client);
+
+      await store.start();
+      await flush();
+      expect(JSON.parse(storage.data.get("analytics.zone.default.landing") ?? "null")).toEqual(NZ);
+      store.dispose();
+    });
+
+    it("with a known zone, starts the stats queries before the start queries return", async () => {
+      const zone = deferred<SiteTimeZone>();
+      const sites = deferred<string[]>();
+      const client = makeClient({
+        siteTimeZone: vi.fn(() => zone.promise),
+        listPublicSites: vi.fn(() => sites.promise),
+      });
+      const storage = makeFakeStorage({ "analytics.zone.default.landing": JSON.stringify(NZ) });
+      const { store } = openStore(client, storage);
+
+      const started = store.start();
+      expect(client.stats).toHaveBeenCalledWith("landing", 20794 - 29, 20794);
+      expect(client.stats).toHaveBeenCalledWith("landing", 20794 - (RETENTION_DAYS - 1), 20794);
+      expect(client.conversions).toHaveBeenCalledTimes(1);
+      await flush();
+      expect(store.getState().status).toBe("loading");
+      expect(store.getState().stats).toBeNull();
+
+      sites.resolve(["landing"]);
+      zone.resolve(NZ);
+      await started;
+      await flush();
+      const s = store.getState();
+      expect(s.status).toBe("ready");
+      expect(s.siteZone).toEqual(NZ);
+      expect(s.to).toBe(20794);
+      expect(s.baseline).not.toBeNull();
+      // main, previous period and baseline: no query runs twice
+      expect(client.stats).toHaveBeenCalledTimes(3);
+      expect(client.conversions).toHaveBeenCalledTimes(1);
+      store.dispose();
+    });
+
+    it("loads again with the real zone when the known zone is out of date", async () => {
+      const client = makeClient({ siteTimeZone: vi.fn(async () => NZ) });
+      const storage = makeFakeStorage({ "analytics.zone.default.landing": JSON.stringify(UTC_SITE_ZONE) });
+      const { store } = openStore(client, storage);
+
+      await store.start();
+      await flush();
+      expect(client.stats).toHaveBeenCalledWith("landing", 20793 - 29, 20793);
+      expect(client.stats).toHaveBeenCalledWith("landing", 20794 - 29, 20794);
+      const s = store.getState();
+      expect(s.status).toBe("ready");
+      expect(s.siteZone).toEqual(NZ);
+      expect(s.from).toBe(20794 - 29);
+      expect(s.to).toBe(20794);
+      expect(s.stats?.to).toBe(20794);
+      expect(client.conversions).toHaveBeenLastCalledWith("landing", 20794 - 29, 20794, []);
+      expect(JSON.parse(storage.data.get("analytics.zone.default.landing") ?? "null")).toEqual(NZ);
+      store.dispose();
+    });
+
+    it("shows not-found, not the early stats, for a site that the owner does not have", async () => {
+      const client = makeClient({
+        siteTimeZone: vi.fn(async () => NZ),
+        listSites: vi.fn(async () => [{ id: "blog", origins: ["https://blog.example.com"], isPublic: false }]),
+      });
+      const storage = makeFakeStorage({ "analytics.zone.default.landing": JSON.stringify(NZ) });
+      const { store } = openStore(client, storage, true);
+
+      await store.start();
+      await flush();
+      const s = store.getState();
+      expect(s.status).toBe("not-found");
+      expect(s.stats).toBeNull();
+      expect(s.goals.status).toBe("idle");
+      store.dispose();
+    });
   });
 });
 

@@ -18,6 +18,7 @@ import {
   RANGES,
   type Realtime,
   rangeDays,
+  type SiteTimeZone,
   seriesKind,
   sitePath,
 } from "../lib/shared.ts";
@@ -25,6 +26,7 @@ import { dayHours, filteredHoursToUtc, siteToday, UTC_SITE_ZONE } from "../lib/s
 import { keepsRecut, wantsRecut } from "../lib/recut.ts";
 import { topOfDay } from "../lib/spikes.ts";
 import { ZONES } from "../lib/zone.ts";
+import { readZone, sameZone, writeZone, zoneCacheKey } from "../lib/zone-cache.ts";
 import type { EventPropsState, FunnelsState, GoalsState, Note, SiteActions, SiteState, SiteStats } from "./types.ts";
 
 export const LIVE_MS = 30000;
@@ -60,6 +62,19 @@ const settled = <T>(fn: () => Promise<T> | T, fallback: T) =>
   Promise.resolve()
     .then(fn)
     .catch(() => fallback);
+
+// Starts a request now for a reader that awaits it later, or never: the empty catch only stops
+// an unhandled rejection, and the reader still gets the error.
+const early = <T>(fn: () => Promise<T> | T): Promise<T> => {
+  let request: Promise<T>;
+  try {
+    request = Promise.resolve(fn());
+  } catch (error) {
+    request = Promise.reject(error);
+  }
+  request.catch(() => {});
+  return request;
+};
 
 const IDLE_GOALS = { status: "idle", error: "", data: null, from: null } as const satisfies GoalsState;
 const IDLE_EVENT_PROPS: EventPropsState = { ...IDLE_GOALS, event: null };
@@ -181,6 +196,11 @@ export function createSiteStore({
   let retryLoad = false;
   let isOwner = false;
   let baselineSite: string | null = null;
+  // Requests that start before their reader: the baseline with the first stats, the live count
+  // with the start queries.
+  let warmRetention: { today: number; stats: ReturnType<FullClient["stats"]> } | null = null;
+  let warmLive: ReturnType<FullClient["live"]> | null = null;
+  const zoneKey = zoneCacheKey(canister, site);
   const topCache = new Map<string, { source: string | null; page: string | null }>();
 
   let pollTimer: unknown = null;
@@ -224,15 +244,26 @@ export function createSiteStore({
 
   const retentionStats = (activeClient: FullClient) => {
     const today = currentToday();
+    const warm = warmRetention;
+    warmRetention = null;
+    if (warm && warm.today === today) return warm.stats;
     return activeClient.stats(site, today - (RETENTION_DAYS - 1), today);
   };
+
+  function warmBaseline(activeClient: FullClient): void {
+    if (baselineSite === site || warmRetention) return;
+    const today = currentToday();
+    warmRetention = { today, stats: early(() => activeClient.stats(site, today - (RETENTION_DAYS - 1), today)) };
+  }
 
   async function fetchLive(): Promise<void> {
     if (!client) return;
     const token = liveToken;
     let live: number | null = null;
+    const warm = warmLive;
+    warmLive = null;
     try {
-      const n = Number(await client.live(site));
+      const n = Number(await (warm ?? client.live(site)));
       live = Number.isFinite(n) ? n : null;
     } catch {
       live = null;
@@ -346,7 +377,8 @@ export function createSiteStore({
     setUrl(pathForSite(state.site, state.filters));
   }
 
-  async function loadFiltered(
+  // Returns the state patch of a filtered load, or null when a newer load started.
+  async function readFiltered(
     activeClient: FullClient,
     id: number,
     filters: Filter[],
@@ -356,17 +388,18 @@ export function createSiteStore({
     to: number,
     prevPeriod: ReturnType<typeof previousPeriod>,
     today: number,
-  ): Promise<void> {
-    const offsets = state.siteZone.offsets;
+    siteZone: SiteTimeZone,
+  ): Promise<Partial<SiteState> | null> {
+    const offsets = siteZone.offsets;
     const read = async (f: number, t: number) => {
-      if (wantsRecut(state.siteZone, f, today)) {
+      if (wantsRecut(siteZone, f, today)) {
         const r = await activeClient.filteredStats(site, f, t, filters, true);
         if (keepsRecut(f, r.firstDay)) return { result: r, recut: true };
       }
       return { result: await activeClient.filteredStats(site, f, t, filters), recut: false };
     };
     const { result, recut } = await read(from, to);
-    if (id !== seq) return;
+    if (id !== seq) return null;
     const firstDay = result.firstDay;
     const shownFrom = firstDay === null ? from : Math.min(Math.max(from, firstDay), to);
     const hours = kind === "hour" ? filteredHoursToUtc(result.hours, from, offsets) : null;
@@ -399,10 +432,10 @@ export function createSiteStore({
         } catch {
           change = { previous: null, previousRows: null, current: null };
         }
-        if (id !== seq) return;
+        if (id !== seq) return null;
       }
     }
-    emit({
+    return {
       status: "ready",
       error: "",
       loading: false,
@@ -413,8 +446,7 @@ export function createSiteStore({
       ...change,
       hours,
       realtime: null,
-    });
-    if (kind === "day") loadBaseline();
+    };
   }
 
   function changeFilters(next: Filter[]): void {
@@ -436,20 +468,18 @@ export function createSiteStore({
     void load();
   }
 
-  function loadGoals(activeClient: FullClient, id: number, from: number, to: number, filters: Filter[]): void {
-    Promise.resolve()
-      .then(() => activeClient.conversions(site, from, to, filters))
-      .then(
-        (data) => {
-          if (id !== seq) return;
-          const goalsFrom = data.firstDay === null ? from : Math.max(from, data.firstDay);
-          emit({ goals: { status: "ready", error: "", data, from: goalsFrom } });
-        },
-        (error) => {
-          if (id !== seq) return;
-          emit({ goals: { status: "error", error: formatError(error), data: null, from: null } });
-        },
-      );
+  function showGoals(id: number, from: number, request: ReturnType<FullClient["conversions"]>): void {
+    request.then(
+      (data) => {
+        if (id !== seq) return;
+        const goalsFrom = data.firstDay === null ? from : Math.max(from, data.firstDay);
+        emit({ goals: { status: "ready", error: "", data, from: goalsFrom } });
+      },
+      (error) => {
+        if (id !== seq) return;
+        emit({ goals: { status: "error", error: formatError(error), data: null, from: null } });
+      },
+    );
   }
 
   function loadEventProps(event: string | null) {
@@ -477,14 +507,69 @@ export function createSiteStore({
     );
   }
 
-  async function load(): Promise<void> {
+  function readMain(
+    activeClient: FullClient,
+    range: string,
+    kind: string,
+    from: number,
+    to: number,
+    prevPeriod: ReturnType<typeof previousPeriod>,
+    today: number,
+    siteZone: SiteTimeZone,
+  ) {
+    const offsets = siteZone.offsets;
+    const shownHours = kind === "hour" ? dayHours(offsets, from) : null;
+    const prevDayHours = prevPeriod?.kind === "hours" ? dayHours(offsets, prevPeriod.prevDay) : null;
+    const wantsMain = range !== "realtime" && wantsRecut(siteZone, from, today);
+    const readDays = async (f: number, t: number, wants: boolean) => {
+      if (wants) {
+        try {
+          const r = await activeClient.filteredStats(site, f, t, [], true);
+          if (r && keepsRecut(f, r.firstDay)) return { stats: asSiteStats(r, f), recut: true };
+        } catch {
+          // falls back to the aggregates
+        }
+      }
+      return { stats: await activeClient.stats(site, f, t), recut: false };
+    };
+    return Promise.all([
+      readDays(from, to, wantsMain),
+      shownHours
+        ? activeClient.hourly(site, shownHours.fromHour, shownHours.toHour)
+        : range === "realtime"
+          ? activeClient.realtime(site)
+          : null,
+      !prevPeriod
+        ? null
+        : prevPeriod.kind === "days"
+          ? settled(
+              async () =>
+                (await readDays(prevPeriod.from, prevPeriod.to, wantsRecut(siteZone, prevPeriod.from, today))).stats,
+              null,
+            )
+          : settled(
+              () =>
+                activeClient.hourly(
+                  site,
+                  (prevDayHours as { fromHour: number; toHour: number }).fromHour,
+                  (prevDayHours as { fromHour: number; toHour: number }).toHour,
+                ),
+              null,
+            ),
+    ]).then(([main, extra, previous]) => ({ ...main, extra, previous }));
+  }
+
+  // With `ready`, the requests start at once and the state changes wait until `ready` gives true.
+  async function load(ready?: Promise<boolean>): Promise<void> {
     if (!client) return;
+    const activeClient = client;
     stopPoll();
     stopRealtime();
     const id = ++seq;
     const { range } = state;
     try {
-      const offsets = state.siteZone.offsets;
+      const siteZone = state.siteZone;
+      const offsets = siteZone.offsets;
       const today = currentToday();
       const { from, to } =
         range === NOTE_RANGE
@@ -496,11 +581,6 @@ export function createSiteStore({
             );
       const kind = seriesKind(range, { from, to, today });
       const goals = range === "realtime" ? IDLE_GOALS : LOADING_GOALS;
-      if (state.stats !== null) {
-        emit({ from, to, loading: true, previous: null, previousRows: null, current: null, goals });
-      } else {
-        emit({ from, to, status: "loading", error: "", loading: false, goals });
-      }
       const prevPeriod = previousPeriod({
         rangeId: range,
         from,
@@ -511,57 +591,37 @@ export function createSiteStore({
         offsets,
       });
       const filters = state.filters;
-      if (range !== "realtime") loadGoals(client, id, from, to, filters);
+      const filtered = filters.length > 0 && range !== "realtime";
+      const goalsRequest = range === "realtime" ? null : early(() => activeClient.conversions(site, from, to, filters));
+      const filteredRequest = filtered
+        ? early(() => readFiltered(activeClient, id, filters, range, kind, from, to, prevPeriod, today, siteZone))
+        : null;
+      const mainRequest = filtered
+        ? null
+        : early(() => readMain(activeClient, range, kind, from, to, prevPeriod, today, siteZone));
+      if (kind === "day") warmBaseline(activeClient);
+      if (ready && !(await ready)) return;
+      if (id !== seq) return;
+
+      if (state.stats !== null) {
+        emit({ from, to, loading: true, previous: null, previousRows: null, current: null, goals });
+      } else {
+        emit({ from, to, status: "loading", error: "", loading: false, goals });
+      }
+      if (goalsRequest) showGoals(id, from, goalsRequest);
       loadEventProps(state.eventProps.event);
       loadFunnel();
-      if (filters.length > 0 && range !== "realtime") {
-        await loadFiltered(client, id, filters, range, kind, from, to, prevPeriod, today);
+      if (filteredRequest) {
+        const patch = await filteredRequest;
+        if (patch === null || id !== seq) return;
+        emit(patch);
+        if (kind === "day") loadBaseline();
         return;
       }
-      const shownHours = kind === "hour" ? dayHours(offsets, from) : null;
-      const prevDayHours = prevPeriod?.kind === "hours" ? dayHours(offsets, prevPeriod.prevDay) : null;
-      const wantsMain = range !== "realtime" && wantsRecut(state.siteZone, from, today);
-      const readDays = async (f: number, t: number, wants: boolean) => {
-        if (wants) {
-          try {
-            const r = await client.filteredStats(site, f, t, [], true);
-            if (r && keepsRecut(f, r.firstDay)) return { stats: asSiteStats(r, f), recut: true };
-          } catch {
-            // falls back to the aggregates
-          }
-        }
-        return { stats: await client.stats(site, f, t), recut: false };
-      };
-      const [main, extra, previous] = await Promise.all([
-        readDays(from, to, wantsMain),
-        shownHours
-          ? client.hourly(site, shownHours.fromHour, shownHours.toHour)
-          : range === "realtime"
-            ? client.realtime(site)
-            : null,
-        !prevPeriod
-          ? null
-          : prevPeriod.kind === "days"
-            ? settled(
-                async () =>
-                  (await readDays(prevPeriod.from, prevPeriod.to, wantsRecut(state.siteZone, prevPeriod.from, today)))
-                    .stats,
-                null,
-              )
-            : settled(
-                () =>
-                  client.hourly(
-                    site,
-                    (prevDayHours as { fromHour: number; toHour: number }).fromHour,
-                    (prevDayHours as { fromHour: number; toHour: number }).toHour,
-                  ),
-                null,
-              ),
-      ]);
-      const { stats, recut } = main;
+      const { stats, recut, extra, previous } = await (mainRequest as NonNullable<typeof mainRequest>);
       if (id !== seq) return;
       if (!hasData(stats) && isOwner) {
-        const wide = await retentionStats(client);
+        const wide = await retentionStats(activeClient);
         if (id !== seq) return;
         if (!hasData(wide)) {
           emit({ ...EMPTY_DATA, status: "waiting", error: "" });
@@ -600,6 +660,7 @@ export function createSiteStore({
       if (kind === "day") loadBaseline();
     } catch (error) {
       if (id !== seq) return;
+      warmRetention = null;
       if (isUnknownSite(error)) {
         emit({ ...EMPTY_DATA, status: "not-found", error: NO_SITE });
         return;
@@ -613,55 +674,70 @@ export function createSiteStore({
 
   async function start(): Promise<void> {
     if (!client) return;
+    const activeClient = client;
     stopPoll();
     stopRefresh();
-    const id = ++seq;
+    let id = ++seq;
     const started = ++session;
     baselineSite = null;
     retryLoad = false;
     isOwner = false;
+    warmRetention = null;
 
     emit(makeInitialState(readSearch()));
 
+    let open: (go: boolean) => void = () => {};
+    const ready = new Promise<boolean>((resolve) => {
+      open = resolve;
+    });
     try {
-      const zonePromise = settled(() => client.siteTimeZone(site), UTC_SITE_ZONE);
-      let ids: string[] = [];
-      try {
-        if (signedIn) {
-          const listed = await client.listSites();
-          if (started !== session) return;
-          ids = listed.map((s) => s.id);
-          isOwner = true;
-        } else {
-          ids = await client.listPublicSites();
-          if (started !== session) return;
-        }
-      } catch {
-        if (started !== session) return;
+      // All the start queries run at once. With a known zone, the stats queries run with them.
+      const zonePromise = settled(() => activeClient.siteTimeZone(site), null as SiteTimeZone | null);
+      const sitesPromise = settled(
+        async () =>
+          signedIn
+            ? { ids: (await activeClient.listSites()).map((s) => s.id), owner: true }
+            : { ids: await activeClient.listPublicSites(), owner: false },
+        { ids: [] as string[], owner: false },
+      );
+      const funnelsPromise = early(() => activeClient.listFunnels(site)).then(
+        (list) => ({ ...NO_FUNNELS, list }),
+        (error) => ({ ...NO_FUNNELS, listError: formatError(error) }),
+      );
+      const notesPromise = settled(() => noteStore.list(site), [] as Note[]);
+      const libPromise = early(() => import("../lib/funnels.ts"));
+      warmLive = early(() => activeClient.live(site));
+      const cachedZone = readZone(storage, zoneKey);
+      let first: Promise<void> | null = null;
+      if (cachedZone) {
+        state = { ...state, siteZone: cachedZone };
+        first = load(ready);
+        id = seq;
       }
 
+      const listed = await sitesPromise;
       if (started !== session) return;
+      const ids = listed.ids;
+      isOwner = listed.owner;
       if (signedIn && isOwner && !ids.includes(site)) {
         retryLoad = false;
+        warmLive = null;
         emit({ sites: ids, owner: true, status: "not-found", error: NO_SITE, loading: false });
         return;
       }
 
-      const funnelsPromise = (async () => client.listFunnels(site))().then(
-        (list) => ({ ...NO_FUNNELS, list }),
-        (error) => ({ ...NO_FUNNELS, listError: formatError(error) }),
-      );
       const [resolvedZone, listedNotes, listedFunnels, lib] = await Promise.all([
         zonePromise,
-        settled(() => noteStore.list(site), [] as Note[]),
+        notesPromise,
         funnelsPromise,
-        import("../lib/funnels.ts"),
+        libPromise,
       ]);
       funnelLib = lib;
       wantedFunnel = lib.readFunnelParam(readSearch());
       if (started !== session) return;
 
       const siteZone = resolvedZone ?? UTC_SITE_ZONE;
+      if (resolvedZone) writeZone(storage, zoneKey, resolvedZone);
       const list = listedFunnels.list ?? [];
       const selected = (list.find((f) => f.name === wantedFunnel) ?? list[0])?.name ?? null;
       emit({
@@ -673,11 +749,19 @@ export function createSiteStore({
       });
       retryLoad = true;
       startLive(true);
-      if (id === seq) await load();
+      if (id !== seq) return;
+      if (first && cachedZone && sameZone(cachedZone, siteZone)) {
+        open(true);
+        await first;
+      } else {
+        open(false);
+        await load();
+      }
     } catch (error) {
       if (id !== seq) return;
       emit({ status: "error", error: errorMessage(error), loading: false });
     } finally {
+      open(false);
       if (started === session && isOwner && !state.owner) emit({ owner: true });
     }
   }
@@ -789,6 +873,8 @@ export function createSiteStore({
       stopRefresh();
       seq++;
       session++;
+      warmRetention = null;
+      warmLive = null;
       listeners.clear();
     },
     refreshLive() {

@@ -247,25 +247,28 @@ function SiteView({ site }: { site: string }) {
   );
 }
 
+// The chunk starts to load with the page, so it downloads while the data loads.
 function lazy<P extends object>(load: () => Promise<ComponentType<P>>) {
   let loaded: ComponentType<P> | null = null;
   let pending: Promise<ComponentType<P>> | null = null;
+  const start = () =>
+    (pending ??= load().then(
+      (c) => {
+        loaded = c;
+        return c;
+      },
+      (err) => {
+        pending = null;
+        throw err;
+      },
+    ));
+  start().catch(() => {});
   return function Lazy(props: P) {
     const [Comp, setComp] = useState<ComponentType<P> | null>(() => loaded);
     useEffect(() => {
       if (loaded) return;
       let cancelled = false;
-      pending ??= load().then(
-        (c) => {
-          loaded = c;
-          return c;
-        },
-        (err) => {
-          pending = null;
-          throw err;
-        },
-      );
-      pending.then(
+      start().then(
         (c) => {
           if (!cancelled) setComp(() => c);
         },
