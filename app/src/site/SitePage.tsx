@@ -204,7 +204,7 @@ function SiteView({ site }: { site: string }) {
     <ChartContext.Provider value={link}>
       <div class="dash-sky">
         <div class="dash-wrap">
-          <AppHeader page="dashboard" auth={auth} onHelp={() => setHelp(true)} />
+          <AppHeader page="dashboard" auth={auth} onJump={() => setHelp(true)} />
           <MemoryWarning client={client} signedIn={auth.signedIn} />
           <p class="dash-message" id="message" role="status">
             {auth.error}
