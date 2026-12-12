@@ -31,6 +31,7 @@
 <li><a href="#csp-title">Content Security Policy</a></li>
 <li><a href="#origins-title">Allowed origins and custom domains</a></li>
 <li><a href="#stores-title">What the canister stores</a></li>
+<li><a href="#countries-from-ip">Countries from IP</a></li>
 <li><a href="#memory">Memory</a></li>
 <li><a href="#limits-title">Limits and abuse</a></li>
 </ul>
@@ -70,7 +71,7 @@ icp deploy -e ic --engine <em>&lt;your-engine&gt;</em></code></pre>
 <p>The dashboard has <code>/</code> for all sites you can see, <code>/site/?id=&lt;site-id&gt;</code> for one site, and <code>/settings/</code> for settings. Owners can add dated notes to a site's chart. Notes stay in that browser.</p>
 <p>The Pages panel has an Engagement tab with the time on page and the scroll depth of each page. Time on page is the average engaged time of a page view, for example <code>1m 32s</code>. Scroll depth is the average share of the page those views scrolled, in percent, at most 100. A page with no engagement data shows no value. The tab needs <code>data-auto-events="engagement"</code> with <code>tracker.auto.js</code> and costs about one more update call per page view. It shows only when the range has engagement data, and it is hidden while a filter is set.</p>
 <p>The site page's sixth tile, Visit duration, shows the average time from the first to the last page view of a session, for example <code>1m 32s</code>. The average uses sessions from days with a duration sum. The tile shows a dash if the range has no duration data, and a note gives the first counted date if some days with sessions lack a sum. On daily and monthly charts, select the tile to chart the average or use <code>metric=visit-duration</code> in the address. When the tile compares periods, a longer visit is shown as a positive change. On hourly and minute charts the tile shows the average for the range and stays read-only, with no comparison.</p>
-<p>Click a row of Pages, Sources, Countries, Languages, Devices, Events or Goals to filter the site page to that segment. A filter bar above the metric tiles shows one chip per filter, with a remove button and Clear all. The filters live in the address as <code>f.&lt;dimension&gt;</code> parameters, for example <code>/site/?id=&lt;site-id&gt;&amp;f.path=/docs/&amp;f.browser=Firefox</code>, so a reload or a shared link shows the same segment. Filters count the raw hits of the last 90 days only: a range that starts earlier shows the notice "Filters use the last 90 days. Remove the filters to see older days." Realtime does not use filters.</p>
+<p>Click a row of Pages, Sources, Countries, Languages, Devices, Events or Goals to filter the site page to that segment. A filter bar above the metric tiles shows one chip per filter, with a remove button and Clear all. The filters live in the address as <code>f.&lt;dimension&gt;</code> parameters, for example <code>/site/?id=&lt;site-id&gt;&amp;f.path=/docs/&amp;f.browser=Firefox</code> (a country uses <code>f.country=&lt;code&gt;</code> such as <code>f.country=FR</code> with the IP source, or <code>f.timeZone</code> with the time zone source), so a reload or a shared link shows the same segment. Filters count the raw hits of the last 90 days only: a range that starts earlier shows the notice "Filters use the last 90 days. Remove the filters to see older days." Realtime does not use filters.</p>
 <p>Select an event in the Events panel (the button at the start of its row) to see its properties: one tab per property name, with the times, visitors and share of each value. Click a value to filter the page with <code>f.prop.&lt;name&gt;=&lt;value&gt;</code>. Each tab has a Details dialog with CSV export. It counts the raw hits of the last 90 days, shows the 90-day and partial notices like Goals, shows nothing for an event without properties and is hidden in Realtime.</p>
 <h3>Add the script tag</h3>
 <p>Add this tag to every page:</p>
@@ -294,7 +295,24 @@ tracker.track(name, value);</code></pre>
 <li>Visitor hashes of past days. The visitor hash is SHA-256 of the IP, User-Agent, site ID and a salt that changes at the local midnight of the site, and only the current salt of a site is kept. A salt lives one local day at most. At the local midnight of a site, the canister drops its salt, visitor hashes, session state, live visitors and raw-hit visitor numbers, even when no beacon arrives; the reset does not touch other sites. A timer runs at the earliest next local midnight of all sites and is armed again after each upgrade.</li>
 </ul>
 <p>The tracker sets no cookie and writes no localStorage or sessionStorage. It only reads the <code>cea_ignore</code> opt-out flag that the owner sets by hand.</p>
-<p>The canister stores the 2-letter country from the IP. The IP is used in memory for the lookup and the hash and is never stored. The dashboard still shows the approximate country from the time zone for now.</p>
+<p>The canister stores the 2-letter country from the IP. The IP is used in memory for the lookup and the hash and is never stored. The dashboard shows these countries when the range has them and falls back to the approximate country from the time zone otherwise; see <a href="#countries-from-ip">Countries from IP</a>.</p>
+</section>
+
+<section aria-labelledby="countries-from-ip">
+<h2 class="land-h2" id="countries-from-ip">Countries from IP</h2>
+<p>The Countries panel (map and list) has two sources: the countries from the IP, looked up by the canister with a DB-IP table, and the approximate countries from the browser time zone. The panel uses the IP countries when the range has at least one row other than "(none)", and falls back to the time zones otherwise. The two sources are never mixed in one range. The "(none)" row shows as "Unknown" and has no place on the map.</p>
+<p>Below the panel, the note reads "Countries come from the IP address. The IP address is not stored." with the IP source, and "Approximate, from the time zone." with the time zone source. With the IP source, clicking a country adds <code>f.country=&lt;code&gt;</code> with its 2-letter code, as in <code>/site/?id=&lt;site-id&gt;&amp;f.country=FR</code>. With the time zone source, clicking a country adds a <code>f.timeZone</code> filter.</p>
+<p>The table comes from DB-IP "IP to Country Lite" (<a href="https://db-ip.com/db/download/ip-to-country-lite">download page</a>), licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. When <code>geo_info()</code> reports a nonempty version, the site page footer and the Countries panel's Details dialog show <a href="https://db-ip.com">IP Geolocation by DB-IP</a>. The dashboard opens the attribution link in a new tab.</p>
+<p>An owner uploads the table each month from a clone of the repository, with an owner identity:</p>
+<div class="land-code">
+<pre class="land-pre"><code id="docs-geo-update"># download the CSV of that month
+node scripts/geo-update.mjs --month YYYY-MM
+
+# or use a local .csv or .csv.gz
+node scripts/geo-update.mjs --file <em>&lt;path&gt;</em> [--month YYYY-MM]</code></pre>
+<button type="button" class="land-copy" data-copy="docs-geo-update" aria-live="polite">Copy</button>
+</div>
+<p>The public query <code>geo_info()</code> reports the table version (<code>YYYY-MM</code>, or empty when there is no table), record counts and size. On <code>/</code>, owners see the table version in the Canister block, with a notice and a link to these steps when it is more than 2 months old, and a hint with the same link when there is no table.</p>
 </section>
 
 <section aria-labelledby="memory">

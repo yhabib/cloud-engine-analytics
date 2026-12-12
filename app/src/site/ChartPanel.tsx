@@ -1,6 +1,6 @@
 import { type DurationSummary, durationTotals } from "@cloud-engine-analytics/shared/metrics.ts";
 import { createPortal } from "preact/compat";
-import { useContext, useEffect, useLayoutEffect, useMemo, useState } from "preact/hooks";
+import { useContext, useLayoutEffect, useMemo, useState } from "preact/hooks";
 import { bucketKey, partialIndex } from "../lib/plot.ts";
 import { chartMetric, kindOf, previousSeriesOf, seriesOf } from "../lib/series.ts";
 import { type Bucket, formatMetric, RANGES, unitOf } from "../lib/shared.ts";
@@ -8,6 +8,7 @@ import { type DayTop, findSpikes, type Spike, weekdayOf } from "../lib/spikes.ts
 import { siteToday } from "../lib/site-zone.ts";
 import { olderDaysNote, zoneNote } from "../lib/zone.ts";
 import { Chart, ChartAxis } from "./Chart.tsx";
+import { useDayTop } from "./ChartTip.tsx";
 import { MetricRow, VISITORS_NOTE } from "./MetricRow.tsx";
 import { Notes } from "./Notes.tsx";
 import { ChartContext } from "./scrub.ts";
@@ -180,6 +181,7 @@ function ReportChart({
   );
   const multiDay = bucket ? kind === "month" : multiDayRange;
   const scrubbedDay = kind === "day" ? bucket?.start : undefined;
+  const top = useDayTop(scrubbedDay, actions.dayTop);
   const rangeTotal = useMemo(
     () => ({ ...stats.total, seconds: duration.seconds, durationSessions: duration.durationSessions }),
     [stats.total, duration.seconds, duration.durationSessions],
@@ -214,15 +216,9 @@ function ReportChart({
         durationNote={durationNote}
         onPick={actions.selectMetric}
       />
-      <p id="spike" class="dash-spike" aria-live="polite">
+      <p id="spike" class="visually-hidden" aria-live="polite">
         {scrubbedDay !== undefined && (
-          <DayDetails
-            key={scrubbedDay}
-            day={scrubbedDay}
-            spike={spikes.get(scrubbedDay)}
-            metric={metric}
-            dayTop={actions.dayTop}
-          />
+          <DayText day={scrubbedDay} spike={spikes.get(scrubbedDay)} metric={metric} top={top} />
         )}
       </p>
       {kind === "minute" && (
@@ -239,6 +235,7 @@ function ReportChart({
         spikes={spikes}
         partial={partial}
         index={index < 0 ? null : index}
+        dayTop={top}
         onScrub={(next) => setSelected(next === null ? null : (bucketKey(series[next]) ?? null))}
       />
     </>
@@ -291,28 +288,18 @@ function ChartLegend({
   );
 }
 
-function DayDetails({
+// The screen reader text of a scrubbed day: the spike, then the top source and page.
+function DayText({
   day,
   spike,
   metric,
-  dayTop,
+  top,
 }: {
   day: number;
   spike: Spike | undefined;
   metric: string;
-  dayTop: SiteActions["dayTop"];
+  top: DayTop | null | undefined;
 }) {
-  const [top, setTop] = useState<DayTop | null>();
-  useEffect(() => {
-    let active = true;
-    void dayTop(day).then((result) => {
-      if (active) setTop(result);
-    });
-    return () => {
-      active = false;
-    };
-  }, [day, dayTop]);
-
   return (
     <>
       {spike && (
