@@ -22,7 +22,9 @@ test("site goals: add a goal in settings, see it on the site page, and filter by
     await expect(row).toContainText("Signup");
     await expect(row).toContainText("5 conversions");
     await expect(row.locator(".ledger-value")).toHaveText("3");
-    await expect(row.locator(".ledger-share")).toHaveText(/^\d+\.\d%$/);
+    await expect(row.locator(".ledger-share").first()).toHaveText(/^\d+\.\d%$/);
+    const head = panel.locator(".ledger-colhead");
+    await expect(head).toHaveText("GoalVisitorsRateRevenue");
   });
 
   await step(page, "click Signup to filter by goal", async () => {
