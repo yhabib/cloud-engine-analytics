@@ -68,9 +68,10 @@ export function Menu(props: {
   handle?: Ref<MenuHandle>;
   // The name of the menu; the trigger text names it when missing.
   label?: string;
+  caption?: string;
   disabled?: boolean;
 }) {
-  const { items, onPick, children, triggerClass = "say-tok", handle, label, disabled } = props;
+  const { items, onPick, children, triggerClass = "say-tok", handle, label, caption, disabled } = props;
   const id = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -227,6 +228,11 @@ export function Menu(props: {
       </button>
       {/* biome-ignore lint/a11y/useSemanticElements: a menu of radio items has no native element */}
       <div id={id} ref={menu} class="pick-menu" role="menu" aria-label={label} popover="auto" onKeyDown={onKeyDown}>
+        {caption && (
+          <div class="pick-caption" aria-hidden="true">
+            {caption}
+          </div>
+        )}
         {rows}
       </div>
     </>

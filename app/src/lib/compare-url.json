@@ -1,0 +1,9 @@
+[
+  { "search": "?id=landing", "compare": { "mode": "previous" }, "param": null },
+  { "search": "?compare=previous", "compare": { "mode": "previous" }, "param": "skip" },
+  { "search": "?compare=off", "compare": { "mode": "off" }, "param": "off" },
+  { "search": "?range=7d&compare=year", "compare": { "mode": "year" }, "param": "year" },
+  { "search": "?compare=", "compare": { "mode": "previous" }, "param": "skip" },
+  { "search": "?compare=YEAR", "compare": { "mode": "previous" }, "param": "skip" },
+  { "search": "?compare=2026-09-13..2026-10-12", "compare": { "mode": "previous" }, "param": "skip" }
+]

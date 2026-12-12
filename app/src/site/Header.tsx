@@ -186,7 +186,7 @@ export function Header(props: {
       metric: state.metric,
       current,
       previous,
-      days: state.from !== null && state.to !== null ? state.to - state.from + 1 : 1,
+      compared: state.compared?.label ?? null,
       series: kind === "day" ? seriesOf(state, kind, today, Date.now()) : [],
     });
   }
