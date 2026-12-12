@@ -2,7 +2,9 @@ import type { TargetedKeyboardEvent } from "preact";
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import {
   axisLabels,
+  barPath,
   barText,
+  bucketKey,
   chartLabel,
   gridLines,
   noteLabel,
@@ -17,6 +19,13 @@ import type { Zone } from "../lib/zone.ts";
 import { ChartContext } from "./scrub.ts";
 import type { SiteState } from "./types.ts";
 
+// The last input before a period change: a pointer grows the new bars, a key does not.
+let lastInput: "pointer" | "key" = "key";
+if (typeof document !== "undefined") {
+  document.addEventListener("pointerdown", () => (lastInput = "pointer"), true);
+  document.addEventListener("keydown", () => (lastInput = "key"), true);
+}
+
 export function Chart({
   state,
   series,
@@ -24,6 +33,7 @@ export function Chart({
   kind,
   metric,
   spikes,
+  partial,
   index,
   onScrub,
 }: {
@@ -33,6 +43,7 @@ export function Chart({
   kind: string;
   metric: string;
   spikes: ReadonlyMap<number, Spike>;
+  partial: number;
   index: number | null;
   onScrub: (index: number | null) => void;
 }) {
@@ -40,7 +51,14 @@ export function Chart({
   const plot = useRef<SVGSVGElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [announce, setAnnounce] = useState(false);
+  const [grow, setGrow] = useState(() => lastInput === "pointer");
   const { range, zone, loading: stale } = state;
+
+  useEffect(() => {
+    if (!grow) return;
+    const timer = setTimeout(() => setGrow(false), 700);
+    return () => clearTimeout(timer);
+  }, [grow]);
 
   useLayoutEffect(() => {
     const svg = plot.current;
@@ -61,20 +79,16 @@ export function Chart({
     [previous, series.length, metric],
   );
   const top = scaleTop([...values, ...previousValues], metric);
-  const { points, line } = useMemo(() => plotCoordinates(values, top, size), [values, top, size]);
-  const previousLine = useMemo(() => {
-    if (previousValues.length === 0) return "";
-    // Pad a shorter comparison with gaps so each point lines up with its current bar.
-    const aligned = values.map((_, i) => previousValues[i] ?? null);
-    return plotCoordinates(aligned, top, size).line;
-  }, [previousValues, values, top, size]);
-  const active = index === null ? null : points[index];
+  const compared = previousValues.length > 0;
+  const { points, previousBars, paired } = useMemo(
+    () => plotCoordinates(values, top, size, previousValues),
+    [values, top, size, previousValues],
+  );
   const bucket = index === null ? null : series[index];
   const unit = METRICS.find(({ id }) => id === metric)?.unit ?? METRICS[0].unit;
   const label = chartLabel(unit.charAt(0).toUpperCase() + unit.slice(1), range, kind, zone, state.siteZone);
   const spikeLabel = spikes.size ? " Marked bars are well above the usual for their weekday." : "";
-  const previousLabel = previousLine ? " A faint line shows the previous period." : "";
-  const byMinute = kind === "minute";
+  const previousLabel = compared ? " The lighter bars on the left show the previous period." : "";
 
   function scrub(next: number | null, speak = false) {
     if (stale || document.querySelector(".pick-menu:popover-open, dialog[open]")) return;
@@ -108,7 +122,7 @@ export function Chart({
     event.preventDefault();
   }
 
-  const className = `dash-plot plot-chart${index === null ? "" : " plot-chart--scrub"}${stale ? " is-stale" : ""}`;
+  const className = `dash-plot plot-chart${grow ? " plot-chart--grow" : ""}${stale ? " is-stale" : ""}`;
   return (
     <>
       {/* biome-ignore lint/a11y/noStaticElementInteractions: the chart is a scrub surface shared by pointer and keyboard users */}
@@ -146,26 +160,26 @@ export function Chart({
           aria-label={`${label}${spikeLabel}${previousLabel}`}
         >
           <title>{label}</title>
-          {previousLine && <path class="plot-line plot-line--previous" d={previousLine} />}
-          {byMinute ? (
-            <>
-              <path class="plot-line" d={line} />
-              {active && <circle class="plot-bar--on" cx={active.x} cy={active.y} r={4} />}
-            </>
-          ) : (
-            points.map((point, i) => {
-              const start = series[i].start;
-              if (!point || point.bar.height === 0) return null;
-              return (
-                <g key={series[i].hour ?? start ?? i}>
-                  <rect class={i === index ? "plot-bar plot-bar--on" : "plot-bar"} {...point.bar} rx={2} />
-                  {start !== undefined && spikes.has(start) && (
-                    <circle class="plot-bar--spike" cx={point.x} cy={point.bar.y - 6} r={3} />
-                  )}
-                </g>
-              );
-            })
-          )}
+          {points.map((point, i) => {
+            const start = series[i].start;
+            const prev = previousBars[i];
+            if (!point || (point.bar.height === 0 && !prev?.height)) return null;
+            const delay = { "animation-delay": `${Math.min(i * 6, 180)}ms` };
+            const radius = paired ? 3 : 4;
+            const bar =
+              i === index ? "plot-bar plot-bar--on" : i === partial ? "plot-bar plot-bar--partial" : "plot-bar";
+            return (
+              <g key={bucketKey(series[i]) ?? i}>
+                {prev && prev.height > 0 && (
+                  <path class="plot-bar plot-bar--prev" d={barPath(prev, radius)} style={delay} />
+                )}
+                {point.bar.height > 0 && <path class={bar} d={barPath(point.bar, radius)} style={delay} />}
+                {start !== undefined && spikes.has(start) && point.bar.height > 0 && (
+                  <circle class="plot-bar--spike" cx={point.x} cy={point.bar.y - 6} r={3} />
+                )}
+              </g>
+            );
+          })}
         </svg>
         {kind === "day" && <ChartNotes state={state} series={series} />}
       </div>

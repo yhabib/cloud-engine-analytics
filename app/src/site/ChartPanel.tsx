@@ -1,9 +1,9 @@
 import { durationTotals } from "@cloud-engine-analytics/shared/metrics.ts";
 import { createPortal } from "preact/compat";
 import { useContext, useEffect, useLayoutEffect, useMemo, useState } from "preact/hooks";
-import { bucketKey } from "../lib/plot.ts";
+import { bucketKey, partialIndex } from "../lib/plot.ts";
 import { chartMetric, kindOf, previousSeriesOf, seriesOf } from "../lib/series.ts";
-import { type Bucket, formatMetric, unitOf } from "../lib/shared.ts";
+import { type Bucket, formatMetric, RANGES, unitOf } from "../lib/shared.ts";
 import { type DayTop, findSpikes, type Spike, weekdayOf } from "../lib/spikes.ts";
 import { siteToday } from "../lib/site-zone.ts";
 import { olderDaysNote, zoneNote } from "../lib/zone.ts";
@@ -30,6 +30,8 @@ export function ChartPanel({ state, actions }: { state: SiteState; actions: Site
     () => previousSeriesOf({ range, previousRows: state.previousRows, siteZone }, kind),
     [range, state.previousRows, siteZone, kind],
   );
+  const partial = useMemo(() => (kind ? partialIndex(series, kind, today, Date.now()) : -1), [series, kind, today]);
+  const hasNote = kind === "day" && state.notes.some((note) => series.some((b) => b.start === note.day));
   return (
     <>
       {stats && kind && (
@@ -41,6 +43,7 @@ export function ChartPanel({ state, actions }: { state: SiteState; actions: Site
           kind={kind}
           metric={metric}
           series={series}
+          partial={partial}
           previous={showPrevious ? previous : []}
         />
       )}
@@ -50,6 +53,12 @@ export function ChartPanel({ state, actions }: { state: SiteState; actions: Site
             {stats && kind && (
               <div class="dash-wrap">
                 <ChartAxis series={series} range={range} kind={kind} zone={zone} site={state.siteZone} stale={stale} />
+                <ChartLegend
+                  period={range === "custom" ? "This period" : (RANGES.find(({ id }) => id === range)?.label ?? "")}
+                  compared={showPrevious && previous.length > 0}
+                  partial={partial >= 0 ? partialText(kind) : null}
+                  note={hasNote}
+                />
                 {kind !== "minute" && (
                   <div id="zone" class="dash-zone">
                     {kind === "hour" && (
@@ -103,6 +112,7 @@ function ReportChart({
   kind,
   metric,
   series,
+  partial,
   previous,
 }: {
   state: SiteState;
@@ -111,6 +121,7 @@ function ReportChart({
   kind: string;
   metric: string;
   series: readonly Bucket[];
+  partial: number;
   previous: readonly Bucket[];
 }) {
   const { setBucket } = useContext(ChartContext);
@@ -199,10 +210,57 @@ function ReportChart({
         kind={kind}
         metric={metric}
         spikes={spikes}
+        partial={partial}
         index={index < 0 ? null : index}
         onScrub={(next) => setSelected(next === null ? null : (bucketKey(series[next]) ?? null))}
       />
     </>
+  );
+}
+
+function partialText(kind: string) {
+  return kind === "month" ? "This month so far" : kind === "hour" ? "This hour so far" : "Today so far";
+}
+
+function ChartLegend({
+  period,
+  compared,
+  partial,
+  note,
+}: {
+  period: string;
+  compared: boolean;
+  partial: string | null;
+  note: boolean;
+}) {
+  if (!compared && !partial && !note) return null;
+  return (
+    <p class="plot-legend" id="plot-legend">
+      {compared && (
+        <span class="plot-legend-item">
+          <i />
+          {period}
+        </span>
+      )}
+      {compared && (
+        <span class="plot-legend-item">
+          <i class="plot-legend--prev" />
+          Period before
+        </span>
+      )}
+      {partial && (
+        <span class="plot-legend-item">
+          <i class="plot-legend--partial" />
+          {partial}
+        </span>
+      )}
+      {note && (
+        <span class="plot-legend-item">
+          <i class="plot-legend--note" />
+          Note
+        </span>
+      )}
+    </p>
   );
 }
 
