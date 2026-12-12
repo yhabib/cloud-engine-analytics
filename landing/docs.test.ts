@@ -218,6 +218,13 @@ test("links to the script snippet and deletion instructions without repeating th
   assert.doesNotMatch(text, /older events keep their count|the month of the upgrade has partial event visitors/);
 });
 
+test("the stores section names the country and says the IP is never stored", () => {
+  const section = visibleText(sectionOf("stores-title"));
+  assert.match(section, /country/);
+  assert.match(section, /2-letter country from the IP/);
+  assert.match(section, /never stores it|is never stored/);
+});
+
 test("the page does not contain the old name", () => {
   assert.ok(!html.includes("icp" + "board"));
 });
