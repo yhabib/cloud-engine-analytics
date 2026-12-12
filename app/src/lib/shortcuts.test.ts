@@ -17,6 +17,7 @@ describe("shortcutOf", () => {
       m: "mtd",
       l: "12m",
       u: "custom",
+      n: "note",
       ArrowLeft: "prev",
       ArrowRight: "next",
       Escape: "escape",
@@ -32,6 +33,11 @@ describe("shortcutOf", () => {
       expect(shortcutOf(ev(r.key.toLowerCase()))).toBe(r.id);
       expect(shortcutOf(ev(r.key.toUpperCase()))).toBe(r.id);
     }
+  });
+
+  it("maps n and N to note", () => {
+    expect(shortcutOf(ev("n"))).toBe("note");
+    expect(shortcutOf(ev("N"))).toBe("note");
   });
 
   it("ignores modifiers, text fields and handled events", () => {
@@ -68,6 +74,10 @@ describe("the help rows", () => {
   it("list a key for every range", () => {
     const listed = SITE_SHORTCUT_ROWS.flatMap(([, keys]) => keys);
     for (const r of RANGES) expect(listed).toContain(r.key);
+  });
+
+  it("includes the note shortcut row", () => {
+    expect(SITE_SHORTCUT_ROWS).toContainEqual(["Note for the selected day", ["N"]]);
   });
 
   it("do not list the digit keys 1, 2 or 3", () => {

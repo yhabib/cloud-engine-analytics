@@ -11,6 +11,7 @@ const FIXED: Record<string, ShortcutAction> = {
   s: "site",
   c: "metric",
   u: "custom",
+  n: "note",
   arrowleft: "prev",
   arrowright: "next",
   escape: "escape",
@@ -73,6 +74,7 @@ export const SITE_SHORTCUT_ROWS: readonly (readonly [string, readonly string[]])
   ["Custom range", ["U"]],
   ["Read one bar", ["←", "→"]],
   ["Back to the total", ["Esc"]],
+  ["Note for the selected day", ["N"]],
   ["Show this list", ["?"]],
 ];
 

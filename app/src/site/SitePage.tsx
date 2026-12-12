@@ -22,6 +22,7 @@ import { Devices } from "./Devices.tsx";
 import { FilterBar } from "./FilterBar.tsx";
 import { Header } from "./Header.tsx";
 import { Live } from "./Live.tsx";
+import type { NoteRequest } from "./Notes.tsx";
 import { Pages } from "./Pages.tsx";
 import { ChartContext, type ChartLink } from "./scrub.ts";
 import { Sources } from "./Sources.tsx";
@@ -89,9 +90,14 @@ function SiteView({ site }: { site: string }) {
 
   const [help, setHelp] = useState(false);
   const [custom, setCustom] = useState(false);
+  const [noteRequest, setNoteRequest] = useState<NoteRequest | null>(null);
   const [singleKeys, setSingleKeys] = useState(() => readSingleKeys(safeStorage()));
   const switcher = useRef<SiteSwitcherHandle>(null);
   const metricMenu = useRef<MenuHandle>(null);
+
+  useEffect(() => {
+    setNoteRequest(null);
+  }, [site]);
 
   const now = useRef({ view, actions, stale, singleKeys });
   now.current = { view, actions, stale, singleKeys };
@@ -115,7 +121,13 @@ function SiteView({ site }: { site: string }) {
       else if (action === "prev" || action === "next") {
         if (!frozen && v.stats) controls.current?.step(action === "prev" ? -1 : 1);
       } else if (action === "escape") controls.current?.reset();
-      else if (action === "help") setHelp((open) => !open);
+      else if (action === "note") {
+        if (v.owner && v.site) {
+          e.preventDefault();
+          const day = controls.current?.day() ?? siteToday(v.siteZone);
+          setNoteRequest((prev) => ({ day, seq: (prev?.seq ?? 0) + 1 }));
+        }
+      } else if (action === "help") setHelp((open) => !open);
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
@@ -135,7 +147,7 @@ function SiteView({ site }: { site: string }) {
   if (!canisterId) {
     body = <Notice text={NO_CANISTER} action={{ label: "Read the docs", href: docsUrl() }} />;
   } else if (stats) {
-    body = <Report state={view} stats={stats} actions={actions} credit={credit} />;
+    body = <Report state={view} stats={stats} actions={actions} credit={credit} noteRequest={noteRequest} />;
   } else if (status === "not-found") {
     body = allSites(NO_SITE, canister ?? undefined);
   } else if (status === "waiting") {
@@ -270,9 +282,10 @@ function lazy<P extends object>(load: () => Promise<ComponentType<P>>) {
 
 const LazyAttribution = lazy(() => import("../components/Attribution.tsx").then((m) => m.Attribution));
 const LazyPlaces = lazy(() => import("./Places.tsx").then((m) => m.Places));
-const LazyEvents = lazy(() => import("./Events.tsx").then((m) => m.Events));
-const LazyGoals = lazy(() => import("./Goals.tsx").then((m) => m.Goals));
-const LazyFunnels = lazy(() => import("./Funnels.tsx").then((m) => m.Funnels));
+const LazyEvents = lazy(() => import("./ledger.ts").then((m) => m.Events));
+const LazyNotes = lazy(() => import("./ledger.ts").then((m) => m.Notes));
+const LazyGoals = lazy(() => import("./ledger.ts").then((m) => m.Goals));
+const LazyFunnels = lazy(() => import("./ledger.ts").then((m) => m.Funnels));
 const LazyWaiting = lazy(() => import("./Waiting.tsx").then((m) => m.Waiting));
 const LazyNotOwner = lazy(() => import("./Waiting.tsx").then((m) => m.NotOwner));
 const LazyMemoryWarning = lazy(() => import("../components/MemoryWarning.tsx").then((m) => m.MemoryWarning));
@@ -284,13 +297,16 @@ function Report({
   stats,
   actions,
   credit,
+  noteRequest,
 }: {
   state: SiteState;
   stats: NonNullable<SiteState["stats"]>;
   actions: SiteActions;
   credit: ComponentChildren;
+  noteRequest: NoteRequest | null;
 }) {
   const onFilter = state.range === "realtime" ? undefined : actions.setFilter;
+  const showNotes = Boolean(state.owner && state.site);
   return (
     <div class="ledger-parts">
       <ActiveFilters.Provider
@@ -309,7 +325,12 @@ function Report({
           </div>
           <LazyPlaces stats={stats} note={credit} onFilter={onFilter} />
           <Devices stats={stats} onFilter={onFilter} />
-          <LazyEvents state={state} onSelect={actions.selectEvent} onFilter={onFilter} />
+          <div class={showNotes ? "ledger-pair" : "ledger-pair ledger-pair--single"}>
+            <div class="ledger-pair__col">
+              <LazyEvents state={state} onSelect={actions.selectEvent} onFilter={onFilter} />
+            </div>
+            {showNotes && <LazyNotes key={state.site} state={state} actions={actions} request={noteRequest} />}
+          </div>
           {state.range !== "realtime" && (
             <>
               <LazyGoals state={state} onFilter={onFilter} />
