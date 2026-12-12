@@ -33,8 +33,6 @@ export function Notes({
 
   const dayField = useRef<HTMLInputElement>(null);
   const seqRef = useRef({ req: -1, local: 0 });
-  const notesRef = useRef(state.notes);
-  notesRef.current = state.notes;
 
   const notes = newestNotes(state.notes);
   const canister = state.canister ?? undefined;
@@ -42,7 +40,7 @@ export function Notes({
   function openDay(day: number, returnTo: HTMLElement | null) {
     seqRef.current.local += 1;
     setError("");
-    setDayText(notesRef.current.find((n) => n.day === day)?.text ?? "");
+    setDayText(state.notes.find((n) => n.day === day)?.text ?? "");
     setEditing({ day, seq: seqRef.current.local, returnTo });
   }
 
@@ -55,8 +53,7 @@ export function Notes({
   useEffect(() => {
     const input = dayField.current;
     if (!editing || !input) return;
-    const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-    input.scrollIntoView({ block: "nearest", behavior: reduced ? "auto" : "smooth" });
+    input.scrollIntoView({ block: "nearest" });
     input.focus({ preventScroll: true });
   }, [editing?.seq]);
 
@@ -64,16 +61,10 @@ export function Notes({
     if (busy) return false;
     setError("");
     setBusy(true);
-    try {
-      const result = await actions.saveNote(day, value);
-      if (result.error) {
-        setError(result.error);
-        return false;
-      }
-      return true;
-    } finally {
-      setBusy(false);
-    }
+    const { error: failed } = await actions.saveNote(day, value);
+    setBusy(false);
+    if (failed) setError(failed);
+    return !failed;
   }
 
   function closeDay() {

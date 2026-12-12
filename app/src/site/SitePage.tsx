@@ -1,7 +1,6 @@
 import type { ComponentChildren, ComponentType } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { AppHeader } from "../components/AppHeader.tsx";
-import { Attribution } from "../components/Attribution.tsx";
 import { Footer } from "../components/Footer.tsx";
 import type { MenuHandle } from "../components/Menu.tsx";
 import { SiteSwitcher, type SiteSwitcherHandle } from "../components/SiteSwitcher.tsx";
@@ -22,16 +21,13 @@ import { ChartPanel } from "./ChartPanel.tsx";
 import { Devices } from "./Devices.tsx";
 import { FilterBar } from "./FilterBar.tsx";
 import { Header } from "./Header.tsx";
-import { Help } from "./Help.tsx";
 import { Live } from "./Live.tsx";
 import type { NoteRequest } from "./Notes.tsx";
 import { Pages } from "./Pages.tsx";
-import { RangeDialog } from "./RangeDialog.tsx";
 import { ChartContext, type ChartLink } from "./scrub.ts";
 import { Sources } from "./Sources.tsx";
 import type { SiteActions, SiteState } from "./types.ts";
 import { useSite } from "./useSite.ts";
-import { NotOwner, Waiting } from "./Waiting.tsx";
 
 const NO_CANISTER =
   "This app does not know its analytics canister. Build it with ANALYTICS_CANISTER_ID, deploy it with icp deploy next to the analytics canister, or add ?canister=<canister-id> to the address for development.";
@@ -71,7 +67,7 @@ function NotFound() {
 function SiteView({ site }: { site: string }) {
   const auth = useAuth();
   const client = useClient(auth);
-  const credit = <Attribution client={client} />;
+  const credit = <LazyAttribution client={client} />;
   const canisterId = pageCanisterId();
   const canister = canisterParam(location.search);
   const { state, actions } = useSite({
@@ -155,7 +151,7 @@ function SiteView({ site }: { site: string }) {
   } else if (status === "not-found") {
     body = allSites(NO_SITE, canister ?? undefined);
   } else if (status === "waiting") {
-    body = <Waiting site={site} canisterId={canisterId} />;
+    body = <LazyWaiting site={site} canisterId={canisterId} />;
   } else if (status === "error") {
     const err = state.error;
     const notPublic = err === NOT_PUBLIC;
@@ -163,7 +159,7 @@ function SiteView({ site }: { site: string }) {
       err === FILTER_RANGE_TOO_LARGE || (notPublic && !auth.signedIn) ? (
         <Notice text={err} />
       ) : notPublic && !state.owner ? (
-        <NotOwner canisterId={canisterId} principal={auth.principal} onRetry={actions.retry} />
+        <LazyNotOwner canisterId={canisterId} principal={auth.principal} onRetry={actions.retry} />
       ) : (
         <div class="dashboard__state dashboard__state--error" role="alert">
           <p>{err}</p>
@@ -227,7 +223,7 @@ function SiteView({ site }: { site: string }) {
       </main>
       <Footer client={client} credit={credit} />
       {help && (
-        <Help
+        <LazyHelp
           open
           onClose={() => setHelp(false)}
           singleKeys={singleKeys}
@@ -238,7 +234,7 @@ function SiteView({ site }: { site: string }) {
         />
       )}
       {custom && (
-        <RangeDialog
+        <LazyRangeDialog
           open
           onClose={() => setCustom(false)}
           from={view.from}
@@ -284,12 +280,17 @@ function lazy<P extends object>(load: () => Promise<ComponentType<P>>) {
   };
 }
 
+const LazyAttribution = lazy(() => import("../components/Attribution.tsx").then((m) => m.Attribution));
 const LazyPlaces = lazy(() => import("./Places.tsx").then((m) => m.Places));
 const LazyEvents = lazy(() => import("./Events.tsx").then((m) => m.Events));
 const LazyNotes = lazy(() => import("./Notes.tsx").then((m) => m.Notes));
 const LazyGoals = lazy(() => import("./Goals.tsx").then((m) => m.Goals));
 const LazyFunnels = lazy(() => import("./Funnels.tsx").then((m) => m.Funnels));
+const LazyWaiting = lazy(() => import("./Waiting.tsx").then((m) => m.Waiting));
+const LazyNotOwner = lazy(() => import("./Waiting.tsx").then((m) => m.NotOwner));
 const LazyMemoryWarning = lazy(() => import("../components/MemoryWarning.tsx").then((m) => m.MemoryWarning));
+const LazyHelp = lazy(() => import("./Help.tsx").then((m) => m.Help));
+const LazyRangeDialog = lazy(() => import("./RangeDialog.tsx").then((m) => m.RangeDialog));
 
 function Report({
   state,
