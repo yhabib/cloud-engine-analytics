@@ -52,7 +52,7 @@ export function Places(props: { stats: SiteStats; note?: ComponentChildren; onFi
     filter: keyFilter("language", r.key),
     name: r.name,
   }));
-  const note = countryRows.length ? <p class="ledger-note">{source === "ip" ? NOTE_IP : NOTE_TIME_ZONE}</p> : null;
+  const note = <p class="ledger-note">{source === "ip" ? NOTE_IP : NOTE_TIME_ZONE}</p>;
   const countryDetails = (
     <Details
       title="Countries"
@@ -67,61 +67,63 @@ export function Places(props: { stats: SiteStats; note?: ComponentChildren; onFi
     />
   );
   return (
-    <Tabs
-      title="Countries"
-      name="countries"
-      tabs={[
-        {
-          id: "map",
-          title: "Map",
-          class: "ledger-map",
-          body: (
-            <>
-              <LazyWorldMap places={places} />
-              {countryRows.length === 0 && <Empty />}
-            </>
-          ),
-          action: countryDetails,
-        },
-        {
-          id: "countries",
-          title: "Countries",
-          body: (
-            <BarList
-              items={countryItems}
-              limit={SECOND_ROWS}
-              onFilter={props.onFilter}
-              columns={{ name: "Country", value: "Visitors" }}
-            />
-          ),
-          action: countryDetails,
-        },
-        {
-          id: "languages",
-          title: "Languages",
-          body: (
-            <BarList
-              items={languageItems}
-              limit={SECOND_ROWS}
-              onFilter={props.onFilter}
-              columns={{ name: "Language", value: "Visitors" }}
-            />
-          ),
-          action: (
-            <Details
-              title="Languages"
-              dimension="languages"
-              nameLabel="Language"
-              valueLabel="Visitors"
-              rows={languageRows}
-              site={site}
-              from={from}
-              to={to}
-            />
-          ),
-        },
-      ]}
-      after={note}
-    />
+    <div class="ledger-places">
+      <section class="ledger-section ledger-section--places">
+        <div class="ledger-head">
+          <h2 class="ledger-title">Places</h2>
+        </div>
+        <div class="ledger-map">
+          <LazyWorldMap
+            places={places}
+            onFilter={props.onFilter}
+            filterOf={(code) => countryFilter(code, timeZones, source)}
+          />
+        </div>
+        {countryRows.length === 0 ? <Empty /> : note}
+      </section>
+      <Tabs
+        title="Countries"
+        name="countries"
+        tabs={[
+          {
+            id: "countries",
+            title: "Countries",
+            body: (
+              <BarList
+                items={countryItems}
+                limit={SECOND_ROWS}
+                onFilter={props.onFilter}
+                columns={{ name: "Country", value: "Visitors" }}
+              />
+            ),
+            action: countryDetails,
+          },
+          {
+            id: "languages",
+            title: "Languages",
+            body: (
+              <BarList
+                items={languageItems}
+                limit={SECOND_ROWS}
+                onFilter={props.onFilter}
+                columns={{ name: "Language", value: "Visitors" }}
+              />
+            ),
+            action: (
+              <Details
+                title="Languages"
+                dimension="languages"
+                nameLabel="Language"
+                valueLabel="Visitors"
+                rows={languageRows}
+                site={site}
+                from={from}
+                to={to}
+              />
+            ),
+          },
+        ]}
+      />
+    </div>
   );
 }

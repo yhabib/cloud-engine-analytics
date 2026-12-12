@@ -1,7 +1,3 @@
-#ledger-panel-languages:not([hidden]) ~ .ledger-note {
-  display: none;
-}
-
 .ledger-more + .dialog[open] {
   display: flex;
   flex-direction: column;

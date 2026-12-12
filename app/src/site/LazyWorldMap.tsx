@@ -2,8 +2,15 @@ import type { ComponentType } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import type { CountryRow } from "../lib/countries.ts";
 import { MAP_VIEWBOX } from "../lib/map.ts";
+import type { Filter } from "../lib/shared.ts";
 
-type WorldMapComponent = ComponentType<{ places: readonly CountryRow[] }>;
+export type WorldMapProps = {
+  places: readonly CountryRow[];
+  onFilter?: (filter: Filter) => void;
+  filterOf?: (code: string) => Filter | undefined;
+};
+
+type WorldMapComponent = ComponentType<WorldMapProps>;
 
 let loaded: WorldMapComponent | null = null;
 let pending: Promise<WorldMapComponent> | null = null;
@@ -24,7 +31,7 @@ function loadWorldMap(): Promise<WorldMapComponent> {
   return pending;
 }
 
-export function LazyWorldMap(props: { places: readonly CountryRow[] }) {
+export function LazyWorldMap(props: WorldMapProps) {
   const [MapComponent, setMapComponent] = useState<WorldMapComponent | null>(() => loaded);
   const [failed, setFailed] = useState(false);
 
@@ -45,17 +52,16 @@ export function LazyWorldMap(props: { places: readonly CountryRow[] }) {
   }, []);
 
   if (MapComponent) {
-    return <MapComponent places={props.places} />;
+    return <MapComponent {...props} />;
   }
 
   if (failed) {
-    return <p class="map-readout">The map did not load. The Countries tab lists the same data.</p>;
+    return <p class="ledger-note">The map did not load. The list beside it holds the same numbers.</p>;
   }
 
   return (
     <div class="map">
       <svg class="map-svg" viewBox={MAP_VIEWBOX} aria-hidden="true" />
-      <p class="map-readout" />
     </div>
   );
 }

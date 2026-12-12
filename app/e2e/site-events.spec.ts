@@ -50,8 +50,8 @@ test("events: trend can be toggled with the keyboard", async ({ page }) => {
     exact: true,
   });
 
-  // Tab from the preceding Devices tablist until reaching the first event button.
-  await page.getByRole("tablist", { name: "Devices", exact: true }).getByRole("tab").first().focus();
+  // Tab from the last Screens row until reaching the first event button.
+  await page.locator(".ledger-section--screens .ledger-pick").last().focus();
   for (let i = 0; i < 10; i++) {
     if (await signup.evaluate((el) => el === document.activeElement)) break;
     await page.keyboard.press("Tab");
