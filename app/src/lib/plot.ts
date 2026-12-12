@@ -110,6 +110,31 @@ export function chartLabel(
 }
 
 /**
+ * The words that name one bucket: "Monday, Dec 1" for a day, "November" for a month,
+ * "from 14:00 to 15:00 UTC" for an hour, "14:05 UTC" for a minute. short drops the weekday of a day.
+ */
+export function bucketWhen(
+  b: Partial<Bucket>,
+  kind: string,
+  zone: Zone = "utc",
+  site: SiteTimeZone = UTC_SITE_ZONE,
+  short = false,
+): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  if (b.hour != null && zone === "local") {
+    return `from ${hourLabel(b.hour, zone, site)} to ${hourLabel(b.hour + 1, zone, site)} on ${hourDay(b.hour, zone, site)} (${zoneName(zone, site)})`;
+  }
+  if (b.hour != null) {
+    const h = ((Number(b.hour) % 24) + 24) % 24;
+    return `from ${pad(h)}:00 to ${pad((h + 1) % 24)}:00 UTC`;
+  }
+  if (b.minute != null) return `${b.label} UTC`;
+  const date = new Date(Number(b.start) * DAY_MS);
+  if (kind === "month") return longMonth.format(date);
+  return (short ? shortDate : longDate).format(date);
+}
+
+/**
  * A plain-text sentence for one bucket, for a screen reader: "Monday, Dec 1: 42 visitors."
  */
 export function barText(
@@ -120,19 +145,7 @@ export function barText(
   zone: Zone = "utc",
   site: SiteTimeZone = UTC_SITE_ZONE,
 ) {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  let when: string;
-  if (b.hour != null && zone === "local") {
-    when = `from ${hourLabel(b.hour, zone, site)} to ${hourLabel(b.hour + 1, zone, site)} on ${hourDay(b.hour, zone, site)} (${zoneName(zone, site)})`;
-  } else if (b.hour != null) {
-    const h = ((Number(b.hour) % 24) + 24) % 24;
-    when = `from ${pad(h)}:00 to ${pad((h + 1) % 24)}:00 UTC`;
-  } else if (b.minute != null) {
-    when = `${b.label} UTC`;
-  } else {
-    const date = new Date(Number(b.start) * DAY_MS);
-    when = kind === "month" ? longMonth.format(date) : longDate.format(date);
-  }
+  const when = bucketWhen(b, kind, zone, site);
   const v = b.future ? null : metricValue(b, metric);
   const value = v == null ? "no data" : `${formatMetric(v, metric)} ${unitOf(v, metric)}`;
   return `${when}: ${value}.`;
