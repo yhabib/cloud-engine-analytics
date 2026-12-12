@@ -25,7 +25,7 @@
   min-height: 1.5em;
   margin: 8px 0 0;
   font-family: var(--font-dash);
-  font-size: 13px;
+  font-size: var(--t-13);
   line-height: 1.5;
   color: var(--dash-ink-2);
 }

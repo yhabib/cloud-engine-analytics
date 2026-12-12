@@ -10,7 +10,7 @@
   background: var(--dash-paper);
   color: var(--dash-ink);
   font-family: var(--font-dash);
-  font-size: 15px;
+  font-size: var(--t-15);
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
@@ -133,7 +133,7 @@
 .dash .dash-message {
   margin: 0;
   color: var(--dash-alert);
-  font-size: 13px;
+  font-size: var(--t-13);
 }
 
 .dash .dash-message:empty {
@@ -152,7 +152,7 @@
 .dash .dash-chart-title {
   margin: 0 0 12px;
   font-family: var(--font-dash);
-  font-size: 14px;
+  font-size: var(--t-14);
   font-weight: 500;
   color: var(--dash-ink-2);
 }
@@ -174,7 +174,7 @@
   padding: 22px 32px 48px;
   border-top: 1px solid var(--dash-rule);
   color: var(--dash-ink-2);
-  font-size: 13px;
+  font-size: var(--t-13);
 }
 
 .dash .shell-footer__inner {

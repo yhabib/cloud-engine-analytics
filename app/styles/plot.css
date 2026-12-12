@@ -24,7 +24,7 @@
   top: 5px;
   z-index: 1;
   font-family: var(--font-dash);
-  font-size: 12px;
+  font-size: var(--t-12);
   color: var(--dash-ink-3);
   font-variant-numeric: tabular-nums;
 }
@@ -112,7 +112,7 @@
   background: var(--dash-sky-1);
   color: var(--dash-ink);
   font-family: var(--font-dash);
-  font-size: 13px;
+  font-size: var(--t-13);
   pointer-events: auto;
 }
 
@@ -140,7 +140,7 @@
 
 .dash .plot-note-date {
   color: var(--dash-ink-2);
-  font-size: 12px;
+  font-size: var(--t-12);
 }
 
 .dash .plot-note-link {
@@ -153,7 +153,7 @@
 .dash .plot-axis {
   padding: 10px 0 30px var(--plot-inset);
   font-family: var(--font-dash);
-  font-size: 12px;
+  font-size: var(--t-12);
   color: var(--dash-ink-2);
   font-variant-numeric: tabular-nums;
 }

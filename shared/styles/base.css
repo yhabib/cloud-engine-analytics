@@ -4,6 +4,10 @@
   box-sizing: border-box;
 }
 
+:root {
+  scrollbar-color: var(--dash-ink-3) transparent;
+}
+
 body {
   margin: 0;
   font-family: var(--font-sans);
