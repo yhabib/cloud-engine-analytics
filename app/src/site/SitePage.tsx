@@ -64,7 +64,7 @@ function Frame({ children }: { children: ComponentChildren }) {
         </div>
       </div>
       <main class="dash-wrap dash-main">{children}</main>
-      <Footer />
+      <Footer client={client} />
     </>
   );
 }
@@ -220,7 +220,7 @@ function SiteView({ site }: { site: string }) {
           {body}
         </div>
       </main>
-      <Footer />
+      <Footer client={client} />
       {help && (
         <LazyHelp
           open={help}

@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import { IDL } from "@icp-sdk/core/candid";
-import { createClient, idlFactory } from "./api.ts";
+import { createClient, idlFactory, sharedAgent } from "./api.ts";
+import type { Identity } from "@icp-sdk/core/agent";
 import { trapText } from "./fixtures/errors.mjs";
 
 const row = (key) => ({ key, views: 3n, sessions: 2n, visitors: 1n });
@@ -931,4 +932,17 @@ test("siteTimeZone and setSiteTimeZone reject with the err text", async () => {
   await expect(c.setSiteTimeZone("s", "UTC", [])).rejects.toSatisfy(
     (e) => e instanceof Error && e.message === trapText("invalidOffsets"),
   );
+});
+
+test("sharedAgent gives one agent per identity and host", async () => {
+  const host = "http://127.0.0.1:1";
+  const alice = {} as Identity;
+  const bob = {} as Identity;
+  expect(sharedAgent(host)).toBe(sharedAgent(host));
+  expect(sharedAgent(host, alice)).toBe(sharedAgent(host, alice));
+  expect(sharedAgent(host, alice)).not.toBe(sharedAgent(host, bob));
+  expect(sharedAgent(host, alice)).not.toBe(sharedAgent(host));
+  expect(sharedAgent(host)).not.toBe(sharedAgent("http://127.0.0.1:2"));
+  expect((await sharedAgent(host, alice)).config.identity).toBe(alice);
+  expect((await sharedAgent(host)).config.identity).toBe(undefined);
 });

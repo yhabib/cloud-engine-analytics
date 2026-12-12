@@ -1,8 +1,9 @@
 import { Actor, HttpAgent } from "@icp-sdk/core/agent";
-import type { Identity } from "@icp-sdk/core/agent";
+import type { HttpAgentOptions, Identity } from "@icp-sdk/core/agent";
 import type { IDL as IDLNamespace } from "@icp-sdk/core/candid";
 import { Principal } from "@icp-sdk/core/principal";
 import { AuthClient } from "@icp-sdk/auth/client";
+import { createNodeKeyStore } from "./node-key-store.ts";
 import type {
   Auth,
   Filter as FilterArg,
@@ -581,6 +582,36 @@ function parsePrincipal(text: unknown): Principal {
   }
 }
 
+type NodeKeyStore = NonNullable<HttpAgentOptions["subnetNodeKeyExpirableStore"]>;
+let nodeKeyStore: NodeKeyStore | undefined | null = null;
+
+// One agent per host for the anonymous identity, and one per host for each identity object. Each agent
+// fetches the subnet node keys before its first verified query, so a shared agent fetches them one time.
+// The WeakMap does not keep an identity alive: after sign-out, the agents of that identity go with it.
+const anonymousAgents = new Map<string, Promise<HttpAgent>>();
+const identityAgents = new WeakMap<Identity, Map<string, Promise<HttpAgent>>>();
+
+export function sharedAgent(host: string, identity?: Identity): Promise<HttpAgent> {
+  let agents = anonymousAgents;
+  if (identity) {
+    agents = identityAgents.get(identity) ?? new Map();
+    identityAgents.set(identity, agents);
+  }
+  const cached = agents.get(host);
+  if (cached) return cached;
+  if (nodeKeyStore === null) nodeKeyStore = createNodeKeyStore();
+  const agent = HttpAgent.create({
+    host,
+    ...(identity ? { identity } : {}),
+    ...(nodeKeyStore ? { subnetNodeKeyExpirableStore: nodeKeyStore } : {}),
+  });
+  agents.set(host, agent);
+  agent.catch(() => {
+    if (agents.get(host) === agent) agents.delete(host);
+  });
+  return agent;
+}
+
 export function createClient({
   canisterId,
   identity,
@@ -596,11 +627,8 @@ export function createClient({
   let real = actor as CanisterActor | undefined;
   const getActor = async () => {
     if (!real) {
-      const agent = await HttpAgent.create({
-        host: host ?? window.location.origin,
-        // Callers (settings) pass the identity as unknown; it is an Identity at runtime.
-        ...(identity ? { identity: identity as Identity } : {}),
-      });
+      // Callers (settings) pass the identity as unknown; it is an Identity at runtime.
+      const agent = await sharedAgent(host ?? window.location.origin, identity as Identity | undefined);
       // The actor from createActor is untyped: cast it to the methods used here.
       real = Actor.createActor(idlFactory as unknown as IDLNamespace.InterfaceFactory, {
         agent,
