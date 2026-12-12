@@ -75,6 +75,8 @@ export function ChartPanel({ state, actions }: { state: SiteState; actions: Site
                   compared={showPrevious && previous.length > 0}
                   partial={partial >= 0 ? partialText(kind) : null}
                   note={hasNote}
+                  zoomable={kind === "day" && series.length > 2}
+                  onBack={range === "custom" ? () => actions.selectRange("30d") : undefined}
                 />
                 {(multiDayRange || durationNote) && (
                   <p class="chart-foot" id="chart-foot">
@@ -237,6 +239,7 @@ function ReportChart({
         index={index < 0 ? null : index}
         dayTop={top}
         onScrub={(next) => setSelected(next === null ? null : (bucketKey(series[next]) ?? null))}
+        onZoom={(from, to) => actions.selectCustomRange(from, to)}
       />
     </>
   );
@@ -251,13 +254,17 @@ function ChartLegend({
   compared,
   partial,
   note,
+  zoomable,
+  onBack,
 }: {
   period: string;
   compared: boolean;
   partial: string | null;
   note: boolean;
+  zoomable: boolean;
+  onBack?: () => void;
 }) {
-  if (!compared && !partial && !note) return null;
+  if (!compared && !partial && !note && !zoomable && !onBack) return null;
   return (
     <p class="plot-legend" id="plot-legend">
       {compared && (
@@ -283,6 +290,12 @@ function ChartLegend({
           <i class="plot-legend--note" />
           Note
         </span>
+      )}
+      {zoomable && <span class="plot-drag-hint">Drag across days to zoom</span>}
+      {onBack && (
+        <button type="button" class="plot-back" onClick={onBack}>
+          Back to 30 days
+        </button>
       )}
     </p>
   );

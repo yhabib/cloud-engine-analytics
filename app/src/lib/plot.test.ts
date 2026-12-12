@@ -4,6 +4,8 @@ import {
   axisLabels,
   barHeights,
   barText,
+  brushRange,
+  brushText,
   bucketWhen,
   chartLabel,
   gridLines,
@@ -92,6 +94,26 @@ test("axisLabels for 7d, 30d and 12m", () => {
 test("chartLabel", () => {
   assert.equal(chartLabel("Visitors", "30d"), "Visitors for each day. Use the arrow keys to read a day.");
   assert.match(chartLabel("Visitors", "12m"), /each month\. .* a month\.$/);
+});
+
+test("brushRange clamps, orders and sums inclusive days, trimming future buckets", () => {
+  const series = mk([1123, 2000, 3123, 4000, 5000]);
+  series[3].future = true;
+  series[4].future = true;
+  const expected = { from: day(4), to: day(2), first: 0, last: 2, days: 3, visitors: 6246 };
+  assert.deepEqual(brushRange(0, 4, series), expected);
+  assert.deepEqual(brushRange(8, -1, series), expected);
+  assert.deepEqual(brushText(expected), { dates: "Nov 29 to Dec 1", value: "6,246", unit: "visitors in 3 days" });
+  assert.equal(brushRange(2, 4, series), null);
+});
+
+test("brushRange requires at least two day buckets", () => {
+  const series = mk([7, 8, 9]);
+  assert.equal(brushRange(1, 1, series), null);
+  delete series[1].start;
+  assert.equal(brushRange(0, 2, series), null);
+  assert.equal(brushRange(0, 1, series), null);
+  assert.equal(brushRange(0, 1, []), null);
 });
 
 test("barHeights gives null for null values", () => {
