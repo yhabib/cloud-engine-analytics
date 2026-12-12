@@ -30,9 +30,17 @@ for (const viewport of VIEWPORTS) {
   for (const { path, ready } of PAGES) {
     test(`${path} fits a ${viewport.width} px phone`, async ({ page }) => {
       await page.setViewportSize(viewport);
+      const sites = path === "/" || path === "/sites/";
+      if (sites) await page.addInitScript(() => localStorage.setItem("e2e-ledger-sites", "1"));
       await step(page, "load the page", async () => {
         await page.goto(path);
         await expect(ready(page)).toBeVisible();
+        if (sites) {
+          await expect(page.locator(".s-head")).toBeHidden();
+          await expect(page.locator('[data-site-card="retired"] .s-spark')).toBeHidden();
+          await expect(page.locator('[data-site-card="landing"] .s-meta')).toContainText("237 page views");
+          await expect(page.getByRole("button", { name: "Copy" })).toBeVisible();
+        }
         await page.evaluate(() => document.fonts.ready);
       });
       await step(page, "the page does not scroll sideways", async () => {
