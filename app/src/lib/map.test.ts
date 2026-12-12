@@ -10,10 +10,11 @@ describe("map", () => {
   it("fillShare", () => {
     expect(fillShare(0, 50)).toBe(0);
     expect(fillShare(50, 50)).toBe(100);
-    expect(fillShare(25, 50)).toBe(60);
-    expect(fillShare(1, 1000)).toBeGreaterThanOrEqual(20);
+    expect(fillShare(25, 100)).toBe(50);
+    expect(fillShare(1, 100)).toBe(10);
     expect(fillShare(5, 0)).toBe(0);
     expect(fillShare(Number.NaN, 10)).toBe(0);
+    expect(fillShare(10, Number.POSITIVE_INFINITY)).toBe(0);
     expect(fillShare(80, 50)).toBe(100);
   });
 

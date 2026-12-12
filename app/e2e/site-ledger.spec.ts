@@ -25,14 +25,6 @@ const PANELS = [
       ["Engagement", "/"],
     ],
   },
-  {
-    name: "Devices",
-    tabs: [
-      ["Browsers", "Chrome"],
-      ["Systems", "Windows"],
-      ["Screens", "Desktop"],
-    ],
-  },
 ] as const;
 
 async function expectSelected(page: Page, tablist: Locator, title: string, firstRow: string) {
@@ -132,7 +124,10 @@ for (const width of [360, 1280]) {
     for (const selector of [
       ".ledger-section--sources",
       ".ledger-section--pages",
-      ".ledger-section--devices",
+      ".ledger-section--browsers",
+      ".ledger-section--systems",
+      ".ledger-section--screens",
+      ".ledger-section--places",
       ".ledger-events",
     ]) {
       const box = await page.locator(selector).boundingBox();
@@ -180,14 +175,30 @@ test("tabs move with the arrow keys", async ({ page }) => {
   await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
 });
 
-test("the value head lines up with the values in the Devices strip", async ({ page }) => {
+test("the value and share heads line up with their values in the Devices strip", async ({ page }) => {
   await page.goto(SITE);
-  const section = page.locator(".ledger-section--devices");
-  const head = section.locator(".ledger-colhead > span").nth(1);
-  const value = section.locator(".ledger-row .ledger-value").first();
-  const h = await head.boundingBox();
-  const v = await value.boundingBox();
-  expect(h).not.toBeNull();
-  expect(v).not.toBeNull();
-  expect(Math.abs(h!.x + h!.width - (v!.x + v!.width))).toBeLessThanOrEqual(1);
+  for (const name of ["browsers", "systems", "screens"]) {
+    const section = page.locator(`.ledger-section--${name}`);
+    for (const [n, cell] of [
+      [1, ".ledger-value"],
+      [2, ".ledger-share"],
+    ] as const) {
+      const h = await section.locator(".ledger-colhead > span").nth(n).boundingBox();
+      const v = await section.locator(`.ledger-row ${cell}`).first().boundingBox();
+      expect(h).not.toBeNull();
+      expect(v).not.toBeNull();
+      expect(Math.abs(h!.x + h!.width - (v!.x + v!.width)), `${name} ${cell}`).toBeLessThanOrEqual(1);
+    }
+  }
+});
+
+test("Devices has three sections without tabs and a Screens bar", async ({ page }) => {
+  await page.goto(SITE);
+  for (const name of ["browsers", "systems", "screens"]) {
+    await expect(page.locator(`.ledger-section--${name} .ledger-title`)).toBeVisible();
+    await expect(page.locator(`.ledger-section--${name}`).getByRole("tab")).toHaveCount(0);
+  }
+  const split = page.locator(".ledger-section--screens .ledger-split");
+  await expect(split).toHaveAttribute("aria-label", /^Desktop \d+%/);
+  await expect(split.locator("span")).not.toHaveCount(0);
 });

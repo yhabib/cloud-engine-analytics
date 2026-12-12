@@ -3,9 +3,8 @@ import { expect, test } from "./helpers.ts";
 
 test("Systems details show the full report and keep keyboard focus in the dialog", async ({ page }) => {
   await page.goto("/site/?id=landing");
-  await page.getByRole("tab", { name: "Systems" }).click();
-  const panel = page.getByRole("tabpanel", { name: "Systems" });
-  await expect(panel.getByRole("listitem")).toHaveCount(5);
+  const panel = page.locator(".ledger-section--systems");
+  await expect(panel.locator(".ledger-row")).toHaveCount(5);
 
   const trigger = page.getByRole("button", { name: /^All \d+ systems$/ });
   await trigger.click();
@@ -55,7 +54,6 @@ test("Systems details show the full report and keep keyboard focus in the dialog
 
 test("Systems CSV downloads the filtered rows with unfiltered shares", async ({ page }) => {
   await page.goto("/site/?id=landing");
-  await page.getByRole("tab", { name: "Systems" }).click();
   await page.getByRole("button", { name: /^All \d+ systems$/ }).click();
   const dialog = page.getByRole("dialog", { name: "Systems" });
   await dialog.getByRole("searchbox", { name: "Search" }).fill("freebsd");
@@ -74,7 +72,7 @@ test("Languages shows language names and opens the language report", async ({ pa
   await page.getByRole("tab", { name: "Languages" }).click();
   const panel = page.getByRole("tabpanel", { name: "Languages" });
   await expect(panel.locator(".ledger-key").first()).toHaveText("English");
-  await expect(page.locator(".ledger-section--countries .ledger-note:visible")).toHaveCount(0);
+  await expect(page.locator(".ledger-section--places .ledger-note")).toHaveText("Approximate, from the time zone.");
 
   await page.getByRole("button", { name: /^All \d+ languages$/ }).click();
   const dialog = page.getByRole("dialog", { name: "Languages" });
@@ -132,7 +130,6 @@ test("Entry pages details list the entries, search them and name the CSV", async
 
 test("the chart shows no tip while a dialog is open", async ({ page }) => {
   await page.goto("/site/?id=landing");
-  await page.getByRole("tab", { name: "Systems" }).click();
   await page.getByRole("button", { name: /^All \d+ systems$/ }).click();
   await expect(page.getByRole("dialog", { name: "Systems" })).toBeVisible();
   const box = await page.locator("#plot").getByRole("img").boundingBox();

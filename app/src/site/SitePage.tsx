@@ -320,10 +320,8 @@ function Report({ state, actions, credit }: { state: SiteState; actions: SiteAct
             />
             <Sources stats={stats} onFilter={onFilter} />
           </div>
-          <div class="ledger-strip">
-            <LazyPlaces stats={stats} note={credit} onFilter={onFilter} />
-            <Devices stats={stats} onFilter={onFilter} />
-          </div>
+          <LazyPlaces stats={stats} note={credit} onFilter={onFilter} />
+          <Devices stats={stats} onFilter={onFilter} />
           <LazyEvents state={state} onSelect={actions.selectEvent} onFilter={onFilter} />
           {state.range !== "realtime" && <LazyGoals state={state} onFilter={onFilter} />}
           {state.range !== "realtime" && <LazyFunnels state={state} actions={actions} />}

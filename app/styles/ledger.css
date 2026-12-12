@@ -1,5 +1,6 @@
 /* Dashboard ground: lists without cards. The rule under a row is its bar. */
-.dash .ledger-cols {
+.dash .ledger-cols,
+.dash .ledger-places {
   display: grid;
   grid-template-columns: 7fr 5fr;
   gap: 64px;
@@ -8,7 +9,7 @@
 
 .dash .ledger-strip {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 40px;
   margin-top: 72px;
 }
@@ -108,13 +109,8 @@
   color: var(--dash-ink-3);
 }
 
-.dash .ledger-colhead--plain,
-.dash .ledger-strip .ledger-colhead {
+.dash .ledger-colhead--plain {
   grid-template-columns: minmax(0, 1fr) auto;
-}
-
-.dash .ledger-strip .ledger-colhead > :nth-child(3) {
-  display: none;
 }
 
 .dash .ledger-colhead > :not(:first-child) {
@@ -230,8 +226,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.dash .ledger-rows--plain .ledger-row,
-.dash .ledger-strip .ledger-row {
+.dash .ledger-rows--plain .ledger-row {
   grid-template-columns: minmax(0, 1fr) auto;
 }
 
@@ -270,10 +265,6 @@
   font-size: var(--t-14);
 }
 
-.dash .ledger-strip .ledger-share {
-  display: none;
-}
-
 .dash .ledger-map {
   margin-top: 12px;
   min-width: 0;
@@ -284,6 +275,76 @@
   display: block;
   width: 100%;
   height: auto;
+}
+
+.dash .ledger-places {
+  margin-top: 72px;
+  padding-top: 0;
+}
+
+@media (max-width: 900px) {
+  .dash .ledger-places {
+    margin-top: 56px;
+  }
+}
+
+.dash .ledger-split {
+  display: flex;
+  gap: 2px;
+  height: 28px;
+  margin-top: 16px;
+}
+
+.dash .ledger-split span {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: 0 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  font-family: var(--font-dash);
+  font-size: var(--t-12);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.dash .ledger-step-0 {
+  --step: var(--dash-rule);
+  --step-ink: var(--dash-ink);
+}
+
+.dash .ledger-step-1 {
+  --step: var(--dash-bar);
+  --step-ink: var(--dash-paper);
+}
+
+.dash .ledger-step-2 {
+  --step: color-mix(in oklab, var(--dash-bar) 55%, var(--dash-paper));
+  --step-ink: var(--dash-paper);
+}
+
+/* 4.5:1 on each step: the middle step takes dark text in the dark theme. */
+:root[data-theme="dark"] .dash .ledger-step-2 {
+  --step-ink: var(--dash-ink);
+}
+
+.dash .ledger-step-3 {
+  --step: color-mix(in oklab, var(--dash-bar) 25%, var(--dash-paper));
+  --step-ink: var(--dash-ink);
+}
+
+.dash .ledger-split span,
+.dash .ledger-swatch {
+  background: var(--step);
+  color: var(--step-ink);
+}
+
+.dash .ledger-swatch {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin-inline: 3px;
+  border-radius: 2px;
 }
 
 .dash .ledger-icon {
@@ -469,7 +530,8 @@
 }
 
 @media (max-width: 900px) {
-  .dash .ledger-cols {
+  .dash .ledger-cols,
+  .dash .ledger-places {
     grid-template-columns: minmax(0, 1fr);
     gap: 56px;
   }

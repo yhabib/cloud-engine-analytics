@@ -71,22 +71,6 @@ const DRAWN: Record<string, { s?: boolean; d: string }> = {
     s: true,
     d: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/><path d="M12 8.5h8M8.97 13.75 4.97 20.7M15.03 13.75 11.03 20.7"/>',
   },
-  desktop: {
-    s: true,
-    d: '<rect x="2.5" y="4" width="19" height="12.5" rx="1.5"/><path d="M8 20.5h8M12 16.5v4"/>',
-  },
-  mobile: {
-    s: true,
-    d: '<rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/>',
-  },
-  tablet: {
-    s: true,
-    d: '<rect x="4" y="2.5" width="16" height="19" rx="2"/><path d="M11 18.5h2"/>',
-  },
-  "screen-unknown": {
-    s: true,
-    d: '<rect x="2.5" y="4" width="19" height="14" rx="1.5"/><path d="M10 9.5a2 2 0 1 1 2.8 1.8c-.6.3-.8.7-.8 1.2M12 15h.01"/>',
-  },
   link: {
     s: true,
     d: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
@@ -138,11 +122,6 @@ const SYSTEMS: Record<string, string> = {
   Linux: "linux",
   ChromeOS: "chromeos",
 };
-const SCREENS: Record<string, string> = {
-  desktop: "desktop",
-  mobile: "mobile",
-  tablet: "tablet",
-};
 
 const own = (table: Record<string, string>, key: unknown) =>
   typeof key === "string" && Object.hasOwn(table, key) ? table[key] : null;
@@ -153,10 +132,6 @@ export function BrowserIcon(props: { name: unknown }) {
 
 export function SystemIcon(props: { name: unknown }) {
   return <Svg id={own(SYSTEMS, props.name) || "system-other"} />;
-}
-
-export function ScreenIcon(props: { name: unknown }) {
-  return <Svg id={own(SCREENS, props.name) || "screen-unknown"} />;
 }
 
 // [id, host suffixes]. A host matches a suffix itself or as a subdomain.
