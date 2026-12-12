@@ -185,7 +185,7 @@ export function SitesPage() {
         </p>
         <div id="report">{body}</div>
       </main>
-      <Footer />
+      <Footer client={client} />
     </>
   );
 }
