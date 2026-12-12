@@ -1,7 +1,7 @@
 import { durationTotals } from "@cloud-engine-analytics/shared/metrics.ts";
 import type { ComponentChildren, Ref } from "preact";
 import { useContext, useEffect } from "preact/hooks";
-import { type MenuHandle, type MenuItem, Menu } from "../components/Menu.tsx";
+import { Chevron, type MenuHandle, type MenuItem, Menu } from "../components/Menu.tsx";
 import { describeChange } from "../lib/changes.ts";
 import { articleFor, headline } from "../lib/headline.ts";
 import { chartMetric, daysOf, kindOf } from "../lib/series.ts";
@@ -74,13 +74,14 @@ export function Header(props: {
   actions: SiteActions;
   // Opens the custom range dialog.
   onCustom: () => void;
-  siteMenu?: Ref<MenuHandle>;
+  // Opens the site switcher under the site name; without it the name is plain text.
+  onSite?: (anchor: HTMLElement) => void;
   metricMenu?: Ref<MenuHandle>;
   stale?: boolean;
   // Goes between the sentence and the change sentence: the live count.
   children?: ComponentChildren;
 }) {
-  const { state, actions, onCustom, siteMenu, metricMenu, stale, children } = props;
+  const { state, actions, onCustom, onSite, metricMenu, stale, children } = props;
   const { bucket } = useContext(ChartContext);
   const { stats, site } = state;
   const today = siteToday(state.siteZone);
@@ -90,11 +91,13 @@ export function Header(props: {
     document.title = pageTitle({ site, rangeId: state.range });
   }, [site, state.range]);
 
-  const siteItems: MenuItem[] = state.sites.map((s) => ({ value: s, label: s, checked: s === site }));
-  const siteChip = (
-    <Menu items={siteItems} onPick={actions.selectSite} handle={siteMenu} label="Site">
+  const siteChip = onSite ? (
+    <button type="button" class="say-tok" aria-haspopup="menu" onClick={(e) => onSite(e.currentTarget)}>
       {site}
-    </Menu>
+      <Chevron />
+    </button>
+  ) : (
+    site
   );
 
   let sentence: ComponentChildren;

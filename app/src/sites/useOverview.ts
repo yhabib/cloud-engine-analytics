@@ -15,11 +15,18 @@ export type OverviewState =
       toHour: number;
       resources: CanisterResources | null;
       geoVersion: string | null;
+      // Site id → host of its first origin; empty unless the caller owns the sites.
+      hosts: Record<string, string>;
     }
   | { status: "empty-owner" }
   | { status: "empty-guest" }
   | { status: "not-owner" }
   | { status: "error"; error: string };
+
+// The host of the first origin that parses, or null.
+export function hostOf(origins: readonly string[]): string | null {
+  return URL.parse(origins[0] ?? "")?.host || null;
+}
 
 export function useOverview(client: FullClient | null, signedIn: boolean): { state: OverviewState; retry: () => void } {
   const [state, setState] = useState<OverviewState>({ status: "loading" });
@@ -44,8 +51,8 @@ export function useOverview(client: FullClient | null, signedIn: boolean): { sta
           if (cancelled) return;
           ids = listed.map((s) => s.id);
           for (const { id, origins } of listed) {
-            const origin = URL.parse(origins[0] ?? "");
-            if (origin?.host) hosts.set(id, origin.host);
+            const host = hostOf(origins);
+            if (host) hosts.set(id, host);
           }
           owner = true;
         } else {
@@ -73,6 +80,7 @@ export function useOverview(client: FullClient | null, signedIn: boolean): { sta
                 toHour,
                 resources: null,
                 geoVersion: null,
+                hosts: {},
               });
             }
           } catch (overviewError) {
@@ -122,7 +130,16 @@ export function useOverview(client: FullClient | null, signedIn: boolean): { sta
         if (cancelled) return;
         const summary = summarize(entries, toHour);
         const sites = summary.sites.map((site) => ({ ...site, host: hosts.get(site.site) }));
-        setState({ status: "ready", sites, all: summary.all, owner, toHour, resources, geoVersion });
+        setState({
+          status: "ready",
+          sites,
+          all: summary.all,
+          owner,
+          toHour,
+          resources,
+          geoVersion,
+          hosts: Object.fromEntries(hosts),
+        });
       } catch (error) {
         if (cancelled) return;
         setState({ status: "error", error: errorMessage(error) });

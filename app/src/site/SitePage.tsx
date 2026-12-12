@@ -1,9 +1,9 @@
 import type { ComponentChildren, ComponentType } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { AppHeader } from "../components/AppHeader.tsx";
-import { MemoryWarning } from "../components/MemoryWarning.tsx";
 import { Footer } from "../components/Footer.tsx";
 import type { MenuHandle } from "../components/Menu.tsx";
+import { SiteSwitcher, type SiteSwitcherHandle } from "../components/SiteSwitcher.tsx";
 import { Notice } from "../components/Notice.tsx";
 import { useAuth } from "../components/useAuth.ts";
 import { useClient } from "../components/useClient.ts";
@@ -14,7 +14,6 @@ import { FILTER_RANGE_TOO_LARGE } from "../lib/filters.ts";
 import { canisterParam } from "../lib/links.ts";
 import { siteToday } from "../lib/site-zone.ts";
 import { reportStatus } from "../lib/status.ts";
-import { ownerCommand } from "../lib/onboarding.ts";
 import { type Bucket, type Filter, parseParams, parseRoute, RANGES, sitePath } from "../lib/shared.ts";
 import { readSingleKeys, shortcutOf, writeSingleKeys } from "../lib/shortcuts.ts";
 import { ActiveFilters } from "./BarList.tsx";
@@ -29,7 +28,6 @@ import { ChartContext, type ChartLink } from "./scrub.ts";
 import { Sources } from "./Sources.tsx";
 import type { SiteActions, SiteState } from "./types.ts";
 import { useSite } from "./useSite.ts";
-import { Waiting } from "./Waiting.tsx";
 
 const NO_CANISTER =
   "This app does not know its analytics canister. Build it with ANALYTICS_CANISTER_ID, deploy it with icp deploy next to the analytics canister, or add ?canister=<canister-id> to the address for development.";
@@ -64,7 +62,7 @@ function Frame({ children }: { children: ComponentChildren }) {
       <div class="dash-sky">
         <div class="dash-wrap">
           <AppHeader page="dashboard" auth={auth} />
-          <MemoryWarning client={client} signedIn={auth.signedIn} />
+          <LazyMemoryWarning client={client} signedIn={auth.signedIn} />
           <div class="dash-say">
             <h1 class="say-h1">Dashboard</h1>
           </div>
@@ -102,7 +100,7 @@ function SiteView({ site }: { site: string }) {
   const [help, setHelp] = useState(false);
   const [custom, setCustom] = useState(false);
   const [singleKeys, setSingleKeys] = useState(() => readSingleKeys(safeStorage()));
-  const siteMenu = useRef<MenuHandle>(null);
+  const switcher = useRef<SiteSwitcherHandle>(null);
   const metricMenu = useRef<MenuHandle>(null);
 
   const now = useRef({ view, actions, stale, singleKeys });
@@ -115,7 +113,7 @@ function SiteView({ site }: { site: string }) {
       const action = shortcutOf(e, { singleKeys: single });
       if (!action) return;
       if (action === "site" || action === "metric") {
-        const menu = action === "site" ? siteMenu.current : metricMenu.current;
+        const menu = action === "site" ? switcher.current : metricMenu.current;
         if (menu) {
           e.preventDefault();
           menu.open();
@@ -160,28 +158,14 @@ function SiteView({ site }: { site: string }) {
     });
     body = <Notice text={NO_SITE} action={{ label: "Show all sites", href }} />;
   } else if (status === "waiting") {
-    body = <Waiting site={site} canisterId={canisterId} />;
+    body = <LazyWaiting site={site} canisterId={canisterId} />;
   } else if (status === "error") {
     if (state.error === FILTER_RANGE_TOO_LARGE) {
       body = <Notice text={FILTER_RANGE_TOO_LARGE} />;
     } else if (state.error === NOT_PUBLIC && !auth.signedIn) {
       body = <Notice text={NOT_PUBLIC} />;
     } else if (state.error === NOT_PUBLIC && !state.owner) {
-      body = (
-        <div class="dashboard__state onboarding">
-          <p>This Internet Identity is not an owner yet.</p>
-          <p>
-            Your principal: <code data-principal>{auth.principal}</code>
-          </p>
-          <p>An owner or a controller of the canister can add it with this command:</p>
-          <pre class="snippet">
-            <code data-command>{ownerCommand(canisterId, auth.principal)}</code>
-          </pre>
-          <button type="button" class="button" onClick={actions.retry}>
-            Check again
-          </button>
-        </div>
-      );
+      body = <LazyNotOwner canisterId={canisterId} principal={auth.principal} onRetry={actions.retry} />;
     } else {
       body = (
         <div class="dashboard__state dashboard__state--error" role="alert">
@@ -204,8 +188,22 @@ function SiteView({ site }: { site: string }) {
     <ChartContext.Provider value={link}>
       <div class="dash-sky">
         <div class="dash-wrap">
-          <AppHeader page="dashboard" auth={auth} onJump={() => setHelp(true)} />
-          <MemoryWarning client={client} signedIn={auth.signedIn} />
+          <AppHeader
+            page="dashboard"
+            auth={auth}
+            onJump={() => setHelp(true)}
+            switcher={
+              <SiteSwitcher
+                client={client}
+                signedIn={auth.signedIn}
+                site={site}
+                canister={canister ?? undefined}
+                onPick={actions.selectSite}
+                handle={switcher}
+              />
+            }
+          />
+          <LazyMemoryWarning client={client} signedIn={auth.signedIn} />
           <p class="dash-message" id="message" role="status">
             {auth.error}
           </p>
@@ -214,7 +212,7 @@ function SiteView({ site }: { site: string }) {
               state={view}
               actions={actions}
               onCustom={() => setCustom(true)}
-              siteMenu={siteMenu}
+              onSite={(el) => switcher.current?.open(el)}
               metricMenu={metricMenu}
               stale={stale}
             >
@@ -296,6 +294,9 @@ function lazy<P extends object>(load: () => Promise<ComponentType<P>>) {
 const LazyEvents = lazy(() => import("./Events.tsx").then((m) => m.Events));
 const LazyGoals = lazy(() => import("./Goals.tsx").then((m) => m.Goals));
 const LazyFunnels = lazy(() => import("./Funnels.tsx").then((m) => m.Funnels));
+const LazyWaiting = lazy(() => import("./Waiting.tsx").then((m) => m.Waiting));
+const LazyNotOwner = lazy(() => import("./Waiting.tsx").then((m) => m.NotOwner));
+const LazyMemoryWarning = lazy(() => import("../components/MemoryWarning.tsx").then((m) => m.MemoryWarning));
 const LazyHelp = lazy(() => import("./Help.tsx").then((m) => m.Help));
 const LazyRangeDialog = lazy(() => import("./RangeDialog.tsx").then((m) => m.RangeDialog));
 
