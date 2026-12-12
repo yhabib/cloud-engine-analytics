@@ -1,6 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { AppHeader } from "../components/AppHeader.tsx";
+import { SiteSwitcher, type SiteSwitcherHandle } from "../components/SiteSwitcher.tsx";
 import { MemoryWarning } from "../components/MemoryWarning.tsx";
 import { Footer } from "../components/Footer.tsx";
 import { Notice } from "../components/Notice.tsx";
@@ -31,11 +32,18 @@ export function SitesPage() {
   const [sort, setSort] = useState<SortId>(DEFAULT_SORT);
   const [hour, setHour] = useState<number | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  const switcher = useRef<SiteSwitcherHandle>(null);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (document.querySelector(".pick-menu:popover-open, dialog[open]")) return;
-      if (shortcutOf(e) !== "search") return;
+      const action = shortcutOf(e);
+      if (action === "site" && switcher.current) {
+        e.preventDefault();
+        switcher.current.open();
+        return;
+      }
+      if (action !== "search") return;
       const input = searchRef.current;
       if (!input) return;
       e.preventDefault();
@@ -181,7 +189,20 @@ export function SitesPage() {
     <>
       <div class="dash-sky">
         <div class="dash-wrap">
-          <AppHeader page="dashboard" auth={auth} />
+          <AppHeader
+            page="dashboard"
+            auth={auth}
+            switcher={
+              <SiteSwitcher
+                client={client}
+                signedIn={auth.signedIn}
+                site={null}
+                canister={canister}
+                overview={state}
+                handle={switcher}
+              />
+            }
+          />
           <MemoryWarning client={client} signedIn={auth.signedIn} />
           <p class="dash-message" id="message" role="status">
             {auth.error}

@@ -339,6 +339,47 @@
   }
 }
 
+.dash .dash-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  min-width: 0;
+  padding: 0 8px 0 7px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--dash-field);
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  transition:
+    background 120ms ease,
+    transform 140ms var(--ease-out);
+}
+
+.dash .dash-switch span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dash .dash-switch svg {
+  flex: none;
+  color: var(--dash-ink-3);
+}
+
+.dash .dash-switch:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .dash .dash-switch:hover {
+    background: var(--dash-field-hover);
+  }
+}
+
 @media (max-width: 900px) {
   .dash .dash-wrap {
     padding: 0 20px;
