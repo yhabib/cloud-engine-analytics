@@ -160,38 +160,81 @@ export function noteLabel(day: number, text: string): string {
   return `Note on ${shortDate.format(new Date(day * DAY_MS))}: ${text}`;
 }
 
+export type Bar = { x: number; y: number; width: number; height: number };
+
+const MAX_BAR = 24;
+const MAX_PAIRED_BAR = 11;
+const OVERLAY_SLOT = 22;
+
+/**
+ * Which bucket is still filling: today for days, the current month for months, the current
+ * hour for hours. -1 for minutes, and for a closed range that does not reach now.
+ */
+export function partialIndex(series: readonly Bucket[], kind: string, today: number, nowMs: number): number {
+  if (kind === "day") return series.findIndex((b) => b.start === today);
+  if (kind === "month") {
+    const now = new Date(today * DAY_MS);
+    return series.findIndex((b) => {
+      const date = new Date(Number(b.start) * DAY_MS);
+      return date.getUTCFullYear() === now.getUTCFullYear() && date.getUTCMonth() === now.getUTCMonth();
+    });
+  }
+  if (kind === "hour") {
+    const hour = Math.floor(nowMs / 3600000);
+    return series.findIndex((b) => b.hour === hour);
+  }
+  return -1;
+}
+
+/**
+ * Bar rectangles for the values and, in the same slots, for the previous period.
+ * A bar is at most 24 px wide, 11 px when two share a slot (previous left, current right).
+ * A slot under 22 px with a comparison puts a thinner current bar over the previous one.
+ */
 export function plotCoordinates(
   values: readonly (number | null)[],
   top: number,
   { width, height }: { width: number; height: number },
+  previousValues: readonly (number | null)[] = [],
 ) {
-  const step = values.length ? width / values.length : 0;
-  const barWidth = Math.max(0, step - Math.min(width > 900 ? 4 : 2, step / 2));
-  const points = barHeights(values, top).map((percent, i) => {
+  const slot = values.length ? width / values.length : 0;
+  const compared = previousValues.length > 0;
+  const room = Math.max(0, slot - Math.min(width > 900 ? 4 : 2, slot / 2));
+  const overlay = compared && slot < OVERLAY_SLOT;
+  const paired = compared && !overlay;
+  const wide = Math.min(MAX_BAR, room);
+  const half = Math.max(0, Math.min(MAX_PAIRED_BAR, (room - 2) / 2));
+  const thin = Math.min(wide, Math.max(2, Math.round(wide * 0.45)));
+  const barOf = (percent: number | null, x: number, w: number): Bar | null => {
     if (percent === null) return null;
     const h = (percent / 100) * height;
-    const x = (i + 0.5) * step;
     const barHeight = h > 0 ? Math.min(height, Math.max(2, h)) : 0;
-    return {
-      x,
-      y: height - h,
-      bar: { x: x - barWidth / 2, y: height - barHeight, width: barWidth, height: barHeight },
-    };
+    return { x, y: height - barHeight, width: w, height: barHeight };
+  };
+  const points = barHeights(values, top).map((percent, i) => {
+    if (percent === null) return null;
+    const center = (i + 0.5) * slot;
+    const w = paired ? half : overlay ? thin : wide;
+    const x = paired ? center + 1 : center - w / 2;
+    return { x: center, y: height - (percent / 100) * height, bar: barOf(percent, x, w) as Bar };
   });
-
-  return { points, line: linePath(points) };
+  const previousBars = compared
+    ? barHeights(
+        values.map((_, i) => previousValues[i] ?? null),
+        top,
+      ).map((percent, i) => {
+        const center = (i + 0.5) * slot;
+        return paired ? barOf(percent, center - 1 - half, half) : barOf(percent, center - wide / 2, wide);
+      })
+    : [];
+  return { points, previousBars, slot, paired };
 }
 
-function linePath(points: readonly ({ x: number; y: number } | null)[]): string {
-  const path: string[] = [];
-  let connected = false;
-  for (const point of points) {
-    if (point) {
-      const coordinates = `${point.x.toFixed(2)} ${point.y.toFixed(2)}`;
-      // The zero-length segment lets an isolated point render with a round line cap.
-      path.push(connected ? `L${coordinates}` : `M${coordinates} L${coordinates}`);
-    }
-    connected = point !== null;
-  }
-  return path.join(" ");
+/**
+ * A bar as a path: round at the data end (top), square at the base.
+ */
+export function barPath({ x, y, width, height }: Bar, radius: number): string {
+  const r = Math.max(0, Math.min(radius, width / 2, height));
+  const f = (n: number) => Number(n.toFixed(2));
+  return `M${f(x)} ${f(y + height)}V${f(y + r)}a${r} ${r} 0 0 1 ${r} ${-r}h${f(width - 2 * r)}a${r} ${r} 0 0 1 ${r} ${r}V${f(y + height)}Z`;
 }
