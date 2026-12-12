@@ -11,6 +11,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ### Added
 
+- Dashboard app: a sticky control bar under the sentence with the period as buttons, the live count and the comparison switch. The keys 1 to 6 pick the metric.
 - Dashboard app: a quiet top bar with a "Jump to" button (opens the keyboard shortcuts for now) and an account menu that holds the principal, the nav links on small screens and Sign out.
 - Site page: the Countries panel uses the countries from the IP when the range has them (else the time zones), filters by `country`, and shows the DB-IP attribution; owners see the version of the country table on `/`.
 - Dashboard app: the site chart draws thin bars (24 px at most), shows the previous period as a paired bar in the same slot, shades the bucket that is still filling ("Today so far"), draws Realtime as bars, and has a legend line under the axis. The bars grow only after a period change by pointer.

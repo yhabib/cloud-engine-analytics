@@ -99,8 +99,8 @@ test("drag across days to zoom and return to the last 30 days", async ({ page })
   await page.keyboard.press("Escape");
   await expect(brush).toHaveCount(0);
   await page.mouse.up();
-  const period = page.getByRole("button", { name: "last 30 days", exact: true });
-  await expect(period).toBeVisible();
+  const period = page.getByRole("group", { name: "Period" }).getByRole("button", { name: "Last 30 days" });
+  await expect(period).toHaveAttribute("aria-pressed", "true");
 
   await drag();
   await page.mouse.up();
@@ -109,7 +109,7 @@ test("drag across days to zoom and return to the last 30 days", async ({ page })
   const back = legend.getByRole("button", { name: "Back to 30 days" });
   await expect(back).toBeVisible();
   await back.click();
-  await expect(period).toBeVisible();
+  await expect(period).toHaveAttribute("aria-pressed", "true");
   await expect(back).toHaveCount(0);
 });
 
@@ -141,8 +141,7 @@ test("Last 7 days compares all tiles and can draw the previous period", async ({
   await expect(page.locator("#plot [role=img]")).toHaveAccessibleName(/show the previous period\. Drag to zoom\.$/);
   await expect(page.locator("#plot-legend")).toContainText("Period before");
 
-  await page.getByRole("button", { name: "last 7 days" }).click();
-  await page.getByRole("menuitemradio", { name: /^Last 30 days/ }).click();
+  await page.getByRole("group", { name: "Period" }).getByRole("button", { name: "Last 30 days" }).click();
   await expect(toggle).toBeChecked();
   await expect(line.first()).toBeVisible();
   await toggle.uncheck();
@@ -179,8 +178,7 @@ test.describe("hourly chart", () => {
   test("the hourly range can switch from the site zone to UTC", async ({ page }) => {
     await page.clock.setFixedTime(NOW);
     await page.goto(SITE);
-    await page.getByRole("button", { name: "last 30 days" }).click();
-    await page.getByRole("menuitemradio", { name: /^Today/ }).click();
+    await page.getByRole("group", { name: "Period" }).getByRole("button", { name: "Today" }).click();
     const toggle = page.getByRole("checkbox", { name: "Hours in UTC" });
     await expect(toggle).not.toBeChecked();
     await expect(page.locator("#zone-note")).toHaveText("Hours and days are in UTC.");
@@ -444,13 +442,17 @@ test.describe("switch row under the chart", () => {
   }
 
   for (const viewport of VIEWPORTS) {
-    test(`previous period switch and note share a center line at ${viewport.width}px`, async ({ page }) => {
+    test(`the previous period switch sits in the bar, the zone note in its own row at ${viewport.width}px`, async ({
+      page,
+    }) => {
       await page.setViewportSize(viewport);
       await page.clock.setFixedTime(NOW);
       await page.goto(`${SITE}&range=7d`);
       await expect(page.getByRole("checkbox", { name: "Compare with previous period" })).toBeVisible();
       await expect(page.locator("#previous-switch-label")).toHaveText("Compare with previous period");
-      await expectCentered(page, viewport.width, [["#previous-switch-label", "#zone-note"]]);
+      await expect(page.locator(".bar #previous-switch-label")).toBeVisible();
+      await expect(page.locator("#zone #previous-switch-label")).toHaveCount(0);
+      await expectCentered(page, viewport.width, [["#zone-note"]]);
     });
 
     test(`the hourly switch row stays aligned at ${viewport.width}px`, async ({ page }) => {
@@ -459,12 +461,8 @@ test.describe("switch row under the chart", () => {
       await page.goto(`${SITE}&range=today`);
       await expect(page.getByRole("checkbox", { name: "Hours in UTC" })).toBeVisible();
       await expect(page.getByRole("checkbox", { name: "Compare with previous period" })).toBeVisible();
-      const switches = ["#zone-switch-label", "#previous-switch-label"];
-      await expectCentered(
-        page,
-        viewport.width,
-        viewport.width === 390 ? [switches, ["#zone-note"]] : [[...switches, "#zone-note"]],
-      );
+      await expect(page.locator(".bar #previous-switch-label")).toBeVisible();
+      await expectCentered(page, viewport.width, [["#zone-switch-label", "#zone-note"]]);
     });
 
     test(`the note fits without switches at ${viewport.width}px`, async ({ page }) => {

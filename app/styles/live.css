@@ -7,19 +7,26 @@
 .dash .dash-live {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  margin-top: 14px;
-  padding: 0;
+  gap: 9px;
+  height: 36px;
+  margin-left: auto;
+  padding: 0 12px;
   border: 0;
-  background: none;
+  border-radius: var(--radius-md);
+  background: transparent;
   color: var(--dash-ink-2);
   font: inherit;
-  font-size: var(--t-15);
+  font-size: var(--t-14);
+  font-weight: 500;
   cursor: pointer;
+  transition: background 120ms ease;
 }
 
-.dash .dash-live:hover {
-  color: var(--dash-ink);
+@media (hover: hover) and (pointer: fine) {
+  .dash .dash-live:hover {
+    background: var(--dash-wash);
+    color: var(--dash-ink);
+  }
 }
 
 .dash .dash-live[hidden] {
@@ -32,4 +39,35 @@
   border-radius: var(--radius-full);
   background: var(--dash-live-dot);
   flex: none;
+}
+
+.dash .dash-live .dash-live-dot {
+  position: relative;
+}
+
+.dash .dash-live .dash-live-dot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--dash-live-dot);
+  animation: dash-pulse 2.4s var(--ease-out) infinite;
+}
+
+@keyframes dash-pulse {
+  from {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  to {
+    transform: scale(3.2);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dash .dash-live .dash-live-dot::after {
+    animation: none;
+    display: none;
+  }
 }

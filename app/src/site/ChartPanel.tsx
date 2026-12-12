@@ -22,8 +22,7 @@ const durationDateFormat = new Intl.DateTimeFormat("en-US", {
 });
 
 export function ChartPanel({ state, actions }: { state: SiteState; actions: SiteActions }) {
-  const { lower } = useContext(ChartContext);
-  const [showPrevious, setShowPrevious] = useState(false);
+  const { lower, showPrevious } = useContext(ChartContext);
   const [chart, setChart] = useState<typeof import("./Chart.tsx")>();
   const { Chart, ChartAxis } = chart ?? {};
   // Fetch the plot code while the dashboard loads the report.
@@ -118,18 +117,6 @@ export function ChartPanel({ state, actions }: { state: SiteState; actions: Site
                     Hours in UTC
                   </label>
                 )}
-                {previous.length > 0 && (
-                  <label class="dash-zone-switch" id="previous-switch-label">
-                    <input
-                      type="checkbox"
-                      class="switch"
-                      id="previous-switch"
-                      checked={showPrevious}
-                      onChange={(event) => setShowPrevious(event.currentTarget.checked)}
-                    />{" "}
-                    Compare with previous period
-                  </label>
-                )}
                 <p class="dash-zone-note" id="zone-note">
                   {zoneNote({ kind, zone }, state.siteZone)}
                 </p>
@@ -144,6 +131,24 @@ export function ChartPanel({ state, actions }: { state: SiteState; actions: Site
           lower,
         )}
     </>
+  );
+}
+
+// The switch of the control bar: the period before as a second line on the chart.
+export function CompareSwitch({ state }: { state: SiteState }) {
+  const { showPrevious, setShowPrevious } = useContext(ChartContext);
+  if (!previousSeriesOf(state, kindOf(state, siteToday(state.siteZone))).length) return null;
+  return (
+    <label class="dash-zone-switch" id="previous-switch-label">
+      <input
+        type="checkbox"
+        class="switch"
+        id="previous-switch"
+        checked={showPrevious}
+        onChange={(event) => setShowPrevious(event.currentTarget.checked)}
+      />{" "}
+      Compare with previous period
+    </label>
   );
 }
 

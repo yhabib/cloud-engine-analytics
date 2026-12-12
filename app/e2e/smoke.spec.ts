@@ -9,12 +9,13 @@ test("dashboard smoke", async ({ page }) => {
   await step(page, "open the landing site", async () => {
     await page.getByRole("link", { name: "landing" }).click();
     await expect(page).toHaveURL(/\/site\/\?.*id=landing/);
-    await expect(page.getByRole("button", { name: /last 30 days/i })).toBeVisible();
+    await expect(
+      page.getByRole("group", { name: "Period" }).getByRole("button", { name: "Last 30 days" }),
+    ).toBeVisible();
   });
 
   await step(page, "change the range to the last 7 days", async () => {
-    await page.getByRole("button", { name: /last 30 days/i }).click();
-    await page.getByRole("menuitemradio", { name: "Last 7 days" }).click();
+    await page.getByRole("group", { name: "Period" }).getByRole("button", { name: "Last 7 days" }).click();
     await expect(page).toHaveURL(/range=7d/);
   });
 
