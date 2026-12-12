@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { goalRows, moneyText, rateText, revenueText, type GoalRow } from "./conversions.ts";
+import { goalRows, moneyText, rateText, revenueCell, revenueText, type GoalRow } from "./conversions.ts";
 
 describe("goalRows", () => {
   it("computes rates in stored order", () => {
@@ -233,5 +233,28 @@ describe("revenueText", () => {
   it("is empty without currency or revenue", () => {
     expect(revenueText(row(null, null, null))).toBe("");
     expect(revenueText(row("USD", null, null))).toBe("");
+  });
+});
+
+describe("revenueCell", () => {
+  const base: GoalRow = {
+    name: "Purchase",
+    visitors: 1,
+    conversions: 1,
+    rate: null,
+    currency: "USD",
+    revenue: 59970,
+    revenueCount: null,
+    average: 19990,
+  };
+  it("has text and label with a currency", () => {
+    expect(revenueCell(base)).toEqual({ text: "$59.97", label: "$59.97 revenue · $19.99 average" });
+  });
+  it("has no average in the label without one", () => {
+    expect(revenueCell({ ...base, average: null })).toEqual({ text: "$59.97", label: "$59.97 revenue" });
+  });
+  it("is an en dash without a currency or revenue", () => {
+    expect(revenueCell({ ...base, currency: null })).toEqual({ text: "–", label: "No revenue" });
+    expect(revenueCell({ ...base, revenue: null })).toEqual({ text: "–", label: "No revenue" });
   });
 });

@@ -54,7 +54,7 @@ export function BarList(props: {
   rates?: boolean;
   onFilter?: (filter: Filter) => void;
   // Column heads above the rows, on the same grid.
-  columns?: { name: string; value: string };
+  columns?: { name: string; value: string; rate?: string; second?: string };
 }) {
   const { items, limit, shared = true, fixedMax, rates = false, onFilter, columns } = props;
   const active = useContext(ActiveFilters);
@@ -66,10 +66,15 @@ export function BarList(props: {
   return (
     <>
       {columns ? (
-        <div class={`ledger-colhead${shared ? "" : " ledger-colhead--plain"}`} aria-hidden="true">
+        <div
+          class={`ledger-colhead${shared ? "" : " ledger-colhead--plain"}${columns.second ? " ledger-colhead--second" : ""}`}
+          aria-hidden="true"
+        >
           <span>{columns.name}</span>
           <span>{columns.value}</span>
           {shared ? <span>Share</span> : null}
+          {columns.rate ? <span>{columns.rate}</span> : null}
+          {columns.second ? <span>{columns.second}</span> : null}
         </div>
       ) : null}
       <ul class={cls}>
@@ -120,11 +125,11 @@ export function BarList(props: {
                 </span>
               ) : null}
               {second?.label ? (
-                <span class="ledger-share" role="img" title={second.label} aria-label={second.label}>
+                <span class="ledger-share ledger-second" role="img" title={second.label} aria-label={second.label}>
                   {second.text}
                 </span>
               ) : second ? (
-                <span class="ledger-share">{second.text}</span>
+                <span class="ledger-share ledger-second">{second.text}</span>
               ) : null}
               {value !== null && (
                 <span class="ledger-bar" style={`width:${barWidth(value, max)}%`} aria-hidden="true" />

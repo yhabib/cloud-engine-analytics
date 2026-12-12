@@ -61,6 +61,13 @@ export function rateOf(visitors: unknown, total: unknown): string {
   return v > 0 && t > 0 ? RATE.format(v / t) : "";
 }
 
+// Like rateOf, but never above 100%: the two counts can come from different windows.
+export function eventRate(visitors: unknown, todayVisitors: unknown): string {
+  const v = Number(visitors);
+  const t = Number(todayVisitors);
+  return v > 0 && t > 0 ? RATE.format(Math.min(1, v / t)) : "";
+}
+
 export const isDirect = (key: string): boolean => key === "" || key === "(none)";
 
 export const referrerName = (key: string): string => (isDirect(key) ? "Direct" : key);

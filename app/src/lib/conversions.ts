@@ -33,6 +33,12 @@ export function revenueText(row: GoalRow): string {
   return row.average === null ? total : `${total} · ${moneyText(row.average, row.currency)} average`;
 }
 
+// The revenue column of a goal: the total as text and the full wording as label.
+export function revenueCell(row: GoalRow): { text: string; label: string } {
+  if (row.currency === null || row.revenue === null) return { text: "–", label: "No revenue" };
+  return { text: moneyText(row.revenue, row.currency), label: revenueText(row) };
+}
+
 export function goalRows(c: Conversions): GoalRow[] {
   const total = Number(c.visitors) || 0;
   return c.goals.map((g) => {

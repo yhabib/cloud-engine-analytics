@@ -115,8 +115,11 @@ test("events: names, counts and rates of visitors", async ({ page }) => {
   const rows = events.locator(".ledger-row");
   await expect(rows).toHaveCount(2);
   await expect(rows.nth(0).locator(".ledger-key")).toHaveText("signup");
-  await expect(rows.nth(0).locator(".ledger-value")).toHaveText("120 times");
-  await expect(rows.nth(0).locator(".ledger-share")).toHaveAttribute("aria-label", /\d+% of visitors/);
+  await expect(rows.nth(0).locator(".ledger-value")).toHaveText(/^\d+$/);
+  await expect(rows.nth(0).locator(".ledger-share").first()).toHaveAttribute("aria-label", /\d+% of visitors/);
+  await expect(rows.nth(0).locator(".ledger-second")).toHaveText("120");
+  await expect(rows.nth(0).locator(".ledger-second")).toHaveAttribute("aria-label", "120 times");
+  await expect(events.locator(".ledger-colhead")).toHaveText("EventVisitorsRateTimes");
   await expect(rows.nth(1).locator(".ledger-key")).toHaveText("download");
   await expect(page.locator(".ledger-rejected-note")).toContainText("7 beacons were turned away");
 });
