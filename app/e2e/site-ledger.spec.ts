@@ -202,3 +202,43 @@ test("Devices has three sections without tabs and a Screens bar", async ({ page 
   await expect(split).toHaveAttribute("aria-label", /^Desktop \d+%/);
   await expect(split.locator("span")).not.toHaveCount(0);
 });
+
+test("first-load tile row and plot keep the same height after data loads", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("e2e-hold-stats", "1"));
+  await page.goto(SITE);
+  await expect(page.locator(".dash-frame .metric-tile")).toHaveCount(6);
+  const frameTiles = await page.locator(".dash-frame .metric-row").boundingBox();
+  const framePlot = await page.locator(".dash-frame .plot-chart").boundingBox();
+  expect(frameTiles).not.toBeNull();
+  expect(framePlot).not.toBeNull();
+
+  await page.addInitScript(() => localStorage.removeItem("e2e-hold-stats"));
+  await page.evaluate(() => localStorage.removeItem("e2e-hold-stats"));
+  await page.reload();
+  await expect(page.locator("#metrics .metric-btn")).toHaveCount(6);
+  const loadedTiles = await page.locator("#metrics").boundingBox();
+  const loadedPlot = await page.locator("#plot").boundingBox();
+  expect(loadedTiles).not.toBeNull();
+  expect(loadedPlot).not.toBeNull();
+  expect(Math.abs(frameTiles!.height - loadedTiles!.height)).toBeLessThanOrEqual(2);
+  expect(Math.abs(framePlot!.height - loadedPlot!.height)).toBeLessThanOrEqual(2);
+});
+
+test("an empty filtered list says why and offers a button to clear filters", async ({ page }) => {
+  await page.goto(`${SITE}&f.path=/no-such-page`);
+  const panel = page.locator("#ledger-panel-top-pages");
+  await expect(panel.locator(".ledger-empty")).toContainText("No visitors in this period.");
+  const clear = panel.getByRole("button", { name: "Clear the filters" });
+  await expect(clear).toBeVisible();
+  await clear.click();
+  await expect(page).not.toHaveURL(/f\.path=/);
+  await expect(panel.locator(".ledger-row").first().locator(".ledger-key")).toHaveText("/");
+});
+
+test("an empty unfiltered list shows the empty text and no clear button", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("e2e-empty-stats", "1"));
+  await page.goto(SITE);
+  const panel = page.locator("#ledger-panel-top-pages");
+  await expect(panel.locator(".ledger-empty")).toHaveText("No visitors in this period.");
+  await expect(panel.getByRole("button", { name: "Clear the filters" })).toHaveCount(0);
+});

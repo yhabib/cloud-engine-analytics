@@ -73,6 +73,7 @@ const ownerOnly = (): Promise<never> | null =>
 const noPublicSites = () => localStorage.getItem("e2e-no-public-sites") === "1";
 const lowMemory = () => localStorage.getItem("e2e-low-memory") === "1";
 const zeroCycles = () => localStorage.getItem("e2e-zero-cycles") === "1";
+const emptyStats = () => localStorage.getItem("e2e-empty-stats") === "1";
 const readable = (site: string, viewer: string[] | null) =>
   data.sites.some((s) => s.id === site && ((s.isPublic && !noPublicSites()) || viewer?.includes(site)));
 const guard = (site: string) => {
@@ -101,7 +102,7 @@ function stats(site: string, from: number, to: number) {
   const durations = rawDurations
     .map(({ daysAgo, ...d }) => ({ day: today() - daysAgo, ...d }))
     .filter((d) => d.day >= from && d.day <= to);
-  const rows = (rs: Row[]) => rs.map((r) => ({ ...r, views: Math.round(r.views * scale) }));
+  const rows = (rs: Row[]) => (emptyStats() ? [] : rs.map((r) => ({ ...r, views: Math.round(r.views * scale) })));
   return {
     site,
     from,
@@ -224,6 +225,7 @@ export function createClient(
       return ownerOnly() ?? later(lowMemory() ? { ...base, memoryBytes: 2899102925 } : base);
     },
     stats: async (site: string, from: number, to: number) => {
+      if (localStorage.getItem("e2e-hold-stats") === "1") return new Promise<never>(() => {});
       if (localStorage.getItem("e2e-fail-stats") === "1") throw new Error("stats unavailable");
       return clone(stats(site, from, to));
     },
@@ -233,7 +235,10 @@ export function createClient(
       to: number,
       filters: { dimension: string; keys: string[] }[],
       recut?: boolean,
-    ) => clone(filteredStats(site, from, to, filters, recut)),
+    ) => {
+      if (localStorage.getItem("e2e-hold-stats") === "1") return new Promise<never>(() => {});
+      return clone(filteredStats(site, from, to, filters, recut));
+    },
     conversions: async (site: string, from: number, to: number, filters: { dimension: string; keys: string[] }[]) => {
       guard(site);
       const fs = filteredStats(site, from, to, filters);

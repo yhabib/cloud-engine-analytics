@@ -14,9 +14,9 @@ import { FILTER_RANGE_TOO_LARGE } from "../lib/filters.ts";
 import { canisterParam } from "../lib/links.ts";
 import { siteToday } from "../lib/site-zone.ts";
 import { reportStatus } from "../lib/status.ts";
-import { type Bucket, type Filter, parseParams, parseRoute, RANGES, sitePath } from "../lib/shared.ts";
+import { type Bucket, METRICS, parseRoute, RANGES, sitePath } from "../lib/shared.ts";
 import { readSingleKeys, shortcutOf, writeSingleKeys } from "../lib/shortcuts.ts";
-import { ActiveFilters } from "./BarList.tsx";
+import { ActiveFilters, RuledRows } from "./BarList.tsx";
 import { ChartPanel } from "./ChartPanel.tsx";
 import { Devices } from "./Devices.tsx";
 import { FilterBar } from "./FilterBar.tsx";
@@ -32,28 +32,18 @@ const NO_CANISTER =
   "This app does not know its analytics canister. Build it with ANALYTICS_CANISTER_ID, deploy it with icp deploy next to the analytics canister, or add ?canister=<canister-id> to the address for development.";
 const NO_PAGE = "This page does not exist.";
 
+const allSites = (text: string, canister?: string) => (
+  <Notice text={text} action={{ label: "Show all sites", href: sitePath(null, { canister }) }} />
+);
+
 // The route decides; the hooks of a site live in SiteView.
 export function SitePage() {
-  const route = parseRoute(window.location.pathname, window.location.search);
-  if (route.name !== "site") {
-    const canister = canisterParam(window.location.search) ?? undefined;
-    return (
-      <Frame>
-        <Notice
-          text={NO_PAGE}
-          action={{
-            label: "Show all sites",
-            href: sitePath(null, { canister }),
-          }}
-        />
-      </Frame>
-    );
-  }
-  return <SiteView site={route.site} />;
+  const route = parseRoute(location.pathname, location.search);
+  return route.name === "site" ? <SiteView site={route.site} /> : <NotFound />;
 }
 
 // The page without a site: the header, a message and the footer.
-function Frame({ children }: { children: ComponentChildren }) {
+function NotFound() {
   const auth = useAuth();
   const client = useClient(auth);
   return (
@@ -67,7 +57,7 @@ function Frame({ children }: { children: ComponentChildren }) {
           </div>
         </div>
       </div>
-      <main class="dash-wrap dash-main">{children}</main>
+      <main class="dash-wrap dash-main">{allSites(NO_PAGE, canisterParam(location.search) ?? undefined)}</main>
       <Footer client={client} />
     </>
   );
@@ -78,7 +68,7 @@ function SiteView({ site }: { site: string }) {
   const client = useClient(auth);
   const credit = <LazyAttribution client={client} />;
   const canisterId = pageCanisterId();
-  const canister = canisterParam(window.location.search);
+  const canister = canisterParam(location.search);
   const { state, actions } = useSite({
     client,
     site,
@@ -112,26 +102,20 @@ function SiteView({ site }: { site: string }) {
       const { view: v, actions: a, stale: frozen, singleKeys: single } = now.current;
       const action = shortcutOf(e, { singleKeys: single });
       if (!action) return;
-      if (action === "site" || action === "metric") {
-        const menu = action === "site" ? switcher.current : metricMenu.current;
-        if (menu) {
-          e.preventDefault();
-          menu.open();
-        }
+      const menu = action === "site" ? switcher.current : action === "metric" ? metricMenu.current : null;
+      if (menu) {
+        e.preventDefault();
+        menu.open();
       } else if (action === "custom") {
         if (!frozen && v.stats && v.from !== null && v.to !== null) {
           e.preventDefault();
           setCustom(true);
         }
-      } else if (RANGES.some((r) => r.id === action)) {
-        a.selectRange(action);
-      } else if (action === "prev" || action === "next") {
+      } else if (RANGES.some((r) => r.id === action)) a.selectRange(action);
+      else if (action === "prev" || action === "next") {
         if (!frozen && v.stats) controls.current?.step(action === "prev" ? -1 : 1);
-      } else if (action === "escape") {
-        controls.current?.reset();
-      } else if (action === "help") {
-        setHelp((open) => !open);
-      }
+      } else if (action === "escape") controls.current?.reset();
+      else if (action === "help") setHelp((open) => !open);
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
@@ -139,49 +123,41 @@ function SiteView({ site }: { site: string }) {
 
   const { stats } = view;
   const status = state.status;
-  const text = stats
-    ? stale
+  const firstLoad = Boolean(canisterId) && !stats && status === "loading";
+  const text =
+    stale || (!stats && status === "loading")
       ? reportStatus({ kind: "loading" })
-      : reportStatus({ kind: "report", site, rangeId: view.range })
-    : status === "loading"
-      ? reportStatus({ kind: "loading" })
-      : "";
+      : stats
+        ? reportStatus({ kind: "report", site, rangeId: view.range })
+        : "";
 
   let body: ComponentChildren = null;
   if (!canisterId) {
     body = <Notice text={NO_CANISTER} action={{ label: "Read the docs", href: docsUrl() }} />;
   } else if (stats) {
-    body = <Report state={view} actions={actions} credit={credit} />;
+    body = <Report state={view} stats={stats} actions={actions} credit={credit} />;
   } else if (status === "not-found") {
-    const href = sitePath(null, {
-      canister: canisterParam(window.location.search) ?? undefined,
-    });
-    body = <Notice text={NO_SITE} action={{ label: "Show all sites", href }} />;
+    body = allSites(NO_SITE, canister ?? undefined);
   } else if (status === "waiting") {
     body = <LazyWaiting site={site} canisterId={canisterId} />;
   } else if (status === "error") {
-    if (state.error === FILTER_RANGE_TOO_LARGE) {
-      body = <Notice text={FILTER_RANGE_TOO_LARGE} />;
-    } else if (state.error === NOT_PUBLIC && !auth.signedIn) {
-      body = <Notice text={NOT_PUBLIC} />;
-    } else if (state.error === NOT_PUBLIC && !state.owner) {
-      body = <LazyNotOwner canisterId={canisterId} principal={auth.principal} onRetry={actions.retry} />;
-    } else {
-      body = (
+    const err = state.error;
+    const notPublic = err === NOT_PUBLIC;
+    body =
+      err === FILTER_RANGE_TOO_LARGE || (notPublic && !auth.signedIn) ? (
+        <Notice text={err} />
+      ) : notPublic && !state.owner ? (
+        <LazyNotOwner canisterId={canisterId} principal={auth.principal} onRetry={actions.retry} />
+      ) : (
         <div class="dashboard__state dashboard__state--error" role="alert">
-          <p>{state.error}</p>
+          <p>{err}</p>
           <button type="button" class="button" onClick={actions.retry}>
             Retry
           </button>
         </div>
       );
-    }
   } else {
-    body = (
-      <div class="dashboard__state" aria-busy="true">
-        <p>Loading…</p>
-      </div>
-    );
+    body = <ReportFrame />;
   }
 
   return (
@@ -221,6 +197,7 @@ function SiteView({ site }: { site: string }) {
           </div>
           <FilterBar state={view} actions={actions} />
           <ChartPanel state={view} actions={actions} />
+          {firstLoad && <SkyFrame />}
         </div>
       </div>
       <div style="display: contents" ref={setLower} />
@@ -235,7 +212,7 @@ function SiteView({ site }: { site: string }) {
       <Footer client={client} credit={credit} />
       {help && (
         <LazyHelp
-          open={help}
+          open
           onClose={() => setHelp(false)}
           singleKeys={singleKeys}
           onSingleKeys={(on) => {
@@ -246,7 +223,7 @@ function SiteView({ site }: { site: string }) {
       )}
       {custom && (
         <LazyRangeDialog
-          open={custom}
+          open
           onClose={() => setCustom(false)}
           from={view.from}
           to={view.to}
@@ -266,7 +243,7 @@ function lazy<P extends object>(load: () => Promise<ComponentType<P>>) {
     const [Comp, setComp] = useState<ComponentType<P> | null>(() => loaded);
     useEffect(() => {
       if (loaded) return;
-      let cancelled = false;
+      let live = true;
       pending ??= load().then(
         (c) => {
           loaded = c;
@@ -279,12 +256,12 @@ function lazy<P extends object>(load: () => Promise<ComponentType<P>>) {
       );
       pending.then(
         (c) => {
-          if (!cancelled) setComp(() => c);
+          if (live) setComp(() => c);
         },
         () => {},
       );
       return () => {
-        cancelled = true;
+        live = false;
       };
     }, []);
     return Comp ? <Comp {...props} /> : null;
@@ -302,13 +279,23 @@ const LazyMemoryWarning = lazy(() => import("../components/MemoryWarning.tsx").t
 const LazyHelp = lazy(() => import("./Help.tsx").then((m) => m.Help));
 const LazyRangeDialog = lazy(() => import("./RangeDialog.tsx").then((m) => m.RangeDialog));
 
-function Report({ state, actions, credit }: { state: SiteState; actions: SiteActions; credit: ComponentChildren }) {
-  const { stats } = state;
-  if (!stats) return null;
+function Report({
+  state,
+  stats,
+  actions,
+  credit,
+}: {
+  state: SiteState;
+  stats: NonNullable<SiteState["stats"]>;
+  actions: SiteActions;
+  credit: ComponentChildren;
+}) {
   const onFilter = state.range === "realtime" ? undefined : actions.setFilter;
   return (
     <div class="ledger-parts">
-      <ActiveFilters.Provider value={{ filters: state.filters, onRemove: actions.removeFilter }}>
+      <ActiveFilters.Provider
+        value={{ filters: state.filters, onRemove: actions.removeFilter, onClear: actions.clearFilters }}
+      >
         <div class="ledger">
           {state.range === "realtime" && <p class="ledger-window">Today ({state.siteZone.zone})</p>}
           <div class="ledger-cols">
@@ -323,17 +310,66 @@ function Report({ state, actions, credit }: { state: SiteState; actions: SiteAct
           <LazyPlaces stats={stats} note={credit} onFilter={onFilter} />
           <Devices stats={stats} onFilter={onFilter} />
           <LazyEvents state={state} onSelect={actions.selectEvent} onFilter={onFilter} />
-          {state.range !== "realtime" && <LazyGoals state={state} onFilter={onFilter} />}
-          {state.range !== "realtime" && <LazyFunnels state={state} actions={actions} />}
+          {state.range !== "realtime" && (
+            <>
+              <LazyGoals state={state} onFilter={onFilter} />
+              <LazyFunnels state={state} actions={actions} />
+            </>
+          )}
         </div>
       </ActiveFilters.Provider>
     </div>
   );
 }
 
+function SkyFrame() {
+  return (
+    <div class="dash-frame" aria-hidden="true">
+      <div class="metric-row">
+        {METRICS.map(({ id, unit }) => (
+          <div key={id} class="metric-tile">
+            <span class="metric-label">{unit}</span>
+            <b class="metric-num">–</b>
+          </div>
+        ))}
+      </div>
+      <div class="dash-plot plot-chart">
+        <div class="plot-grid" />
+        <div class="plot-grid" />
+      </div>
+    </div>
+  );
+}
+
+function ReportFrame() {
+  return (
+    <div class="ledger-parts" aria-busy="true">
+      <div class="ledger">
+        {(
+          [
+            ["ledger-cols", ["Pages", "Sources"], 5],
+            ["ledger-strip", ["Countries", "Devices"], 4],
+          ] as const
+        ).map(([cls, titles, count]) => (
+          <div class={cls} key={cls}>
+            {titles.map((title) => (
+              <section class="ledger-section" key={title}>
+                <div class="ledger-head">
+                  <h2 class="ledger-title">{title}</h2>
+                </div>
+                <RuledRows count={count} />
+              </section>
+            ))}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function safeStorage(): Storage | null {
   try {
-    return window.localStorage;
+    return localStorage;
   } catch {
     return null;
   }

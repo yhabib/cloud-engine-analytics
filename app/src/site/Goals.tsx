@@ -3,7 +3,7 @@ import { FILTER_DAYS_NOTICE, FILTER_PARTIAL_NOTICE } from "../lib/filters.ts";
 import { grouped } from "../lib/ledger.ts";
 import { goalsLink } from "../lib/links.ts";
 import { type Filter, isoOfDay } from "../lib/shared.ts";
-import { type BarItem, BarList } from "./BarList.tsx";
+import { type BarItem, BarList, RuledRows } from "./BarList.tsx";
 import { Details } from "./Details.tsx";
 import { keyFilter } from "./row-filters.ts";
 import type { SiteState } from "./types.ts";
@@ -16,11 +16,13 @@ export function Goals(props: { state: SiteState; onFilter?: (filter: Filter) => 
   const { goals } = state;
   if (goals.status === "loading" || goals.status === "idle") {
     return (
-      <section class="ledger-goals ledger-goals--empty" aria-labelledby="goals-heading">
-        <h2 class="ledger-title" id="goals-heading">
-          Goals
-        </h2>
-        <p class="ledger-line">Loading…</p>
+      <section class="ledger-goals" aria-labelledby="goals-heading">
+        <div class="ledger-head">
+          <h2 class="ledger-title" id="goals-heading">
+            Goals
+          </h2>
+        </div>
+        <RuledRows count={3} />
       </section>
     );
   }
@@ -46,13 +48,15 @@ export function Goals(props: { state: SiteState; onFilter?: (filter: Filter) => 
         <h2 class="ledger-title" id="goals-heading">
           Goals
         </h2>
-        {state.owner ? (
-          <p class="ledger-line">
-            No goals yet. <a href={goalsLink(state.site, state.canister)}>Add a goal</a>
-          </p>
-        ) : (
-          <p class="ledger-line">This site has no goals yet.</p>
-        )}
+        <p class="ledger-line">
+          {state.owner ? (
+            <>
+              No goals yet. <a href={goalsLink(state.site, state.canister)}>Add a goal</a>
+            </>
+          ) : (
+            "This site has no goals yet."
+          )}
+        </p>
       </section>
     );
   }
@@ -63,21 +67,18 @@ export function Goals(props: { state: SiteState; onFilter?: (filter: Filter) => 
     data.firstDay === null ||
     (state.from !== null && data.firstDay > state.from) ||
     state.range === "12m" ||
-    Boolean(state.filterInfo?.clipped);
+    state.filterInfo?.clipped;
 
-  const items: BarItem[] = rows.map((row) => {
-    const after = `${grouped(row.conversions)} conversions`;
-    return {
-      id: row.name,
-      label: <span>{row.name}</span>,
-      filter: keyFilter("goal", row.name),
-      name: row.name,
-      after: <span class="ledger-of">{after}</span>,
-      value: row.visitors,
-      rate: rateText(row.rate),
-      second: revenueCell(row),
-    };
-  });
+  const items: BarItem[] = rows.map((row) => ({
+    id: row.name,
+    label: <span>{row.name}</span>,
+    filter: keyFilter("goal", row.name),
+    name: row.name,
+    after: <span class="ledger-of">{grouped(row.conversions)} conversions</span>,
+    value: row.visitors,
+    rate: rateText(row.rate),
+    second: revenueCell(row),
+  }));
 
   return (
     <section class="ledger-goals" aria-labelledby="goals-heading">
