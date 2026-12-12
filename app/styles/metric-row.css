@@ -15,7 +15,7 @@
 .dash .metric-window {
   margin: 40px 0 0;
   font-family: var(--font-dash);
-  font-size: 13px;
+  font-size: var(--t-13);
   font-weight: 500;
   color: var(--dash-ink-3);
 }
@@ -70,7 +70,7 @@
 
 .dash :is(.metric-label, .metric-change) {
   display: block;
-  font-size: 13px;
+  font-size: var(--t-13);
   font-weight: 500;
 }
 .dash .metric-change {

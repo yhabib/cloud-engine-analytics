@@ -51,6 +51,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ### Changed
 
+- Dashboard app: fields, buttons, cards, tables, menus and dialogs use the warm paper and ink colours of the dashboard in both themes instead of cool greys, the small grey text is darker, and each button gets smaller for a moment when you press it.
 - Dashboard app: the switch row under the site chart centers its switches and notes on one line, and the Previous period switch is named "Compare with previous period".
 - Landing page: visit duration, entry pages and the filter by a click on a row show as "Yes" in the comparison table and are no longer marked as coming; the feature grid names entry pages.
 - Landing page: the cost section says there is no plan, no fee for each event and no cycles to top up, instead of a cycle cost for each page view; the limits section has the eyebrow "Honest limits"; a new section "Before you install." answers six questions.
