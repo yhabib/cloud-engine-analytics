@@ -71,18 +71,18 @@ export function Events(props: {
           <div class="ledger-head">
             <h2 class="ledger-title">Events</h2>
             <span class="ledger-of">percent of visitors who sent the event</span>
-            <Details
-              title="Events"
-              dimension="events"
-              nameLabel="Event"
-              valueLabel="Times"
-              rows={items.map((i) => ({ name: i.id, value: i.value }))}
-              site={stats.site}
-              from={stats.from}
-              to={stats.to}
-            />
           </div>
           <BarList items={items} limit={items.length} shared={false} rates onFilter={props.onFilter} />
+          <Details
+            title="Events"
+            dimension="events"
+            nameLabel="Event"
+            valueLabel="Times"
+            rows={items.map((i) => ({ name: i.id, value: i.value }))}
+            site={stats.site}
+            from={stats.from}
+            to={stats.to}
+          />
           {active !== null && counts ? (
             <div class="ledger-trend">
               <h3 class="ledger-trend__title">{active} per day</h3>
@@ -147,6 +147,7 @@ function PropTabs(props: {
       action: (
         <Details
           title={prop.name}
+          noun="values"
           dimension={`prop-${prop.name}`}
           nameLabel="Value"
           valueLabel="Times"

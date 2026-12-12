@@ -21,7 +21,7 @@ export function Pages(props: {
     key: r.key,
     value: visitorsOf(r),
   }));
-  const tab = (id: string, title: string, valueLabel: string, rows: typeof top, percent = false) => ({
+  const tab = (id: string, title: string, valueLabel: string, rows: typeof top, percent = false, noun?: string) => ({
     id,
     title,
     body: (
@@ -39,11 +39,13 @@ export function Pages(props: {
         shared={!percent}
         fixedMax={percent ? 100 : undefined}
         onFilter={props.onFilter}
+        columns={{ name: "Page", value: valueLabel.replace(/ \(%\)$/, "") }}
       />
     ),
     action: (
       <Details
         title={title}
+        noun={noun}
         dimension={id}
         nameLabel="Page"
         valueLabel={valueLabel}
@@ -57,10 +59,10 @@ export function Pages(props: {
     ),
   });
   const tabs: TabSpec[] = [
-    tab("top-pages", "Top pages", "Visitors", top),
+    tab("top-pages", "Top pages", "Visitors", top, false, "pages"),
     tab("entry-pages", "Entry pages", "Entries", entryRows(s.pages)),
     tab("exit-pages", "Exit pages", "Exits", exitRows(s.exitPages)),
-    tab("bounce-pages", "Bounce rate", "Bounce rate (%)", bounceRows(s.pages), true),
+    tab("bounce-pages", "Bounce rate", "Bounce rate (%)", bounceRows(s.pages), true, "pages"),
   ];
   const showEngagement = !props.filtered && hasEngagement(s.engagement);
   if (showEngagement) {
@@ -78,24 +80,37 @@ export function Pages(props: {
             filter: keyFilter("path", key),
             name: key,
             text: durationText(seconds),
-            second: { text: depthText(depth), label: depth === null ? undefined : `Scroll depth ${depth}%` },
+            second: {
+              text: depthText(depth),
+              label: depth === null ? undefined : `Scroll depth ${depth}%`,
+            },
           }))}
           limit={FIRST_ROWS}
           shared={false}
           onFilter={props.onFilter}
+          columns={{ name: "Page", value: "Time on page" }}
         />
       ),
       action: (
         <Details
           title="Engagement"
+          noun="pages"
           dimension="engagement"
           nameLabel="Page"
           valueLabel="Time on page"
           csvValueLabel="Time on page (s)"
           valueText={durationText}
-          rows={rows.map(({ key, seconds, depth }) => ({ name: key, value: seconds, depth }))}
+          rows={rows.map(({ key, seconds, depth }) => ({
+            name: key,
+            value: seconds,
+            depth,
+          }))}
           extraColumns={[
-            { label: "Scroll depth (%)", text: ({ depth }) => depthText(depth), csv: ({ depth }) => depth ?? "" },
+            {
+              label: "Scroll depth (%)",
+              text: ({ depth }) => depthText(depth),
+              csv: ({ depth }) => depth ?? "",
+            },
           ]}
           shared={false}
           site={s.site}

@@ -27,7 +27,10 @@ function label(c: CountryRow) {
 export function Places(props: { stats: SiteStats; onFilter?: (filter: Filter) => void }) {
   const { site, from, to, timeZones, languages } = props.stats;
   const places = countries(timeZones);
-  const countryRows = sortBy<CountryRow>(places, visitorsOf).map((c) => ({ ...c, value: visitorsOf(c) }));
+  const countryRows = sortBy<CountryRow>(places, visitorsOf).map((c) => ({
+    ...c,
+    value: visitorsOf(c),
+  }));
   const countryItems = countryRows.map((c) => ({
     id: c.key || "unknown",
     label: label(c),
@@ -80,13 +83,27 @@ export function Places(props: { stats: SiteStats; onFilter?: (filter: Filter) =>
         {
           id: "countries",
           title: "Countries",
-          body: <BarList items={countryItems} limit={SECOND_ROWS} onFilter={props.onFilter} />,
+          body: (
+            <BarList
+              items={countryItems}
+              limit={SECOND_ROWS}
+              onFilter={props.onFilter}
+              columns={{ name: "Country", value: "Visitors" }}
+            />
+          ),
           action: countryDetails,
         },
         {
           id: "languages",
           title: "Languages",
-          body: <BarList items={languageItems} limit={SECOND_ROWS} onFilter={props.onFilter} />,
+          body: (
+            <BarList
+              items={languageItems}
+              limit={SECOND_ROWS}
+              onFilter={props.onFilter}
+              columns={{ name: "Language", value: "Visitors" }}
+            />
+          ),
           action: (
             <Details
               title="Languages"

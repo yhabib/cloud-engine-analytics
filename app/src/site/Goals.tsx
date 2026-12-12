@@ -86,19 +86,19 @@ export function Goals(props: { state: SiteState; onFilter?: (filter: Filter) => 
           Goals
         </h2>
         <span class="ledger-of">percent of visitors who converted</span>
-        <Details
-          title="Goals"
-          dimension="goals"
-          nameLabel="Goal"
-          valueLabel="Visitors"
-          rows={rows.map((r) => ({ name: r.name, value: r.visitors }))}
-          shared={false}
-          site={state.site}
-          from={panelFrom}
-          to={panelTo}
-        />
       </div>
       <BarList items={items} limit={items.length} shared={false} rates onFilter={onFilter} />
+      <Details
+        title="Goals"
+        dimension="goals"
+        nameLabel="Goal"
+        valueLabel="Visitors"
+        rows={rows.map((r) => ({ name: r.name, value: r.visitors }))}
+        shared={false}
+        site={state.site}
+        from={panelFrom}
+        to={panelTo}
+      />
       {clipped ? (
         <p class="ledger-note">
           {goals.from !== null ? `From ${isoOfDay(goals.from)}. ` : ""}

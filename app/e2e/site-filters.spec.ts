@@ -65,10 +65,35 @@ test("the row button and the remove button work with the keyboard", async ({ pag
   await row.focus();
   await expect(row).toBeFocused();
   await page.keyboard.press("Enter");
-  const remove = page.getByRole("button", { name: "Remove filter Page /docs/" });
+  const remove = page.getByRole("button", {
+    name: "Remove filter Page /docs/",
+  });
   await expect(remove).toBeVisible();
   await remove.focus();
   await expect(remove).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(filters(page)).toHaveCount(0);
+});
+
+async function clickValue(row: import("@playwright/test").Locator) {
+  // The button is stretched over the row, so click the point of the value cell.
+  await row.scrollIntoViewIfNeeded();
+  const box = (await row.locator(".ledger-value").boundingBox())!;
+  await row.page().mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+}
+
+test("a click on the value of a row filters, the row is pressed and a second click removes it", async ({ page }) => {
+  await page.goto(`${SITE}&range=30d`);
+  const row = page
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("button", { name: "/docs/", exact: true }) })
+    .first();
+  await clickValue(row);
+  await expect(page).toHaveURL(/f\.path=%2Fdocs%2F/);
+  const pressed = page.getByRole("button", { name: "/docs/", exact: true }).first();
+  await expect(pressed).toHaveAttribute("aria-pressed", "true");
+  await expect(row.locator(".ledger-check")).toBeVisible();
+  await clickValue(row);
+  await expect(page).not.toHaveURL(/f\.path/);
+  await expect(row.locator(".ledger-check")).toHaveCount(0);
 });
