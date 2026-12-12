@@ -36,6 +36,10 @@ dialog.pal::backdrop {
   caret-color: var(--dash-accent);
 }
 
+.pal-in input:focus-visible {
+  outline: 0;
+}
+
 .pal-list {
   max-height: 344px;
   overflow-y: auto;
