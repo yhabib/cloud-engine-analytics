@@ -11,6 +11,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ### Added
 
+- Analytics canister: finds the country of each page view from the IP and stores only the country.
 - Site page: a Funnels panel shows the visitors, percent of step 1 and drop-off of each step of a funnel, and its conversion rate.
 - Settings: a Funnels section to add, reorder the steps of and remove the funnels of a site.
 - Analytics canister: it stores funnels (`set_funnels`, `list_funnels`) and the query `funnel` returns the visitors that reach each step over the last 90 days.

@@ -17,7 +17,7 @@ Privacy-first web analytics for apps on an ICP cloud engine. The data stays on t
 
 The gateway forwards all request headers and adds `X-Real-IP`. The canister hashes the IP with a salt that changes at the local midnight of the site, for unique visitors and rate limits. The analytics data never stores the IP.
 
-The country is approximate for now. The gateway computes it but does not forward it. Until the gateway adds a header, the country comes from the browser time zone, and the dashboard labels it "approximate".
+The canister looks up the country of each page view from `X-Real-IP` with the table of "Countries from IP", before the visitor hash, and keeps only the 2-letter code. The dashboard still shows the approximate country from the browser time zone until it reads this data.
 
 ## Install on your engine
 
@@ -143,9 +143,9 @@ The canisters hold 0 cycles on an engine. This is normal.
 
 This product is not made for a normal application subnet. If you deploy there, each page view is an update call that costs cycles.
 
-A page view costs about 69 million cycles.
+A page view costs about 71 million cycles.
 
-1 million page views cost about 69 trillion cycles (1 trillion cycles is 1 XDR). This was measured with PocketIC by `canister/pic/cost.test.mjs`. A subnet with more nodes costs more. The canisters then need a cycle balance.
+1 million page views cost about 71 trillion cycles (1 trillion cycles is 1 XDR). This was measured with PocketIC by `canister/pic/cost.test.mjs`, with a country table of 400000 IPv4 and 400000 IPv6 records. A subnet with more nodes costs more. The canisters then need a cycle balance.
 
 ## Beacons
 
@@ -180,6 +180,7 @@ The canister cannot stop these:
 
 - `Origin` is only checked against the allowed list. A script outside a browser can set any `Origin`.
 - `http_request_update` is a public method. Anyone can call it directly, without the gateway, with any headers, including `X-Real-IP`.
+- A direct call can send a false `X-Real-IP`, so the country can be false, as the visitor hash can.
 - Through the gateway, the source of `ic-gateway` replaces a client-sent `X-Real-IP` with the IP it sees, unless the sender is a trusted network. This is read from source only. It is not confirmed on the live gateway, so do not rely on it.
 
 So one script with random `X-Real-IP` values can use the whole 3000-per-minute budget of a site. Real visitors of that site then get 429, and their page views are not counted for that minute. Forged beacons also count as page views and visitors, and can fill the daily caps: 100000 visitors per site per day, 1000 keys per list per day (more count as "(other)"), and 20000 live visitors per site.
@@ -195,7 +196,9 @@ There is no filter for forged beacons yet.
 
 The canister stores daily aggregates per site, and one small row for each accepted page view and custom event of the last 90 days. It never stores IPs or visitor hashes of past days. At the local midnight of each site, the canister resets that site: it drops the salt, the visitor hashes, the session state, the live visitors and the raw-hit visitor numbers. The reset does not touch other sites. A timer runs at the earliest next local midnight of all sites, even when no beacon arrives, and is armed again after an upgrade and after `set_site_time_zone`. The first beacon of a new local day also runs the reset. A zone change also resets the site. A site with no zone is in UTC, so its reset is at 00:00 UTC. Days, the visitor cap, events, durations, rejects and the retention (396 days, 90 for raw-hit rows) count in days of the site.
 
-A row holds the minute since the local midnight of the site; one integer id for each of path, referrer, `utm_source`, `utm_medium`, `utm_campaign`, `ref`, device, browser, OS, language, time zone, event name and event value; and a visitor number and a session number, both counted from 1 on that site and day. The ids point to lookup tables of the block of that site and day (text key to id). A row never holds the visitor hash, the IP or the User-Agent. A block is one site and one local day, so it has 23 to 25 hours. Rows are kept 90 days. A site stores at most 500000 rows for each day of the site. Over that, the aggregates still count the hit, no row is stored, and the day is marked `full`. A row takes about 35 bytes of heap (measured for 1 million rows with `mops bench` and `canister/bench/hits-size.bench.mo`). Only an owner can call `raw_hit_days(site)`, a query that returns `day`, `rows` and `full` for each kept day of the site. `delete_site_data` and `remove_site` delete the rows of the site. `filtered_stats` reads them (see "Filtered stats" under "Stats").
+A row holds the minute since the local midnight of the site; one integer id for each of path, referrer, `utm_source`, `utm_medium`, `utm_campaign`, `ref`, device, browser, OS, language, time zone, country, event name and event value; and a visitor number and a session number, both counted from 1 on that site and day. The ids point to lookup tables of the block of that site and day (text key to id). Raw-hit blocks written before the country was stored have the country "(none)". A row never holds the visitor hash, the IP or the User-Agent. A block is one site and one local day, so it has 23 to 25 hours. Rows are kept 90 days. A site stores at most 500000 rows for each day of the site. Over that, the aggregates still count the hit, no row is stored, and the day is marked `full`. A row takes about 35 bytes of heap (measured for 1 million rows with `mops bench` and `canister/bench/hits-size.bench.mo`). Only an owner can call `raw_hit_days(site)`, a query that returns `day`, `rows` and `full` for each kept day of the site. `delete_site_data` and `remove_site` delete the rows of the site. `filtered_stats` reads them (see "Filtered stats" under "Stats").
+
+The canister also stores, for each site and day, the daily page views, sessions and visitors per country (the 2-letter code, or "(none)"). Custom events do not count. A page view over the visitor cap counts as a view only. The counts are kept 396 days, and `delete_site_data` and `remove_site` delete them.
 
 Event properties live only with the raw-hit blocks for 90 days. The daily aggregates and monthly rollups hold no properties. Each version-2 block has a table of up to 32 property names. Once the name table is full, properties with new names are dropped. Each name has its own value table with up to 1000 distinct values, with further values stored under `(other)`. A side list keyed by site and day stores integer ids for the hit row, property name and property value. It expires with the block. Older version-1 blocks have no properties. The benchmark in `canister/bench/hit-props-size.bench.mo` measured 4.98 heap bytes per property for the side list with 1,000,000 properties. Both `delete_site_data` and `remove_site` delete the site's properties.
 
@@ -214,6 +217,7 @@ For each day of the site it counts page views, sessions and unique visitors, in 
 - OS
 - language
 - time zone
+- country
 
 A path that ends with `/index.html` is counted as the path of its folder (`/docs/index.html` counts as `/docs/`), for beacons received after this change; days stored before keep their paths.
 
@@ -273,7 +277,7 @@ The public query `geo_info()` returns `version`, `ipv4Records`, `ipv6Records` an
 
 Memory: the table takes 12 bytes plus 6 bytes per IPv4 record and 10 bytes per IPv6 record in the heap, and up to 16 MiB more while an upload is pending.
 
-The visitor IP is never stored. No beacon uses the table yet.
+Each beacon looks up the country of `X-Real-IP`. The IP is used in memory for the lookup and the hash, and is never stored, logged or put in an error text. With no table or no match the key is "(none)".
 
 ## Stats
 
@@ -297,9 +301,11 @@ The bounce count is correct from the first full day of the site after the canist
 
 The rate of an event is its visitors divided by the visitors of the same day (`days`) or of the range (`total.visitors`). It is absent when the event has 0 visitors (counts stored before event visitors were counted) or the day or range has no visitors. In a range that includes days before the upgrade, the rate counts only the event visitors since then.
 
+`countries` has rows like `timeZones`, with the same sort: the daily page views, sessions and visitors per country key. Custom events do not count.
+
 The stats of a range read the rollup of each month whose closed days are all in the range, and the stored days for the rest.
 
-`canister/bench/stats-year.bench.mo` measures the stats of a full year for one site with 1000 keys in each list every day. CI runs it with `mops bench` and fails above 2 billion instructions. Each day also has 1000 per-page counts. It measures about 0.72 billion instructions with the month rollups and about 6.0 billion without them, which is over the 5 billion limit of a query.
+`canister/bench/stats-year.bench.mo` measures the stats of a full year for one site with 1000 keys in each list every day, and 250 countries each day. CI runs it with `mops bench` and fails above 2 billion instructions. Each day also has 1000 per-page counts. It measures about 0.72 billion instructions with the month rollups and about 6.0 billion without them, which is over the 5 billion limit of a query.
 
 An owner can always call it. A viewer of the site can call it. Anyone can call it for a public site.
 
@@ -307,7 +313,7 @@ An owner can always call it. A viewer of the site can call it. Anyone can call i
 
 ### Filtered stats
 
-`filtered_stats(site, from, to, filters, recut)` is a query that counts the raw rows of the last 90 days, kept only to answer filters. `filters` is a list of `{ dimension; keys }`. `dimension` accepts the standard names `path`, `referrer`, `utmSource`, `utmMedium`, `utmCampaign`, `ref`, `device`, `browser`, `os`, `language`, `timeZone`, `event` and `goal`, or `prop:<name>` for a custom event property. Dimensions are case-sensitive, and `keys` holds 1 to 64 texts. A dimension occurs at most once. An empty list is valid and filters nothing. The result has the fields of `stats` (`total`, `days`, `durations`, the 11 dimension lists, `events`, `pages`, `exitPages`; no `eventDays` and no `rejected`) and also `firstDay`, `partial` and `hours`. `from` and `to` are returned as given. `firstDay` and the read range are days of the site. `recut` is an optional `bool`, the last argument. A caller that does not send it (or sends null or false) gets the result as before.
+`filtered_stats(site, from, to, filters, recut)` is a query that counts the raw rows of the last 90 days, kept only to answer filters. `filters` is a list of `{ dimension; keys }`. `dimension` accepts the standard names `path`, `referrer`, `utmSource`, `utmMedium`, `utmCampaign`, `ref`, `device`, `browser`, `os`, `language`, `timeZone`, `country`, `event` and `goal`, or `prop:<name>` for a custom event property. Dimensions are case-sensitive, and `keys` holds 1 to 64 texts. A dimension occurs at most once. An empty list is valid and filters nothing. The result has the fields of `stats` (`total`, `days`, `durations`, the 12 dimension lists (with `countries`), `events`, `pages`, `exitPages`; no `eventDays` and no `rejected`) and also `firstDay`, `partial` and `hours`. `from` and `to` are returned as given. `firstDay` and the read range are days of the site. `recut` is an optional `bool`, the last argument. A caller that does not send it (or sends null or false) gets the result as before.
 
 With `recut` true, the canister groups the rows by the local day of the current zone of the site (no zone means offset 0) from their exact time, the block start plus the minute of the row (`block.start + minute * 60`), and not by the day of their block. `from`, `to`, `days`, `durations` and `firstDay` are then days of the current zone; `from` and `to` are returned as given. `firstDay` is the first day of the current zone that starts at or after the start of the oldest kept block of the site (absent when the site has no block), and the read range is `max(from, firstDay)` to `min(to, today)`. `hours` is unchanged: it is the `hours` of the same call without `recut`. The errors and the row limit are the same: "invalid filter", and "range too large for a filter" when the blocks read hold more than `Hits.maxScanRows` rows, before any row is read. The limit counts every block read, which can include a block at each edge of the range. `partial` is true when a block read is `full`.
 
