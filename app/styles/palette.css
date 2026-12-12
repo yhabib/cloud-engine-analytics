@@ -1,0 +1,104 @@
+/* Command palette: a modal dialog, no animation. */
+.dash dialog.pal {
+  width: min(580px, calc(100vw - 24px));
+  margin: 14vh auto auto;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: var(--dash-menu);
+  color: var(--dash-ink);
+  box-shadow: var(--dash-menu-shadow);
+  overflow: hidden;
+}
+.dash dialog.pal::backdrop {
+  background: var(--color-overlay);
+}
+.dash .pal-in {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 52px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--dash-rule);
+  color: var(--dash-ink-3);
+}
+.dash .pal-in input {
+  flex: 1;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--dash-ink);
+  font: inherit;
+  font-size: var(--t-17);
+  caret-color: var(--dash-accent);
+}
+.dash .pal-list {
+  max-height: 344px;
+  overflow-y: auto;
+  padding: 6px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--dash-wash-2) transparent;
+}
+.dash .pal-group {
+  padding: 10px 10px 4px;
+  color: var(--dash-ink-3);
+  font-size: var(--t-12);
+  font-weight: 500;
+}
+.dash .pal-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 38px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  font-size: var(--t-14);
+  cursor: pointer;
+}
+.dash .pal-item span {
+  flex: 1;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dash .pal-item em {
+  font-style: normal;
+  color: var(--dash-ink-3);
+  font-size: var(--t-13);
+}
+.dash .pal-item[aria-selected="true"] {
+  background: var(--dash-wash-2);
+}
+.dash .pal-foot {
+  display: flex;
+  gap: 16px;
+  padding: 9px 16px;
+  border-top: 1px solid var(--dash-rule);
+  color: var(--dash-ink-3);
+  font-size: var(--t-12);
+}
+.dash .pal-empty {
+  margin: 0;
+  padding: 26px 16px;
+  color: var(--dash-ink-3);
+  text-align: center;
+}
+.dash .pal kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--dash-rule);
+  color: var(--dash-ink-2);
+  font: 500 12px var(--font-mono);
+}
