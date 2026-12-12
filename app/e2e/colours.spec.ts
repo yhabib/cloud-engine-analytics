@@ -54,7 +54,7 @@ for (const theme of ["light", "dark"] as const) {
     await step(page, `open /site/?id=landing with shortcuts dialog in ${theme} theme`, async () => {
       await page.goto("/site/?id=landing");
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-      await page.getByRole("button", { name: "Jump to" }).click();
+      await page.keyboard.press("?");
       const dialog = page.getByRole("dialog", { name: "Keyboard shortcuts" });
       await expect(dialog).toBeVisible();
       const singleKeys = dialog.getByRole("switch", { name: "Single-key shortcuts" });

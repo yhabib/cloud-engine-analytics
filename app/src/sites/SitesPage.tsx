@@ -3,16 +3,19 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { SiteSwitcher, type SiteSwitcherHandle } from "../components/SiteSwitcher.tsx";
 import { MemoryWarning } from "../components/MemoryWarning.tsx";
+import { lazy } from "../components/lazy.tsx";
 import { Footer } from "../components/Footer.tsx";
 import { Notice } from "../components/Notice.tsx";
 import { useAuth } from "../components/useAuth.ts";
 import { useClient } from "../components/useClient.ts";
+import type { PaletteAct, PaletteContext } from "../lib/palette.ts";
 import { pageCanisterId } from "../lib/canister-id.ts";
 import { docsUrl } from "../lib/docs-url.ts";
 import { addSiteLink, canisterParam } from "../lib/links.ts";
 import { ownerCommand } from "../lib/onboarding.ts";
 import { DEFAULT_SORT, filterSites, hourLabel, siteSentence, SORTS, type SortId, sortSites } from "../lib/overview.ts";
 import { shortcutOf } from "../lib/shortcuts.ts";
+import { sitePath } from "../lib/shared.ts";
 import { CanisterStatus } from "./CanisterStatus.tsx";
 import { CreateSite } from "./CreateSite.tsx";
 import { SiteRow, SitesLoading } from "./SiteRow.tsx";
@@ -20,6 +23,8 @@ import { useOverview } from "./useOverview.ts";
 
 const NO_CANISTER =
   "This app does not know its analytics canister. Build it with ANALYTICS_CANISTER_ID, deploy it with icp deploy next to the analytics canister, or add ?canister=<canister-id> to the address for development.";
+
+const LazyPalette = lazy(() => import("../components/Palette.tsx").then((m) => m.Palette));
 
 export function SitesPage() {
   const auth = useAuth();
@@ -33,9 +38,15 @@ export function SitesPage() {
   const [hour, setHour] = useState<number | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const switcher = useRef<SiteSwitcherHandle>(null);
+  const [palette, setPalette] = useState(false);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        if (!document.querySelector("dialog[open]:not(.pal)")) setPalette((open) => !open);
+        return;
+      }
       if (document.querySelector(".pick-menu:popover-open, dialog[open]")) return;
       const action = shortcutOf(e);
       if (action === "site" && switcher.current) {
@@ -52,6 +63,17 @@ export function SitesPage() {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, []);
+
+  const paletteContext = useMemo<PaletteContext>(
+    () => ({
+      sites: state.status === "ready" ? state.sites.map(({ site, host }) => ({ site, host })) : [],
+    }),
+    [state],
+  );
+  const runPalette = (act: PaletteAct) => {
+    if (act.kind === "site") location.assign(sitePath(act.site, { canister }));
+    else if (act.kind === "theme") document.querySelector<HTMLButtonElement>("[data-theme-toggle]")?.click();
+  };
 
   const visibleSites = useMemo(() => {
     if (state.status !== "ready") return [];
@@ -192,6 +214,7 @@ export function SitesPage() {
           <AppHeader
             page="dashboard"
             auth={auth}
+            onJump={() => setPalette(true)}
             switcher={
               <SiteSwitcher
                 client={client}
@@ -234,6 +257,7 @@ export function SitesPage() {
         <div id="report">{body}</div>
       </main>
       <Footer client={client} />
+      {palette && <LazyPalette open onClose={() => setPalette(false)} context={paletteContext} onRun={runPalette} />}
     </>
   );
 }

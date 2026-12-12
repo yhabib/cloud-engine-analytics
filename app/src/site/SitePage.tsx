@@ -1,6 +1,7 @@
-import type { ComponentChildren, ComponentType } from "preact";
+import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { AppHeader } from "../components/AppHeader.tsx";
+import { lazy } from "../components/lazy.tsx";
 import { Footer } from "../components/Footer.tsx";
 import type { MenuHandle } from "../components/Menu.tsx";
 import { SiteSwitcher, type SiteSwitcherHandle } from "../components/SiteSwitcher.tsx";
@@ -8,6 +9,7 @@ import { Notice } from "../components/Notice.tsx";
 import { useAuth } from "../components/useAuth.ts";
 import { useClient } from "../components/useClient.ts";
 import { pageCanisterId } from "../lib/canister-id.ts";
+import type { PaletteAct, PaletteContext } from "../lib/palette.ts";
 import { docsUrl } from "../lib/docs-url.ts";
 import { NO_SITE, NOT_PUBLIC } from "../lib/errors.ts";
 import { FILTER_RANGE_TOO_LARGE } from "../lib/filters.ts";
@@ -86,9 +88,14 @@ function SiteView({ site }: { site: string }) {
   const [bucket, setBucket] = useState<Bucket | null>(null);
   const [lower, setLower] = useState<HTMLElement | null>(null);
   const controls = useRef<ChartLink["controls"]["current"]>(null);
-  const link = useMemo<ChartLink>(() => ({ bucket, setBucket, lower, controls }), [bucket, lower]);
+  const [compared, setCompared] = useState(false);
+  const link = useMemo<ChartLink>(
+    () => ({ bucket, setBucket, lower, controls, compared, setCompared }),
+    [bucket, lower, compared],
+  );
 
   const [help, setHelp] = useState(false);
+  const [palette, setPalette] = useState(false);
   const [custom, setCustom] = useState(false);
   const [noteRequest, setNoteRequest] = useState<NoteRequest | null>(null);
   const [singleKeys, setSingleKeys] = useState(() => readSingleKeys(safeStorage()));
@@ -104,6 +111,12 @@ function SiteView({ site }: { site: string }) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        const other = document.querySelector("dialog[open]:not(.pal)");
+        if (!other) setPalette((open) => !open);
+        return;
+      }
       if (document.querySelector(".pick-menu:popover-open, dialog[open]")) return;
       const { view: v, actions: a, stale: frozen, singleKeys: single } = now.current;
       const action = shortcutOf(e, { singleKeys: single });
@@ -132,6 +145,24 @@ function SiteView({ site }: { site: string }) {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, []);
+
+  const paletteContext = useMemo<PaletteContext>(
+    () => ({
+      sites: state.sites.map((id) => ({ site: id })),
+      view: { range: view.range, metric: view.metric, compared, filters: view.filters, stats: view.stats },
+    }),
+    [state.sites, view.range, view.metric, compared, view.filters, view.stats],
+  );
+  const runPalette = (act: PaletteAct) => {
+    if (act.kind === "site") actions.selectSite(act.site);
+    else if (act.kind === "sites") location.assign(sitePath(null, { canister: canister ?? undefined }));
+    else if (act.kind === "range") actions.selectRange(act.id);
+    else if (act.kind === "metric") actions.selectMetric(act.id);
+    else if (act.kind === "filter") actions.setFilter(act.filter);
+    else if (act.kind === "clear") actions.clearFilters();
+    else if (act.kind === "compare") setCompared(act.on);
+    else document.querySelector<HTMLButtonElement>("[data-theme-toggle]")?.click();
+  };
 
   const { stats } = view;
   const status = state.status;
@@ -179,7 +210,7 @@ function SiteView({ site }: { site: string }) {
           <AppHeader
             page="dashboard"
             auth={auth}
-            onJump={() => setHelp(true)}
+            onJump={() => setPalette(true)}
             switcher={
               <SiteSwitcher
                 client={client}
@@ -222,6 +253,7 @@ function SiteView({ site }: { site: string }) {
         </div>
       </main>
       <Footer client={client} credit={credit} />
+      {palette && <LazyPalette open onClose={() => setPalette(false)} context={paletteContext} onRun={runPalette} />}
       {help && (
         <LazyHelp
           open
@@ -248,38 +280,6 @@ function SiteView({ site }: { site: string }) {
   );
 }
 
-function lazy<P extends object>(load: () => Promise<ComponentType<P>>) {
-  let loaded: ComponentType<P> | null = null;
-  let pending: Promise<ComponentType<P>> | null = null;
-  return function Lazy(props: P) {
-    const [Comp, setComp] = useState<ComponentType<P> | null>(() => loaded);
-    useEffect(() => {
-      if (loaded) return;
-      let live = true;
-      pending ??= load().then(
-        (c) => {
-          loaded = c;
-          return c;
-        },
-        (err) => {
-          pending = null;
-          throw err;
-        },
-      );
-      pending.then(
-        (c) => {
-          if (live) setComp(() => c);
-        },
-        () => {},
-      );
-      return () => {
-        live = false;
-      };
-    }, []);
-    return Comp ? <Comp {...props} /> : null;
-  };
-}
-
 const LazyAttribution = lazy(() => import("../components/Attribution.tsx").then((m) => m.Attribution));
 const LazyPlaces = lazy(() => import("./Places.tsx").then((m) => m.Places));
 const LazyEvents = lazy(() => import("./ledger.ts").then((m) => m.Events));
@@ -290,6 +290,7 @@ const LazyWaiting = lazy(() => import("./Waiting.tsx").then((m) => m.Waiting));
 const LazyNotOwner = lazy(() => import("./Waiting.tsx").then((m) => m.NotOwner));
 const LazyMemoryWarning = lazy(() => import("../components/MemoryWarning.tsx").then((m) => m.MemoryWarning));
 const LazyHelp = lazy(() => import("./Help.tsx").then((m) => m.Help));
+const LazyPalette = lazy(() => import("../components/Palette.tsx").then((m) => m.Palette));
 const LazyRangeDialog = lazy(() => import("./RangeDialog.tsx").then((m) => m.RangeDialog));
 
 function Report({

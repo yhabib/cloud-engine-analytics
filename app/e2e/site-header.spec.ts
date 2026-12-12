@@ -214,8 +214,8 @@ test("site header: the shortcuts dialog opens and closes", async ({ page }) => {
   await expect(sentence(page).getByRole("button", { name: /last 30 days/ })).toBeVisible();
   const dialog = page.getByRole("dialog", { name: "Keyboard shortcuts" });
 
-  await step(page, "open it with the button and close it with Close", async () => {
-    await page.getByRole("button", { name: "Jump to" }).click();
+  await step(page, "open it with ? and close it with Close", async () => {
+    await page.keyboard.press("?");
     await expect(dialog).toBeVisible();
     await expect(dialog).toContainText("Show this list");
     await expect(dialog).not.toContainText("Search sites");
@@ -223,7 +223,7 @@ test("site header: the shortcuts dialog opens and closes", async ({ page }) => {
     await expect(dialog).toBeHidden();
   });
 
-  await step(page, "open it with ? and close it with Escape", async () => {
+  await step(page, "open it again with ? and close it with Escape", async () => {
     await page.keyboard.press("?");
     await expect(dialog).toBeVisible();
     await page.keyboard.press("Escape");
@@ -231,7 +231,7 @@ test("site header: the shortcuts dialog opens and closes", async ({ page }) => {
   });
 
   await step(page, "switching single keys off stops the letters", async () => {
-    await page.getByRole("button", { name: "Jump to" }).click();
+    await page.keyboard.press("?");
     await dialog.getByRole("switch", { name: "Single-key shortcuts" }).uncheck();
     await dialog.getByRole("button", { name: "Close" }).click();
     await page.keyboard.press("w");

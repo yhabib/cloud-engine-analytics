@@ -22,8 +22,7 @@ const durationDateFormat = new Intl.DateTimeFormat("en-US", {
 });
 
 export function ChartPanel({ state, actions }: { state: SiteState; actions: SiteActions }) {
-  const { lower } = useContext(ChartContext);
-  const [showPrevious, setShowPrevious] = useState(false);
+  const { lower, compared: showPrevious, setCompared: setShowPrevious } = useContext(ChartContext);
   const [chart, setChart] = useState<typeof import("./Chart.tsx")>();
   const { Chart, ChartAxis } = chart ?? {};
   // Fetch the plot code while the dashboard loads the report.
