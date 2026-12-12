@@ -62,39 +62,90 @@
   list-style: none;
   margin: 0;
   padding: 0;
+  counter-reset: step;
+  font-family: var(--font-dash);
+  color: var(--dash-ink);
 }
 
 .dash .funnel-step {
-  position: relative;
+  padding: 13px 0 0;
+}
+
+.dash .funnel-top {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
   align-items: baseline;
-  gap: 4px 14px;
-  padding: 13px 0 12px;
-  border-bottom: 1px solid var(--dash-rule);
-  font-family: var(--font-dash);
+  gap: 10px;
+}
+
+.dash .funnel-top::before {
+  counter-increment: step;
+  content: counter(step);
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--dash-wash-2);
+  color: var(--dash-ink-2);
+  font-size: var(--t-12);
+  font-weight: 600;
+  flex: none;
+  transform: translateY(-1px);
+}
+
+.dash .funnel-label {
+  flex: 1;
+  min-width: 0;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dash .funnel-visitors {
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
-  color: var(--dash-ink);
+  white-space: nowrap;
 }
 
-.dash .funnel-numbers {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
+.dash .funnel-share {
+  width: 48px;
+  text-align: right;
+  color: var(--dash-ink-3);
+  font-size: var(--t-13);
+  font-variant-numeric: tabular-nums;
 }
 
-.dash .funnel-bar {
-  position: absolute;
-  left: 0;
-  bottom: -1px;
-  height: 2px;
+.dash .funnel-track {
+  height: 6px;
+  margin: 8px 0 0 30px;
+  border-radius: 0 3px 3px 0;
+  background: var(--dash-wash-2);
+}
+
+.dash .funnel-fill {
+  height: 100%;
+  border-radius: 0 4px 4px 0;
   background: var(--dash-bar);
-  border-radius: 0 2px 2px 0;
+  transition: width 320ms var(--ease-out);
 }
 
-.dash .funnel-rate {
-  margin: 14px 0 0;
-  font-family: var(--font-dash);
+@media (prefers-reduced-motion: reduce) {
+  .dash .funnel-fill {
+    transition: none;
+  }
+}
+
+.dash .funnel-left {
+  margin: 7px 0 0 30px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--dash-rule);
+  color: var(--dash-ink-3);
+  font-size: var(--t-13);
+  font-variant-numeric: tabular-nums;
+}
+
+.dash .funnel-step:last-child .funnel-left {
   color: var(--dash-ink);
+  font-weight: 500;
 }

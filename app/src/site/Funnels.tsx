@@ -1,6 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { FILTER_DAYS_NOTICE, FILTER_PARTIAL_NOTICE } from "../lib/filters.ts";
-import { conversionRate, funnelRows, percentText, stepLabel } from "../lib/funnels.ts";
+import { finishText, funnelRows, leftText, percentText, stepLabel } from "../lib/funnels.ts";
 import { grouped } from "../lib/ledger.ts";
 import { funnelsLink } from "../lib/links.ts";
 import { isoOfDay } from "../lib/shared.ts";
@@ -98,17 +98,24 @@ export function Funnels(props: { state: SiteState; actions: Pick<SiteActions, "s
       <ol class="funnel-steps">
         {rows.map((row, i) => (
           <li class="funnel-step" key={i}>
-            <span class="funnel-label">{`${i + 1}. ${stepLabel(funnel.steps[i])}`}</span>
-            <span class="funnel-numbers">
-              <span>{`${grouped(row.visitors)} visitors`}</span>
-              <span class="ledger-of">{`${percentText(row.ofFirst)} of step 1`}</span>
-              {i > 0 ? <span class="ledger-of">{`${percentText(row.dropOff)} drop-off`}</span> : null}
-            </span>
-            <span class="funnel-bar" style={`width:${row.ofFirst ?? 0}%`} aria-hidden="true" />
+            <div class="funnel-top">
+              <span class="funnel-label">{stepLabel(funnel.steps[i])}</span>
+              <span class="funnel-visitors">
+                {grouped(row.visitors)}
+                <span class="visually-hidden"> visitors</span>
+              </span>
+              <span class="funnel-share">
+                {percentText(row.ofFirst)}
+                <span class="visually-hidden"> of step 1</span>
+              </span>
+            </div>
+            <div class="funnel-track">
+              <div class="funnel-fill" style={`width:${row.ofFirst ?? 0}%`} aria-hidden="true" />
+            </div>
+            <div class="funnel-left">{i === rows.length - 1 ? finishText(data.visitors) : leftText(row)}</div>
           </li>
         ))}
       </ol>
-      <p class="funnel-rate">{`Conversion rate: ${percentText(conversionRate(data.visitors))}`}</p>
       {help}
       {clipped ? (
         <p class="ledger-note">
