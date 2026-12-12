@@ -1,13 +1,12 @@
 import { type DurationSummary, durationTotals } from "@cloud-engine-analytics/shared/metrics.ts";
 import { createPortal } from "preact/compat";
-import { useContext, useLayoutEffect, useMemo, useState } from "preact/hooks";
+import { useContext, useEffect, useLayoutEffect, useMemo, useState } from "preact/hooks";
 import { bucketKey, partialIndex } from "../lib/plot.ts";
 import { chartMetric, kindOf, previousSeriesOf, seriesOf } from "../lib/series.ts";
 import { type Bucket, formatMetric, RANGES, unitOf } from "../lib/shared.ts";
 import { type DayTop, findSpikes, type Spike, weekdayOf } from "../lib/spikes.ts";
 import { siteToday } from "../lib/site-zone.ts";
 import { olderDaysNote, zoneNote } from "../lib/zone.ts";
-import { Chart, ChartAxis } from "./Chart.tsx";
 import { useDayTop } from "./ChartTip.tsx";
 import { MetricRow, VISITORS_NOTE } from "./MetricRow.tsx";
 import { Notes } from "./Notes.tsx";
@@ -26,6 +25,21 @@ const durationDateFormat = new Intl.DateTimeFormat("en-US", {
 export function ChartPanel({ state, actions }: { state: SiteState; actions: SiteActions }) {
   const { lower } = useContext(ChartContext);
   const [showPrevious, setShowPrevious] = useState(false);
+  const [chart, setChart] = useState<typeof import("./Chart.tsx")>();
+  const { Chart, ChartAxis } = chart ?? {};
+  // Fetch the plot code while the dashboard loads the report.
+  useEffect(() => {
+    let active = true;
+    import("./Chart.tsx").then(
+      (module) => {
+        if (active) setChart(module);
+      },
+      () => {},
+    );
+    return () => {
+      active = false;
+    };
+  }, []);
   const today = siteToday(state.siteZone);
   const { day, from, to, hours, realtime, stats, range, zone, siteZone, loading: stale } = state;
   const kind = kindOf(state, today);
@@ -51,6 +65,7 @@ export function ChartPanel({ state, actions }: { state: SiteState; actions: Site
       {stats && kind && (
         <ReportChart
           key={JSON.stringify([state.site, range, from, to, day, kind])}
+          Chart={Chart}
           state={state}
           actions={actions}
           stats={stats}
@@ -69,7 +84,9 @@ export function ChartPanel({ state, actions }: { state: SiteState; actions: Site
           <>
             {stats && kind && (
               <div class="dash-wrap">
-                <ChartAxis series={series} range={range} kind={kind} zone={zone} site={state.siteZone} stale={stale} />
+                {ChartAxis && (
+                  <ChartAxis series={series} range={range} kind={kind} zone={zone} site={siteZone} stale={stale} />
+                )}
                 <ChartLegend
                   period={range === "custom" ? "This period" : (RANGES.find(({ id }) => id === range)?.label ?? "")}
                   compared={showPrevious && previous.length > 0}
@@ -135,6 +152,7 @@ export function ChartPanel({ state, actions }: { state: SiteState; actions: Site
 }
 
 function ReportChart({
+  Chart,
   state,
   actions,
   stats,
@@ -147,6 +165,7 @@ function ReportChart({
   partial,
   previous,
 }: {
+  Chart: typeof import("./Chart.tsx").Chart | undefined;
   state: SiteState;
   actions: SiteActions;
   stats: SiteStats;
@@ -228,19 +247,21 @@ function ReportChart({
           Page views per minute, last 30 minutes
         </h2>
       )}
-      <Chart
-        state={state}
-        series={series}
-        previous={previous}
-        kind={kind}
-        metric={metric}
-        spikes={spikes}
-        partial={partial}
-        index={index < 0 ? null : index}
-        dayTop={top}
-        onScrub={(next) => setSelected(next === null ? null : (bucketKey(series[next]) ?? null))}
-        onZoom={(from, to) => actions.selectCustomRange(from, to)}
-      />
+      {Chart && (
+        <Chart
+          state={state}
+          series={series}
+          previous={previous}
+          kind={kind}
+          metric={metric}
+          spikes={spikes}
+          partial={partial}
+          index={index < 0 ? null : index}
+          dayTop={top}
+          onScrub={(next) => setSelected(next === null ? null : (bucketKey(series[next]) ?? null))}
+          onZoom={(from, to) => actions.selectCustomRange(from, to)}
+        />
+      )}
     </>
   );
 }
