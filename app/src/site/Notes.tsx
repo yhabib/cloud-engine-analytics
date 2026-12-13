@@ -1,144 +1,184 @@
-import type { TargetedSubmitEvent } from "preact";
-import { useRef, useState } from "preact/hooks";
-import { NOTE_MAX_CHARS } from "../lib/notes.ts";
+import type { TargetedKeyboardEvent, TargetedSubmitEvent } from "preact";
+import { useEffect, useRef, useState } from "preact/hooks";
+import { newestNotes, NOTE_MAX_CHARS } from "../lib/notes.ts";
+import { isoOfDay, noteHref } from "../lib/shared.ts";
 import { siteToday } from "../lib/site-zone.ts";
-import { dayOfIso, isoOfDay, NOTE_RANGE } from "../lib/shared.ts";
 import type { SiteActions, SiteState } from "./types.ts";
 
-const dateFormat = new Intl.DateTimeFormat("en-US", {
+export type NoteRequest = { day: number; seq: number };
+
+const DAY_MS = 86400000;
+const shortDate = new Intl.DateTimeFormat("en-US", {
   month: "short",
   day: "numeric",
-  year: "numeric",
   timeZone: "UTC",
 });
 
-export function Notes({ state, actions }: { state: SiteState; actions: SiteActions }) {
-  const [date, setDate] = useState<string | null>(null);
+function formatDay(day: number) {
+  const date = new Date(day * DAY_MS);
+  const short = shortDate.format(date);
+  return { short, full: `${short}, ${date.getUTCFullYear()}` };
+}
+
+export function Notes({
+  state,
+  actions,
+  request,
+}: {
+  state: SiteState;
+  actions: SiteActions;
+  request?: NoteRequest | null;
+}) {
   const [text, setText] = useState("");
+  const [editing, setEditing] = useState<{
+    day: number;
+    from: HTMLElement | null;
+  } | null>(null);
+  const [dayText, setDayText] = useState("");
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const field = useRef<HTMLInputElement>(null);
-  const today = siteToday(state.siteZone);
-  const defaultDay = state.range === NOTE_RANGE ? (state.day ?? today) : today;
-  const shownDate = date ?? isoOfDay(defaultDay);
-  const notes = [...state.notes].sort((a, b) => b.day - a.day);
+  const dayField = useRef<HTMLInputElement>(null);
 
-  async function save(day: number, value: string, clear: boolean) {
-    if (busy) return;
+  const notes = newestNotes(state.notes);
+  const canister = state.canister ?? undefined;
+
+  function openDay(day: number, from: Element | null) {
     setError("");
-    setBusy(true);
-    try {
-      const result = await actions.saveNote(day, value);
-      if (clear && !result.error) setText("");
-    } finally {
-      setBusy(false);
-    }
+    setDayText(state.notes.find((n) => n.day === day)?.text ?? "");
+    setEditing({ day, from: from as HTMLElement | null });
   }
 
-  function submit(event: TargetedSubmitEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const day = dayOfIso(shownDate);
-    if (day === null || day < 0) {
-      setError("The date is not valid.");
-      return;
-    }
-    void save(day, text, true);
+  useEffect(() => {
+    if (request) openDay(request.day, document.activeElement);
+  }, [request]);
+
+  useEffect(() => {
+    dayField.current?.scrollIntoView({ block: "nearest" });
+    dayField.current?.focus({ preventScroll: true });
+  }, [editing]);
+
+  async function save(day: number, value: string) {
+    setError("");
+    const { error: failed } = await actions.saveNote(day, value);
+    setError(failed ?? "");
+    return !failed;
   }
+
+  function closeDay() {
+    editing?.from?.focus();
+    setEditing(null);
+    setError("");
+  }
+
+  async function submitToday(event: TargetedSubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (text.trim() && (await save(siteToday(state.siteZone), text))) setText("");
+  }
+
+  async function submitDay(event: TargetedSubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (editing && (await save(editing.day, dayText))) closeDay();
+  }
+
+  function onDayKeyDown(event: TargetedKeyboardEvent<HTMLFormElement>) {
+    if (event.key === "Escape") closeDay();
+  }
+
+  const alert = error || state.noteError;
 
   return (
-    <section id="notes" class="dash-wrap">
-      <section class="notes" data-notes>
-        <h2 class="notes__title">Notes</h2>
-        <form class="notes__form" data-form="note" noValidate onSubmit={submit}>
-          <div class="field">
-            <label class="field__label" for="note-date">
-              Date
+    <section id="notes" class="notes">
+      <div class="ledger-head">
+        <h2 class="ledger-title">Notes</h2>
+        <span class="ledger-of">kept in this browser only</span>
+      </div>
+      {notes.length ? (
+        <ul class="notes-list">
+          {notes.map((note) => {
+            const { short, full } = formatDay(note.day);
+            return (
+              <li class="notes-row" key={note.day}>
+                <time dateTime={isoOfDay(note.day)}>{short}</time>
+                <span class="notes-text">
+                  <i aria-hidden="true" />
+                  <span>{note.text}</span>
+                </span>
+                <span class="notes-actions">
+                  <a
+                    class="notes-link"
+                    href={noteHref(state.site, note.day, { canister })}
+                    aria-label={`Show 7 days around ${full}`}
+                  >
+                    7 days around
+                  </a>
+                  <button
+                    type="button"
+                    class="notes-link"
+                    aria-label={`Edit note of ${full}`}
+                    onClick={(event) => openDay(note.day, event.currentTarget)}
+                  >
+                    Edit
+                  </button>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p class="notes-empty">No notes yet.</p>
+      )}
+      {editing && (
+        <form class="notes-day" onSubmit={submitDay} onKeyDown={onDayKeyDown}>
+          <div class="notes-day-head">
+            <label class="notes-day-label" for="note-day-text">
+              Note for {formatDay(editing.day).short}
             </label>
-            <input
-              class="input"
-              id="note-date"
-              name="date"
-              type="date"
-              required
-              value={shownDate}
-              disabled={busy}
-              onInput={(event) => setDate(event.currentTarget.value)}
-            />
+            <button type="button" class="notes-link" onClick={closeDay}>
+              Cancel
+            </button>
           </div>
-          <div class="field notes__text-field">
-            <label class="field__label" for="note-text">
-              Note
-            </label>
+          <div class="notes-add">
             <input
-              ref={field}
+              ref={dayField}
               class="input"
-              id="note-text"
-              name="text"
-              type="text"
+              id="note-day-text"
               autoComplete="off"
               maxLength={NOTE_MAX_CHARS}
-              placeholder="For example: v2 launch"
-              aria-describedby="note-text-hint"
-              value={text}
-              disabled={busy}
-              onInput={(event) => setText(event.currentTarget.value)}
+              aria-describedby="note-day-hint"
+              value={dayText}
+              onInput={(event) => setDayText(event.currentTarget.value)}
             />
-            <span class="field__hint" id="note-text-hint">
-              Saving an empty text deletes the note of that day.
-            </span>
+            <button type="submit" class="button button--secondary">
+              Save
+            </button>
           </div>
-          <button type="submit" class="button button--primary" disabled={busy}>
-            Save note
-          </button>
-        </form>
-        <p class="notes__local">
-          Notes are stored in this browser only. Other devices and other viewers do not see them.
-        </p>
-        {(error || state.noteError) && (
-          <p class="notes__error" role="alert">
-            {error || state.noteError}
+          <p class="notes-hint" id="note-day-hint">
+            Leave it empty to delete the note.
           </p>
-        )}
-        {notes.length ? (
-          <ul class="notes__list">
-            {notes.map((note) => {
-              const label = dateFormat.format(new Date(note.day * 86400000));
-              return (
-                <li class="notes__item" key={note.day}>
-                  <span class="notes__date">{label}</span>
-                  <span class="notes__text">{note.text}</span>
-                  <span class="notes__actions">
-                    <button
-                      type="button"
-                      class="button button--secondary"
-                      aria-label={`Edit note of ${label}`}
-                      disabled={busy}
-                      onClick={() => {
-                        setDate(isoOfDay(note.day));
-                        setText(note.text);
-                        field.current?.focus();
-                      }}
-                    >
-                      Edit
-                    </button>
-                    <button
-                      type="button"
-                      class="button button--secondary"
-                      aria-label={`Delete note of ${label}`}
-                      disabled={busy}
-                      onClick={() => void save(note.day, "", false)}
-                    >
-                      Delete
-                    </button>
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        ) : (
-          <p class="notes__empty">No notes yet.</p>
-        )}
-      </section>
+        </form>
+      )}
+      <form class="notes-add" onSubmit={submitToday}>
+        <label class="visually-hidden" for="note-today">
+          New note for today
+        </label>
+        <input
+          class="input"
+          id="note-today"
+          autoComplete="off"
+          maxLength={NOTE_MAX_CHARS}
+          placeholder="Add a note for today, for example: v2 launch"
+          value={text}
+          onInput={(event) => setText(event.currentTarget.value)}
+        />
+        <button type="submit" class="button button--secondary">
+          Add
+        </button>
+      </form>
+      {alert && (
+        <p class="notes-error" role="alert">
+          {alert}
+        </p>
+      )}
+      <p class="notes-foot">Tip: click a day in the chart, then press N to write its note.</p>
     </section>
   );
 }

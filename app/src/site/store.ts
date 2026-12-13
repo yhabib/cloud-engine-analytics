@@ -1,4 +1,11 @@
-import { type ChangeStats, hourTotals, previousPeriod } from "../lib/changes.ts";
+import {
+  type Compare,
+  type ComparedPeriod,
+  compareParam,
+  hourTotals,
+  previousPeriod,
+  readCompare,
+} from "../lib/changes.ts";
 import { errorMessage, isNotAuthorized, isUnknownSite, NO_SITE } from "../lib/errors.ts";
 import { FILTER_RANGE_TOO_LARGE, readFilters, removeFilter, setFilter, withFilters } from "../lib/filters.ts";
 import { createNoteStore, type NoteStorage } from "../lib/notes.ts";
@@ -46,11 +53,22 @@ const asSiteStats = (
   from: number,
 ): SiteStats => ({ ...rest, from, eventDays: [], rejected: 0, engagement: [] });
 
+type ComparisonData = Pick<SiteState, "previous" | "compared" | "previousRows" | "current">;
+const NO_COMPARISON = { previous: null, compared: null, previousRows: null, current: null };
+
+const daysChange = (p: ComparedPeriod & { kind: "days" }, stats: SiteStats): ComparisonData => ({
+  previous: stats,
+  compared: p,
+  previousRows: { kind: p.kind, from: p.from, to: p.to, days: stats.days, durations: stats.durations },
+  current: null,
+});
+
 const hoursChange = (
-  p: Extract<NonNullable<ReturnType<typeof previousPeriod>>, { kind: "hours" }>,
+  p: ComparedPeriod & { kind: "hours" },
   prevHours: HourRow[],
   curHours: readonly HourRow[],
-) => ({
+): ComparisonData => ({
+  compared: p,
   previous: hourTotals(prevHours, p.prevFromHour, p.prevToHour),
   previousRows: { kind: "hours" as const, day: p.prevDay, fromHour: p.prevFromHour, hours: prevHours },
   current: hourTotals(curHours, p.fromHour, p.toHour),
@@ -69,9 +87,7 @@ const EMPTY_DATA = {
   loading: false,
   stats: null,
   filterInfo: null,
-  previous: null,
-  previousRows: null,
-  current: null,
+  ...NO_COMPARISON,
   hours: null,
   realtime: null,
   recut: false,
@@ -146,6 +162,7 @@ export function createSiteStore({
       site,
       canister,
       range: p.range,
+      compare: readCompare(rawSearch),
       day: p.range === NOTE_RANGE ? parseDay(rawSearch) : null,
       from: null,
       to: null,
@@ -339,7 +356,10 @@ export function createSiteStore({
       }),
       filters,
     );
-    return (targetSite === state.site && wantedFunnel && funnelLib?.withFunnel(path, state.funnels.selected)) || path;
+    const reportPath =
+      (targetSite === state.site && wantedFunnel && funnelLib?.withFunnel(path, state.funnels.selected)) || path;
+    const compare = compareParam(state.compare);
+    return compare === null ? reportPath : `${reportPath}&compare=${encodeURIComponent(compare)}`;
   }
 
   function writeUrl(): void {
@@ -376,28 +396,20 @@ export function createSiteStore({
       partial: result.partial,
       clipped: firstDay === null || firstDay > from || range === "12m",
     };
-    let change: { previous: ChangeStats | null; previousRows: SiteState["previousRows"]; current: ChangeStats | null } =
-      { previous: null, previousRows: null, current: null };
+    let change: ComparisonData = NO_COMPARISON;
     if (prevPeriod && firstDay !== null) {
       const prevStart = prevPeriod.kind === "days" ? prevPeriod.from : prevPeriod.prevDay;
       if (prevStart >= firstDay) {
         try {
           if (prevPeriod.kind === "days") {
             const p = (await read(prevPeriod.from, prevPeriod.to)).result;
-            if (p) {
-              change = {
-                previous: asSiteStats(p, prevPeriod.from),
-                previousRows: { ...prevPeriod, days: p.days, durations: p.durations },
-                current: null,
-              };
-            }
+            if (p) change = daysChange(prevPeriod, asSiteStats(p, prevPeriod.from));
           } else {
-            const p = (await read(prevPeriod.prevDay, prevPeriod.prevDay)).result;
-            if (p)
-              change = hoursChange(prevPeriod, filteredHoursToUtc(p.hours, prevPeriod.prevDay, offsets), hours ?? []);
+            const p = (await read(prevStart, prevStart)).result;
+            if (p) change = hoursChange(prevPeriod, filteredHoursToUtc(p.hours, prevStart, offsets), hours ?? []);
           }
         } catch {
-          change = { previous: null, previousRows: null, current: null };
+          change = NO_COMPARISON;
         }
         if (id !== seq) return;
       }
@@ -482,7 +494,7 @@ export function createSiteStore({
     stopPoll();
     stopRealtime();
     const id = ++seq;
-    const { range } = state;
+    const { range, compare } = state;
     try {
       const offsets = state.siteZone.offsets;
       const today = currentToday();
@@ -497,7 +509,7 @@ export function createSiteStore({
       const kind = seriesKind(range, { from, to, today });
       const goals = range === "realtime" ? IDLE_GOALS : LOADING_GOALS;
       if (state.stats !== null) {
-        emit({ from, to, loading: true, previous: null, previousRows: null, current: null, goals });
+        emit({ from, to, loading: true, ...NO_COMPARISON, goals });
       } else {
         emit({ from, to, status: "loading", error: "", loading: false, goals });
       }
@@ -508,6 +520,7 @@ export function createSiteStore({
         today,
         nowMs: now(),
         oldestDay: today - (RETENTION_DAYS - 1),
+        compare,
         offsets,
       });
       const filters = state.filters;
@@ -570,20 +583,15 @@ export function createSiteStore({
           return;
         }
       }
-      let change: {
-        previous: ChangeStats | null;
-        previousRows: SiteState["previousRows"];
-        current: ChangeStats | null;
-      } = { previous: null, previousRows: null, current: null };
+      let change: ComparisonData = NO_COMPARISON;
       if (prevPeriod?.kind === "days" && previous) {
-        const previousStats = previous as SiteStats;
-        change = {
-          previous: previousStats,
-          previousRows: { ...prevPeriod, days: previousStats.days, durations: previousStats.durations },
-          current: null,
-        };
-      } else if (prevPeriod?.kind === "hours" && previous) {
-        change = hoursChange(prevPeriod, previous as HourRow[], (extra as HourRow[] | null) ?? []);
+        change = daysChange(prevPeriod, previous as SiteStats);
+      } else if (
+        prevPeriod?.kind === "hours" &&
+        Array.isArray(previous) &&
+        (compare.mode !== "year" || previous.length)
+      ) {
+        change = hoursChange(prevPeriod, previous, (extra as HourRow[] | null) ?? []);
       }
       emit({
         status: "ready",
@@ -708,6 +716,13 @@ export function createSiteStore({
       state = { ...state, range: CUSTOM_RANGE.id, day: null };
       writeUrl();
       void load();
+    },
+    selectCompare(compare: Compare) {
+      if (compareParam(compare) === compareParam(state.compare)) return;
+      state = { ...state, compare };
+      writeUrl();
+      if (client) void load();
+      else notify();
     },
     selectMetric(id: string) {
       if (!METRICS.some((m) => m.id === id) || id === state.metric) return;

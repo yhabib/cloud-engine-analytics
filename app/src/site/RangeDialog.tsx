@@ -6,6 +6,7 @@ import { dayOfIso, isoOfDay, MAX_CUSTOM_DAYS } from "../lib/shared.ts";
 // The custom range: two dates of the site, checked by checkRange.
 export function RangeDialog(props: {
   open: boolean;
+  title?: string;
   onClose: () => void;
   // The days of the range on screen: the dates the form starts with.
   from: number | null;
@@ -14,9 +15,9 @@ export function RangeDialog(props: {
   today: number;
   zoneName: string;
 }) {
-  const { open, onClose, from, to, onApply, today, zoneName } = props;
+  const { open, onClose, from, to, onApply, today, zoneName, title = "Custom range" } = props;
   return (
-    <Dialog open={open} onClose={onClose} title="Custom range">
+    <Dialog open={open} onClose={onClose} title={title}>
       <RangeForm from={from} to={to} today={today} zoneName={zoneName} onClose={onClose} onApply={onApply} />
     </Dialog>
   );

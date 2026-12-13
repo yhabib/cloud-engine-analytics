@@ -71,16 +71,12 @@ function when(bucket: Bucket, kind: string | null, rangeId: string, zone: "local
 export function Header(props: {
   state: SiteState;
   actions: SiteActions;
-  // Opens the custom range dialog.
-  onCustom: () => void;
   // Opens the site switcher under the site name; without it the name is plain text.
   onSite?: (anchor: HTMLElement) => void;
   metricMenu?: Ref<MenuHandle>;
   stale?: boolean;
-  // Goes between the sentence and the change sentence: the live count.
-  children?: ComponentChildren;
 }) {
-  const { state, actions, onCustom, onSite, metricMenu, stale, children } = props;
+  const { state, actions, onSite, metricMenu, stale } = props;
   const { bucket } = useContext(ChartContext);
   const { stats, site } = state;
   const today = siteToday(state.siteZone);
@@ -125,19 +121,6 @@ export function Header(props: {
         <span class="say-num">{noValue ? "no" : formatMetric(value, metric)}</span> {unitOf(value, metric)}
       </Menu>
     );
-    const rangeItems: MenuItem[] = [...RANGES, CUSTOM_RANGE].map((r) => ({
-      value: r.id,
-      label: r.label,
-      key: r.key,
-      group: r.group,
-      checked: r.id === state.range,
-    }));
-    const pickRange = (id: string) => (id === CUSTOM_RANGE.id ? onCustom() : actions.selectRange(id));
-    const rangeChip = (phrase: string) => (
-      <Menu items={rangeItems} onPick={pickRange} label="Range">
-        {phrase}
-      </Menu>
-    );
     const had = (
       <>
         {siteChip} had {articleFor(value, metric)}
@@ -151,7 +134,7 @@ export function Header(props: {
       showDot = true;
       sentence = (
         <>
-          {siteChip} {h.verb} <span class="say-num">{h.num}</span> {h.unit} {rangeChip(h.phrase)}.
+          {siteChip} {h.verb} <span class="say-num">{h.num}</span> {h.unit} {h.phrase}.
         </>
       );
     } else if (bucket) {
@@ -167,14 +150,14 @@ export function Header(props: {
       sentence = (
         <>
           {had}
-          {rangeChip(phrase)}.
+          {phrase}.
         </>
       );
     } else if (state.range === NOTE_RANGE && days) {
       const phrase = `${shortDay.format(new Date(days.from * DAY_MS))} to ${shortDay.format(new Date(days.to * DAY_MS))}`;
       sentence = (
         <>
-          {had}from {rangeChip(phrase)}.
+          {had}from {phrase}.
         </>
       );
     } else {
@@ -183,7 +166,7 @@ export function Header(props: {
         <>
           {had}
           {IN_THE.has(range.id) ? "in the " : ""}
-          {rangeChip(range.phrase)}.
+          {range.phrase}.
         </>
       );
     }
@@ -203,7 +186,7 @@ export function Header(props: {
       metric: state.metric,
       current,
       previous,
-      days: state.from !== null && state.to !== null ? state.to - state.from + 1 : 1,
+      compared: state.compared?.label ?? null,
       series: kind === "day" ? seriesOf(state, kind, today, Date.now()) : [],
     });
   }
@@ -215,7 +198,6 @@ export function Header(props: {
         {showDot && <span class="dash-live-dot say-live-dot" aria-hidden="true" />}
         {sentence}
       </h1>
-      {!showDot && children}
       <p class={stale ? "say-change is-stale" : "say-change"} id="change">
         {line?.change && (colour ? <span class={colour}>{line.change.text}</span> : line.change.text)}
         {line?.rest}

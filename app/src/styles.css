@@ -4,6 +4,7 @@
 @import "../styles/canister-status.css";
 @import "../../shared/styles/card.css";
 @import "../../shared/styles/copy.css";
+@import "../styles/control-bar.css";
 @import "../styles/custom-picker.css";
 @import "../styles/dashboard.css";
 @import "../styles/details.css";

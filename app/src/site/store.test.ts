@@ -193,6 +193,8 @@ describe("createSiteStore", () => {
     expect(s.live).toBe(7);
     expect(s.stats?.total.views).toBe(10);
     expect(client.stats).toHaveBeenCalledWith("landing", TODAY - 13, TODAY - 7);
+    expect(s.compare).toEqual({ mode: "previous" });
+    expect(s.compared).toMatchObject({ from: TODAY - 13, to: TODAY - 7, label: "the 7 days before" });
     expect(s.previous?.total?.views).toBe(10);
     expect(s.previousRows).toEqual({
       kind: "days",
@@ -208,6 +210,110 @@ describe("createSiteStore", () => {
 
     // Baseline called with retention range
     expect(client.stats).toHaveBeenCalledWith("landing", TODAY - (RETENTION_DAYS - 1), TODAY);
+    store.dispose();
+  });
+
+  it.each(["year", "off"] as const)("reads compare=%s on start", async (mode) => {
+    const client = makeClient();
+    const timers = makeFakeTimers();
+    const store = createSiteStore({
+      client,
+      site: "landing",
+      canister: null,
+      signedIn: false,
+      search: `?range=7d&compare=${mode}`,
+      now: () => NOW_MS,
+      setTimer: timers.setTimer,
+      clearTimer: timers.clearTimer,
+    });
+    await store.start();
+    expect(store.getState().compare).toEqual({ mode });
+    expect(client.stats).toHaveBeenCalledWith("landing", TODAY - 6, TODAY);
+    if (mode === "year") {
+      expect(client.stats).toHaveBeenCalledWith("landing", TODAY - 370, TODAY - 364);
+      expect(store.getState().compared).toMatchObject({ from: TODAY - 370, to: TODAY - 364 });
+    } else {
+      // The current report and the independent retention baseline are the only reads.
+      expect(vi.mocked(client.stats).mock.calls).toEqual([
+        ["landing", TODAY - 6, TODAY],
+        ["landing", TODAY - (RETENTION_DAYS - 1), TODAY],
+      ]);
+      expect(store.getState().previous).toBeNull();
+      expect(store.getState().compared).toBeNull();
+    }
+    store.dispose();
+  });
+
+  it("writes comparison after the other parameters and reloads on change", async () => {
+    const client = makeClient();
+    const setUrl = vi.fn();
+    const timers = makeFakeTimers();
+    const store = createSiteStore({
+      client,
+      site: "landing",
+      canister: null,
+      signedIn: false,
+      search: "?range=7d",
+      setUrl,
+      now: () => NOW_MS,
+      setTimer: timers.setTimer,
+      clearTimer: timers.clearTimer,
+    });
+    await store.start();
+    vi.mocked(client.stats).mockClear();
+    store.selectCompare({ mode: "previous" });
+    expect(setUrl).not.toHaveBeenCalled();
+    expect(client.stats).not.toHaveBeenCalled();
+    store.selectCompare({ mode: "year" });
+    expect(setUrl).toHaveBeenLastCalledWith("/site/?id=landing&range=7d&metric=visitors&compare=year");
+    expect(store.getState()).toMatchObject({ loading: true, previous: null, compared: null });
+    await flush();
+    expect(client.stats).toHaveBeenCalledWith("landing", TODAY - 370, TODAY - 364);
+    expect(store.getState().compared?.label).toBe("the same days last year");
+    store.selectCompare({ mode: "previous" });
+    expect(setUrl).toHaveBeenLastCalledWith("/site/?id=landing&range=7d&metric=visitors");
+    await flush();
+    expect(store.getState().compared?.label).toBe("the 7 days before");
+    store.dispose();
+  });
+
+  it("reads and updates the dates of a custom comparison", async () => {
+    const client = makeClient();
+    const setUrl = vi.fn();
+    const timers = makeFakeTimers();
+    const from = dayOfIso("2026-09-13") as number;
+    const to = dayOfIso("2026-10-12") as number;
+    const store = createSiteStore({
+      client,
+      site: "landing",
+      canister: null,
+      signedIn: false,
+      search: "?range=7d&compare=2026-09-13..2026-10-12",
+      setUrl,
+      now: () => Date.parse("2026-12-06T12:00:00Z"),
+      setTimer: timers.setTimer,
+      clearTimer: timers.clearTimer,
+    });
+
+    await store.start();
+    expect(store.getState()).toMatchObject({
+      compare: { mode: "custom", from, to },
+      compared: { kind: "days", from, to, dates: "Sep 13 – Oct 12" },
+    });
+    expect(client.stats).toHaveBeenCalledWith("landing", from, to);
+
+    vi.mocked(client.stats).mockClear();
+    store.selectCompare({ mode: "custom", from, to });
+    expect(setUrl).not.toHaveBeenCalled();
+    expect(client.stats).not.toHaveBeenCalled();
+
+    store.selectCompare({ mode: "custom", from: from + 1, to });
+    expect(setUrl).toHaveBeenLastCalledWith(
+      "/site/?id=landing&range=7d&metric=visitors&compare=2026-09-14..2026-10-12",
+    );
+    await flush();
+    expect(client.stats).toHaveBeenCalledWith("landing", from + 1, to);
+    expect(store.getState().compared?.dates).toBe("Sep 14 – Oct 12");
     store.dispose();
   });
 
@@ -747,6 +853,15 @@ describe("change sentence periods", () => {
     expect(state.current?.total?.visitors).toBe(12);
   });
 
+  it("does not draw missing hourly data for a year comparison", async () => {
+    const client = makeClient({
+      hourly: vi.fn(async (_site, fromHour) => (fromHour === TODAY * 24 ? hourRows(fromHour, 12) : [])),
+    });
+    const { state } = await load("?range=today&compare=year", NOW_MS, client);
+    expect(client.hourly).toHaveBeenCalledWith("landing", (TODAY - 364) * 24, (TODAY - 364) * 24 + 23);
+    expect(state).toMatchObject({ compared: null, previous: null, previousRows: null });
+  });
+
   it("today has no previous before 01:00 UTC", async () => {
     const { client, state } = await load("?id=landing&range=today", TODAY * DAY_MS + 30 * 60000);
     expect(state.previous).toBeNull();
@@ -934,6 +1049,25 @@ describe("site filters", () => {
     expect(b.store.getState().current).toBeNull();
     a.store.dispose();
     b.store.dispose();
+  });
+
+  it("loads a year comparison with the same filters if the range is available", async () => {
+    const { client, store, urls } = await open("?id=landing&range=7d&f.path=/docs/", {
+      filteredStats: vi.fn(async (site: string, from: number, to: number) =>
+        makeFiltered(site, from, to, { firstDay: TODAY - 380 }),
+      ),
+    });
+    store.selectCompare({ mode: "year" });
+    await flush();
+    expect(urls.at(-1)).toMatch(/&f.path=.*&compare=year$/);
+    expect(client.filteredStats).toHaveBeenCalledWith("landing", TODAY - 370, TODAY - 364, [PATH]);
+    expect(store.getState().compared).toMatchObject({ from: TODAY - 370, to: TODAY - 364 });
+    vi.mocked(client.filteredStats).mockClear();
+    store.selectCompare({ mode: "off" });
+    await flush();
+    expect(vi.mocked(client.filteredStats).mock.calls).toEqual([["landing", TODAY - 6, TODAY, [PATH]]]);
+    expect(store.getState()).toMatchObject({ previous: null, compared: null });
+    store.dispose();
   });
 
   it("loads the previous day for the hours kind from filtered_stats", async () => {

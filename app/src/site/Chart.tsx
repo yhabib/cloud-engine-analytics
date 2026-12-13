@@ -153,8 +153,12 @@ export function Chart({
     scrub(null);
   }
 
+  function day(): number | null {
+    return kind === "day" && bucket && !bucket.future && bucket.start !== undefined ? bucket.start : null;
+  }
+
   useLayoutEffect(() => {
-    const handle = { step, reset };
+    const handle = { step, reset, day };
     controls.current = handle;
     return () => {
       if (controls.current === handle) controls.current = null;

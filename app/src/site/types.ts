@@ -1,4 +1,4 @@
-import type { ChangeStats } from "../lib/changes.ts";
+import type { ChangeStats, Compare, ComparedPeriod } from "../lib/changes.ts";
 import type { Funnel, FunnelStats } from "@cloud-engine-analytics/shared/api-types.ts";
 import type {
   Conversions,
@@ -108,6 +108,8 @@ export type SiteState = {
   error: string;
   loading: boolean;
   stats: SiteStats | null;
+  compare: Compare;
+  compared: ComparedPeriod | null;
   previous: ChangeStats | null;
   previousRows:
     | { kind: "days"; from: number; to: number; days: DayRow[]; durations?: DurationRow[] }
@@ -131,6 +133,7 @@ export type SiteState = {
 export type SiteActions = {
   selectSite(id: string): void;
   selectRange(id: string): void;
+  selectCompare(compare: Compare): void;
   selectCustomRange(from: number, to: number): void;
   selectMetric(id: string): void;
   selectZone(zone: "local" | "utc"): void;

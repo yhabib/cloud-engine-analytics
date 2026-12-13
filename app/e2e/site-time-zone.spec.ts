@@ -25,8 +25,7 @@ test.beforeEach(async ({ page }) => {
 
 test("the custom range dialog starts at today of the site", async ({ page }) => {
   await page.goto(SITE);
-  await page.getByRole("button", { name: /last 30 days/ }).click();
-  await page.getByRole("menuitemradio", { name: /^Custom range/ }).click();
+  await page.getByRole("group", { name: "Period" }).getByRole("button", { name: "Custom…" }).click();
   const dialog = page.getByRole("dialog", { name: "Custom range" });
   await expect(dialog.getByLabel("To")).toHaveValue("2026-12-07");
   await expect(dialog.getByLabel("To")).toHaveAttribute("max", "2026-12-07");

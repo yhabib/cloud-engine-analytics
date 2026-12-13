@@ -75,7 +75,7 @@ test("drag across days to zoom and return to the last 30 days", async ({ page })
   const plot = page.locator("#plot");
   const chart = plot.getByRole("img", { name: /^Visitors for each day.*Drag to zoom\.$/ });
   await chart.scrollIntoViewIfNeeded();
-  const bars = chart.locator("path.plot-bar");
+  const bars = chart.locator("path.plot-bar:not(.plot-bar--prev)");
   await expect(bars).toHaveCount(30);
   const start = await bars.nth(13).boundingBox();
   const end = await bars.nth(17).boundingBox();
@@ -99,8 +99,8 @@ test("drag across days to zoom and return to the last 30 days", async ({ page })
   await page.keyboard.press("Escape");
   await expect(brush).toHaveCount(0);
   await page.mouse.up();
-  const period = page.getByRole("button", { name: "last 30 days", exact: true });
-  await expect(period).toBeVisible();
+  const period = page.getByRole("group", { name: "Period" }).getByRole("button", { name: "Last 30 days" });
+  await expect(period).toHaveAttribute("aria-pressed", "true");
 
   await drag();
   await page.mouse.up();
@@ -109,11 +109,11 @@ test("drag across days to zoom and return to the last 30 days", async ({ page })
   const back = legend.getByRole("button", { name: "Back to 30 days" });
   await expect(back).toBeVisible();
   await back.click();
-  await expect(period).toBeVisible();
+  await expect(period).toHaveAttribute("aria-pressed", "true");
   await expect(back).toHaveCount(0);
 });
 
-test("Last 7 days compares all tiles and can draw the previous period", async ({ page }) => {
+test("Last 7 days compares all tiles and draws the previous period by default", async ({ page }) => {
   await page.clock.setFixedTime(NOW);
   await page.goto(`${SITE}&range=7d`);
   const changes = page.locator("#metrics .metric-change");
@@ -131,22 +131,88 @@ test("Last 7 days compares all tiles and can draw the previous period", async ({
     "from 1m 25s",
   ]);
 
-  const toggle = page.getByRole("checkbox", { name: "Compare with previous period" });
-  const line = page.locator("path.plot-bar--prev");
-  await expect(toggle).not.toBeChecked();
-  await expect(line).toHaveCount(0);
-  await expect(page.locator("#plot-legend")).not.toContainText("Period before");
-  await toggle.check();
-  await expect(line.first()).toBeVisible();
+  await expect(page.locator("path.plot-bar--prev").first()).toBeVisible();
   await expect(page.locator("#plot [role=img]")).toHaveAccessibleName(/show the previous period\. Drag to zoom\.$/);
   await expect(page.locator("#plot-legend")).toContainText("Period before");
+});
 
-  await page.getByRole("button", { name: "last 7 days" }).click();
-  await page.getByRole("menuitemradio", { name: /^Last 30 days/ }).click();
-  await expect(toggle).toBeChecked();
-  await expect(line.first()).toBeVisible();
-  await toggle.uncheck();
-  await expect(line).toHaveCount(0);
+test("the comparison menu shows dates, updates the legend, and supports X", async ({ page }) => {
+  await page.clock.setFixedTime(NOW);
+  await page.goto(`${SITE}&range=7d`);
+  const trigger = page.locator(".bar .cmp-btn");
+  const menu = page.getByRole("menu", { name: "Compare with" });
+  const legend = page.locator("#plot-legend");
+  const bars = page.locator("path.plot-bar--prev");
+  await expect(trigger).toHaveText("vs previous period");
+  await expect(legend).toContainText("Period before");
+  await trigger.click();
+  await expect(menu.getByText("Compare 7 days with")).toBeVisible();
+  const rows = menu.getByRole("menuitemradio");
+  await expect(rows).toHaveText([
+    "Off",
+    "Previous periodNov 23 – Nov 29",
+    "Same period last yearDec 1, 2025 – Dec 7, 2025",
+    "Custom period…",
+  ]);
+  await expect(rows.nth(1)).toHaveAttribute("aria-checked", "true");
+  await expect(rows.nth(1)).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/compare=year$/);
+  await expect(trigger).toHaveText("vs last year");
+  await expect(legend).toContainText("Last year");
+
+  await page.keyboard.press("x");
+  await expect(page).toHaveURL(/compare=off$/);
+  await expect(trigger).toHaveText("No comparison");
+  await expect(bars).toHaveCount(0);
+  await expect(legend).not.toContainText(/Last year|Period before/);
+  await expect(page.locator(".metric-change")).toHaveCount(0);
+  await expect(page.locator("#change")).toHaveText(/^The best day was/);
+
+  await page.keyboard.press("x");
+  await expect(page).not.toHaveURL(/compare=/);
+  await expect(legend).toContainText("Period before");
+  await trigger.click();
+  await menu.getByRole("menuitemradio", { name: "Off" }).click();
+  await expect(trigger).toHaveText("No comparison");
+
+  await page.getByRole("group", { name: "Period" }).getByRole("button", { name: "Last 12 months" }).click();
+  await expect(trigger).toHaveText("No comparison");
+  await trigger.click();
+  await expect(menu.getByText("No earlier data")).toHaveCount(2);
+});
+
+test("a custom comparison uses the picked dates in the legend, trigger, and URL", async ({ page }) => {
+  await page.clock.setFixedTime(NOW);
+  await page.goto(`${SITE}&range=7d`);
+  const trigger = page.locator(".bar .cmp-btn");
+  const legend = page.locator("#plot-legend");
+  const custom = page.getByRole("menuitemradio", { name: /^Custom period…/ });
+  await expect(legend).toContainText("Period before");
+  await trigger.click();
+  await custom.click();
+
+  const dialog = page.getByRole("dialog", { name: "Compare with" });
+  await expect(dialog.getByLabel("From")).toHaveValue("2026-11-23");
+  await expect(dialog.getByLabel("To")).toHaveValue("2026-11-29");
+  await dialog.getByLabel("From").fill("2026-09-13");
+  await dialog.getByLabel("To").fill("2026-10-12");
+  await dialog.getByRole("button", { name: "Apply" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(/range=7d.*&compare=2026-09-13\.\.2026-10-12$/);
+  await expect(legend).toContainText("Sep 13 – Oct 12");
+  await expect(trigger).toHaveText("vs Sep 13 – Oct 12");
+
+  await trigger.click();
+  await expect(custom).toHaveAttribute("aria-checked", "true");
+  await expect(custom).toContainText("Sep 13 – Oct 12");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("x");
+  await expect(page).toHaveURL(/compare=off$/);
+  await expect(trigger).toHaveText("No comparison");
+  await page.keyboard.press("x");
+  await expect(trigger).toHaveText("vs previous period");
 });
 
 test("bars are paths, the last day is partial, and scrubbing keeps the other bars at full ink", async ({ page }) => {
@@ -179,8 +245,7 @@ test.describe("hourly chart", () => {
   test("the hourly range can switch from the site zone to UTC", async ({ page }) => {
     await page.clock.setFixedTime(NOW);
     await page.goto(SITE);
-    await page.getByRole("button", { name: "last 30 days" }).click();
-    await page.getByRole("menuitemradio", { name: /^Today/ }).click();
+    await page.getByRole("group", { name: "Period" }).getByRole("button", { name: "Today" }).click();
     const toggle = page.getByRole("checkbox", { name: "Hours in UTC" });
     await expect(toggle).not.toBeChecked();
     await expect(page.locator("#zone-note")).toHaveText("Hours and days are in UTC.");
@@ -236,7 +301,7 @@ test("Realtime labels the time windows and its tiles are plain", async ({ page }
   await expect(metrics.locator("[aria-pressed]")).toHaveCount(0);
   await expect(metrics.locator(".sparkline")).toHaveCount(0);
   await expect(metrics.locator(".metric-change")).toHaveCount(0);
-  await expect(page.locator("#previous-switch")).toHaveCount(0);
+  await expect(page.locator(".cmp-btn")).toHaveCount(0);
   await expect(page.locator(".plot-bar--prev")).toHaveCount(0);
   await metrics.getByText("Page views", { exact: true }).click();
   await expect(page).toHaveURL(/metric=visitors/);
@@ -258,25 +323,62 @@ test("Last 30 days keeps selectable tiles and no Realtime labels", async ({ page
 });
 
 test("notes add a marker, can be edited, and link to the note's days", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.clock.setFixedTime(NOW);
   await page.goto(`${SITE}&canister=rrkah-fqaaa-aaaaa-aaaaq-cai`);
   const notes = page.locator("#notes");
-  await notes.getByLabel("Date", { exact: true }).fill("2026-12-03");
-  await notes.getByRole("textbox", { name: "Note", exact: true }).fill("Version 2 launch");
-  await notes.getByRole("button", { name: "Save note" }).click();
+  await expect(notes).toBeVisible();
+
+  // Notes sits beside Events in .ledger-pair at 1440 px.
+  const pair = page.locator(".ledger-pair");
+  await expect(pair.locator("#notes")).toBeVisible();
+  await expect(pair.locator(".ledger-events")).toBeVisible();
+  const eventsWide = await pair.locator(".ledger-events").boundingBox();
+  const notesWide = await notes.boundingBox();
+  if (!eventsWide || !notesWide) throw new Error("Pair sections have no bounds");
+  expect(notesWide.x).toBeGreaterThanOrEqual(eventsWide.x + eventsWide.width);
+  expect(Math.abs(notesWide.y - eventsWide.y)).toBeLessThanOrEqual(4);
+
+  // (a) Add a note for today with "New note for today" and "Add".
+  const todayInput = notes.getByRole("textbox", { name: "New note for today" });
+  await todayInput.fill("Today check");
+  // Pressing n inside a text input types into the input and does not open the day field.
+  await todayInput.press("n");
+  await expect(todayInput).toHaveValue("Today checkn");
+  await expect(notes.locator(".notes-day")).toHaveCount(0);
+  await todayInput.fill("Today launch");
+  await notes.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(todayInput).toHaveValue("");
+  await expect(notes.locator(".notes-row")).toHaveCount(1);
+  await expect(notes.locator(".notes-row").first()).toContainText("Dec 6");
+  await expect(notes.locator(".notes-row").first()).toContainText("Today launch");
+  const todayMarker = page.getByRole("button", { name: "Note on Dec 6: Today launch" });
+  await expect(todayMarker).toBeVisible();
+
+  // (b) Read a day with ArrowLeft and press n.
+  const plot = page.locator("#plot");
+  await plot.focus();
+  for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("n");
+  const dayField = notes.getByRole("textbox", { name: "Note for Dec 3" });
+  await expect(dayField).toBeFocused();
+  await dayField.fill("Version 2 launch");
+  await dayField.press("Enter");
   const marker = page.getByRole("button", { name: "Note on Dec 3: Version 2 launch" });
   await expect(marker).toBeVisible();
 
+  // (c) "Edit note of …" opens the field filled with the text; edit, check tooltip/popover, then clear to delete.
   await notes.getByRole("button", { name: "Edit note of Dec 3, 2026" }).click();
-  const text = notes.getByRole("textbox", { name: "Note", exact: true });
-  await expect(text).toBeFocused();
-  await expect(text).toHaveValue("Version 2 launch");
-  await text.fill("Version 2 shipped");
-  await notes.getByRole("button", { name: "Save note" }).click();
+  await expect(dayField).toBeFocused();
+  await expect(dayField).toHaveValue("Version 2 launch");
+  await dayField.fill("Version 2 shipped");
+  await dayField.press("Enter");
 
   const updated = page.getByRole("button", { name: "Note on Dec 3: Version 2 shipped" });
+  await expect(updated).toBeVisible();
+  await plot.scrollIntoViewIfNeeded();
   const marks = await updated.boundingBox();
-  const area = await page.locator("#plot").getByRole("img").boundingBox();
+  const area = await plot.getByRole("img").boundingBox();
   if (!marks || !area) throw new Error("Chart has no bounds");
   await page.mouse.move(marks.x + marks.width / 2, area.y + area.height - 4);
   await expect(page.locator("#plot .plot-tip .plot-tip-note")).toHaveText("Note: Version 2 shipped");
@@ -287,13 +389,34 @@ test("notes add a marker, can be edited, and link to the note's days", async ({ 
   await expect(pop).toBeHidden();
 
   await updated.focus();
-  const link = pop.getByRole("link", { name: "Show 7 days before and after" });
-  await expect(link).toHaveAttribute("href", /canister=rrkah-fqaaa-aaaaa-aaaaq-cai&range=note&day=\d+/);
-  await page.keyboard.press("Tab");
-  await expect(link).toBeFocused();
-  await page.keyboard.press("Enter");
+  const popLink = pop.getByRole("link", { name: "Show 7 days before and after" });
+  await expect(popLink).toHaveAttribute("href", /canister=rrkah-fqaaa-aaaaa-aaaaq-cai&range=note&day=\d+/);
+  await page.keyboard.press("Escape");
+  await expect(pop).toBeHidden();
+
+  // Clear Dec 3 note to delete it.
+  await notes.getByRole("button", { name: "Edit note of Dec 3, 2026" }).click();
+  await expect(dayField).toHaveValue("Version 2 shipped");
+  await dayField.fill("");
+  await dayField.press("Enter");
+  await expect(updated).toHaveCount(0);
+  await expect(notes.locator(".notes-row")).toHaveCount(1);
+
+  // At 390 px Notes sits below Events in .ledger-pair.
+  await page.setViewportSize({ width: 390, height: 844 });
+  const eventsNarrow = await pair.locator(".ledger-events").boundingBox();
+  const notesNarrow = await notes.boundingBox();
+  if (!eventsNarrow || !notesNarrow) throw new Error("Narrow pair sections have no bounds");
+  expect(notesNarrow.y).toBeGreaterThanOrEqual(eventsNarrow.y + eventsNarrow.height);
+
+  // (d) The "7 days around" link navigates to range=note&day=.
+  const aroundLink = notes.getByRole("link", { name: "Show 7 days around Dec 6, 2026" });
+  await expect(aroundLink).toHaveText("7 days around");
+  await expect(aroundLink).toHaveAttribute("href", /canister=rrkah-fqaaa-aaaaa-aaaaq-cai&range=note&day=\d+/);
+  await aroundLink.click();
   await expect(page).toHaveURL(/range=note&day=\d+/);
-  await expect(updated).toBeVisible();
+  await expect(page.locator(".cmp-btn")).toHaveCount(0);
+  await expect(todayMarker).toBeVisible();
 });
 
 test("the chart stays in place while the pointer reads a day", async ({ page }) => {
@@ -387,13 +510,15 @@ test.describe("switch row under the chart", () => {
   }
 
   for (const viewport of VIEWPORTS) {
-    test(`previous period switch and note share a center line at ${viewport.width}px`, async ({ page }) => {
+    test(`the comparison menu sits in the bar, the zone note in its own row at ${viewport.width}px`, async ({
+      page,
+    }) => {
       await page.setViewportSize(viewport);
       await page.clock.setFixedTime(NOW);
       await page.goto(`${SITE}&range=7d`);
-      await expect(page.getByRole("checkbox", { name: "Compare with previous period" })).toBeVisible();
-      await expect(page.locator("#previous-switch-label")).toHaveText("Compare with previous period");
-      await expectCentered(page, viewport.width, [["#previous-switch-label", "#zone-note"]]);
+      await expect(page.locator(".bar .cmp-btn")).toBeVisible();
+      await expect(page.locator("#zone .cmp-btn")).toHaveCount(0);
+      await expectCentered(page, viewport.width, [["#zone-note"]]);
     });
 
     test(`the hourly switch row stays aligned at ${viewport.width}px`, async ({ page }) => {
@@ -401,13 +526,8 @@ test.describe("switch row under the chart", () => {
       await page.clock.setFixedTime(NOW);
       await page.goto(`${SITE}&range=today`);
       await expect(page.getByRole("checkbox", { name: "Hours in UTC" })).toBeVisible();
-      await expect(page.getByRole("checkbox", { name: "Compare with previous period" })).toBeVisible();
-      const switches = ["#zone-switch-label", "#previous-switch-label"];
-      await expectCentered(
-        page,
-        viewport.width,
-        viewport.width === 390 ? [switches, ["#zone-note"]] : [[...switches, "#zone-note"]],
-      );
+      await expect(page.locator(".bar .cmp-btn")).toBeVisible();
+      await expectCentered(page, viewport.width, [["#zone-switch-label", "#zone-note"]]);
     });
 
     test(`the note fits without switches at ${viewport.width}px`, async ({ page }) => {
@@ -425,7 +545,6 @@ test("with the previous period drawn the tip shows it and flips at the right edg
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.clock.setFixedTime(NOW);
   await page.goto(`${SITE}&range=7d`);
-  await page.getByRole("checkbox", { name: "Compare with previous period" }).check();
   const plot = page.locator("#plot");
   const series = plot.getByRole("img");
   await series.scrollIntoViewIfNeeded();

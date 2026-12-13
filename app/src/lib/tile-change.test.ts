@@ -50,6 +50,11 @@ describe("tileChange", () => {
     });
   });
 
+  it("names the chosen comparison", () => {
+    expect(tileChange({ views: 105 }, { views: 100 }, "views", "last year")?.label).toBe("Up 5% from last year");
+    expect(tileChange({ views: 100 }, { views: 100 }, "views", "last year")?.label).toBe("Same as last year");
+  });
+
   it("formats the previous value in the metric's units", () => {
     expect(tileChange({ views: 1200 }, { views: 1000 }, "views")?.previous).toBe("1,000");
     expect(tileChange({ sessions: 10, bounces: 3 }, { sessions: 10, bounces: 4 }, "bounce-rate")?.previous).toBe("40%");
