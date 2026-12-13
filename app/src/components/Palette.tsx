@@ -1,3 +1,4 @@
+import { Fragment } from "preact";
 import { useEffect, useId, useRef, useState } from "preact/hooks";
 import { matchCommands, type PaletteCommand } from "../lib/palette.ts";
 
@@ -28,7 +29,7 @@ export function Palette(props: { open: boolean; onClose: () => void; commands: P
 
   useEffect(() => {
     if (open) ref.current?.querySelector(`[id="${itemId(selected)}"]`)?.scrollIntoView({ block: "nearest" });
-  });
+  }, [open, selected, items.length]);
 
   const run = (c: PaletteCommand | undefined) => {
     if (!c) return;
@@ -56,7 +57,11 @@ export function Palette(props: { open: boolean; onClose: () => void; commands: P
       onClose={onClose}
       onKeyDown={onKeyDown}
       onClick={(event) => {
-        if (event.target === ref.current) onClose();
+        const dialog = ref.current;
+        if (!dialog || event.target !== dialog) return;
+        const r = dialog.getBoundingClientRect();
+        const { clientX: x, clientY: y } = event;
+        if (x < r.left || x > r.right || y < r.top || y > r.bottom) onClose();
       }}
     >
       <div class="pal-in">
@@ -97,7 +102,7 @@ export function Palette(props: { open: boolean; onClose: () => void; commands: P
           const heading = c.group !== group;
           group = c.group;
           return (
-            <>
+            <Fragment key={c.id}>
               {heading && (
                 <div class="pal-group" role="presentation">
                   {c.group}
@@ -118,14 +123,14 @@ export function Palette(props: { open: boolean; onClose: () => void; commands: P
                 {c.hint && <em>{c.hint}</em>}
                 {c.key && <kbd>{c.key}</kbd>}
               </button>
-            </>
+            </Fragment>
           );
         })}
       </div>
       <div class="pal-foot">
         <span>↑ ↓ move</span>
         <span>↵ run</span>
-        <span style="margin-left:auto">Single keys work on the page too.</span>
+        <span>Single keys work on the page too.</span>
       </div>
     </dialog>
   );

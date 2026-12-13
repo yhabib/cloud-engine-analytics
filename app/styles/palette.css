@@ -85,6 +85,14 @@
   color: var(--dash-ink-3);
   font-size: var(--t-12);
 }
+.dash .pal-foot span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.dash .pal-foot span:last-child {
+  margin-left: auto;
+}
 .dash .pal-empty {
   margin: 0;
   padding: 26px 16px;
