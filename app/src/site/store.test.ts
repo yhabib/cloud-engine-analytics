@@ -277,6 +277,46 @@ describe("createSiteStore", () => {
     store.dispose();
   });
 
+  it("reads and updates the dates of a custom comparison", async () => {
+    const client = makeClient();
+    const setUrl = vi.fn();
+    const timers = makeFakeTimers();
+    const from = dayOfIso("2026-09-13") as number;
+    const to = dayOfIso("2026-10-12") as number;
+    const store = createSiteStore({
+      client,
+      site: "landing",
+      canister: null,
+      signedIn: false,
+      search: "?range=7d&compare=2026-09-13..2026-10-12",
+      setUrl,
+      now: () => Date.parse("2026-12-06T12:00:00Z"),
+      setTimer: timers.setTimer,
+      clearTimer: timers.clearTimer,
+    });
+
+    await store.start();
+    expect(store.getState()).toMatchObject({
+      compare: { mode: "custom", from, to },
+      compared: { kind: "days", from, to, dates: "Sep 13 – Oct 12" },
+    });
+    expect(client.stats).toHaveBeenCalledWith("landing", from, to);
+
+    vi.mocked(client.stats).mockClear();
+    store.selectCompare({ mode: "custom", from, to });
+    expect(setUrl).not.toHaveBeenCalled();
+    expect(client.stats).not.toHaveBeenCalled();
+
+    store.selectCompare({ mode: "custom", from: from + 1, to });
+    expect(setUrl).toHaveBeenLastCalledWith(
+      "/site/?id=landing&range=7d&metric=visitors&compare=2026-09-14..2026-10-12",
+    );
+    await flush();
+    expect(client.stats).toHaveBeenCalledWith("landing", from + 1, to);
+    expect(store.getState().compared?.dates).toBe("Sep 14 – Oct 12");
+    store.dispose();
+  });
+
   it("changes range, writes URL, dims old data while loading, and loads hourly/realtime", async () => {
     let resolveNext!: (stats: SiteStats) => void;
     const statsMock = vi

@@ -5,5 +5,16 @@
   { "search": "?range=7d&compare=year", "compare": { "mode": "year" }, "param": "year" },
   { "search": "?compare=", "compare": { "mode": "previous" }, "param": "skip" },
   { "search": "?compare=YEAR", "compare": { "mode": "previous" }, "param": "skip" },
-  { "search": "?compare=2026-09-13..2026-10-12", "compare": { "mode": "previous" }, "param": "skip" }
+  {
+    "search": "?compare=2026-09-13..2026-10-12",
+    "compare": { "mode": "custom", "from": 20709, "to": 20738 },
+    "param": "2026-09-13..2026-10-12"
+  },
+  {
+    "search": "?compare=2026-10-05..2026-10-05",
+    "compare": { "mode": "custom", "from": 20731, "to": 20731 },
+    "param": "2026-10-05..2026-10-05"
+  },
+  { "search": "?compare=2026-10-12..2026-09-13", "compare": { "mode": "previous" }, "param": "skip" },
+  { "search": "?compare=2026-02-30..2026-03-02", "compare": { "mode": "previous" }, "param": "skip" }
 ]

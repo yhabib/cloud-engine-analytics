@@ -1,17 +1,26 @@
 import { Menu } from "../components/Menu.tsx";
-import { type Compare, previousPeriod } from "../lib/changes.ts";
-import { NOTE_RANGE, RANGES, rangeDays } from "../lib/shared.ts";
+import { comparedDates, previousPeriod } from "../lib/changes.ts";
+import { NOTE_RANGE, RANGES, rangeDays, seriesKind } from "../lib/shared.ts";
 import { siteToday } from "../lib/site-zone.ts";
 import { RETENTION_DAYS } from "./store.ts";
 import type { SiteActions, SiteState } from "./types.ts";
 
 const OPTIONS = [
-  { value: "off", label: "Off" },
-  { value: "previous", label: "Previous period" },
-  { value: "year", label: "Same period last year" },
+  ["off", "Off"],
+  ["previous", "Previous period"],
+  ["year", "Same period last year"],
+  ["custom", "Custom period…"],
 ] as const;
 
-export function CompareMenu({ state, actions }: { state: SiteState; actions: SiteActions; onCustom?: () => void }) {
+export function CompareMenu({
+  state,
+  actions,
+  onCustom,
+}: {
+  state: SiteState;
+  actions: SiteActions;
+  onCustom?: () => void;
+}) {
   const { range, siteZone, compare } = state;
   if (range === "realtime" || range === NOTE_RANGE) return null;
 
@@ -29,14 +38,20 @@ export function CompareMenu({ state, actions }: { state: SiteState; actions: Sit
     oldestDay: today - (RETENTION_DAYS - 1),
     offsets: siteZone.offsets,
   };
-  const items = OPTIONS.map(({ value, label }) => ({
+  const customDates =
+    compare.mode === "custom"
+      ? comparedDates(compare.from, seriesKind(range, { ...span, today }) === "hour" ? compare.from : compare.to, today)
+      : undefined;
+  const items = OPTIONS.map(([value, label]) => ({
     value,
     label,
     checked: value === compare.mode,
     note:
-      value === "off"
-        ? undefined
-        : (previousPeriod({ ...period, compare: { mode: value } })?.dates ?? "No earlier data"),
+      value === "custom"
+        ? customDates
+        : value === "off"
+          ? undefined
+          : (previousPeriod({ ...period, compare: { mode: value } })?.dates ?? "No earlier data"),
   }));
   const name =
     range === "custom"
@@ -52,13 +67,20 @@ export function CompareMenu({ state, actions }: { state: SiteState; actions: Sit
         label="Compare with"
         caption={name && `Compare ${name} with`}
         items={items}
-        onPick={(mode) => actions.selectCompare({ mode: mode as Compare["mode"] })}
+        onPick={(value) => {
+          const mode = OPTIONS.find(([mode]) => mode === value)?.[0];
+          if (mode === "custom") onCustom?.();
+          else if (mode) actions.selectCompare({ mode });
+        }}
       >
         {compare.mode === "off" ? (
           "No comparison"
         ) : (
           <>
-            vs <b>{compare.mode === "previous" ? "previous period" : "last year"}</b>
+            vs{" "}
+            <b>
+              {compare.mode === "previous" ? "previous period" : compare.mode === "year" ? "last year" : customDates}
+            </b>
           </>
         )}
       </Menu>

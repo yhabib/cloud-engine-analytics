@@ -718,7 +718,7 @@ export function createSiteStore({
       void load();
     },
     selectCompare(compare: Compare) {
-      if (compare.mode === state.compare.mode) return;
+      if (compareParam(compare) === compareParam(state.compare)) return;
       state = { ...state, compare };
       writeUrl();
       if (client) void load();

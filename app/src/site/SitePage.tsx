@@ -1,6 +1,7 @@
 import type { ComponentChildren, ComponentType } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { AppHeader } from "../components/AppHeader.tsx";
+import { Attribution } from "../components/Attribution.tsx";
 import { Footer } from "../components/Footer.tsx";
 import type { MenuHandle } from "../components/Menu.tsx";
 import { SiteSwitcher, type SiteSwitcherHandle } from "../components/SiteSwitcher.tsx";
@@ -27,11 +28,11 @@ import { Help } from "./Help.tsx";
 import { Live } from "./Live.tsx";
 import type { NoteRequest } from "./Notes.tsx";
 import { Pages } from "./Pages.tsx";
-import { RangeDialog } from "./RangeDialog.tsx";
 import { ChartContext, type ChartLink } from "./scrub.ts";
 import { Sources } from "./Sources.tsx";
 import type { SiteActions, SiteState } from "./types.ts";
 import { useSite } from "./useSite.ts";
+import { NotOwner, Waiting } from "./Waiting.tsx";
 
 const NO_CANISTER =
   "This app does not know its analytics canister. Build it with ANALYTICS_CANISTER_ID, deploy it with icp deploy next to the analytics canister, or add ?canister=<canister-id> to the address for development.";
@@ -71,7 +72,7 @@ function NotFound() {
 function SiteView({ site }: { site: string }) {
   const auth = useAuth();
   const client = useClient(auth);
-  const credit = <LazyAttribution client={client} />;
+  const credit = <Attribution client={client} />;
   const canisterId = pageCanisterId();
   const canister = canisterParam(location.search);
   const { state, actions } = useSite({
@@ -103,7 +104,7 @@ function SiteView({ site }: { site: string }) {
   }, []);
 
   const [help, setHelp] = useState(false);
-  const [custom, setCustom] = useState(false);
+  const [picker, setPicker] = useState<"range" | "compare" | null>(null);
   const [noteRequest, setNoteRequest] = useState<NoteRequest | null>(null);
   const [singleKeys, setSingleKeys] = useState(() => readSingleKeys(safeStorage()));
   const switcher = useRef<SiteSwitcherHandle>(null);
@@ -129,7 +130,7 @@ function SiteView({ site }: { site: string }) {
       } else if (action === "custom") {
         if (!frozen && v.stats && v.from !== null && v.to !== null) {
           e.preventDefault();
-          setCustom(true);
+          setPicker("range");
         }
       } else if (action.startsWith("metric:")) {
         const id = action.slice(7);
@@ -154,6 +155,7 @@ function SiteView({ site }: { site: string }) {
   }, []);
 
   const { stats } = view;
+  const compared = picker === "compare" ? view.compared : null;
   const status = state.status;
   const firstLoad = Boolean(canisterId) && !stats && status === "loading";
   const text =
@@ -171,7 +173,7 @@ function SiteView({ site }: { site: string }) {
   } else if (status === "not-found") {
     body = allSites(NO_SITE, canister ?? undefined);
   } else if (status === "waiting") {
-    body = <LazyWaiting site={site} canisterId={canisterId} />;
+    body = <Waiting site={site} canisterId={canisterId} />;
   } else if (status === "error") {
     const err = state.error;
     const notPublic = err === NOT_PUBLIC;
@@ -179,7 +181,7 @@ function SiteView({ site }: { site: string }) {
       err === FILTER_RANGE_TOO_LARGE || (notPublic && !auth.signedIn) ? (
         <Notice text={err} />
       ) : notPublic && !state.owner ? (
-        <LazyNotOwner canisterId={canisterId} principal={auth.principal} onRetry={actions.retry} />
+        <NotOwner canisterId={canisterId} principal={auth.principal} onRetry={actions.retry} />
       ) : (
         <div class="dashboard__state dashboard__state--error" role="alert">
           <p>{err}</p>
@@ -228,8 +230,8 @@ function SiteView({ site }: { site: string }) {
         <ControlBar
           state={view}
           actions={actions}
-          onCustom={() => setCustom(true)}
-          compare={<CompareMenu state={view} actions={actions} />}
+          onCustom={() => setPicker("range")}
+          compare={<CompareMenu state={view} actions={actions} onCustom={() => setPicker("compare")} />}
           live={
             <Live count={view.range === "realtime" ? null : view.live} onOpen={() => actions.selectRange("realtime")} />
           }
@@ -261,15 +263,20 @@ function SiteView({ site }: { site: string }) {
           }}
         />
       )}
-      {custom && (
-        <RangeDialog
+      {picker && (
+        <LazyRangeDialog
           open
-          onClose={() => setCustom(false)}
-          from={view.from}
-          to={view.to}
+          title={picker === "compare" ? "Compare with" : undefined}
+          onClose={() => setPicker(null)}
+          from={compared?.kind === "hours" ? compared.prevDay : (compared?.from ?? view.from)}
+          to={compared?.kind === "hours" ? compared.prevDay : (compared?.to ?? view.to)}
           today={siteToday(state.siteZone)}
           zoneName={state.siteZone.zone}
-          onApply={actions.selectCustomRange}
+          onApply={
+            picker === "compare"
+              ? (from, to) => actions.selectCompare({ mode: "custom", from, to })
+              : actions.selectCustomRange
+          }
         />
       )}
     </ChartContext.Provider>
@@ -308,14 +315,12 @@ function lazy<P extends object>(load: () => Promise<ComponentType<P>>) {
   };
 }
 
-const LazyAttribution = lazy(() => import("../components/Attribution.tsx").then((m) => m.Attribution));
 const LazyPlaces = lazy(() => import("./Places.tsx").then((m) => m.Places));
 const LazyEvents = lazy(() => import("./ledger.ts").then((m) => m.Events));
 const LazyNotes = lazy(() => import("./ledger.ts").then((m) => m.Notes));
+const LazyRangeDialog = lazy(() => import("./RangeDialog.tsx").then((m) => m.RangeDialog));
 const LazyGoals = lazy(() => import("./ledger.ts").then((m) => m.Goals));
 const LazyFunnels = lazy(() => import("./ledger.ts").then((m) => m.Funnels));
-const LazyWaiting = lazy(() => import("./Waiting.tsx").then((m) => m.Waiting));
-const LazyNotOwner = lazy(() => import("./Waiting.tsx").then((m) => m.NotOwner));
 const LazyMemoryWarning = lazy(() => import("../components/MemoryWarning.tsx").then((m) => m.MemoryWarning));
 
 function Report({
