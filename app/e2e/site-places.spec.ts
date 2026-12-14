@@ -49,6 +49,7 @@ test("the legend shows the range and the hint", async ({ page }) => {
 test("clicking a country filters the lists and a second click removes it", async ({ page }) => {
   await page.goto(SITE);
   const list = page.getByRole("tabpanel", { name: "Countries", exact: true });
+  await expect(list.locator(".ledger-row").nth(1)).toBeVisible();
   const before = await list.locator(".ledger-row").count();
   const ch = page.locator('.map-country--on[data-code="CH"]');
   await ch.click();
