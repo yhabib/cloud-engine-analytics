@@ -16,7 +16,7 @@ import { canisterParam } from "../lib/links.ts";
 import { kindOf } from "../lib/series.ts";
 import { siteToday } from "../lib/site-zone.ts";
 import { reportStatus } from "../lib/status.ts";
-import { type Bucket, METRICS, parseRoute, RANGES, sitePath } from "../lib/shared.ts";
+import { type Bucket, type FilterDimension, METRICS, parseRoute, RANGES, sitePath } from "../lib/shared.ts";
 import { readSingleKeys, shortcutOf, writeSingleKeys } from "../lib/shortcuts.ts";
 import { ActiveFilters, RuledRows } from "./BarList.tsx";
 import { ChartPanel } from "./ChartPanel.tsx";
@@ -107,6 +107,13 @@ function SiteView({ site }: { site: string }) {
   const [picker, setPicker] = useState<"range" | "compare" | null>(null);
   const [noteRequest, setNoteRequest] = useState<NoteRequest | null>(null);
   const [singleKeys, setSingleKeys] = useState(() => readSingleKeys(safeStorage()));
+  const [filterMenu, setFilterMenu] = useState<{
+    anchor: HTMLElement;
+    dimension: FilterDimension | null;
+    seq: number;
+  } | null>(null);
+  const openFilter = (anchor: HTMLElement, dimension: FilterDimension | null) =>
+    setFilterMenu((prev) => ({ anchor, dimension, seq: (prev?.seq ?? 0) + 1 }));
   const switcher = useRef<SiteSwitcherHandle>(null);
   const metricMenu = useRef<MenuHandle>(null);
 
@@ -119,7 +126,7 @@ function SiteView({ site }: { site: string }) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (document.querySelector(".pick-menu:popover-open, dialog[open]")) return;
+      if (document.querySelector(".pick-menu:popover-open, .filter-menu:popover-open, dialog[open]")) return;
       const { view: v, actions: a, stale: frozen, singleKeys: single, compare } = now.current;
       const action = shortcutOf(e, { singleKeys: single });
       if (!action) return;
@@ -138,7 +145,13 @@ function SiteView({ site }: { site: string }) {
         const kind = kindOf(v, siteToday(v.siteZone));
         if (id !== "visit-duration" || kind === "day" || kind === "month") a.selectMetric(id);
       } else if (RANGES.some((r) => r.id === action)) a.selectRange(action);
-      else if (action === "compare") a.selectCompare({ mode: compare.mode === "off" ? "previous" : "off" });
+      else if (action === "filter") {
+        const button = document.querySelector<HTMLButtonElement>(".bar .tool-btn");
+        if (button && !button.disabled) {
+          e.preventDefault();
+          openFilter(button, null);
+        }
+      } else if (action === "compare") a.selectCompare({ mode: compare.mode === "off" ? "previous" : "off" });
       else if (action === "prev" || action === "next") {
         if (!frozen && v.stats) controls.current?.step(action === "prev" ? -1 : 1);
       } else if (action === "escape") controls.current?.reset();
@@ -231,6 +244,7 @@ function SiteView({ site }: { site: string }) {
           state={view}
           actions={actions}
           onCustom={() => setPicker("range")}
+          onFilter={openFilter}
           compare={<CompareMenu state={view} actions={actions} onCustom={() => setPicker("compare")} />}
           live={
             <Live count={view.range === "realtime" ? null : view.live} onOpen={() => actions.selectRange("realtime")} />
@@ -261,6 +275,16 @@ function SiteView({ site }: { site: string }) {
             setSingleKeys(on);
             writeSingleKeys(safeStorage(), on);
           }}
+        />
+      )}
+      {filterMenu && (
+        <LazyFilterMenu
+          key={filterMenu.seq}
+          anchor={filterMenu.anchor}
+          dimension={filterMenu.dimension}
+          state={view}
+          actions={actions}
+          onClose={() => setFilterMenu(null)}
         />
       )}
       {picker && (
@@ -319,6 +343,7 @@ const LazyPlaces = lazy(() => import("./Places.tsx").then((m) => m.Places));
 const LazyEvents = lazy(() => import("./ledger.ts").then((m) => m.Events));
 const LazyNotes = lazy(() => import("./ledger.ts").then((m) => m.Notes));
 const LazyRangeDialog = lazy(() => import("./RangeDialog.tsx").then((m) => m.RangeDialog));
+const LazyFilterMenu = lazy(() => import("./FilterMenu.tsx").then((m) => m.FilterMenu));
 const LazyGoals = lazy(() => import("./ledger.ts").then((m) => m.Goals));
 const LazyFunnels = lazy(() => import("./ledger.ts").then((m) => m.Funnels));
 const LazyMemoryWarning = lazy(() => import("../components/MemoryWarning.tsx").then((m) => m.MemoryWarning));

@@ -97,3 +97,71 @@ test("a click on the value of a row filters, the row is pressed and a second cli
   await expect(page).not.toHaveURL(/f\.path/);
   await expect(row.locator(".ledger-check")).toHaveCount(0);
 });
+
+const menu = (page: import("@playwright/test").Page) => page.getByRole("dialog", { name: "Filter" });
+const open = async (page: import("@playwright/test").Page) => {
+  await page.goto(`${SITE}&range=30d`);
+  const button = page.getByRole("button", { name: "Filter", exact: true });
+  await expect(button).toBeEnabled();
+  await button.click();
+  await expect(menu(page)).toBeVisible();
+  await expect(menu(page).getByRole("textbox", { name: "Search values" })).toBeFocused();
+};
+
+test("the Filter button opens the menu and a value adds the filter", async ({ page }) => {
+  await open(page);
+  await expect(menu(page).getByRole("tab", { name: "Page", selected: true })).toBeVisible();
+  await menu(page)
+    .getByRole("button", { name: /^\/docs\/ \d/ })
+    .click();
+  await expect(menu(page)).toBeHidden();
+  await expect(filters(page)).toContainText("/docs/");
+  await expect(page).toHaveURL(/f\.path=%2Fdocs%2F/);
+});
+
+test("the F key opens the menu and the tick adds a second value", async ({ page }) => {
+  await page.goto(`${SITE}&range=30d`);
+  await expect(page.getByRole("button", { name: "Filter", exact: true })).toBeEnabled();
+  await page.keyboard.press("f");
+  await expect(menu(page)).toBeVisible();
+  await menu(page).getByRole("button", { name: "Add /docs/" }).click();
+  await expect(menu(page)).toBeVisible();
+  await expect(page).toHaveURL(/f\.path=%2Fdocs%2F/);
+  await expect(menu(page).getByRole("button", { name: "Remove /docs/" })).toHaveAttribute("aria-pressed", "true");
+  await menu(page)
+    .getByRole("button", { name: /^Add \// })
+    .first()
+    .click();
+  await expect(page).toHaveURL(/f\.path=.*f\.path=|f\.path=[^&]*&f\.path=/);
+});
+
+test("contains applies every loaded page that matches", async ({ page }) => {
+  await open(page);
+  await menu(page).getByRole("button", { name: "contains" }).click();
+  await page.keyboard.type("docs");
+  await expect(menu(page).getByText(/^\d+ pages? match(es)?$/)).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(menu(page)).toBeHidden();
+  await expect(filters(page)).toContainText("Page");
+  await expect(page).toHaveURL(/f\.path=%2Fdocs/);
+});
+
+test("contains with no match disables the row", async ({ page }) => {
+  await open(page);
+  await menu(page).getByRole("button", { name: "contains" }).click();
+  await page.keyboard.type("zzzzqq");
+  await expect(menu(page).getByRole("button", { name: /contains “zzzzqq”/ })).toBeDisabled();
+  await expect(menu(page).getByText("No loaded page matches “zzzzqq”.")).toBeVisible();
+});
+
+test("Escape closes the menu and focus goes back to the button; typing does not trigger shortcuts", async ({
+  page,
+}) => {
+  await open(page);
+  await page.keyboard.type("rdx");
+  await expect(menu(page).getByRole("textbox", { name: "Search values" })).toHaveValue("rdx");
+  await expect(page).not.toHaveURL(/range=realtime/);
+  await page.keyboard.press("Escape");
+  await expect(menu(page)).toBeHidden();
+  await expect(page.getByRole("button", { name: "Filter", exact: true })).toBeFocused();
+});

@@ -19,6 +19,7 @@ describe("shortcutOf", () => {
       u: "custom",
       n: "note",
       x: "compare",
+      f: "filter",
       ArrowLeft: "prev",
       ArrowRight: "next",
       Escape: "escape",
@@ -94,6 +95,10 @@ describe("the help rows", () => {
 
   it("includes the note shortcut row", () => {
     expect(SITE_SHORTCUT_ROWS).toContainEqual(["Note for the selected day", ["N"]]);
+  });
+
+  it("includes the filter shortcut row", () => {
+    expect(SITE_SHORTCUT_ROWS).toContainEqual(["Open the filter menu", ["F"]]);
   });
 
   it("list the metric keys 1 to 6", () => {

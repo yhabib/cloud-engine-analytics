@@ -1,4 +1,5 @@
 import type { ComponentChildren } from "preact";
+import type { FilterDimension } from "../lib/shared.ts";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { CUSTOM_RANGE, NOTE_RANGE, RANGES } from "../lib/shared.ts";
 import { FilterBar } from "./FilterBar.tsx";
@@ -12,11 +13,12 @@ export function ControlBar(props: {
   onCustom: () => void;
   // Right after the period, in the same track.
   compare?: ComponentChildren;
-  filter?: ComponentChildren;
+  // Opens the filter menu under the button.
+  onFilter: (anchor: HTMLElement, dimension: FilterDimension | null) => void;
   // The live count, pushed to the end of the row.
   live?: ComponentChildren;
 }) {
-  const { state, actions, onCustom, compare, filter, live } = props;
+  const { state, actions, onCustom, compare, onFilter, live } = props;
   const sentinel = useRef<HTMLDivElement>(null);
   const [stuck, setStuck] = useState(false);
 
@@ -59,7 +61,21 @@ export function ControlBar(props: {
               </div>
               {compare}
             </div>
-            {filter}
+            {state.range !== "realtime" && (
+              <button
+                type="button"
+                class="tool-btn"
+                aria-haspopup="dialog"
+                title="Add a filter (F)"
+                disabled={state.stats === null}
+                onClick={(e) => onFilter(e.currentTarget, null)}
+              >
+                <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+                  <path d="M2.500 4h11M4.500 8h7M6.500 12h3" />
+                </svg>
+                Filter
+              </button>
+            )}
             {live}
           </div>
           <FilterBar state={state} actions={actions} />
