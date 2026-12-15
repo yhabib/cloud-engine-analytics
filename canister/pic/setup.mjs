@@ -19,7 +19,10 @@ export const idlFactory = ({ IDL }) => buildIdl(IDL, false);
 /** The same factory with the 5 arguments of `filtered_stats` (`recut : opt bool` last). */
 export const idlFactoryWithRecut = ({ IDL }) => buildIdl(IDL, true);
 
-const buildIdl = (IDL, withRecut) => {
+/** The factory of a current client: `Filter` has `op : opt FilterOp`, and `filtered_stats` has the 4 arguments. */
+export const idlFactoryWithOp = ({ IDL }) => buildIdl(IDL, false, true);
+
+const buildIdl = (IDL, withRecut, withOp = false) => {
   const Count = IDL.Record({
     bounces: IDL.Nat,
     sessions: IDL.Nat,
@@ -64,7 +67,13 @@ const buildIdl = (IDL, withRecut) => {
     utmCampaigns: IDL.Vec(Row),
     refs: IDL.Vec(Row),
   });
-  const Filter = IDL.Record({ dimension: IDL.Text, keys: IDL.Vec(IDL.Text) });
+  const FilterOp = IDL.Variant({ is: IDL.Null, isNot: IDL.Null, contains: IDL.Null });
+  // without `withOp`, the Filter of an old client (no `op`)
+  const Filter = IDL.Record({
+    dimension: IDL.Text,
+    keys: IDL.Vec(IDL.Text),
+    ...(withOp ? { op: IDL.Opt(FilterOp) } : {}),
+  });
   const PageRow = IDL.Record({
     bounces: IDL.Nat,
     exits: IDL.Nat,

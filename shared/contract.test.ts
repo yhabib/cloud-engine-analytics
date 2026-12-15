@@ -126,3 +126,23 @@ test("the .did defines no type named Result or Result_<n>, and every ok/err vari
   expect(results.size > 0).toBeTruthy();
   for (const name of results) expect(name.endsWith("Result"), `${name} must end in Result`).toBeTruthy();
 });
+
+test("Filter.op is opt of a variant with is, isNot and contains in the idlFactory and in the .did", () => {
+  const fn = service._fields.find(([name]) => name === "conversions")![1];
+  const filter = (fn.argTypes[3] as any)._type;
+  const op = filter._fields.find(([n]) => n === "op")[1];
+  expect(op.display()).toMatch(/^opt /);
+  const inner = op._type;
+  expect(Array.isArray(inner._fields)).toBeTruthy();
+  expect(inner._fields.map(([n]) => n).sort()).toStrictEqual(["contains", "is", "isNot"]);
+  for (const [, t] of inner._fields) expect(t.name).toBe("null");
+
+  expect(did).toMatch(/type\s+Filter\s*=\s*record\s*\{[^}]*\bop:\s*opt FilterOp\s*;/);
+  const m = did.match(/type\s+FilterOp\s*=\s*variant\s*\{([^}]*)\}/);
+  expect(m, "FilterOp in analytics.did").toBeTruthy();
+  const names = m![1]
+    .split(";")
+    .map((f) => f.trim())
+    .filter(Boolean);
+  expect(names.sort()).toStrictEqual(["contains", "is", "isNot"]);
+});

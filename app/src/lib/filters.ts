@@ -107,6 +107,7 @@ export function removeFilter(filters: readonly Filter[], dimension: FilterDimens
 
 const DIMENSION_LABELS: Record<Exclude<FilterDimension, `prop:${string}`>, string> = {
   path: "Page",
+  entryPage: "Entry page",
   referrer: "Referrer",
   utmSource: "Source",
   utmMedium: "Medium",

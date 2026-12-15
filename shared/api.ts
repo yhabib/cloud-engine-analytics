@@ -7,6 +7,7 @@ import { createNodeKeyStore } from "./node-key-store.ts";
 import type {
   Auth,
   Filter as FilterArg,
+  FilterOp,
   DurationRow,
   EngagementRow,
   FilteredStats as FilteredStatsResult,
@@ -86,6 +87,15 @@ type RawEventProps = {
   partial: boolean;
   props: { name: string; values: { value: string; count: bigint; visitors: bigint }[] }[];
 };
+type RawFilter = { dimension: string; keys: string[]; op: [] | [{ [K in FilterOp]?: null }] };
+function rawFilters(filters: FilterArg[]): RawFilter[] {
+  return filters.map((f) => ({
+    dimension: f.dimension,
+    keys: f.keys,
+    op: f.op === undefined || f.op === "is" ? [] : [{ [f.op]: null }],
+  }));
+}
+
 type RawFilteredStats = {
   site: string;
   from: bigint;
@@ -137,17 +147,17 @@ type CanisterActor = {
     site: string,
     from: bigint,
     to: bigint,
-    filters: FilterArg[],
+    filters: RawFilter[],
     recut: [] | [boolean],
   ): Promise<Result<RawFilteredStats>>;
-  conversions(site: string, from: bigint, to: bigint, filters: FilterArg[]): Promise<Result<RawConversions>>;
-  funnel(site: string, name: string, from: bigint, to: bigint, filters: FilterArg[]): Promise<Result<RawFunnelStats>>;
+  conversions(site: string, from: bigint, to: bigint, filters: RawFilter[]): Promise<Result<RawConversions>>;
+  funnel(site: string, name: string, from: bigint, to: bigint, filters: RawFilter[]): Promise<Result<RawFunnelStats>>;
   event_props(
     site: string,
     from: bigint,
     to: bigint,
     event: string,
-    filters: FilterArg[],
+    filters: RawFilter[],
   ): Promise<Result<RawEventProps>>;
   hourly(site: string, from: bigint, to: bigint): Promise<Result<RawHourRow[]>>;
   overview(from: bigint, to: bigint): Promise<Result<RawSiteHours[]>>;
@@ -250,7 +260,8 @@ export const idlFactory = ({ IDL }: { IDL: typeof IDLNamespace }) => {
     utmCampaigns: IDL.Vec(Row),
     refs: IDL.Vec(Row),
   });
-  const Filter = IDL.Record({ dimension: IDL.Text, keys: IDL.Vec(IDL.Text) });
+  const FilterOp = IDL.Variant({ is: IDL.Null, isNot: IDL.Null, contains: IDL.Null });
+  const Filter = IDL.Record({ dimension: IDL.Text, keys: IDL.Vec(IDL.Text), op: IDL.Opt(FilterOp) });
   const SiteInfo = IDL.Record({
     id: IDL.Text,
     isPublic: IDL.Bool,
@@ -659,15 +670,15 @@ export function createClient({
       })),
     stats: (site, from, to) => ok((a) => a.stats(site, BigInt(from), BigInt(to))).then(toStats),
     filteredStats: (site, from, to, filters, recut) =>
-      ok((a) => a.filtered_stats(site, BigInt(from), BigInt(to), filters, recut === true ? [true] : [])).then(
-        toFilteredStats,
-      ),
+      ok((a) =>
+        a.filtered_stats(site, BigInt(from), BigInt(to), rawFilters(filters), recut === true ? [true] : []),
+      ).then(toFilteredStats),
     conversions: (site, from, to, filters) =>
-      ok((a) => a.conversions(site, BigInt(from), BigInt(to), filters)).then(toConversions),
+      ok((a) => a.conversions(site, BigInt(from), BigInt(to), rawFilters(filters))).then(toConversions),
     funnel: (site, name, from, to, filters) =>
-      ok((a) => a.funnel(site, name, BigInt(from), BigInt(to), filters)).then(toFunnelStats),
+      ok((a) => a.funnel(site, name, BigInt(from), BigInt(to), rawFilters(filters))).then(toFunnelStats),
     eventProps: (site, from, to, event, filters) =>
-      ok((a) => a.event_props(site, BigInt(from), BigInt(to), event, filters)).then(toEventProps),
+      ok((a) => a.event_props(site, BigInt(from), BigInt(to), event, rawFilters(filters))).then(toEventProps),
     hourly: (site, fromHour, toHour) =>
       ok((a) => a.hourly(site, BigInt(fromHour), BigInt(toHour))).then((rs) => rs.map(hourRow)),
     overview: (fromHour, toHour) =>

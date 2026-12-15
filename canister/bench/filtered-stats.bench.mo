@@ -102,8 +102,8 @@ module {
     };
 
     func filters() : [Types.Filter] = [
-      { dimension = "path"; keys = Array.tabulate<Text>(64, func(i) = "/p" # Nat.toText(i * 15)) },
-      { dimension = "event"; keys = Array.tabulate<Text>(64, func(i) = "ev" # Nat.toText(i * 15)) },
+      { dimension = "path"; keys = Array.tabulate<Text>(64, func(i) = "/p" # Nat.toText(i * 15)); op = null },
+      { dimension = "event"; keys = Array.tabulate<Text>(64, func(i) = "ev" # Nat.toText(i * 15)); op = null },
     ];
 
     // 20 goals: 10 event names of the fill (some with currency), 5 exact path keys and 5 path prefixes

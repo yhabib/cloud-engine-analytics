@@ -31,7 +31,7 @@ func put(st : St, v : Text, t : Int, input : Hits.Input, newSession : Bool, prop
   { h; p };
 };
 
-func f(dimension : Text, keys : [Text]) : Types.Filter = { dimension; keys };
+func f(dimension : Text, keys : [Text]) : Types.Filter = { dimension; keys; op = null };
 let goalBuy : Types.Goal = { name = "buy"; kind = #event "buy"; currency = null };
 
 func epr(st : St, from : Nat, to : Nat, event : Text, fs : [Types.Filter]) : Result.Result<Types.EventProps, Text> =

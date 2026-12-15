@@ -39,8 +39,10 @@ export type Stats = {
   pages: PageRow[];
   exitPages: PageRow[];
 };
+export type FilterOp = "is" | "isNot" | "contains";
 export type FilterDimension =
   | "path"
+  | "entryPage"
   | "referrer"
   | "utmSource"
   | "utmMedium"
@@ -55,7 +57,7 @@ export type FilterDimension =
   | "event"
   | "goal"
   | `prop:${string}`;
-export type Filter = { dimension: FilterDimension; keys: string[] };
+export type Filter = { dimension: FilterDimension; keys: string[]; op?: FilterOp };
 export type FilteredStats = {
   site: string;
   from: number;

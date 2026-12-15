@@ -241,9 +241,10 @@ test("idlFactory has funnel as a query with five arguments and one result", () =
 
 test("funnel passes BigInt range and filters, and maps the reply to numbers", async () => {
   const filters = [{ dimension: "country", keys: ["CH"] }];
+  const raw = [{ dimension: "country", keys: ["CH"], op: [] }];
   const actor = {
     funnel: async (...a) => {
-      expect(a).toStrictEqual(["s1", "Buy", 10n, 12n, filters]);
+      expect(a).toStrictEqual(["s1", "Buy", 10n, 12n, raw]);
       return { ok: { firstDay: [11n], partial: true, visitors: [5n, 3n, 1n] } };
     },
   };
@@ -295,7 +296,7 @@ test("conversions gets BigInt from/to and the filters as given, and maps the rep
   };
   const c = createClient({ actor });
   const none = await c.conversions("s1", 10, 20, filters);
-  expect(args).toStrictEqual(["s1", 10n, 20n, filters]);
+  expect(args).toStrictEqual(["s1", 10n, 20n, [{ ...filters[0], op: [] }]]);
   expect(none).toStrictEqual({
     firstDay: null,
     partial: true,
@@ -332,7 +333,7 @@ test("eventProps gets BigInt from/to, the event and the filters, and maps the re
   };
   const c = createClient({ actor });
   const none = await c.eventProps("s1", 10, 20, "signup", filters);
-  expect(args).toStrictEqual(["s1", 10n, 20n, "signup", filters]);
+  expect(args).toStrictEqual(["s1", 10n, 20n, "signup", [{ ...filters[0], op: [] }]]);
   expect(none).toStrictEqual({
     firstDay: null,
     partial: true,
@@ -376,7 +377,7 @@ test("filteredStats gets BigInt from/to and the filters as given, and maps the r
   };
   const c = createClient({ actor });
   const none = await c.filteredStats("s1", 10, 20, filters);
-  expect(args).toStrictEqual(["s1", 10n, 20n, filters, []]);
+  expect(args).toStrictEqual(["s1", 10n, 20n, [{ ...filters[0], op: [] }], []]);
   expect(none.firstDay).toBeNull();
   expect(none.partial).toBe(true);
   expect(!hasBigInt(none)).toBeTruthy();
@@ -945,4 +946,33 @@ test("sharedAgent gives one agent per identity and host", async () => {
   expect(sharedAgent(host)).not.toBe(sharedAgent("http://127.0.0.1:2"));
   expect((await sharedAgent(host, alice)).config.identity).toBe(alice);
   expect((await sharedAgent(host)).config.identity).toBe(undefined);
+});
+
+test("the four filter methods send op as [] for a missing op and for is, and as a variant for the others", async () => {
+  const sent: unknown[][] = [];
+  const last = (a: unknown[]) => a.find((x) => Array.isArray(x) && x.length > 0 && typeof x[0] === "object");
+  const record = async (...a: unknown[]) => {
+    sent.push(last(a) as unknown[]);
+    return { err: "x" };
+  };
+  const actor = { filtered_stats: record, conversions: record, funnel: record, event_props: record };
+  const c = createClient({ actor });
+  const filters = [
+    { dimension: "path", keys: ["a"] },
+    { dimension: "ref", keys: ["b"], op: "is" },
+    { dimension: "event", keys: ["c"], op: "isNot" },
+    { dimension: "goal", keys: ["d"], op: "contains" },
+  ] as const;
+  const expected = [
+    { dimension: "path", keys: ["a"], op: [] },
+    { dimension: "ref", keys: ["b"], op: [] },
+    { dimension: "event", keys: ["c"], op: [{ isNot: null }] },
+    { dimension: "goal", keys: ["d"], op: [{ contains: null }] },
+  ];
+  const fs = [...filters];
+  await c.filteredStats("s", 1, 2, fs).catch(() => {});
+  await c.conversions("s", 1, 2, fs).catch(() => {});
+  await c.funnel("s", "n", 1, 2, fs).catch(() => {});
+  await c.eventProps("s", 1, 2, "e", fs).catch(() => {});
+  expect(sent).toStrictEqual([expected, expected, expected, expected]);
 });

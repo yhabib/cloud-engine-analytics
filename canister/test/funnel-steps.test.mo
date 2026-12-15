@@ -120,7 +120,7 @@ suite("funnel steps", func() {
       ("first", pv("/keep"), true),
     ]);
     assert funnel(hits, 10, 10, startAndSignup, []).visitors == [2, 2];
-    assert funnel(hits, 10, 10, startAndSignup, [{ dimension = "path"; keys = ["/keep"] }]).visitors == [1, 1];
+    assert funnel(hits, 10, 10, startAndSignup, [{ dimension = "path"; keys = ["/keep"]; op = null }]).visitors == [1, 1];
   });
 
   test("event, goal and property filters qualify page views through their sessions", func() {
@@ -138,9 +138,9 @@ suite("funnel steps", func() {
     put("first", 2, ev("signup"), false, [("plan", "paid")]);
     put("second", 3, ev("signup"), false, [("plan", "free")]);
     let filters : [Types.Filter] = [
-      { dimension = "event"; keys = ["signup"] },
-      { dimension = "goal"; keys = ["signed-up"] },
-      { dimension = "prop:plan"; keys = ["paid"] },
+      { dimension = "event"; keys = ["signup"]; op = null },
+      { dimension = "goal"; keys = ["signed-up"]; op = null },
+      { dimension = "prop:plan"; keys = ["paid"]; op = null },
     ];
     let goals : [Types.Goal] = [{ name = "signed-up"; kind = #event "signup"; currency = null }];
     switch (FilteredStats.funnelOn(hits, props, site, 10, 10, startAndSignup, filters, goals, 10, Hits.maxScanRows)) {
@@ -152,8 +152,8 @@ suite("funnel steps", func() {
   test("validates filters before enforcing the row limit", func() {
     let hits = addDay(Hits.empty(), 10, [("v", pv("/start"), true), ("v", ev("signup"), false)]);
     let props = HitProps.empty();
-    let invalid : [Types.Filter] = [{ dimension = "unknown"; keys = ["key"] }];
-    let valid : [Types.Filter] = [{ dimension = "path"; keys = ["/start"] }];
+    let invalid : [Types.Filter] = [{ dimension = "unknown"; keys = ["key"]; op = null }];
+    let valid : [Types.Filter] = [{ dimension = "path"; keys = ["/start"]; op = null }];
     assert FilteredStats.funnelOn(hits, props, site, 10, 10, startAndSignup, invalid, [], 10, 1) == #err(Errors.invalidFilter);
     assert FilteredStats.funnelOn(hits, props, site, 10, 10, startAndSignup, valid, [], 10, 1) == #err(Errors.rangeTooLarge);
     assert FilteredStats.funnelOn(hits, props, site, 10, 10, startAndSignup, valid, [], 10, 2) == #ok({ firstDay = ?10; partial = false; visitors = [1, 1] });
