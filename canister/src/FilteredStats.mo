@@ -7,6 +7,7 @@ import Nat "mo:core/Nat";
 import Nat32 "mo:core/Nat32";
 import Nat64 "mo:core/Nat64";
 import Result "mo:core/Result";
+import Runtime "mo:core/Runtime";
 import Text "mo:core/Text";
 import VarArray "mo:core/VarArray";
 import PureMap "mo:core/pure/Map";
@@ -76,6 +77,12 @@ module {
   public func validate(filters : [Types.Filter]) : Bool {
     var seen : [Text] = [];
     for (f in filters.vals()) {
+      // Stub until the conditions are implemented.
+      switch (f.op) {
+        case (? #isNot or ? #contains) Runtime.trap("not implemented");
+        case _ {};
+      };
+      if (f.dimension == "entryPage") Runtime.trap("not implemented");
       if (not isDimension(f.dimension)) return false;
       if (f.keys.size() == 0 or f.keys.size() > maxKeys) return false;
       for (d in seen.vals()) { if (d == f.dimension) return false };

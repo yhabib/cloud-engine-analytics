@@ -61,7 +61,8 @@ module {
     pages : [PageRow];
     exitPages : [PageRow];
   };
-  public type Filter = { dimension : Text; keys : [Text] };
+  public type FilterOp = { #is; #isNot; #contains };
+  public type Filter = { dimension : Text; keys : [Text]; op : ?FilterOp };
   public type FilteredStats = {
     site : Text; from : Nat; to : Nat;
     firstDay : ?Nat;

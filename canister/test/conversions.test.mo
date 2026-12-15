@@ -37,7 +37,7 @@ func ev(name : Text) : Hits.Input = { pv("/") with eventName = name };
 func rec(s : Hits.State, v : Text, t : Int, i : Hits.Input, newSession : Bool) : Hits.State =
   Hits.record(s, "a", v, t, i, newSession, Hits.maxRowsPerDay);
 
-func f(dimension : Text, keys : [Text]) : Types.Filter = { dimension; keys };
+func f(dimension : Text, keys : [Text]) : Types.Filter = { dimension; keys; op = null };
 func evGoal(name : Text, e : Text) : Types.Goal = { name; kind = #event e; currency = null };
 func pathGoal(name : Text, p : Text) : Types.Goal = { name; kind = #path p; currency = null };
 

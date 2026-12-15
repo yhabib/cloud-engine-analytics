@@ -280,10 +280,17 @@ type FilteredStats =
    utmMediums: vec Row;
    utmSources: vec Row;
  };
+type FilterOp = 
+ variant {
+   contains;
+   is;
+   isNot;
+ };
 type Filter = 
  record {
    dimension: text;
    keys: vec text;
+   op: opt FilterOp;
  };
 type EventRow = 
  record {

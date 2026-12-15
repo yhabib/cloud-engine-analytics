@@ -11,6 +11,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ### Added
 
+- Analytics canister: `Filter` takes an optional `op` (is, is not, contains) and there is a new filter dimension `entryPage`; callers that do not send `op` are unchanged.
 - Dashboard app: a filter chip opens the filter menu on its own dimension, so a value can be changed without removing the chip first.
 - Dashboard app: a sticky control bar under the sentence with the period as buttons, the live count and the comparison switch. The keys 1 to 6 pick the metric.
 - Dashboard app: a quiet top bar with a "Jump to" button (opens the keyboard shortcuts for now) and an account menu that holds the principal, the nav links on small screens and Sign out.

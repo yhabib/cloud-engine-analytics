@@ -41,7 +41,7 @@ func rec(st : St, day : Nat, minute : Nat, v : Text, country : Text, input : Hit
   { h; p };
 };
 
-func f(dimension : Text, keys : [Text]) : Types.Filter = { dimension; keys };
+func f(dimension : Text, keys : [Text]) : Types.Filter = { dimension; keys; op = null };
 func c(v : Nat, s : Nat, u : Nat, b : Nat) : Types.Count = { views = v; sessions = s; visitors = u; bounces = b };
 func now(day : Nat) : Int = day * dayNs + 23 * 3_600_000_000_000;
 
