@@ -12,6 +12,7 @@ export interface CopyDeps {
 
 export async function copyFrom(button: CopyButton, { doc, clipboard, setTimer, clearTimer }: CopyDeps) {
   const target = doc.getElementById(button.dataset.copy as string);
+  const idle = (button.dataset.copyLabel ??= button.textContent ?? "Copy");
   let label = "Copied";
   try {
     if (!target) throw new Error("missing copy target");
@@ -25,7 +26,7 @@ export async function copyFrom(button: CopyButton, { doc, clipboard, setTimer, c
   timers.set(
     button,
     setTimer(() => {
-      button.textContent = "Copy";
+      button.textContent = idle;
       timers.delete(button);
     }, RESET_MS),
   );

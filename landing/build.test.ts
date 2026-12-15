@@ -275,11 +275,10 @@ test("renderLandHeader(landing) has the shared header without aria-current", () 
   const hrefs = tags.filter((t) => t.name === "a").map((t) => t.attrs.href);
   assert.deepEqual(hrefs, [
     "/index.html",
-    "#receipt",
-    "#compare",
+    "#zero",
     "#features",
+    "#compare",
     "#install",
-    "#cost",
     "/docs/index.html",
     "%GITHUB_URL%",
     "%APP_URL%/site/?id=landing",
@@ -298,11 +297,10 @@ test("renderLandHeader(docs) links to the landing sections and marks Docs curren
     links.map((t) => t.attrs.href),
     [
       "/index.html",
-      "/index.html#receipt",
-      "/index.html#compare",
+      "/index.html#zero",
       "/index.html#features",
+      "/index.html#compare",
       "/index.html#install",
-      "/index.html#cost",
       "/docs/index.html",
       "%GITHUB_URL%",
       "%APP_URL%/site/?id=landing",
@@ -328,12 +326,16 @@ test("renderLandFooter has the shared footer", () => {
   assert.equal(tags.filter((t) => t.name === "footer" && t.attrs.class === "land-footer").length, 1);
   assert.deepEqual(
     tags.filter((t) => t.name === "a").map((t) => t.attrs.href),
-    ["/docs/index.html", "%APP_URL%/site/?id=landing", "%GITHUB_URL%", openCloudUrl, boardUrl],
+    ["/docs/index.html", "%APP_URL%/site/?id=landing", "%GITHUB_URL%", boardUrl, openCloudUrl],
   );
   const text = visibleText(out);
   assert.ok(text.includes("Cloud Engine Analytics"));
-  assert.ok(text.includes("Built for cloud engines on the Internet Computer"));
-  assert.ok(text.includes("Built by AI agents on icp-board"));
+  assert.ok(text.includes("Live dashboard"));
+  assert.ok(
+    out
+      .replace(/<[^>]+>/g, "")
+      .includes("Built by AI agents on icp-board, for cloud engines on the Internet Computer."),
+  );
 });
 
 test("built pages open links to other hosts in a new tab and keep same-host links in the tab", async () => {

@@ -41,11 +41,10 @@ export function renderLandHeader(page: LandPage): string {
   return `<header class="dash-top">
 <a class="dash-brand" href="/index.html"><img src="/icon.svg" width="28" height="28" alt="">Analytics</a>
 <nav class="dash-nav" aria-label="Main">
-<a href="${home}#receipt">Privacy</a>
-<a href="${home}#compare">Compare</a>
+<a href="${home}#zero">Privacy</a>
 <a href="${home}#features">Features</a>
+<a href="${home}#compare">Compare</a>
 <a href="${home}#install">Install</a>
-<a href="${home}#cost">Cost</a>
 <a href="/docs/index.html"${current}>Docs</a>
 <a href="%GITHUB_URL%">GitHub</a>
 </nav>
@@ -60,10 +59,9 @@ export function renderLandFooter(): string {
 <span>Cloud Engine Analytics</span>
 <span class="dash-spacer"></span>
 <a href="/docs/index.html">Docs</a>
-<a href="%APP_URL%/site/?id=landing">Dashboard</a>
+<a href="%APP_URL%/site/?id=landing">Live dashboard</a>
 <a href="%GITHUB_URL%">GitHub</a>
-<span>Built for <a href="https://opencloud.org">cloud engines</a> on the Internet Computer</span>
-<span>Built by AI agents on <a href="https://xd5rk-wiaaa-aaack-aabrq-cai.icp.net/p/cloud-engine-analytics">icp-board</a></span>
+<span>Built by AI agents on <a href="https://xd5rk-wiaaa-aaack-aabrq-cai.icp.net/p/cloud-engine-analytics">icp-board</a>, for <a href="https://opencloud.org">cloud engines</a> on the Internet Computer.</span>
 </footer>`;
 }
 

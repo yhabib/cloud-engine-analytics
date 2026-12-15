@@ -29,12 +29,11 @@
 <div class="dash-sky"><div class="dash-wrap">
 <!-- land:header landing -->
 <div class="land-hero">
-<p class="land-eyebrow"><b>●</b> Web analytics for apps on an ICP cloud engine</p>
+<p class="land-eyebrow"><b>●</b> Web analytics for ICP cloud engines</p>
 <h1 class="land-h1" aria-label="Analytics that never leaves your engine."><span class="land-w">Analytics</span> <span class="land-w">that</span> <span class="land-w">never</span> <span class="land-w">leaves</span> <span class="land-w">your</span> <span class="land-w">engine</span><span class="land-dot" aria-hidden="true">.</span></h1>
 <div class="land-hero-row">
-<p class="land-lede">Two canisters on <b>your own <a href="https://opencloud.org">cloud engine</a></b> count the visits and keep the data. <b>No cookies. No consent banner. No third party. No server to run.</b> Unlimited page views, with no extra bill.</p>
+<p class="land-lede">Two canisters on <b>your own <a href="https://opencloud.org">cloud engine</a></b> count the visits and keep the data. No cookies, no third party, no extra bill.</p>
 <div class="land-cta">
-<div class="land-cmd"><span class="land-cmd-line"><i>$</i> <code id="hero-cmd">icp deploy -e ic --engine <em>my-engine</em></code></span><button type="button" class="land-cmd-copy" data-copy="hero-cmd" aria-live="polite">Copy</button></div>
 <a class="dash-pill land-pill-big" href="#install">Install it</a>
 </div>
 </div>
@@ -48,12 +47,12 @@
 <div class="land-zero">
 <p class="land-zero-big" aria-hidden="true">0<span class="land-zero-dot"></span></p>
 <ul class="land-zero-list">
-<li><span aria-hidden="true">0</span><h3><span class="land-sr">0 </span>cookies</h3><p>The script sets no cookie and writes nothing to the browser. So you need no cookie banner for it.</p></li>
-<li><span aria-hidden="true">0</span><h3><span class="land-sr">0 </span>third parties</h3><p>No other company receives a page view. Your own canister serves the script, and your own canister stores the numbers.</p></li>
-<li><span aria-hidden="true">0</span><h3><span class="land-sr">0 </span>IP addresses stored</h3><p>The canister uses the IP in memory to find the country and make the hash, with a salt that changes each day. It never stores the IP, and it deletes the salt at 00:00 UTC.</p></li>
-<li><span aria-hidden="true">0</span><h3><span class="land-sr">0 </span>servers to run</h3><p>No virtual machine, no database, no backup job. Your engine runs two canisters like your other apps.</p></li>
-<li><span aria-hidden="true">0</span><h3><span class="land-sr">0 </span>plans and fees</h3><p>This product has no plan, no fee for each page view and no cycles to top up. Your engine already runs it.</p></li>
-<li><span aria-hidden="true">0</span><h3><span class="land-sr">0 </span>hidden code</h3><p>You can read each line that counts a visit. The license is Apache 2.0.</p></li>
+<li><h3><span class="land-sr">0 </span>cookies</h3><p>The script sets no cookie and writes nothing to the browser, so it needs no cookie banner. Check the rules of your country for the rest of your site.</p></li>
+<li><h3><span class="land-sr">0 </span>third parties</h3><p>No other company receives a page view. Your own canister serves the script, and your own canister stores the numbers.</p></li>
+<li><h3><span class="land-sr">0 </span>IP addresses stored</h3><p>The canister uses the IP in memory to make a hash for the day. It never stores the IP.</p></li>
+<li><h3><span class="land-sr">0 </span>servers to run</h3><p>No virtual machine, no database, no backup job. Your engine runs two canisters like your other apps.</p></li>
+<li><h3><span class="land-sr">0 </span>plans and fees</h3><p>No plan, no fee for each page view, no cycles to top up. You pay for your engine, and that is all.</p></li>
+<li><h3><span class="land-sr">0 </span>hidden code</h3><p>You can read each line that counts a visit. The license is Apache 2.0.</p></li>
 </ul>
 </div>
 </section>
@@ -63,8 +62,8 @@
 <div>
 <p class="land-eyebrow"><b>02</b> The receipt</p>
 <h2 class="land-h2 land-rv" id="receipt-title">This is all that we kept about your visit.</h2>
-<p class="land-note">The values on the receipt are real. Your browser read them just now, and they are what a page view sends to the canister. The canister stores them as one small row, without a name, an IP or an ID that lasts past the day.</p>
-<p class="land-note">At 00:00 UTC the canister deletes the salt of the day. After that, nobody can connect the row to you. Not your team, and not us.</p>
+<p class="land-note">These values are real. Your browser read them just now, and a page view sends only these. The canister stores them as one row, with no name, no IP and no ID that lasts past the day.</p>
+<p class="land-note">At 00:00 UTC the canister deletes the salt of the day. After that, nobody can connect the row to you.</p>
 </div>
 <!-- biome-ignore lint/a11y/useSemanticElements: the agreed markup is a div with an aria-label -->
 <div class="land-slip" role="group" aria-label="Receipt for your visit">
@@ -95,82 +94,8 @@
 </div>
 </section>
 
-<section id="compare" aria-labelledby="compare-title">
-<p class="land-eyebrow"><b>03</b> Where a page view goes</p>
-<h2 class="land-h2 land-rv" id="compare-title">A typical analytics tool sends it away. This one keeps it at home.</h2>
-<div class="land-routes">
-<div class="land-route">
-<h3>Hosted analytics<small>a service of another company</small></h3>
-<ol class="land-hops">
-<li class="land-hop">Your visitor</li>
-<li class="land-hop-arrow" aria-hidden="true">→</li>
-<li class="land-hop land-hop-warn">their script domain</li>
-<li class="land-hop-arrow" aria-hidden="true">→</li>
-<li class="land-hop land-hop-warn">their servers</li>
-<li class="land-hop-arrow" aria-hidden="true">→</li>
-<li class="land-hop land-hop-warn">their database</li>
-<li class="land-hop-arrow" aria-hidden="true">→</li>
-<li class="land-hop">your login on their site</li>
-</ol>
-</div>
-<div class="land-route">
-<h3>Self-hosted analytics<small>open source on your own server</small></h3>
-<ol class="land-hops">
-<li class="land-hop">Your visitor</li>
-<li class="land-hop-arrow" aria-hidden="true">→</li>
-<li class="land-hop">your server</li>
-<li class="land-hop-arrow" aria-hidden="true">→</li>
-<li class="land-hop">your database</li>
-<li class="land-hop-arrow" aria-hidden="true">+</li>
-<li class="land-hop land-hop-warn">you patch it, back it up and scale it</li>
-</ol>
-</div>
-<div class="land-route land-route-ours">
-<h3>Cloud Engine Analytics<small>two canisters on your engine</small></h3>
-<ol class="land-hops">
-<li class="land-hop">Your visitor</li>
-<li class="land-hop-arrow" aria-hidden="true">→</li>
-<li class="land-hop land-hop-me">your engine</li>
-</ol>
-</div>
-</div>
-<!-- biome-ignore lint/a11y/useSemanticElements lint/a11y/noNoninteractiveTabindex: a keyboard-focusable scroll region lets keyboard users scroll the wide table -->
-<div class="land-cmp-scroll" tabindex="0" role="region" aria-label="Comparison with typical analytics tools">
-<table class="land-cmp">
-<thead>
-<tr><td></td><th scope="col">Hosted analytics</th><th scope="col">Self-hosted analytics</th><th scope="col">Cloud Engine Analytics</th></tr>
-</thead>
-<tbody>
-<tr class="land-cmp-grp"><th colspan="4" scope="colgroup">Where we are different</th></tr>
-<tr><th scope="row">Where the data lives</th><td>On the servers of the provider</td><td>On a server that you operate</td><td>In a canister on your engine</td></tr>
-<tr><th scope="row">What you operate</th><td>Nothing</td><td>A server, a database, updates, backups</td><td>Nothing. The engine runs the canisters.</td></tr>
-<tr><th scope="row">Sign-in</th><td>An account with the provider</td><td>Accounts on your server</td><td>Internet Identity</td></tr>
-<tr><th scope="row">The bill</th><td>A monthly plan</td><td>The server, each month</td><td>Nothing extra. Your engine already runs it.</td></tr>
-<tr><th scope="row">Script domain in your <a href="/docs/#csp-title">policy</a></th><td>The domain of the provider, or a proxy</td><td>Your analytics server</td><td>Your own canister</td></tr>
-<tr><th scope="row">Source code</th><td>Open or closed</td><td>Open</td><td>Open, Apache 2.0</td></tr>
-<tr class="land-cmp-grp"><th colspan="4" scope="colgroup">Where we are equal</th></tr>
-<tr><th scope="row">Visitors, page views, sessions, bounce rate</th><td><span class="land-st land-st-yes">Yes</span></td><td><span class="land-st land-st-yes">Yes</span></td><td><span class="land-st land-st-yes">Yes</span></td></tr>
-<tr><th scope="row">Sources, campaigns, pages, devices</th><td><span class="land-st land-st-yes">Yes</span></td><td><span class="land-st land-st-yes">Yes</span></td><td><span class="land-st land-st-yes">Yes</span></td></tr>
-<tr><th scope="row">Realtime and current visitors</th><td><span class="land-st land-st-yes">Yes</span></td><td><span class="land-st land-st-yes">Yes</span></td><td><span class="land-st land-st-yes">Yes</span></td></tr>
-<tr><th scope="row">Custom events, outbound links, downloads</th><td><span class="land-st land-st-yes">Yes</span></td><td><span class="land-st land-st-yes">Yes</span></td><td><span class="land-st land-st-yes">Yes</span></td></tr>
-<tr><th scope="row">Public dashboard and team members</th><td><span class="land-st land-st-yes">Yes</span></td><td><span class="land-st land-st-yes">Yes</span></td><td><span class="land-st land-st-yes">Yes</span></td></tr>
-<tr><th scope="row">CSV export</th><td><span class="land-st land-st-yes">Yes</span></td><td><span class="land-st land-st-yes">Yes</span></td><td><span class="land-st land-st-yes">Yes</span></td></tr>
-<tr><th scope="row">Visit duration, entry pages</th><td><span class="land-st land-st-yes">Yes</span></td><td><span class="land-st land-st-yes">Yes</span></td><td><span class="land-st land-st-yes">Yes</span></td></tr>
-<tr><th scope="row">Filter by a click on a row</th><td><span class="land-st land-st-yes">Yes</span></td><td><span class="land-st land-st-yes">Yes</span></td><td><span class="land-st land-st-yes">Yes</span> For the last 90 days.</td></tr>
-<tr class="land-cmp-grp"><th colspan="4" scope="colgroup">Where a typical tool does more today</th></tr>
-<tr><th scope="row">Page exclusion</th><td><span class="land-st land-st-yes">Yes</span></td><td><span class="land-st land-st-yes">Yes</span></td><td><span class="land-st land-st-soon">Coming</span></td></tr>
-<tr><th scope="row">Country of a visitor</th><td>From the IP</td><td>From the IP</td><td><span class="land-st land-st-part">Partly</span> Approximate, from the time zone.</td></tr>
-<tr><th scope="row">API for the numbers</th><td>REST</td><td>REST</td><td><span class="land-st land-st-part">Partly</span> Candid queries on your canister.</td></tr>
-<tr><th scope="row">Regions and cities, time on page, scroll depth</th><td>Often</td><td>Often</td><td><span class="land-st land-st-no">No</span></td></tr>
-<tr><th scope="row">Funnels, revenue, saved segments</th><td>Often</td><td>Sometimes</td><td><span class="land-st land-st-no">No</span></td></tr>
-<tr><th scope="row">Email reports, alerts, imports</th><td>Often</td><td>Often</td><td><span class="land-st land-st-no">No</span></td></tr>
-</tbody>
-</table>
-</div>
-</section>
-
 <section id="features" aria-labelledby="features-title">
-<p class="land-eyebrow"><b>04</b> The dashboard</p>
+<p class="land-eyebrow"><b>03</b> The dashboard</p>
 <h2 class="land-h2 land-rv" id="features-title">One page. One sentence. Each number that you need.</h2>
 <div class="land-bento">
 <div class="land-cell land-cell-w4 land-rv">
@@ -229,17 +154,87 @@
 </div>
 </div>
 </div>
-<p class="land-soon"><span class="land-st land-st-soon">Coming</span> Page exclusion.</p>
+</section>
+
+<section id="compare" aria-labelledby="compare-title">
+<p class="land-eyebrow"><b>04</b> Where a page view goes</p>
+<h2 class="land-h2 land-rv" id="compare-title">Others send it away. This one keeps it at home.</h2>
+<div class="land-routes">
+<div class="land-route">
+<h3>Hosted analytics<small>a service of another company</small></h3>
+<ol class="land-hops">
+<li class="land-hop">Your visitor</li>
+<li class="land-hop-arrow" aria-hidden="true">→</li>
+<li class="land-hop land-hop-warn">their script domain</li>
+<li class="land-hop-arrow" aria-hidden="true">→</li>
+<li class="land-hop land-hop-warn">their servers</li>
+<li class="land-hop-arrow" aria-hidden="true">→</li>
+<li class="land-hop land-hop-warn">their database</li>
+<li class="land-hop-arrow" aria-hidden="true">→</li>
+<li class="land-hop">your login on their site</li>
+</ol>
+</div>
+<div class="land-route">
+<h3>Self-hosted analytics<small>open source on your own server</small></h3>
+<ol class="land-hops">
+<li class="land-hop">Your visitor</li>
+<li class="land-hop-arrow" aria-hidden="true">→</li>
+<li class="land-hop">your server</li>
+<li class="land-hop-arrow" aria-hidden="true">→</li>
+<li class="land-hop">your database</li>
+<li class="land-hop-arrow" aria-hidden="true">+</li>
+<li class="land-hop land-hop-warn">you patch it, back it up and scale it</li>
+</ol>
+</div>
+<div class="land-route land-route-ours">
+<h3>Cloud Engine Analytics<small>two canisters on your engine</small></h3>
+<ol class="land-hops">
+<li class="land-hop">Your visitor</li>
+<li class="land-hop-arrow" aria-hidden="true">→</li>
+<li class="land-hop land-hop-me">your engine</li>
+</ol>
+</div>
+</div>
+<!-- biome-ignore lint/a11y/useSemanticElements lint/a11y/noNoninteractiveTabindex: a keyboard-focusable scroll region lets keyboard users scroll the wide table -->
+<div class="land-cmp-scroll" tabindex="0" role="region" aria-label="Comparison with typical analytics tools">
+<table class="land-cmp">
+<thead>
+<tr><td></td><th scope="col">Cloud Engine Analytics</th><th scope="col">Hosted analytics</th><th scope="col">Self-hosted analytics</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row">Where the data lives</th><td>In a canister on your engine</td><td>On the servers of the provider</td><td>On a server that you operate</td></tr>
+<tr><th scope="row">What you operate</th><td>Nothing. The engine runs the canisters.</td><td>Nothing</td><td>A server, a database, updates, backups</td></tr>
+<tr><th scope="row">Sign-in</th><td>Internet Identity</td><td>An account with the provider</td><td>Accounts on your server</td></tr>
+<tr><th scope="row">The bill</th><td>Nothing extra. Your engine already runs it.</td><td>A monthly plan</td><td>The server, each month</td></tr>
+<tr><th scope="row">Script domain in your <a href="/docs/#csp-title">policy</a></th><td>Your own canister</td><td>The domain of the provider, or a proxy</td><td>Your analytics server</td></tr>
+<tr><th scope="row">Source code</th><td>Open, Apache 2.0</td><td>Open or closed</td><td>Open</td></tr>
+</tbody>
+</table>
+</div>
+<p class="land-note">The core is equal: visitors, sessions, sources, pages, realtime, custom events and CSV export.</p>
+</section>
+
+<section id="limits" aria-labelledby="limits-title">
+<p class="land-eyebrow"><b>05</b> Honest limits</p>
+<h2 class="land-h2 land-rv" id="limits-title">What it cannot do.</h2>
+<div class="land-limits land-rv">
+<div><h3>Numbers are estimates</h3><p>A visitor who blocks scripts is not counted, as with each script-based tool.</p></div>
+<div><h3>Countries are approximate</h3><p>They come from the time zone of the browser, not from the IP address.</p></div>
+<div><h3>The IP passes through</h3><p>The nodes of your engine see the IP of each request, as any web server does.</p></div>
+<div><h3>100,000 visitors a day for each site</h3><p>After 100,000 visitors in one day, the site still counts page views, but not new visitors or sessions.</p></div>
+<div><h3>No REST API</h3><p>You read the numbers in the dashboard, or with Candid queries on your canister.</p></div>
+<div><h3>Not in the product</h3><p>Page exclusion, regions and cities, saved segments, email reports, alerts and imports.</p></div>
+</div>
 </section>
 
 <section class="land-two" id="install" aria-labelledby="install-title">
 <div>
-<p class="land-eyebrow"><b>05</b> Install</p>
+<p class="land-eyebrow"><b>06</b> Install</p>
 <h2 class="land-h2 land-rv" id="install-title">One download. One command. No build.</h2>
 <ol class="land-steps">
 <li>
 <h3>Deploy the release to your engine</h3>
-<p>The release is built and ready. The command creates two canisters, the backend and the dashboard.</p>
+<p>The command creates two canisters, the backend and the dashboard.</p>
 </li>
 <li>
 <h3>Make yourself an owner</h3>
@@ -261,62 +256,32 @@
 <div class="land-term-bar">
 <i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i>
 <span>your terminal</span>
-<button type="button" class="land-term-copy" data-copy="install-deploy" aria-live="polite">Copy</button>
+<button type="button" class="land-term-copy" data-copy="install-deploy" aria-live="polite">Copy commands</button>
 </div>
-<pre><span class="land-term-c"># 1. download the release (already built)</span>
-<span class="land-term-p" aria-hidden="true">$ </span>curl -fsSLO %GITHUB_URL%/releases/latest/download/cloud-engine-analytics.tar.gz
-<span class="land-term-p" aria-hidden="true">$ </span>mkdir analytics &amp;&amp; tar -xzf cloud-engine-analytics.tar.gz -C analytics
-<span class="land-term-p" aria-hidden="true">$ </span>cd analytics
+<pre><span class="land-term-c"># download and deploy the release</span>
+<code id="install-deploy"><span class="land-term-p">curl -fsSLO %GITHUB_URL%/releases/latest/download/cloud-engine-analytics.tar.gz</span>
+<span class="land-term-p">mkdir analytics &amp;&amp; tar -xzf cloud-engine-analytics.tar.gz -C analytics</span>
+<span class="land-term-p">cd analytics</span>
+<span class="land-term-p">icp deploy -e ic --engine <em>&lt;your-engine&gt;</em></span></code>
 
-<span class="land-term-c"># 2. deploy: creates the backend and the dashboard canister</span>
-<span class="land-term-p" aria-hidden="true">$ </span>icp deploy -e ic --engine <em>&lt;your-engine&gt;</em>
-
-<span class="land-term-c"># 3. then, in the head of your pages</span>
+<span class="land-term-c"># in the head of your pages</span>
 <code id="install-snippet">&lt;script defer
   src="https://<em>&lt;your-dashboard-id&gt;</em>.icp.net/tracker.js"
   data-site-id="<em>&lt;your-site-id&gt;</em>"
   data-canister-url="https://<em>&lt;your-backend-id&gt;</em>.icp.net"&gt;
 &lt;/script&gt;</code></pre>
 <div class="land-term-foot">
-<button type="button" class="land-term-copy" data-copy="install-snippet" aria-live="polite">Copy</button>
+<button type="button" class="land-term-copy" data-copy="install-snippet" aria-live="polite">Copy tag</button>
 </div>
-<code id="install-deploy" hidden>curl -fsSLO %GITHUB_URL%/releases/latest/download/cloud-engine-analytics.tar.gz
-mkdir analytics &amp;&amp; tar -xzf cloud-engine-analytics.tar.gz -C analytics
-cd analytics
-icp deploy -e ic --engine &lt;your-engine&gt;</code>
-</div>
-</section>
-
-<section id="cost" aria-labelledby="cost-title">
-<p class="land-eyebrow"><b>06</b> Cost</p>
-<h2 class="land-h2 land-rv" id="cost-title">Unlimited page views. No extra bill.</h2>
-<div class="land-cost land-rv">
-<div class="land-fact"><h3><span class="land-fact-n">0</span> plans</h3><p>This product has no plan and no tier. Each feature is in each install.</p></div>
-<div class="land-fact"><h3><span class="land-fact-n">0</span> fees for each event</h3><p>A busy day costs the same as a quiet day. Count each page view.</p></div>
-<div class="land-fact"><h3><span class="land-fact-n">0</span> cycles to top up</h3><p>On a cloud engine, the canisters need no cycles. There is no balance to watch.</p></div>
-</div>
-<p class="land-note land-rv">Your engine already runs the app. Analytics adds no plan, no fee for each event and no cycles. You pay for your engine, and that is all.</p>
-</section>
-
-<section id="limits" aria-labelledby="limits-title">
-<p class="land-eyebrow"><b>07</b> Honest limits</p>
-<h2 class="land-h2 land-rv" id="limits-title">What it cannot do.</h2>
-<div class="land-limits land-rv">
-<div><h3>Countries are approximate</h3><p>They come from the time zone of the browser, not from the IP address.</p></div>
-<div><h3>Numbers are estimates</h3><p>A visitor who blocks scripts is not counted, as with each script-based tool.</p></div>
-<div><h3>The IP passes through</h3><p>The nodes of your engine see the request. The canister uses the IP in memory to find the country and make the hash, and never stores it.</p></div>
-<div><h3>100,000 visitors a day for each site</h3><p>One site counts at most 100000 distinct visitors per day of the site. After that, page views are still counted, but not as new visitors or sessions.</p></div>
 </div>
 </section>
 
 <section id="faq" aria-labelledby="faq-title">
-<p class="land-eyebrow"><b>08</b> Questions</p>
+<p class="land-eyebrow"><b>07</b> Questions</p>
 <h2 class="land-h2 land-rv" id="faq-title">Before you install.</h2>
 <div class="land-faq land-rv">
 <details open><summary>What is a cloud engine?</summary><p>A cloud engine is a subnet of Internet Computer nodes that runs the apps of your team as canisters. You manage it from the engine console. <a href="https://opencloud.org">Open Cloud</a> has the details.</p></details>
 <details><summary>Can I count a site that does not run on my engine?</summary><p>Yes. The app runs on your engine, but the script works on each site. Add the origin of the site to the <a href="/docs/#origins-title">allowed origins</a>.</p></details>
-<details><summary>Do I need a cookie banner?</summary><p>The script sets no cookie and stores nothing in the browser. It keeps no identifier of a person after the end of the day. Check the rules of your country for your full site.</p></details>
-<details><summary>Who can see my numbers?</summary><p>Only the owners and the viewers that you add. They sign in with Internet Identity. A site is public only if you turn the switch on.</p></details>
 <details><summary>How do I upgrade?</summary><p>Download the new release, unpack it over the same folder and deploy there. The <a href="/docs/#upgrade">upgrade</a> keeps the data.</p></details>
 <details><summary>Can I build it from the source?</summary><p>Yes. Clone the repo and run the install script. <a href="/docs/#install-title">The docs</a> list the tools that the build needs.</p></details>
 </div>
@@ -328,9 +293,8 @@ icp deploy -e ic --engine &lt;your-engine&gt;</code>
 <p class="land-eyebrow land-rv"><b>●</b> Open source. Apache 2.0.</p>
 <h2 class="land-h2 land-band-title" aria-label="Keep it on your engine."><span class="land-w">Keep</span> <span class="land-w">it</span> <span class="land-w">on</span> <span class="land-w">your</span> <span class="land-w">engine</span><span class="land-dot" aria-hidden="true">.</span></h2>
 <div class="land-cta land-rv">
-<div class="land-cmd"><span class="land-cmd-line"><i>$</i> <code id="end-cmd">icp deploy -e ic --engine <em>my-engine</em></code></span><button type="button" class="land-cmd-copy" data-copy="end-cmd" aria-live="polite">Copy</button></div>
 <a class="dash-pill land-pill-big" href="#install">Install it</a>
-<a class="land-link" href="%APP_URL%/site/?id=landing">Open the live dashboard</a>
+<a class="land-link" href="%APP_URL%/site/?id=landing">Live dashboard</a>
 </div>
 <!-- land:footer -->
 </div>
