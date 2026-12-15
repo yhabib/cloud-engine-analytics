@@ -30,11 +30,9 @@
 <div class="land-hero">
 <p class="land-eyebrow"><b>●</b> Web analytics for ICP cloud engines</p>
 <h1 class="land-h1" aria-label="Analytics that never leaves your engine.">Analytics that never leaves your engine<span class="land-dot" aria-hidden="true">.</span></h1>
-<div class="land-hero-row">
 <p class="land-lede">Two canisters on <b>your own <a href="https://opencloud.org" target="_blank" rel="noopener">cloud engine</a></b> count the visits and keep the data. No cookies, no third party, no extra bill.</p>
 <div class="land-cta">
 <a class="dash-pill land-pill-big" href="#install">Install it</a>
-</div>
 </div>
 </div>
 <div class="land-panel" id="preview" data-canister="%ANALYTICS_ID%" data-site="landing" hidden></div>
@@ -157,7 +155,7 @@
 
 <section id="compare" aria-labelledby="compare-title">
 <p class="land-eyebrow"><b>04</b> Where a page view goes</p>
-<h2 class="land-h2" id="compare-title">Others send it away. This one keeps it at home.</h2>
+<h2 class="land-h2" id="compare-title">Others send it away.<br> This one keeps it at home.</h2>
 <div class="land-routes">
 <div class="land-route">
 <h3>Hosted analytics<small>a service of another company</small></h3>
@@ -259,7 +257,8 @@
 <button type="button" class="land-term-copy" data-copy="install-deploy" aria-live="polite">Copy commands</button>
 </div>
 <pre><span class="land-term-c"># download and deploy the release</span>
-<code id="install-deploy"><span class="land-term-p">curl -fsSLO %GITHUB_URL%/releases/latest/download/cloud-engine-analytics.tar.gz</span>
+<code id="install-deploy"><span class="land-term-p">curl -fsSLO \
+  %GITHUB_URL%/releases/latest/download/cloud-engine-analytics.tar.gz</span>
 <span class="land-term-p">mkdir analytics &amp;&amp; tar -xzf cloud-engine-analytics.tar.gz -C analytics</span>
 <span class="land-term-p">cd analytics</span>
 <span class="land-term-p">icp deploy -e ic --engine <em>&lt;your-engine&gt;</em></span></code>

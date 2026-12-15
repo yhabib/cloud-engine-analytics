@@ -81,6 +81,7 @@
 
 .land-panel-sentence b {
   font-weight: 500;
+  white-space: nowrap;
   padding: 0 0.2em 0.04em;
   border-radius: 0.22em;
   background: var(--dash-chip);
