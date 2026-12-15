@@ -18,7 +18,7 @@
 <div class="dash-wrap">
 <main class="docs">
 <h1 class="land-h1">Docs</h1>
-<p class="land-note">You need a cloud engine to install the app. Get one at <a href="https://opencloud.org">Open Cloud</a>.</p>
+<p class="land-note">You need a cloud engine to install the app. Get one at <a href="https://opencloud.org" target="_blank" rel="noopener">Open Cloud</a>.</p>
 <div class="docs-layout">
 <nav class="docs-toc" aria-label="On this page">
 <ul>
@@ -39,7 +39,7 @@
 <div class="docs-body">
 <section aria-labelledby="install-title">
 <h2 class="land-h2" id="install-title">Install the app</h2>
-<p>The app is two canisters: the backend and the dashboard. The engine console shows them as one app, "Analytics". Each release carries a ready-to-deploy bundle, so you need only the <code>icp</code> CLI (<code>npm install --global @icp-sdk/icp-cli@1.8.0</code>, or the install way of <a href="https://cli.internetcomputer.org/">cli.internetcomputer.org</a>) and an engine admin account. No git, Node.js build, mops or ic-wasm.</p>
+<p>The app is two canisters: the backend and the dashboard. The engine console shows them as one app, "Analytics". Each release carries a ready-to-deploy bundle, so you need only the <code>icp</code> CLI (<code>npm install --global @icp-sdk/icp-cli@1.8.0</code>, or the install way of <a href="https://cli.internetcomputer.org/" target="_blank" rel="noopener">cli.internetcomputer.org</a>) and an engine admin account. No git, Node.js build, mops or ic-wasm.</p>
 <h3>Install the app on your engine</h3>
 <p>Only an engine admin can create canisters.</p>
 <div class="land-code">
@@ -58,7 +58,7 @@ icp deploy -e ic --engine <em>&lt;your-engine&gt;</em></code></pre>
 </div>
 <p><code>--engine &lt;your-engine&gt;</code> takes the name of the engine. <code>--subnet &lt;subnet-id&gt;</code> works too (the subnet ID is on the Settings page of the engine).</p>
 <p>After the deploy the canister IDs are in <code>analytics/.icp/data/mappings/ic.ids.json</code> and in the engine console (app "Analytics": Backend and Dashboard). The dashboard URL is <code>https://&lt;app-id&gt;.icp.net</code>.</p>
-<p>To check the download, get <code>SHA256SUMS</code> from the same release on the <a href="%GITHUB_URL%/releases">releases page</a> and run <code>sha256sum --ignore-missing -c SHA256SUMS</code> in the folder with both files.</p>
+<p>To check the download, get <code>SHA256SUMS</code> from the same release on the <a href="%GITHUB_URL%/releases" target="_blank" rel="noopener">releases page</a> and run <code>sha256sum --ignore-missing -c SHA256SUMS</code> in the folder with both files.</p>
 <p>On a cloud engine the app costs no cycles. The engine includes computation and storage, the canisters hold 0 cycles, and there is nothing to top up.</p>
 <h3>Add your site</h3>
 <p>Open the dashboard (the "Open" button of the app in the engine console works too) and sign in with Internet Identity.</p>
@@ -84,7 +84,7 @@ icp deploy -e ic --engine <em>&lt;your-engine&gt;</em></code></pre>
 <button type="button" class="land-copy" data-copy="docs-snippet" aria-live="polite">Copy</button>
 </div>
 <h3 id="upgrade">Upgrade</h3>
-<p>Read the <a href="%GITHUB_URL%/releases">releases page</a> for what changed. Then download the new archive, unpack it over the same folder and deploy there:</p>
+<p>Read the <a href="%GITHUB_URL%/releases" target="_blank" rel="noopener">releases page</a> for what changed. Then download the new archive, unpack it over the same folder and deploy there:</p>
 <div class="land-code">
 <pre class="land-pre"><code id="docs-upgrade">curl -fsSLO https://github.com/yhabib/cloud-engine-analytics/releases/latest/download/cloud-engine-analytics.tar.gz
 tar -xzf cloud-engine-analytics.tar.gz -C analytics
@@ -302,7 +302,7 @@ tracker.track(name, value);</code></pre>
 <h2 class="land-h2" id="countries-from-ip">Countries from IP</h2>
 <p>The Countries panel (map and list) has two sources: the countries from the IP, looked up by the canister with a DB-IP table, and the approximate countries from the browser time zone. The panel uses the IP countries when the range has at least one row other than "(none)", and falls back to the time zones otherwise. The two sources are never mixed in one range. The "(none)" row shows as "Unknown" and has no place on the map.</p>
 <p>Below the panel, the note reads "Countries come from the IP address. The IP address is not stored." with the IP source, and "Approximate, from the time zone." with the time zone source. With the IP source, clicking a country adds <code>f.country=&lt;code&gt;</code> with its 2-letter code, as in <code>/site/?id=&lt;site-id&gt;&amp;f.country=FR</code>. With the time zone source, clicking a country adds a <code>f.timeZone</code> filter.</p>
-<p>The table comes from DB-IP "IP to Country Lite" (<a href="https://db-ip.com/db/download/ip-to-country-lite">download page</a>), licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. When <code>geo_info()</code> reports a nonempty version, the site page footer and the Countries panel's Details dialog show <a href="https://db-ip.com">IP Geolocation by DB-IP</a>. The dashboard opens the attribution link in a new tab.</p>
+<p>The table comes from DB-IP "IP to Country Lite" (<a href="https://db-ip.com/db/download/ip-to-country-lite" target="_blank" rel="noopener">download page</a>), licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. When <code>geo_info()</code> reports a nonempty version, the site page footer and the Countries panel's Details dialog show <a href="https://db-ip.com" target="_blank" rel="noopener">IP Geolocation by DB-IP</a>. The dashboard opens the attribution link in a new tab.</p>
 <p>An owner uploads the table each month from a clone of the repository, with an owner identity:</p>
 <div class="land-code">
 <pre class="land-pre"><code id="docs-geo-update"># download the CSV of that month

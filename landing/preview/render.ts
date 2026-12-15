@@ -86,8 +86,8 @@ function panelChip(count: PanelCount, metric: PanelMetric): Html {
   if (value === null) return html`<b>no bounce rate</b>`;
 
   const formatted = formatMetric(value, metric);
-  const article = metric === "bounce-rate" ? (/^(8\d?|11|18)%$/.test(formatted) ? "an " : "a ") : "";
-  return html`${article}<b>${formatted} ${unitOf(value, metric)}</b>`;
+  if (metric === "bounce-rate") return html`a bounce rate of <b>${formatted}</b>`;
+  return html`<b>${formatted} ${unitOf(value, metric)}</b>`;
 }
 
 export function renderPanelSentence(total: PanelCount, metric: PanelMetric, range: PanelRange): Html {
@@ -106,8 +106,8 @@ export function renderPanelTiles(total: PanelCount, metric: PanelMetric): Html {
 }
 
 export function renderPanelRange(range: PanelRange): Html {
-  return html`<button type="button" class="land-panel-range-btn" data-range="7d" aria-pressed="${range === "7d"}">7 days<kbd>W</kbd></button>
-  <button type="button" class="land-panel-range-btn" data-range="30d" aria-pressed="${range === "30d"}">30 days<kbd>T</kbd></button>`;
+  return html`<button type="button" class="land-panel-range-btn" data-range="7d" aria-pressed="${range === "7d"}">7 days</button>
+  <button type="button" class="land-panel-range-btn" data-range="30d" aria-pressed="${range === "30d"}">30 days</button>`;
 }
 
 export function renderPanelBars(values: number[], you: boolean): Html {
@@ -117,7 +117,7 @@ export function renderPanelBars(values: number[], you: boolean): Html {
       today && you
         ? html`<span class="land-panel-you">you<span class="land-panel-you-rest"> are in this bar</span></span>`
         : "";
-    return html`<div class="land-panel-bar${today ? " land-panel-bar--today" : ""}" style="height:${Number(height.toFixed(2))}%;--i:${index}">${label}</div>`;
+    return html`<div class="land-panel-bar${today ? " land-panel-bar--today" : ""}" style="height:${Number(height.toFixed(2))}%">${label}</div>`;
   })}`;
 }
 
@@ -144,7 +144,7 @@ export function renderPanel(
     <p class="land-panel-sentence" aria-live="polite">${renderPanelSentence(total, metric, range)}</p>
     <div class="land-panel-tiles">${renderPanelTiles(total, metric)}</div>
     <div class="land-panel-chart" tabindex="0" role="img" aria-label="${metricLabel} of this page for each day. Use the arrow keys to read a day.">
-      <div class="land-panel-bars land-panel-bars--grow">${renderPanelBars(panelValues(days, metric), you)}</div>
+      <div class="land-panel-bars">${renderPanelBars(panelValues(days, metric), you)}</div>
     </div>
     <div class="land-panel-axis">${renderPanelAxis(days[0]?.day ?? Number.NaN)}</div>
   </div>`;

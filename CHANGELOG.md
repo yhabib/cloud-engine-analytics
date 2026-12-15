@@ -32,7 +32,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 - Dashboard app: the site page has a Goals panel with the visitors, conversions and conversion rate of each goal, and the goal filter (`f.goal`).
 - Dashboard app: the settings have a Goals section to add and remove the goals of a site.
 - Dashboard app: the Pages panel has an Engagement tab with time on page and scroll depth per page for sites that send the engagement beacon.
-- Landing: the hero shows a live dashboard panel with a range switch (7 or 30 days, keys W and T), five metric tiles, daily bars that read a day on hover or with the arrow keys, and the bar of today.
+- Landing: the hero shows a live dashboard panel with a range switch (7 or 30 days), five metric tiles, daily bars that read a day on hover or with the arrow keys, and the bar of today.
 - Analytics canister: the engagement beacon (`n=engagement` with `p`, `e`, `d` and `i`) stores time on page and scroll depth per site, UTC day and path, and `stats` returns them in the new `engagement` list; the tracker does not send it yet. See Beacons in the README.
 - Install: `scripts/install.sh --engine <name>` deploys to an engine by name.
 - Dashboard app: owners see a low-memory banner on each page when the memory used reaches 80 % of the limit or the guard is on, and the settings have a Canister section with the memory used, the limit and the backend version.
@@ -46,7 +46,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 - Dashboard app: the Pages panel has an Entry pages tab: the pages where sessions start, by entries.
 - Analytics canister: `stats` and `filtered_stats` return daily session duration sums in `durations`.
 - Dashboard app: the site page has a sixth tile, Visit duration, that shows the average duration per session and can be selected for daily and monthly charts.
-- Landing page: the headline words rise one after the other and the sections fade in as they scroll into view; the motion is off with reduced motion and without JavaScript.
+- Landing page: the receipt prints its lines one after the other when it scrolls into view; the motion is off with reduced motion and without JavaScript.
 - Releases: each release carries cloud-engine-analytics.tar.gz, a ready-to-deploy bundle (icp project bundle) that installs with only the icp CLI; it is listed in SHA256SUMS.
 - Dashboard app: a click on a row of Pages, Sources, Countries, Languages, Devices or Events filters the site page with `filtered_stats` (raw hits of the last 90 days); the filters are kept in the address as `f.<dimension>` parameters and shown as chips above the metric tiles.
 - Analytics canister: stores one small row for each accepted page view and custom event of the last 90 days (at most 500000 for each site and day), with no visitor hash, IP or User-Agent, and the owner-only query `raw_hit_days(site)`; `delete_site_data` and `remove_site` delete the rows.

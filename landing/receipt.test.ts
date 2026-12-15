@@ -130,10 +130,8 @@ class El {
 
 const ids = ["page", "ref", "lang", "tz", "device", "browser", "os"];
 
-function setup(opts: { slip?: boolean; motion?: boolean; io?: boolean } = {}) {
+function setup(opts: { slip?: boolean; webdriver?: boolean; io?: boolean } = {}) {
   const slip = new El();
-  const html = new El();
-  if (opts.motion) html.classes.add("js-motion");
   const cells = new Map(ids.map((i) => [`#receipt-${i}`, new El()]));
   const lines = Array.from({ length: 4 }, () => new El());
   const observed: El[] = [];
@@ -153,7 +151,6 @@ function setup(opts: { slip?: boolean; motion?: boolean; io?: boolean } = {}) {
     }
   }
   const root = {
-    documentElement: html,
     querySelector: (s: string) => (s === ".land-slip" ? (opts.slip === false ? null : slip) : (cells.get(s) ?? null)),
     querySelectorAll: (s: string) => (s === ".land-slip .land-slip-ln" ? lines : []),
   };
@@ -166,6 +163,7 @@ function setup(opts: { slip?: boolean; motion?: boolean; io?: boolean } = {}) {
     userAgent: uas[0][0],
     root,
     IntersectionObserver: opts.io === false ? undefined : FakeObserver,
+    webdriver: opts.webdriver,
   };
   return {
     slip,
@@ -187,27 +185,20 @@ test("mount fills the seven cells", () => {
 });
 
 test("mount does nothing without a slip", () => {
-  const s = setup({ slip: false, motion: true });
+  const s = setup({ slip: false });
   s.run();
   assert.ok([...s.cells.values()].every((c) => c.textContent === ""));
   assert.equal(s.created(), 0);
 });
 
-test("without js-motion: no delay, no observer, no class", () => {
+test("the slip prints its lines in order, once, when it comes into view", () => {
   const s = setup();
   s.run();
-  assert.equal(s.created(), 0);
-  assert.equal(s.slip.classes.size, 0);
-  assert.ok(s.lines.every((l) => l.props.size === 0));
-});
-
-test("with js-motion: delays and land-in once on intersect", () => {
-  const s = setup({ motion: true });
-  s.run();
   assert.deepEqual(
-    s.lines.map((l) => l.props.get("transition-delay")),
-    ["0ms", "70ms", "140ms", "210ms"],
+    s.lines.map((l) => l.props.get("--i")),
+    ["0", "1", "2", "3"],
   );
+  assert.ok(s.slip.classes.has("land-print"));
   assert.deepEqual(s.observed, [s.slip]);
   s.fire(false);
   assert.ok(!s.slip.classes.has("land-in"));
@@ -216,9 +207,12 @@ test("with js-motion: delays and land-in once on intersect", () => {
   assert.deepEqual(s.unobserved, [s.slip]);
 });
 
-test("with js-motion and no IntersectionObserver: land-in at once", () => {
-  const s = setup({ motion: true, io: false });
-  s.run();
-  assert.ok(s.slip.classes.has("land-in"));
-  assert.equal(s.created(), 0);
-});
+for (const opts of [{ io: false }, { webdriver: true }]) {
+  test(`the slip stays printed with ${JSON.stringify(opts)}`, () => {
+    const s = setup(opts);
+    s.run();
+    assert.equal(s.created(), 0);
+    assert.equal(s.slip.classes.size, 0);
+    assert.ok(s.lines.every((l) => l.props.size === 0));
+  });
+}

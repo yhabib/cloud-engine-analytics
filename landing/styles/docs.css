@@ -123,6 +123,54 @@
   border-bottom: 1px solid var(--dash-rule);
 }
 
+.land .land-code {
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+  margin-top: 16px;
+  border-radius: 14px;
+  background: var(--dash-code);
+  color: var(--dash-code-ink);
+}
+
+.land .land-pre {
+  margin: 0;
+  padding: 18px 96px 18px 20px;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  white-space: pre;
+  font: 14px / 1.65 var(--font-mono);
+}
+
+.land .land-pre code {
+  font: inherit;
+}
+
+.land .land-pre em {
+  font-style: normal;
+  color: var(--dash-code-em);
+}
+
+.land .land-copy {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--dash-code-button);
+  color: var(--dash-code-ink);
+  font: 500 13px var(--font-dash);
+  cursor: pointer;
+  transition: background 150ms var(--ease-out);
+}
+
+.land .land-copy:hover {
+  background: var(--dash-code-button-hover);
+}
+
 .land .docs-body .land-code {
   max-width: min(70ch, 100%);
   margin: 16px 0 0;
@@ -149,5 +197,12 @@
 
   .land .docs-body .land-h2 {
     font-size: 28px;
+  }
+}
+
+@media (max-width: 600px) {
+  /* The Copy button sits above the code, so it never covers a line when the block is scrolled. */
+  .land .land-pre {
+    padding: 52px 20px 18px;
   }
 }
