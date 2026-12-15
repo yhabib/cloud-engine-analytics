@@ -400,7 +400,7 @@ test("what it cannot do: one list of six limits", () => {
   assert.deepEqual(elements(content, "h2").map(elementText), ["What it cannot do."]);
   assert.deepEqual(elements(content, "h3").map(elementText), [
     "Numbers are estimates",
-    "Countries are approximate",
+    "Countries can be wrong",
     "The IP passes through",
     "100,000 visitors a day for each site",
     "No REST API",
