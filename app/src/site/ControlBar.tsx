@@ -78,7 +78,7 @@ export function ControlBar(props: {
             )}
             {live}
           </div>
-          <FilterBar state={state} actions={actions} />
+          <FilterBar state={state} actions={actions} onOpen={onFilter} />
         </div>
       </div>
     </>

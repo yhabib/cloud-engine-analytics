@@ -165,3 +165,45 @@ test("Escape closes the menu and focus goes back to the button; typing does not 
   await expect(menu(page)).toBeHidden();
   await expect(page.getByRole("button", { name: "Filter", exact: true })).toBeFocused();
 });
+
+const chipOpen = (page: import("@playwright/test").Page) => page.getByRole("button", { name: /^Page is \/docs\/$/ });
+
+test("a click on a chip opens the menu on its dimension and a new value updates the chip and the address", async ({
+  page,
+}) => {
+  await page.goto(`${SITE}&range=30d&f.path=/docs/`);
+  await chipOpen(page).click();
+  await expect(menu(page)).toBeVisible();
+  await expect(menu(page).getByRole("tab", { name: "Page", selected: true })).toBeVisible();
+  await expect(menu(page).getByRole("button", { name: "Remove /docs/" })).toHaveAttribute("aria-pressed", "true");
+  await menu(page).getByRole("tab", { name: "Browser" }).click();
+  await menu(page)
+    .getByRole("button", { name: /^Firefox \d/ })
+    .click();
+  await expect(menu(page)).toBeHidden();
+  await expect(filters(page)).toContainText("Firefox");
+  await expect(page).toHaveURL(/f\.browser=Firefox/);
+});
+
+test("x removes one filter and Clear all removes every filter", async ({ page }) => {
+  await page.goto(`${SITE}&range=30d&f.path=/docs/&f.browser=Firefox`);
+  await expect(filters(page)).toContainText("Firefox");
+  await page.getByRole("button", { name: "Remove filter Browser Firefox" }).click();
+  await expect(page).not.toHaveURL(/f\.browser/);
+  await expect(page).toHaveURL(/f\.path/);
+  await expect(filters(page)).toContainText("/docs/");
+  await page.goto(`${SITE}&range=30d&f.path=/docs/&f.browser=Firefox`);
+  await filters(page).getByRole("button", { name: "Clear all" }).click();
+  await expect(filters(page)).toHaveCount(0);
+  await expect(page).not.toHaveURL(/f\./);
+});
+
+test("the chip open button works with the keyboard", async ({ page }) => {
+  await page.goto(`${SITE}&range=30d&f.path=/docs/`);
+  await chipOpen(page).focus();
+  await page.keyboard.press("Enter");
+  await expect(menu(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu(page)).toBeHidden();
+  await expect(chipOpen(page)).toBeFocused();
+});
