@@ -1,8 +1,10 @@
 // Dashboard filters in the page address. Pure module, no DOM.
-import { countryOf, regionName } from "./countries.ts";
+import { countryOf, countryPlaces, regionName, zonesOfCountry } from "./countries.ts";
 import { languageName } from "./languages.ts";
 import { deviceName, noneLabel, referrerName } from "./ledger.ts";
-import type { Filter, FilterDimension } from "./shared.ts";
+import type { EventProps } from "@cloud-engine-analytics/shared/api-types.ts";
+import type { Conversions, Filter, FilterDimension, Row } from "./shared.ts";
+import type { SiteStats } from "../site/types.ts";
 
 export const FILTER_DIMENSIONS: readonly FilterDimension[] = [
   "path",
@@ -120,7 +122,7 @@ const DIMENSION_LABELS: Record<Exclude<FilterDimension, `prop:${string}`>, strin
   goal: "Goal",
 };
 
-function keyText(dimension: FilterDimension, key: string): string {
+export function keyText(dimension: FilterDimension, key: string): string {
   switch (dimension) {
     case "referrer":
       return referrerName(key);
@@ -160,4 +162,51 @@ export function filterLabel(filter: Filter): {
   const texts = keys.map((k) => keyText(dimension, k));
   const key = texts.length <= 3 ? texts.join(", ") : `${texts.slice(0, 3).join(", ")} and ${texts.length - 3} more`;
   return { dimension: label, key };
+}
+
+// One row of the filter menu: the keys it stands for, its text and its visitors.
+export type FilterValue = { id: string; label: string; keys: string[]; visitors: number };
+
+const ROWS: Partial<Record<FilterDimension, keyof SiteStats>> = {
+  path: "paths",
+  referrer: "referrers",
+  utmSource: "utmSources",
+  utmMedium: "utmMediums",
+  utmCampaign: "utmCampaigns",
+  ref: "refs",
+  device: "devices",
+  browser: "browsers",
+  os: "oses",
+  language: "languages",
+};
+
+// The loaded values of one dimension, most visitors first.
+export function valuesOf(
+  source: { stats: SiteStats | null; goals: Conversions | null; props: EventProps | null },
+  dimension: FilterDimension,
+): FilterValue[] {
+  const { stats, goals, props } = source;
+  const out: FilterValue[] = [];
+  const add = (key: string, visitors: number) =>
+    out.push({ id: key, label: keyText(dimension, key), keys: [key], visitors });
+  const name = propName(dimension);
+  if (name !== null) for (const v of props?.props.find((p) => p.name === name)?.values ?? []) add(v.value, v.visitors);
+  else if (dimension === "event") for (const e of stats?.events ?? []) add(e.name, e.visitors);
+  else if (dimension === "goal") for (const g of goals?.goals ?? []) add(g.name, g.visitors);
+  else if (stats && dimension === "timeZone") {
+    for (const p of countryPlaces(stats, "timeZone").places) {
+      const keys = zonesOfCountry(p.key, stats.timeZones);
+      if (keys.length > 0) out.push({ id: p.key, label: p.name, keys, visitors: p.visitors });
+    }
+  } else if (stats && dimension === "country") {
+    for (const p of countryPlaces(stats, "ip").places) add(p.key || "(none)", p.visitors);
+  } else if (stats && ROWS[dimension]) for (const r of stats[ROWS[dimension]] as Row[]) add(r.key, r.visitors);
+  return out.sort((a, b) => b.visitors - a.visitors);
+}
+
+// The values whose text or id has the text in it, and their keys once each. Blank text matches all.
+export function matchKeys(values: readonly FilterValue[], text: string): { values: FilterValue[]; keys: string[] } {
+  const t = text.trim().toLowerCase();
+  const found = values.filter((v) => `${v.label}\n${v.id}`.toLowerCase().includes(t));
+  return { values: found, keys: [...new Set(found.flatMap((v) => v.keys))] };
 }

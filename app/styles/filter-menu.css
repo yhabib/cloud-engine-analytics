@@ -1,0 +1,318 @@
+/* The Filter button of the control bar and the filter menu: dimensions at the left, values at the right. */
+.dash .tool-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--dash-rule);
+  border-radius: var(--radius-full);
+  background: none;
+  color: var(--dash-ink-2);
+  font: inherit;
+  font-size: var(--t-14);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 120ms ease;
+}
+
+.dash .tool-btn svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.dash .tool-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .dash .tool-btn:not(:disabled):hover {
+    color: var(--dash-ink);
+  }
+}
+
+.dash .filter-menu {
+  width: 540px;
+  padding: 0;
+}
+
+.dash .filter-menu:popover-open {
+  display: grid;
+  grid-template-columns: 158px minmax(0, 1fr);
+}
+
+.dash .fm-dims {
+  padding: 6px;
+  border-right: 1px solid var(--dash-rule);
+}
+
+.dash .fm-dims button,
+.dash .fm-ops button,
+.dash .fm-val,
+.dash .fm-use,
+.dash .fm-remove,
+.dash .fm-tick {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dash .fm-dims button,
+.dash .fm-val,
+.dash .fm-use,
+.dash .fm-remove {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 9px;
+}
+
+.dash .fm-dims button:hover,
+.dash .fm-dims button:focus-visible,
+.dash .fm-val:hover,
+.dash .fm-val:focus-visible,
+.dash .fm-use:not(:disabled):hover,
+.dash .fm-use:focus-visible,
+.dash .fm-remove:hover,
+.dash .fm-remove:focus-visible {
+  background: var(--dash-rule);
+}
+
+.dash .fm-dims button[aria-selected="true"] {
+  background: var(--dash-wash-2);
+  font-weight: 600;
+}
+
+.dash .fm-dims button.has span::after {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 8px;
+  border-radius: var(--radius-full);
+  background: var(--dash-accent);
+  vertical-align: 2px;
+}
+
+.dash .fm-right {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.dash .fm-ops {
+  display: flex;
+  gap: 2px;
+  padding: 8px 8px 2px;
+}
+
+.dash .fm-ops button {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: var(--radius-md);
+  color: var(--dash-ink-2);
+  font-size: var(--t-13);
+  font-weight: 500;
+}
+
+.dash .fm-ops button[aria-pressed="true"] {
+  background: var(--dash-pill);
+  color: var(--dash-pill-ink);
+}
+
+.dash .fm-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--dash-rule);
+  color: var(--dash-ink-3);
+}
+
+.dash .fm-i {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+.dash .fm-search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--dash-ink);
+  font: inherit;
+  font-size: var(--t-14);
+  caret-color: var(--dash-accent);
+}
+
+.dash .fm-hint,
+.dash .fm-empty {
+  margin: 0;
+  padding: 8px 12px 0;
+  color: var(--dash-ink-3);
+  font-size: var(--t-13);
+}
+
+.dash .fm-empty {
+  padding: 12px 10px;
+  font-size: var(--t-14);
+}
+
+.dash .fm-list {
+  max-height: 300px;
+  overflow-y: auto;
+  padding: 6px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--dash-wash-2) transparent;
+}
+
+.dash .fm-cap {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 10px 4px;
+  color: var(--dash-ink-3);
+  font-size: var(--t-12);
+  font-weight: 500;
+}
+
+.dash .fm-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.dash .fm-tick {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-md);
+  color: transparent;
+  box-shadow: inset 0 0 0 1px var(--dash-rule);
+}
+
+.dash .fm-tick svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.dash .fm-tick:hover,
+.dash .fm-tick:focus-visible {
+  background: var(--dash-rule);
+  color: var(--dash-ink-3);
+}
+
+.dash .fm-tick[aria-pressed="true"] {
+  background: var(--dash-accent-wash);
+  color: var(--dash-accent-ink);
+}
+
+.dash .fm-val {
+  flex: 1;
+  min-width: 0;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.dash .fm-val[aria-current="true"] {
+  font-weight: 600;
+}
+
+.dash .fm-val span,
+.dash .fm-use span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dash .fm-mono {
+  font-family: var(--font-mono);
+  font-size: var(--t-13);
+}
+
+.dash .fm-val em,
+.dash .fm-use em {
+  margin-left: auto;
+  color: var(--dash-ink-3);
+  font-size: var(--t-13);
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+
+.dash .fm-use {
+  gap: 8px;
+  margin-bottom: 4px;
+  background: var(--dash-accent-wash);
+}
+
+.dash .fm-use:disabled {
+  cursor: default;
+}
+
+.dash .fm-use kbd {
+  flex: none;
+  color: var(--dash-ink-2);
+  font: inherit;
+  font-size: var(--t-12);
+}
+
+.dash .fm-remove {
+  margin-top: 4px;
+  color: var(--dash-accent-ink);
+}
+
+@media (max-width: 600px) {
+  .dash .filter-menu {
+    width: auto;
+  }
+
+  .dash .filter-menu:popover-open {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dash .fm-dims {
+    display: flex;
+    gap: 2px;
+    overflow-x: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--dash-rule);
+    scrollbar-width: none;
+  }
+
+  .dash .fm-dims button {
+    flex: none;
+    width: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dash .tool-btn {
+    transition: none;
+  }
+}

@@ -6,9 +6,9 @@ import { gzipSync } from "node:zlib";
 // Baseline on Vite is ~141.4 kB gzipped start JS for site/index.html (the largest page:
 // shared runtime + @icp-sdk/core ~95 kB, site entry ~46 kB), with WorldMap + world.ts
 // loaded lazily (~40.9 kB gzipped; ~188.1 kB total). The start JS limit catches
-// accidental bundle regressions; the total JS limit is 200 kB.
-const MAX_JS_BYTES = 142 * 1024;
-const MAX_TOTAL_JS_BYTES = 200 * 1024;
+// accidental bundle regressions; the total JS limit is 203 kB (the filter menu chunk and its button took the room).
+const MAX_JS_BYTES = 143 * 1024;
+const MAX_TOTAL_JS_BYTES = 203 * 1024;
 const MAX_CSS_BYTES = 30 * 1024;
 
 function htmlFiles(dir, prefix = "") {
