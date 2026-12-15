@@ -2,7 +2,6 @@ import { build as bundle, type Plugin } from "esbuild";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { gzipSync } from "node:zlib";
 import { fontsDir, stylesDir as sharedStylesDir, uiDir } from "@cloud-engine-analytics/shared/paths.mjs";
 import { rewriteTsImports } from "@cloud-engine-analytics/shared/esbuild-ts-imports.mjs";
 import { applyShell, GITHUB_URL } from "@cloud-engine-analytics/shared/shell.mjs";
@@ -24,14 +23,6 @@ function canisterUrl(value: unknown): string {
   return id ? `https://${id}.icp.net` : "";
 }
 
-export function formatKb(bytes: number): string {
-  return (Math.ceil(bytes / 100) / 10).toFixed(1);
-}
-
-export function trackerKb(file: string = trackerFile): string {
-  return formatKb(gzipSync(readFileSync(file)).length);
-}
-
 export type LandPage = "landing" | "docs";
 
 export function renderLandHeader(page: LandPage): string {
@@ -46,11 +37,11 @@ export function renderLandHeader(page: LandPage): string {
 <a href="${home}#compare">Compare</a>
 <a href="${home}#install">Install</a>
 <a href="/docs/index.html"${current}>Docs</a>
-<a href="%GITHUB_URL%">GitHub</a>
+<a href="%GITHUB_URL%" target="_blank" rel="noopener">GitHub</a>
 </nav>
 <span class="dash-spacer"></span>
 <button type="button" class="keys-btn" data-theme-toggle></button>
-<a class="dash-pill" href="%APP_URL%/site/?id=landing">Live dashboard</a>
+<a class="dash-pill" href="%APP_URL%/site/?id=landing" target="_blank" rel="noopener">Live dashboard</a>
 </header>`;
 }
 
@@ -59,9 +50,9 @@ export function renderLandFooter(): string {
 <span>Cloud Engine Analytics</span>
 <span class="dash-spacer"></span>
 <a href="/docs/index.html">Docs</a>
-<a href="%APP_URL%/site/?id=landing">Live dashboard</a>
-<a href="%GITHUB_URL%">GitHub</a>
-<span>Built by AI agents on <a href="https://xd5rk-wiaaa-aaack-aabrq-cai.icp.net/p/cloud-engine-analytics">icp-board</a>, for <a href="https://opencloud.org">cloud engines</a> on the Internet Computer.</span>
+<a href="%APP_URL%/site/?id=landing" target="_blank" rel="noopener">Live dashboard</a>
+<a href="%GITHUB_URL%" target="_blank" rel="noopener">GitHub</a>
+<span>Built by AI agents on <a href="https://xd5rk-wiaaa-aaack-aabrq-cai.icp.net/p/cloud-engine-analytics" target="_blank" rel="noopener">icp-board</a>, for <a href="https://opencloud.org" target="_blank" rel="noopener">cloud engines</a> on the Internet Computer.</span>
 </footer>`;
 }
 
@@ -72,31 +63,6 @@ function applyLand(html: string): string {
 }
 
 const attrPattern = /([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
-
-function setAttr(attrs: string, name: string, value: string): string {
-  const re = new RegExp(`(^|\\s)${name}(?:\\s*=\\s*(?:"[^"]*"|'[^']*'|[^\\s"'=<>\`]+))?(?=\\s|$)`, "i");
-  const next = `${name}="${value}"`;
-  return re.test(attrs) ? attrs.replace(re, (_m, lead: string) => `${lead}${next}`) : `${attrs.trimEnd()} ${next}`;
-}
-
-// Opens each link with an absolute http(s) href in a new tab. All links of the landing site are
-// relative, so an absolute one goes to another host.
-export function openOutsideLinks(html: string): string {
-  return html.replace(/<a(\s(?:"[^"]*"|'[^']*'|[^>"'])*)>/gi, (tag: string, attrs: string) => {
-    let href: string | undefined;
-    let rel = "";
-    for (const m of attrs.matchAll(attrPattern)) {
-      const key = m[1].toLowerCase();
-      const value = m[2] ?? m[3] ?? m[4] ?? "";
-      if (key === "href" && href === undefined) href = value;
-      else if (key === "rel") rel = value;
-    }
-    if (href === undefined || !/^https?:\/\//i.test(href.trim())) return tag;
-    const tokens = rel.split(/\s+/).filter(Boolean);
-    if (!tokens.includes("noopener")) tokens.push("noopener");
-    return `<a${setAttr(setAttr(attrs, "target", "_blank"), "rel", tokens.join(" "))}>`;
-  });
-}
 
 const landingUrlOgProperties = new Set(["og:url", "og:image", "og:image:width", "og:image:height", "og:image:alt"]);
 
@@ -116,11 +82,7 @@ export function stripLandingUrlTags(html: string): string {
   );
 }
 
-export function renderHtml(
-  html: string,
-  env: NodeJS.ProcessEnv = process.env,
-  { trackerKb = "" }: { trackerKb?: string } = {},
-): string {
+export function renderHtml(html: string, env: NodeJS.ProcessEnv = process.env): string {
   const analytics = canisterUrl(env.ANALYTICS_CANISTER_ID);
   const analyticsId = canisterId(env.ANALYTICS_CANISTER_ID);
   const landing = canisterUrl(env.LANDING_CANISTER_ID);
@@ -134,7 +96,6 @@ export function renderHtml(
     .replaceAll("%ANALYTICS_ID%", () => analyticsId)
     .replaceAll("%ANALYTICS_URL%", () => analytics)
     .replaceAll("%LANDING_URL%", () => landing)
-    .replaceAll("%TRACKER_KB%", () => trackerKb)
     .replaceAll("%GITHUB_URL%", () => GITHUB_URL);
   return landing ? rendered : stripLandingUrlTags(rendered);
 }
@@ -151,69 +112,21 @@ export async function build(
       );
     }
   }
-  const kb = trackerKb();
   rmSync(outDir, { recursive: true, force: true });
-  mkdirSync(outDir, { recursive: true });
-  const html = readFileSync(join(here, "index.html"), "utf8");
-  writeFileSync(join(outDir, "index.html"), openOutsideLinks(renderHtml(html, env, { trackerKb: kb })));
-  const docsFile = join(here, "docs", "index.html");
-  if (existsSync(docsFile)) {
-    mkdirSync(join(outDir, "docs"), { recursive: true });
-    writeFileSync(
-      join(outDir, "docs", "index.html"),
-      openOutsideLinks(renderHtml(readFileSync(docsFile, "utf8"), env, { trackerKb: kb })),
-    );
-  }
-  for (const page of ["dashboard.html", "settings.html"]) {
-    writeFileSync(
-      join(outDir, page),
-      renderHtml(readFileSync(join(here, page), "utf8"), env, {
-        trackerKb: kb,
-      }),
-    );
+  mkdirSync(join(outDir, "docs"), { recursive: true });
+  for (const page of ["index.html", "docs/index.html", "dashboard.html", "settings.html"]) {
+    writeFileSync(join(outDir, page), renderHtml(readFileSync(join(here, page), "utf8"), env));
   }
   cpSync(trackerFile, join(outDir, "tracker.js"));
   cpSync(autoTrackerFile, join(outDir, "tracker.auto.js"));
 
   await bundle({
-    entryPoints: [join(here, "redirect.ts")],
-    outfile: join(outDir, "redirect.js"),
-    bundle: true,
-    format: "esm",
-    minify: true,
-    target: "es2020",
-    platform: "browser",
-    logLevel: "silent",
-    plugins,
-  });
-
-  await bundle({
-    entryPoints: [join(here, "preview", "main.ts")],
-    outfile: join(outDir, "preview.js"),
-    bundle: true,
-    format: "esm",
-    minify: true,
-    target: "es2020",
-    platform: "browser",
-    logLevel: "silent",
-    plugins,
-  });
-
-  await bundle({
-    entryPoints: [join(here, "motion.ts")],
-    outfile: join(outDir, "motion.js"),
-    bundle: true,
-    format: "esm",
-    minify: true,
-    target: "es2020",
-    platform: "browser",
-    logLevel: "silent",
-    plugins,
-  });
-
-  await bundle({
-    entryPoints: [join(here, "receipt.ts")],
-    outfile: join(outDir, "receipt.js"),
+    entryPoints: {
+      redirect: join(here, "redirect.ts"),
+      preview: join(here, "preview", "main.ts"),
+      receipt: join(here, "receipt.ts"),
+    },
+    outdir: outDir,
     bundle: true,
     format: "esm",
     minify: true,

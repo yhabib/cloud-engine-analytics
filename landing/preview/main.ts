@@ -1,7 +1,6 @@
 import { createClient } from "@cloud-engine-analytics/shared/api.ts";
 import { todayDay } from "@cloud-engine-analytics/shared/range.ts";
 import { setHtml } from "@cloud-engine-analytics/shared/ui/html.ts";
-import { rangeForKey } from "./keys.ts";
 import { loadPreview } from "./load.ts";
 import { panelDays, panelTotal, renderPanel, renderPanelDaySentence, renderPanelSentence } from "./render.ts";
 import type { PanelMetric, PanelRange, PanelStats } from "./render.ts";
@@ -50,12 +49,6 @@ if (el) {
       const value = metric.dataset.metric as PanelMetric;
       update({ metric: value }, `[data-metric="${value}"]`);
     }
-  });
-
-  document.addEventListener("keydown", (e) => {
-    if (!ready) return;
-    const range = rangeForKey(e);
-    if (range) update({ range });
   });
 
   loadPreview(el, {

@@ -64,12 +64,6 @@
   color: var(--dash-paper);
 }
 
-.land-panel-range-btn kbd {
-  margin-left: 6px;
-  font: 11px var(--font-mono);
-  opacity: 0.55;
-}
-
 .land-panel-body {
   padding: clamp(22px, 3vw, 40px) clamp(18px, 3vw, 40px) 0;
 }
@@ -209,7 +203,6 @@
 }
 
 @media (max-width: 899px) {
-  .land-panel-range-btn kbd,
   .land-panel-you-rest {
     display: none;
   }

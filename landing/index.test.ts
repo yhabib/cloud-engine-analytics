@@ -52,7 +52,7 @@ const labelledSection = (id: string): ClosedElement => {
 };
 const links = (markup: string) => elements(markup, "a").map(({ attrs, content }) => [attrs.href, visibleText(content)]);
 
-test("index.html scripts: one inline theme script, one deferred classic tracker, four modules", () => {
+test("index.html scripts: one inline theme script, one deferred classic tracker, three modules", () => {
   assert.equal(html.match(/<!-- shell:theme -->/g)?.length, 1);
   const scripts = tags.filter((t) => t.name === "script");
   const classic = scripts.filter((t) => t.attrs.type === undefined || t.attrs.type === "text/javascript");
@@ -67,7 +67,6 @@ test("index.html scripts: one inline theme script, one deferred classic tracker,
     [
       ["module", "/ui/copy.js"],
       ["module", "/preview.js"],
-      ["module", "/motion.js"],
       ["module", "/receipt.js"],
     ],
   );
@@ -108,7 +107,7 @@ test("zero section: heading, six items", () => {
   const { content } = labelledSection("zero-title");
   const [h2] = elements(content, "h2");
   assert.equal(elementText(h2), "01 What you do not get");
-  assert.ok(classes(h2.attrs).includes("land-eyebrow") && classes(h2.attrs).includes("land-rv"));
+  assert.ok(classes(h2.attrs).includes("land-eyebrow"));
   assert.deepEqual(elements(content, "h3").map(elementText), [
     "0 cookies",
     "0 third parties",
@@ -183,7 +182,6 @@ test("the built page has no take-from-visitor section and no land-ledger", async
   const built = await builtIndex();
   assert.ok(!built.includes("What the script takes from a visitor."));
   assert.ok(!built.includes("land-ledger"));
-  assert.ok(!built.includes("%TRACKER_KB%"));
 });
 
 const luminance = (hex: string): number => {
@@ -371,7 +369,6 @@ test("features: the dashboard grid of seven cells", () => {
     ],
   );
   for (const cell of cells) {
-    assert.ok(classes(cell.attrs).includes("land-rv"));
     assert.equal(elements(cell.content, "p").length, 1);
   }
   const uis = elements(content, "div").filter(({ attrs }) => classes(attrs).includes("land-ui"));
@@ -554,11 +551,6 @@ test("main sections come in order", () => {
     }
   }
   assert.deepEqual(ids, ["zero", "receipt", "features", "compare", "limits", "install", "faq"]);
-});
-
-test("index.html has no style element or style attribute", () => {
-  assert.equal(tags.filter((t) => t.name === "style").length, 0);
-  assert.equal(tags.filter((t) => t.attrs.style !== undefined).length, 0);
 });
 
 test("build fills the canister URLs", async () => {
@@ -822,7 +814,8 @@ test("landing.css defines the heading scale, home width and mobile nav", () => {
 
 test("landing.css uses only declared tokens and no raw colour", () => {
   const css = readStyle("landing");
-  const tokens = tokenNames();
+  // --h (bar height) and --i (line index) are set on the element, not in the tokens.
+  const tokens = new Set([...tokenNames(), "--h", "--i"]);
   for (const v of usedVars(css)) assert.ok(tokens.has(v), v);
   assert.equal(hasRawColor(css), false);
   const rules = cssRules(css);
@@ -848,7 +841,7 @@ test("landing.css widens .land-note outside .land-two and keeps 40ch inside it",
   assert.ok(ch > 40 && ch <= 60, `expected 40 < max-width <= 60ch, got ${ch}ch`);
 });
 
-test("build fills the gzipped tracker size and keeps the dashboard tracker URL in the snippet", async () => {
+test("build keeps the dashboard tracker URL in the snippet", async () => {
   const built = await builtIndex();
   assert.ok(
     visibleText(codeText(built, "install-snippet").replace(/<\/?em>/g, "")).includes(
@@ -856,39 +849,24 @@ test("build fills the gzipped tracker size and keeps the dashboard tracker URL i
     ),
   );
   assert.ok(!built.includes("https://bbbbb-bb.icp.net/tracker.js"));
-  assert.ok(!built.includes("%TRACKER_KB%"));
 });
 
-test("land-rv is on each section h2 and not in the header or the hero", () => {
-  const body = html.replace(/<!--[\s\S]*?-->/g, "");
-  const main = elements(body, "main")[0];
-  const h2s = elements(main.content, "h2");
-  assert.ok(h2s.length >= 6);
-  for (const h2 of h2s) assert.ok(classes(h2.attrs).includes("land-rv"));
-  const hero = elements(body, "div").find(({ attrs }) => classes(attrs).includes("land-hero"));
-  assert.ok(hero);
-  assert.ok(!/land-rv/.test(hero.content));
-  assert.ok(!/land-rv/.test(body.slice(0, body.indexOf('class="land-hero"'))));
-  const preview = tags.find((t) => t.attrs.id === "preview");
-  assert.ok(preview && !classes(preview.attrs).includes("land-rv"));
-  const band = elements(body, "div").find(({ attrs }) => classes(attrs).includes("land-band"));
-  assert.ok(band && /land-eyebrow land-rv/.test(band.content) && /land-cta land-rv/.test(band.content));
-  assert.ok(!/style=|<style/i.test(html));
+test("index.html has no inline style but the bar heights", () => {
+  assert.ok(!/<style/i.test(html));
+  const styles = tags.flatMap((t) => (t.attrs.style === undefined ? [] : [t.attrs.style]));
+  assert.ok(styles.length > 0);
+  for (const style of styles) assert.match(String(style), /^--h:\d+$/);
 });
 
-test("landing.css hides things only under .js-motion", () => {
+test("landing.css hides the receipt lines only when motion is allowed", () => {
   const rules = cssRules(readStyle("landing"));
   const hiding = rules.filter((r) => r.decls.opacity === "0");
-  assert.ok(hiding.length >= 3);
+  assert.ok(hiding.length > 0);
   for (const r of hiding) {
+    assert.equal(r.media, "(prefers-reduced-motion: no-preference)");
     assert.ok(
-      r.selectors.every((s: string) => /\.js-motion\b/.test(s)),
+      r.selectors.every((s: string) => /\.land-print\b/.test(s)),
       r.selectors.join(","),
     );
-    assert.equal(r.media, null);
   }
-  const reduced = rules.filter(
-    (r) => r.media?.includes("prefers-reduced-motion") && r.selectors.some((s: string) => s.includes(".land-rv")),
-  );
-  assert.ok(reduced.some((r) => r.decls.opacity === "1"));
 });

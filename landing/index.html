@@ -22,7 +22,6 @@
 <script defer src="/tracker.js" data-site-id="landing" data-canister-url="%ANALYTICS_URL%"></script>
 <script type="module" src="/ui/copy.js"></script>
 <script type="module" src="/preview.js"></script>
-<script type="module" src="/motion.js"></script>
 <script type="module" src="/receipt.js"></script>
 </head>
 <body class="dash land land-home">
@@ -30,9 +29,9 @@
 <!-- land:header landing -->
 <div class="land-hero">
 <p class="land-eyebrow"><b>●</b> Web analytics for ICP cloud engines</p>
-<h1 class="land-h1" aria-label="Analytics that never leaves your engine."><span class="land-w">Analytics</span> <span class="land-w">that</span> <span class="land-w">never</span> <span class="land-w">leaves</span> <span class="land-w">your</span> <span class="land-w">engine</span><span class="land-dot" aria-hidden="true">.</span></h1>
+<h1 class="land-h1" aria-label="Analytics that never leaves your engine.">Analytics that never leaves your engine<span class="land-dot" aria-hidden="true">.</span></h1>
 <div class="land-hero-row">
-<p class="land-lede">Two canisters on <b>your own <a href="https://opencloud.org">cloud engine</a></b> count the visits and keep the data. No cookies, no third party, no extra bill.</p>
+<p class="land-lede">Two canisters on <b>your own <a href="https://opencloud.org" target="_blank" rel="noopener">cloud engine</a></b> count the visits and keep the data. No cookies, no third party, no extra bill.</p>
 <div class="land-cta">
 <a class="dash-pill land-pill-big" href="#install">Install it</a>
 </div>
@@ -43,7 +42,7 @@
 <div class="dash-wrap">
 <main class="land-main">
 <section id="zero" aria-labelledby="zero-title">
-<h2 class="land-eyebrow land-rv" id="zero-title"><b>01</b> What you do not get</h2>
+<h2 class="land-eyebrow" id="zero-title"><b>01</b> What you do not get</h2>
 <div class="land-zero">
 <p class="land-zero-big" aria-hidden="true">0<span class="land-zero-dot"></span></p>
 <ul class="land-zero-list">
@@ -61,7 +60,7 @@
 <div class="land-receipt">
 <div>
 <p class="land-eyebrow"><b>02</b> The receipt</p>
-<h2 class="land-h2 land-rv" id="receipt-title">This is all that we kept about your visit.</h2>
+<h2 class="land-h2" id="receipt-title">This is all that we kept about your visit.</h2>
 <p class="land-note">These values are real. Your browser read them just now, and a page view sends only these. The canister stores them as one row, with no name, no IP and no ID that lasts past the day.</p>
 <p class="land-note">At 00:00 UTC the canister deletes the salt of the day. After that, nobody can connect the row to you.</p>
 </div>
@@ -96,9 +95,9 @@
 
 <section id="features" aria-labelledby="features-title">
 <p class="land-eyebrow"><b>03</b> The dashboard</p>
-<h2 class="land-h2 land-rv" id="features-title">One page. One sentence. Each number that you need.</h2>
+<h2 class="land-h2" id="features-title">One page. One sentence. Each number that you need.</h2>
 <div class="land-bento">
-<div class="land-cell land-cell-w4 land-rv">
+<div class="land-cell land-cell-w4">
 <h3>A sentence, not a wall of charts</h3>
 <p>Change the site, the metric or the range in the sentence. Or use one key for each range.</p>
 <div class="land-ui" aria-hidden="true">
@@ -106,12 +105,12 @@
 <div class="land-keys"><span><kbd>R</kbd> Realtime</span><span><kbd>D</kbd> Today</span><span><kbd>E</kbd> Yesterday</span><span><kbd>W</kbd> 7 days</span><span><kbd>T</kbd> 30 days</span><span><kbd>M</kbd> Month</span><span><kbd>L</kbd> 12 months</span></div>
 </div>
 </div>
-<div class="land-cell land-rv">
+<div class="land-cell">
 <h3>Now</h3>
 <p>The current visitors, and the page views of the last 30 minutes.</p>
-<div class="land-ui" aria-hidden="true"><div class="land-bars land-bars-18"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+<div class="land-ui" aria-hidden="true"><div class="land-bars land-bars-18"><i style="--h:20"></i><i style="--h:35"></i><i style="--h:28"></i><i style="--h:50"></i><i style="--h:42"></i><i style="--h:30"></i><i style="--h:64"></i><i style="--h:58"></i><i style="--h:40"></i><i style="--h:72"></i><i style="--h:66"></i><i style="--h:48"></i><i style="--h:80"></i><i style="--h:62"></i><i style="--h:55"></i><i style="--h:90"></i><i style="--h:70"></i><i style="--h:100"></i></div></div>
 </div>
-<div class="land-cell land-rv">
+<div class="land-cell">
 <h3>Where they come from</h3>
 <p>Referrers, UTM source, medium and campaign, and <code>ref</code>.</p>
 <div class="land-ui" aria-hidden="true">
@@ -120,7 +119,7 @@
 <div class="land-row land-w-33"><span>forum.dfinity.org</span><span>631</span></div>
 </div>
 </div>
-<div class="land-cell land-rv">
+<div class="land-cell">
 <h3>What they read</h3>
 <p>Top pages, entry pages, exit pages, bounce rate. Path patterns keep IDs out of the data.</p>
 <div class="land-ui" aria-hidden="true">
@@ -129,7 +128,7 @@
 <div class="land-row land-w-29"><code>/docs/</code><span>1,488</span></div>
 </div>
 </div>
-<div class="land-cell land-rv">
+<div class="land-cell">
 <h3>What they do</h3>
 <p>One line sends an event. You see the count, the visitors and the conversion rate.</p>
 <div class="land-ui" aria-hidden="true">
@@ -137,15 +136,15 @@
 <div class="land-row land-w-38"><span>wallet_connect <small>plug</small></span><span>412 <small>9.8&#37;</small></span></div>
 </div>
 </div>
-<div class="land-cell land-cell-w3 land-rv">
+<div class="land-cell land-cell-w3">
 <h3>What changed</h3>
 <p>Each number shows its change against the previous period. The chart marks a spike and names its top source and page.</p>
 <div class="land-ui" aria-hidden="true">
-<div class="land-bars land-bars-12"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<div class="land-bars land-bars-12"><i style="--h:30"></i><i style="--h:34"></i><i style="--h:28"></i><i style="--h:22"></i><i style="--h:36"></i><i style="--h:33"></i><i style="--h:38"></i><i style="--h:100"></i><i style="--h:60"></i><i style="--h:44"></i><i style="--h:40"></i><i style="--h:36"></i></div>
 <div class="land-row"><span>Spike on Thursday: <b>t.co</b> → <code>/proposal/:id</code></span><span>+184&#37;</span></div>
 </div>
 </div>
-<div class="land-cell land-cell-w3 land-rv">
+<div class="land-cell land-cell-w3">
 <h3>Who can see it</h3>
 <p>Only the owners. Add a team member as a read-only viewer of one site. Or make a dashboard public with one switch.</p>
 <div class="land-ui" aria-hidden="true">
@@ -158,7 +157,7 @@
 
 <section id="compare" aria-labelledby="compare-title">
 <p class="land-eyebrow"><b>04</b> Where a page view goes</p>
-<h2 class="land-h2 land-rv" id="compare-title">Others send it away. This one keeps it at home.</h2>
+<h2 class="land-h2" id="compare-title">Others send it away. This one keeps it at home.</h2>
 <div class="land-routes">
 <div class="land-route">
 <h3>Hosted analytics<small>a service of another company</small></h3>
@@ -216,8 +215,8 @@
 
 <section id="limits" aria-labelledby="limits-title">
 <p class="land-eyebrow"><b>05</b> Honest limits</p>
-<h2 class="land-h2 land-rv" id="limits-title">What it cannot do.</h2>
-<div class="land-limits land-rv">
+<h2 class="land-h2" id="limits-title">What it cannot do.</h2>
+<div class="land-limits">
 <div><h3>Numbers are estimates</h3><p>A visitor who blocks scripts is not counted, as with each script-based tool.</p></div>
 <div><h3>Countries are approximate</h3><p>They come from the time zone of the browser, not from the IP address.</p></div>
 <div><h3>The IP passes through</h3><p>The nodes of your engine see the IP of each request, as any web server does.</p></div>
@@ -230,7 +229,7 @@
 <section class="land-two" id="install" aria-labelledby="install-title">
 <div>
 <p class="land-eyebrow"><b>06</b> Install</p>
-<h2 class="land-h2 land-rv" id="install-title">One download. One command. No build.</h2>
+<h2 class="land-h2" id="install-title">One download. One command. No build.</h2>
 <ol class="land-steps">
 <li>
 <h3>Deploy the release to your engine</h3>
@@ -278,9 +277,9 @@
 
 <section id="faq" aria-labelledby="faq-title">
 <p class="land-eyebrow"><b>07</b> Questions</p>
-<h2 class="land-h2 land-rv" id="faq-title">Before you install.</h2>
-<div class="land-faq land-rv">
-<details open><summary>What is a cloud engine?</summary><p>A cloud engine is a subnet of Internet Computer nodes that runs the apps of your team as canisters. You manage it from the engine console. <a href="https://opencloud.org">Open Cloud</a> has the details.</p></details>
+<h2 class="land-h2" id="faq-title">Before you install.</h2>
+<div class="land-faq">
+<details open><summary>What is a cloud engine?</summary><p>A cloud engine is a subnet of Internet Computer nodes that runs the apps of your team as canisters. You manage it from the engine console. <a href="https://opencloud.org" target="_blank" rel="noopener">Open Cloud</a> has the details.</p></details>
 <details><summary>Can I count a site that does not run on my engine?</summary><p>Yes. The app runs on your engine, but the script works on each site. Add the origin of the site to the <a href="/docs/#origins-title">allowed origins</a>.</p></details>
 <details><summary>How do I upgrade?</summary><p>Download the new release, unpack it over the same folder and deploy there. The <a href="/docs/#upgrade">upgrade</a> keeps the data.</p></details>
 <details><summary>Can I build it from the source?</summary><p>Yes. Clone the repo and run the install script. <a href="/docs/#install-title">The docs</a> list the tools that the build needs.</p></details>
@@ -290,11 +289,11 @@
 </div>
 <div class="land-band">
 <div class="dash-wrap">
-<p class="land-eyebrow land-rv"><b>●</b> Open source. Apache 2.0.</p>
-<h2 class="land-h2 land-band-title" aria-label="Keep it on your engine."><span class="land-w">Keep</span> <span class="land-w">it</span> <span class="land-w">on</span> <span class="land-w">your</span> <span class="land-w">engine</span><span class="land-dot" aria-hidden="true">.</span></h2>
-<div class="land-cta land-rv">
+<p class="land-eyebrow"><b>●</b> Open source. Apache 2.0.</p>
+<h2 class="land-h2 land-band-title" aria-label="Keep it on your engine.">Keep it on your engine<span class="land-dot" aria-hidden="true">.</span></h2>
+<div class="land-cta">
 <a class="dash-pill land-pill-big" href="#install">Install it</a>
-<a class="land-link" href="%APP_URL%/site/?id=landing">Live dashboard</a>
+<a class="land-link" href="%APP_URL%/site/?id=landing" target="_blank" rel="noopener">Live dashboard</a>
 </div>
 <!-- land:footer -->
 </div>
