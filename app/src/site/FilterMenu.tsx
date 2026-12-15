@@ -1,19 +1,44 @@
+import type { FilterOp } from "@cloud-engine-analytics/shared/api-types.ts";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { placeMenu } from "../components/Menu.tsx";
 import { countryPlaces } from "../lib/countries.ts";
-import { type FilterValue, keyText, matchKeys, MAX_FILTER_KEYS, valuesOf } from "../lib/filters.ts";
+import {
+  DIMENSION_LABELS,
+  type FilterValue,
+  keyText,
+  matchKeys,
+  MAX_FILTER_KEYS,
+  opText,
+  valuesOf,
+} from "../lib/filters.ts";
 import type { Filter, FilterDimension } from "../lib/shared.ts";
 import type { SiteActions, SiteState } from "./types.ts";
 
-type Entry = { dimension: FilterDimension; label: string; noun: string };
+const MENU_DIMS: readonly Exclude<FilterDimension, `prop:${string}`>[] = [
+  "path",
+  "entryPage",
+  "referrer",
+  "utmSource",
+  "utmMedium",
+  "utmCampaign",
+  "ref",
+  "country",
+  "language",
+  "browser",
+  "os",
+  "device",
+];
+const MENU_LABELS: Partial<Record<FilterDimension, string>> = {
+  referrer: "Source",
+  utmSource: "Campaign source",
+  utmMedium: "Campaign medium",
+  utmCampaign: "Campaign name",
+};
 
-const entry = (dimension: FilterDimension, label: string, noun = label.toLowerCase()): Entry => ({
-  dimension,
-  label,
-  noun,
-});
+const OPS: readonly FilterOp[] = ["is", "isNot", "contains"];
+// Dimensions whose shown text is a display name rather than the raw key use the loaded-values helper for contains.
+const isNamed = (d: FilterDimension) => d === "country" || d === "timeZone" || d === "device" || d === "language";
 
-const plural = (noun: string, n: number) => (n === 1 ? noun : `${noun}s`);
 const int = (n: number) => n.toLocaleString("en-US");
 
 export function FilterMenu(props: {
@@ -40,59 +65,60 @@ export function FilterMenu(props: {
 
   const country: FilterDimension = stats && countryPlaces(stats).source === "ip" ? "country" : "timeZone";
   const entries = useMemo(() => {
-    const list = [
-      entry("path", "Page"),
-      entry("referrer", "Source"),
-      entry("utmSource", "Campaign source"),
-      entry("utmMedium", "Campaign medium"),
-      entry("utmCampaign", "Campaign name"),
-      entry("ref", "Ref"),
-      entry(country, "Country"),
-      entry("language", "Language"),
-      entry("browser", "Browser"),
-      entry("os", "System"),
-      entry("device", "Screen"),
-    ];
-    if (state.goals.data) list.push(entry("goal", "Goal"));
-    list.push(entry("event", "Event"));
-    for (const p of state.eventProps.data?.props ?? []) list.push(entry(`prop:${p.name}`, p.name, p.name));
+    const list: [FilterDimension, string][] = MENU_DIMS.map((d) => [
+      d === "country" ? country : d,
+      MENU_LABELS[d] ?? DIMENSION_LABELS[d],
+    ]);
+    if (state.goals.data) list.push(["goal", DIMENSION_LABELS.goal]);
+    list.push(["event", DIMENSION_LABELS.event]);
+    for (const p of state.eventProps.data?.props ?? []) list.push([`prop:${p.name}`, p.name]);
     return list;
   }, [country, state.goals.data, state.eventProps.data]);
 
   const first = props.dimension === "timeZone" || props.dimension === "country" ? country : (props.dimension ?? "path");
+  const initial = state.filters.find((f) => f.dimension === first);
   const [dim, setDim] = useState<FilterDimension>(first);
-  const [op, setOp] = useState<"is" | "contains">("is");
-  const [text, setText] = useState("");
-  const current = entries.find((e) => e.dimension === dim) ?? (entries[0] as Entry);
-  const own = filters.find((f) => f.dimension === current.dimension);
-  const ownKeys = own?.keys ?? [];
-  const mono = dim === "path" || dim === "event";
+  const [op, setOp] = useState<FilterOp>(initial?.op ?? "is");
+  const [text, setText] = useState(initial?.op === "contains" ? (initial.keys[0] ?? "") : "");
+  const [curDim, curLabel] = entries.find((e) => e[0] === dim) ?? entries[0];
+  const noun = curDim.startsWith("prop:") ? curLabel : curLabel.toLowerCase();
+  const own = filters.find((f) => f.dimension === curDim);
+  const sameOp = own !== undefined && (own.op ?? "is") === op;
+  const ownKeys = sameOp ? own.keys : [];
+  const mono = dim === "path" || dim === "entryPage" || dim === "event";
+  const picking = op !== "contains";
+  const realContains = !isNamed(curDim);
 
-  let values = seen.current.get(current.dimension);
+  let values = seen.current.get(curDim);
   if (!values) {
-    values = valuesOf({ stats, goals: state.goals.data, props: state.eventProps.data }, current.dimension);
-    if (values.length > 0) seen.current.set(current.dimension, values);
+    values = valuesOf({ stats, goals: state.goals.data, props: state.eventProps.data }, curDim);
+    if (values.length > 0) seen.current.set(curDim, values);
   }
   const matched = matchKeys(values, text);
   // The keys of the filter that the loaded report does not list, so that they can be removed.
   const missing: FilterValue[] = ownKeys
     .filter((k) => !values.some((v) => v.keys.includes(k)))
-    .map((k) => ({ id: k, label: keyText(current.dimension, k), keys: [k], visitors: Number.NaN }));
-  const rows = op === "is" ? [...matchKeys(missing, text).values, ...matched.values] : [];
+    .map((k) => ({ id: k, label: keyText(curDim, k), keys: [k], visitors: Number.NaN }));
+  const rows = picking ? [...matchKeys(missing, text).values, ...matched.values] : [];
   const used = matched.keys.slice(0, MAX_FILTER_KEYS);
 
   const close = () => {
     const el = root.current;
     if (el?.matches(":popover-open")) el.hidePopover();
   };
-  const change = (keys: string[]) => {
-    const { dimension } = current;
-    setLocal([...filters.filter((f) => f.dimension !== dimension), ...(keys.length ? [{ dimension, keys }] : [])]);
-    if (keys.length > 0) actions.setFilter({ dimension, keys });
-    else actions.removeFilter(dimension);
+  const change = (keys: string[], nextOp: FilterOp = op) => {
+    const next: Filter | null =
+      keys.length > 0
+        ? nextOp === "is"
+          ? { dimension: curDim, keys }
+          : { dimension: curDim, keys, op: nextOp }
+        : null;
+    setLocal([...filters.filter((f) => f.dimension !== curDim), ...(next ? [next] : [])]);
+    if (next) actions.setFilter(next);
+    else actions.removeFilter(curDim);
   };
-  const apply = (keys: string[]) => {
-    change(keys);
+  const apply = (keys: string[], nextOp: FilterOp = op) => {
+    change(keys, nextOp);
     close();
   };
   const pressed = (v: FilterValue) => v.keys.every((k) => ownKeys.includes(k));
@@ -134,53 +160,54 @@ export function FilterMenu(props: {
     };
   }, [anchor]);
 
+  const shown = text.trim();
+  const count = matched.values.length;
+  const canContains = realContains ? shown.length > 0 && shown.length <= 100 : count > 0;
+
   const onEnter = (e: KeyboardEvent) => {
     if (e.key !== "Enter") return;
     e.preventDefault();
     if (op === "contains") {
-      if (used.length > 0) apply(used);
-    } else if (rows[0]) apply(rows[0].keys);
+      if (canContains) apply(realContains ? [shown] : used, realContains ? "contains" : "is");
+    } else if (rows[0]) {
+      apply(rows[0].keys);
+    }
   };
-
-  const noun = current.noun;
-  const shown = text.trim();
-  const count = matched.values.length;
 
   return (
     <div ref={root} class="pick-menu filter-menu" popover="auto" role="dialog" aria-label="Filter">
       <div class="fm-dims" role="tablist" aria-label="Filter by">
-        {entries.map((e) => {
-          const has = filters.some((f) => f.dimension === e.dimension);
-          return (
-            <button
-              type="button"
-              role="tab"
-              class={has ? "has" : undefined}
-              aria-selected={e.dimension === current.dimension}
-              onClick={() => {
-                setDim(e.dimension);
-                setText("");
-                search.current?.focus();
-              }}
-            >
-              <span>{e.label}</span>
-            </button>
-          );
-        })}
+        {entries.map(([d, label]) => (
+          <button
+            type="button"
+            role="tab"
+            class={filters.some((f) => f.dimension === d) ? "has" : undefined}
+            aria-selected={d === curDim}
+            onClick={() => {
+              const c = filters.find((f) => f.dimension === d);
+              setDim(d);
+              setOp(c?.op ?? "is");
+              setText(c?.op === "contains" ? (c.keys[0] ?? "") : "");
+              search.current?.focus();
+            }}
+          >
+            <span>{label}</span>
+          </button>
+        ))}
       </div>
       <div class="fm-right">
         {/* biome-ignore lint/a11y/useSemanticElements: a styled segment, not a fieldset */}
         <div class="fm-ops" role="group" aria-label="Condition">
-          {(["is", "contains"] as const).map((o) => (
+          {OPS.map((id) => (
             <button
               type="button"
-              aria-pressed={op === o}
+              aria-pressed={op === id}
               onClick={() => {
-                setOp(o);
+                setOp(id);
                 search.current?.focus();
               }}
             >
-              {o}
+              {opText(id)}
             </button>
           ))}
         </div>
@@ -201,31 +228,40 @@ export function FilterMenu(props: {
             onKeyDown={onEnter}
           />
         </label>
-        {op === "contains" && <p class="fm-hint">Only the values of the loaded report are searched.</p>}
+        {op === "contains" && !realContains && (
+          <p class="fm-hint">Only the values of the loaded report are searched.</p>
+        )}
         <div class="fm-list">
           {op === "contains" && shown && (
-            <button type="button" class="fm-use" disabled={count === 0} onClick={() => apply(used)}>
-              <span>{`${current.label} contains “${shown}”`}</span>
+            <button
+              type="button"
+              class="fm-use"
+              disabled={!canContains}
+              onClick={() => apply(realContains ? [shown] : used, realContains ? "contains" : "is")}
+            >
+              <span>{`${curLabel} contains “${shown}”`}</span>
               <em>
                 {count === 0
                   ? `No loaded ${noun} matches “${shown}”.`
-                  : `${int(count)} ${plural(noun, count)} ${count === 1 ? "matches" : "match"}`}
+                  : count === 1
+                    ? `1 ${noun} matches`
+                    : `${int(count)} ${noun}s match`}
               </em>
-              {count > 0 && <kbd>↵</kbd>}
+              {canContains && <kbd>↵</kbd>}
             </button>
           )}
-          {op === "contains" && shown && matched.keys.length > MAX_FILTER_KEYS && (
+          {op === "contains" && !realContains && shown && matched.keys.length > MAX_FILTER_KEYS && (
             <p class="fm-empty">{`The first ${MAX_FILTER_KEYS} are used.`}</p>
           )}
           <div class="fm-cap">
-            <span>{`${current.label} ${op}`}</span>
-            <span>Visitors</span>
+            <span>{`${curLabel} ${opText(op)}`}</span>
+            <span>{curDim === "entryPage" ? "Entries" : "Visitors"}</span>
           </div>
-          {(op === "is" ? rows : matched.values).map((v) => {
+          {(picking ? rows : matched.values).map((v) => {
             const on = pressed(v);
             return (
               <div class="fm-row" key={v.id}>
-                {op === "is" && (
+                {picking && (
                   <button
                     type="button"
                     class="fm-tick"
@@ -234,7 +270,7 @@ export function FilterMenu(props: {
                     onClick={() => toggle(v)}
                   >
                     <svg viewBox="0 0 16 16" aria-hidden="true">
-                      <path d="m3.500 8.500 3 3 6-7" />
+                      <path d="m3.5 8.5 3 3 6-7" />
                     </svg>
                   </button>
                 )}
@@ -242,7 +278,7 @@ export function FilterMenu(props: {
                   type="button"
                   class="fm-val"
                   aria-current={on ? "true" : undefined}
-                  onClick={() => (op === "is" ? apply(v.keys) : setText(v.label))}
+                  onClick={() => (picking ? apply(v.keys) : setText(v.label))}
                 >
                   <span class={mono ? "fm-mono" : undefined}>{v.label}</span>
                   <em>{Number.isNaN(v.visitors) ? "–" : int(v.visitors)}</em>
@@ -250,17 +286,11 @@ export function FilterMenu(props: {
               </div>
             );
           })}
-          {op === "is" && rows.length === 0 && (
+          {picking && rows.length === 0 && (
             <p class="fm-empty">{shown ? `No ${noun} matches “${shown}”.` : `No ${noun} values are loaded.`}</p>
           )}
           {own && (
-            <button
-              type="button"
-              class="fm-remove"
-              onClick={() => {
-                apply([]);
-              }}
-            >
+            <button type="button" class="fm-remove" onClick={() => apply([])}>
               {`Remove the ${noun} filter`}
             </button>
           )}

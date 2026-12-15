@@ -15,7 +15,7 @@ export function FilterBar(props: {
     <section class="filter-bar" aria-label="Filters">
       <ul class="filter-bar__list">
         {state.filters.map((filter) => {
-          const { dimension, key } = filterLabel(filter);
+          const { dimension, op, key } = filterLabel(filter);
           return (
             <li class="filter-chip" key={filter.dimension}>
               <button
@@ -25,13 +25,13 @@ export function FilterBar(props: {
                 onClick={(e) => onOpen(e.currentTarget, filter.dimension)}
               >
                 <em>{dimension}</em>
-                <em>is</em>
+                <em>{op}</em>
                 <b>{key}</b>
               </button>
               <button
                 type="button"
                 class="filter-chip__remove"
-                aria-label={`Remove filter ${dimension} ${key}`}
+                aria-label={`Remove filter ${dimension}${op === "is" ? "" : ` ${op}`} ${key}`}
                 onClick={() => actions.removeFilter(filter.dimension)}
               >
                 <svg

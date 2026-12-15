@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import paramsFixture from "../../../shared/fixtures/filter-params.json";
 import fixture from "./fixtures/filter-links.json";
 import {
   filterLabel,
@@ -36,6 +37,15 @@ describe("filter links fixture", () => {
   });
 });
 
+describe("filter params fixture", () => {
+  for (const [i, c] of (paramsFixture as { search: string; filters: Filter[]; write: boolean }[]).entries()) {
+    it(`entry ${i}: ${c.search}`, () => {
+      if (c.write) expect(filterParams(c.filters)).toBe(c.search);
+      expect(readFilters(c.search)).toEqual(c.filters);
+    });
+  }
+});
+
 describe("withFilters", () => {
   it("appends with ? or &", () => {
     expect(withFilters("/site/", [f("path", "/a")])).toBe("/site/?f.path=%2Fa");
@@ -57,6 +67,23 @@ describe("setFilter", () => {
     expect(setFilter([], f("path", "a", "a", "b"))).toEqual([f("path", "a", "b")]);
     const keys = Array.from({ length: 70 }, (_, i) => `k${i}`);
     expect(setFilter([], f("path", ...keys))[0].keys).toEqual(keys.slice(0, 64));
+  });
+  it("keeps op for isNot and contains and leaves it out for is", () => {
+    expect(setFilter([], { dimension: "path", keys: ["/a"], op: "is" })).toEqual([{ dimension: "path", keys: ["/a"] }]);
+    expect(setFilter([], { dimension: "path", keys: ["/a"], op: "isNot" })).toEqual([
+      { dimension: "path", keys: ["/a"], op: "isNot" },
+    ]);
+    expect(setFilter([], { dimension: "path", keys: ["docs"], op: "contains" })).toEqual([
+      { dimension: "path", keys: ["docs"], op: "contains" },
+    ]);
+    expect(setFilter([{ dimension: "path", keys: ["/a"], op: "isNot" }], f("path", "/b"))).toEqual([f("path", "/b")]);
+  });
+  it("places entryPage right after path", () => {
+    expect(setFilter([f("referrer", "(none)"), f("path", "/a")], f("entryPage", "/"))).toEqual([
+      f("path", "/a"),
+      f("entryPage", "/"),
+      f("referrer", "(none)"),
+    ]);
   });
 });
 
@@ -88,9 +115,10 @@ describe("property filters", () => {
     ]);
   });
   it("filterLabel shows the name and the value", () => {
-    expect(filterLabel(plan)).toEqual({ dimension: "plan", key: "pro" });
+    expect(filterLabel(plan)).toEqual({ dimension: "plan", op: "is", key: "pro" });
     expect(filterLabel(f("prop:plan", "a", "b", "c", "d", "e"))).toEqual({
       dimension: "plan",
+      op: "is",
       key: "a, b, c and 2 more",
     });
   });
@@ -106,77 +134,115 @@ describe("filterLabel", () => {
   it("labels each dimension", () => {
     expect(filterLabel(f("path", "/a"))).toEqual({
       dimension: "Page",
+      op: "is",
       key: "/a",
+    });
+    expect(filterLabel(f("entryPage", "/docs/"))).toEqual({
+      dimension: "Entry page",
+      op: "is",
+      key: "/docs/",
     });
     expect(filterLabel(f("referrer", "news.example"))).toEqual({
       dimension: "Referrer",
+      op: "is",
       key: "news.example",
     });
     expect(filterLabel(f("utmSource", "(none)"))).toEqual({
       dimension: "Source",
+      op: "is",
       key: "No source",
     });
     expect(filterLabel(f("utmMedium", "(none)"))).toEqual({
       dimension: "Medium",
+      op: "is",
       key: "No medium",
     });
     expect(filterLabel(f("utmCampaign", "(none)"))).toEqual({
       dimension: "Campaign",
+      op: "is",
       key: "No campaign",
     });
     expect(filterLabel(f("ref", "(none)"))).toEqual({
       dimension: "Ref",
+      op: "is",
       key: "No ref",
     });
     expect(filterLabel(f("device", "desktop"))).toEqual({
       dimension: "Screen",
+      op: "is",
       key: "Desktop",
     });
     expect(filterLabel(f("browser", "Firefox"))).toEqual({
       dimension: "Browser",
+      op: "is",
       key: "Firefox",
     });
     expect(filterLabel(f("os", "Linux"))).toEqual({
       dimension: "System",
+      op: "is",
       key: "Linux",
     });
     expect(filterLabel(f("language", "de"))).toEqual({
       dimension: "Language",
+      op: "is",
       key: "German",
     });
     expect(filterLabel(f("event", "signup"))).toEqual({
       dimension: "Event",
+      op: "is",
       key: "signup",
     });
     expect(filterLabel(f("goal", "Signup"))).toEqual({
       dimension: "Goal",
+      op: "is",
       key: "Signup",
+    });
+  });
+  it("labels ops", () => {
+    expect(filterLabel({ dimension: "path", keys: ["/docs/"], op: "isNot" })).toEqual({
+      dimension: "Page",
+      op: "is not",
+      key: "/docs/",
+    });
+    expect(filterLabel({ dimension: "path", keys: ["docs"], op: "contains" })).toEqual({
+      dimension: "Page",
+      op: "contains",
+      key: "docs",
+    });
+    expect(filterLabel({ dimension: "timeZone", keys: ["Europe/Berlin", "Europe/Busingen"], op: "isNot" })).toEqual({
+      dimension: "Country",
+      op: "is not",
+      key: "Germany",
     });
   });
   it("labels time zones", () => {
     expect(filterLabel(f("timeZone", "Europe/Berlin", "Europe/Busingen"))).toEqual({
       dimension: "Country",
+      op: "is",
       key: "Germany",
     });
     expect(filterLabel(f("timeZone", "Europe/Berlin", "Asia/Kolkata"))).toEqual({
       dimension: "Time zone",
+      op: "is",
       key: "Europe/Berlin, Asia/Kolkata",
     });
   });
   it("labels countries", () => {
-    expect(filterLabel(f("country", "FR"))).toEqual({ dimension: "Country", key: "France" });
-    expect(filterLabel(f("country", "ZZZZ"))).toEqual({ dimension: "Country", key: "ZZZZ" });
-    expect(filterLabel(f("country", "(none)"))).toEqual({ dimension: "Country", key: "Unknown" });
+    expect(filterLabel(f("country", "FR"))).toEqual({ dimension: "Country", op: "is", key: "France" });
+    expect(filterLabel(f("country", "ZZZZ"))).toEqual({ dimension: "Country", op: "is", key: "ZZZZ" });
+    expect(filterLabel(f("country", "(none)"))).toEqual({ dimension: "Country", op: "is", key: "Unknown" });
   });
   it("shows (none) referrer as Direct", () => {
     expect(filterLabel(f("referrer", "(none)"))).toEqual({
       dimension: "Referrer",
+      op: "is",
       key: "Direct",
     });
   });
   it("shortens long lists", () => {
     expect(filterLabel(f("path", "a", "b", "c", "d", "e"))).toEqual({
       dimension: "Page",
+      op: "is",
       key: "a, b, c and 2 more",
     });
   });
@@ -197,6 +263,11 @@ const stats = {
   timeZones: [row("Europe/Berlin", 2), row("Etc/Nowhere", 9), row("Europe/Busingen", 1)],
   countries: [],
   events: [{ name: "signup", count: 3, visitors: 2 }],
+  pages: [
+    { key: "/", views: 10, sessions: 7, exits: 2, bounces: 1 },
+    { key: "/docs/", views: 8, sessions: 3, exits: 1, bounces: 0 },
+    { key: "/zero", views: 2, sessions: 0, exits: 0, bounces: 0 },
+  ],
 } as unknown as Parameters<typeof valuesOf>[0]["stats"];
 const goals = { firstDay: 1, partial: false, visitors: 3, goals: [{ name: "buy", visitors: 2 }] } as never;
 const props = {
@@ -239,9 +310,15 @@ describe("valuesOf", () => {
       ["(none)", "Unknown"],
     ]);
   });
+  it("gives entry page values from pages sessions", () => {
+    expect(valuesOf(src, "entryPage")).toEqual([
+      { id: "/", label: "/", keys: ["/"], visitors: 7 },
+      { id: "/docs/", label: "/docs/", keys: ["/docs/"], visitors: 3 },
+    ]);
+  });
   it("gives nothing without data", () => {
     const none = { stats: null, goals: null, props: null };
-    for (const d of ["path", "timeZone", "country", "event", "goal", "prop:plan"] as const) {
+    for (const d of ["path", "entryPage", "timeZone", "country", "event", "goal", "prop:plan"] as const) {
       expect(valuesOf(none, d)).toEqual([]);
     }
   });
