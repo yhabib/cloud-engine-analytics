@@ -803,7 +803,7 @@ test("landing.css defines the heading scale, home width and mobile nav", () => {
   const rules = cssRules(readStyle("landing"));
   const base = (selector: string) => rules.find((r) => r.media === null && r.selectors.includes(selector))?.decls;
   assert.equal(base(".land .land-h1")?.["font-size"], "clamp(52px, 10.4vw, 160px)");
-  assert.equal(base(".land .land-h2")?.["font-size"], "clamp(38px, 6.2vw, 92px)");
+  assert.equal(base(".land .land-h2")?.["font-size"], "clamp(34px, 4.6vw, 64px)");
   assert.equal(base(".land-home .dash-wrap")?.["max-width"], "1240px");
   const mobileNav = rules.find(
     (r) =>
