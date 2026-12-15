@@ -16,15 +16,13 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 - Dashboard app: a filter chip opens the filter menu on its own dimension, so a value can be changed without removing the chip first.
 - Dashboard app: a sticky control bar under the sentence with the period as buttons, the live count and the comparison switch. The keys 1 to 6 pick the metric.
 - Dashboard app: a quiet top bar with a "Jump to" button (opens the keyboard shortcuts for now) and an account menu that holds the principal, the nav links on small screens and Sign out.
-- Site page: the Countries panel uses the countries from the IP when the range has them (else the time zones), filters by `country`, and shows the DB-IP attribution; owners see the version of the country table on `/`.
+- Site page: the Countries panel uses the countries from the IP when the range has them (else the time zones) and filters by `country`.
 - Dashboard app: the site chart draws thin bars (24 px at most), shows the previous period as a paired bar in the same slot, shades the bucket that is still filling ("Today so far"), draws Realtime as bars, and has a legend line under the axis. The bars grow only after a period change by pointer.
-- Analytics canister: finds the country of each page view from the IP and stores only the country.
-- Analytics canister: takes the country from the `X-Country-Code` header of the gateway, and uses the IP table only when the header is missing or not valid.
+- Analytics canister: takes the country of each page view from the `X-Country-Code` header of the gateway and stores only the country.
 - Site page: a Funnels panel shows the visitors, percent of step 1 and drop-off of each step of a funnel, and its conversion rate.
 - Settings: a Funnels section to add, reorder the steps of and remove the funnels of a site.
 - Analytics canister: it stores funnels (`set_funnels`, `list_funnels`) and the query `funnel` returns the visitors that reach each step over the last 90 days.
 - Revenue on goals: `cea.track(name, { revenue: { amount, currency } })` sends `a` and `q` on custom event beacons, the analytics canister stores them in version-3 raw-hit blocks (90 days) and returns `revenue` and `revenueCount` from `conversions`, and the Goals panel shows total and average revenue for goals with a currency.
-- Analytics canister: an IP-to-country table. The owner methods `geo_begin`, `geo_chunk` and `geo_commit` upload it and the public query `geo_info` reports it; `scripts/geo-update.mjs` converts DB-IP "IP to Country Lite" (CC BY 4.0) and uploads it. See Countries from IP in the README.
 - Site page: select an event in the Events panel to see its properties in tabs, and click a value to filter the page by it (`f.prop.<name>`).
 - Analytics canister: `filtered_stats` takes the optional last argument `recut` that groups the raw hits of the last 90 days by the days of the current zone of the site; old callers are unchanged.
 - Landing page: a section "Where a page view goes" compares the product with hosted and self-hosted analytics in three routes and a table; it replaces the sections "For teams with apps on a cloud engine." and the one that named two other products.

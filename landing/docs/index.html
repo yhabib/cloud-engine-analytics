@@ -290,30 +290,19 @@ tracker.track(name, value);</code></pre>
 <p>Only an owner can call <code>delete_site_data(site)</code> to delete all stored stats and rows for a site.</p>
 <p>It never stores:</p>
 <ul>
-<li>IP addresses. The canister uses the IP in memory for the country lookup and the hash, and never stores it.</li>
+<li>IP addresses. The canister uses the IP in memory for the hash, and never stores it.</li>
 <li>A log of requests. A row never holds the visitor hash, the IP or the User-Agent.</li>
 <li>Visitor hashes of past days. The visitor hash is SHA-256 of the IP, User-Agent, site ID and a salt that changes at the local midnight of the site, and only the current salt of a site is kept. A salt lives one local day at most. At the local midnight of a site, the canister drops its salt, visitor hashes, session state, live visitors and raw-hit visitor numbers, even when no beacon arrives; the reset does not touch other sites. A timer runs at the earliest next local midnight of all sites and is armed again after each upgrade.</li>
 </ul>
 <p>The tracker sets no cookie and writes no localStorage or sessionStorage. It only reads the <code>cea_ignore</code> opt-out flag that the owner sets by hand.</p>
-<p>The canister stores the 2-letter country from the IP, as the gateway sends it in <code>X-Country-Code</code>, or from its own table without that header. The IP is used in memory for the lookup and the hash and is never stored. The dashboard shows these countries when the range has them and falls back to the approximate country from the time zone otherwise; see <a href="#countries-from-ip">Countries from IP</a>.</p>
+<p>The canister stores the 2-letter country from the IP, as the gateway sends it in <code>X-Country-Code</code>. The IP is used in memory for the hash and is never stored. The dashboard shows these countries when the range has them and falls back to the approximate country from the time zone otherwise; see <a href="#countries-from-ip">Countries from IP</a>.</p>
 </section>
 
 <section aria-labelledby="countries-from-ip">
 <h2 class="land-h2" id="countries-from-ip">Countries from IP</h2>
 <p>The Countries panel (map and list) has two sources: the countries from the IP, and the approximate countries from the browser time zone. The panel uses the IP countries when the range has at least one row other than "(none)", and falls back to the time zones otherwise. The two sources are never mixed in one range. The "(none)" row shows as "Unknown" and has no place on the map.</p>
 <p>Below the panel, the note reads "Countries come from the IP address. The IP address is not stored." with the IP source, and "Approximate, from the time zone." with the time zone source. With the IP source, clicking a country adds <code>f.country=&lt;code&gt;</code> with its 2-letter code, as in <code>/site/?id=&lt;site-id&gt;&amp;f.country=FR</code>. With the time zone source, clicking a country adds a <code>f.timeZone</code> filter.</p>
-<p>The ICP gateway (<code>ic-gateway</code> v0.7.7 and later) finds the country of each request from its IP and sends it to the canister in <code>X-Country-Code</code>. It removes a value that the client sends. The canister uses this header when it is 2 letters in A to Z and not "ZZ". Without a valid header, the canister looks up <code>X-Real-IP</code> in its own DB-IP table, so the table is a fallback.</p>
-<p>The table comes from DB-IP "IP to Country Lite" (<a href="https://db-ip.com/db/download/ip-to-country-lite" target="_blank" rel="noopener">download page</a>), licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. When <code>geo_info()</code> reports a nonempty version, the site page footer and the Countries panel's Details dialog show <a href="https://db-ip.com" target="_blank" rel="noopener">IP Geolocation by DB-IP</a>. The dashboard opens the attribution link in a new tab.</p>
-<p>An owner uploads the table each month from a clone of the repository, with an owner identity:</p>
-<div class="land-code">
-<pre class="land-pre"><code id="docs-geo-update"># download the CSV of that month
-node scripts/geo-update.mjs --month YYYY-MM
-
-# or use a local .csv or .csv.gz
-node scripts/geo-update.mjs --file <em>&lt;path&gt;</em> [--month YYYY-MM]</code></pre>
-<button type="button" class="land-copy" data-copy="docs-geo-update" aria-live="polite">Copy</button>
-</div>
-<p>The public query <code>geo_info()</code> reports the table version (<code>YYYY-MM</code>, or empty when there is no table), record counts and size. On <code>/</code>, owners see the table version in the Canister block, with a notice and a link to these steps when it is more than 2 months old, and a hint with the same link when there is no table.</p>
+<p>The ICP gateway (<code>ic-gateway</code> v0.7.7 and later) finds the country of each request from its IP and sends it to the canister in <code>X-Country-Code</code>. It removes a value that the client sends. The canister uses this header when it is 2 letters in A to Z and not "ZZ". Otherwise the country is "(none)".</p>
 </section>
 
 <section aria-labelledby="memory">

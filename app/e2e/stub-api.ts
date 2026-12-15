@@ -229,8 +229,6 @@ export function createClient(
 ) {
   return {
     version: () => later("0.1.0"),
-    geoInfo: () =>
-      later({ version: localStorage.getItem("e2e-geo-version") ?? "", ipv4Records: 0, ipv6Records: 0, bytes: 0 }),
     resources: () => {
       const base = zeroCycles() ? { ...data.resources, cycles: 0 } : data.resources;
       // 90 % of the 3 GiB limit
