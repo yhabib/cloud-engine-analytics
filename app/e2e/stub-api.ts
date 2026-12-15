@@ -157,13 +157,18 @@ const halve = <T extends Count>(c: T): T => ({
   bounces: Math.floor(c.bounces / 2),
 });
 
-function filteredStats(
-  site: string,
-  from: number,
-  to: number,
-  filters: { dimension: string; keys: string[] }[],
-  recut?: boolean,
-) {
+type StubFilter = { dimension: string; keys: string[]; op?: "is" | "isNot" | "contains" };
+
+function matchesFilter(f: StubFilter, key: string): boolean {
+  if (f.op === "isNot") return !f.keys.includes(key);
+  if (f.op === "contains") {
+    const low = key.toLowerCase();
+    return f.keys.some((k) => low.includes(k.toLowerCase()));
+  }
+  return f.keys.includes(key);
+}
+
+function filteredStats(site: string, from: number, to: number, filters: StubFilter[], recut?: boolean) {
   const out = plainFilteredStats(site, from, to, filters);
   if (recut !== true) return out;
   const src = (data.stats as Record<string, (typeof data.stats)["landing"]>)[site] ?? data.stats.landing;
@@ -171,7 +176,7 @@ function filteredStats(
   return { ...out, firstDay: oldest === null ? null : Math.max(oldest, today() - 89) };
 }
 
-function plainFilteredStats(site: string, from: number, to: number, filters: { dimension: string; keys: string[] }[]) {
+function plainFilteredStats(site: string, from: number, to: number, filters: StubFilter[]) {
   const { eventDays: _eventDays, rejected: _rejected, engagement: _engagement, ...rest } = stats(site, from, to);
   const src = (data.stats as Record<string, (typeof data.stats)["landing"]>)[site] ?? data.stats.landing;
   const oldest = src.days.length === 0 ? null : today() - Math.max(...src.days.map((d) => d.daysAgo));
@@ -188,9 +193,16 @@ function plainFilteredStats(site: string, from: number, to: number, filters: { d
     firstDay: src.days.length === 0 ? null : today() - 89,
   };
   for (const f of filters) {
+    if (f.dimension === "entryPage") {
+      out.pages = (out.pages as { key: string }[]).filter((r) => matchesFilter(f, r.key));
+      out.paths = (out.paths as { key: string }[]).filter((r) => matchesFilter(f, r.key));
+      continue;
+    }
     const list = LISTS[f.dimension];
     if (list)
-      out[list] = (rest as unknown as Record<string, { key: string }[]>)[list].filter((r) => f.keys.includes(r.key));
+      out[list] = (out[list] as { key?: string; name?: string }[]).filter((r) =>
+        matchesFilter(f, r.key ?? r.name ?? ""),
+      );
   }
   if (to - from <= 1) {
     const rows = (data.hourly as Record<string, typeof data.hourly.landing>)[site] ?? data.hourly.landing;
@@ -229,17 +241,11 @@ export function createClient(
       if (localStorage.getItem("e2e-fail-stats") === "1") throw new Error("stats unavailable");
       return clone(stats(site, from, to));
     },
-    filteredStats: async (
-      site: string,
-      from: number,
-      to: number,
-      filters: { dimension: string; keys: string[] }[],
-      recut?: boolean,
-    ) => {
+    filteredStats: async (site: string, from: number, to: number, filters: StubFilter[], recut?: boolean) => {
       if (localStorage.getItem("e2e-hold-stats") === "1") return new Promise<never>(() => {});
       return clone(filteredStats(site, from, to, filters, recut));
     },
-    conversions: async (site: string, from: number, to: number, filters: { dimension: string; keys: string[] }[]) => {
+    conversions: async (site: string, from: number, to: number, filters: StubFilter[]) => {
       guard(site);
       const fs = filteredStats(site, from, to, filters);
       return clone({
@@ -256,13 +262,7 @@ export function createClient(
         })),
       });
     },
-    funnel: async (
-      site: string,
-      name: string,
-      from: number,
-      to: number,
-      filters: { dimension: string; keys: string[] }[],
-    ) => {
+    funnel: async (site: string, name: string, from: number, to: number, filters: StubFilter[]) => {
       guard(site);
       const fail = localStorage.getItem("e2e-fail-funnel");
       if (fail) throw new Error(fail);
@@ -275,13 +275,7 @@ export function createClient(
         visitors: f.steps.map((_, i) => Math.max(10 - 3 * i, 0)),
       });
     },
-    eventProps: async (
-      site: string,
-      from: number,
-      to: number,
-      event: string,
-      filters: { dimension: string; keys: string[] }[],
-    ) => {
+    eventProps: async (site: string, from: number, to: number, event: string, filters: StubFilter[]) => {
       guard(site);
       const fs = filteredStats(site, from, to, filters);
       return clone({

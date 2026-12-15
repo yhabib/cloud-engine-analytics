@@ -135,23 +135,67 @@ test("the F key opens the menu and the tick adds a second value", async ({ page 
   await expect(page).toHaveURL(/f\.path=.*f\.path=|f\.path=[^&]*&f\.path=/);
 });
 
-test("contains applies every loaded page that matches", async ({ page }) => {
+test("is not excludes a value and writes ! in the address", async ({ page }) => {
   await open(page);
-  await menu(page).getByRole("button", { name: "contains" }).click();
+  await menu(page).getByRole("button", { name: "is not", exact: true }).click();
+  await menu(page)
+    .getByRole("button", { name: /^\/docs\/ \d/ })
+    .click();
+  await expect(menu(page)).toBeHidden();
+  await expect(page.getByRole("button", { name: "Page is not /docs/", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Remove filter Page is not /docs/", exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/f\.path=%21%2Fdocs%2F/);
+});
+
+test("contains applies a real contains filter and writes ~ in the address", async ({ page }) => {
+  await open(page);
+  await menu(page).getByRole("button", { name: "contains", exact: true }).click();
+  await expect(menu(page).getByText("Only the values of the loaded report are searched.")).toHaveCount(0);
   await page.keyboard.type("docs");
   await expect(menu(page).getByText(/^\d+ pages? match(es)?$/)).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(menu(page)).toBeHidden();
-  await expect(filters(page)).toContainText("Page");
-  await expect(page).toHaveURL(/f\.path=%2Fdocs/);
+  await expect(page.getByRole("button", { name: "Page contains docs", exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/f\.path=%7Edocs/);
+
+  await page.goto(`${SITE}&range=30d&f.path=~docs`);
+  await expect(page.getByRole("button", { name: "Page contains docs", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Page contains docs", exact: true }).click();
+  await expect(menu(page).getByRole("button", { name: "contains", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(menu(page).getByRole("textbox", { name: "Search values" })).toHaveValue("docs");
 });
 
-test("contains with no match disables the row", async ({ page }) => {
+test("contains on a named dimension uses the loaded values and disables with no match", async ({ page }) => {
   await open(page);
-  await menu(page).getByRole("button", { name: "contains" }).click();
+  await menu(page).getByRole("tab", { name: "Screen", exact: true }).click();
+  await menu(page).getByRole("button", { name: "contains", exact: true }).click();
+  await expect(menu(page).getByText("Only the values of the loaded report are searched.")).toBeVisible();
   await page.keyboard.type("zzzzqq");
   await expect(menu(page).getByRole("button", { name: /contains “zzzzqq”/ })).toBeDisabled();
-  await expect(menu(page).getByText("No loaded page matches “zzzzqq”.")).toBeVisible();
+  await expect(menu(page).getByText("No loaded screen matches “zzzzqq”.")).toBeVisible();
+});
+
+test("Entry page filters the report and writes f.entryPage", async ({ page }) => {
+  await page.goto(`${SITE}&range=30d`);
+  await expect(tile(page)).not.toHaveText("");
+  const before = Number((await tile(page).textContent())?.replace(/\D/g, ""));
+  await page.getByRole("button", { name: "Filter", exact: true }).click();
+  await expect(menu(page)).toBeVisible();
+  await menu(page).getByRole("tab", { name: "Entry page", exact: true }).click();
+  await menu(page)
+    .getByRole("button", { name: /^\/docs\/ \d/ })
+    .click();
+  await expect(menu(page)).toBeHidden();
+  await expect(page.getByRole("button", { name: "Entry page is /docs/", exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/f\.entryPage=%2Fdocs%2F/);
+  await expect(async () => {
+    const after = Number((await tile(page).textContent())?.replace(/\D/g, ""));
+    expect(after).toBeLessThan(before);
+    expect(after).toBeGreaterThan(0);
+  }).toPass();
 });
 
 test("Escape closes the menu and focus goes back to the button; typing does not trigger shortcuts", async ({
