@@ -66,16 +66,3 @@
     margin-block-end: calc(-1 * var(--space-2));
   }
 }
-
-.engine__geo {
-  grid-column: 1 / -1;
-}
-
-.engine__note--warn {
-  color: var(--dash-ink-2);
-}
-
-.engine__note a {
-  color: inherit;
-  text-decoration: underline;
-}

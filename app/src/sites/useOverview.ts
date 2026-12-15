@@ -14,7 +14,6 @@ export type OverviewState =
       owner: boolean;
       toHour: number;
       resources: CanisterResources | null;
-      geoVersion: string | null;
       // Site id → host of its first origin; empty unless the caller owns the sites.
       hosts: Record<string, string>;
     }
@@ -79,7 +78,6 @@ export function useOverview(client: FullClient | null, signedIn: boolean): { sta
                 owner: false,
                 toHour,
                 resources: null,
-                geoVersion: null,
                 hosts: {},
               });
             }
@@ -112,21 +110,7 @@ export function useOverview(client: FullClient | null, signedIn: boolean): { sta
                   () => null,
                 )
             : Promise.resolve(null);
-        // A failed geoInfo call gives no geo state (null).
-        const geoPromise: Promise<string | null> =
-          owner && typeof client.geoInfo === "function"
-            ? Promise.resolve()
-                .then(() => client.geoInfo())
-                .then(
-                  (g) => (typeof g?.version === "string" ? g.version : null),
-                  () => null,
-                )
-            : Promise.resolve(null);
-        const [entries, resources, geoVersion] = await Promise.all([
-          client.overview(fromHour, toHour),
-          resourcesPromise,
-          geoPromise,
-        ]);
+        const [entries, resources] = await Promise.all([client.overview(fromHour, toHour), resourcesPromise]);
         if (cancelled) return;
         const summary = summarize(entries, toHour);
         const sites = summary.sites.map((site) => ({ ...site, host: hosts.get(site.site) }));
@@ -137,7 +121,6 @@ export function useOverview(client: FullClient | null, signedIn: boolean): { sta
           owner,
           toHour,
           resources,
-          geoVersion,
           hosts: Object.fromEntries(hosts),
         });
       } catch (error) {

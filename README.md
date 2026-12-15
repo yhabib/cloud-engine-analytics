@@ -17,7 +17,7 @@ Privacy-first web analytics for apps on an ICP cloud engine. The data stays on t
 
 The gateway forwards all request headers and adds `X-Real-IP` and `X-Country-Code`. The canister hashes the IP with a salt that changes at the local midnight of the site, for unique visitors and rate limits. The analytics data never stores the IP.
 
-The canister takes the country of each page view from the `X-Country-Code` header of the gateway. Without a valid header, it looks up `X-Real-IP` in the table of "Countries from IP". It keeps only the 2-letter code. The dashboard shows these countries when the range has any (other than "(none)"), and falls back to the approximate country from the browser time zone otherwise.
+The canister takes the country of each page view from the `X-Country-Code` header of the gateway (see "Countries from IP"). It keeps only the 2-letter code. The dashboard shows these countries when the range has any (other than "(none)"), and falls back to the approximate country from the browser time zone otherwise.
 
 ## Install on your engine
 
@@ -145,7 +145,7 @@ This product is not made for a normal application subnet. If you deploy there, e
 
 A page view costs about 71 million cycles.
 
-1 million page views cost about 71 trillion cycles (1 trillion cycles is 1 XDR). This was measured with PocketIC by `canister/pic/cost.test.mjs`, with a country table of 400000 IPv4 and 400000 IPv6 records. A subnet with more nodes costs more. The canisters then need a cycle balance.
+1 million page views cost about 71 trillion cycles (1 trillion cycles is 1 XDR). This was measured with PocketIC by `canister/pic/cost.test.mjs`. A subnet with more nodes costs more. The canisters then need a cycle balance.
 
 ## Beacons
 
@@ -262,22 +262,9 @@ A page view over the visitor cap counts as a view only. Custom events are not co
 
 ## Countries from IP
 
-The canister can map an IP address to a country with a table from DB-IP "IP to Country Lite" ([download page](https://db-ip.com/db/download/ip-to-country-lite)). The data is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Attribution: [IP Geolocation by DB-IP](https://db-ip.com).
+Each beacon takes the country from the `X-Country-Code` header. The ICP gateway (`ic-gateway` v0.7.7 and later) sets this header from its own GeoIP lookup of the client IP, and removes a value that the client sends. The canister uses the header only when it is 2 letters in A to Z and not "ZZ". Otherwise the key is "(none)". The canister never stores, logs or puts the IP in an error text.
 
-An owner uploads the table each month, with an owner identity:
-
-```sh
-node scripts/geo-update.mjs --month YYYY-MM           # downloads the CSV of that month
-node scripts/geo-update.mjs --file <path> [--month YYYY-MM]   # a local .csv or .csv.gz
-```
-
-The script converts the CSV to the GEO1 table and calls `geo_begin`, `geo_chunk` (chunks of at most 1 MiB, 16 MiB in total) and `geo_commit` (owners only). Options: `--canister`, `--environment`, `--identity`, `--out <path>` (also write the binary table) and `--dry-run` (convert and print the counts, no call). The new table replaces the old one only when `geo_commit` has checked its SHA-256 and the order of its records; until then the old table answers.
-
-The public query `geo_info()` returns `version`, `ipv4Records`, `ipv6Records` and `bytes`. The version is empty while there is no table.
-
-Memory: the table takes 12 bytes plus 6 bytes per IPv4 record and 10 bytes per IPv6 record in the heap, and up to 16 MiB more while an upload is pending.
-
-Each beacon takes the country from `X-Country-Code` first. The ICP gateway (`ic-gateway` v0.7.7 and later) sets this header from its own GeoIP lookup and removes a value that the client sends. The canister uses the header only when it is 2 letters in A to Z and not "ZZ". Otherwise it looks up the country of `X-Real-IP` in the table, so the table is a fallback. The IP is used in memory for the lookup and the hash, and is never stored, logged or put in an error text. With no valid header and no table or no match, the key is "(none)".
+Earlier builds had their own IP-to-country table (`geo_begin`, `geo_chunk`, `geo_commit`, `geo_info`). An upgrade empties that table and frees its memory.
 
 ## Stats
 
@@ -607,7 +594,7 @@ The build writes `app/dist/_redirects`, which rewrites `/sites`, `/sites/` and `
 
 Routes:
 
-- `/` is a grid of site cards. A search field (press `/` to focus it) filters by site ID, and a menu sorts by Most visitors or Name. Owners get an Add site button that opens the add-site form of `/settings/`. With two sites or more, an All sites card comes first. Each card shows the visitors of the last 24 hours, a sparkline and the change against the 24 hours before; the whole page loads with one `overview` call. A signed-out visitor sees the public sites and a Sign in button. A signed-in viewer sees the sites they may read and the public sites, with no Add site button and no Canister box; only a signed-in user who can read no site sees their principal and the `add_owner` command. With no site, an owner still sees the form to create the first one, and a signed-out visitor a note that there are none. Owners see the backend memory below the grid, the cycles as `Included in your engine` on an engine (see [Cycles](#cycles)), and the version of the IP country table in the Canister block, with a notice and a link to the update steps ([Countries from IP](#countries-from-ip)) when it is more than 2 months old, and a hint with the same link when there is no table.
+- `/` is a grid of site cards. A search field (press `/` to focus it) filters by site ID, and a menu sorts by Most visitors or Name. Owners get an Add site button that opens the add-site form of `/settings/`. With two sites or more, an All sites card comes first. Each card shows the visitors of the last 24 hours, a sparkline and the change against the 24 hours before; the whole page loads with one `overview` call. A signed-out visitor sees the public sites and a Sign in button. A signed-in viewer sees the sites they may read and the public sites, with no Add site button and no Canister box; only a signed-in user who can read no site sees their principal and the `add_owner` command. With no site, an owner still sees the form to create the first one, and a signed-out visitor a note that there are none. Owners see the backend memory below the grid, the cycles as `Included in your engine` on an engine (see [Cycles](#cycles)).
 - `/site/?id=<site-id>&range=<realtime|today|yesterday|7d|30d|mtd|12m>&metric=<visitors|views|sessions|views-per-session|bounce-rate|visit-duration>` shows one site. `range` defaults to `30d` and `metric` to `visitors`; a value that is not valid falls back to the default. `range=custom&from=<YYYY-MM-DD>&to=<YYYY-MM-DD>` shows a custom range of days: both are needed and `from` must not be after `to`, otherwise the range falls back to the default. `tz=utc` labels the hours of Today and Yesterday in UTC; the default is the time zone of the site, and any other value means the site zone. Changing the site, range or metric updates the address too. Filters add the parameters `f.<dimension>` (see below).
 - `/settings/` is where owners manage sites and their viewers.
 - The dashboard opens the grid at `/` for `/sites` and `/sites/`, and opens `/site/?id=<site-id>` for `/sites/<site-id>`. An `id` or `site` query parameter on a legacy grid link can also open a site. The dashboard keeps the other query parameters.
@@ -641,7 +628,7 @@ A viewer signs in with Internet Identity and opens the sites they may read from 
 
 A signed-in user who is not an owner and cannot read any site sees their principal and the `add_owner` command to run. A site that has never received data shows the script tag with its site ID; the dashboard opens by itself when the first page view arrives (it checks every 5 seconds).
 
-The Countries panel (map and list) has two sources: the countries from the IP (the `countries` list of `stats` and `filtered_stats`, looked up by the canister with the DB-IP table of [Countries from IP](#countries-from-ip)), and the approximate countries from the browser time zone (the table of `app/src/lib/countries.ts`). The panel uses the IP countries when the range has at least one row other than "(none)", and falls back to the time zones otherwise; the two sources are never mixed in one range. The "(none)" row shows as "Unknown" and has no place on the map. Below the panel, the note reads "Countries come from the IP address. The IP address is not stored." with the IP source, and "Approximate, from the time zone." with the time zone source. When `geo_info()` returns a version, the footer of the site page and the Details dialog of the Countries panel show "[IP Geolocation by DB-IP](https://db-ip.com)" (opened in a new tab); with no table it is not shown.
+The Countries panel (map and list) has two sources: the countries from the IP (the `countries` list of `stats` and `filtered_stats`, from the gateway header, see [Countries from IP](#countries-from-ip)), and the approximate countries from the browser time zone (the table of `app/src/lib/countries.ts`). The panel uses the IP countries when the range has at least one row other than "(none)", and falls back to the time zones otherwise; the two sources are never mixed in one range. The "(none)" row shows as "Unknown" and has no place on the map. Below the panel, the note reads "Countries come from the IP address. The IP address is not stored." with the IP source, and "Approximate, from the time zone." with the time zone source.
 
 ## Settings
 

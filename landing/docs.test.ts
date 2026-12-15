@@ -524,21 +524,12 @@ test("documents the Engagement tab of the Pages panel", () => {
   assert.ok(html.includes('data-auto-events="engagement"'));
 });
 
-test("has a countries-from-ip section with linked DB-IP attribution and both update commands", () => {
+test("has a countries-from-ip section that names the gateway header", () => {
   assert.ok(tags.some((t) => t.name === "h2" && t.attrs.id === "countries-from-ip"));
-  const secHtml = sectionOf("countries-from-ip");
-  assert.ok(secHtml.length > 0);
-  const attribution = [...secHtml.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/g)].find(
-    (link) => visibleText(link[1]) === "IP Geolocation by DB-IP",
-  );
-  assert.ok(attribution);
-  assert.equal(startTags(attribution[0])[0].attrs.href, "https://db-ip.com");
-  assert.ok(visibleText(secHtml).includes("geo_info()"));
-  const updateBlock = secHtml.match(/<pre class="land-pre">([\s\S]*?)<\/pre>/);
-  assert.ok(updateBlock);
-  const commands = visibleText(updateBlock[1]);
-  assert.ok(commands.includes("node scripts/geo-update.mjs --month YYYY-MM"));
-  assert.ok(commands.includes("node scripts/geo-update.mjs --file <path> [--month YYYY-MM]"));
+  const secText = visibleText(sectionOf("countries-from-ip"));
+  assert.ok(secText.includes("X-Country-Code"));
+  assert.ok(!secText.includes("DB-IP"));
+  assert.ok(!secText.includes("geo-update"));
 });
 
 test("the landing docs and README describe IP countries and time zone fallback", () => {

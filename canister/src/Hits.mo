@@ -647,7 +647,7 @@ module {
     (s1, p1);
   };
 
-  /// `recordWithProps` with the country key `country` of the page view (see `Geo.countryKey`),
+  /// `recordWithProps` with the country key `country` of the page view (see `Country.fromHeader`),
   /// stored in the row of a version-4 block (an older block keeps 23-byte rows and reads
   /// "(none)"). "(none)" is stored as id 0; a new key beyond `maxEventIds` ids becomes "(other)".
   public func recordWithCountry(

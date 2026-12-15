@@ -1,7 +1,6 @@
 import type { ComponentChildren, ComponentType } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { AppHeader } from "../components/AppHeader.tsx";
-import { Attribution } from "../components/Attribution.tsx";
 import { Footer } from "../components/Footer.tsx";
 import type { MenuHandle } from "../components/Menu.tsx";
 import { SiteSwitcher, type SiteSwitcherHandle } from "../components/SiteSwitcher.tsx";
@@ -72,7 +71,6 @@ function NotFound() {
 function SiteView({ site }: { site: string }) {
   const auth = useAuth();
   const client = useClient(auth);
-  const credit = <Attribution client={client} />;
   const canisterId = pageCanisterId();
   const canister = canisterParam(location.search);
   const { state, actions } = useSite({
@@ -182,7 +180,7 @@ function SiteView({ site }: { site: string }) {
   if (!canisterId) {
     body = <Notice text={NO_CANISTER} action={{ label: "Read the docs", href: docsUrl() }} />;
   } else if (stats) {
-    body = <Report state={view} stats={stats} actions={actions} credit={credit} noteRequest={noteRequest} />;
+    body = <Report state={view} stats={stats} actions={actions} noteRequest={noteRequest} />;
   } else if (status === "not-found") {
     body = allSites(NO_SITE, canister ?? undefined);
   } else if (status === "waiting") {
@@ -265,7 +263,7 @@ function SiteView({ site }: { site: string }) {
           </div>
         </main>
       </div>
-      <Footer client={client} credit={credit} />
+      <Footer client={client} />
       {help && (
         <Help
           open
@@ -352,13 +350,11 @@ function Report({
   state,
   stats,
   actions,
-  credit,
   noteRequest,
 }: {
   state: SiteState;
   stats: NonNullable<SiteState["stats"]>;
   actions: SiteActions;
-  credit: ComponentChildren;
   noteRequest: NoteRequest | null;
 }) {
   const onFilter = state.range === "realtime" ? undefined : actions.setFilter;
@@ -379,7 +375,7 @@ function Report({
             />
             <Sources stats={stats} onFilter={onFilter} />
           </div>
-          <LazyPlaces stats={stats} note={credit} onFilter={onFilter} />
+          <LazyPlaces stats={stats} onFilter={onFilter} />
           <Devices stats={stats} onFilter={onFilter} />
           <div class={showNotes ? "ledger-pair" : "ledger-pair ledger-pair--single"}>
             <div class="ledger-pair__col">
