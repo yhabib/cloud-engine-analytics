@@ -295,13 +295,14 @@ tracker.track(name, value);</code></pre>
 <li>Visitor hashes of past days. The visitor hash is SHA-256 of the IP, User-Agent, site ID and a salt that changes at the local midnight of the site, and only the current salt of a site is kept. A salt lives one local day at most. At the local midnight of a site, the canister drops its salt, visitor hashes, session state, live visitors and raw-hit visitor numbers, even when no beacon arrives; the reset does not touch other sites. A timer runs at the earliest next local midnight of all sites and is armed again after each upgrade.</li>
 </ul>
 <p>The tracker sets no cookie and writes no localStorage or sessionStorage. It only reads the <code>cea_ignore</code> opt-out flag that the owner sets by hand.</p>
-<p>The canister stores the 2-letter country from the IP. The IP is used in memory for the lookup and the hash and is never stored. The dashboard shows these countries when the range has them and falls back to the approximate country from the time zone otherwise; see <a href="#countries-from-ip">Countries from IP</a>.</p>
+<p>The canister stores the 2-letter country from the IP, as the gateway sends it in <code>X-Country-Code</code>, or from its own table without that header. The IP is used in memory for the lookup and the hash and is never stored. The dashboard shows these countries when the range has them and falls back to the approximate country from the time zone otherwise; see <a href="#countries-from-ip">Countries from IP</a>.</p>
 </section>
 
 <section aria-labelledby="countries-from-ip">
 <h2 class="land-h2" id="countries-from-ip">Countries from IP</h2>
-<p>The Countries panel (map and list) has two sources: the countries from the IP, looked up by the canister with a DB-IP table, and the approximate countries from the browser time zone. The panel uses the IP countries when the range has at least one row other than "(none)", and falls back to the time zones otherwise. The two sources are never mixed in one range. The "(none)" row shows as "Unknown" and has no place on the map.</p>
+<p>The Countries panel (map and list) has two sources: the countries from the IP, and the approximate countries from the browser time zone. The panel uses the IP countries when the range has at least one row other than "(none)", and falls back to the time zones otherwise. The two sources are never mixed in one range. The "(none)" row shows as "Unknown" and has no place on the map.</p>
 <p>Below the panel, the note reads "Countries come from the IP address. The IP address is not stored." with the IP source, and "Approximate, from the time zone." with the time zone source. With the IP source, clicking a country adds <code>f.country=&lt;code&gt;</code> with its 2-letter code, as in <code>/site/?id=&lt;site-id&gt;&amp;f.country=FR</code>. With the time zone source, clicking a country adds a <code>f.timeZone</code> filter.</p>
+<p>The ICP gateway (<code>ic-gateway</code> v0.7.7 and later) finds the country of each request from its IP and sends it to the canister in <code>X-Country-Code</code>. It removes a value that the client sends. The canister uses this header when it is 2 letters in A to Z and not "ZZ". Without a valid header, the canister looks up <code>X-Real-IP</code> in its own DB-IP table, so the table is a fallback.</p>
 <p>The table comes from DB-IP "IP to Country Lite" (<a href="https://db-ip.com/db/download/ip-to-country-lite" target="_blank" rel="noopener">download page</a>), licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. When <code>geo_info()</code> reports a nonempty version, the site page footer and the Countries panel's Details dialog show <a href="https://db-ip.com" target="_blank" rel="noopener">IP Geolocation by DB-IP</a>. The dashboard opens the attribution link in a new tab.</p>
 <p>An owner uploads the table each month from a clone of the repository, with an owner identity:</p>
 <div class="land-code">
@@ -336,8 +337,8 @@ node scripts/geo-update.mjs --file <em>&lt;path&gt;</em> [--month YYYY-MM]</code
 <p>The canister cannot stop these:</p>
 <ul>
 <li><code>Origin</code> is only checked against the allowed list. A script outside a browser can set any <code>Origin</code>.</li>
-<li><code>http_request_update</code> is a public method. Anyone can call it directly, without the gateway, with any headers, including <code>X-Real-IP</code>.</li>
-<li>A direct call can send a false <code>X-Real-IP</code>, so the country can be false, as the visitor hash can.</li>
+<li><code>http_request_update</code> is a public method. Anyone can call it directly, without the gateway, with any headers, including <code>X-Real-IP</code> and <code>X-Country-Code</code>.</li>
+<li>A direct call can send a false <code>X-Real-IP</code> or <code>X-Country-Code</code>, so the country can be false, as the visitor hash can.</li>
 <li>A script that changes the User-Agent can also get past the per-visitor limit.</li>
 </ul>
 <p>Accepted forged beacons can inflate counts and use up the site's minute budget. The daily limits are 100000 visitors per site and 1000 keys per list, with new keys beyond the limit counted as "(other)". See <a href="#stores-title">What the canister stores</a> for how to delete a site's stats.</p>

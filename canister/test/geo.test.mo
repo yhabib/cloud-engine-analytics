@@ -112,3 +112,16 @@ assert Geo.countryKey(t6, "2001:db8::1") == "JP";
 assert Geo.countryKey(t4, "11.0.0.0") == "(none)"; // no match
 assert Geo.countryKey(Geo.empty, "10.0.0.1") == "(none)"; // no table
 assert Geo.countryKey(t4, "not an ip") == "(none)";
+
+// requestCountryKey: the gateway header first, the table as the fallback
+assert Geo.requestCountryKey(t4, ?"CH", "10.0.0.1") == "CH";
+assert Geo.requestCountryKey(Geo.empty, ?"CH", "10.0.0.1") == "CH"; // no table
+assert Geo.requestCountryKey(t4, null, "10.0.0.1") == "FR";
+assert Geo.requestCountryKey(Geo.empty, null, "10.0.0.1") == "(none)";
+assert Geo.requestCountryKey(t4, ?"", "10.0.0.1") == "FR";
+assert Geo.requestCountryKey(t4, ?"ZZ", "10.0.0.1") == "FR";
+assert Geo.requestCountryKey(t4, ?"ch", "10.0.0.1") == "FR";
+assert Geo.requestCountryKey(t4, ?"CHE", "10.0.0.1") == "FR";
+assert Geo.requestCountryKey(t4, ?"C1", "10.0.0.1") == "FR";
+assert Geo.requestCountryKey(t4, ?"(none)", "10.0.0.1") == "FR";
+assert Geo.requestCountryKey(t4, ?"ÄB", "10.0.0.1") == "FR";

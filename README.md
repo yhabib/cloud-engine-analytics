@@ -15,9 +15,9 @@ Privacy-first web analytics for apps on an ICP cloud engine. The data stays on t
 3. The gateway turns the POST into an update call on a Motoko analytics canister.
 4. The canister stores daily aggregates only.
 
-The gateway forwards all request headers and adds `X-Real-IP`. The canister hashes the IP with a salt that changes at the local midnight of the site, for unique visitors and rate limits. The analytics data never stores the IP.
+The gateway forwards all request headers and adds `X-Real-IP` and `X-Country-Code`. The canister hashes the IP with a salt that changes at the local midnight of the site, for unique visitors and rate limits. The analytics data never stores the IP.
 
-The canister looks up the country of each page view from `X-Real-IP` with the table of "Countries from IP", before the visitor hash, and keeps only the 2-letter code. The dashboard shows these countries when the range has any (other than "(none)"), and falls back to the approximate country from the browser time zone otherwise.
+The canister takes the country of each page view from the `X-Country-Code` header of the gateway. Without a valid header, it looks up `X-Real-IP` in the table of "Countries from IP". It keeps only the 2-letter code. The dashboard shows these countries when the range has any (other than "(none)"), and falls back to the approximate country from the browser time zone otherwise.
 
 ## Install on your engine
 
@@ -179,8 +179,8 @@ It stores no IPs, no visitor hashes of past days and no User-Agent in its rows, 
 The canister cannot stop these:
 
 - `Origin` is only checked against the allowed list. A script outside a browser can set any `Origin`.
-- `http_request_update` is a public method. Anyone can call it directly, without the gateway, with any headers, including `X-Real-IP`.
-- A direct call can send a false `X-Real-IP`, so the country can be false, as the visitor hash can.
+- `http_request_update` is a public method. Anyone can call it directly, without the gateway, with any headers, including `X-Real-IP` and `X-Country-Code`.
+- A direct call can send a false `X-Real-IP` or `X-Country-Code`, so the country can be false, as the visitor hash can.
 - Through the gateway, the source of `ic-gateway` replaces a client-sent `X-Real-IP` with the IP it sees, unless the sender is a trusted network. This is read from source only. It is not confirmed on the live gateway, so do not rely on it.
 
 So one script with random `X-Real-IP` values can use the whole 3000-per-minute budget of a site. Real visitors of that site then get 429, and their page views are not counted for that minute. Forged beacons also count as page views and visitors, and can fill the daily caps: 100000 visitors per site per day, 1000 keys per list per day (more count as "(other)"), and 20000 live visitors per site.
@@ -277,7 +277,7 @@ The public query `geo_info()` returns `version`, `ipv4Records`, `ipv6Records` an
 
 Memory: the table takes 12 bytes plus 6 bytes per IPv4 record and 10 bytes per IPv6 record in the heap, and up to 16 MiB more while an upload is pending.
 
-Each beacon looks up the country of `X-Real-IP`. The IP is used in memory for the lookup and the hash, and is never stored, logged or put in an error text. With no table or no match the key is "(none)".
+Each beacon takes the country from `X-Country-Code` first. The ICP gateway (`ic-gateway` v0.7.7 and later) sets this header from its own GeoIP lookup and removes a value that the client sends. The canister uses the header only when it is 2 letters in A to Z and not "ZZ". Otherwise it looks up the country of `X-Real-IP` in the table, so the table is a fallback. The IP is used in memory for the lookup and the hash, and is never stored, logged or put in an error text. With no valid header and no table or no match, the key is "(none)".
 
 ## Stats
 

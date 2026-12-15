@@ -263,6 +263,22 @@ module {
     };
   };
 
+  /// The country code that the gateway sends in `X-Country-Code`, when it is 2 letters in A..Z and not "ZZ".
+  public func gatewayCountry(header : ?Text) : ?Text {
+    let ?h = header else return null;
+    if (h.size() != 2 or h == "ZZ") return null;
+    for (c in h.chars()) { if (c < 'A' or c > 'Z') return null };
+    ?h;
+  };
+
+  /// Key of the country of a page view: the gateway country when it is valid, else the table country of `ip`.
+  public func requestCountryKey(table : Table, header : ?Text, ip : Text) : Text {
+    switch (gatewayCountry(header)) {
+      case (?c) c;
+      case null countryKey(table, ip);
+    };
+  };
+
   func find6(table : Table, key : Nat) : ?Text {
     switch (find(table.v6, 8, key)) {
       case (?i) countryAt(table.v6, 8, i);

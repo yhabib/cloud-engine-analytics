@@ -340,7 +340,7 @@ export async function upgradeCanister(pic, canisterId, wasmPath) {
 }
 
 /** Sends one beacon to /e?site=<site>; returns the HTTP status code. */
-export async function beacon(actor, { site, origin, ip, userAgent, body }) {
+export async function beacon(actor, { site, origin, ip, userAgent, body, headers = [] }) {
   const res = await actor.http_request_update({
     method: "POST",
     url: `/e?site=${site}`,
@@ -349,6 +349,7 @@ export async function beacon(actor, { site, origin, ip, userAgent, body }) {
       ["x-real-ip", ip],
       ["user-agent", userAgent],
       ["content-type", "text/plain"],
+      ...headers,
     ],
     body: new TextEncoder().encode(body),
     certificate_version: [],

@@ -377,7 +377,7 @@ persistent actor Analytics {
       };
       let ua = Option.get(Http.header(req.headers, "user-agent"), "");
       if (UserAgent.isBot(ua)) return Http.noContent();
-      let country = Geo.countryKey(geoTable(), ip);
+      let country = Geo.requestCountryKey(geoTable(), Http.header(req.headers, "x-country-code"), ip);
       let entry = stepSite(site.id, Time.now());
       let today = entry.day;
       let saltBytes = switch (PureMap.get(siteSalts, Text.compare, site.id)) {
