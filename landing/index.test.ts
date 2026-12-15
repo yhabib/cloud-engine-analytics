@@ -117,14 +117,15 @@ test("zero section: heading, six items", () => {
     "0 plans and fees",
     "0 hidden code",
   ]);
+  for (const li of elements(content, "li")) assert.equal(elements(li.content, "span").length, 1);
   assert.deepEqual(
     elements(content, "li").map((li) => elementText(elements(li.content, "p")[0])),
     [
-      "The script sets no cookie and writes nothing to the browser. So you need no cookie banner for it.",
+      "The script sets no cookie and writes nothing to the browser, so it needs no cookie banner. Check the rules of your country for the rest of your site.",
       "No other company receives a page view. Your own canister serves the script, and your own canister stores the numbers.",
-      "The canister uses the IP in memory to find the country and make the hash, with a salt that changes each day. It never stores the IP, and it deletes the salt at 00:00 UTC.",
+      "The canister uses the IP in memory to make a hash for the day. It never stores the IP.",
       "No virtual machine, no database, no backup job. Your engine runs two canisters like your other apps.",
-      "This product has no plan, no fee for each page view and no cycles to top up. Your engine already runs it.",
+      "No plan, no fee for each page view, no cycles to top up. You pay for your engine, and that is all.",
       "You can read each line that counts a visit. The license is Apache 2.0.",
     ],
   );
@@ -136,12 +137,12 @@ test("receipt section: heading, paragraphs and slip", () => {
   const texts = elements(content, "p").map(elementText);
   assert.ok(
     texts.includes(
-      "The values on the receipt are real. Your browser read them just now, and they are what a page view sends to the canister. The canister stores them as one small row, without a name, an IP or an ID that lasts past the day.",
+      "These values are real. Your browser read them just now, and a page view sends only these. The canister stores them as one row, with no name, no IP and no ID that lasts past the day.",
     ),
   );
   assert.ok(
     texts.includes(
-      "At 00:00 UTC the canister deletes the salt of the day. After that, nobody can connect the row to you. Not your team, and not us.",
+      "At 00:00 UTC the canister deletes the salt of the day. After that, nobody can connect the row to you.",
     ),
   );
   const slip = elements(content, "div").find(({ attrs }) => classes(attrs).includes("land-slip"));
@@ -256,9 +257,9 @@ test("install section: eyebrow, heading, four steps, needs line and guide link",
   ]);
   const text = elementText(install);
   for (const s of [
-    "05 Install",
+    "06 Install",
     "One download. One command. No build.",
-    "The release is built and ready. The command creates two canisters, the backend and the dashboard.",
+    "The command creates two canisters, the backend and the dashboard.",
     "Open the dashboard and sign in. It shows one command with your principal. Run it one time.",
     "In the dashboard, add a site and the origins that can send data.",
     "Put one tag in the head of your pages. It counts the first load and each route change.",
@@ -286,10 +287,10 @@ test("install section: Copy buttons point to existing code ids", () => {
     buttons.map(({ attrs }) => attrs["data-copy"]),
     ["install-deploy", "install-snippet"],
   );
+  assert.deepEqual(buttons.map(elementText), ["Copy commands", "Copy tag"]);
   for (const b of buttons) {
     assert.ok(ids.has(b.attrs["data-copy"] as string));
     assert.equal(b.attrs.type, "button");
-    assert.equal(elementText(b), "Copy");
   }
 });
 
@@ -307,18 +308,14 @@ test("built install terminal matches the docs page and the deploy copy source", 
     const bundle = strip(codeText(docs, "docs-bundle")).split("\n");
     const install = elements(built, "section").find(({ attrs }) => attrs.id === "install");
     assert.ok(install);
-    const pre = elements(install.content, "pre")[0].content;
-    const cmds = pre
-      .replace(/<code id="install-snippet">[\s\S]*?<\/code>/, "")
-      .replace(/<span class="land-term-c">[^\n]*?<\/span>/g, "")
-      .replace(/<span class="land-term-p"[^>]*>\$ <\/span>/g, "$ ")
-      .split("\n")
-      .filter((l) => l.startsWith("$ "))
-      .map((l) => strip(l.slice(2)));
-    assert.equal(cmds.length, 4);
+    const cmds = elements(codeText(install.content, "install-deploy"), "span").map((l) => strip(l.content));
+    assert.deepEqual(cmds, DEPLOY_LINES(GITHUB_URL));
     for (const c of cmds) assert.ok(bundle.includes(c), c);
     assert.equal(strip(codeText(built, "install-snippet")), strip(codeText(docs, "docs-snippet")));
-    assert.equal(decode(codeText(built, "install-deploy")), DEPLOY_LINES(GITHUB_URL).join("\n"));
+    assert.equal(
+      decode(codeText(built, "install-deploy").replace(/<[^>]+>/g, "")),
+      DEPLOY_LINES(GITHUB_URL).join("\n"),
+    );
     assert.ok(built.includes(`${GITHUB_URL}/releases/latest/download/cloud-engine-analytics.tar.gz`));
     assert.ok(!built.includes("%"));
   } finally {
@@ -326,12 +323,13 @@ test("built install terminal matches the docs page and the deploy copy source", 
   }
 });
 
-test("landing.css: the terminal scrolls inside itself and the prompt is not selectable", () => {
+test("landing.css: the terminal scrolls inside itself and draws the prompt outside the copy text", () => {
   const rules = cssRules(readStyle("landing"));
   const decls = (sel: string) => rules.filter((r) => r.selectors.includes(sel)).map((r) => r.decls);
   const has = (sel: string, prop: string, value: string) => decls(sel).some((d) => d[prop] === value);
   assert.ok(has(".land .land-term pre", "overflow-x", "auto"));
-  assert.ok(has(".land .land-term-p", "user-select", "none"));
+  assert.ok(has(".land .land-term-p::before", "content", '"$ "'));
+  assert.ok(has(".land .land-term-p::before", "user-select", "none"));
 });
 
 test("the snippet never names the landing canister or %LANDING_URL%", async () => {
@@ -354,9 +352,9 @@ test("the snippet never names the landing canister or %LANDING_URL%", async () =
 test("features: the dashboard grid of seven cells", () => {
   assert.doesNotMatch(html, /What you can read\./);
   assert.ok(!html.includes("land-strip"));
-  assert.ok(html.indexOf('<section id="compare"') < html.indexOf('<section id="features"'));
+  assert.ok(html.indexOf('<section id="features"') < html.indexOf('<section id="compare"'));
   const { content } = labelledSection("features-title");
-  assert.ok(content.includes('<p class="land-eyebrow"><b>04</b> The dashboard</p>'));
+  assert.ok(content.includes('<p class="land-eyebrow"><b>03</b> The dashboard</p>'));
   assert.deepEqual(elements(content, "h2").map(elementText), ["One page. One sentence. Each number that you need."]);
   const cells = elements(content, "div").filter(({ attrs }) => classes(attrs).includes("land-cell"));
   assert.equal(cells.length, 7);
@@ -383,7 +381,7 @@ test("features: the dashboard grid of seven cells", () => {
     elements(content, "kbd").map(elementText),
     RANGES.map((r) => r.key),
   );
-  assert.ok(content.includes('<span class="land-st land-st-soon">Coming</span> Page exclusion.'));
+  assert.ok(!content.includes("land-soon"));
   assert.ok(
     content.includes("<p>Top pages, entry pages, exit pages, bounce rate. Path patterns keep IDs out of the data.</p>"),
   );
@@ -395,22 +393,28 @@ test("features: the dashboard grid of seven cells", () => {
   assert.equal(narrow?.decls["grid-template-columns"], "minmax(0, 1fr)");
 });
 
-test("what it cannot do: four limits", () => {
+test("what it cannot do: one list of six limits", () => {
   const section = labelledSection("limits-title");
   assert.equal(section.attrs.id, "limits");
   const { content } = section;
   const eyebrow = elements(content, "p").find(({ attrs }) => classes(attrs).includes("land-eyebrow"));
   assert.ok(eyebrow);
-  assert.equal(elementText(eyebrow), "07 Honest limits");
+  assert.equal(elementText(eyebrow), "05 Honest limits");
   assert.deepEqual(elements(content, "h2").map(elementText), ["What it cannot do."]);
   assert.deepEqual(elements(content, "h3").map(elementText), [
-    "Countries are approximate",
     "Numbers are estimates",
+    "Countries are approximate",
     "The IP passes through",
     "100,000 visitors a day for each site",
+    "No REST API",
+    "Not in the product",
   ]);
-  assert.equal(elements(content, "p").filter(({ attrs }) => !classes(attrs).includes("land-eyebrow")).length, 4);
-  assert.ok(visibleText(content).includes("at most 100000 distinct visitors per day of the site"));
+  assert.equal(elements(content, "p").filter(({ attrs }) => !classes(attrs).includes("land-eyebrow")).length, 6);
+  assert.ok(
+    visibleText(content).includes(
+      "After 100,000 visitors in one day, the site still counts page views, but not new visitors or sessions.",
+    ),
+  );
 });
 
 test("compare section: eyebrow, heading and three routes", () => {
@@ -418,10 +422,10 @@ test("compare section: eyebrow, heading and three routes", () => {
   assert.equal(section.attrs.id, "compare");
   const eyebrow = elements(section.content, "p").find(({ attrs }) => classes(attrs).includes("land-eyebrow"));
   assert.ok(eyebrow);
-  assert.equal(elementText(eyebrow), "03 Where a page view goes");
+  assert.equal(elementText(eyebrow), "04 Where a page view goes");
   const h2 = elements(section.content, "h2").find(({ attrs }) => attrs.id === "compare-title");
   assert.ok(h2);
-  assert.equal(elementText(h2), "A typical analytics tool sends it away. This one keeps it at home.");
+  assert.equal(elementText(h2), "Others send it away. This one keeps it at home.");
   const routes = elements(section.content, "div").filter(({ attrs }) => classes(attrs).includes("land-route"));
   assert.equal(routes.length, 3);
   const count = (route: ClosedElement, cls: string) =>
@@ -445,7 +449,7 @@ test("compare section: eyebrow, heading and three routes", () => {
   assert.ok(classes(routes[2].attrs).includes("land-route-ours"));
 });
 
-test("compare section: table, groups, rows and statuses", () => {
+test("compare section: six rows with this product first, and the equal core in one line", () => {
   const { content } = labelledSection("compare-title");
   const wrappers = elements(content, "div").filter(({ attrs }) => classes(attrs).includes("land-cmp-scroll"));
   assert.equal(wrappers.length, 1);
@@ -456,64 +460,28 @@ test("compare section: table, groups, rows and statuses", () => {
   const tables = elements(wrap.content, "table");
   assert.equal(tables.length, 1);
   assert.ok(classes(tables[0].attrs).includes("land-cmp"));
-  const rows = elements(tables[0].content, "tr");
-  const groups = rows.filter(({ attrs }) => classes(attrs).includes("land-cmp-grp"));
-  assert.deepEqual(groups.map(elementText), [
-    "Where we are different",
-    "Where we are equal",
-    "Where a typical tool does more today",
-  ]);
-  const features = rows.filter(({ content }) => elements(content, "th").some(({ attrs }) => attrs.scope === "row"));
-  assert.equal(features.length, 20);
-  for (const row of features) assert.equal(elements(row.content, "td").length, 3);
-  const words: Record<string, string> = {
-    yes: "Yes",
-    part: "Partly",
-    soon: "Coming",
-    no: "No",
-  };
-  const spans = elements(content, "span").filter(({ attrs }) => classes(attrs).includes("land-st"));
-  assert.ok(spans.length > 0);
-  for (const span of spans) {
-    const kinds = Object.keys(words).filter((k) => classes(span.attrs).includes(`land-st-${k}`));
-    assert.equal(kinds.length, 1);
-    assert.equal(elementText(span), words[kinds[0]]);
-  }
-  const rowByName = (name: string) => {
-    const found = features.find((row) => elementText(elements(row.content, "th")[0]) === name);
-    assert.ok(found, name);
-    return found;
-  };
-  const order = rows.map((r) =>
-    classes(r.attrs).includes("land-cmp-grp") ? elementText(r) : elementText(elements(r.content, "th")[0]),
+  assert.deepEqual(
+    elements(tables[0].content, "th")
+      .filter(({ attrs }) => attrs.scope === "col")
+      .map(elementText),
+    ["Cloud Engine Analytics", "Hosted analytics", "Self-hosted analytics"],
   );
-  const equalAt = order.indexOf("Where we are equal");
-  const moreAt = order.indexOf("Where a typical tool does more today");
-  const lastCell = (name: string) => elements(rowByName(name).content, "td")[2];
-  const inEqual = (name: string) => order.indexOf(name) > equalAt && order.indexOf(name) < moreAt;
-  const duration = lastCell("Visit duration, entry pages");
-  assert.ok(inEqual("Visit duration, entry pages"));
-  assert.ok(duration.content.includes("land-st-yes"));
-  assert.ok(!duration.content.includes("land-st-soon"));
-  const exclusion = lastCell("Page exclusion");
-  assert.ok(order.indexOf("Page exclusion") > moreAt);
-  assert.equal(elementText(elements(exclusion.content, "span")[0]), "Coming");
-  assert.ok(exclusion.content.includes("land-st-soon"));
-  assert.ok(!exclusion.content.includes("land-st-yes"));
-  const filter = lastCell("Filter by a click on a row");
-  assert.ok(inEqual("Filter by a click on a row"));
-  assert.equal(order.indexOf("Filter by a click on a row"), moreAt - 1);
-  assert.ok(filter.content.includes("land-st-yes"));
-  assert.ok(elementText(filter).endsWith("For the last 90 days."));
-  for (const row of features) {
-    const at = rows.indexOf(row);
-    if (at <= equalAt) continue;
-    const cell = elements(row.content, "td")[2];
-    assert.equal(elements(cell.content, "span").filter(({ attrs }) => classes(attrs).includes("land-st")).length, 1);
-  }
-  const script = features.find((row) => elementText(elements(row.content, "th")[0]).startsWith("Script domain"));
-  assert.ok(script);
-  assert.ok(links(script.content).some(([href]) => href === "/docs/#csp-title"));
+  const rows = elements(tables[0].content, "tr").filter(({ content }) =>
+    elements(content, "th").some(({ attrs }) => attrs.scope === "row"),
+  );
+  assert.deepEqual(
+    rows.map((r) => elementText(elements(r.content, "th")[0])),
+    ["Where the data lives", "What you operate", "Sign-in", "The bill", "Script domain in your policy", "Source code"],
+  );
+  for (const row of rows) assert.equal(elements(row.content, "td").length, 3);
+  assert.equal(elementText(elements(rows[0].content, "td")[0]), "In a canister on your engine");
+  assert.ok(links(rows[4].content).some(([href]) => href === "/docs/#csp-title"));
+  assert.ok(!content.includes("land-cmp-grp") && !content.includes("land-st"));
+  assert.ok(
+    elements(content, "p")
+      .map(elementText)
+      .includes("The core is equal: visitors, sessions, sources, pages, realtime, custom events and CSV export."),
+  );
 });
 
 test("the page names no other analytics product", () => {
@@ -537,65 +505,33 @@ test("landing.css: the table scrolls on its own and the routes stack on a phone"
   assert.equal(find(".land .land-route", "(max-width: 600px)")?.["grid-template-columns"], "1fr");
 });
 
-test("cost section: three zeros and a note", () => {
-  const section = labelledSection("cost-title");
-  assert.equal(section.attrs.id, "cost");
-  const eyebrow = elements(section.content, "p").find(({ attrs }) => classes(attrs).includes("land-eyebrow"));
-  assert.ok(eyebrow);
-  assert.equal(elementText(eyebrow), "06 Cost");
-  assert.deepEqual(elements(section.content, "h2").map(elementText), ["Unlimited page views. No extra bill."]);
-  const norm = (e: ClosedElement) => elementText(e).replace(/\s+/g, " ").trim();
-  assert.deepEqual(elements(section.content, "h3").map(norm), [
-    "0 plans",
-    "0 fees for each event",
-    "0 cycles to top up",
-  ]);
-  const facts = elements(section.content, "div").filter(({ attrs }) => classes(attrs).includes("land-fact"));
-  assert.deepEqual(
-    facts.map((f) => elementText(elements(f.content, "p")[0])),
-    [
-      "This product has no plan and no tier. Each feature is in each install.",
-      "A busy day costs the same as a quiet day. Count each page view.",
-      "On a cloud engine, the canisters need no cycles. There is no balance to watch.",
-    ],
-  );
-  const note = elements(section.content, "p").find(({ attrs }) => classes(attrs).includes("land-note"));
-  assert.ok(note);
-  assert.equal(
-    elementText(note),
-    "Your engine already runs the app. Analytics adds no plan, no fee for each event and no cycles. You pay for your engine, and that is all.",
-  );
-});
-
 test("the built page names no cycle amount", async () => {
   const built = await builtIndex();
   for (const word of ["XDR", "million cycles", "trillion cycles"]) assert.ok(!built.includes(word), word);
 });
 
-test("faq section: six questions", () => {
+test("faq section: four questions", () => {
   const section = labelledSection("faq-title");
   assert.equal(section.attrs.id, "faq");
   const eyebrow = elements(section.content, "p").find(({ attrs }) => classes(attrs).includes("land-eyebrow"));
   assert.ok(eyebrow);
-  assert.equal(elementText(eyebrow), "08 Questions");
+  assert.equal(elementText(eyebrow), "07 Questions");
   assert.deepEqual(elements(section.content, "h2").map(elementText), ["Before you install."]);
   const details = elements(section.content, "details");
-  assert.equal(details.length, 6);
+  assert.equal(details.length, 4);
   for (const d of details) assert.equal(elements(d.content, "summary").length, 1);
   assert.deepEqual(
     details.map((d) => elementText(elements(d.content, "summary")[0])),
     [
       "What is a cloud engine?",
       "Can I count a site that does not run on my engine?",
-      "Do I need a cookie banner?",
-      "Who can see my numbers?",
       "How do I upgrade?",
       "Can I build it from the source?",
     ],
   );
   assert.deepEqual(
     details.map((d) => d.attrs.open !== undefined),
-    [true, false, false, false, false, false],
+    [true, false, false, false],
   );
   assert.deepEqual(links(section.content), [
     ["https://opencloud.org", "Open Cloud"],
@@ -617,15 +553,7 @@ test("main sections come in order", () => {
       depth++;
     }
   }
-  assert.deepEqual(ids, ["zero", "receipt", "compare", "features", "install", "cost", "limits", "faq"]);
-});
-
-test("landing.css: the cost box is one column on a phone, the zero is giant", () => {
-  const rules = cssRules(readStyle("landing"));
-  const narrow = rules.find((r) => r.media === "(max-width: 900px)" && r.selectors.includes(".land .land-cost"));
-  assert.equal(narrow?.decls["grid-template-columns"], "minmax(0, 1fr)");
-  const zero = rules.find((r) => r.media === null && r.selectors.includes(".land .land-fact-n"));
-  assert.equal(zero?.decls["font-size"], "clamp(88px, 12vw, 176px)");
+  assert.deepEqual(ids, ["zero", "receipt", "features", "compare", "limits", "install", "faq"]);
 });
 
 test("index.html has no style element or style attribute", () => {
@@ -774,15 +702,14 @@ test("built index.html has one header, one footer, the nav and the theme button"
   const nav = elements(header.content, "nav").find(({ attrs }) => attrs["aria-label"] === "Main");
   assert.ok(nav, "Main navigation");
   assert.deepEqual(links(nav.content), [
-    ["#receipt", "Privacy"],
-    ["#compare", "Compare"],
+    ["#zero", "Privacy"],
     ["#features", "Features"],
+    ["#compare", "Compare"],
     ["#install", "Install"],
-    ["#cost", "Cost"],
     ["/docs/index.html", "Docs"],
     [GITHUB_URL, "GitHub"],
   ]);
-  for (const id of ["receipt", "compare", "features", "install", "cost"]) {
+  for (const id of ["zero", "compare", "features", "install"]) {
     assert.equal(tags.filter(({ attrs }) => attrs.id === id).length, 1, id);
   }
   const pill = elements(header.content, "a").find(({ attrs }) => classes(attrs).includes("dash-pill"));
@@ -796,20 +723,6 @@ test("built index.html has one header, one footer, the nav and the theme button"
   assert.ok(!built.includes("%"));
 });
 
-function checkCommand(markup: string, id: string) {
-  const chip = elements(markup, "div").find(({ attrs }) => classes(attrs).includes("land-cmd"));
-  assert.ok(chip, id);
-  assert.equal(codeText(chip.content, id).replace(/<\/?em>/g, ""), "icp deploy -e ic --engine my-engine");
-  const [button, ...otherButtons] = elements(chip.content, "button");
-  assert.equal(otherButtons.length, 0);
-  assert.ok(button);
-  assert.ok(classes(button.attrs).includes("land-cmd-copy"));
-  assert.equal(button.attrs.type, "button");
-  assert.equal(button.attrs["data-copy"], id);
-  assert.equal(button.attrs["aria-live"], "polite");
-  assert.equal(elementText(button), "Copy");
-}
-
 test("built hero has the headline, the lede and the install actions", async () => {
   const built = await builtIndex();
   const heading = "Analytics that never leaves your engine.";
@@ -820,14 +733,14 @@ test("built hero has the headline, the lede and the install actions", async () =
   const hero = elements(built, "div").find(({ attrs }) => classes(attrs).includes("land-hero"));
   assert.ok(hero, "Hero");
   assert.deepEqual(elements(hero.content, "p").map(elementText), [
-    "● Web analytics for apps on an ICP cloud engine",
-    "Two canisters on your own cloud engine count the visits and keep the data. No cookies. No consent banner. No third party. No server to run. Unlimited page views, with no extra bill.",
+    "● Web analytics for ICP cloud engines",
+    "Two canisters on your own cloud engine count the visits and keep the data. No cookies, no third party, no extra bill.",
   ]);
   assert.deepEqual(links(hero.content), [
     ["https://opencloud.org", "cloud engine"],
     ["#install", "Install it"],
   ]);
-  checkCommand(hero.content, "hero-cmd");
+  assert.ok(!hero.content.includes("land-cmd"));
   assert.doesNotMatch(elementText(hero), otherProducts);
   assert.doesNotMatch(elementText(hero), /\b(?:cycles|costs)\b/i);
 });
@@ -860,9 +773,9 @@ test("built end band has its headline, install actions and footer", async () => 
   assert.ok(actions);
   assert.deepEqual(links(actions.content), [
     ["#install", "Install it"],
-    [dashboardUrl, "Open the live dashboard"],
+    [dashboardUrl, "Live dashboard"],
   ]);
-  checkCommand(actions.content, "end-cmd");
+  assert.ok(!band.content.includes("land-cmd"));
   const footers = elements(band.content, "footer");
   assert.equal(footers.length, 1);
   assert.ok(classes(footers[0].attrs).includes("land-footer"));
