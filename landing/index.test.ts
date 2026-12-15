@@ -306,14 +306,14 @@ test("built install terminal matches the docs page and the deploy copy source", 
     const bundle = strip(codeText(docs, "docs-bundle")).split("\n");
     const install = elements(built, "section").find(({ attrs }) => attrs.id === "install");
     assert.ok(install);
-    const cmds = elements(codeText(install.content, "install-deploy"), "span").map((l) => strip(l.content));
+    const joinLines = (s: string) => s.replace(/ \\\n {2}/g, " ");
+    const cmds = elements(codeText(install.content, "install-deploy"), "span").map((l) => joinLines(strip(l.content)));
     assert.deepEqual(cmds, DEPLOY_LINES(GITHUB_URL));
     for (const c of cmds) assert.ok(bundle.includes(c), c);
     assert.equal(strip(codeText(built, "install-snippet")), strip(codeText(docs, "docs-snippet")));
-    assert.equal(
-      decode(codeText(built, "install-deploy").replace(/<[^>]+>/g, "")),
-      DEPLOY_LINES(GITHUB_URL).join("\n"),
-    );
+    const copied = decode(codeText(built, "install-deploy").replace(/<[^>]+>/g, ""));
+    assert.ok(copied.startsWith(`curl -fsSLO \\\n  ${GITHUB_URL}/`), copied);
+    assert.equal(joinLines(copied), DEPLOY_LINES(GITHUB_URL).join("\n"));
     assert.ok(built.includes(`${GITHUB_URL}/releases/latest/download/cloud-engine-analytics.tar.gz`));
     assert.ok(!built.includes("%"));
   } finally {

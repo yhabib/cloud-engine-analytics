@@ -128,16 +128,8 @@ html {
   color: transparent;
 }
 
-.land .land-hero-row {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: end;
-  gap: 28px clamp(24px, 4.5vw, 64px);
-  margin-top: clamp(28px, 4vw, 52px);
-}
-
 .land .land-lede {
-  margin: 0;
+  margin: clamp(28px, 4vw, 52px) 0 0;
   max-width: 46ch;
   font-size: clamp(18px, 1.7vw, 22px);
   line-height: 1.4;
@@ -154,12 +146,6 @@ html {
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
-}
-
-.land .land-hero .land-cta {
-  flex-wrap: nowrap;
-  justify-content: flex-end;
-  min-width: 0;
 }
 
 /* Content sections */
@@ -581,6 +567,7 @@ html {
 
 .land .land-say b {
   font-weight: 500;
+  white-space: nowrap;
   padding: 0 0.2em;
   border-radius: 0.22em;
   background: var(--dash-chip-hover);
@@ -942,6 +929,7 @@ html {
   color: var(--dash-code-em);
 }
 
+.land-hero .land-cta,
 .land-band .land-cta {
   margin-top: clamp(28px, 4vw, 44px);
 }
@@ -1039,15 +1027,6 @@ html {
 
   .dash.land {
     font-size: 16px;
-  }
-
-  .land .land-hero-row {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .land .land-hero .land-cta {
-    flex-wrap: wrap;
-    justify-content: flex-start;
   }
 
   .land-band .land-footer {
