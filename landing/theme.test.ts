@@ -14,16 +14,19 @@ import { mountTheme, nextTheme, readTheme, resolveTheme } from "@cloud-engine-an
 type Tag = { name: string; attrs: Record<string, string | true | undefined> };
 const startTags = (html: string): Tag[] => rawStartTags(html) as Tag[];
 
-test("readTheme defaults to light", () => {
-  for (const v of [undefined, null, "", "Dark", "auto", 3]) assert.equal(readTheme(v), "light");
+test("readTheme defaults to system", () => {
+  for (const v of [undefined, null, "", "Dark", "auto", 3]) assert.equal(readTheme(v), "system");
   for (const v of ["light", "dark", "system"]) assert.equal(readTheme(v), v);
 });
 
-test("nextTheme cycles light, dark, system", () => {
-  assert.equal(nextTheme("light"), "dark");
-  assert.equal(nextTheme("dark"), "system");
-  assert.equal(nextTheme("system"), "light");
-  assert.equal(nextTheme("bogus"), "dark");
+test("nextTheme goes from system to the other theme first", () => {
+  assert.equal(nextTheme("system", false), "dark");
+  assert.equal(nextTheme("dark", false), "light");
+  assert.equal(nextTheme("light", false), "system");
+  assert.equal(nextTheme("system", true), "light");
+  assert.equal(nextTheme("light", true), "dark");
+  assert.equal(nextTheme("dark", true), "system");
+  assert.equal(nextTheme("bogus", true), "light");
 });
 
 test("resolveTheme", () => {
@@ -31,7 +34,8 @@ test("resolveTheme", () => {
   assert.equal(resolveTheme("dark", false), "dark");
   assert.equal(resolveTheme("system", true), "dark");
   assert.equal(resolveTheme("system", false), "light");
-  assert.equal(resolveTheme(null, true), "light");
+  assert.equal(resolveTheme(null, true), "dark");
+  assert.equal(resolveTheme(null, false), "light");
 });
 
 function fakes(stored: string | null, { throwing = false }: { throwing?: boolean } = {}) {
@@ -77,27 +81,27 @@ test("mountTheme applies the stored state and renders the button", () => {
   assert.match(f.button.innerHTML, /aria-hidden="true"/);
 });
 
-test("click cycles, saves, applies and updates label and title", () => {
+test("a new visitor gets the system theme, and each click saves and applies", () => {
   const f = fakes(null);
-  mountTheme(f.button, f);
-  assert.equal(f.root.dataset.theme, "light");
-  assert.equal(f.attrs["aria-label"], "Theme: Light");
-  const icons = [f.button.innerHTML];
-  f.listeners.click();
-  assert.equal(f.store.saved.theme, "dark");
-  assert.equal(f.root.dataset.theme, "dark");
-  assert.equal(f.attrs["aria-label"], "Theme: Dark");
-  icons.push(f.button.innerHTML);
   f.mq.matches = true;
-  f.listeners.click();
-  assert.equal(f.store.saved.theme, "system");
+  mountTheme(f.button, f);
   assert.equal(f.root.dataset.theme, "dark");
-  assert.equal(f.attrs.title, "Theme: System");
-  icons.push(f.button.innerHTML);
-  assert.equal(new Set(icons).size, 3);
+  assert.equal(f.attrs["aria-label"], "Theme: System");
+  const icons = [f.button.innerHTML];
   f.listeners.click();
   assert.equal(f.store.saved.theme, "light");
   assert.equal(f.root.dataset.theme, "light");
+  assert.equal(f.attrs["aria-label"], "Theme: Light");
+  icons.push(f.button.innerHTML);
+  f.listeners.click();
+  assert.equal(f.store.saved.theme, "dark");
+  assert.equal(f.root.dataset.theme, "dark");
+  assert.equal(f.attrs.title, "Theme: Dark");
+  icons.push(f.button.innerHTML);
+  assert.equal(new Set(icons).size, 3);
+  f.listeners.click();
+  assert.equal(f.store.saved.theme, "system");
+  assert.equal(f.root.dataset.theme, "dark");
 });
 
 test("a media change applies only in system", () => {
@@ -120,10 +124,11 @@ test("a media change applies only in system", () => {
 
 test("storage errors are ignored", () => {
   const f = fakes(null, { throwing: true });
+  f.mq.matches = true;
   mountTheme(f.button, f);
-  assert.equal(f.root.dataset.theme, "light");
-  f.listeners.click();
   assert.equal(f.root.dataset.theme, "dark");
+  f.listeners.click();
+  assert.equal(f.root.dataset.theme, "light");
 });
 
 function runInline(
@@ -156,12 +161,13 @@ function runInline(
 
 test("inline script resolves each stored value", () => {
   assert.equal(runInline(undefined), "light");
+  assert.equal(runInline(undefined, { dark: true }), "dark");
   assert.equal(runInline("light", { dark: true }), "light");
   assert.equal(runInline("dark"), "dark");
   assert.equal(runInline("system", { dark: true }), "dark");
   assert.equal(runInline("system", { dark: false }), "light");
-  assert.equal(runInline("junk", { dark: true }), "light");
-  assert.equal(runInline(undefined, { throwing: true }), "light");
+  assert.equal(runInline("junk", { dark: true }), "dark");
+  assert.equal(runInline(undefined, { throwing: true, dark: true }), "dark");
 });
 
 test("renderTheme is the inline script then the module", () => {
