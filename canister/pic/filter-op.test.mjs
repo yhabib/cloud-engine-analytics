@@ -1,4 +1,4 @@
-// Filter.op: a caller without op, with op null and with op is get the same result; the other conditions are stubbed for now.
+// Filter.op: a caller without op, with op null and with op is get the same result; isNot, contains and entryPage are checked below.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { beacon, headWasm, idlFactoryWithOp, identities, installCanister, startPic, okOf } from "./setup.mjs";
@@ -55,13 +55,29 @@ test("a caller without op, with op null and with op is get the same result", asy
   assert.deepEqual(okOf(await query(filtersOf([{ is: null }]))), old);
 });
 
-// STUB: these tests expect the trap of the stub. The task that implements the conditions replaces them.
-for (const [name, filters] of [
-  ["STUB: op isNot is rejected for now", filtersOf([{ isNot: null }])],
-  ["STUB: op contains is rejected for now", filtersOf([{ contains: null }])],
-  ["STUB: dimension entryPage is rejected for now", [{ dimension: "entryPage", keys: ["/"], op: [] }]],
-]) {
-  test(name, async () => {
-    await assert.rejects(query(filters), /not implemented/);
-  });
-}
+const views = async (filters) => okOf(await query(filters)).total.views;
+
+test("path isNot", async () => {
+  assert.equal(await views(filtersOf([{ isNot: null }])), 1n);
+});
+
+test("path contains is case-insensitive", async () => {
+  assert.equal(await views([{ dimension: "path", keys: ["DOC"], op: [{ contains: null }] }]), 2n);
+  assert.equal(await views([{ dimension: "path", keys: ["nothing"], op: [{ contains: null }] }]), 0n);
+});
+
+test("entryPage is: the sessions that started on the page", async () => {
+  assert.equal(await views([{ dimension: "entryPage", keys: ["/"], op: [{ is: null }] }]), 2n);
+  assert.equal(await views([{ dimension: "entryPage", keys: ["/docs"], op: [] }]), 1n);
+  assert.equal(await views([{ dimension: "entryPage", keys: ["/"], op: [{ isNot: null }] }]), 1n);
+});
+
+test("conversions counts the visitors of an isNot filter", async () => {
+  const r = okOf(await withOp.conversions(SITE, DAY, DAY, filtersOf([{ isNot: null }])));
+  assert.equal(r.visitors, 1n);
+});
+
+test("an invalid contains key is rejected", async () => {
+  const r = await query([{ dimension: "path", keys: [""], op: [{ contains: null }] }]);
+  assert.deepEqual(r, { err: "invalid filter" });
+});
