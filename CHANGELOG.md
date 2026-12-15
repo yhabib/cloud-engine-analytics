@@ -60,6 +60,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 ### Changed
 
 - Landing page: shorter copy. The Cost section and the hero and end-band command chips are gone, the table has 6 rows with this product first, the limits are one list, the FAQ has 4 questions, and the install Copy buttons copy the visible lines.
+- Landing page and dashboard app: a visitor with no saved theme gets the system theme (light or dark) on the first paint instead of light. From System, the first click on the theme button shows the other theme.
 - Dashboard app: fields, buttons, cards, tables, menus and dialogs use the warm paper and ink colours of the dashboard in both themes instead of cool greys, the small grey text is darker, and each button gets smaller for a moment when you press it.
 - Dashboard app: the page uses one agent for each identity, so it fetches the subnet node keys one time instead of three times, and it keeps the keys for 24 hours instead of 5 minutes.
 - Dashboard app: the switch row under the site chart centers its switches and notes on one line, and the Previous period switch is named "Compare with previous period".
