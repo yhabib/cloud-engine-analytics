@@ -88,3 +88,39 @@ for (const theme of ["light", "dark"] as const) {
     });
   });
 }
+
+const DATA_TOKENS = {
+  light: {
+    "--dash-surface": "rgb(255, 255, 255)",
+    "--dash-data": "rgb(52, 81, 209)",
+    "--dash-data-prev": "rgb(164, 177, 234)",
+    "--dash-data-wash": "rgb(227, 231, 249)",
+    "--dash-data-wash-2": "rgb(205, 212, 244)",
+  },
+  dark: {
+    "--dash-surface": "rgb(29, 27, 24)",
+    "--dash-data": "rgb(142, 164, 255)",
+    "--dash-data-prev": "rgb(80, 89, 128)",
+    "--dash-data-wash": "rgb(56, 60, 79)",
+    "--dash-data-wash-2": "rgb(69, 75, 105)",
+  },
+} as const;
+
+for (const theme of ["light", "dark"] as const) {
+  test(`surface and data colour tokens (${theme} theme)`, async ({ page }) => {
+    await page.addInitScript((theme) => localStorage.setItem("theme", theme), theme);
+    await page.goto("/");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    // The build shortens a hex value, so a probe reads each token as a computed colour.
+    const values = await page.evaluate((names) => {
+      const probe = document.body.appendChild(document.createElement("i"));
+      const read = names.map((name) => {
+        probe.style.color = `var(${name})`;
+        return [name, getComputedStyle(probe).color];
+      });
+      probe.remove();
+      return Object.fromEntries(read);
+    }, Object.keys(DATA_TOKENS[theme]));
+    expect(values).toEqual(DATA_TOKENS[theme]);
+  });
+}
