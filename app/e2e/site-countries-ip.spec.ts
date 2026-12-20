@@ -18,7 +18,12 @@ test("with IP countries in the range the countries come from the IP", async ({ p
   );
   await page.goto(SITE);
 
-  await expect(page.getByText(IP_NOTE)).toBeVisible();
+  const countries = page.getByRole("tabpanel", { name: "Countries", exact: true });
+  await expect(countries.getByText(IP_NOTE)).toBeVisible();
+  // The Unknown row is not a known country.
+  await expect(countries.locator("[data-countries-known]")).toHaveText(
+    "Countries are known for 500 of 1,773 visitors.",
+  );
   const map = page.locator(".map");
   await expect(map.locator('.map-country--on[data-code="FR"]')).toHaveCount(1);
   await expect(map.locator('.map-country--on[data-code="DE"]')).toHaveCount(1);
@@ -34,7 +39,9 @@ test("with IP countries in the range the countries come from the IP", async ({ p
 
 test("without IP countries in the range the countries come from the time zone", async ({ page }) => {
   await page.goto(SITE);
-  await expect(page.getByText("Approximate, from the time zone.")).toBeVisible();
+  await expect(
+    page.getByRole("tabpanel", { name: "Countries", exact: true }).getByText("Approximate, from the time zone."),
+  ).toBeVisible();
 
   await page.getByRole("tab", { name: "Countries", exact: true }).click();
   const panel = page.getByRole("tabpanel", { name: "Countries", exact: true });

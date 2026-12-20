@@ -73,7 +73,17 @@ export function SiteRow({
             <span class="s-meta">
               <span class="s-cell" data-change={direction}>
                 {hour === null &&
-                  (change === null ? "–" : `${change > 0 ? "↑" : change < 0 ? "↓" : "–"} ${formatChange(change)}`)}
+                  (site.silent ? (
+                    "–"
+                  ) : change === null ? (
+                    <span title="No visitors in the 24 hours before">New</span>
+                  ) : (
+                    <>
+                      {change !== 0 && <span aria-hidden="true">{change > 0 ? "▲ " : "▼ "}</span>}
+                      <span class="visually-hidden">{change > 0 ? "Up " : change < 0 ? "Down " : ""}</span>
+                      {formatChange(change)}
+                    </>
+                  ))}
               </span>
               <span class="s-cell">
                 {hour === null && (

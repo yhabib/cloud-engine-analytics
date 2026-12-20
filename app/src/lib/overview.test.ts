@@ -11,7 +11,7 @@ import {
   SORTS,
   sortSites,
   summarize,
-  siteSentence,
+  siteSummary,
 } from "./overview.ts";
 
 const T = 500000;
@@ -126,20 +126,21 @@ describe("overview", () => {
     expect(hourLabel(toHour, 23)).toBe("13:00, this hour so far");
   });
 
-  it("builds the sentence parts for one or many sites", () => {
-    expect(siteSentence(["landing"], { value: 1, previous: 0, change: null })).toEqual({
-      subject: "landing",
-      count: "1 visitor",
+  it("builds the summary line for one or many sites", () => {
+    expect(siteSummary(1, { value: 1, previous: 0, change: null })).toEqual({
+      text: "1 site, 1 visitor in the last 24 hours.",
+      word: null,
       change: null,
       direction: "new",
     });
-    expect(siteSentence(["landing", "shop"], { value: 1120, previous: 1000, change: 12 })).toEqual({
-      subject: "2 sites",
-      count: "1,120 visitors",
-      change: "Up 12%",
+    expect(siteSummary(2, { value: 1120, previous: 1000, change: 12 })).toEqual({
+      text: "2 sites, 1,120 visitors in the last 24 hours.",
+      word: "Up",
+      change: "12%",
       direction: "up",
     });
-    expect(siteSentence(["landing"], { value: 96, previous: 100, change: -4 }).change).toBe("Down 4%");
+    expect(siteSummary(1, { value: 96, previous: 100, change: -4 })).toMatchObject({ word: "Down", change: "4%" });
+    expect(siteSummary(1, { value: 5, previous: 5, change: 0 })).toMatchObject({ word: "", change: "0%" });
   });
 
   it("filters sites by case-insensitive trimmed substring", () => {

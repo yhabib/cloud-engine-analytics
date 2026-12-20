@@ -59,12 +59,14 @@ export function hourLabel(toHour: number, index: number): string {
   return index === 23 ? `${utc(index)}, this hour so far` : `${utc(index)} to ${utc(index + 1)}`;
 }
 
-export function siteSentence(ids: readonly string[], visitors: MetricSummary) {
+// The line under the title of the index: the count of sites, the visitors, and the change as a number.
+export function siteSummary(sites: number, visitors: MetricSummary) {
   const { value, change } = visitors;
   return {
-    subject: ids.length === 1 ? ids[0] : `${formatCount(ids.length)} sites`,
-    count: `${formatCount(value)} ${value === 1 ? "visitor" : "visitors"}`,
-    change: change === null ? null : `${change < 0 ? "Down" : "Up"} ${formatChange(change)}`,
+    text: `${formatCount(sites)} ${sites === 1 ? "site" : "sites"}, ${formatCount(value)} ${value === 1 ? "visitor" : "visitors"} in the last 24 hours.`,
+    // "Up", "Down" or "" for no change; null when the 24 hours before have no visitors.
+    word: change === null ? null : change > 0 ? "Up" : change < 0 ? "Down" : "",
+    change: change === null ? null : formatChange(change),
     direction: changeDirection(change),
   };
 }

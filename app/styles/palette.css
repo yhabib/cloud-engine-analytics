@@ -1,0 +1,148 @@
+/* The command palette: a modal dialog near the top, with one field and one list. No open animation. */
+.dash .palette {
+  top: 12vh;
+  width: min(560px, calc(100vw - 16px));
+  max-width: none;
+  max-height: none;
+  margin: 0 auto;
+  padding: 0;
+  border: 1px solid var(--dash-rule);
+  border-radius: 12px;
+  background: var(--dash-menu);
+  color: var(--dash-ink);
+  box-shadow: var(--dash-menu-shadow);
+  overflow: hidden;
+}
+
+.dash .palette::backdrop {
+  background: var(--color-overlay);
+}
+
+.dash .palette-search {
+  height: 52px;
+  padding: 0 8px 0 16px;
+}
+
+.dash .palette-search input {
+  font-size: var(--t-15);
+}
+
+/* Shown where there is no Escape key. */
+.dash .palette-close {
+  display: none;
+  height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--dash-ink-2);
+  font: inherit;
+  font-size: var(--t-14);
+  cursor: pointer;
+}
+
+.dash .palette-list {
+  max-height: min(420px, 100dvh - 12vh - 120px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--dash-wash-2) transparent;
+}
+
+.dash .palette-group {
+  padding: 10px 10px 4px;
+  color: var(--dash-ink-3);
+  font-size: var(--t-12);
+  font-weight: 500;
+}
+
+.dash .palette-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 7px;
+  font-size: var(--t-14);
+  cursor: pointer;
+  scroll-margin: 6px;
+}
+
+.dash .palette-item[aria-selected="true"] {
+  background: var(--dash-wash-2);
+}
+
+.dash .palette-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dash .palette-label small {
+  margin-left: 8px;
+  color: var(--dash-ink-3);
+  font-size: var(--t-13);
+}
+
+.dash .palette-note {
+  flex: none;
+  color: var(--dash-ink-3);
+  font-size: var(--t-13);
+}
+
+.dash .palette-foot {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 8px 16px;
+  border-top: 1px solid var(--dash-rule);
+  color: var(--dash-ink-3);
+  font-size: var(--t-12);
+}
+
+.dash .palette-foot kbd:not(:first-child):not(:nth-child(2)) {
+  margin-left: 10px;
+}
+
+/* A panel that the palette scrolls to stays clear of the sticky control bar. */
+.dash #report section,
+.dash .settings__section {
+  scroll-margin-top: 72px;
+}
+
+.dash #report section:focus,
+.dash .settings__section:focus {
+  outline: 0;
+}
+
+@media (max-width: 899px), (pointer: coarse) {
+  .dash .palette {
+    top: 8px;
+  }
+
+  .dash .palette-list {
+    max-height: calc(100dvh - 140px);
+  }
+
+  /* 16 px keeps iOS from zooming into the field. */
+  .dash .palette-search input {
+    font-size: 16px;
+  }
+
+  .dash .palette-close {
+    display: block;
+  }
+
+  .dash .palette-item {
+    min-height: 44px;
+  }
+
+  .dash .palette-item .keys-key,
+  .dash .palette-foot {
+    display: none;
+  }
+}

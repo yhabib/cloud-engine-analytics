@@ -80,8 +80,7 @@ export function ChartTip({
             <div class="plot-tip-row">
               <span>Change</span>
               <b style={{ color: `var(--dash-${tone})` }}>
-                {pct > 0 ? "+" : pct < 0 ? "−" : ""}
-                {Math.abs(pct)}%
+                {change?.direction === "new" ? "New" : `${pct > 0 ? "+" : pct < 0 ? "−" : ""}${Math.abs(pct)}%`}
               </b>
             </div>
           )}

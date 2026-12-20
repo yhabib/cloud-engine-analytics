@@ -12,7 +12,9 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 ### Added
 
 - Dashboard app: a build with `ANALYTICS_CANISTER_ID` publishes `/.well-known/ic-architecture`, so that an AI agent with an ICP connector finds the analytics canister. It gives no new access. Build with `AGENT_MANIFEST=off` to leave it out.
+- Dashboard app: a command palette behind the "Jump to" button and Ctrl+K (Cmd+K on a Mac), on the sites page, the site page and the settings page. It finds sites, periods, metrics, the panels of the page and the settings sections. The keyboard shortcuts stay on `?`.
 - Analytics canister: a new query `get_api_doc()` returns a markdown guide to the API for an AI agent (day and hour numbers, read-only queries, filters, limits). Each caller can call it. It is a constant text.
+- Sites page: a signed-in user who is not an owner sees the line "You are signed in as a viewer. Owners see all sites.", with the principal, a Copy button and a link to Settings.
 - Dashboard app: the filter menu and address support "is not" (`!`), "contains" (`~`) and the Entry page dimension (`f.entryPage`), and filter chips show the condition.
 - Analytics canister: `Filter` takes an optional `op` (is, is not, contains) and there is a new filter dimension `entryPage`; callers that do not send `op` are unchanged.
 - Dashboard app: a filter chip opens the filter menu on its own dimension, so a value can be changed without removing the chip first.
@@ -57,10 +59,15 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 - Analytics canister: `system func inspect` rejects the admin update calls with "not an owner" before they run when the caller is neither an owner nor a controller.
 - Dashboard app: sends a Content-Security-Policy, `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin`.
 - Releases: `scripts/release.sh --live vX.Y.Z` checks that the live backend reports the version of the tag.
+- Dashboard app: a Share button in the control row of the site page. "Copy link" copies the address of the view. "Copy summary" copies one sentence, for example "landing had 1,773 visitors in the last 30 days. Up 40% on the 30 days before." "Copy picture" and "Download picture" give a PNG of 1200 x 630 with the sentence, the six numbers and the bars, in the theme of the page. The browser makes the picture, and nothing is sent. The menu says if the site is public or private.
 
 ### Changed
 
+- Dashboard app: the chart has blue bars that fill their slots (62% of a slot, 40 px at most), a lighter bar for the compared period, a gutter for the scale labels, a zero line, and a block "No data before <date>" for the days before the first stored day of the site. The chart is 280 px high (200 px under 900 px).
+- Site page: the overview panel has a switch "Over time" and "By hour". "By hour" shows the visitors of the last 7 days as a grid of days and hours in the zone of the site (`view=hours`). The switch is hidden in Realtime and with a filter.
+- Dashboard app: the tiles and the chart are one panel. Each tile shows the change against the compared period, or "New" when that period has no data, and the value before moved to the tooltip. The foot of the panel gives the change in words, the best day and the legend. The notes on visitors, visit duration and time zones are behind an info button.
 - Dashboard app: the site page starts with one control row and then the numbers. The large sentence, its metric menu (key C) and the gradient are gone. The periods read Today, Yesterday, 7 days, 30 days, This month, 12 months and Custom. The live count reads "N online", sits beside Filter, opens Realtime and shows as pressed there. Under 900 px the period is one menu button.
+- Sites page: the list of sites is one panel with a short title, a summary line with the change, hour bars in the data colour and, for an owner with three sites or fewer, an "Add a site" row. The sentence at the top is gone.
 - Landing page: shorter copy. The Cost section and the hero and end-band command chips are gone, the table has 6 rows with this product first, the limits are one list, the FAQ has 4 questions, and the install Copy buttons copy the visible lines.
 - Landing page: section headings are smaller (64 px at most) and have 20 px of space under the eyebrow, the Install heading spans the full width above the steps, and the terminal has an edge in the dark theme.
 - Landing page: the "Install it" button sits under the hero text, the curl command breaks after `-fsSLO`, the compare heading breaks after "away." and the number chips do not split.
@@ -84,6 +91,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ### Fixed
 
+- Dashboard app: it sends its `Content-Security-Policy`, `X-Content-Type-Options` and `Referrer-Policy` again, from `app/public/_headers`; the `@dfinity/static-site` recipe does not read `.ic-assets.json5`. The browser caches the hashed files in `/assets/` for a year and the fonts of the app and the landing page for a week, so a page load no longer revalidates them.
 - Dashboard app: the chart stays in place while the pointer reads a day; the visitors note and the change of each metric keep their room while hidden.
 
 ## 0.1.0

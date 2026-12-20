@@ -8,8 +8,10 @@ import {
   brushText,
   bucketWhen,
   chartLabel,
+  firstDataIndex,
   gridLines,
   niceMax,
+  noDataLabel,
   barPath,
   partialIndex,
   plotCoordinates,
@@ -65,11 +67,11 @@ test("barHeights and gridLines", () => {
   assert.deepEqual(barHeights([5], 0), [0]);
   assert.deepEqual(
     gridLines(2000, "visitors").map((g) => g.label),
-    ["2,000", "1,000"],
+    ["2,000", "", "1,000", ""],
   );
   assert.deepEqual(
     gridLines(1, "views-per-session").map((g) => g.label),
-    ["1.0", "0.5"],
+    ["1.0", "", "0.5", ""],
   );
 });
 
@@ -123,11 +125,11 @@ test("barHeights gives null for null values", () => {
 test("gridLines for bounce-rate reads as percents", () => {
   assert.deepEqual(
     gridLines(0.5, "bounce-rate").map((g) => g.label),
-    ["50%", "25%"],
+    ["50%", "", "25%", ""],
   );
   assert.deepEqual(
     gridLines(1, "bounce-rate").map((g) => g.label),
-    ["100%", "50%"],
+    ["100%", "", "50%", ""],
   );
 });
 
@@ -230,7 +232,7 @@ test("scale labels follow the data and bounce rates stay within 100%", () => {
   ] as const) {
     assert.deepEqual(
       gridLines(scaleTop([max, 1], "visitors"), "visitors").map(({ label }) => label),
-      [top, half],
+      [top, "", half, ""],
     );
   }
   assert.equal(scaleTop([0.9, 1.1], "bounce-rate"), 1);
@@ -241,7 +243,7 @@ test("scale labels follow the data and bounce rates stay within 100%", () => {
   assert.equal(scaleTop([4000], "visit-duration"), 7200);
   assert.deepEqual(
     gridLines(scaleTop([92], "visit-duration"), "visit-duration").map(({ label }) => label),
-    ["2m 00s", "1m 00s"],
+    ["2m 00s", "", "1m 00s", ""],
   );
   assert.equal(
     barText(
@@ -258,42 +260,62 @@ test("scale labels follow the data and bounce rates stay within 100%", () => {
 });
 
 test("bar coordinates align with their buckets and keep zeros and gaps distinct", () => {
-  const { points } = plotCoordinates([10, 0, null, 0.1], 20, { width: 40, height: 100 });
+  const { points } = plotCoordinates([10, 0, null, 0.1], 20, { width: 100, height: 100 });
   assert.deepEqual(
     points.map((point) => point?.bar ?? null),
     [
-      { x: 1, y: 50, width: 8, height: 50 },
-      { x: 11, y: 100, width: 8, height: 0 },
+      { x: 4.75, y: 50, width: 15.5, height: 50 },
+      { x: 29.75, y: 100, width: 15.5, height: 0 },
       null,
-      { x: 31, y: 98, width: 8, height: 2 },
+      { x: 79.75, y: 98, width: 15.5, height: 2 },
     ],
   );
 });
 
-test("a bar is at most 24 px wide, and 11 px when two share a slot", () => {
+test("a bar is 62% of its slot, from 3 px to 40 px", () => {
   const size = { width: 1000, height: 100 };
-  const single = plotCoordinates([10, 20], 20, size);
-  assert.equal(single.slot, 500);
-  assert.equal(single.points[0]?.bar.width, 24);
-  assert.deepEqual(single.previousBars, []);
-  const pair = plotCoordinates([10, 20], 20, size, [5, 10]);
-  assert.equal(pair.paired, true);
-  assert.equal(pair.points[0]?.bar.width, 11);
-  assert.equal(pair.previousBars[0]?.width, 11);
-  // previous on the left, current on the right, one slot
-  assert.ok((pair.previousBars[0]?.x ?? 0) + 11 <= (pair.points[0]?.bar.x ?? 0));
-  assert.ok((pair.points[0]?.bar.x ?? 0) + 11 <= 500);
+  const width = (count: number) => plotCoordinates(Array(count).fill(10), 20, size).points[0]?.bar.width ?? 0;
+  assert.equal(Number(width(30).toFixed(1)), 20.7);
+  assert.equal(width(7), 40);
+  assert.equal(width(2), 40);
+  assert.equal(width(400), 2.5); // never wider than the slot
+  assert.equal(plotCoordinates(Array(250).fill(10), 20, size).points[0]?.bar.width, 3);
+  assert.deepEqual(plotCoordinates([10, 20], 20, size).previousBars, []);
 });
 
-test("a slot under 22 px with a comparison puts a thinner current bar over the previous one", () => {
-  const { points, previousBars, paired, slot } = plotCoordinates([10, 20], 20, { width: 40, height: 100 }, [10, 20]);
-  assert.equal(slot, 20);
+test("two bars in a slot are 38% of the slot each, 20 px at most, 2 px apart", () => {
+  const size = { width: 1000, height: 100 };
+  const pair = plotCoordinates([10, 20], 20, size, [5, 10]);
+  assert.equal(pair.paired, true);
+  assert.equal(pair.points[0]?.bar.width, 20);
+  assert.equal(pair.previousBars[0]?.width, 20);
+  // previous on the left, current on the right, one slot
+  assert.equal((pair.previousBars[0]?.x ?? 0) + 20 + 2, pair.points[0]?.bar.x);
+  assert.ok((pair.points[0]?.bar.x ?? 0) + 20 <= 500);
+  const thirty = plotCoordinates(Array(30).fill(10), 20, size, Array(30).fill(5));
+  assert.equal(Number(thirty.points[0]?.bar.width.toFixed(2)), 12.67);
+  assert.equal(Number(thirty.previousBars[0]?.width.toFixed(2)), 12.67);
+});
+
+test("a slot under 9 px with a comparison puts a thinner current bar over the previous one", () => {
+  const { points, previousBars, paired, slot } = plotCoordinates([10, 20], 20, { width: 16, height: 100 }, [10, 20]);
+  assert.equal(slot, 8);
   assert.equal(paired, false);
   const current = points[0]?.bar;
   const before = previousBars[0];
   assert.ok(current && before);
   assert.ok(current.width < before.width);
   assert.equal(current.x + current.width / 2, before.x + before.width / 2);
+});
+
+test("the first slot with data marks the days before the first stored day", () => {
+  const series = mk([0, 0, 0, 4, 5]).map((b, i) => ({ ...b, start: 100 + i }));
+  assert.equal(firstDataIndex(series, 103), 3);
+  assert.equal(firstDataIndex(series, 100), 0);
+  assert.equal(firstDataIndex(series, 90), 0);
+  assert.equal(firstDataIndex(series, 200), 0);
+  assert.equal(firstDataIndex(series, null), 0);
+  assert.equal(noDataLabel(Date.UTC(2026, 11, 3) / D), "No data before Dec 3");
 });
 
 test("previous bars line up with the current slots when the previous series is shorter", () => {

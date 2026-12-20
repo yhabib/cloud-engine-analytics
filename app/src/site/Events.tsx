@@ -206,5 +206,5 @@ function PropTabs(props: {
         {data.partial ? <p class="ledger-note">{FILTER_PARTIAL_NOTICE}</p> : null}
       </>
     ) : undefined;
-  return <Tabs title={`Properties of ${eventName}`} name="event-props" tabs={tabs} after={after} />;
+  return <Tabs title={`Properties of ${eventName}`} name="event-props" tabs={tabs} after={after} plain />;
 }

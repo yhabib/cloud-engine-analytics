@@ -4,6 +4,7 @@ import { AppHeader } from "../components/AppHeader.tsx";
 import { Footer } from "../components/Footer.tsx";
 import { SiteSwitcher, type SiteSwitcherHandle } from "../components/SiteSwitcher.tsx";
 import { Notice } from "../components/Notice.tsx";
+import { PaletteHost, usePalette } from "../components/PaletteHost.tsx";
 import { useAuth } from "../components/useAuth.ts";
 import { useClient } from "../components/useClient.ts";
 import { pageCanisterId } from "../lib/canister-id.ts";
@@ -24,7 +25,7 @@ import {
   sitePath,
 } from "../lib/shared.ts";
 import { readSingleKeys, shortcutOf, writeSingleKeys } from "../lib/shortcuts.ts";
-import { ActiveFilters, RuledRows } from "./BarList.tsx";
+import { ActiveFilters, PANEL_ROWS, RuledRows } from "./BarList.tsx";
 import { ChartPanel } from "./ChartPanel.tsx";
 import { CompareMenu } from "./CompareMenu.tsx";
 import { ControlBar } from "./ControlBar.tsx";
@@ -35,6 +36,7 @@ import { Live } from "./Live.tsx";
 import type { NoteRequest } from "./Notes.tsx";
 import { Pages } from "./Pages.tsx";
 import { ChartContext, type ChartLink } from "./scrub.ts";
+import { Share } from "./Share.tsx";
 import { Sources } from "./Sources.tsx";
 import type { SiteActions, SiteState } from "./types.ts";
 import { useSite } from "./useSite.ts";
@@ -90,11 +92,11 @@ function SiteView({ site }: { site: string }) {
   const view: SiteState = stale ? { ...shown.current, live: state.live } : state;
 
   const [bucket, setBucket] = useState<Bucket | null>(null);
-  const [lower, setLower] = useState<HTMLElement | null>(null);
   const controls = useRef<ChartLink["controls"]["current"]>(null);
-  const link = useMemo<ChartLink>(() => ({ bucket, setBucket, lower, controls }), [bucket, lower]);
+  const link = useMemo<ChartLink>(() => ({ bucket, setBucket, controls }), [bucket]);
 
   const [help, setHelp] = useState(false);
+  const palette = usePalette();
   const [picker, setPicker] = useState<"range" | "compare" | null>(null);
   const [noteRequest, setNoteRequest] = useState<NoteRequest | null>(null);
   const [singleKeys, setSingleKeys] = useState(() => readSingleKeys(safeStorage()));
@@ -156,6 +158,23 @@ function SiteView({ site }: { site: string }) {
     return () => document.removeEventListener("keydown", onKey);
   }, []);
 
+  // A command of the palette that this page runs, with the guards of the single keys.
+  const runCommand = (id: string) => {
+    if (id.startsWith("range:")) actions.selectRange(id.slice(6));
+    else if (id.startsWith("metric:")) {
+      const metric = id.slice(7);
+      const kind = kindOf(view, siteToday(view.siteZone));
+      if (metric !== "visit-duration" || kind === "day" || kind === "month") actions.selectMetric(metric);
+    } else if (id === "custom") {
+      if (!stale && view.stats && view.from !== null && view.to !== null) setPicker("range");
+    } else if (id === "compare") actions.selectCompare({ mode: state.compare.mode === "off" ? "previous" : "off" });
+    else if (id === "help") setHelp(true);
+    else if (id === "filter") {
+      const button = document.querySelector<HTMLButtonElement>(".bar .tool-btn");
+      if (button && !button.disabled) openFilter(button, null);
+    }
+  };
+
   const { stats } = view;
   const compared = picker === "compare" ? view.compared : null;
   const status = state.status;
@@ -203,7 +222,7 @@ function SiteView({ site }: { site: string }) {
           <AppHeader
             page="dashboard"
             auth={auth}
-            onJump={() => setHelp(true)}
+            onJump={palette.show}
             switcher={
               <SiteSwitcher
                 client={client}
@@ -234,12 +253,12 @@ function SiteView({ site }: { site: string }) {
               onToggle={() => actions.selectRange(view.range === "realtime" ? DEFAULT_RANGE : "realtime")}
             />
           }
+          share={<Share state={view} />}
         />
         <div class="dash-wrap">
           <ChartPanel state={view} actions={actions} />
           {firstLoad && <SkyFrame />}
         </div>
-        <div style="display: contents" ref={setLower} />
         <main class="dash-wrap dash-main">
           <p id="report-status" class="visually-hidden" role="status">
             {text}
@@ -250,6 +269,19 @@ function SiteView({ site }: { site: string }) {
         </main>
       </div>
       <Footer client={client} />
+      <PaletteHost
+        open={palette.open}
+        onClose={palette.hide}
+        page="site"
+        site={site}
+        canister={canister ?? undefined}
+        range={view.range}
+        comparing={state.compare.mode !== "off"}
+        auth={auth}
+        client={client}
+        onSite={actions.selectSite}
+        onRun={runCommand}
+      />
       {help && (
         <Help
           open
@@ -352,17 +384,20 @@ function Report({
       >
         <div class="ledger">
           {state.range === "realtime" && <p class="ledger-window">Today ({state.siteZone.zone})</p>}
-          <div class="ledger-cols">
+          <div class="ledger-grid">
+            <Sources stats={stats} onFilter={onFilter} />
             <Pages
               stats={stats}
               owner={state.owner}
               filtered={state.filters.length > 0 || state.recut}
               onFilter={onFilter}
             />
-            <Sources stats={stats} onFilter={onFilter} />
+            {/* The slot keeps the place of the panel while its code loads. */}
+            <div class="ledger-slot">
+              <LazyPlaces stats={stats} onFilter={onFilter} />
+            </div>
+            <Devices stats={stats} onFilter={onFilter} />
           </div>
-          <LazyPlaces stats={stats} onFilter={onFilter} />
-          <Devices stats={stats} onFilter={onFilter} />
           <div class={showNotes ? "ledger-pair" : "ledger-pair ledger-pair--single"}>
             <div class="ledger-pair__col">
               <LazyEvents state={state} onSelect={actions.selectEvent} onFilter={onFilter} />
@@ -383,12 +418,13 @@ function Report({
 
 function SkyFrame() {
   return (
-    <div class="dash-frame" aria-hidden="true">
+    <div class="panel overview dash-frame" aria-hidden="true">
       <div class="metric-row">
         {METRICS.map(({ id, unit }) => (
           <div key={id} class="metric-tile">
             <span class="metric-label">{unit}</span>
             <b class="metric-num">–</b>
+            <span class="metric-change" />
           </div>
         ))}
       </div>
@@ -396,6 +432,10 @@ function SkyFrame() {
         <div class="plot-grid" />
         <div class="plot-grid" />
       </div>
+      <div class="plot-axis">
+        <div class="plot-axis-track" />
+      </div>
+      <div class="overview-foot" />
     </div>
   );
 }
@@ -404,23 +444,18 @@ function ReportFrame() {
   return (
     <div class="ledger-parts" aria-busy="true">
       <div class="ledger">
-        {(
-          [
-            ["ledger-cols", ["Pages", "Sources"], 5],
-            ["ledger-strip", ["Countries", "Devices"], 4],
-          ] as const
-        ).map(([cls, titles, count]) => (
-          <div class={cls} key={cls}>
-            {titles.map((title) => (
-              <section class="ledger-section" key={title}>
-                <div class="ledger-head">
-                  <h2 class="ledger-title">{title}</h2>
-                </div>
-                <RuledRows count={count} />
-              </section>
-            ))}
-          </div>
-        ))}
+        <div class="ledger-grid">
+          {["Sources", "Pages", "Locations", "Devices"].map((title) => (
+            <section class="panel ledger-section" key={title}>
+              <div class="panel-head ledger-head">
+                <h2 class="panel-title ledger-title">{title}</h2>
+              </div>
+              <div class="panel-body">
+                <RuledRows count={PANEL_ROWS} />
+              </div>
+            </section>
+          ))}
+        </div>
       </div>
     </div>
   );

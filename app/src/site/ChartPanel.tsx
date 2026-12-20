@@ -1,16 +1,18 @@
 import { type DurationSummary, durationTotals } from "@cloud-engine-analytics/shared/metrics.ts";
-import { createPortal } from "preact/compat";
-import { useContext, useEffect, useLayoutEffect, useMemo, useState } from "preact/hooks";
+import type { ComponentChildren } from "preact";
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { placeMenu } from "../components/Menu.tsx";
+import { subline } from "../lib/headline.ts";
 import { bucketKey, partialIndex } from "../lib/plot.ts";
 import { chartMetric, kindOf, previousSeriesOf, seriesOf } from "../lib/series.ts";
-import { type Bucket, formatMetric, RANGES, unitOf } from "../lib/shared.ts";
+import { type Bucket, formatMetric, NOTE_RANGE, RANGES, unitOf } from "../lib/shared.ts";
 import { type DayTop, findSpikes, type Spike, weekdayOf } from "../lib/spikes.ts";
 import { siteToday } from "../lib/site-zone.ts";
 import { olderDaysNote, zoneNote } from "../lib/zone.ts";
 import { useDayTop } from "./ChartTip.tsx";
 import { MetricRow, VISITORS_NOTE } from "./MetricRow.tsx";
 import { ChartContext } from "./scrub.ts";
-import type { SiteActions, SiteState, SiteStats } from "./types.ts";
+import type { ChartView, SiteActions, SiteState, SiteStats } from "./types.ts";
 
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const DAY_MS = 86400000;
@@ -22,10 +24,10 @@ const durationDateFormat = new Intl.DateTimeFormat("en-US", {
 });
 
 export function ChartPanel({ state, actions }: { state: SiteState; actions: SiteActions }) {
-  const { lower } = useContext(ChartContext);
   const mode = state.compare.mode;
   const [chart, setChart] = useState<typeof import("./Chart.tsx")>();
   const { Chart, ChartAxis } = chart ?? {};
+  const [heat, setHeat] = useState<typeof import("./Heatmap.tsx")>();
   // Fetch the plot code while the dashboard loads the report.
   useEffect(() => {
     let active = true;
@@ -42,6 +44,22 @@ export function ChartPanel({ state, actions }: { state: SiteState; actions: Site
   const today = siteToday(state.siteZone);
   const { day, from, to, hours, realtime, stats, range, zone, siteZone, loading: stale } = state;
   const kind = kindOf(state, today);
+  // The hour rows have no filter, and Realtime and the note view have their own chart.
+  const canPickView = !!kind && kind !== "minute" && range !== NOTE_RANGE && state.filters.length === 0;
+  const byHour = canPickView && state.view === "hours";
+  useEffect(() => {
+    if (!byHour) return;
+    let active = true;
+    import("./Heatmap.tsx").then(
+      (module) => {
+        if (active) setHeat(module);
+      },
+      () => {},
+    );
+    return () => {
+      active = false;
+    };
+  }, [byHour]);
   const metric = chartMetric(state, kind);
   const multiDayRange = kind !== "minute" && from !== null && to !== null && to > from;
   const duration = useMemo(() => durationTotals(stats?.days, stats?.durations), [stats?.days, stats?.durations]);
@@ -59,33 +77,71 @@ export function ChartPanel({ state, actions }: { state: SiteState; actions: Site
   );
   const partial = useMemo(() => (kind ? partialIndex(series, kind, today, Date.now()) : -1), [series, kind, today]);
   const hasNote = kind === "day" && state.notes.some((note) => series.some((b) => b.start === note.day));
+  if (!stats || !kind) return null;
+
+  const previousDuration =
+    (kind === "day" || kind === "month") && state.previousRows?.kind === "days"
+      ? durationTotals(state.previousRows.days, state.previousRows.durations)
+      : null;
+  const line = subline({
+    rangeId: range,
+    metric,
+    current: {
+      ...(state.current?.total ?? stats.total),
+      seconds: duration.seconds,
+      durationSessions: duration.durationSessions,
+    },
+    previous: state.previous?.total ? { ...state.previous.total, ...previousDuration } : null,
+    compared: state.compared?.label ?? null,
+    series: kind === "day" ? series : [],
+  });
+  const tone = line.change?.good == null ? undefined : line.change.good ? "overview-up" : "overview-down";
+  const zoomable = kind === "day" && series.length > 2;
+  const older = !state.recut && olderDaysNote(siteZone, from);
   return (
-    <>
-      {stats && kind && (
-        <ReportChart
-          key={JSON.stringify([state.site, range, from, to, day, kind])}
-          Chart={Chart}
-          state={state}
-          actions={actions}
-          stats={stats}
-          kind={kind}
-          metric={metric}
-          multiDayRange={multiDayRange}
-          duration={duration}
-          durationNote={durationNote}
-          series={series}
-          partial={partial}
-          previous={mode === "off" ? [] : previous}
-        />
+    <section class="panel overview" id="overview" aria-label="Overview">
+      <ReportChart
+        key={JSON.stringify([state.site, range, from, to, day, kind])}
+        Chart={Chart}
+        state={state}
+        actions={actions}
+        stats={stats}
+        kind={kind}
+        metric={metric}
+        multiDayRange={multiDayRange}
+        duration={duration}
+        durationNote={durationNote}
+        series={series}
+        partial={partial}
+        previous={mode === "off" ? [] : previous}
+        viewPicker={canPickView && <ViewPicker view={state.view} onPick={actions.selectView} />}
+        heat={
+          byHour &&
+          (heat ? (
+            <heat.Heatmap site={state.site} siteZone={siteZone} load={actions.hourly} />
+          ) : (
+            <div class="heat is-stale" id="heat" aria-busy="true" />
+          ))
+        }
+      />
+      {!byHour && ChartAxis && (
+        <ChartAxis series={series} range={range} kind={kind} zone={zone} site={siteZone} stale={stale} />
       )}
-      {lower &&
-        stats &&
-        kind &&
-        createPortal(
-          <div class="dash-wrap">
-            {ChartAxis && (
-              <ChartAxis series={series} range={range} kind={kind} zone={zone} site={siteZone} stale={stale} />
-            )}
+      <div class="overview-foot">
+        {byHour ? (
+          <p class="overview-summary" id="heat-caption">
+            Last 7 days. The canister keeps hours for 8 days.
+          </p>
+        ) : (
+          <p class={stale ? "overview-summary is-stale" : "overview-summary"} id="change">
+            {line.change && <span class={tone}>{line.change.text}</span>}
+            {line.rest}
+            {line.best && (line.change || line.rest ? ` ${line.best}` : line.best)}
+          </p>
+        )}
+        <div class="overview-aside">
+          {byHour && heat && <heat.HeatScale />}
+          {!byHour && (
             <ChartLegend
               period={range === "custom" ? "This period" : (RANGES.find(({ id }) => id === range)?.label ?? "")}
               compared={
@@ -99,47 +155,100 @@ export function ChartPanel({ state, actions }: { state: SiteState; actions: Site
               }
               partial={partial >= 0 ? partialText(kind) : null}
               note={hasNote}
-              zoomable={kind === "day" && series.length > 2}
               onBack={range === "custom" ? () => actions.selectRange("30d") : undefined}
             />
-            {(multiDayRange || durationNote) && (
-              <p class="chart-foot" id="chart-foot">
-                {multiDayRange && (
-                  <span id="visitors-note" data-visitors-note>
-                    {VISITORS_NOTE}
-                  </span>
-                )}
-                {durationNote && <span data-duration-note>{durationNote}</span>}
-              </p>
-            )}
-            {kind !== "minute" && (
-              <div id="zone" class="dash-zone">
-                {kind === "hour" && (
-                  <label class="dash-zone-switch" id="zone-switch-label">
-                    <input
-                      type="checkbox"
-                      class="switch"
-                      id="zone-switch"
-                      checked={zone === "utc"}
-                      onChange={(event) => actions.selectZone(event.currentTarget.checked ? "utc" : "local")}
-                    />{" "}
-                    Hours in UTC
-                  </label>
-                )}
-                <p class="dash-zone-note" id="zone-note">
-                  {zoneNote({ kind, zone }, state.siteZone)}
+          )}
+          {kind === "hour" && !byHour && (
+            <label class="dash-zone-switch" id="zone-switch-label">
+              <input
+                type="checkbox"
+                class="switch"
+                id="zone-switch"
+                checked={zone === "utc"}
+                onChange={(event) => actions.selectZone(event.currentTarget.checked ? "utc" : "local")}
+              />{" "}
+              Hours in UTC
+            </label>
+          )}
+          {kind !== "minute" && (
+            <ChartInfo>
+              {(multiDayRange || durationNote) && (
+                <p class="chart-foot" id="chart-foot">
+                  {multiDayRange && (
+                    <span id="visitors-note" data-visitors-note>
+                      {VISITORS_NOTE}
+                    </span>
+                  )}
+                  {durationNote && <span data-duration-note>{durationNote}</span>}
                 </p>
-                {!state.recut && olderDaysNote(state.siteZone, from) && (
+              )}
+              <div id="zone" class="dash-zone">
+                <p class="dash-zone-note" id="zone-note">
+                  {zoneNote({ kind, zone }, siteZone)}
+                </p>
+                {older && (
                   <p class="dash-zone-note" id="zone-note-older">
-                    {olderDaysNote(state.siteZone, from)}
+                    {older}
                   </p>
                 )}
               </div>
-            )}
-          </div>,
-          lower,
-        )}
+              {zoomable && !byHour && <p class="plot-drag-hint">Drag across days to zoom</p>}
+            </ChartInfo>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+// The fine print of the chart, behind a button. It stays in the page while closed, so that a tile can point at a note.
+function ChartInfo({ children }: { children: ComponentChildren }) {
+  const button = useRef<HTMLButtonElement>(null);
+  const pop = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = pop.current;
+    if (!el) return;
+    const onToggle = (e: Event) => {
+      if ((e as ToggleEvent).newState === "open" && button.current) placeMenu(button.current, el);
+    };
+    el.addEventListener("toggle", onToggle);
+    return () => el.removeEventListener("toggle", onToggle);
+  }, []);
+  return (
+    <>
+      <button
+        type="button"
+        ref={button}
+        class="info-btn"
+        aria-label="About these numbers"
+        title="About these numbers"
+        popovertarget="chart-info"
+      >
+        <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+          <circle cx="8" cy="8" r="6.25" />
+          <path d="M8 7.25v4M8 4.75v.01" />
+        </svg>
+      </button>
+      <div id="chart-info" ref={pop} class="pick-menu info-pop" popover="auto">
+        {children}
+      </div>
     </>
+  );
+}
+
+function ViewPicker({ view, onPick }: { view: ChartView; onPick: (view: ChartView) => void }) {
+  return (
+    <div class="overview-view">
+      {/* biome-ignore lint/a11y/useSemanticElements: a group of toggle buttons, not a form fieldset */}
+      <div class="seg view-seg" id="chart-view" role="group" aria-label="Chart view">
+        <button type="button" aria-pressed={view !== "hours"} onClick={() => onPick("time")}>
+          Over time
+        </button>
+        <button type="button" aria-pressed={view === "hours"} onClick={() => onPick("hours")}>
+          By hour
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -156,6 +265,8 @@ function ReportChart({
   series,
   partial,
   previous,
+  viewPicker,
+  heat,
 }: {
   Chart: typeof import("./Chart.tsx").Chart | undefined;
   state: SiteState;
@@ -169,6 +280,8 @@ function ReportChart({
   series: readonly Bucket[];
   partial: number;
   previous: readonly Bucket[];
+  viewPicker: ComponentChildren;
+  heat: ComponentChildren;
 }) {
   const { setBucket } = useContext(ChartContext);
   const { baseline, loading: stale } = state;
@@ -211,6 +324,15 @@ function ReportChart({
     };
   }, [kind, state.previous, state.previousRows]);
   const durationSelectable = kind === "day" || kind === "month";
+  // Realtime and the note view have no comparison. While a period loads, the period before is not known yet.
+  // With a filter, a missing period before means "not stored", not "no data".
+  const comparable =
+    state.compare.mode !== "off" &&
+    kind !== "minute" &&
+    state.range !== NOTE_RANGE &&
+    !stale &&
+    !state.previousUnread &&
+    (state.compared !== null || state.filters.length === 0);
 
   return (
     <>
@@ -221,7 +343,7 @@ function ReportChart({
         current={currentTotal}
         previous={previousTotal}
         compared={
-          state.compare.mode === "off"
+          !comparable
             ? null
             : state.compare.mode === "previous"
               ? "the previous period"
@@ -248,7 +370,9 @@ function ReportChart({
           Page views per minute, last 30 minutes
         </h2>
       )}
-      {Chart && (
+      {viewPicker}
+      {heat}
+      {!heat && Chart && (
         <Chart
           state={state}
           series={series}
@@ -276,17 +400,15 @@ function ChartLegend({
   compared,
   partial,
   note,
-  zoomable,
   onBack,
 }: {
   period: string;
   compared: string | null;
   partial: string | null;
   note: boolean;
-  zoomable: boolean;
   onBack?: () => void;
 }) {
-  if (!compared && !partial && !note && !zoomable && !onBack) return null;
+  if (!compared && !partial && !note && !onBack) return null;
   return (
     <p class="plot-legend" id="plot-legend">
       {compared && (
@@ -313,7 +435,6 @@ function ChartLegend({
           Note
         </span>
       )}
-      {zoomable && <span class="plot-drag-hint">Drag across days to zoom</span>}
       {onBack && (
         <button type="button" class="plot-back" onClick={onBack}>
           Back to 30 days

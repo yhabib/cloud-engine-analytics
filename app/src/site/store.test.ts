@@ -503,7 +503,42 @@ describe("createSiteStore", () => {
     expect(store.getState().zone).toBe("local");
     expect(urls.at(-1)).toBe("/site/?id=landing&range=30d&metric=sessions");
 
+    expect(store.getState().view).toBe("time");
+    store.selectView("hours");
+    expect(store.getState().view).toBe("hours");
+    expect(urls.at(-1)).toBe("/site/?id=landing&range=30d&metric=sessions&view=hours");
+    expect(await store.hourly(10, 20)).toEqual([{ hour: 10, views: 4, sessions: 3, visitors: 2, bounces: 0 }]);
+    expect(client.hourly).toHaveBeenLastCalledWith("landing", 10, 20);
+    store.selectView("time");
+    expect(urls.at(-1)).toBe("/site/?id=landing&range=30d&metric=sessions");
+
     expect(vi.mocked(client.stats).mock.calls.length).toBe(statsCalls);
+    store.dispose();
+  });
+
+  it("marks a period before that could not be read", async () => {
+    const client = makeClient({
+      stats: vi.fn(async (site: string, from: number, to: number) => {
+        if (to === TODAY - 7) throw new Error("read failed");
+        return makeStats(site, from, to, 10);
+      }),
+    });
+    const timers = makeFakeTimers();
+    const store = createSiteStore({
+      client,
+      site: "landing",
+      canister: "rrkah-fqaaa-aaaaa-aaaaq-cai",
+      signedIn: true,
+      search: "?id=landing&range=7d",
+      now: () => NOW_MS,
+      setTimer: timers.setTimer,
+      clearTimer: timers.clearTimer,
+    });
+    await store.start();
+    await flush();
+    expect(store.getState().status).toBe("ready");
+    expect(store.getState().compared).toBeNull();
+    expect(store.getState().previousUnread).toBe(true);
     store.dispose();
   });
 

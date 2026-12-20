@@ -32,7 +32,16 @@ import { dayHours, filteredHoursToUtc, siteToday, UTC_SITE_ZONE } from "../lib/s
 import { keepsRecut, wantsRecut } from "../lib/recut.ts";
 import { topOfDay } from "../lib/spikes.ts";
 import { ZONES } from "../lib/zone.ts";
-import type { EventPropsState, FunnelsState, GoalsState, Note, SiteActions, SiteState, SiteStats } from "./types.ts";
+import type {
+  ChartView,
+  EventPropsState,
+  FunnelsState,
+  GoalsState,
+  Note,
+  SiteActions,
+  SiteState,
+  SiteStats,
+} from "./types.ts";
 
 export const LIVE_MS = 30000;
 export const REALTIME_MS = 30000;
@@ -54,7 +63,7 @@ const asSiteStats = (
 ): SiteStats => ({ ...rest, from, eventDays: [], rejected: 0, engagement: [] });
 
 type ComparisonData = Pick<SiteState, "previous" | "compared" | "previousRows" | "current">;
-const NO_COMPARISON = { previous: null, compared: null, previousRows: null, current: null };
+const NO_COMPARISON = { previous: null, compared: null, previousRows: null, current: null, previousUnread: false };
 
 const daysChange = (p: ComparedPeriod & { kind: "days" }, stats: SiteStats): ComparisonData => ({
   previous: stats,
@@ -167,6 +176,7 @@ export function createSiteStore({
       from: null,
       to: null,
       zone: p.tz === "utc" ? "utc" : "local",
+      view: new URLSearchParams(rawSearch).get("view") === "hours" ? "hours" : "time",
       siteZone: UTC_SITE_ZONE,
       metric: p.metric,
       filters: readFilters(rawSearch),
@@ -176,6 +186,7 @@ export function createSiteStore({
       live: null,
       sites: [],
       owner: false,
+      isPublic: null,
       notes: [],
       noteError: "",
       goals: IDLE_GOALS,
@@ -359,7 +370,8 @@ export function createSiteStore({
     const reportPath =
       (targetSite === state.site && wantedFunnel && funnelLib?.withFunnel(path, state.funnels.selected)) || path;
     const compare = compareParam(state.compare);
-    return compare === null ? reportPath : `${reportPath}&compare=${encodeURIComponent(compare)}`;
+    const viewPath = state.view === "hours" ? `${reportPath}&view=hours` : reportPath;
+    return compare === null ? viewPath : `${viewPath}&compare=${encodeURIComponent(compare)}`;
   }
 
   function writeUrl(): void {
@@ -601,6 +613,7 @@ export function createSiteStore({
         filterInfo: null,
         recut,
         ...change,
+        previousUnread: !!prevPeriod && change === NO_COMPARISON,
         hours: kind === "hour" ? (extra as HourRow[]) : null,
         realtime: range === "realtime" ? (extra as Realtime) : null,
       });
@@ -634,15 +647,18 @@ export function createSiteStore({
     try {
       const zonePromise = settled(() => client.siteTimeZone(site), UTC_SITE_ZONE);
       let ids: string[] = [];
+      let isPublic: boolean | null = null;
       try {
         if (signedIn) {
           const listed = await client.listSites();
           if (started !== session) return;
           ids = listed.map((s) => s.id);
+          isPublic = listed.find((s) => s.id === site)?.isPublic ?? null;
           isOwner = true;
         } else {
           ids = await client.listPublicSites();
           if (started !== session) return;
+          if (ids.includes(site)) isPublic = true;
         }
       } catch {
         if (started !== session) return;
@@ -676,6 +692,7 @@ export function createSiteStore({
         sites: sitesWith(ids, site),
         notes: Array.isArray(listedNotes) ? listedNotes : [],
         owner: isOwner,
+        isPublic,
         siteZone,
         funnels: { ...listedFunnels, selected },
       });
@@ -735,6 +752,20 @@ export function createSiteStore({
       state = { ...state, zone };
       writeUrl();
       notify();
+    },
+    selectView(view: ChartView) {
+      if ((view !== "time" && view !== "hours") || view === state.view) return;
+      state = { ...state, view };
+      writeUrl();
+      notify();
+    },
+    async hourly(fromHour: number, toHour: number) {
+      if (!client) return null;
+      try {
+        return await client.hourly(site, fromHour, toHour);
+      } catch {
+        return null;
+      }
     },
     setFilter(filter: Filter) {
       changeFilters(setFilter(state.filters, filter));

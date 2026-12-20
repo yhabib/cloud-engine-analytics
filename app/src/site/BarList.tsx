@@ -37,13 +37,13 @@ const CHECK = (
 );
 
 export const EMPTY_TEXT = "No visitors in this period.";
-export const FIRST_ROWS = 10;
-export const SECOND_ROWS = 5;
+// The rows of a list in a panel. A narrow screen shows fewer, by a rule in ledger.css.
+export const PANEL_ROWS = 9;
 
 export function Empty() {
   const { filters, onClear } = useContext(ActiveFilters);
   return (
-    <p class="ledger-empty">
+    <p class="panel-empty ledger-empty">
       {EMPTY_TEXT}
       {filters.length > 0 && onClear && (
         <button type="button" class="ledger-clear" onClick={onClear}>
@@ -64,7 +64,7 @@ export function RuledRows({ count }: { count: number }) {
   );
 }
 
-// The ledger rows: label, value, share, rate and a bar. No items: the empty text.
+// The ledger rows: label, value, share and rate. The bar fills the name column behind the label. No items: the empty text.
 export function BarList(props: {
   items: BarItem[];
   limit: number;

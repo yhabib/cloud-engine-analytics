@@ -33,11 +33,11 @@ for (const theme of ["light", "dark"] as const) {
         const s = getComputedStyle(el);
         return { bg: s.backgroundColor, color: s.color, radius: s.borderRadius };
       });
-      const [skyBox, addBox] = await Promise.all([page.locator(".dash-sky").boundingBox(), addSite.boundingBox()]);
-      expect(skyBox, ".dash-sky has a box").not.toBeNull();
+      const [headBox, addBox] = await Promise.all([page.locator("header").boundingBox(), addSite.boundingBox()]);
+      expect(headBox, "the header has a box").not.toBeNull();
       expect(addBox, "Add site link has a box").not.toBeNull();
-      if (skyBox && addBox) {
-        expect(addBox.y - (skyBox.y + skyBox.height)).toBeGreaterThanOrEqual(16);
+      if (headBox && addBox) {
+        expect(addBox.y - (headBox.y + headBox.height)).toBeGreaterThanOrEqual(16);
       }
       // Sign out through the account menu; the Sign in pill shows after it.
       await page.getByRole("button", { name: /^Account:/ }).click();
@@ -54,7 +54,7 @@ for (const theme of ["light", "dark"] as const) {
     await step(page, `open /site/?id=landing with shortcuts dialog in ${theme} theme`, async () => {
       await page.goto("/site/?id=landing");
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-      await page.getByRole("button", { name: "Jump to" }).click();
+      await page.keyboard.press("?");
       const dialog = page.getByRole("dialog", { name: "Keyboard shortcuts" });
       await expect(dialog).toBeVisible();
       const singleKeys = dialog.getByRole("switch", { name: "Single-key shortcuts" });

@@ -7,6 +7,8 @@ test("a multi-day range explains that visitors are a sum of daily unique visitor
   await step(page, "open the last 30 days", async () => {
     await page.goto(`${SITE}&range=30d`);
     const footnote = page.locator("#chart-foot").locator("#visitors-note[data-visitors-note]");
+    await expect(footnote).toBeHidden();
+    await page.getByRole("button", { name: "About these numbers" }).click();
     await expect(footnote).toBeVisible();
     await expect(footnote).toHaveText(
       "Visitors are the sum of each day's unique visitors: someone who came on two days counts twice.",

@@ -24,7 +24,7 @@ for (const viewport of VIEWPORTS) {
         await expect(live).toHaveText(/^[\d,]+ online$/);
 
         const liveBox = await live.boundingBox();
-        const filterBox = await page.locator(".bar .tool-btn").boundingBox();
+        const filterBox = await page.locator(".bar .tool-btn").first().boundingBox();
         expect(liveBox).not.toBeNull();
         expect(filterBox).not.toBeNull();
         if (liveBox && filterBox) expect(Math.abs(liveBox.y - filterBox.y)).toBeLessThanOrEqual(1);
