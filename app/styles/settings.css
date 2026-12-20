@@ -7,7 +7,7 @@
   display: grid;
   gap: var(--space-4);
   margin-top: var(--space-6);
-  min-width: 2rem;
+  min-width: 0;
 }
 
 .settings__section[hidden] {
@@ -54,7 +54,7 @@
 }
 
 .sites__link {
-  min-width: 2rem;
+  min-width: 0;
   max-width: 18ch;
   overflow: hidden;
   font-size: var(--t-12);
@@ -68,7 +68,7 @@
 }
 
 .dash .settings-top #principal {
-  min-width: 2rem;
+  min-width: 0;
   font-family: var(--font-mono);
   font-size: var(--t-12);
   color: var(--dash-ink-3);
@@ -516,7 +516,7 @@
 
   .dash #sites-section .table td {
     display: block;
-    min-width: 2rem;
+    min-width: 0;
     padding: 0;
     border: 0;
     text-align: left;
