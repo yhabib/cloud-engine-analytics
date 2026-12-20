@@ -76,7 +76,7 @@ export function ChartPanel({ state, actions }: { state: SiteState; actions: Site
     [range, state.previousRows, siteZone, kind],
   );
   const partial = useMemo(() => (kind ? partialIndex(series, kind, today, Date.now()) : -1), [series, kind, today]);
-  // A period before with no data draws no bars and has no legend entry.
+  // A period before with no data draws no line and has no legend entry.
   const shownPrevious = useMemo(
     () => (mode !== "off" && previous.some((b) => b.views || b.sessions || b.visitors) ? previous : []),
     [mode, previous],

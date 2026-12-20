@@ -72,12 +72,13 @@ export function barHeights(values: readonly (number | null)[], top: number) {
 }
 
 /**
- * The grid lines above the zero line: the top of the scale and the half. A nice scale top has a round half.
+ * The grid lines: the top of the scale, the half and the zero line. A nice scale top has a round half.
  */
 export function gridLines(top: number, metric?: string) {
   return [
     { at: 0, label: formatMetric(top, metric) },
     { at: 50, label: formatMetric(top / 2, metric) },
+    { at: 100, label: formatMetric(0, metric) },
   ];
 }
 
@@ -255,7 +256,6 @@ export function plotPoints(
 const DOTS_UP_TO = 6;
 
 const round = (n: number) => Number(n.toFixed(2));
-const lineTo = (run: readonly Point[]) => run.map((p, i) => `${i ? "L" : "M"}${round(p.x)} ${round(p.y)}`).join("");
 
 /**
  * The line of a series as SVG paths. Each run of points with no gap is one line and one area down to `height`.
@@ -263,34 +263,24 @@ const lineTo = (run: readonly Point[]) => run.map((p, i) => `${i ? "L" : "M"}${r
  * `dots` holds the points to mark: each one when there are few, and each point that stands alone.
  */
 export function lineShape(points: readonly (Point | null)[], height: number, partial = -1) {
-  const runs: { from: number; points: Point[] }[] = [];
-  points.forEach((point, i) => {
-    if (!point) return;
-    const last = runs.at(-1);
-    if (last && last.from + last.points.length === i) last.points.push(point);
-    else runs.push({ from: i, points: [point] });
-  });
-  const count = runs.reduce((n, run) => n + run.points.length, 0);
+  const few = points.filter(Boolean).length <= DOTS_UP_TO;
+  const floor = round(height);
   let line = "";
   let dotted = "";
   let area = "";
   const dots: number[] = [];
-  for (const run of runs) {
-    const end = run.from + run.points.length - 1;
-    const open = end === partial && run.points.length > 1;
-    const solid = open ? run.points.slice(0, -1) : run.points;
-    if (solid.length > 1) line += lineTo(solid);
-    if (open) dotted += lineTo(run.points.slice(-2));
-    if (run.points.length > 1) {
-      const first = run.points[0];
-      const last = run.points[run.points.length - 1];
-      area += `M${round(first.x)} ${round(height)}L${lineTo(run.points).slice(1)}L${round(last.x)} ${round(height)}Z`;
-    }
-    run.points.forEach((_, i) => {
-      // The end of a solid line of one point has no segment to show it.
-      const alone = run.points.length === 1 || (open && solid.length === 1 && i === 0);
-      if (count <= DOTS_UP_TO || alone) dots.push(run.from + i);
-    });
-  }
+  points.forEach((point, i) => {
+    if (!point) return;
+    const before = points[i - 1];
+    const after = points[i + 1];
+    const x = round(point.x);
+    const at = `${x} ${round(point.y)}`;
+    // The end of a solid line of one point has no segment to show it.
+    const alone = !before && (!after || (i + 1 === partial && !points[i + 2]));
+    if (before && !after && i === partial) dotted = `M${round(before.x)} ${round(before.y)}L${at}`;
+    else if (!alone) line += (before ? "L" : "M") + at;
+    if (before || after) area += `${before ? "L" : `M${x} ${floor}L`}${at}${after ? "" : `L${x} ${floor}Z`}`;
+    if (few || alone) dots.push(i);
+  });
   return { line, dotted, area, dots };
 }

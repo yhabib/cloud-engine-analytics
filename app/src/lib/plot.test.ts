@@ -67,11 +67,11 @@ test("barHeights and gridLines", () => {
   assert.deepEqual(barHeights([5], 0), [0]);
   assert.deepEqual(
     gridLines(2000, "visitors").map((g) => g.label),
-    ["2,000", "1,000"],
+    ["2,000", "1,000", "0"],
   );
   assert.deepEqual(
     gridLines(1, "views-per-session").map((g) => g.label),
-    ["1.0", "0.5"],
+    ["1.0", "0.5", "0.0"],
   );
 });
 
@@ -125,11 +125,11 @@ test("barHeights gives null for null values", () => {
 test("gridLines for bounce-rate reads as percents", () => {
   assert.deepEqual(
     gridLines(0.5, "bounce-rate").map((g) => g.label),
-    ["50%", "25%"],
+    ["50%", "25%", "0%"],
   );
   assert.deepEqual(
     gridLines(1, "bounce-rate").map((g) => g.label),
-    ["100%", "50%"],
+    ["100%", "50%", "0%"],
   );
 });
 
@@ -232,7 +232,7 @@ test("scale labels follow the data and bounce rates stay within 100%", () => {
   ] as const) {
     assert.deepEqual(
       gridLines(scaleTop([max, 1], "visitors"), "visitors").map(({ label }) => label),
-      [top, half],
+      [top, half, "0"],
     );
   }
   assert.equal(scaleTop([0.9, 1.1], "bounce-rate"), 1);
@@ -243,7 +243,7 @@ test("scale labels follow the data and bounce rates stay within 100%", () => {
   assert.equal(scaleTop([4000], "visit-duration"), 7200);
   assert.deepEqual(
     gridLines(scaleTop([92], "visit-duration"), "visit-duration").map(({ label }) => label),
-    ["2m 00s", "1m 00s"],
+    ["2m 00s", "1m 00s", "0s"],
   );
   assert.equal(
     barText(

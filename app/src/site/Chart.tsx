@@ -5,7 +5,6 @@ import {
   barText,
   brushRange,
   brushText,
-  bucketKey,
   chartLabel,
   firstDataIndex,
   gridLines,
@@ -16,7 +15,7 @@ import {
   scaleTop,
   seriesValues,
 } from "../lib/plot.ts";
-import { type Bucket, formatMetric, indexFromX, isoOfDay, METRICS, noteHref, stepIndex } from "../lib/shared.ts";
+import { type Bucket, indexFromX, isoOfDay, METRICS, noteHref, stepIndex } from "../lib/shared.ts";
 import type { Spike } from "../lib/spikes.ts";
 import type { SiteTimeZone } from "../lib/shared.ts";
 import type { Zone } from "../lib/zone.ts";
@@ -108,14 +107,18 @@ export function Chart({
   const compared = previousValues.length > 0;
   const { points, slot } = useMemo(() => plotPoints(values, top, size), [values, top, size]);
   const shape = useMemo(() => lineShape(points, size.height, partial), [points, size.height, partial]);
-  const before = useMemo(() => {
-    const { points: previousPoints } = plotPoints(
-      values.map((_, i) => previousValues[i] ?? null),
-      top,
-      size,
-    );
-    return { points: previousPoints, ...lineShape(previousPoints, size.height) };
-  }, [values, previousValues, top, size]);
+  const before = useMemo(
+    () =>
+      lineShape(
+        plotPoints(
+          values.map((_, i) => previousValues[i] ?? null),
+          top,
+          size,
+        ).points,
+        size.height,
+      ).line,
+    [values, previousValues, top, size],
+  );
   const bucket = index === null ? null : series[index];
   const unit = METRICS.find(({ id }) => id === metric)?.unit ?? METRICS[0].unit;
   const label = chartLabel(unit.charAt(0).toUpperCase() + unit.slice(1), range, kind, zone, state.siteZone);
@@ -245,13 +248,10 @@ export function Chart({
         }}
       >
         {gridLines(top, metric).map(({ at, label }) => (
-          <div class="plot-grid" style={{ top: `${at}%` }} key={at}>
-            {label && <span class="plot-grid-label">{label}</span>}
+          <div class={at < 100 ? "plot-grid" : "plot-grid plot-grid--zero"} style={{ top: `${at}%` }} key={at}>
+            <span class="plot-grid-label">{label}</span>
           </div>
         ))}
-        <div class="plot-grid plot-grid--zero" style={{ top: "100%" }}>
-          <span class="plot-grid-label">{formatMetric(0, metric)}</span>
-        </div>
         <svg
           ref={plot}
           class="plot-svg"
@@ -260,30 +260,19 @@ export function Chart({
           aria-label={`${label}${spikeLabel}${previousLabel}${emptyLabel && ` ${emptyLabel}.`}${zoomable ? " Drag to zoom." : ""}`}
         >
           <defs>
-            <linearGradient id="plot-area-fill" x1="0" y1="0" x2="0" y2="1">
-              <stop class="plot-area-top" offset="0" />
+            <linearGradient id="plot-area-fill" x2="0" y2="1">
+              <stop class="plot-area-top" />
               <stop class="plot-area-end" offset="1" />
             </linearGradient>
           </defs>
           {brush ? (
-            <rect
-              class="plot-brush"
-              x={slot * brush.first}
-              y={0}
-              width={slot * brush.days}
-              height={size.height}
-              rx={4}
-            />
+            <rect class="plot-brush" x={slot * brush.first} width={slot * brush.days} height={size.height} rx={4} />
           ) : shown && index !== null ? (
             <path class="plot-guide" d={`M${(index + 0.5) * slot} 0V${size.height}`} />
           ) : null}
           <title>{label}</title>
           <g class="plot-series">
-            {before.line && <path class="plot-line plot-line--prev" d={before.line} />}
-            {before.dots.map((i) => {
-              const point = before.points[i];
-              return point && <circle key={i} class="plot-dot plot-dot--prev" cx={point.x} cy={point.y} r={2} />;
-            })}
+            {before && <path class="plot-line plot-line--prev" d={before} />}
             {shape.area && <path class="plot-area" d={shape.area} fill="url(#plot-area-fill)" />}
             {shape.line && <path class="plot-line" d={shape.line} />}
             {shape.dotted && <path class="plot-line plot-line--partial" d={shape.dotted} />}
@@ -292,7 +281,7 @@ export function Chart({
               return (
                 point && (
                   <circle
-                    key={bucketKey(series[i]) ?? i}
+                    key={i}
                     class={i === partial ? "plot-dot plot-dot--partial" : "plot-dot"}
                     cx={point.x}
                     cy={point.y}

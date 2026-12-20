@@ -111,11 +111,6 @@
   stroke-width: 1.5;
 }
 
-.dash .plot-dot--prev {
-  fill: var(--dash-data-prev);
-  stroke: none;
-}
-
 .dash .plot-dot--partial {
   fill: var(--dash-surface);
   stroke: var(--dash-data);
