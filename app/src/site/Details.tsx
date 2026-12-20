@@ -9,8 +9,10 @@ export type DetailsProps<Row extends DetailRow = DetailRow> = {
   label?: string;
   // A column before the name.
   lead?: { label: string; text: (row: Row) => string };
-  // The rows that the panel shows at each width. With no more rows than this, the link reads "Details".
+  // The rows that the panel shows at each width. With no more rows than this, there is no link.
   shown?: number;
+  // The rows that a wide panel shows. With no more rows than this, a wide panel has no link.
+  shownWide?: number;
   // The plural in the foot link, "All 48 pages". Defaults to the lower case title.
   noun?: string;
   dimension: string;
@@ -42,12 +44,12 @@ export function Details<Row extends DetailRow>(props: DetailsProps<Row>) {
   > | null>(null);
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
-  if (!rows.length) return null;
+  if (!rows.length || (!props.label && rows.length <= (props.shown ?? 0))) return null;
   return (
     <>
       <button
         ref={trigger}
-        class="ledger-more"
+        class={rows.length <= (props.shownWide ?? 0) ? "ledger-more ledger-more--narrow" : "ledger-more"}
         type="button"
         onClick={async () => {
           const loaded = Dialog ?? (await import("./DetailsDialog.tsx")).default;
@@ -55,10 +57,7 @@ export function Details<Row extends DetailRow>(props: DetailsProps<Row>) {
           setOpen(true);
         }}
       >
-        {props.label ??
-          (rows.length <= (props.shown ?? 0)
-            ? "Details"
-            : `All ${rows.length} ${rows.length === 1 ? noun.replace(/ies$/, "y").replace(/s$/, "") : noun}`)}{" "}
+        {props.label ?? `All ${rows.length} ${rows.length === 1 ? noun.replace(/ies$/, "y").replace(/s$/, "") : noun}`}{" "}
         <span aria-hidden="true">→</span>
       </button>
       {Dialog && (

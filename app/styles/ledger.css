@@ -669,6 +669,13 @@
   }
 }
 
+/* A wide panel shows each row of this list, so the link is only for a narrow one. */
+@media (min-width: 900px) {
+  .dash .ledger-more--narrow {
+    display: none;
+  }
+}
+
 .dash .ledger-more:focus-visible {
   outline: 2px solid var(--dash-accent);
   outline-offset: 2px;

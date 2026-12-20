@@ -54,6 +54,7 @@ export function Pages(props: {
     action: (
       <Details
         shown={NARROW_ROWS}
+        shownWide={PANEL_ROWS}
         title={title}
         noun={noun}
         dimension={id}
@@ -104,6 +105,7 @@ export function Pages(props: {
       action: (
         <Details
           shown={NARROW_ROWS}
+          shownWide={PANEL_ROWS}
           title="Engagement"
           noun="pages"
           dimension="engagement"

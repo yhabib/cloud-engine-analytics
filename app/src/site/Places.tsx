@@ -59,6 +59,7 @@ export function Places(props: { stats: SiteStats; note?: ComponentChildren; onFi
   const countryDetails = (
     <Details
       shown={NARROW_ROWS}
+      shownWide={PANEL_ROWS}
       title="Countries"
       dimension="countries"
       nameLabel="Country"
@@ -132,6 +133,7 @@ export function Places(props: { stats: SiteStats; note?: ComponentChildren; onFi
           action: (
             <Details
               shown={NARROW_ROWS}
+              shownWide={PANEL_ROWS}
               title="Languages"
               dimension="languages"
               nameLabel="Language"

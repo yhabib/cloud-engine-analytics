@@ -50,6 +50,7 @@ export function Devices(props: { stats: SiteStats; onFilter?: (filter: Filter) =
       action: (
         <Details
           shown={NARROW_ROWS}
+          shownWide={PANEL_ROWS}
           title={title}
           dimension={id}
           nameLabel={nameLabel}

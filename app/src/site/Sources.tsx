@@ -55,6 +55,7 @@ export function Sources(props: { stats: SiteStats; onFilter?: (filter: Filter) =
       action: (
         <Details
           shown={NARROW_ROWS}
+          shownWide={PANEL_ROWS}
           title={title}
           noun={noun}
           dimension={id}
@@ -95,6 +96,7 @@ export function Sources(props: { stats: SiteStats; onFilter?: (filter: Filter) =
     action: (
       <Details
         shown={NARROW_ROWS}
+        shownWide={PANEL_ROWS}
         title="Channels"
         noun="channels"
         dimension="channels"

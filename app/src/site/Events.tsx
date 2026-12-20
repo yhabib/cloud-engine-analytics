@@ -119,7 +119,7 @@ export function Events(props: {
             onFilter={props.onFilter}
           />
           <Details
-            shown={items.length}
+            label="Details"
             title="Events"
             dimension="events"
             nameLabel="Event"
@@ -197,7 +197,7 @@ function PropTabs(props: {
       body: <BarList items={items} limit={items.length} shared onFilter={onFilter} />,
       action: (
         <Details
-          shown={items.length}
+          label="Details"
           title={prop.name}
           noun="values"
           dimension={`prop-${prop.name}`}
