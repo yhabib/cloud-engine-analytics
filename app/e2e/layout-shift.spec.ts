@@ -185,12 +185,13 @@ async function openSite(page: Page, url = "/site/?id=landing") {
 }
 
 // wideOnly: on a phone the foot of the chart has a different number of lines after these changes.
-const CHANGES: { name: string; act: (page: Page) => Promise<unknown>; wideOnly?: boolean }[] = [
+// oneMove: the "What changed" strip leaves with this change (Today and no comparison have none), so the blocks move one time, at the key.
+const CHANGES: { name: string; act: (page: Page) => Promise<unknown>; wideOnly?: boolean; oneMove?: boolean }[] = [
   { name: "the range, to 7 days", act: (page) => page.keyboard.press("w") },
   { name: "the range, to 12 months", act: (page) => page.keyboard.press("y") },
-  { name: "the range, to Today", act: (page) => page.keyboard.press("d"), wideOnly: true },
+  { name: "the range, to Today", act: (page) => page.keyboard.press("d"), wideOnly: true, oneMove: true },
   { name: "the metric", act: (page) => page.locator('[data-metric="views"]').click() },
-  { name: "the comparison", act: (page) => page.keyboard.press("x"), wideOnly: true },
+  { name: "the comparison", act: (page) => page.keyboard.press("x"), wideOnly: true, oneMove: true },
   { name: "the chart view", act: (page) => page.getByRole("button", { name: "By hour" }).click(), wideOnly: true },
   { name: "a tab, to a list", act: (page) => page.getByRole("tab", { name: "Languages" }).click() },
   { name: "a tab, to the map", act: (page) => page.getByRole("tab", { name: "Map" }).click() },
@@ -208,7 +209,8 @@ for (const viewport of VIEWPORTS) {
         await change.act(page);
         await quiet(page);
         const layouts = await page.evaluate(() => window.__layouts);
-        expect(layouts.slice(1), "the layouts after the first one").toEqual([]);
+        if (change.oneMove) expect(layouts.length, "one move at most").toBeLessThanOrEqual(2);
+        else expect(layouts.slice(1), "the layouts after the first one").toEqual([]);
       });
     }
 
