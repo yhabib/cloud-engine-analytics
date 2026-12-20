@@ -394,7 +394,10 @@ function Report({
             </div>
             <Devices stats={stats} onFilter={onFilter} />
           </div>
-          <LazyConversions state={state} actions={actions} onFilter={onFilter} noteRequest={noteRequest} />
+          {/* The slot keeps the room of the panel while its code loads. */}
+          <div class="ledger-slot ledger-slot--conversions">
+            <LazyConversions state={state} actions={actions} onFilter={onFilter} noteRequest={noteRequest} />
+          </div>
         </div>
       </ActiveFilters.Provider>
     </div>
@@ -440,6 +443,16 @@ function ReportFrame() {
               </div>
             </section>
           ))}
+        </div>
+        <div class="ledger-slot ledger-slot--conversions">
+          <section class="panel ledger-section">
+            <div class="panel-head ledger-head">
+              <h2 class="panel-title ledger-title">Conversions</h2>
+            </div>
+            <div class="panel-body">
+              <RuledRows count={3} />
+            </div>
+          </section>
         </div>
       </div>
     </div>

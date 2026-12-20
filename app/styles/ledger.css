@@ -543,8 +543,10 @@
   color: var(--dash-ink-3);
 }
 
-/* The Conversions panel takes the full width, under the grid. */
-.dash .ledger-section--conversions {
+/* The Conversions panel takes the full width, under the grid. Its slot has the least height of the panel:
+   the border, the head, the body padding and the floor of a tab. */
+.dash .ledger-slot--conversions {
+  min-height: 242px;
   margin-top: 24px;
 }
 
@@ -598,7 +600,7 @@
     --ledger-rows: 6;
   }
 
-  .dash .ledger-section--conversions {
+  .dash .ledger-slot--conversions {
     margin-top: 16px;
   }
 
