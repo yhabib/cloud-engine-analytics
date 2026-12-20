@@ -1,5 +1,5 @@
 import type { ComponentType } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type { CountryRow } from "../lib/countries.ts";
 import { MAP_VIEWBOX } from "../lib/map.ts";
 import type { Filter } from "../lib/shared.ts";
@@ -35,19 +35,38 @@ export function LazyWorldMap(props: WorldMapProps) {
   const [MapComponent, setMapComponent] = useState<WorldMapComponent | null>(() => loaded);
   const [failed, setFailed] = useState(false);
 
+  const frame = useRef<HTMLDivElement>(null);
+
+  // The map code loads when its tab opens, or a moment before: when the pointer or the focus is on the tab.
   useEffect(() => {
     if (loaded) return;
     let cancelled = false;
-    loadWorldMap().then(
-      (comp) => {
-        if (!cancelled) setMapComponent(() => comp);
-      },
-      () => {
-        if (!cancelled) setFailed(true);
-      },
-    );
+    const load = () =>
+      loadWorldMap().then(
+        (comp) => {
+          if (!cancelled) setMapComponent(() => comp);
+        },
+        () => {
+          if (!cancelled) setFailed(true);
+        },
+      );
+    const panel = frame.current?.closest<HTMLElement>('[role="tabpanel"]');
+    if (!panel?.hidden) {
+      load();
+      return () => {
+        cancelled = true;
+      };
+    }
+    const tab = document.getElementById(panel.getAttribute("aria-labelledby") ?? "");
+    const opened = new MutationObserver(() => !panel.hidden && load());
+    opened.observe(panel, { attributes: true, attributeFilter: ["hidden"] });
+    tab?.addEventListener("pointerenter", load);
+    tab?.addEventListener("focus", load);
     return () => {
       cancelled = true;
+      opened.disconnect();
+      tab?.removeEventListener("pointerenter", load);
+      tab?.removeEventListener("focus", load);
     };
   }, []);
 
@@ -60,7 +79,7 @@ export function LazyWorldMap(props: WorldMapProps) {
   }
 
   return (
-    <div class="map">
+    <div class="map" ref={frame}>
       <svg class="map-svg" viewBox={MAP_VIEWBOX} aria-hidden="true" />
     </div>
   );

@@ -199,9 +199,12 @@ export function Chart({
   return (
     <>
       {/* biome-ignore lint/a11y/noStaticElementInteractions: the chart is a scrub surface shared by pointer and keyboard users */}
+      {/* biome-ignore lint/a11y/useSemanticElements: a named group for the focus stop, not a form fieldset */}
       <div
         id="plot"
         class={className}
+        role="group"
+        aria-label={label}
         // biome-ignore lint/a11y/noNoninteractiveTabindex: the plot needs focus for the arrow keys
         tabIndex={0}
         onKeyDown={onKeyDown}
