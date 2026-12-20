@@ -353,6 +353,7 @@ function lazy<P extends object>(load: () => Promise<ComponentType<P>>) {
 }
 
 const LazyPlaces = lazy(() => import("./Places.tsx").then((m) => m.Places));
+const LazyMovers = lazy(() => import("./Movers.tsx").then((m) => m.Movers));
 const LazyConversions = lazy(() => import("./ledger.ts").then((m) => m.Conversions));
 const LazyRangeDialog = lazy(() => import("./RangeDialog.tsx").then((m) => m.RangeDialog));
 const LazyFilterMenu = lazy(() => import("./FilterMenu.tsx").then((m) => m.FilterMenu));
@@ -377,6 +378,7 @@ function Report({
       >
         <div class="ledger">
           {state.range === "realtime" && <p class="ledger-window">Today ({state.siteZone.zone})</p>}
+          <LazyMovers state={state} stats={stats} onFilter={onFilter} />
           <div class="ledger-grid">
             <Sources stats={stats} onFilter={onFilter} />
             <Pages
