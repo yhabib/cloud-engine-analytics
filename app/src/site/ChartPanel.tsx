@@ -88,6 +88,15 @@ export function ChartPanel({ state, actions }: { state: SiteState; actions: Site
     (kind === "day" || kind === "month") && state.previousRows?.kind === "days"
       ? durationTotals(state.previousRows.days, state.previousRows.durations)
       : null;
+  // Realtime and the note view have no comparison. While a period loads, the period before is not known yet.
+  // With a filter, a missing period before means "not stored", not "no data".
+  const comparable =
+    mode !== "off" &&
+    kind !== "minute" &&
+    range !== NOTE_RANGE &&
+    !stale &&
+    !state.previousUnread &&
+    (state.compared !== null || state.filters.length === 0);
   const line = subline({
     rangeId: range,
     metric,
@@ -97,7 +106,7 @@ export function ChartPanel({ state, actions }: { state: SiteState; actions: Site
       durationSessions: duration.durationSessions,
     },
     previous: state.previous?.total ? { ...state.previous.total, ...previousDuration } : null,
-    compared: state.compared?.label ?? null,
+    compared: state.compared?.label ?? (comparable ? "the period before" : null),
     series: kind === "day" ? series : [],
   });
   const tone = line.change?.good == null ? undefined : line.change.good ? "overview-up" : "overview-down";
@@ -119,6 +128,7 @@ export function ChartPanel({ state, actions }: { state: SiteState; actions: Site
         series={series}
         partial={partial}
         previous={shownPrevious}
+        comparable={comparable}
         viewPicker={canPickView && <ViewPicker view={state.view} onPick={actions.selectView} />}
         heat={
           byHour &&
@@ -307,6 +317,7 @@ function ReportChart({
   series,
   partial,
   previous,
+  comparable,
   viewPicker,
   heat,
 }: {
@@ -322,6 +333,7 @@ function ReportChart({
   series: readonly Bucket[];
   partial: number;
   previous: readonly Bucket[];
+  comparable: boolean;
   viewPicker: ComponentChildren;
   heat: ComponentChildren;
 }) {
@@ -366,16 +378,6 @@ function ReportChart({
     };
   }, [kind, state.previous, state.previousRows]);
   const durationSelectable = kind === "day" || kind === "month";
-  // Realtime and the note view have no comparison. While a period loads, the period before is not known yet.
-  // With a filter, a missing period before means "not stored", not "no data".
-  const comparable =
-    state.compare.mode !== "off" &&
-    kind !== "minute" &&
-    state.range !== NOTE_RANGE &&
-    !stale &&
-    !state.previousUnread &&
-    (state.compared !== null || state.filters.length === 0);
-
   return (
     <>
       <MetricRow

@@ -83,12 +83,17 @@ export function gridLines(top: number, metric?: string) {
 }
 
 /**
- * The index of the first slot with stored data, for a day series: the slots before it have no line.
+ * The index of the first slot with stored data: the slots before it have no line.
+ * With monthly it is the month that holds the first stored day.
  * 0 when the first stored day is unknown, before the series, or after its last day.
  */
-export function firstDataIndex(series: readonly Bucket[], firstDay: number | null): number {
+export function firstDataIndex(series: readonly Bucket[], firstDay: number | null, monthly = false): number {
   if (firstDay === null) return 0;
-  const index = series.findIndex((b) => b.start === firstDay);
+  const index = series.findIndex((b, i) =>
+    monthly
+      ? b.start !== undefined && b.start <= firstDay && (series[i + 1]?.start ?? Infinity) > firstDay
+      : b.start === firstDay,
+  );
   return index > 0 ? index : 0;
 }
 

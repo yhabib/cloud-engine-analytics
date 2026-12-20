@@ -28,6 +28,9 @@ describe("tileChange", () => {
 
   it("says the same for zero now and zero before", () => {
     expect(tileChange({ views: 0 }, { views: 0 }, "views")?.text).toBe("0%");
+    // A rate has no value in an empty period, and it gets the same line as the counts.
+    expect(tileChange({ views: 0 }, { views: 0 }, "visit-duration")?.text).toBe("0%");
+    expect(tileChange({ sessions: 0 }, { sessions: 0 }, "bounce-rate")?.text).toBe("0%");
   });
 
   it("needs previous sessions for bounce rate and views per session, and current sessions for bounce rate", () => {

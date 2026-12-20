@@ -87,11 +87,11 @@ export function Chart({
 
   // The first stored day of the site. With a filter, a day with no row is not a day with no data.
   const firstDay = useMemo(() => {
-    if (kind !== "day" || state.filters.length > 0 || state.recut || !state.baseline) return null;
+    if ((kind !== "day" && kind !== "month") || state.filters.length > 0 || state.recut || !state.baseline) return null;
     const days = state.baseline.filter((d) => d.views > 0 || d.visitors > 0).map((d) => d.day);
     return days.length ? Math.min(...days) : null;
   }, [kind, state.filters.length, state.recut, state.baseline]);
-  const empty = firstDataIndex(series, firstDay);
+  const empty = firstDataIndex(series, firstDay, kind === "month");
   const emptyLabel = empty > 0 && firstDay !== null ? noDataLabel(firstDay) : "";
 
   // A day before the first stored day is a gap in the line, not a zero.

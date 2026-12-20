@@ -598,13 +598,31 @@ test.describe("foot of the overview panel", () => {
   }
 });
 
-test("with no data in the period before, each tile says New", async ({ page }) => {
+test("with no data in the period before, the foot says it one time and the tiles have no change", async ({ page }) => {
   await page.clock.setFixedTime(NOW);
   await page.goto(`${SITE}&range=12m`);
-  const changes = page.locator("#metrics .metric-change [role=img]");
-  await expect(changes).toHaveText(["New", "New", "New", "New", "New", "New"]);
-  await expect(changes.first()).toHaveAccessibleName("No data in the period before");
-  await expect(changes.first()).toHaveAttribute("title", "No data in the period before");
+  await expect(page.locator("#change")).toHaveText("No data in the period before.");
+  await expect(page.locator("#metrics .metric-num").first()).not.toHaveText("–");
+  await expect(page.locator("#metrics .metric-change [role=img]")).toHaveCount(0);
+});
+
+test("12 months: a month before the first stored day is a gap, and one month is one dot", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.clock.setFixedTime(NOW);
+  // NOW is Dec 6: 40 days ago is in October, so 3 months have data.
+  await page.addInitScript(() => localStorage.setItem("e2e-first-day", "40"));
+  await page.goto(`${SITE}&range=12m`);
+  const plot = page.locator("#plot");
+  await expect(plot.locator(".plot-void-label")).toHaveText("No data before Oct 27");
+  expect(
+    (await plot.locator("path.plot-line:not(.plot-line--partial)").getAttribute("d"))?.match(/[ML]/g),
+  ).toHaveLength(2);
+  await expect(plot.locator("path.plot-line--partial")).toHaveCount(1);
+
+  await page.addInitScript(() => localStorage.setItem("e2e-first-day", "3"));
+  await page.goto(`${SITE}&range=12m`);
+  await expect(plot.locator("circle.plot-dot")).toHaveCount(1);
+  await expect(plot.locator("path.plot-line")).toHaveCount(0);
 });
 
 for (const theme of ["light", "dark"] as const) {
