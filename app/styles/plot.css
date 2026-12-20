@@ -502,8 +502,19 @@
 /* The switch between the bars and the hours, at the right above the chart. */
 .dash .overview-view {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-3);
+  box-sizing: border-box;
+  min-height: 43px;
   padding: var(--space-3) var(--space-4) 0;
+}
+
+.dash .overview-view .view-seg {
+  margin-left: auto;
+}
+
+.dash .overview .overview-view .dash-chart-title {
+  margin: 0;
 }
 
 .dash .view-seg {

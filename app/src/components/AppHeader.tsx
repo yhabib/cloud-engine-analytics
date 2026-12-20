@@ -6,7 +6,7 @@ import { outsideLinkAttrs } from "../lib/outside-link.ts";
 import { settingsPath, sitePath } from "../lib/shared.ts";
 import { placeMenu } from "./Menu.tsx";
 import { ThemeToggle } from "./ThemeToggle.tsx";
-import type { AuthState } from "./useAuth.ts";
+import { type AuthState, signedInHint } from "./useAuth.ts";
 
 const isApple = () => /Mac|iPhone|iPad|iPod/.test(globalThis.navigator?.platform ?? "");
 
@@ -118,6 +118,8 @@ export function AppHeader(props: {
     </>
   );
   const signedIn = auth.ready && auth.signedIn && auth.principal;
+  // Until the auth is ready, the account slot has the shape of the last visit.
+  const [hint] = useState(signedInHint);
 
   return (
     <header class="dash-top">
@@ -179,6 +181,11 @@ export function AppHeader(props: {
             Sign out
           </button>
         </BarMenu>
+      ) : !auth.ready && hint ? (
+        <span class="dash-who dash-who--wait" aria-hidden="true">
+          <i />
+          <span>{"\u00a0".repeat(9)}</span>
+        </span>
       ) : (
         <>
           <BarMenu

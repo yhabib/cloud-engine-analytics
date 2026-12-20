@@ -63,6 +63,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ### Changed
 
+- Dashboard app: the site page does not move while it loads. The fonts load with the page, the header and the control row keep the room of the account and of the live count, and the chart panel has its final height from the first paint. The low memory warning and the page messages lie over the page at the bottom.
 - Dashboard app: the chart has blue bars that fill their slots (62% of a slot, 40 px at most), a lighter bar for the compared period, a gutter for the scale labels, a zero line, and a block "No data before <date>" for the days before the first stored day of the site. The chart is 280 px high (200 px under 900 px).
 - Site page: the overview panel has a switch "Over time" and "By hour". "By hour" shows the visitors of the last 7 days as a grid of days and hours in the zone of the site (`view=hours`). The switch is hidden in Realtime and with a filter.
 - Dashboard app: the tiles and the chart are one panel. Each tile shows the change against the compared period, or "New" when that period has no data, and the value before moved to the tooltip. The foot of the panel gives the change in words, the best day and the legend. The notes on visitors, visit duration and time zones are behind an info button.

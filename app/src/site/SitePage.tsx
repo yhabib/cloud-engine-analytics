@@ -4,6 +4,7 @@ import { AppHeader } from "../components/AppHeader.tsx";
 import { Footer } from "../components/Footer.tsx";
 import { SiteSwitcher, type SiteSwitcherHandle } from "../components/SiteSwitcher.tsx";
 import { Notice } from "../components/Notice.tsx";
+import { Notices } from "../components/Notices.tsx";
 import { PaletteHost, usePalette } from "../components/PaletteHost.tsx";
 import { useAuth } from "../components/useAuth.ts";
 import { useClient } from "../components/useClient.ts";
@@ -15,18 +16,10 @@ import { canisterParam } from "../lib/links.ts";
 import { kindOf } from "../lib/series.ts";
 import { siteToday } from "../lib/site-zone.ts";
 import { reportStatus } from "../lib/status.ts";
-import {
-  type Bucket,
-  DEFAULT_RANGE,
-  type FilterDimension,
-  METRICS,
-  parseRoute,
-  RANGES,
-  sitePath,
-} from "../lib/shared.ts";
+import { type Bucket, DEFAULT_RANGE, type FilterDimension, parseRoute, RANGES, sitePath } from "../lib/shared.ts";
 import { readSingleKeys, shortcutOf, writeSingleKeys } from "../lib/shortcuts.ts";
 import { ActiveFilters, PANEL_ROWS, RuledRows } from "./BarList.tsx";
-import { ChartPanel } from "./ChartPanel.tsx";
+import { ChartPanel, OverviewFrame } from "./ChartPanel.tsx";
 import { CompareMenu } from "./CompareMenu.tsx";
 import { ControlBar } from "./ControlBar.tsx";
 import { Devices } from "./Devices.tsx";
@@ -64,7 +57,9 @@ function NotFound() {
     <>
       <div class="dash-wrap">
         <AppHeader page="dashboard" auth={auth} />
-        <LazyMemoryWarning client={client} signedIn={auth.signedIn} />
+        <Notices>
+          <LazyMemoryWarning client={client} signedIn={auth.signedIn} />
+        </Notices>
         <h1 class="visually-hidden">Dashboard</h1>
       </div>
       <main class="dash-wrap dash-main">{allSites(NO_PAGE, canisterParam(location.search) ?? undefined)}</main>
@@ -234,10 +229,12 @@ function SiteView({ site }: { site: string }) {
               />
             }
           />
-          <LazyMemoryWarning client={client} signedIn={auth.signedIn} />
-          <p class="dash-message" id="message" role="status">
-            {auth.error}
-          </p>
+          <Notices>
+            <LazyMemoryWarning client={client} signedIn={auth.signedIn} />
+            <p class="dash-message" id="message" role="status">
+              {auth.error}
+            </p>
+          </Notices>
           <Header state={view} />
         </div>
         <ControlBar
@@ -257,7 +254,7 @@ function SiteView({ site }: { site: string }) {
         />
         <div class="dash-wrap">
           <ChartPanel state={view} actions={actions} />
-          {firstLoad && <SkyFrame />}
+          {firstLoad && <OverviewFrame />}
         </div>
         <main class="dash-wrap dash-main">
           <p id="report-status" class="visually-hidden" role="status">
@@ -412,30 +409,6 @@ function Report({
           )}
         </div>
       </ActiveFilters.Provider>
-    </div>
-  );
-}
-
-function SkyFrame() {
-  return (
-    <div class="panel overview dash-frame" aria-hidden="true">
-      <div class="metric-row">
-        {METRICS.map(({ id, unit }) => (
-          <div key={id} class="metric-tile">
-            <span class="metric-label">{unit}</span>
-            <b class="metric-num">–</b>
-            <span class="metric-change" />
-          </div>
-        ))}
-      </div>
-      <div class="dash-plot plot-chart">
-        <div class="plot-grid" />
-        <div class="plot-grid" />
-      </div>
-      <div class="plot-axis">
-        <div class="plot-axis-track" />
-      </div>
-      <div class="overview-foot" />
     </div>
   );
 }
