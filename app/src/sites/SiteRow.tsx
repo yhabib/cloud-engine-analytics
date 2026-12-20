@@ -117,13 +117,15 @@ export function SiteRow({
   );
 }
 
-export function SitesLoading({ ids }: { ids: string[] }) {
+// The rows before the numbers come. Without the IDs (null) one row holds the place of the list.
+export function SitesLoading({ ids }: { ids: string[] | null }) {
   return (
     <ul class="s-list" aria-busy="true">
-      {ids.map((id) => (
-        <li class="s-row is-placeholder" data-site-placeholder={id} key={id}>
+      {(ids ?? [""]).map((id) => (
+        <li class="s-row is-placeholder" data-site-placeholder={ids ? id : undefined} key={id}>
           <span class="s-name">
-            <b>{id}</b>
+            <b>{id || "\u00a0"}</b>
+            <span>{"\u00a0"}</span>
           </span>
           <span class="s-spark" />
           <span class="s-cell big" />

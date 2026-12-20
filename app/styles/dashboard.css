@@ -346,6 +346,20 @@
   padding: 0;
 }
 
+.dash .shell-footer.is-waiting {
+  visibility: hidden;
+}
+
+.dash .shell-footer:not(.is-waiting) {
+  animation: dash-notice-in 150ms var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dash .shell-footer:not(.is-waiting) {
+    animation: none;
+  }
+}
+
 .dash .shell-footer__note {
   color: var(--dash-ink-2);
 }
