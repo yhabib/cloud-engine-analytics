@@ -281,3 +281,12 @@ test("site header: at 390 px the period is one menu button", async ({ page }) =>
   await expect(page.getByRole("button", { name: /online$/ })).toBeVisible();
   await expect(page.getByRole("button", { name: "Filter" })).toBeVisible();
 });
+
+test("site header: the foot of the chart compares with the 30 days before and names the best day", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`${SITE}&range=30d`);
+  const change = page.locator(".overview-foot #change");
+  await expect(change).toHaveText(/^(Up|Down|The same as) /);
+  await expect(change).toContainText("the 30 days before");
+  await expect(change).toContainText("The best day was");
+});

@@ -1,40 +1,47 @@
+/* The tiles of the overview panel: six equal columns with a rule between them. */
 .dash .metric-row {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  align-items: start;
-  gap: 0 calc(var(--space-4) + var(--space-1));
   min-inline-size: 0;
-  margin: var(--space-3) 0 0;
+  margin: 0;
   padding: 0;
   border: 0;
+  border-bottom: 1px solid var(--dash-rule);
 }
 .dash .metric-row[hidden] {
   display: none;
 }
 
 .dash .metric-window {
-  margin: var(--space-3) 0 0;
+  margin: 0;
+  padding: var(--space-3) var(--space-4) 0;
   font-family: var(--font-dash);
   font-size: var(--t-13);
   font-weight: 500;
   color: var(--dash-ink-3);
 }
 .dash :is(.metric-btn, .metric-tile) {
-  padding: var(--space-3) 0 0;
+  position: relative;
+  min-width: 0;
+  padding: var(--space-4);
   border: 0;
-  border-top: 1px solid var(--dash-rule);
+  border-left: 1px solid var(--dash-rule);
   color: var(--dash-ink-2);
+}
+.dash :is(.metric-btn, .metric-tile):first-child {
+  border-left: 0;
 }
 
 .dash .metric-btn {
-  position: relative;
   display: block;
   width: 100%;
   background: none;
   font: inherit;
   text-align: left;
   cursor: pointer;
+  transition: background 120ms ease;
 }
+/* The line of the selected tile, on the top edge of the panel. */
 .dash .metric-btn::before {
   content: "";
   position: absolute;
@@ -42,13 +49,19 @@
   top: -1px;
   width: 100%;
   height: 2px;
-  background: var(--dash-ink);
+  background: var(--dash-data);
   transform: scaleX(0);
   transform-origin: left;
   transition: transform 260ms var(--ease-out);
 }
+.dash .metric-btn:first-child::before {
+  border-top-left-radius: 12px;
+}
 .dash .metric-btn[aria-pressed="true"]::before {
   transform: scaleX(1);
+}
+.dash .metric-btn:focus-visible {
+  outline-offset: -2px;
 }
 
 .dash :is(.metric-label, .metric-change) {
@@ -56,22 +69,21 @@
   font-size: var(--t-13);
   font-weight: 500;
 }
+.dash .metric-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .dash .metric-change {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
   margin-top: var(--space-1);
   min-height: calc(var(--space-4) + var(--space-1));
+  line-height: calc(var(--space-4) + var(--space-1));
   color: var(--dash-ink-3);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .dash .metric-change.is-held {
   visibility: hidden;
-}
-.dash .metric-change-from {
-  color: var(--dash-ink-3);
-  font-weight: 400;
 }
 .dash .metric-change--good {
   color: var(--dash-up);
@@ -82,41 +94,79 @@
 .dash .metric-num {
   display: block;
   font-size: var(--t-28);
-  line-height: 1.2;
+  line-height: 2.125rem;
   font-weight: 500;
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
-  color: var(--dash-ink-2);
-  transition: color 120ms ease;
+  color: var(--dash-ink);
+  white-space: nowrap;
 }
-.dash .metric-btn[aria-pressed="true"],
-.dash .metric-btn[aria-pressed="true"] .metric-num {
+.dash .metric-btn[aria-pressed="true"] .metric-label {
   color: var(--dash-ink);
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .dash .metric-btn:hover,
-  .dash .metric-btn:hover .metric-num {
+  .dash .metric-btn:hover {
+    background: var(--dash-wash);
+  }
+  .dash .metric-btn:hover .metric-label {
     color: var(--dash-ink);
   }
 }
 
-@media (max-width: 900px) {
+@media (max-width: 899.98px) {
   .dash .metric-row {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--space-3) var(--space-4);
+  }
+  .dash :is(.metric-btn, .metric-tile) {
+    padding: var(--space-3) var(--space-4);
+  }
+  .dash :is(.metric-btn, .metric-tile):nth-child(3n + 1) {
+    border-left: 0;
+  }
+  .dash :is(.metric-btn, .metric-tile):nth-child(n + 4) {
+    border-top: 1px solid var(--dash-rule);
+  }
+  .dash .metric-btn:nth-child(3)::before {
+    border-top-right-radius: 12px;
   }
   .dash .metric-num {
     font-size: var(--t-20);
+    line-height: 1.75rem;
   }
-  .dash .metric-change-from {
-    display: none;
+}
+
+@media (max-width: 599.98px) {
+  .dash .metric-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .dash :is(.metric-btn, .metric-tile):nth-child(n) {
+    border-left: 0;
+    border-top: 0;
+  }
+  .dash :is(.metric-btn, .metric-tile):nth-child(even) {
+    border-left: 1px solid var(--dash-rule);
+  }
+  .dash :is(.metric-btn, .metric-tile):nth-child(n + 3) {
+    border-top: 1px solid var(--dash-rule);
+  }
+  .dash .metric-btn:nth-child(3)::before {
+    border-radius: 0;
+  }
+  .dash .metric-btn:nth-child(2)::before {
+    border-top-right-radius: 12px;
+  }
+}
+
+@media (min-width: 900px) {
+  .dash .metric-btn:last-child::before {
+    border-top-right-radius: 12px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dash .metric-btn::before,
-  .dash .metric-num {
+  .dash .metric-btn,
+  .dash .metric-btn::before {
     transition: none;
   }
 }

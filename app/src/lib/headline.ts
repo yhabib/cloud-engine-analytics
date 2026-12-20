@@ -93,7 +93,7 @@ function bestDay(series: readonly Bucket[], metric: string): string {
   return `The best day was ${dayFormat.format(new Date((top.start as number) * 86400000))}, with ${max.toLocaleString("en-US")}.`;
 }
 
-/** The second line under the sentence: the change against the period before, and the best day. */
+/** The line in the foot of the chart: the change against the period before, and the best day. */
 export function subline(input: {
   rangeId: string;
   metric: string;
@@ -114,7 +114,7 @@ export function subline(input: {
   const { compared } = input;
   const best = COUNTS.has(input.metric) ? bestDay(input.series ?? [], input.metric) : "";
   const change = compared ? tileChange(input.current, input.previous, input.metric) : null;
-  if (!compared || !change) return { ...none, best };
+  if (!compared || !change || change.direction === "new") return { ...none, best };
   if (change.pct === 0)
     return {
       change: { text: "The same", good: null },
