@@ -95,6 +95,14 @@ const rules = {
     call: (a) => a.version(),
     check: (r) => assert.equal(r, packageVersion),
   },
+  get_api_doc: {
+    rule: all,
+    call: (a) => a.get_api_doc(),
+    check: (r) => {
+      for (const part of ["86400000", "3600000", "filtered_stats", "not authorized"]) assert.ok(r.includes(part), part);
+      assert.ok(new TextEncoder().encode(r).length <= 6000);
+    },
+  },
   // Owners only, controllers included: inspect traps every other caller, so no case expects an err.
   resources: { result: true, rule: ownerOnly(trapText("notAnOwner")), call: (a) => a.resources() },
   add_viewer: {
