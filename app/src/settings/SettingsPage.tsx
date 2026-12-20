@@ -3,6 +3,7 @@ import { AppHeader } from "../components/AppHeader.tsx";
 import { MemoryWarning } from "../components/MemoryWarning.tsx";
 import { Footer } from "../components/Footer.tsx";
 import { Notice } from "../components/Notice.tsx";
+import { PaletteHost, usePalette } from "../components/PaletteHost.tsx";
 import { useAuth } from "../components/useAuth.ts";
 import { useClient } from "../components/useClient.ts";
 import { pageCanisterId } from "../lib/canister-id.ts";
@@ -33,6 +34,7 @@ export function SettingsPage() {
   const [load, setLoad] = useState<Load>({ status: "idle" });
   const [attempt, setAttempt] = useState(0);
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
+  const palette = usePalette();
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new sign-in state clears the old message
   useEffect(() => setMessage(""), [auth.signedIn]);
@@ -58,6 +60,13 @@ export function SettingsPage() {
       live = false;
     };
   }, [client, auth.signedIn, attempt]);
+
+  // A link to a section (/settings/#goals-section) arrives before the sections exist: go there when they do.
+  const ready = load.status === "ready";
+  useEffect(() => {
+    if (ready && /^#[a-z]+-section$/.test(location.hash))
+      document.getElementById(location.hash.slice(1))?.scrollIntoView();
+  }, [ready]);
 
   const refreshSites = useCallback(async (): Promise<SiteInfo[]> => {
     if (!client) return [];
@@ -99,7 +108,7 @@ export function SettingsPage() {
     <>
       <div class="dash-sky">
         <div class="dash-wrap">
-          <AppHeader page="settings" auth={auth} />
+          <AppHeader page="settings" auth={auth} onJump={palette.show} />
           <MemoryWarning client={client} signedIn={auth.signedIn} />
           <p class="dash-message" id="message" role="status">
             {message || auth.error}
@@ -132,6 +141,14 @@ export function SettingsPage() {
         )}
       </main>
       <Footer client={client} />
+      <PaletteHost
+        open={palette.open}
+        onClose={palette.hide}
+        page="settings"
+        canister={canisterParam(location.search) ?? undefined}
+        auth={auth}
+        client={client}
+      />
     </>
   );
 }

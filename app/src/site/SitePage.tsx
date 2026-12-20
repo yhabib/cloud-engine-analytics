@@ -4,6 +4,7 @@ import { AppHeader } from "../components/AppHeader.tsx";
 import { Footer } from "../components/Footer.tsx";
 import { SiteSwitcher, type SiteSwitcherHandle } from "../components/SiteSwitcher.tsx";
 import { Notice } from "../components/Notice.tsx";
+import { PaletteHost, usePalette } from "../components/PaletteHost.tsx";
 import { useAuth } from "../components/useAuth.ts";
 import { useClient } from "../components/useClient.ts";
 import { pageCanisterId } from "../lib/canister-id.ts";
@@ -95,6 +96,7 @@ function SiteView({ site }: { site: string }) {
   const link = useMemo<ChartLink>(() => ({ bucket, setBucket, lower, controls }), [bucket, lower]);
 
   const [help, setHelp] = useState(false);
+  const palette = usePalette();
   const [picker, setPicker] = useState<"range" | "compare" | null>(null);
   const [noteRequest, setNoteRequest] = useState<NoteRequest | null>(null);
   const [singleKeys, setSingleKeys] = useState(() => readSingleKeys(safeStorage()));
@@ -156,6 +158,19 @@ function SiteView({ site }: { site: string }) {
     return () => document.removeEventListener("keydown", onKey);
   }, []);
 
+  // A command of the palette that this page runs: the same actions as the single keys.
+  const runCommand = (id: string) => {
+    if (id.startsWith("range:")) actions.selectRange(id.slice(6));
+    else if (id.startsWith("metric:")) actions.selectMetric(id.slice(7));
+    else if (id === "custom") setPicker("range");
+    else if (id === "compare") actions.selectCompare({ mode: state.compare.mode === "off" ? "previous" : "off" });
+    else if (id === "help") setHelp(true);
+    else if (id === "filter") {
+      const button = document.querySelector<HTMLButtonElement>(".bar .tool-btn");
+      if (button && !button.disabled) openFilter(button, null);
+    }
+  };
+
   const { stats } = view;
   const compared = picker === "compare" ? view.compared : null;
   const status = state.status;
@@ -203,7 +218,7 @@ function SiteView({ site }: { site: string }) {
           <AppHeader
             page="dashboard"
             auth={auth}
-            onJump={() => setHelp(true)}
+            onJump={palette.show}
             switcher={
               <SiteSwitcher
                 client={client}
@@ -250,6 +265,19 @@ function SiteView({ site }: { site: string }) {
         </main>
       </div>
       <Footer client={client} />
+      <PaletteHost
+        open={palette.open}
+        onClose={palette.hide}
+        page="site"
+        site={site}
+        canister={canister ?? undefined}
+        range={view.range}
+        comparing={state.compare.mode !== "off"}
+        auth={auth}
+        client={client}
+        onSite={actions.selectSite}
+        onRun={runCommand}
+      />
       {help && (
         <Help
           open

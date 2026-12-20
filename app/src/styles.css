@@ -22,6 +22,7 @@
 @import "../styles/notes.css";
 @import "../styles/onboarding.css";
 @import "../../shared/styles/page.css";
+@import "../styles/palette.css";
 @import "../styles/panel.css";
 @import "../styles/plot.css";
 @import "../styles/say.css";
