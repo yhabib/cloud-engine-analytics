@@ -92,15 +92,16 @@ test("subline: a lower bounce rate is good", () => {
   assert.equal(s.rest, " on the same days last year.");
 });
 
-test("subline: no previous data gives no change", () => {
-  const s = subline({
-    rangeId: "30d",
-    compared: "the 30 days before",
-    metric: "visitors",
-    current: counts(5),
-    previous: null,
+test("subline: no previous data gives one sentence and no change", () => {
+  const input = { rangeId: "30d", compared: "the 30 days before", metric: "visitors", previous: null };
+  assert.deepEqual(subline({ ...input, current: counts(5) }), {
+    change: null,
+    rest: "No data in the period before.",
+    best: "",
   });
-  assert.deepEqual(s, { change: null, rest: "", best: "" });
+  // Two empty periods and a comparison that is off say nothing.
+  assert.deepEqual(subline({ ...input, current: counts(0) }), { change: null, rest: "", best: "" });
+  assert.deepEqual(subline({ ...input, compared: null, current: counts(5) }), { change: null, rest: "", best: "" });
 });
 
 test("subline: Realtime and the note range", () => {

@@ -312,6 +312,11 @@ test("the first slot with data marks the days before the first stored day", () =
   assert.equal(firstDataIndex(series, 90), 0);
   assert.equal(firstDataIndex(series, 200), 0);
   assert.equal(firstDataIndex(series, null), 0);
+  // Months: the month that holds the first stored day.
+  const months = mk([0, 0, 7]).map((b, i) => ({ ...b, start: 100 + 30 * i }));
+  assert.equal(firstDataIndex(months, 145, true), 1);
+  assert.equal(firstDataIndex(months, 175, true), 2);
+  assert.equal(firstDataIndex(months, 90, true), 0);
   assert.equal(noDataLabel(Date.UTC(2026, 11, 3) / D), "No data before Dec 3");
 });
 

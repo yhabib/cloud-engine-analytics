@@ -1,7 +1,7 @@
 // The words of the site headline for a range. Pure module: no DOM, no Preact.
 import type { Count } from "@cloud-engine-analytics/shared/metrics.ts";
 import { type Bucket, formatMetric, metricValue, NOTE_RANGE, RANGES, unitOf } from "./shared.ts";
-import { tileChange } from "./tile-change.ts";
+import { isEmpty, NO_DATA_BEFORE, tileChange } from "./tile-change.ts";
 
 export type Headline = {
   verb: "has" | "had";
@@ -114,6 +114,8 @@ export function subline(input: {
   const { compared } = input;
   const best = COUNTS.has(input.metric) ? bestDay(input.series ?? [], input.metric) : "";
   const change = compared ? tileChange(input.current, input.previous, input.metric) : null;
+  if (compared && isEmpty(input.previous) && !isEmpty(input.current))
+    return { ...none, rest: `${NO_DATA_BEFORE}.`, best };
   if (!compared || !change || change.direction === "new") return { ...none, best };
   if (change.pct === 0)
     return {

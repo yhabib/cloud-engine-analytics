@@ -618,7 +618,8 @@ export function createSiteStore({
         realtime: range === "realtime" ? (extra as Realtime) : null,
       });
       if (range === "realtime") scheduleRealtime();
-      if (kind === "day") loadBaseline();
+      // The chart of days and of months reads the first stored day from the baseline.
+      if (kind === "day" || kind === "month") loadBaseline();
     } catch (error) {
       if (id !== seq) return;
       if (isUnknownSite(error)) {
