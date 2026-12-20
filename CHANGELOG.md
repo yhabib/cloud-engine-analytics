@@ -13,6 +13,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 - Dashboard app: a command palette behind the "Jump to" button and Ctrl+K (Cmd+K on a Mac), on the sites page, the site page and the settings page. It finds sites, periods, metrics, the panels of the page and the settings sections. The keyboard shortcuts stay on `?`.
 - Analytics canister: a new query `get_api_doc()` returns a markdown guide to the API for an AI agent (day and hour numbers, read-only queries, filters, limits). Each caller can call it. It is a constant text.
+- Sites page: a signed-in user who is not an owner sees the line "You are signed in as a viewer. Owners see all sites.", with the principal, a Copy button and a link to Settings.
 - Dashboard app: the filter menu and address support "is not" (`!`), "contains" (`~`) and the Entry page dimension (`f.entryPage`), and filter chips show the condition.
 - Analytics canister: `Filter` takes an optional `op` (is, is not, contains) and there is a new filter dimension `entryPage`; callers that do not send `op` are unchanged.
 - Dashboard app: a filter chip opens the filter menu on its own dimension, so a value can be changed without removing the chip first.
@@ -61,6 +62,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 ### Changed
 
 - Dashboard app: the site page starts with one control row and then the numbers. The large sentence, its metric menu (key C) and the gradient are gone. The periods read Today, Yesterday, 7 days, 30 days, This month, 12 months and Custom. The live count reads "N online", sits beside Filter, opens Realtime and shows as pressed there. Under 900 px the period is one menu button.
+- Sites page: the list of sites is one panel with a short title, a summary line with the change, hour bars in the data colour and, for an owner with three sites or fewer, an "Add a site" row. The sentence at the top is gone.
 - Landing page: shorter copy. The Cost section and the hero and end-band command chips are gone, the table has 6 rows with this product first, the limits are one list, the FAQ has 4 questions, and the install Copy buttons copy the visible lines.
 - Landing page: section headings are smaller (64 px at most) and have 20 px of space under the eyebrow, the Install heading spans the full width above the steps, and the terminal has an edge in the dark theme.
 - Landing page: the "Install it" button sits under the hero text, the curl command breaks after `-fsSLO`, the compare heading breaks after "away." and the number chips do not split.

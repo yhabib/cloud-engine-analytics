@@ -6,7 +6,12 @@ export function HourBars({ values, hour }: { values: number[]; hour: number | nu
   const max = Math.max(1, ...values);
 
   return (
-    <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" aria-hidden="true">
+    <svg
+      class={hour === null ? undefined : "has-hour"}
+      viewBox={`0 0 ${width} ${height}`}
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
       <line x1="0" x2={width} y1={height - 0.5} y2={height - 0.5} vector-effect="non-scaling-stroke" />
       {values.map((value, i) => {
         const barHeight = value === 0 ? 0 : Math.max(1.5, (value / max) * (height - 4));
