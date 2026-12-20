@@ -260,7 +260,7 @@
 }
 
 .dash .dash-chart-title {
-  margin: 0 0 12px;
+  margin: var(--space-6) 0 0;
   font-family: var(--font-dash);
   font-size: var(--t-14);
   font-weight: 500;
