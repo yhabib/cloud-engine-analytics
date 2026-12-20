@@ -341,6 +341,14 @@
   font-weight: 500;
 }
 
+/* One point sits in the middle of the plot, and its label below it. */
+.dash .plot-axis-label--only {
+  left: 50%;
+  translate: -50%;
+  color: var(--dash-ink);
+  font-weight: 500;
+}
+
 @media (max-width: 899.98px) {
   .dash .plot-chart {
     height: 200px;
