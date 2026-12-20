@@ -80,6 +80,7 @@ export default function DetailsDialog<Row extends DetailRow>(
             ref={search}
             class="input"
             type="search"
+            placeholder="Search"
             value={query}
             onInput={(event) => setQuery(event.currentTarget.value)}
             onKeyDown={(event) => {
