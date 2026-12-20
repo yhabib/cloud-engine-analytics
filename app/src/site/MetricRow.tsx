@@ -25,6 +25,7 @@ export function MetricRow({
   rangeCount?: Count;
   current: Partial<Count> | null;
   previous: Partial<Count> | null;
+  // The name of the compared period, or null when the comparison is off.
   compared: string | null;
   metric: string;
   stale: boolean;
@@ -32,7 +33,7 @@ export function MetricRow({
   durationSelectable?: boolean;
   multiDay: boolean;
   zoneName: string;
-  // Keep the room of the hidden changes so the chart stays still under the pointer.
+  // Hide the changes and keep their room, so the chart stays still under the pointer.
   holdChanges: boolean;
   durationNote: string | undefined;
   onPick: (id: string) => void;
@@ -48,22 +49,26 @@ export function MetricRow({
       "aria-describedby": describeVisitors ? "visitors-note" : undefined,
     };
     const change = compared === null ? null : tileChange(current, previous, id, compared);
-    const tone = change?.good == null ? "same" : change.good ? "good" : "bad";
+    const tone = change?.direction === "new" ? "new" : change?.good == null ? "same" : change.good ? "good" : "bad";
     const inner = (
       <>
         <span class="metric-label">{unit.charAt(0).toUpperCase() + unit.slice(1)}</span>
         <b class="metric-num">{formatMetric(metricValue(shownCount, id), id)}</b>
-        {change && (
-          <span
-            class={`metric-change ${holdChanges ? "is-held" : `metric-change--${tone}`}`}
-            aria-hidden={holdChanges || undefined}
-          >
-            <span role="img" aria-label={change.label}>
+        {/* The line keeps its room when it is empty, so the tiles have one height. */}
+        <span
+          class={`metric-change${change ? (holdChanges ? " is-held" : ` metric-change--${tone}`) : ""}`}
+          aria-hidden={!change || holdChanges || undefined}
+        >
+          {change && (
+            <span
+              role="img"
+              aria-label={change.label}
+              title={change.direction === "new" ? change.label : `from ${change.previous}`}
+            >
               {change.text}
             </span>
-            <span class="metric-change-from">from {change.previous}</span>
-          </span>
-        )}
+          )}
+        </span>
       </>
     );
     return tileSelectable ? (
