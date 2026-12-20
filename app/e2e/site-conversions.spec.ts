@@ -27,7 +27,10 @@ test("a viewer of a site with no goals and no funnels sees only Events", async (
   await page.goto(SITE);
   await expect(tabs(page)).toHaveText(["Events"]);
   const panel = page.locator(".ledger-section--conversions");
-  await expect(panel.locator(".panel-empty:visible")).toContainText("No custom events in this period.");
+  // The snippet is for the owner. A viewer reads one line, in a panel of the height of one row.
+  await expect(panel.locator(".ledger-events--quiet")).toHaveText("No custom events in this period.");
+  await expect(panel.locator(".ledger-snippet")).toHaveCount(0);
+  expect((await panel.getByRole("tabpanel").boundingBox())!.height).toBeLessThan(60);
   await expect(panel.getByRole("link")).toHaveCount(0);
 });
 

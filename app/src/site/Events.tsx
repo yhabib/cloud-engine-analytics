@@ -147,6 +147,9 @@ export function Events(props: {
           ) : null}
           <p class="ledger-note">Rate: the percent of visitors who sent the event.</p>
         </div>
+      ) : !state.owner ? (
+        // The snippet is a task for the owner. A viewer gets one quiet line.
+        <p class="ledger-events ledger-events--quiet">No custom events in this period.</p>
       ) : (
         <div class="panel-empty ledger-events">
           <p>No custom events in this period. Send the first one from your page:</p>
