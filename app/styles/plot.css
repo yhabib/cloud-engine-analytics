@@ -498,3 +498,151 @@
     animation: none;
   }
 }
+
+/* The switch between the bars and the hours, at the right above the chart. */
+.dash .overview-view {
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--space-3) var(--space-4) 0;
+}
+
+.dash .view-seg {
+  padding: 2px;
+  border-radius: 9px;
+  background: var(--dash-wash-2);
+}
+
+.dash .view-seg button {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 7px;
+  font-size: var(--t-13);
+}
+
+.dash .overview-view + .plot-chart {
+  margin-top: var(--space-2);
+}
+
+/* The last 7 days by hour: one row for each day, one column for each hour. */
+.dash .heat {
+  min-height: 292px;
+  margin: var(--space-2) var(--space-4) var(--space-3);
+  font-family: var(--font-dash);
+}
+
+.dash .heat-error {
+  display: grid;
+  place-items: center;
+  color: var(--dash-ink-2);
+  font-size: var(--t-14);
+}
+
+.dash .heat-grid {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 3px;
+  table-layout: fixed;
+}
+
+.dash .heat-grid th {
+  color: var(--dash-ink-3);
+  font-size: var(--t-12);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.dash .heat-grid thead :is(td, th) {
+  height: 20px;
+  padding: 0;
+  text-align: left;
+}
+
+.dash .heat-grid thead td {
+  width: 84px;
+}
+
+.dash .heat-grid tbody th {
+  padding: 0 var(--space-2) 0 0;
+  text-align: left;
+}
+
+.dash .heat-cell {
+  height: 32px;
+  padding: 0;
+  border-radius: 4px;
+}
+
+.dash .heat-0 {
+  background: var(--dash-wash);
+}
+
+.dash .heat-1 {
+  background: color-mix(in srgb, var(--dash-data) 20%, var(--dash-surface));
+}
+
+.dash .heat-2 {
+  background: color-mix(in srgb, var(--dash-data) 42%, var(--dash-surface));
+}
+
+.dash .heat-3 {
+  background: color-mix(in srgb, var(--dash-data) 70%, var(--dash-surface));
+}
+
+.dash .heat-4 {
+  background: var(--dash-data);
+}
+
+.dash .heat-cell.is-future {
+  box-shadow: inset 0 0 0 1px var(--dash-wash-2);
+}
+
+.dash .heat.is-stale {
+  opacity: 0.55;
+}
+
+.dash .heat-scale {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin: 0;
+  color: var(--dash-ink-3);
+  font-size: var(--t-12);
+}
+
+.dash .heat-scale .heat-cell {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+.dash .heat-scale .heat-cell:first-of-type {
+  margin-left: var(--space-1);
+}
+
+.dash .heat-scale .heat-cell:last-of-type {
+  margin-right: var(--space-1);
+}
+
+@media (max-width: 899.98px) {
+  .dash .heat {
+    min-height: 212px;
+  }
+
+  .dash .heat-grid {
+    border-spacing: 2px;
+  }
+
+  .dash .heat-grid thead td {
+    width: 70px;
+  }
+
+  .dash .heat-cell {
+    height: 22px;
+    border-radius: 3px;
+  }
+
+  .dash .heat-grid th {
+    font-size: 11px;
+  }
+}
