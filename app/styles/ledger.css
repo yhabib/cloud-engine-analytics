@@ -121,7 +121,13 @@
   min-width: 0;
 }
 
-.dash .ledger-grid .panel-body > [role="tabpanel"]:not([hidden]),
+/* The body keeps the room of its usual rows and of the "All" link, so each tab and each site gives the panel
+   one height. A short list leaves room for a note under it. */
+.dash .ledger-grid .panel-body {
+  box-sizing: content-box;
+  min-height: calc(var(--ledger-rows) * var(--ledger-row-h) + 30px + 12px + var(--t-13) * 1.45);
+}
+
 .dash .ledger-grid .ledger-rows--frame {
   min-height: calc(var(--ledger-rows) * var(--ledger-row-h) + 30px);
 }
@@ -256,6 +262,20 @@
 .dash .ledger-rows--frame .ledger-row::before {
   inset: 4px 0;
   opacity: 1;
+  /* A fast answer comes before the blocks show. */
+  animation: dash-notice-in 200ms var(--ease-out) 250ms backwards;
+}
+
+/* The rows of a list come in once, with no movement. */
+.dash .ledger-rows:not(.ledger-rows--frame) {
+  animation: dash-notice-in 150ms var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dash .ledger-rows,
+  .dash .ledger-rows--frame .ledger-row::before {
+    animation: none;
+  }
 }
 
 .dash .ledger-row--pressed .ledger-bar {

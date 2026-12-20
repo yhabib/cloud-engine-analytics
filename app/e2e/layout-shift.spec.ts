@@ -140,3 +140,98 @@ for (const viewport of VIEWPORTS) {
     }
   });
 }
+
+// A change by the visitor. The layout-shift entries after an input do not count, so the test reads the place and
+// the height of each block on each frame.
+const BLOCKS = ".overview, .movers-slot, .ledger-grid > *, .ledger-slot, .shell-footer";
+
+declare global {
+  interface Window {
+    __layouts: string[];
+  }
+}
+
+async function watchBlocks(page: Page) {
+  await page.evaluate((blocks) => {
+    window.__layouts = [];
+    const tick = () => {
+      const layout = [...document.querySelectorAll(blocks)]
+        .map((el) => {
+          const box = el.getBoundingClientRect();
+          return `${el.tagName.toLowerCase()}.${[...el.classList].join(".")} top ${Math.round(box.top + scrollY)} height ${Math.round(box.height)}`;
+        })
+        .join("\n");
+      if (window.__layouts.at(-1) !== layout) window.__layouts.push(layout);
+      requestAnimationFrame(tick);
+    };
+    tick();
+  }, BLOCKS);
+}
+
+async function openSite(page: Page, url = "/site/?id=landing") {
+  await page.addInitScript(() => localStorage.setItem("signed-in", "1"));
+  await page.goto(url);
+  await expect(page.locator(".ledger-row .ledger-key").first()).toBeVisible();
+  await expect(page.locator("#plot")).toBeVisible();
+  await page.evaluate(() => {
+    window.__lastChange = performance.now();
+    new MutationObserver(() => {
+      window.__lastChange = performance.now();
+    }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
+  });
+  await quiet(page);
+  // From here each answer is slow.
+  await page.evaluate((slow) => localStorage.setItem("e2e-slow", String(slow)), SLOW_MS);
+}
+
+// wideOnly: on a phone the foot of the chart has a different number of lines after these changes.
+const CHANGES: { name: string; act: (page: Page) => Promise<unknown>; wideOnly?: boolean }[] = [
+  { name: "the range, to 7 days", act: (page) => page.keyboard.press("w") },
+  { name: "the range, to 12 months", act: (page) => page.keyboard.press("y") },
+  { name: "the range, to Today", act: (page) => page.keyboard.press("d"), wideOnly: true },
+  { name: "the metric", act: (page) => page.locator('[data-metric="views"]').click() },
+  { name: "the comparison", act: (page) => page.keyboard.press("x"), wideOnly: true },
+  { name: "the chart view", act: (page) => page.getByRole("button", { name: "By hour" }).click(), wideOnly: true },
+  { name: "a tab, to a list", act: (page) => page.getByRole("tab", { name: "Languages" }).click() },
+  { name: "a tab, to the map", act: (page) => page.getByRole("tab", { name: "Map" }).click() },
+];
+
+for (const viewport of VIEWPORTS) {
+  test.describe(`${viewport.width} px`, () => {
+    test.use({ viewport });
+
+    for (const change of CHANGES) {
+      if (change.wideOnly && viewport.width < 900) continue;
+      test(`a change of ${change.name}: each block keeps its place`, async ({ page }) => {
+        await openSite(page);
+        await watchBlocks(page);
+        await change.act(page);
+        await quiet(page);
+        const layouts = await page.evaluate(() => window.__layouts);
+        expect(layouts.slice(1), "the layouts after the first one").toEqual([]);
+      });
+    }
+
+    test("a filter: the blocks move one time, at the click", async ({ page }) => {
+      await openSite(page);
+      await watchBlocks(page);
+      await page.locator(".ledger-section--pages").getByRole("button", { name: "/docs/" }).click();
+      await expect(page).toHaveURL(/f\.path=/);
+      await quiet(page);
+      expect(await page.evaluate(() => window.__layouts.length)).toBeLessThanOrEqual(2);
+    });
+
+    test("another site: each block has the same place", async ({ page }) => {
+      const blocks = () =>
+        page.evaluate(() => {
+          return window.__layouts.at(-1);
+        });
+      await openSite(page);
+      await watchBlocks(page);
+      const first = await blocks();
+      await openSite(page, "/site/?id=shop");
+      await watchBlocks(page);
+      expect(await blocks()).toBe(first);
+    });
+  });
+}

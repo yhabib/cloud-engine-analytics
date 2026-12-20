@@ -4,6 +4,11 @@
   height: auto;
 }
 
+/* The room of the scroll bar is always there, so a longer page does not move sideways. */
+html:has(.dash) {
+  scrollbar-gutter: stable;
+}
+
 /* The page */
 .dash {
   margin: 0;
@@ -415,10 +420,11 @@
   margin-bottom: 0;
 }
 
+/* The old data stays while the new data loads. It dims after a short delay, so a fast answer does not blink. */
 .is-stale {
   opacity: 0.5;
   pointer-events: none;
-  transition: opacity 150ms var(--ease-out);
+  transition: opacity 150ms var(--ease-out) 150ms;
 }
 
 @media (prefers-reduced-motion: reduce) {

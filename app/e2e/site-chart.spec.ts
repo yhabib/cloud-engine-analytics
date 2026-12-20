@@ -488,7 +488,10 @@ test("the chart, axis, and metrics fit a 360 px viewport", async ({ page }) => {
     expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(360);
     expect(await el.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
   }
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+  // The room of the scroll bar is not part of the page.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(
+    true,
+  );
 });
 
 test("at 390 px the tiles show two per row and keep the change visible", async ({ page }) => {
