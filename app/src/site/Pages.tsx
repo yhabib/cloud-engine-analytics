@@ -131,9 +131,7 @@ export function Pages(props: {
   }
   const hint = props.owner && !props.filtered && !showEngagement && (
     <p class="ledger-note" data-engagement-hint>
-      To collect time on page and scroll depth, add <code>data-auto-events="engagement"</code> to the{" "}
-      <code>tracker.auto.js</code> script tag. This costs about one more update call for each page view.{" "}
-      <a href={docsUrl()}>Read the docs</a>
+      Time on page is off. <a href={docsUrl()}>Read the docs</a>
     </p>
   );
   return <Tabs title="Pages" name="pages" tabs={tabs} after={hint} />;
