@@ -56,21 +56,28 @@ test("the Sources tabs are one menu button at 360 px", async ({ page }) => {
   await page.goto("/site/?id=landing");
   const sources = page.locator(".ledger-section--sources");
   await expect(sources.getByRole("tablist")).toBeHidden();
-  const button = sources.getByRole("button", { name: "Referrers", exact: true });
+  const button = sources.getByRole("button", { name: "Channels", exact: true });
   await expect(button).toBeVisible();
 
   await step(page, "the menu holds each tab", async () => {
     await button.click();
     const menu = page.getByRole("menu", { name: "Sources" });
-    await expect(menu.getByRole("menuitemradio")).toHaveText(["Referrers", "Source", "Medium", "Campaign", "Ref"]);
-    await expect(menu.getByRole("menuitemradio", { name: "Referrers" })).toHaveAttribute("aria-checked", "true");
+    await expect(menu.getByRole("menuitemradio")).toHaveText([
+      "Channels",
+      "Referrers",
+      "Source",
+      "Medium",
+      "Campaign",
+      "Ref",
+    ]);
+    await expect(menu.getByRole("menuitemradio", { name: "Channels" })).toHaveAttribute("aria-checked", "true");
   });
 
   await step(page, "Ref can be picked and shows its panel", async () => {
     await page.getByRole("menuitemradio", { name: "Ref", exact: true }).click();
     await expect(sources.getByRole("button", { name: "Ref", exact: true })).toBeVisible();
     await expect(page.locator("#ledger-panel-refs")).toBeVisible();
-    await expect(page.locator("#ledger-panel-referrers")).toBeHidden();
+    await expect(page.locator("#ledger-panel-channels")).toBeHidden();
   });
 });
 

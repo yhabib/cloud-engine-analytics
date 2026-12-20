@@ -8,6 +8,7 @@ const PANELS = [
   {
     name: "Sources",
     tabs: [
+      ["Channels", "Referral"],
       ["Referrers", "news.example"],
       ["Source", "newsletter"],
       ["Medium", "email"],
@@ -334,6 +335,7 @@ test("a click on the number of a row adds the filter of that row", async ({ page
 
 test("Tab reaches each row one time", async ({ page }) => {
   await page.goto(SITE);
+  await page.getByRole("tab", { name: "Referrers", exact: true }).click();
   const picks = page.locator("#ledger-panel-referrers .ledger-pick");
   await expect(picks).toHaveCount(3);
   await picks.first().focus();

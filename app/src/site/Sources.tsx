@@ -1,4 +1,5 @@
 import { Tabs } from "../components/Tabs.tsx";
+import { channelRows, sourceName } from "../lib/channels.ts";
 import { noneLabel, referrerName, sortBy, visitorsOf } from "../lib/ledger.ts";
 import type { Filter, FilterDimension } from "../lib/shared.ts";
 import { BarList, PANEL_ROWS } from "./BarList.tsx";
@@ -23,18 +24,23 @@ export function Sources(props: { stats: SiteStats; onFilter?: (filter: Filter) =
       name: nameOf(r.key),
       value: visitorsOf(r),
     }));
-    const items = rows.map(({ key, name, value }) => ({
-      id: key,
-      label: (
-        <>
-          {id === "referrers" && <SourceIcon host={key} />}
-          <span>{name}</span>
-        </>
-      ),
-      value,
-      filter: keyFilter(dimension, key),
-      name,
-    }));
+    const items = rows.map(({ key, name, value }) => {
+      // A known host reads as its name in the panel ("X" for t.co); the host stays in the title.
+      const shown = id === "referrers" ? sourceName(key) : name;
+      return {
+        id: key,
+        label: (
+          <>
+            {id === "referrers" && <SourceIcon host={key} />}
+            <span title={shown === name ? undefined : key}>{shown === key ? name : shown}</span>
+          </>
+        ),
+        value,
+        filter: keyFilter(dimension, key),
+        // The row button lies over the label, so its title holds the host too.
+        name: shown === name ? name : `${shown} (${key})`,
+      };
+    });
     return {
       id,
       title,
@@ -61,11 +67,50 @@ export function Sources(props: { stats: SiteStats; onFilter?: (filter: Filter) =
       ),
     };
   };
+  // The visitors of a channel are a sum over its hosts.
+  const channels = channelRows(s.referrers).map(({ channel, visitors, keys }) => ({
+    key: channel,
+    name: channel,
+    value: visitors,
+    filter: { dimension: "referrer" as const, keys },
+  }));
+  const channelTab = {
+    id: "channels",
+    title: "Channels",
+    body: (
+      <BarList
+        items={channels.map(({ key, name, value, filter }) => ({
+          id: key,
+          label: <span>{name}</span>,
+          value,
+          filter,
+          name,
+        }))}
+        limit={PANEL_ROWS}
+        onFilter={props.onFilter}
+        columns={{ name: "Channel", value: "Visitors" }}
+      />
+    ),
+    action: (
+      <Details
+        title="Channels"
+        noun="channels"
+        dimension="channels"
+        nameLabel="Channel"
+        valueLabel="Visitors"
+        rows={channels}
+        site={s.site}
+        from={s.from}
+        to={s.to}
+      />
+    ),
+  };
   return (
     <Tabs
       title="Sources"
       name="sources"
       tabs={[
+        channelTab,
         tab("referrers", "referrer", "Referrers", "Referrer", s.referrers, referrerName),
         tab(
           "utm-sources",
