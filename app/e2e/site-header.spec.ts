@@ -230,6 +230,13 @@ for (const path of ["/", "/site/?id=landing"]) {
   });
 }
 
+test("header nav: a signed-out visitor has no link to Settings", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("e2e-signed-out", "1"));
+  await page.goto(SITE);
+  await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeEnabled();
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link")).toHaveText(["Sites", "Docs"]);
+});
+
 test("site header: the numbers start at the top, on flat paper", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`${SITE}&range=30d`);

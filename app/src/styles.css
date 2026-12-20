@@ -36,6 +36,7 @@
 @import "../../shared/styles/table.css";
 @import "../../shared/styles/theme.css";
 @import "../styles/zone.css";
+@import "../styles/touch.css";
 
 .dash .funnel-pick {
   display: flex;

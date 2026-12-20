@@ -46,7 +46,7 @@ function stored(): Theme {
 const systemQuery = () => matchMedia("(prefers-color-scheme: dark)");
 
 // Starts in system. Each click shows the other theme first. Writes localStorage "theme" and html[data-theme].
-export function ThemeToggle() {
+export function useTheme() {
   const [theme, setTheme] = useState<Theme>(stored);
 
   useEffect(() => {
@@ -60,25 +60,29 @@ export function ThemeToggle() {
     return () => query.removeEventListener("change", apply);
   }, [theme]);
 
-  const label = `Theme: ${LABELS[theme]}`;
+  const toggle = () => {
+    const next = nextTheme(theme, systemQuery().matches);
+    try {
+      localStorage.setItem("theme", next);
+    } catch {
+      // storage unavailable: the choice lasts for this page only
+    }
+    setTheme(next);
+  };
+  return { theme, label: `Theme: ${LABELS[theme]}`, toggle };
+}
+
+export function ThemeToggle({ state }: { state: ReturnType<typeof useTheme> }) {
   return (
     <button
       type="button"
       class="keys-btn"
       data-theme-toggle
-      aria-label={label}
-      title={label}
-      onClick={() => {
-        const next = nextTheme(theme, systemQuery().matches);
-        try {
-          localStorage.setItem("theme", next);
-        } catch {
-          // storage unavailable: the choice lasts for this page only
-        }
-        setTheme(next);
-      }}
+      aria-label={state.label}
+      title={state.label}
+      onClick={state.toggle}
     >
-      <Icon theme={theme} />
+      <Icon theme={state.theme} />
     </button>
   );
 }
