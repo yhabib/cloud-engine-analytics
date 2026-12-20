@@ -5,7 +5,7 @@ import { placeMenu } from "../components/Menu.tsx";
 import { subline } from "../lib/headline.ts";
 import { bucketKey, partialIndex } from "../lib/plot.ts";
 import { chartMetric, kindOf, previousSeriesOf, seriesOf } from "../lib/series.ts";
-import { type Bucket, formatMetric, NOTE_RANGE, RANGES, unitOf } from "../lib/shared.ts";
+import { type Bucket, formatMetric, METRICS, NOTE_RANGE, RANGES, unitOf } from "../lib/shared.ts";
 import { type DayTop, findSpikes, type Spike, weekdayOf } from "../lib/spikes.ts";
 import { siteToday } from "../lib/site-zone.ts";
 import { olderDaysNote, zoneNote } from "../lib/zone.ts";
@@ -124,9 +124,12 @@ export function ChartPanel({ state, actions }: { state: SiteState; actions: Site
           ))
         }
       />
-      {!byHour && ChartAxis && (
-        <ChartAxis series={series} range={range} kind={kind} zone={zone} site={siteZone} stale={stale} />
-      )}
+      {!byHour &&
+        (ChartAxis ? (
+          <ChartAxis series={series} range={range} kind={kind} zone={zone} site={siteZone} stale={stale} />
+        ) : (
+          <AxisFrame />
+        ))}
       <div class="overview-foot">
         {byHour ? (
           <p class="overview-summary" id="heat-caption">
@@ -238,16 +241,46 @@ function ChartInfo({ children }: { children: ComponentChildren }) {
 
 function ViewPicker({ view, onPick }: { view: ChartView; onPick: (view: ChartView) => void }) {
   return (
-    <div class="overview-view">
-      {/* biome-ignore lint/a11y/useSemanticElements: a group of toggle buttons, not a form fieldset */}
-      <div class="seg view-seg" id="chart-view" role="group" aria-label="Chart view">
-        <button type="button" aria-pressed={view !== "hours"} onClick={() => onPick("time")}>
-          Over time
-        </button>
-        <button type="button" aria-pressed={view === "hours"} onClick={() => onPick("hours")}>
-          By hour
-        </button>
+    // biome-ignore lint/a11y/useSemanticElements: a group of toggle buttons, not a form fieldset
+    <div class="seg view-seg" id="chart-view" role="group" aria-label="Chart view">
+      <button type="button" aria-pressed={view !== "hours"} onClick={() => onPick("time")}>
+        Over time
+      </button>
+      <button type="button" aria-pressed={view === "hours"} onClick={() => onPick("hours")}>
+        By hour
+      </button>
+    </div>
+  );
+}
+
+function AxisFrame() {
+  return (
+    <div class="plot-axis" aria-hidden="true">
+      <div class="plot-axis-track" />
+    </div>
+  );
+}
+
+// The overview panel before the first report: the same blocks with the same sizes, and no data.
+export function OverviewFrame() {
+  return (
+    <div class="panel overview dash-frame" aria-hidden="true">
+      <div class="metric-row">
+        {METRICS.map(({ id, unit }) => (
+          <div key={id} class="metric-tile">
+            <span class="metric-label">{unit}</span>
+            <b class="metric-num">–</b>
+            <span class="metric-change" />
+          </div>
+        ))}
       </div>
+      <div class="overview-view" />
+      <div class="plot-chart">
+        <div class="plot-grid" />
+        <div class="plot-grid" />
+      </div>
+      <AxisFrame />
+      <div class="overview-foot" />
     </div>
   );
 }
@@ -365,13 +398,17 @@ function ReportChart({
           <DayText day={scrubbedDay} spike={spikes.get(scrubbedDay)} metric={metric} top={top} />
         )}
       </p>
-      {kind === "minute" && (
-        <h2 id="chart-title" class="dash-chart-title">
-          Page views per minute, last 30 minutes
-        </h2>
-      )}
-      {viewPicker}
+      {/* The row above the chart is always there, so the chart has one place in each view. */}
+      <div class="overview-view">
+        {kind === "minute" && (
+          <h2 id="chart-title" class="dash-chart-title">
+            Page views per minute, last 30 minutes
+          </h2>
+        )}
+        {viewPicker}
+      </div>
       {heat}
+      {!heat && !Chart && <div class="plot-chart" aria-hidden="true" />}
       {!heat && Chart && (
         <Chart
           state={state}

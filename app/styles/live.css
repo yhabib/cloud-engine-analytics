@@ -35,8 +35,8 @@
   color: var(--dash-ink);
 }
 
-.dash .dash-live[hidden] {
-  display: none;
+.dash .dash-live:disabled {
+  visibility: hidden;
 }
 
 .dash .dash-live-dot {

@@ -38,7 +38,27 @@ const take = (auth: Auth): Snapshot => ({
 function update(auth: Auth): Snapshot {
   const snap = take(auth);
   signedInNow = snap.signedIn;
+  writeHint(snap.signedIn);
   return snap;
+}
+
+// A flag in the browser: the last known sign-in state. The header takes its shape from it until the auth is ready,
+// so the header does not move then. It holds no identity.
+const HINT_KEY = "signed-in";
+function writeHint(signedIn: boolean) {
+  try {
+    if (signedIn) localStorage.setItem(HINT_KEY, "1");
+    else localStorage.removeItem(HINT_KEY);
+  } catch {
+    // No storage: the header takes the signed-out shape first.
+  }
+}
+export function signedInHint(): boolean {
+  try {
+    return localStorage.getItem(HINT_KEY) === "1";
+  } catch {
+    return false;
+  }
 }
 
 const SIGNED_OUT: Snapshot = { ready: true, signedIn: false, principal: null, identity: null };
@@ -59,6 +79,7 @@ export async function checkSession(error?: unknown): Promise<void> {
   if (!signedInNow) return;
   if (auth.isAuthenticated() && !isSessionExpired(error)) return;
   signedInNow = false;
+  writeHint(false);
   try {
     await auth.logout();
   } catch {
