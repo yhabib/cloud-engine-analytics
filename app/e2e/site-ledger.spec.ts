@@ -124,10 +124,8 @@ for (const width of [360, 1280]) {
     for (const selector of [
       ".ledger-section--sources",
       ".ledger-section--pages",
-      ".ledger-section--browsers",
-      ".ledger-section--systems",
-      ".ledger-section--screens",
-      ".ledger-section--places",
+      ".ledger-section--locations",
+      ".ledger-section--devices",
       ".ledger-events",
     ]) {
       const box = await page.locator(selector).boundingBox();
@@ -149,13 +147,28 @@ test("the lists have column heads", async ({ page }) => {
   await expect(pages.locator(".ledger-colhead").first()).toContainText("Share");
 });
 
-test("at 390 px every tab is visible and nothing scrolls sideways", async ({ page }) => {
+test("at 390 px the panels are one column, and a long tab list is one menu button", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto(SITE);
-  for (const selector of [".ledger-section--sources", ".ledger-section--pages"]) {
-    for (const tab of await page.locator(`${selector} [role=tab]`).all()) {
+  const boxes = [];
+  for (const name of ["sources", "pages", "locations", "devices"]) {
+    boxes.push(await page.locator(`.ledger-section--${name}`).boundingBox());
+  }
+  for (const [n, box] of boxes.entries()) {
+    expect(box!.x).toBe(boxes[0]!.x);
+    expect(box!.width).toBe(boxes[0]!.width);
+    if (n > 0) expect(box!.y).toBeGreaterThan(boxes[n - 1]!.y + boxes[n - 1]!.height);
+  }
+  for (const name of ["sources", "pages"]) {
+    const section = page.locator(`.ledger-section--${name}`);
+    await expect(section.getByRole("tablist")).toBeHidden();
+    await expect(section.locator(".ledger-tabbtn")).toBeVisible();
+  }
+  for (const name of ["locations", "devices"]) {
+    const section = page.locator(`.ledger-section--${name}`);
+    await expect(section.locator(".ledger-tabbtn")).toHaveCount(0);
+    for (const tab of await section.getByRole("tab").all()) {
       const box = await tab.boundingBox();
-      expect(box).not.toBeNull();
       expect(box!.x).toBeGreaterThanOrEqual(0);
       expect(box!.x + box!.width).toBeLessThanOrEqual(390);
     }
@@ -164,6 +177,41 @@ test("at 390 px every tab is visible and nothing scrolls sideways", async ({ pag
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
   expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test("at 1440 px the four panels form a grid of two equal columns", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(SITE);
+  await expect(page.locator(".ledger-section--locations .ledger-row").first()).toBeVisible();
+  const order = await page
+    .locator(".ledger-grid .panel")
+    .evaluateAll((els) => els.map((el) => el.querySelector(".panel-title")?.textContent));
+  expect(order).toEqual(["Sources", "Pages", "Locations", "Devices"]);
+  const box = (name: string) =>
+    page.locator(`.ledger-section--${name}`).evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const style = getComputedStyle(el);
+      return {
+        x: r.x,
+        y: r.y,
+        width: r.width,
+        height: (el as HTMLElement).offsetHeight,
+        border: style.borderTopWidth,
+        radius: style.borderTopLeftRadius,
+      };
+    });
+  const [sources, pages, locations, devices] = await Promise.all(["sources", "pages", "locations", "devices"].map(box));
+  expect(pages.y).toBe(sources.y);
+  expect(devices.y).toBe(locations.y);
+  expect(locations.y).toBeGreaterThan(sources.y + sources.height);
+  expect(pages.x - (sources.x + sources.width)).toBe(24);
+  expect(pages.width).toBe(sources.width);
+  expect(pages.height).toBe(sources.height);
+  expect(devices.height).toBe(locations.height);
+  for (const panel of [sources, pages, locations, devices]) {
+    expect(panel.border).toBe("1px");
+    expect(panel.radius).toBe("12px");
+  }
 });
 
 test("tabs move with the arrow keys", async ({ page }) => {
@@ -175,16 +223,22 @@ test("tabs move with the arrow keys", async ({ page }) => {
   await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
 });
 
-test("the value and share heads line up with their values in the Devices strip", async ({ page }) => {
+test("the value and share heads line up with their values in each Devices tab", async ({ page }) => {
   await page.goto(SITE);
-  for (const name of ["browsers", "systems", "screens"]) {
-    const section = page.locator(`.ledger-section--${name}`);
+  const section = page.locator(".ledger-section--devices");
+  for (const [title, name] of [
+    ["Browsers", "browsers"],
+    ["Systems", "systems"],
+    ["Screens", "screens"],
+  ]) {
+    await section.getByRole("tab", { name: title, exact: true }).click();
+    const panel = page.locator(`#ledger-panel-${name}`);
     for (const [n, cell] of [
       [1, ".ledger-value"],
       [2, ".ledger-share"],
     ] as const) {
-      const h = await section.locator(".ledger-colhead > span").nth(n).boundingBox();
-      const v = await section.locator(`.ledger-row ${cell}`).first().boundingBox();
+      const h = await panel.locator(".ledger-colhead > span").nth(n).boundingBox();
+      const v = await panel.locator(`.ledger-row ${cell}`).first().boundingBox();
       expect(h).not.toBeNull();
       expect(v).not.toBeNull();
       expect(Math.abs(h!.x + h!.width - (v!.x + v!.width)), `${name} ${cell}`).toBeLessThanOrEqual(1);
@@ -192,15 +246,15 @@ test("the value and share heads line up with their values in the Devices strip",
   }
 });
 
-test("Devices has three sections without tabs and a Screens bar", async ({ page }) => {
+test("Devices is one panel with three tabs and no Screens bar", async ({ page }) => {
   await page.goto(SITE);
-  for (const name of ["browsers", "systems", "screens"]) {
-    await expect(page.locator(`.ledger-section--${name} .ledger-title`)).toBeVisible();
-    await expect(page.locator(`.ledger-section--${name}`).getByRole("tab")).toHaveCount(0);
-  }
-  const split = page.locator(".ledger-section--screens .ledger-split");
-  await expect(split).toHaveAttribute("aria-label", /^Desktop \d+%/);
-  await expect(split.locator("span")).not.toHaveCount(0);
+  const section = page.locator(".ledger-section--devices");
+  await expect(section.getByRole("tab")).toHaveText(["Browsers", "Systems", "Screens"]);
+  await expect(page.locator(".ledger-split")).toHaveCount(0);
+  await section.getByRole("tab", { name: "Screens", exact: true }).click();
+  await expect(page.locator("#ledger-panel-screens .ledger-key")).toHaveText(["Desktop", "Mobile", "Tablet"]);
+  await page.locator("#ledger-panel-screens").getByRole("button", { name: "Mobile", exact: true }).click();
+  await expect(page).toHaveURL(/f\.device=Mobile/);
 });
 
 test("first-load tile row and plot keep the same height after data loads", async ({ page }) => {

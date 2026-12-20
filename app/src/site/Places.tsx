@@ -2,9 +2,9 @@ import type { ComponentChildren } from "preact";
 import { Tabs } from "../components/Tabs.tsx";
 import { type CountryRow, countryPlaces, flagOf } from "../lib/countries.ts";
 import { languageName } from "../lib/languages.ts";
-import { sortBy, visitorsOf } from "../lib/ledger.ts";
+import { grouped, sortBy, visitorsOf } from "../lib/ledger.ts";
 import type { Filter } from "../lib/shared.ts";
-import { BarList, Empty, SECOND_ROWS } from "./BarList.tsx";
+import { BarList, Empty, PANEL_ROWS } from "./BarList.tsx";
 import { Details } from "./Details.tsx";
 import { LazyWorldMap } from "./LazyWorldMap.tsx";
 import { countryFilter, keyFilter } from "./row-filters.ts";
@@ -66,64 +66,80 @@ export function Places(props: { stats: SiteStats; note?: ComponentChildren; onFi
       to={to}
     />
   );
+  // The gateway gives the country only for new hits, so older days have none.
+  const known = countryRows.reduce((sum, c) => sum + (c.key ? c.value : 0), 0);
+  const visitors = Number(props.stats.total?.visitors) || 0;
+  const partial = source === "ip" && known < visitors && (
+    <p class="ledger-note" data-countries-known>
+      Countries are known for {grouped(known)} of {grouped(visitors)} visitors.
+    </p>
+  );
   return (
-    <div class="ledger-places">
-      <section class="ledger-section ledger-section--places">
-        <div class="ledger-head">
-          <h2 class="ledger-title">Places</h2>
-        </div>
-        <div class="ledger-map">
-          <LazyWorldMap
-            places={places}
-            onFilter={props.onFilter}
-            filterOf={(code) => countryFilter(code, timeZones, source)}
-          />
-        </div>
-        {countryRows.length === 0 ? <Empty /> : note}
-      </section>
-      <Tabs
-        title="Countries"
-        name="countries"
-        tabs={[
-          {
-            id: "countries",
-            title: "Countries",
-            body: (
+    <Tabs
+      title="Locations"
+      name="locations"
+      tabs={[
+        {
+          id: "countries",
+          title: "Countries",
+          body: (
+            <>
               <BarList
                 items={countryItems}
-                limit={SECOND_ROWS}
+                limit={PANEL_ROWS}
                 onFilter={props.onFilter}
                 columns={{ name: "Country", value: "Visitors" }}
               />
+              {countryRows.length > 0 && note}
+              {partial}
+            </>
+          ),
+          action: countryDetails,
+        },
+        {
+          id: "map",
+          title: "Map",
+          body:
+            countryRows.length === 0 ? (
+              <Empty />
+            ) : (
+              <>
+                <div class="ledger-map">
+                  <LazyWorldMap
+                    places={places}
+                    onFilter={props.onFilter}
+                    filterOf={(code) => countryFilter(code, timeZones, source)}
+                  />
+                </div>
+                {note}
+              </>
             ),
-            action: countryDetails,
-          },
-          {
-            id: "languages",
-            title: "Languages",
-            body: (
-              <BarList
-                items={languageItems}
-                limit={SECOND_ROWS}
-                onFilter={props.onFilter}
-                columns={{ name: "Language", value: "Visitors" }}
-              />
-            ),
-            action: (
-              <Details
-                title="Languages"
-                dimension="languages"
-                nameLabel="Language"
-                valueLabel="Visitors"
-                rows={languageRows}
-                site={site}
-                from={from}
-                to={to}
-              />
-            ),
-          },
-        ]}
-      />
-    </div>
+        },
+        {
+          id: "languages",
+          title: "Languages",
+          body: (
+            <BarList
+              items={languageItems}
+              limit={PANEL_ROWS}
+              onFilter={props.onFilter}
+              columns={{ name: "Language", value: "Visitors" }}
+            />
+          ),
+          action: (
+            <Details
+              title="Languages"
+              dimension="languages"
+              nameLabel="Language"
+              valueLabel="Visitors"
+              rows={languageRows}
+              site={site}
+              from={from}
+              to={to}
+            />
+          ),
+        },
+      ]}
+    />
   );
 }

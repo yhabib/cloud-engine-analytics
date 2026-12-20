@@ -1,17 +1,17 @@
-/* Dashboard ground: lists without cards. A filled block behind the name is the bar of a row. */
-.dash .ledger-cols,
-.dash .ledger-places {
+/* The report: a grid of two equal panels. A filled block behind the name is the bar of a row. */
+.dash .ledger-grid {
   display: grid;
-  grid-template-columns: 7fr 5fr;
-  gap: 64px;
-  padding-top: 54px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  padding-top: 24px;
+  /* The rows that a panel keeps room for, so that the panels of the page have one height. */
+  --ledger-rows: 9;
+  --ledger-row-h: 36px;
 }
 
-.dash .ledger-strip {
+.dash .ledger-slot {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 40px;
-  margin-top: 72px;
+  min-width: 0;
 }
 
 .dash .ledger-title {
@@ -48,6 +48,82 @@
   margin-left: auto;
   font-family: var(--font-dash);
   font-size: var(--t-14);
+}
+
+/* In a panel the head has no rule, and the tabs take the small size. */
+.dash .panel > .ledger-head {
+  flex-wrap: nowrap;
+  align-items: center;
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.dash .panel .ledger-title {
+  font-size: var(--t-15);
+  letter-spacing: 0;
+}
+
+.dash .panel > .ledger-head .ledger-tab,
+.dash .ledger-tabbtn {
+  font-size: var(--t-13);
+}
+
+/* The tabs of a panel as one menu button, when the panel is too narrow for them. */
+.dash .ledger-tabpick {
+  display: none;
+  margin-left: auto;
+}
+
+.dash .ledger-tabbtn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  margin: 0;
+  padding: 0 8px 0 10px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--dash-wash-2);
+  font-family: var(--font-dash);
+  font-weight: 500;
+  color: var(--dash-ink);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.dash .ledger-tabbtn svg {
+  width: 12px;
+  height: 12px;
+  opacity: 0.6;
+}
+
+.dash .ledger-tabbtn:focus-visible {
+  outline: 2px solid var(--dash-accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 1179.98px) {
+  .dash .ledger-tabs--many {
+    display: none;
+  }
+
+  .dash .ledger-tabpick {
+    display: inline-flex;
+  }
+}
+
+/* The shown tab fills the panel, so that the link under it stays at the foot. */
+.dash .panel-body > [role="tabpanel"]:not([hidden]) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.dash .ledger-grid .panel-body > [role="tabpanel"]:not([hidden]),
+.dash .ledger-grid .ledger-rows--frame {
+  min-height: calc(var(--ledger-rows) * var(--ledger-row-h) + 30px);
 }
 
 .dash .ledger-tabs .ledger-tab {
@@ -202,6 +278,10 @@
   .dash .ledger-row {
     height: 44px;
   }
+
+  .dash .ledger-grid {
+    --ledger-row-h: 44px;
+  }
 }
 
 .dash .ledger-key {
@@ -274,10 +354,6 @@
   }
 }
 
-.dash .ledger-strip .ledger-row {
-  font-size: var(--t-14);
-}
-
 .dash .ledger-map {
   margin-top: 12px;
   min-width: 0;
@@ -288,76 +364,6 @@
   display: block;
   width: 100%;
   height: auto;
-}
-
-.dash .ledger-places {
-  margin-top: 72px;
-  padding-top: 0;
-}
-
-@media (max-width: 900px) {
-  .dash .ledger-places {
-    margin-top: 56px;
-  }
-}
-
-.dash .ledger-split {
-  display: flex;
-  gap: 2px;
-  height: 28px;
-  margin-top: 16px;
-}
-
-.dash .ledger-split span {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  padding: 0 8px;
-  overflow: hidden;
-  border-radius: 4px;
-  font-family: var(--font-dash);
-  font-size: var(--t-12);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.dash .ledger-step-0 {
-  --step: var(--dash-rule);
-  --step-ink: var(--dash-ink);
-}
-
-.dash .ledger-step-1 {
-  --step: var(--dash-bar);
-  --step-ink: var(--dash-paper);
-}
-
-.dash .ledger-step-2 {
-  --step: color-mix(in oklab, var(--dash-bar) 55%, var(--dash-paper));
-  --step-ink: var(--dash-paper);
-}
-
-/* 4.5:1 on each step: the middle step takes dark text in the dark theme. */
-:root[data-theme="dark"] .dash .ledger-step-2 {
-  --step-ink: var(--dash-ink);
-}
-
-.dash .ledger-step-3 {
-  --step: color-mix(in oklab, var(--dash-bar) 25%, var(--dash-paper));
-  --step-ink: var(--dash-ink);
-}
-
-.dash .ledger-split span,
-.dash .ledger-swatch {
-  background: var(--step);
-  color: var(--step-ink);
-}
-
-.dash .ledger-swatch {
-  flex: none;
-  width: 10px;
-  height: 10px;
-  margin-inline: 3px;
-  border-radius: 2px;
 }
 
 .dash .ledger-icon {
@@ -374,8 +380,7 @@
   line-height: 1;
 }
 
-.dash .ledger-note,
-.dash .ledger-empty {
+.dash .ledger-note {
   margin: 12px 0 0;
   font-family: var(--font-dash);
   color: var(--dash-ink-3);
@@ -394,14 +399,6 @@
   font-size: var(--t-13);
   font-weight: 500;
   color: var(--dash-ink-3);
-}
-
-.dash .ledger-empty {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-1) var(--space-3);
-  font-size: var(--t-14);
 }
 
 .dash .ledger-clear {
@@ -564,17 +561,15 @@
   background: var(--dash-rule);
 }
 
-@media (max-width: 900px) {
-  .dash .ledger-cols,
-  .dash .ledger-places {
+@media (max-width: 899.98px) {
+  .dash .ledger-grid {
     grid-template-columns: minmax(0, 1fr);
-    gap: 56px;
+    gap: 16px;
+    --ledger-rows: 6;
   }
 
-  .dash .ledger-strip {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 44px 28px;
-    margin-top: 56px;
+  .dash .ledger-grid .ledger-row:nth-child(n + 7) {
+    display: none;
   }
 }
 
