@@ -10,8 +10,9 @@ import { useClient } from "../components/useClient.ts";
 import { pageCanisterId } from "../lib/canister-id.ts";
 import { docsUrl } from "../lib/docs-url.ts";
 import { addSiteLink, canisterParam } from "../lib/links.ts";
+import { settingsPath } from "../lib/shared.ts";
 import { ownerCommand } from "../lib/onboarding.ts";
-import { DEFAULT_SORT, filterSites, hourLabel, siteSentence, SORTS, type SortId, sortSites } from "../lib/overview.ts";
+import { DEFAULT_SORT, filterSites, hourLabel, siteSummary, SORTS, type SortId, sortSites } from "../lib/overview.ts";
 import { shortcutOf } from "../lib/shortcuts.ts";
 import { CanisterStatus } from "./CanisterStatus.tsx";
 import { CreateSite } from "./CreateSite.tsx";
@@ -20,6 +21,41 @@ import { useOverview } from "./useOverview.ts";
 
 const NO_CANISTER =
   "This app does not know its analytics canister. Build it with ANALYTICS_CANISTER_ID, deploy it with icp deploy next to the analytics canister, or add ?canister=<canister-id> to the address for development.";
+
+// An owner with this many sites or fewer gets an "Add a site" row, so a short list does not leave the page empty.
+const ADD_ROW_MAX = 3;
+
+// A signed-in user who is not an owner sees only the sites that they may read. The note says so,
+// and it does not say how many other sites there are.
+function ViewerNote({ principal, canister }: { principal: string; canister?: string }) {
+  const [copyLabel, setCopyLabel] = useState("Copy");
+  return (
+    <div class="sites-viewer" data-viewer-note>
+      <p>
+        <b>You are signed in as a viewer.</b> Owners see all sites.
+      </p>
+      <p class="sites-viewer__id">
+        <span>Your principal:</span>
+        <code data-principal>{principal}</code>
+        <button
+          class="button button--sm"
+          type="button"
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(principal);
+              setCopyLabel("Copied");
+            } catch {
+              setCopyLabel("Retry");
+            }
+          }}
+        >
+          {copyLabel}
+        </button>
+        <a href={settingsPath(canister)}>See the add_owner command in Settings</a>
+      </p>
+    </div>
+  );
+}
 
 export function SitesPage() {
   const auth = useAuth();
@@ -58,13 +94,7 @@ export function SitesPage() {
     return sortSites(filterSites(state.sites, query), sort);
   }, [state, query, sort]);
 
-  const sentence =
-    state.status === "ready"
-      ? siteSentence(
-          state.sites.map((site) => site.site),
-          state.all.visitors,
-        )
-      : null;
+  const summary = state.status === "ready" ? siteSummary(state.sites.length, state.all.visitors) : null;
 
   const statusText = useMemo(() => {
     if (!canisterId) return "";
@@ -77,7 +107,7 @@ export function SitesPage() {
   }, [canisterId, state.status, visibleSites.length, query]);
 
   const renderTools = (owner: boolean) => (
-    <div class="sites-tools" data-sites-head>
+    <>
       <div class="sites-search">
         <label class="visually-hidden" for="site-search">
           Search sites
@@ -108,50 +138,66 @@ export function SitesPage() {
           </button>
         ))}
       </fieldset>
-      <span class="sites-spacer" />
       {owner && (
         <a class="button button--primary" data-add-site href={addSiteLink(canister)}>
           Add site
         </a>
       )}
-    </div>
+    </>
   );
+
+  const list =
+    !!canisterId && (state.status === "loading" || state.status === "loading-overview" || state.status === "ready");
 
   let body: ComponentChildren = null;
   if (!canisterId) {
     body = <Notice text={NO_CANISTER} action={{ label: "Read the docs", href: docsUrl() }} />;
-  } else if (state.status === "loading" || state.status === "loading-overview" || state.status === "ready") {
+  } else if (list) {
     const label = state.status === "ready" && hour !== null ? hourLabel(state.toHour, hour) : null;
+    const searching = query.trim() !== "";
     body = (
       <div class="sites" data-sites>
-        {renderTools(state.status !== "loading" && state.owner)}
-        <div class="s-head">
-          <span>Site</span>
-          <span class={label ? "hour" : undefined}>{label ?? "Visitors per hour, last 24 hours"}</span>
-          <span>Visitors</span>
-          <span>Change</span>
-          <span>Page views</span>
-        </div>
-        {state.status === "ready" ? (
-          <>
-            <ul class="s-list">
-              {visibleSites.map((site) => (
-                <SiteRow
-                  key={site.site}
-                  site={site}
-                  canister={canister}
-                  canisterId={canisterId}
-                  hour={hour}
-                  onHour={setHour}
-                />
-              ))}
-            </ul>
-            {visibleSites.length === 0 && query.trim() !== "" && <p data-site-none>No site matches your search.</p>}
-            {state.resources && <CanisterStatus resources={state.resources} />}
-          </>
-        ) : (
-          <SitesLoading ids={state.status === "loading-overview" ? state.ids : []} />
+        {state.status === "ready" && !state.owner && auth.signedIn && auth.principal && (
+          <ViewerNote principal={auth.principal} canister={canister} />
         )}
+        <div class="panel sites-panel">
+          <div class="s-head">
+            <span>Site</span>
+            <span class={label ? "hour" : undefined}>{label ?? "Visitors per hour, last 24 hours"}</span>
+            <span>Visitors</span>
+            <span>Change</span>
+            <span>Page views</span>
+          </div>
+          {state.status === "ready" ? (
+            <>
+              <ul class="s-list">
+                {visibleSites.map((site) => (
+                  <SiteRow
+                    key={site.site}
+                    site={site}
+                    canister={canister}
+                    canisterId={canisterId}
+                    hour={hour}
+                    onHour={setHour}
+                  />
+                ))}
+              </ul>
+              {visibleSites.length === 0 && searching && (
+                <p class="s-none" data-site-none>
+                  No site matches your search.
+                </p>
+              )}
+              {state.owner && !searching && state.sites.length <= ADD_ROW_MAX && (
+                <a class="s-add" data-add-row href={addSiteLink(canister)}>
+                  <span aria-hidden="true">+</span> Add a site
+                </a>
+              )}
+            </>
+          ) : (
+            <SitesLoading ids={state.status === "loading-overview" ? state.ids : []} />
+          )}
+        </div>
+        {state.status === "ready" && state.resources && <CanisterStatus resources={state.resources} />}
       </div>
     );
   } else if (state.status === "empty-owner" && client) {
@@ -187,47 +233,44 @@ export function SitesPage() {
 
   return (
     <>
-      <div class="dash-sky">
-        <div class="dash-wrap">
-          <AppHeader
-            page="dashboard"
-            auth={auth}
-            switcher={
-              <SiteSwitcher
-                client={client}
-                signedIn={auth.signedIn}
-                site={null}
-                canister={canister}
-                overview={state}
-                handle={switcher}
-              />
-            }
-          />
-          <MemoryWarning client={client} signedIn={auth.signedIn} />
-          <p class="dash-message" id="message" role="status">
-            {auth.error}
-          </p>
-          <div class="dash-say sites-say">
-            <h1 class="say-h1" id="say">
-              {sentence ? (
-                <>
-                  {sentence.subject} had <b>{sentence.count}</b> in the last 24 hours.
-                </>
-              ) : (
-                "Site visitors in the last day."
-              )}
-            </h1>
-            <p class="say-sub">
-              {sentence?.change && (
-                <>
-                  <span data-change={sentence.direction}>{sentence.change}</span> on the 24 hours before.
-                </>
-              )}
-            </p>
-          </div>
-        </div>
+      <div class="dash-wrap">
+        <AppHeader
+          page="dashboard"
+          auth={auth}
+          switcher={
+            <SiteSwitcher
+              client={client}
+              signedIn={auth.signedIn}
+              site={null}
+              canister={canister}
+              overview={state}
+              handle={switcher}
+            />
+          }
+        />
+        <MemoryWarning client={client} signedIn={auth.signedIn} />
+        <p class="dash-message" id="message" role="status">
+          {auth.error}
+        </p>
       </div>
       <main class="dash-wrap dash-main">
+        <div class="sites-top" data-sites-head>
+          <h1 class="sites-title">Sites</h1>
+          {list && renderTools(state.status !== "loading" && state.owner)}
+        </div>
+        {list && (
+          <p class="sites-sum" data-sites-summary>
+            {summary?.text}
+            {summary?.change && (
+              <span class="sites-delta" data-change={summary.direction}>
+                {summary.word && <span aria-hidden="true">{summary.word === "Up" ? "▲ " : "▼ "}</span>}
+                <span class="visually-hidden">{summary.word} </span>
+                {summary.change}
+                <span class="visually-hidden"> on the 24 hours before</span>
+              </span>
+            )}
+          </p>
+        )}
         <p id="report-status" class="visually-hidden" role="status">
           {statusText}
         </p>
