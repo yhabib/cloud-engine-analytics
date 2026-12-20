@@ -95,7 +95,10 @@ function stats(site: string, from: number, to: number) {
   // A site without its own fixture rows gets the rows of "landing", scaled down.
   const src = (data.stats as Record<string, (typeof data.stats)["landing"]>)[site] ?? data.stats.landing;
   const scale = site in data.stats ? 1 : 0.3;
+  // A test sets localStorage "e2e-first-day" (days ago) for a site that started then.
+  const firstDaysAgo = Number(localStorage.getItem("e2e-first-day") ?? Number.POSITIVE_INFINITY);
   const days = src.days
+    .filter(({ daysAgo }) => daysAgo <= firstDaysAgo)
     .map(({ daysAgo, ...c }) => ({ day: today() - daysAgo, ...c }))
     .filter((d) => d.day >= from && d.day <= to);
   const rawDurations = site in data.stats ? (src.durations ?? []) : [];
