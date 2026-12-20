@@ -10,6 +10,7 @@ test("settings: add, reload, duplicate check and remove goals", async ({ page })
   });
 
   await step(page, "add an event goal and a path goal /docs/*", async () => {
+    await goals.getByRole("button", { name: "Add a goal", exact: true }).click();
     await goals.getByLabel("Name", { exact: true }).fill("Signup");
     await goals.getByLabel("Kind", { exact: true }).selectOption("event");
     await goals.getByLabel("Event name", { exact: true }).fill("signup");
@@ -19,6 +20,7 @@ test("settings: add, reload, duplicate check and remove goals", async ({ page })
     await expect(goals.getByRole("cell", { name: "Custom event", exact: true })).toBeVisible();
     await expect(goals.getByRole("cell", { name: "signup", exact: true })).toBeVisible();
 
+    await goals.getByRole("button", { name: "Add a goal", exact: true }).click();
     await goals.getByLabel("Name", { exact: true }).fill("Docs");
     await goals.getByLabel("Kind", { exact: true }).selectOption("path");
     await goals.getByLabel("Path", { exact: true }).fill("/docs/*");
@@ -37,6 +39,7 @@ test("settings: add, reload, duplicate check and remove goals", async ({ page })
 
   await step(page, "a duplicate name shows the browser error and makes no call", async () => {
     await page.evaluate(() => localStorage.setItem("e2e-fail-set-goals", "unexpected call"));
+    await goals.getByRole("button", { name: "Add a goal", exact: true }).click();
     await goals.getByLabel("Name", { exact: true }).fill("Signup");
     await goals.getByLabel("Kind", { exact: true }).selectOption("event");
     await goals.getByLabel("Event name", { exact: true }).fill("signup");
@@ -65,6 +68,7 @@ test("settings: 21st goal shows the 20 goals limit error", async ({ page }) => {
   const goals = page.locator("#goals-section");
   await expect(goals.getByRole("cell", { name: "Goal 20", exact: true })).toBeVisible();
 
+  await goals.getByRole("button", { name: "Add a goal", exact: true }).click();
   await goals.getByLabel("Name", { exact: true }).fill("Goal 21");
   await goals.getByLabel("Event name", { exact: true }).fill("ev_21");
   await goals.getByRole("button", { name: "Add", exact: true }).click();
@@ -79,6 +83,7 @@ test("settings: canister error from setGoals is shown and form input stays", asy
   const goals = page.locator("#goals-section");
   await expect(goals.getByText("No goals yet.")).toBeVisible();
 
+  await goals.getByRole("button", { name: "Add a goal", exact: true }).click();
   await goals.getByLabel("Name", { exact: true }).fill("x");
   await goals.getByLabel("Event name", { exact: true }).fill("click");
   await goals.getByRole("button", { name: "Add", exact: true }).click();
@@ -101,16 +106,18 @@ test("settings: currency on an event goal", async ({ page }) => {
   await expect(goals.getByText("No goals yet.")).toBeVisible();
 
   await step(page, "an event goal with currency eur shows EUR in its row", async () => {
+    await goals.getByRole("button", { name: "Add a goal", exact: true }).click();
     await goals.getByLabel("Name", { exact: true }).fill("Order");
     await goals.getByLabel("Event name", { exact: true }).fill("order");
     await currency.fill("eur");
     await goals.getByRole("button", { name: "Add", exact: true }).click();
     const row = goals.getByRole("row", { name: /Order/ });
     await expect(row.getByRole("cell", { name: "EUR", exact: true })).toBeVisible();
-    await expect(currency).toHaveValue("");
+    await expect(currency).toHaveCount(0);
   });
 
   await step(page, "the field is hidden for a page path goal", async () => {
+    await goals.getByRole("button", { name: "Add a goal", exact: true }).click();
     await goals.getByLabel("Kind", { exact: true }).selectOption("path");
     await expect(currency).toHaveCount(0);
     await goals.getByLabel("Kind", { exact: true }).selectOption("event");

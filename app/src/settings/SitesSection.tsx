@@ -5,6 +5,7 @@ import { errorText } from "../lib/errors.ts";
 import { opensAddSite, shareLink } from "../lib/links.ts";
 import type { FullClient, SiteInfo } from "../lib/shared.ts";
 import { needsRefresh, offsetAt, offsetLabel, zoneOffsets } from "../lib/zone-offsets.ts";
+import { AddForm } from "./AddForm.tsx";
 import { TimeZoneDialog } from "./TimeZoneDialog.tsx";
 import { parseOrigins, parsePathPatterns, validateCreate } from "../lib/validate.ts";
 
@@ -269,15 +270,16 @@ export function SitesSection({ client, sites, canister, refreshSites, notify }: 
   const [origins, setOrigins] = useState("");
   const [dialog, setDialog] = useState<Dialogs | null>(null);
   const [zones, setZones] = useState<Record<string, ZoneState>>({});
-  const addCard = useRef<HTMLDivElement>(null);
-  const idInput = useRef<HTMLInputElement>(null);
+  const [adding, setAdding] = useState(() => opensAddSite(location.hash));
 
   // The #add-site address opens the add-site form, on load and when the hash changes later.
   useEffect(() => {
     const open = () => {
       if (!opensAddSite(location.hash)) return;
-      addCard.current?.scrollIntoView({ block: "start" });
-      idInput.current?.focus();
+      setAdding(true);
+      const card = document.getElementById("add-site");
+      card?.scrollIntoView({ block: "start" });
+      card?.querySelector("input")?.focus();
     };
     open();
     window.addEventListener("hashchange", open);
@@ -351,6 +353,7 @@ export function SitesSection({ client, sites, canister, refreshSites, notify }: 
     if (error === null) {
       setId("");
       setOrigins("");
+      setAdding(false);
     } else setFormError(error);
   }
 
@@ -608,52 +611,56 @@ export function SitesSection({ client, sites, canister, refreshSites, notify }: 
           )}
         </div>
       </div>
-      <div class="card" id="add-site" ref={addCard}>
-        <div class="card__header">
-          <h3 class="card__title">Add a site</h3>
+      <AddForm id="add-site" label="Add a site" open={adding} onOpen={() => setAdding(true)}>
+        <div class="card">
+          <div class="card__header">
+            <h3 class="card__title">Add a site</h3>
+          </div>
+          <div class="card__body">
+            <form class="settings__form" noValidate onSubmit={create}>
+              <div class="field">
+                <label class="field__label" for="site-id-input">
+                  Site ID
+                </label>
+                <input
+                  class="input"
+                  id="site-id-input"
+                  name="id"
+                  autocomplete="off"
+                  required
+                  value={id}
+                  onInput={(e) => setId(e.currentTarget.value)}
+                />
+              </div>
+              <div class="field">
+                <label class="field__label" for="site-origins-input">
+                  Origins
+                </label>
+                <textarea
+                  class="input"
+                  id="site-origins-input"
+                  name="origins"
+                  rows={3}
+                  value={origins}
+                  onInput={(e) => setOrigins(e.currentTarget.value)}
+                />
+                <span class="field__hint">One origin per line, like https://example.com</span>
+              </div>
+              <p class="settings__error" role="alert">
+                {formError}
+              </p>
+              <div class="settings__actions">
+                <button type="submit" class="button button--primary" disabled={creating}>
+                  Create site
+                </button>
+                <button type="button" class="button button--ghost" onClick={() => setAdding(false)}>
+                  Cancel
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
-        <div class="card__body">
-          <form class="settings__form" noValidate onSubmit={create}>
-            <div class="field">
-              <label class="field__label" for="site-id-input">
-                Site ID
-              </label>
-              <input
-                class="input"
-                id="site-id-input"
-                name="id"
-                autocomplete="off"
-                required
-                ref={idInput}
-                value={id}
-                onInput={(e) => setId(e.currentTarget.value)}
-              />
-            </div>
-            <div class="field">
-              <label class="field__label" for="site-origins-input">
-                Origins
-              </label>
-              <textarea
-                class="input"
-                id="site-origins-input"
-                name="origins"
-                rows={3}
-                value={origins}
-                onInput={(e) => setOrigins(e.currentTarget.value)}
-              />
-              <span class="field__hint">One origin per line, like https://example.com</span>
-            </div>
-            <p class="settings__error" role="alert">
-              {formError}
-            </p>
-            <div class="settings__actions">
-              <button type="submit" class="button button--primary" disabled={creating}>
-                Create site
-              </button>
-            </div>
-          </form>
-        </div>
-      </div>
+      </AddForm>
       <Dialog open={dialog !== null} onClose={close} title={title}>
         {content}
       </Dialog>

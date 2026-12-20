@@ -71,6 +71,7 @@ for (const theme of ["light", "dark"] as const) {
       await expect(page.locator("#sites-section").getByRole("cell", { name: "landing", exact: true })).toBeVisible();
       await assertNoBlueBackgrounds(page);
 
+      await page.getByRole("button", { name: "Add a site", exact: true }).click();
       const createSite = page.getByRole("button", { name: "Create site" });
       const createStyle = await createSite.evaluate((el) => {
         const s = getComputedStyle(el);
