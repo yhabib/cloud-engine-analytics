@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "preact/hooks";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { MemoryWarning } from "../components/MemoryWarning.tsx";
+import { Notices } from "../components/Notices.tsx";
 import { Footer } from "../components/Footer.tsx";
 import { Notice } from "../components/Notice.tsx";
 import { PaletteHost, usePalette } from "../components/PaletteHost.tsx";
@@ -109,10 +110,12 @@ export function SettingsPage() {
       <div class="dash-sky">
         <div class="dash-wrap">
           <AppHeader page="settings" auth={auth} onJump={palette.show} />
-          <MemoryWarning client={client} signedIn={auth.signedIn} />
-          <p class="dash-message" id="message" role="status">
-            {message || auth.error}
-          </p>
+          <Notices>
+            <MemoryWarning client={client} signedIn={auth.signedIn} />
+            <p class="dash-message" id="message" role="status">
+              {message || auth.error}
+            </p>
+          </Notices>
           <div class="dash-say">
             <h1 class="say-h1">Settings</h1>
             <span id="principal">{auth.signedIn ? (auth.principal ?? "") : ""}</span>

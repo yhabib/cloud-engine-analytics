@@ -238,10 +238,26 @@ const hourRows = (rows: ({ hoursAgo: number } & Count)[], from: number, to: numb
 
 const later = <T>(v: T): Promise<T> => Promise.resolve(clone(v));
 
+// A test sets localStorage "e2e-slow" (ms) for slow answers. Each method gets its own delay
+// (1 to 1.75 times the value), so the answers do not arrive together.
+const slowMs = () => Number(localStorage.getItem("e2e-slow") ?? 0);
+const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+function slowed<T extends object>(client: T): T {
+  const out: Record<string, unknown> = {};
+  Object.entries(client).forEach(([name, fn], i) => {
+    out[name] = (...args: unknown[]) => {
+      const call = () => (fn as (...a: unknown[]) => unknown)(...args);
+      const ms = slowMs();
+      return ms > 0 ? wait(ms * (1 + (i % 4) / 4)).then(call) : call();
+    };
+  });
+  return out as T;
+}
+
 export function createClient(
   _options: { canisterId?: string; identity?: unknown; host?: string; actor?: unknown } = {},
 ) {
-  return {
+  return slowed({
     version: () => later("0.1.0"),
     resources: () => {
       const base = zeroCycles() ? { ...data.resources, cycles: 0 } : data.resources;
@@ -479,11 +495,12 @@ export function createClient(
       const v = data.viewers as Record<string, string[]>;
       v[site] = (v[site] ?? []).filter((p) => p !== principal);
     },
-  };
+  });
 }
 
 export async function createAuth(_options: { identityProvider?: string } = {}) {
   signedIn = localStorage.getItem("e2e-signed-out") !== "1";
+  if (slowMs() > 0) await wait(slowMs() / 2);
   const identity = { getPrincipal: () => ({ toText: () => data.principal }) };
   return {
     isAuthenticated: () => signedIn,

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { SiteSwitcher, type SiteSwitcherHandle } from "../components/SiteSwitcher.tsx";
 import { MemoryWarning } from "../components/MemoryWarning.tsx";
+import { Notices } from "../components/Notices.tsx";
 import { Footer } from "../components/Footer.tsx";
 import { Notice } from "../components/Notice.tsx";
 import { PaletteHost, usePalette } from "../components/PaletteHost.tsx";
@@ -251,10 +252,12 @@ export function SitesPage() {
             />
           }
         />
-        <MemoryWarning client={client} signedIn={auth.signedIn} />
-        <p class="dash-message" id="message" role="status">
-          {auth.error}
-        </p>
+        <Notices>
+          <MemoryWarning client={client} signedIn={auth.signedIn} />
+          <p class="dash-message" id="message" role="status">
+            {auth.error}
+          </p>
+        </Notices>
       </div>
       <main class="dash-wrap dash-main">
         <div class="sites-top" data-sites-head>
