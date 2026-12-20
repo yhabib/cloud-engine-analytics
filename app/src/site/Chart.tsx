@@ -367,27 +367,40 @@ export function ChartAxis({
   );
 }
 
+type OpenNote = { day: number; mode: "hover" | "focus" | "click" };
+
 function ChartNotes({ state, series }: { state: SiteState; series: readonly Bucket[] }) {
   const layer = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState<{ day: number; mode: "hover" | "focus" | "click" } | null>(null);
+  const [open, setOpenState] = useState<OpenNote | null>(null);
+  // The same value as `open`, set at once: a key can come before the next render.
+  const openNow = useRef<OpenNote | null>(null);
+  const setOpen = (next: OpenNote | null) => {
+    openNow.current = next;
+    setOpenState(next);
+  };
   const markers = state.notes.flatMap((note) => {
     const index = series.findIndex((b) => b.start === note.day);
     return index < 0 ? [] : [{ note, index }];
   });
 
+  // The listeners stay for the life of the layer. A listener that starts only after the popover shows
+  // misses an Escape that comes before the next frame, and the popover then stays open.
   useEffect(() => {
-    if (!open) return;
     function outside(event: PointerEvent) {
-      if (!isNoteTarget(event.target)) setOpen(null);
+      if (openNow.current && !isNoteTarget(event.target)) close();
     }
     function escape(event: KeyboardEvent) {
-      if (event.key !== "Escape") return;
+      if (event.key !== "Escape" || !openNow.current) return;
       const root = layer.current;
       if (root?.contains(document.activeElement)) {
         event.preventDefault();
         root.querySelector<HTMLButtonElement>('button[aria-expanded="true"]')?.focus();
       }
-      setOpen(null);
+      close();
+    }
+    function close() {
+      openNow.current = null;
+      setOpenState(null);
     }
     document.addEventListener("pointerdown", outside);
     document.addEventListener("keydown", escape, true);
@@ -395,7 +408,7 @@ function ChartNotes({ state, series }: { state: SiteState; series: readonly Buck
       document.removeEventListener("pointerdown", outside);
       document.removeEventListener("keydown", escape, true);
     };
-  }, [open]);
+  }, []);
 
   return (
     <div class="plot-notes" ref={layer}>
