@@ -208,7 +208,7 @@ function SiteView({ site }: { site: string }) {
         </div>
       );
   } else {
-    body = <ReportFrame />;
+    body = <ReportFrame movers={moversDue(view)} />;
   }
 
   return (
@@ -354,10 +354,24 @@ function lazy<P extends object>(load: () => Promise<ComponentType<P>>) {
 }
 
 const LazyPlaces = lazy(() => import("./Places.tsx").then((m) => m.Places));
+const LazyMovers = lazy(() => import("./Movers.tsx").then((m) => m.Movers));
 const LazyConversions = lazy(() => import("./ledger.ts").then((m) => m.Conversions));
 const LazyRangeDialog = lazy(() => import("./RangeDialog.tsx").then((m) => m.RangeDialog));
 const LazyFilterMenu = lazy(() => import("./FilterMenu.tsx").then((m) => m.FilterMenu));
 const LazyMemoryWarning = lazy(() => import("../components/MemoryWarning.tsx").then((m) => m.MemoryWarning));
+
+// The "What changed" strip needs day rows of the period before. "today" compares hours.
+const moversAsked = (state: SiteState) =>
+  state.range !== "realtime" && state.range !== "today" && state.compare.mode !== "off";
+let moversShown = false;
+// True when the page keeps the room of the strip. During a load, the last answer stays, so the page does not jump.
+function moversDue(state: SiteState) {
+  if (!moversAsked(state)) moversShown = false;
+  else if (!state.stats) moversShown = true;
+  else if (!state.loading)
+    moversShown = state.previousRows?.kind === "days" && Number(state.previous?.total?.visitors) > 0;
+  return moversShown;
+}
 
 function Report({
   state,
@@ -378,6 +392,11 @@ function Report({
       >
         <div class="ledger">
           {state.range === "realtime" && <p class="ledger-window">Today ({state.siteZone.zone})</p>}
+          {moversDue(state) && (
+            <div class="movers-slot">
+              <LazyMovers state={state} stats={stats} onFilter={onFilter} />
+            </div>
+          )}
           <div class="ledger-grid">
             <Sources stats={stats} onFilter={onFilter} />
             <Pages
@@ -402,10 +421,17 @@ function Report({
   );
 }
 
-function ReportFrame() {
+function ReportFrame({ movers }: { movers: boolean }) {
   return (
     <div class="ledger-parts" aria-busy="true">
       <div class="ledger">
+        {movers && (
+          <div class="movers-slot">
+            <section class="panel movers">
+              <h2 class="movers-title">What changed</h2>
+            </section>
+          </div>
+        )}
         <div class="ledger-grid">
           {["Sources", "Pages", "Locations", "Devices"].map((title) => (
             <section class="panel ledger-section" key={title}>
