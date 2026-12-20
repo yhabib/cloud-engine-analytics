@@ -2,7 +2,7 @@
   margin-block-start: var(--space-6);
 }
 
-.dash .engine__meters {
+.dash .engine .engine__meters {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-8);
@@ -51,7 +51,7 @@
 }
 
 @media (width < 900px) {
-  .dash .engine__meters {
+  .dash .engine .engine__meters {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-4);
   }
