@@ -1,0 +1,54 @@
+/* A framed block of the dashboard: a head with a title, then a body. */
+.dash .panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--dash-surface);
+  border: 1px solid var(--dash-rule);
+  border-radius: 12px;
+  font-family: var(--font-dash);
+  color: var(--dash-ink);
+}
+
+.dash .panel-head {
+  display: flex;
+  align-items: center;
+  gap: 8px 16px;
+  min-width: 0;
+  min-height: 52px;
+  padding: 0 16px;
+}
+
+.dash .panel-title {
+  flex: none;
+  margin: 0;
+  font-size: var(--t-15);
+  line-height: 1.2;
+  font-weight: 600;
+  color: var(--dash-ink);
+}
+
+.dash .panel-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  padding: 8px 16px 12px;
+}
+
+/* The empty state takes the room that the rows leave, so that the panel keeps its height. */
+.dash .panel-empty {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 120px;
+  margin: 0;
+  padding: 24px 16px;
+  font-size: var(--t-15);
+  line-height: 1.4;
+  color: var(--dash-ink-2);
+  text-align: center;
+}
