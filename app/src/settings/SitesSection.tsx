@@ -486,7 +486,7 @@ export function SitesSection({ client, sites, canister, refreshSites, notify }: 
                         <td>
                           <code>{s.id}</code>
                         </td>
-                        <td>
+                        <td data-label="Origins">
                           {s.origins.map((o, i) => (
                             <>
                               {i > 0 && <br />}
@@ -494,7 +494,7 @@ export function SitesSection({ client, sites, canister, refreshSites, notify }: 
                             </>
                           ))}
                         </td>
-                        <td class="sites__patterns">
+                        <td class="sites__patterns" data-label="Path patterns">
                           {s.pathPatterns?.length ? (
                             s.pathPatterns.map((p, i) => (
                               <>
@@ -506,32 +506,34 @@ export function SitesSection({ client, sites, canister, refreshSites, notify }: 
                             <span class="sites__none">None</span>
                           )}
                         </td>
-                        <td class="sites__zone">
-                          {(() => {
-                            const z = zones[s.id];
-                            if (!z) return <span class="sites__none">…</span>;
-                            if ("error" in z)
+                        <td data-label="Time zone">
+                          <div class="sites__zone">
+                            {(() => {
+                              const z = zones[s.id];
+                              if (!z) return <span class="sites__none">…</span>;
+                              if ("error" in z)
+                                return (
+                                  <span class="settings__error" role="alert">
+                                    Time zone unavailable: {z.error}
+                                  </span>
+                                );
                               return (
-                                <span class="settings__error" role="alert">
-                                  Time zone unavailable: {z.error}
-                                </span>
+                                <>
+                                  <span>{zoneText(z)}</span>
+                                  <button
+                                    type="button"
+                                    class="button button--ghost button--sm"
+                                    aria-label={`Change time zone of ${s.id}`}
+                                    onClick={() => setDialog({ kind: "time-zone", site: s })}
+                                  >
+                                    Change
+                                  </button>
+                                </>
                               );
-                            return (
-                              <>
-                                <span>{zoneText(z)}</span>
-                                <button
-                                  type="button"
-                                  class="button button--ghost button--sm"
-                                  aria-label={`Change time zone of ${s.id}`}
-                                  onClick={() => setDialog({ kind: "time-zone", site: s })}
-                                >
-                                  Change time zone
-                                </button>
-                              </>
-                            );
-                          })()}
+                            })()}
+                          </div>
                         </td>
-                        <td>
+                        <td data-label="Public">
                           <div class="sites__public">
                             <input
                               type="checkbox"
@@ -557,34 +559,36 @@ export function SitesSection({ client, sites, canister, refreshSites, notify }: 
                             )}
                           </div>
                         </td>
-                        <td class="sites__actions">
-                          <button
-                            type="button"
-                            class="button button--ghost button--sm"
-                            onClick={() => setDialog({ kind: "origins", site: s })}
-                          >
-                            Edit origins
-                          </button>
-                          <button
-                            type="button"
-                            class="button button--ghost button--sm"
-                            onClick={() => setDialog({ kind: "patterns", site: s })}
-                          >
-                            Edit path patterns
-                          </button>
-                          <RowMenu
-                            label={`Actions for ${s.id}`}
-                            items={[
-                              {
-                                text: "Delete all data",
-                                onSelect: () => setDialog({ kind: "delete-data", site: s }),
-                              },
-                              {
-                                text: "Remove site",
-                                onSelect: () => setDialog({ kind: "remove", site: s }),
-                              },
-                            ]}
-                          />
+                        <td>
+                          <div class="sites__actions">
+                            <button
+                              type="button"
+                              class="button button--ghost button--sm"
+                              onClick={() => setDialog({ kind: "origins", site: s })}
+                            >
+                              Edit origins
+                            </button>
+                            <button
+                              type="button"
+                              class="button button--ghost button--sm"
+                              onClick={() => setDialog({ kind: "patterns", site: s })}
+                            >
+                              Edit path patterns
+                            </button>
+                            <RowMenu
+                              label={`Actions for ${s.id}`}
+                              items={[
+                                {
+                                  text: "Delete all data",
+                                  onSelect: () => setDialog({ kind: "delete-data", site: s }),
+                                },
+                                {
+                                  text: "Remove site",
+                                  onSelect: () => setDialog({ kind: "remove", site: s }),
+                                },
+                              ]}
+                            />
+                          </div>
                         </td>
                       </tr>
                     ))}
