@@ -6,7 +6,7 @@ import {
   previousPeriod,
   readCompare,
 } from "../lib/changes.ts";
-import { errorMessage, isNotAuthorized, isUnknownSite, NO_SITE } from "../lib/errors.ts";
+import { errorMessage, isNotAuthorized, isUnknownSite, NO_SITE, NOT_PUBLIC } from "../lib/errors.ts";
 import { FILTER_RANGE_TOO_LARGE, readFilters, removeFilter, setFilter, withFilters } from "../lib/filters.ts";
 import { createNoteStore, type NoteStorage } from "../lib/notes.ts";
 import {
@@ -94,6 +94,7 @@ const LOADING_GOALS: GoalsState = { ...IDLE_GOALS, status: "loading" };
 const NO_FUNNELS: FunnelsState = { ...IDLE_GOALS, list: null, listError: "", selected: null };
 const EMPTY_DATA = {
   loading: false,
+  failed: "",
   stats: null,
   filterInfo: null,
   ...NO_COMPARISON,
@@ -521,9 +522,9 @@ export function createSiteStore({
       const kind = seriesKind(range, { from, to, today });
       const goals = range === "realtime" ? IDLE_GOALS : LOADING_GOALS;
       if (state.stats !== null) {
-        emit({ from, to, loading: true, ...NO_COMPARISON, goals });
+        emit({ from, to, loading: true, failed: "", ...NO_COMPARISON, goals });
       } else {
-        emit({ from, to, status: "loading", error: "", loading: false, goals });
+        emit({ from, to, status: "loading", error: "", loading: false, failed: "", goals });
       }
       const prevPeriod = previousPeriod({
         rangeId: range,
@@ -625,10 +626,15 @@ export function createSiteStore({
         emit({ ...EMPTY_DATA, status: "not-found", error: NO_SITE });
         return;
       }
+      const text = formatError(error);
       if (signedIn && !isOwner && isNotAuthorized(error)) {
         retryLoad = false;
+      } else if (state.stats !== null && text !== FILTER_RANGE_TOO_LARGE && text !== NOT_PUBLIC) {
+        // The last good report stays on screen. `loading` stays true, so the page keeps it as old data.
+        emit({ failed: text });
+        return;
       }
-      emit({ ...EMPTY_DATA, status: "error", error: formatError(error) });
+      emit({ ...EMPTY_DATA, status: "error", error: text });
     }
   }
 

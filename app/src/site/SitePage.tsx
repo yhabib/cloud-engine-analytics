@@ -85,6 +85,12 @@ function SiteView({ site }: { site: string }) {
   const shown = useRef(state);
   if (!stale) shown.current = state;
   const view: SiteState = stale ? { ...shown.current, live: state.live } : state;
+  // The controls show the new range and comparison at once. A new filter waits for its data, so that the page
+  // moves one time only. The overview knows that its data is old, and dims.
+  const bar: SiteState = stale
+    ? { ...view, range: state.range, compare: state.compare, from: state.from, to: state.to }
+    : view;
+  const overview: SiteState = stale ? { ...view, loading: true } : view;
 
   const [bucket, setBucket] = useState<Bucket | null>(null);
   const controls = useRef<ChartLink["controls"]["current"]>(null);
@@ -174,8 +180,9 @@ function SiteView({ site }: { site: string }) {
   const compared = picker === "compare" ? view.compared : null;
   const status = state.status;
   const firstLoad = Boolean(canisterId) && !stats && status === "loading";
-  const text =
-    stale || (!stats && status === "loading")
+  const text = state.failed
+    ? ""
+    : stale || (!stats && status === "loading")
       ? reportStatus({ kind: "loading" })
       : stats
         ? reportStatus({ kind: "report", site, rangeId: view.range })
@@ -204,10 +211,13 @@ function SiteView({ site }: { site: string }) {
       ) : (
         <div class="dashboard__state dashboard__state--error" role="alert">
           <p class="state-lead">The data did not load.</p>
-          <p>{err}</p>
           <button type="button" class="button" onClick={actions.retry}>
             Retry
           </button>
+          <details class="state-details">
+            <summary>Details</summary>
+            <p>{err}</p>
+          </details>
         </div>
       );
   } else {
@@ -238,33 +248,49 @@ function SiteView({ site }: { site: string }) {
             <p class="dash-message" id="message" role="status">
               {auth.error}
             </p>
+            {state.failed && (
+              <div class="dash-failed" role="alert">
+                <span>The new data did not load.</span>
+                <button type="button" class="button button--sm" onClick={actions.retry}>
+                  Retry
+                </button>
+                <details class="state-details">
+                  <summary>Details</summary>
+                  <p>{state.failed}</p>
+                </details>
+              </div>
+            )}
           </Notices>
           <Header state={view} />
         </div>
         <ControlBar
-          state={view}
+          state={bar}
           actions={actions}
           onCustom={() => setPicker("range")}
           onFilter={openFilter}
-          compare={<CompareMenu state={view} actions={actions} onCustom={() => setPicker("compare")} />}
+          compare={<CompareMenu state={bar} actions={actions} onCustom={() => setPicker("compare")} />}
           live={
             <Live
               count={view.range === "realtime" ? (view.realtime?.live ?? view.live) : view.live}
-              pressed={view.range === "realtime"}
-              onToggle={() => actions.selectRange(view.range === "realtime" ? DEFAULT_RANGE : "realtime")}
+              pressed={bar.range === "realtime"}
+              onToggle={() => actions.selectRange(bar.range === "realtime" ? DEFAULT_RANGE : "realtime")}
             />
           }
           share={<Share state={view} />}
         />
         <div class="dash-wrap">
-          <ChartPanel state={view} actions={actions} />
+          <ChartPanel state={overview} actions={actions} />
           {firstLoad && <OverviewFrame />}
         </div>
         <main class="dash-wrap dash-main" key={shape}>
           <p id="report-status" class="visually-hidden" role="status">
             {text}
           </p>
-          <div id="report" class={stale ? "is-stale" : undefined} aria-busy={stale ? "true" : undefined}>
+          <div
+            id="report"
+            class={stale ? "is-stale" : undefined}
+            aria-busy={stale && !state.failed ? "true" : undefined}
+          >
             {body}
           </div>
         </main>

@@ -285,3 +285,44 @@ test("a panel keeps room for 6 rows, and its grid row grows with a longer list",
   // Two rows more for the two panels of the first grid row; the second grid row keeps its height.
   expect(await heights()).toEqual([sources + 72, pages + 72, places, devices]);
 });
+
+test("a change of range with a slow answer keeps the old data, dimmed, and shows the new range at once", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openSite(page);
+  await page.evaluate(() => localStorage.setItem("e2e-slow", "1500"));
+  const visitors = await page.locator('[data-metric="visitors"] .metric-num').textContent();
+  await page.getByRole("button", { name: "7 days", exact: true }).click();
+  await expect(page.getByRole("button", { name: "7 days", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.waitForTimeout(600);
+  await expect(page.locator(".ledger-rows--frame")).toHaveCount(0);
+  await expect(page.locator('[data-metric="visitors"] .metric-num')).toHaveText(visitors ?? "");
+  await expect(page.locator(".metric-row")).toHaveClass(/is-stale/);
+  await expect(page.locator("#report")).toHaveClass(/is-stale/);
+  await expect(page.locator(".dash-live")).toBeVisible();
+  await expect(page.locator(".is-stale")).toHaveCount(0, { timeout: 10_000 });
+});
+
+test("a failed load after the first one keeps the report and offers Retry", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openSite(page);
+  await watchBlocks(page);
+  await page.evaluate(() => localStorage.setItem("e2e-fail-stats", "1"));
+  await page.getByRole("button", { name: "7 days", exact: true }).click();
+  const failed = page.locator(".dash-failed");
+  await expect(failed).toContainText("The new data did not load.");
+  await expect(failed.getByText("stats unavailable")).toBeHidden();
+  await expect(page.locator(".ledger-row .ledger-key").first()).toBeVisible();
+  await expect(page.locator(".dashboard__state")).toHaveCount(0);
+  await quiet(page);
+  expect(await page.evaluate(() => window.__layouts.length), "no block moves").toBe(1);
+
+  await failed.getByText("Details").click();
+  await expect(failed.getByText("stats unavailable")).toBeVisible();
+  await page.evaluate(() => localStorage.removeItem("e2e-fail-stats"));
+  await failed.getByRole("button", { name: "Retry" }).click();
+  await expect(failed).toHaveCount(0);
+  await expect(page.locator(".is-stale")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "7 days", exact: true })).toHaveAttribute("aria-pressed", "true");
+});

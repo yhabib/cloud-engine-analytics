@@ -300,6 +300,36 @@ html:has(.dash) {
   font-size: var(--t-13);
 }
 
+/* A failed load after the first one: the message lies over the page, and the last good report stays. */
+.dash .dash-failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--dash-rule);
+  color: var(--dash-ink);
+  font-size: var(--t-13);
+}
+
+.dash .state-details {
+  color: var(--dash-ink-2);
+  font-size: var(--t-13);
+}
+
+.dash .state-details summary {
+  cursor: pointer;
+}
+
+.dash .state-details p {
+  margin: var(--space-1) 0 0;
+  overflow-wrap: anywhere;
+}
+
+.dash .dash-failed .state-details[open] {
+  flex-basis: 100%;
+}
+
 .dash .dash-message:empty {
   display: none;
 }
