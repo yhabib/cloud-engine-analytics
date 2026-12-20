@@ -50,7 +50,7 @@
 }
 
 .sites-viewer {
-  margin-block-end: var(--space-4);
+  margin-block-start: var(--space-4);
   padding: var(--space-3) var(--space-4);
   border: 1px solid var(--dash-rule);
   border-radius: 12px;
@@ -407,4 +407,16 @@
     align-self: end;
     margin-bottom: var(--space-4);
   }
+}
+
+/* A control or a row that keeps its room before the data says if it shows. */
+.dash :is(.button, .s-add).is-waiting {
+  visibility: hidden;
+}
+
+.dash span.s-add {
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+  border-top: 1px dashed transparent;
 }

@@ -7,7 +7,7 @@ import { Notices } from "../components/Notices.tsx";
 import { Footer } from "../components/Footer.tsx";
 import { Notice } from "../components/Notice.tsx";
 import { PaletteHost, usePalette } from "../components/PaletteHost.tsx";
-import { useAuth } from "../components/useAuth.ts";
+import { signedInHint, useAuth } from "../components/useAuth.ts";
 import { useClient } from "../components/useClient.ts";
 import { pageCanisterId } from "../lib/canister-id.ts";
 import { docsUrl } from "../lib/docs-url.ts";
@@ -109,7 +109,8 @@ export function SitesPage() {
     return "";
   }, [canisterId, state.status, visibleSites.length, query]);
 
-  const renderTools = (owner: boolean) => (
+  // "wait": the owner is not known yet, and the button keeps its room.
+  const renderTools = (owner: boolean | "wait") => (
     <>
       <div class="sites-search">
         <label class="visually-hidden" for="site-search">
@@ -141,14 +142,23 @@ export function SitesPage() {
           </button>
         ))}
       </fieldset>
-      {owner && (
-        <a class="button button--primary" data-add-site href={addSiteLink(canister)}>
+      {owner === "wait" ? (
+        <span class="button button--primary is-waiting" aria-hidden="true">
           Add site
-        </a>
+        </span>
+      ) : (
+        owner && (
+          <a class="button button--primary" data-add-site href={addSiteLink(canister)}>
+            Add site
+          </a>
+        )
       )}
     </>
   );
 
+  // The owner is known after the first answer. Until then a signed-in visitor counts as one.
+  const [hint] = useState(signedInHint);
+  const mayOwn = auth.ready ? auth.signedIn : hint;
   const list =
     !!canisterId && (state.status === "loading" || state.status === "loading-overview" || state.status === "ready");
 
@@ -160,9 +170,6 @@ export function SitesPage() {
     const searching = query.trim() !== "";
     body = (
       <div class="sites" data-sites>
-        {state.status === "ready" && !state.owner && auth.signedIn && auth.principal && (
-          <ViewerNote principal={auth.principal} canister={canister} />
-        )}
         <div class="panel sites-panel">
           <div class="s-head">
             <span>Site</span>
@@ -197,10 +204,22 @@ export function SitesPage() {
               )}
             </>
           ) : (
-            <SitesLoading ids={state.status === "loading-overview" ? state.ids : []} />
+            <>
+              <SitesLoading ids={state.status === "loading-overview" ? state.ids : null} />
+              {state.status === "loading-overview" && state.owner && state.ids.length <= ADD_ROW_MAX && (
+                <span class="s-add is-waiting" aria-hidden="true">
+                  + Add a site
+                </span>
+              )}
+            </>
           )}
         </div>
+        {/* Under the list, so that the list keeps its place when the note comes. */}
+        {state.status === "ready" && !state.owner && auth.signedIn && auth.principal && (
+          <ViewerNote principal={auth.principal} canister={canister} />
+        )}
         {state.status === "ready" && state.resources && <CanisterStatus resources={state.resources} />}
+        {state.status === "loading-overview" && state.owner && <CanisterStatus resources={null} />}
       </div>
     );
   } else if (state.status === "empty-owner" && client) {
@@ -262,7 +281,7 @@ export function SitesPage() {
       <main class="dash-wrap dash-main">
         <div class="sites-top" data-sites-head>
           <h1 class="sites-title">Sites</h1>
-          {list && renderTools(state.status !== "loading" && state.owner)}
+          {list && renderTools(state.status !== "loading" && state.owner ? true : mayOwn ? "wait" : false)}
         </div>
         {list && (
           <p class="sites-sum" data-sites-summary>
@@ -282,7 +301,8 @@ export function SitesPage() {
         </p>
         <div id="report">{body}</div>
       </main>
-      <Footer client={client} />
+      {/* The length of the list is not known yet, so the footer has no place yet. */}
+      <Footer client={client} waiting={!!canisterId && state.status === "loading"} />
       <PaletteHost
         open={palette.open}
         onClose={palette.hide}

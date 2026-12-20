@@ -112,6 +112,16 @@ const LOADS: { name: string; url: string; ready: string; seed: Record<string, st
     ready: ".panel-empty",
     seed: { ...BACK, "e2e-empty-stats": "1" },
   },
+  { name: "sites page", url: "/", ready: "[data-site-card]", seed: BACK },
+  { name: "sites page, 4 sites", url: "/", ready: "[data-site-card]", seed: { ...BACK, "e2e-ledger-sites": "1" } },
+  {
+    name: "sites page, low memory",
+    url: "/",
+    ready: "[data-memory-warning]",
+    seed: { ...BACK, "e2e-low-memory": "1" },
+  },
+  { name: "sites page, signed out", url: "/", ready: "[data-site-card]", seed: { "e2e-signed-out": "1" } },
+  { name: "sites page, viewer", url: "/", ready: "[data-site-card]", seed: { ...BACK, "e2e-viewer": "landing" } },
 ];
 
 for (const viewport of VIEWPORTS) {
