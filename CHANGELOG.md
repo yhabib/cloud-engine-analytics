@@ -65,6 +65,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 ### Changed
 
 - Site page: each panel keeps its place and its height when the range, the metric, the comparison, the chart view, a tab or the site changes. The old data stays and dims after a short delay. The page keeps the room of the scroll bar.
+- Site page: Realtime, a filter, the chart by hour and a site with no data load with no movement. A message state (unknown site, private site, error) fades in at its place.
 - Sites page: the page does not move while it loads. The list starts with one row, then each site has a row of its final height, and the "Add site" button, the "Add a site" row and the Engine panel keep their room. The note for a viewer is under the list.
 - Dashboard app: the site page does not move while it loads. The fonts load with the page, the header and the control row keep the room of the account and of the live count, and the chart panel has its final height from the first paint. The low memory warning and the page messages lie over the page at the bottom.
 - Dashboard app: the chart is a line in the data colour with an area that fades out, a dotted segment to the bucket that still fills, a thin line for the compared period, a vertical guide with a dot under the pointer, a gutter for the scale labels and a zero line. The days before the first stored day of the site are a gap with the quiet label "No data before <date>". Realtime and the hours of a day use the same line. The chart is 280 px high (200 px under 900 px).
