@@ -40,25 +40,8 @@
   padding: 0 32px;
 }
 
-/* The upper part: the header, the sentence and the chart. Its bottom edge is the horizon. */
+/* The upper part of the index and of Settings. Its bottom edge is the horizon. */
 .dash .dash-sky {
-  background: linear-gradient(180deg, var(--dash-sky-0) 0%, var(--dash-sky-1) 100%);
-  border-bottom: 1px solid var(--dash-horizon);
-}
-
-/* The same sky on the site page, painted behind the whole page so that the control bar can stay sticky below the horizon.
-   --sky-h is measured to the bottom of the chart. */
-.dash .dash-page {
-  position: relative;
-  isolation: isolate;
-}
-
-.dash .dash-page::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 0 0 auto 0;
-  height: var(--sky-h, 0);
   background: linear-gradient(180deg, var(--dash-sky-0) 0%, var(--dash-sky-1) 100%);
   border-bottom: 1px solid var(--dash-horizon);
 }
@@ -277,7 +260,7 @@
 }
 
 .dash .dash-chart-title {
-  margin: 0 0 12px;
+  margin: var(--space-6) 0 0;
   font-family: var(--font-dash);
   font-size: var(--t-14);
   font-weight: 500;

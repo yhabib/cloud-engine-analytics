@@ -1,6 +1,6 @@
 /* The mark above a spike day: an ink ring, never the accent. */
 .dash .plot-bar--spike {
-  fill: var(--dash-sky-1);
+  fill: var(--dash-paper);
   stroke: var(--dash-ink);
   stroke-width: 1.5;
 }

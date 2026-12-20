@@ -1,11 +1,15 @@
 import type { ComponentChildren } from "preact";
-import type { FilterDimension } from "../lib/shared.ts";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { Menu } from "../components/Menu.tsx";
+import type { FilterDimension } from "../lib/shared.ts";
 import { CUSTOM_RANGE, NOTE_RANGE, RANGES } from "../lib/shared.ts";
 import { FilterBar } from "./FilterBar.tsx";
 import type { SiteActions, SiteState } from "./types.ts";
 
-// The sticky bar under the sentence: the period, the comparison, the filter and the live count.
+// Realtime is not a period: the live count opens it.
+const PERIODS = RANGES.filter((r) => r.id !== "realtime");
+
+// The sticky row above the numbers: the period and the comparison at the left, the live count, the filter and the share slot at the right.
 export function ControlBar(props: {
   state: SiteState;
   actions: SiteActions;
@@ -15,10 +19,11 @@ export function ControlBar(props: {
   compare?: ComponentChildren;
   // Opens the filter menu under the button.
   onFilter: (anchor: HTMLElement, dimension: FilterDimension | null) => void;
-  // The live count, pushed to the end of the row.
   live?: ComponentChildren;
+  // The last control of the row.
+  share?: ComponentChildren;
 }) {
-  const { state, actions, onCustom, compare, onFilter, live } = props;
+  const { state, actions, onCustom, compare, onFilter, live, share } = props;
   const sentinel = useRef<HTMLDivElement>(null);
   const [stuck, setStuck] = useState(false);
 
@@ -32,6 +37,19 @@ export function ControlBar(props: {
     return () => io.disconnect();
   }, []);
 
+  const custom = state.range === CUSTOM_RANGE.id || state.range === NOTE_RANGE;
+  const current = custom ? "Custom" : (RANGES.find((r) => r.id === state.range)?.short ?? "Period");
+  const items = [
+    ...PERIODS.map((r) => ({
+      value: r.id,
+      label: r.short,
+      key: r.key,
+      group: r.group,
+      checked: state.range === r.id,
+    })),
+    { value: CUSTOM_RANGE.id, label: "Custom", key: CUSTOM_RANGE.key, group: CUSTOM_RANGE.group, checked: custom },
+  ];
+
   return (
     <>
       <div class="bar-sentinel" ref={sentinel} />
@@ -41,42 +59,57 @@ export function ControlBar(props: {
             <div class="period">
               {/* biome-ignore lint/a11y/useSemanticElements: a styled segment, not a fieldset */}
               <div class="seg" role="group" aria-label="Period">
-                {RANGES.map((r) => (
+                {PERIODS.map((r) => (
                   <button
                     type="button"
                     aria-pressed={state.range === r.id}
                     title={`${r.label} (${r.key})`}
                     onClick={() => actions.selectRange(r.id)}
                   >
-                    {r.label}
+                    {r.short}
                   </button>
                 ))}
                 <button
                   type="button"
-                  aria-pressed={state.range === CUSTOM_RANGE.id || state.range === NOTE_RANGE}
+                  aria-pressed={custom}
+                  title={`Custom range (${CUSTOM_RANGE.key})`}
                   onClick={onCustom}
                 >
-                  Custom…
+                  Custom
                 </button>
               </div>
+              {/* The same choice as one button, for a narrow screen. */}
+              <span class="period-pick">
+                <Menu
+                  triggerClass="period-btn"
+                  label="Period"
+                  items={items}
+                  onPick={(value) => (value === CUSTOM_RANGE.id ? onCustom() : actions.selectRange(value))}
+                >
+                  {current}
+                </Menu>
+              </span>
               {compare}
             </div>
-            {state.range !== "realtime" && (
-              <button
-                type="button"
-                class="tool-btn"
-                aria-haspopup="dialog"
-                title="Add a filter (F)"
-                disabled={state.stats === null}
-                onClick={(e) => onFilter(e.currentTarget, null)}
-              >
-                <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-                  <path d="M2.500 4h11M4.500 8h7M6.500 12h3" />
-                </svg>
-                Filter
-              </button>
-            )}
-            {live}
+            <div class="bar-tools">
+              {live}
+              {state.range !== "realtime" && (
+                <button
+                  type="button"
+                  class="tool-btn"
+                  aria-haspopup="dialog"
+                  title="Add a filter (F)"
+                  disabled={state.stats === null}
+                  onClick={(e) => onFilter(e.currentTarget, null)}
+                >
+                  <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+                    <path d="M2.500 4h11M4.500 8h7M6.500 12h3" />
+                  </svg>
+                  <span class="tool-btn-text">Filter</span>
+                </button>
+              )}
+              {share}
+            </div>
           </div>
           <FilterBar state={state} actions={actions} onOpen={onFilter} />
         </div>
