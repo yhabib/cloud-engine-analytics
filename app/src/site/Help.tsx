@@ -13,6 +13,11 @@ export function Help(props: {
     <Dialog open={open} onClose={onClose} title="Keyboard shortcuts">
       <div class="dialog__body">
         <dl class="keys-list">
+          <dt>Jump to a site, a period, a panel or a setting</dt>
+          <dd>
+            <kbd class="keys-key">Ctrl</kbd>
+            <kbd class="keys-key">K</kbd>
+          </dd>
           {SITE_SHORTCUT_ROWS.map(([label, keys]) => (
             <>
               <dt>{label}</dt>
