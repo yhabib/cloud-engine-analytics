@@ -98,6 +98,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 - The landing page has new navigation, a hero that explains where data stays, and a dark closing section with installation and live dashboard links.
 - Site page: between 900 and 1100 px the period is one menu button, so the control bar stays on one row. A menu at the right of the page opens into the page, each menu has a thin border, and the "All rows" dialog uses the look of the panel rows.
 - Dashboard app: the Visit duration tile, chart labels and headline pad the seconds and minutes to two digits (2m 05s, 1h 03m).
+- Dashboard app: on a touch screen each small button, tab, link and switch has a hit area of 40 px or more, with the same look. A signed-out visitor has no "Settings" link in the header, and on a phone the theme button moves into the menu, so the site name has room.
 
 ### Fixed
 

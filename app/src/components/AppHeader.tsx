@@ -5,7 +5,7 @@ import { canisterParam } from "../lib/links.ts";
 import { outsideLinkAttrs } from "../lib/outside-link.ts";
 import { settingsPath, sitePath } from "../lib/shared.ts";
 import { placeMenu } from "./Menu.tsx";
-import { ThemeToggle } from "./ThemeToggle.tsx";
+import { ThemeToggle, useTheme } from "./ThemeToggle.tsx";
 import { type AuthState, signedInHint } from "./useAuth.ts";
 
 const isApple = () => /Mac|iPhone|iPad|iPod/.test(globalThis.navigator?.platform ?? "");
@@ -104,25 +104,30 @@ export function AppHeader(props: {
   const home = sitePath(null, { canister });
   const docs = docsUrl();
   const current = (name: string) => (page === name ? "page" : undefined);
+  const signedIn = auth.ready && auth.signedIn && auth.principal;
+  // Until the auth is ready, the account slot has the shape of the last visit.
+  const [hint] = useState(signedInHint);
+  const theme = useTheme();
+  // Settings only asks a signed-out visitor to sign in, so the link is for a signed-in user.
+  const withSettings = signedIn || (!auth.ready && hint);
   const links = (menu: boolean) => (
     <>
       <a href={home} aria-current={current("dashboard")} tabIndex={menu ? -1 : undefined}>
         Sites
       </a>
-      <a href={settingsPath(canister)} aria-current={current("settings")} tabIndex={menu ? -1 : undefined}>
-        Settings
-      </a>
+      {withSettings && (
+        <a href={settingsPath(canister)} aria-current={current("settings")} tabIndex={menu ? -1 : undefined}>
+          Settings
+        </a>
+      )}
       <a href={docs} {...outsideLinkAttrs(docs)} tabIndex={menu ? -1 : undefined}>
         Docs
       </a>
     </>
   );
-  const signedIn = auth.ready && auth.signedIn && auth.principal;
-  // Until the auth is ready, the account slot has the shape of the last visit.
-  const [hint] = useState(signedInHint);
 
   return (
-    <header class="dash-top">
+    <header class={`dash-top ${signedIn || (!auth.ready && hint) ? "" : "dash-top--out"}`}>
       <div class="dash-lead">
         <a class="dash-brand" href={home}>
           <img src="/icon.svg" width="28" height="28" alt="" />
@@ -151,7 +156,7 @@ export function AppHeader(props: {
           <kbd>{isApple() ? "⌘K" : "Ctrl K"}</kbd>
         </button>
       )}
-      <ThemeToggle />
+      <ThemeToggle state={theme} />
       {signedIn ? (
         <BarMenu
           label="Account"
@@ -200,6 +205,16 @@ export function AppHeader(props: {
             )}
           >
             <div class="dash-account-links">{links(true)}</div>
+            {/* Under 480 px the theme button of the bar moves here, so the site name has room. */}
+            <button
+              type="button"
+              role="menuitem"
+              class="pick-item dash-menu-theme"
+              tabIndex={-1}
+              onClick={theme.toggle}
+            >
+              {theme.label}
+            </button>
           </BarMenu>
           <button
             type="button"

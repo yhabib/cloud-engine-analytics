@@ -506,6 +506,10 @@ html:has(.dash) {
   }
 }
 
+.dash .dash-menu-theme {
+  display: none;
+}
+
 @media (max-width: 900px) {
   .dash .dash-wrap {
     padding: 0 20px;
@@ -574,4 +578,20 @@ html:has(.dash) {
 /* The site switcher has no count before the sites load, or when the visitor is signed out. */
 .dash .dash-switch .dash-mono:empty {
   display: none;
+}
+
+/* A signed-out phone: the theme button moves into the menu, so the site name has room. */
+@media (max-width: 479.98px) {
+  .dash .dash-top.dash-top--out .keys-btn[data-theme-toggle] {
+    display: none;
+  }
+
+  .dash .dash-top.dash-top--out {
+    gap: 6px;
+  }
+
+  .dash .dash-top--out .dash-menu-theme {
+    display: flex;
+    margin-top: 6px;
+  }
 }
