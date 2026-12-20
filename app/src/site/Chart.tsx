@@ -2,21 +2,20 @@ import type { TargetedKeyboardEvent } from "preact";
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import {
   axisLabels,
-  barPath,
   barText,
   brushRange,
   brushText,
-  bucketKey,
   chartLabel,
   firstDataIndex,
   gridLines,
+  lineShape,
   noDataLabel,
   noteLabel,
-  plotCoordinates,
+  plotPoints,
   scaleTop,
   seriesValues,
 } from "../lib/plot.ts";
-import { type Bucket, formatMetric, indexFromX, isoOfDay, METRICS, noteHref, stepIndex } from "../lib/shared.ts";
+import { type Bucket, indexFromX, isoOfDay, METRICS, noteHref, stepIndex } from "../lib/shared.ts";
 import type { Spike } from "../lib/spikes.ts";
 import type { SiteTimeZone } from "../lib/shared.ts";
 import type { Zone } from "../lib/zone.ts";
@@ -24,7 +23,7 @@ import { ChartTip, type TipData } from "./ChartTip.tsx";
 import { ChartContext } from "./scrub.ts";
 import type { SiteState } from "./types.ts";
 
-// The last input before a period change: a pointer grows the new bars, a key does not.
+// The last input before a period change: a pointer fades the new line in, a key does not.
 let lastInput: "pointer" | "key" = "key";
 if (typeof document !== "undefined") {
   document.addEventListener("pointerdown", () => (lastInput = "pointer"), true);
@@ -86,24 +85,6 @@ export function Chart({
     return () => observer.disconnect();
   }, []);
 
-  const values = useMemo(() => seriesValues(series, metric), [series, metric]);
-  const previousValues = useMemo(
-    () => seriesValues(previous.slice(0, series.length), metric),
-    [previous, series.length, metric],
-  );
-  const top = scaleTop([...values, ...previousValues], metric);
-  const compared = previousValues.length > 0;
-  const { points, previousBars, slot } = useMemo(
-    () => plotCoordinates(values, top, size, previousValues),
-    [values, top, size, previousValues],
-  );
-  const bucket = index === null ? null : series[index];
-  const unit = METRICS.find(({ id }) => id === metric)?.unit ?? METRICS[0].unit;
-  const label = chartLabel(unit.charAt(0).toUpperCase() + unit.slice(1), range, kind, zone, state.siteZone);
-  const spikeLabel = spikes.size ? " Marked bars are well above the usual for their weekday." : "";
-  const previousLabel = compared ? " The lighter bars on the left show the previous period." : "";
-  const zoomable = kind === "day" && series.length > 2;
-  const readout = brush ? brushText(brush) : null;
   // The first stored day of the site. With a filter, a day with no row is not a day with no data.
   const firstDay = useMemo(() => {
     if (kind !== "day" || state.filters.length > 0 || state.recut || !state.baseline) return null;
@@ -113,10 +94,42 @@ export function Chart({
   const empty = firstDataIndex(series, firstDay);
   const emptyLabel = empty > 0 && firstDay !== null ? noDataLabel(firstDay) : "";
 
+  // A day before the first stored day is a gap in the line, not a zero.
+  const values = useMemo(
+    () => seriesValues(series, metric).map((value, i) => (i < empty ? null : value)),
+    [series, metric, empty],
+  );
+  const previousValues = useMemo(
+    () => seriesValues(previous.slice(0, series.length), metric),
+    [previous, series.length, metric],
+  );
+  const top = scaleTop([...values, ...previousValues], metric);
+  const compared = previousValues.length > 0;
+  const { points, slot } = useMemo(() => plotPoints(values, top, size), [values, top, size]);
+  const shape = useMemo(() => lineShape(points, size.height, partial), [points, size.height, partial]);
+  const before = useMemo(
+    () =>
+      lineShape(
+        plotPoints(
+          values.map((_, i) => previousValues[i] ?? null),
+          top,
+          size,
+        ).points,
+        size.height,
+      ).line,
+    [values, previousValues, top, size],
+  );
+  const bucket = index === null ? null : series[index];
+  const unit = METRICS.find(({ id }) => id === metric)?.unit ?? METRICS[0].unit;
+  const label = chartLabel(unit.charAt(0).toUpperCase() + unit.slice(1), range, kind, zone, state.siteZone);
+  const spikeLabel = spikes.size ? " Marked points are well above the usual for their weekday." : "";
+  const previousLabel = compared ? " The thin line shows the previous period." : "";
+  const zoomable = kind === "day" && series.length > 2;
+  const readout = brush ? brushText(brush) : null;
   const shown = !brush && bucket && !bucket.future ? bucket : null;
   const note = kind === "day" ? state.notes.find((n) => n.day === shown?.start)?.text : undefined;
 
-  // Snap the tip beside the slot, or above the plot when a finger or a narrow plot would cover it.
+  // Snap the tip beside the guide line, or above the plot when a finger or a narrow plot would cover it.
   useLayoutEffect(() => {
     const el = tip.current;
     const svg = plot.current;
@@ -133,8 +146,8 @@ export function Chart({
       tx = Math.max(inset, Math.min(inset + size.width - tw, left));
       ty = brush ? -8 : -el.offsetHeight - 6;
     } else {
-      const right = x + slot + 10;
-      tx = right + tw <= inset + size.width ? right : x - 10 - tw;
+      const guide = x + slot / 2;
+      tx = guide + 14 + tw <= inset + size.width ? guide + 14 : guide - 14 - tw;
     }
     el.style.transform = `translate(${Math.round(tx)}px, ${Math.round(ty)}px)`;
   });
@@ -235,61 +248,63 @@ export function Chart({
         }}
       >
         {gridLines(top, metric).map(({ at, label }) => (
-          <div class="plot-grid" style={{ top: `${at}%` }} key={at}>
-            {label && <span class="plot-grid-label">{label}</span>}
+          <div class={at < 100 ? "plot-grid" : "plot-grid plot-grid--zero"} style={{ top: `${at}%` }} key={at}>
+            <span class="plot-grid-label">{label}</span>
           </div>
         ))}
-        <div class="plot-grid plot-grid--zero" style={{ top: "100%" }}>
-          <span class="plot-grid-label">{formatMetric(0, metric)}</span>
-        </div>
         <svg
           ref={plot}
-          class="plot-bars"
+          class="plot-svg"
           viewBox={`0 0 ${size.width} ${size.height}`}
           role="img"
           aria-label={`${label}${spikeLabel}${previousLabel}${emptyLabel && ` ${emptyLabel}.`}${zoomable ? " Drag to zoom." : ""}`}
         >
-          {empty > 0 && <rect class="plot-void" x={0} y={0} width={slot * empty} height={size.height} rx={4} />}
+          <defs>
+            <linearGradient id="plot-area-fill" x2="0" y2="1">
+              <stop class="plot-area-top" />
+              <stop class="plot-area-end" offset="1" />
+            </linearGradient>
+          </defs>
           {brush ? (
-            <rect
-              class="plot-brush"
-              x={slot * brush.first}
-              y={0}
-              width={slot * brush.days}
-              height={size.height}
-              rx={4}
-            />
+            <rect class="plot-brush" x={slot * brush.first} width={slot * brush.days} height={size.height} rx={4} />
           ) : shown && index !== null ? (
-            <rect class="plot-band" x={slot * index} y={0} width={slot} height={size.height} rx={4} />
+            <path class="plot-guide" d={`M${(index + 0.5) * slot} 0V${size.height}`} />
           ) : null}
           <title>{label}</title>
-          {points.map((point, i) => {
-            const start = series[i].start;
-            const prev = previousBars[i];
-            if (!point || (point.bar.height === 0 && !prev?.height)) return null;
-            const delay = { "animation-delay": `${Math.min(i * 6, 180)}ms` };
-            const radius = 3;
-            const bar =
-              i === index ? "plot-bar plot-bar--on" : i === partial ? "plot-bar plot-bar--partial" : "plot-bar";
-            return (
-              <g key={bucketKey(series[i]) ?? i}>
-                {prev && prev.height > 0 && (
-                  <path class="plot-bar plot-bar--prev" d={barPath(prev, radius)} style={delay} />
-                )}
-                {point.bar.height > 0 && <path class={bar} d={barPath(point.bar, radius)} style={delay} />}
-                {start !== undefined && spikes.has(start) && point.bar.height > 0 && (
-                  <circle class="plot-bar--spike" cx={point.x} cy={point.bar.y - 6} r={3.5} />
-                )}
-              </g>
-            );
-          })}
+          <g class="plot-series">
+            {before && <path class="plot-line plot-line--prev" d={before} />}
+            {shape.area && <path class="plot-area" d={shape.area} fill="url(#plot-area-fill)" />}
+            {shape.line && <path class="plot-line" d={shape.line} />}
+            {shape.dotted && <path class="plot-line plot-line--partial" d={shape.dotted} />}
+            {shape.dots.map((i) => {
+              const point = points[i];
+              return (
+                point && (
+                  <circle
+                    key={i}
+                    class={i === partial ? "plot-dot plot-dot--partial" : "plot-dot"}
+                    cx={point.x}
+                    cy={point.y}
+                    r={3}
+                  />
+                )
+              );
+            })}
+            {points.map((point, i) => {
+              const start = series[i].start;
+              return (
+                point &&
+                start !== undefined &&
+                spikes.has(start) && <circle key={start} class="plot-spike" cx={point.x} cy={point.y} r={4} />
+              );
+            })}
+          </g>
+          {!brush && shown && index !== null && points[index] && (
+            <circle class="plot-dot plot-dot--on" cx={points[index].x} cy={points[index].y} r={4.5} />
+          )}
         </svg>
-        {/* The label shows only when the block has room for it. */}
-        {emptyLabel && slot * empty >= 130 && (
-          <span class="plot-void-label" style={{ width: `${slot * empty}px` }}>
-            {emptyLabel}
-          </span>
-        )}
+        {/* The label shows only when the days before the first data have room for it. */}
+        {emptyLabel && slot * empty >= 130 && <span class="plot-void-label">{emptyLabel}</span>}
         {kind === "day" && <ChartNotes state={state} series={series} />}
         {readout ? (
           <div class="plot-tip plot-tip--brush" ref={tip}>
@@ -355,7 +370,13 @@ export function ChartAxis({
             text && (
               <span
                 key={index}
-                class={end ? "plot-axis-label plot-axis-label--end" : "plot-axis-label"}
+                class={
+                  end
+                    ? "plot-axis-label plot-axis-label--end"
+                    : kind === "month" && (series.length - 1 - index) % 3 !== 0
+                      ? "plot-axis-label plot-axis-label--minor"
+                      : "plot-axis-label"
+                }
                 style={{ left: end ? undefined : `${(index / series.length) * 100}%` }}
               >
                 {text}

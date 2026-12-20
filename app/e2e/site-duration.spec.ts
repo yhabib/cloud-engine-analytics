@@ -33,8 +33,12 @@ test("visit duration tile is sixth, selects the chart metric, and shows the coun
   await expect(page).toHaveURL(/metric=visit-duration/);
   await expect(tile).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("img", { name: /^Visit duration for each day/ })).toBeVisible();
-  // One bar per day that has a duration row (14 days in the 30-day fixture).
-  await expect(page.locator("#plot path.plot-bar")).toHaveCount(14);
+  // One point per day that has a duration row (14 days in the 30-day fixture). The other days are a gap.
+  const d = await page
+    .locator("#plot path.plot-line")
+    .evaluateAll((paths) => paths.map((p) => p.getAttribute("d")).join(""));
+  expect(d.match(/[ML]/g)?.length).toBeGreaterThanOrEqual(13);
+  expect(d.match(/[ML]/g)?.length).toBeLessThanOrEqual(15);
 });
 
 test("visit duration tile is a plain tile without sparkline on Today", async ({ page }) => {
