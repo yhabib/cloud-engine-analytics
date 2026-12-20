@@ -285,7 +285,7 @@ export function SitesPage() {
           </p>
         </Notices>
       </div>
-      <main class="dash-wrap dash-main">
+      <main class="dash-wrap dash-main" id="content" tabIndex={-1}>
         <div class="sites-top" data-sites-head>
           <h1 class="sites-title">Sites</h1>
           {list && renderTools(state.status !== "loading" && state.owner ? true : mayOwn ? "wait" : false)}

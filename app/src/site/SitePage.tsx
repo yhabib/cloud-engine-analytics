@@ -62,7 +62,9 @@ function NotFound() {
         </Notices>
         <h1 class="visually-hidden">Dashboard</h1>
       </div>
-      <main class="dash-wrap dash-main">{allSites(NO_PAGE, canisterParam(location.search) ?? undefined)}</main>
+      <main class="dash-wrap dash-main" id="content" tabIndex={-1}>
+        {allSites(NO_PAGE, canisterParam(location.search) ?? undefined)}
+      </main>
       <Footer client={client} />
     </>
   );
@@ -278,7 +280,8 @@ function SiteView({ site }: { site: string }) {
           }
           share={<Share state={view} />}
         />
-        <div class="dash-wrap">
+        {/* The skip link of the header leads here: the tiles are the first content. */}
+        <div class="dash-wrap" id="content" tabIndex={-1}>
           <ChartPanel state={overview} actions={actions} />
           {firstLoad && <OverviewFrame />}
         </div>

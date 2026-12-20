@@ -330,6 +330,42 @@ html:has(.dash) {
   flex-basis: 100%;
 }
 
+/* The first Tab stop of each page. It shows only with the focus, over the header, so nothing moves. */
+.dash .skip-link {
+  position: absolute;
+  z-index: 40;
+  top: var(--space-2);
+  left: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: 8px;
+  background: var(--dash-ink);
+  color: var(--dash-bg);
+  font-size: var(--t-13);
+  text-decoration: none;
+}
+
+.dash .skip-link:not(:focus-visible) {
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.dash #content:focus {
+  outline: none;
+}
+
+/* One rule for each animation of the dashboard, so that a new one cannot miss it. */
+@media (prefers-reduced-motion: reduce) {
+  .dash *,
+  .dash *::before,
+  .dash *::after {
+    animation: none !important;
+  }
+}
+
 .dash .dash-message:empty {
   display: none;
 }

@@ -123,6 +123,9 @@ export function AppHeader(props: {
 
   return (
     <header class="dash-top">
+      <a class="skip-link" href="#content">
+        Skip to content
+      </a>
       <div class="dash-lead">
         <a class="dash-brand" href={home}>
           <img src="/icon.svg" width="28" height="28" alt="" />
