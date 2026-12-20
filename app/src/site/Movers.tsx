@@ -21,7 +21,6 @@ export function Movers(props: { state: SiteState; stats: SiteStats; onFilter?: (
   )
     return null;
   const all = movers(stats, previous);
-  if (all.length === 0) return null;
 
   const title = (m: Mover) =>
     `${MOVER_DIMENSIONS[m.dimension]} ${m.label}: ${m.current.toLocaleString("en-US")} visitors, ${m.previous.toLocaleString("en-US")} before${onFilter ? ". Show only this" : ""}`;
@@ -30,6 +29,7 @@ export function Movers(props: { state: SiteState; stats: SiteStats; onFilter?: (
       <h2 class="movers-title" id="movers-title">
         What changed
       </h2>
+      {all.length === 0 && <p class="movers-none">No row changed against the period before.</p>}
       <ul class="movers-list">
         {all.slice(0, SHOWN).map((m) => {
           const body = (

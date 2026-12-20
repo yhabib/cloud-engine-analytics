@@ -86,3 +86,15 @@ test("at 390 px the strip shows two movers", async ({ page }) => {
   );
   expect(overflow).toBeLessThanOrEqual(0);
 });
+
+test("the first load keeps the room of the strip", async ({ page }) => {
+  await page.goto("/site/?id=landing");
+  await expect(page.locator(".mover")).toHaveCount(4);
+  const strip = await page.locator(".movers-slot").boundingBox();
+  await page.evaluate(() => localStorage.setItem("e2e-hold-stats", "1"));
+  await page.reload();
+  await expect(page.locator(".movers-slot .movers-title")).toBeVisible();
+  await expect(page.locator(".mover")).toHaveCount(0);
+  const frame = await page.locator(".movers-slot").boundingBox();
+  expect(frame?.height).toBe(strip?.height);
+});

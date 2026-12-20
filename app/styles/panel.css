@@ -59,9 +59,20 @@
   align-items: center;
   gap: 8px 16px;
   min-height: 56px;
-  margin-top: 24px;
   padding: 8px 16px;
   box-sizing: border-box;
+}
+
+/* The slot keeps the room of the strip while its code or the report loads. */
+.dash .movers-slot {
+  min-height: 56px;
+  margin-top: 24px;
+}
+
+.dash .movers-none {
+  margin: 0;
+  font-size: var(--t-13);
+  color: var(--dash-ink-2);
 }
 
 .dash .movers-title {
@@ -159,9 +170,16 @@
 }
 
 @media (max-width: 899.98px) {
+  /* The room of the title line and two movers. */
+  .dash .movers-slot {
+    min-height: 141px;
+    margin-top: 16px;
+  }
+
   .dash .movers {
     flex-wrap: wrap;
-    margin-top: 16px;
+    align-content: flex-start;
+    min-height: 141px;
     padding: 12px 16px;
   }
 
