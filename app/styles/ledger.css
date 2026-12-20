@@ -104,11 +104,21 @@
 }
 
 @media (max-width: 1179.98px) {
-  .dash .ledger-tabs--many {
+  .dash .ledger-tabs--many:not(.ledger-tabs--wide) {
     display: none;
   }
 
-  .dash .ledger-tabpick {
+  .dash .ledger-tabpick:not(.ledger-tabpick--wide) {
+    display: inline-flex;
+  }
+}
+
+@media (max-width: 599.98px) {
+  .dash .ledger-tabs--wide {
+    display: none;
+  }
+
+  .dash .ledger-tabpick--wide {
     display: inline-flex;
   }
 }
@@ -425,10 +435,6 @@
   outline-offset: 2px;
 }
 
-.dash .ledger-events {
-  margin-top: 72px;
-}
-
 .dash .ledger-pick::after {
   content: "";
   position: absolute;
@@ -537,13 +543,37 @@
   color: var(--dash-ink-3);
 }
 
-.dash .ledger-events--empty {
+/* The Conversions panel takes the full width, under the grid. */
+.dash .ledger-section--conversions {
+  margin-top: 24px;
+}
+
+.dash .panel-empty p {
+  margin: 0;
+}
+
+.dash .panel-empty .button {
+  text-decoration: none;
+}
+
+.dash .ledger-snippet {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 10px 20px;
-  padding-top: 22px;
-  border-top: 1px solid var(--dash-head);
+  align-items: center;
+  justify-content: center;
+  gap: 8px 12px;
+  max-width: 100%;
+}
+
+.dash .ledger-snippet code {
+  min-width: 0;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--dash-wash-2);
+  font-family: var(--font-mono);
+  font-size: var(--t-13);
+  color: var(--dash-ink);
+  overflow-wrap: anywhere;
 }
 
 .dash .ledger-line {
@@ -566,6 +596,10 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 16px;
     --ledger-rows: 6;
+  }
+
+  .dash .ledger-section--conversions {
+    margin-top: 16px;
   }
 
   .dash .ledger-grid .ledger-row:nth-child(n + 7) {
@@ -629,4 +663,9 @@
   .dash .ledger-more:hover span {
     transform: none;
   }
+}
+
+/* A floor for the Conversions tabs, so that a change of tab moves the page less. */
+.dash .ledger-section--conversions .panel-body > [role="tabpanel"]:not([hidden]) {
+  min-height: 168px;
 }

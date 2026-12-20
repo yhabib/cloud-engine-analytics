@@ -24,10 +24,13 @@ export function Notes({
   state,
   actions,
   request,
+  shown = true,
 }: {
   state: SiteState;
   actions: SiteActions;
   request?: NoteRequest | null;
+  // False while the tab of the notes is hidden: a hidden field cannot take the focus.
+  shown?: boolean;
 }) {
   const [text, setText] = useState("");
   const [editing, setEditing] = useState<{
@@ -54,7 +57,7 @@ export function Notes({
   useEffect(() => {
     dayField.current?.scrollIntoView({ block: "nearest" });
     dayField.current?.focus({ preventScroll: true });
-  }, [editing]);
+  }, [editing, shown]);
 
   async function save(day: number, value: string) {
     setError("");
@@ -86,11 +89,7 @@ export function Notes({
   const alert = error || state.noteError;
 
   return (
-    <section id="notes" class="notes">
-      <div class="ledger-head">
-        <h2 class="ledger-title">Notes</h2>
-        <span class="ledger-of">kept in this browser only</span>
-      </div>
+    <div id="notes" class="notes">
       {notes.length ? (
         <ul class="notes-list">
           {notes.map((note) => {
@@ -178,7 +177,9 @@ export function Notes({
           {alert}
         </p>
       )}
-      <p class="notes-foot">Tip: click a day in the chart, then press N to write its note.</p>
-    </section>
+      <p class="notes-foot">
+        The notes are kept in this browser only. Tip: click a day in the chart, then press N to write its note.
+      </p>
+    </div>
   );
 }

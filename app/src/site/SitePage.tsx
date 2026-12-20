@@ -356,12 +356,9 @@ function lazy<P extends object>(load: () => Promise<ComponentType<P>>) {
 }
 
 const LazyPlaces = lazy(() => import("./Places.tsx").then((m) => m.Places));
-const LazyEvents = lazy(() => import("./ledger.ts").then((m) => m.Events));
-const LazyNotes = lazy(() => import("./ledger.ts").then((m) => m.Notes));
+const LazyConversions = lazy(() => import("./ledger.ts").then((m) => m.Conversions));
 const LazyRangeDialog = lazy(() => import("./RangeDialog.tsx").then((m) => m.RangeDialog));
 const LazyFilterMenu = lazy(() => import("./FilterMenu.tsx").then((m) => m.FilterMenu));
-const LazyGoals = lazy(() => import("./ledger.ts").then((m) => m.Goals));
-const LazyFunnels = lazy(() => import("./ledger.ts").then((m) => m.Funnels));
 const LazyMemoryWarning = lazy(() => import("../components/MemoryWarning.tsx").then((m) => m.MemoryWarning));
 
 function Report({
@@ -376,7 +373,6 @@ function Report({
   noteRequest: NoteRequest | null;
 }) {
   const onFilter = state.range === "realtime" ? undefined : actions.setFilter;
-  const showNotes = Boolean(state.owner && state.site);
   return (
     <div class="ledger-parts">
       <ActiveFilters.Provider
@@ -398,18 +394,7 @@ function Report({
             </div>
             <Devices stats={stats} onFilter={onFilter} />
           </div>
-          <div class={showNotes ? "ledger-pair" : "ledger-pair ledger-pair--single"}>
-            <div class="ledger-pair__col">
-              <LazyEvents state={state} onSelect={actions.selectEvent} onFilter={onFilter} />
-            </div>
-            {showNotes && <LazyNotes key={state.site} state={state} actions={actions} request={noteRequest} />}
-          </div>
-          {state.range !== "realtime" && (
-            <>
-              <LazyGoals state={state} onFilter={onFilter} />
-              <LazyFunnels state={state} actions={actions} />
-            </>
-          )}
+          <LazyConversions state={state} actions={actions} onFilter={onFilter} noteRequest={noteRequest} />
         </div>
       </ActiveFilters.Provider>
     </div>

@@ -124,7 +124,7 @@ function stats(site: string, from: number, to: number) {
     languages: rows(src.languages),
     timeZones: rows(src.timeZones),
     countries: rows(e2eCountries(site) ?? (src as { countries?: Row[] }).countries ?? []),
-    events: src.events,
+    events: emptyStats() ? [] : src.events,
     eventDays: src.eventDays
       .map(({ daysAgo, ...e }) => ({ day: today() - daysAgo, ...e }))
       .filter((e) => e.day >= from && e.day <= to),

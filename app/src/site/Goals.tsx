@@ -16,48 +16,32 @@ export function Goals(props: { state: SiteState; onFilter?: (filter: Filter) => 
   const { goals } = state;
   if (goals.status === "loading" || goals.status === "idle") {
     return (
-      <section class="ledger-goals" aria-labelledby="goals-heading">
-        <div class="ledger-head">
-          <h2 class="ledger-title" id="goals-heading">
-            Goals
-          </h2>
-        </div>
+      <div class="ledger-goals">
         <RuledRows count={3} />
-      </section>
+      </div>
     );
   }
 
   if (goals.status === "error") {
     return (
-      <section class="ledger-goals ledger-goals--empty" aria-labelledby="goals-heading">
-        <h2 class="ledger-title" id="goals-heading">
-          Goals
-        </h2>
-        <p class="ledger-line" role="alert">
-          {goals.error}
-        </p>
-      </section>
+      <p class="panel-empty" role="alert">
+        {goals.error}
+      </p>
     );
   }
 
   const data = goals.data;
   const rows = data ? goalRows(data) : [];
   if (!data || rows.length === 0) {
-    return (
-      <section class="ledger-goals ledger-goals--empty" aria-labelledby="goals-heading">
-        <h2 class="ledger-title" id="goals-heading">
-          Goals
-        </h2>
-        <p class="ledger-line">
-          {state.owner ? (
-            <>
-              No goals yet. <a href={goalsLink(state.site, state.canister)}>Add a goal</a>
-            </>
-          ) : (
-            "This site has no goals yet."
-          )}
-        </p>
-      </section>
+    return state.owner ? (
+      <div class="panel-empty ledger-goals">
+        <p>No goals yet.</p>
+        <a class="button button--primary" href={goalsLink(state.site, state.canister)}>
+          Add a goal
+        </a>
+      </div>
+    ) : (
+      <p class="panel-empty ledger-goals">This site has no goals yet.</p>
     );
   }
 
@@ -81,13 +65,7 @@ export function Goals(props: { state: SiteState; onFilter?: (filter: Filter) => 
   }));
 
   return (
-    <section class="ledger-goals" aria-labelledby="goals-heading">
-      <div class="ledger-head">
-        <h2 class="ledger-title" id="goals-heading">
-          Goals
-        </h2>
-        <span class="ledger-of">percent of visitors who converted</span>
-      </div>
+    <div class="ledger-goals">
       <BarList
         items={items}
         limit={items.length}
@@ -118,7 +96,8 @@ export function Goals(props: { state: SiteState; onFilter?: (filter: Filter) => 
           {FILTER_DAYS_NOTICE}
         </p>
       ) : null}
+      <p class="ledger-note">Rate: the percent of visitors who converted.</p>
       {data.partial ? <p class="ledger-note">{FILTER_PARTIAL_NOTICE}</p> : null}
-    </section>
+    </div>
   );
 }

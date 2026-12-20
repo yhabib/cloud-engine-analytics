@@ -1,4 +1,4 @@
-import { useEffect } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { Tabs } from "../components/Tabs.tsx";
 import { FILTER_DAYS_NOTICE, FILTER_PARTIAL_NOTICE } from "../lib/filters.ts";
 import { Sparkline } from "../components/Sparkline.tsx";
@@ -15,6 +15,33 @@ function TrendIcon() {
     <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">
       <path d="M1 12l4-5 3 3 4-6 3 4" fill="none" stroke="currentColor" stroke-width="1.5" />
     </svg>
+  );
+}
+
+const TRACK_SNIPPET = 'window.cea?.track("signup")';
+const COPY_RESET_MS = 2000;
+
+function CopyButton({ text }: { text: string }) {
+  const [label, setLabel] = useState("Copy");
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  return (
+    <button
+      type="button"
+      class="button button--secondary button--sm"
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(text);
+          setLabel("Copied");
+        } catch {
+          setLabel("Copy failed");
+        }
+        clearTimeout(timer.current);
+        timer.current = setTimeout(() => setLabel("Copy"), COPY_RESET_MS);
+      }}
+    >
+      {label}
+    </button>
   );
 }
 
@@ -76,11 +103,7 @@ export function Events(props: {
   return (
     <>
       {items.length ? (
-        <section class="ledger-events">
-          <div class="ledger-head">
-            <h2 class="ledger-title">Events</h2>
-            <span class="ledger-of">percent of visitors who sent the event</span>
-          </div>
+        <div class="ledger-events">
           <BarList
             items={items}
             limit={items.length}
@@ -120,14 +143,16 @@ export function Events(props: {
               </div>
             </div>
           ) : null}
-        </section>
+          <p class="ledger-note">Rate: the percent of visitors who sent the event.</p>
+        </div>
       ) : (
-        <section class="ledger-events ledger-events--empty">
-          <h2 class="ledger-title">Events</h2>
-          <p class="ledger-line">
-            No custom events in this period. Send the first one with <code>window.cea?.track("signup")</code>
-          </p>
-        </section>
+        <div class="panel-empty ledger-events">
+          <p>No custom events in this period. Send the first one from your page:</p>
+          <div class="ledger-snippet">
+            <code>{TRACK_SNIPPET}</code>
+            <CopyButton text={TRACK_SNIPPET} />
+          </div>
+        </div>
       )}
       {active !== null && ep.status === "error" ? (
         <p class="ledger-line" role="alert">
