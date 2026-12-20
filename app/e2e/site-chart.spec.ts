@@ -400,6 +400,16 @@ test("notes add a marker, can be edited, and link to the note's days", async ({ 
   await page.keyboard.press("Escape");
   await expect(pop).toBeHidden();
 
+  // Escape closes the note also when it comes before the next frame after the focus.
+  await updated.blur();
+  await updated.evaluate(async (el: HTMLElement) => {
+    el.focus();
+    await Promise.resolve();
+    el.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await new Promise((done) => setTimeout(done, 300));
+  });
+  await expect(pop).toHaveCount(0);
+
   // Clear Dec 3 note to delete it.
   await notes.getByRole("button", { name: "Edit note of Dec 3, 2026" }).click();
   await expect(dayField).toHaveValue("Version 2 shipped");
