@@ -4,6 +4,7 @@
 import { createServer } from "node:http";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { extname, join, relative, resolve, sep } from "node:path";
+import { headersFor, parseHeaders } from "./headers.mjs";
 
 const TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -31,40 +32,10 @@ const redirects = isFile(redirectsFile)
       })
   : [];
 
-// Header rules of .ic-assets.json5 (strict JSON here). The file itself is never served.
-const assetsConfigFile = join(root, ".ic-assets.json5");
-function globToRegExp(glob) {
-  let source = "";
-  for (let i = 0; i < glob.length; i++) {
-    const c = glob[i];
-    if (c === "*" && glob[i + 1] === "*") {
-      i++;
-      if (glob[i + 1] === "/") {
-        i++;
-        source += "(?:.*/)?";
-      } else source += ".*";
-    } else if (c === "*") source += "[^/]*";
-    else if (c === "?") source += "[^/]";
-    else source += c.replace(/[.+^${}()|[\]\\]/g, "\\$&");
-  }
-  return new RegExp(`^${source}$`);
-}
-const headerRules = isFile(assetsConfigFile)
-  ? JSON.parse(readFileSync(assetsConfigFile, "utf8")).map((rule) => ({
-      match: globToRegExp(String(rule.match).replace(/^\//, "")),
-      headers: rule.headers ?? {},
-    }))
-  : [];
-
-function headersFor(pathname, target) {
-  const paths = [pathname.replace(/^\//, "")];
-  if (target) paths.push(relative(root, target).split(sep).join("/"));
-  const headers = {};
-  for (const rule of headerRules) {
-    if (paths.some((p) => rule.match.test(p))) Object.assign(headers, rule.headers);
-  }
-  return headers;
-}
+// Header rules of _headers. They match the served file, as in the canister. The file itself is never served.
+const headersFile = join(root, "_headers");
+const headerRules = isFile(headersFile) ? parseHeaders(readFileSync(headersFile, "utf8")) : [];
+const assetKey = (file) => `/${relative(root, file).split(sep).join("/")}`;
 
 function lookup(pathname) {
   let path;
@@ -74,7 +45,7 @@ function lookup(pathname) {
     return null;
   }
   const file = resolve(join(root, path));
-  if (file === redirectsFile || file === assetsConfigFile) return null;
+  if (file === redirectsFile || file === headersFile) return null;
   if (file !== root && !file.startsWith(root + sep)) return null;
   if (path.endsWith("/")) return isFile(join(file, "index.html")) ? join(file, "index.html") : null;
   return isFile(file) ? file : null;
@@ -83,7 +54,7 @@ function lookup(pathname) {
 function serve(req, res) {
   const { pathname, search } = new URL(req.url ?? "/", "http://localhost");
   let file = lookup(pathname);
-  if (!file && pathname !== "/_redirects") {
+  if (!file && pathname !== "/_redirects" && pathname !== "/_headers") {
     const rule = redirects.find(({ from }) =>
       from.endsWith("/*") ? pathname.startsWith(from.slice(0, -1)) : pathname === from,
     );
@@ -100,7 +71,7 @@ function serve(req, res) {
   const type = target ? (TYPES[extname(target)] ?? "application/octet-stream") : plainText;
   let body;
   if (req.method !== "HEAD") body = target ? readFileSync(target) : "not found";
-  res.writeHead(status, { ...headersFor(pathname, target), "content-type": type });
+  res.writeHead(status, { ...(target ? headersFor(headerRules, assetKey(target)) : {}), "content-type": type });
   res.end(body);
 }
 

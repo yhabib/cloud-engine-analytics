@@ -1,0 +1,4 @@
+# Response headers for the certified-assets canister of the @dfinity/static-site recipe.
+# The font files have no hash in the name, so they are cached for one week only.
+/fonts/*
+  Cache-Control: public, max-age=604800
