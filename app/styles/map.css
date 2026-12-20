@@ -87,6 +87,10 @@
   color: var(--dash-ink-3);
 }
 
+.dash .map-legend--wait {
+  visibility: hidden;
+}
+
 .dash .map-legend i {
   flex: none;
   width: 120px;

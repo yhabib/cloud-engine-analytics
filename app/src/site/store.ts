@@ -723,7 +723,8 @@ export function createSiteStore({
       navigate(pathForSite(id));
     },
     selectRange(id: string) {
-      if (!client || id === state.range || !RANGES.some((preset) => preset.id === id)) return;
+      // After a failed load the bar marks the old range, so the same choice again is a new try.
+      if (!client || (id === state.range && !state.failed) || !RANGES.some((preset) => preset.id === id)) return;
       stopRefresh();
       state = { ...state, range: id, day: null };
       writeUrl();

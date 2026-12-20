@@ -79,8 +79,19 @@ export function LazyWorldMap(props: WorldMapProps) {
   }
 
   return (
-    <div class="map" ref={frame}>
-      <svg class="map-svg" viewBox={MAP_VIEWBOX} aria-hidden="true" />
-    </div>
+    <>
+      <div class="map" ref={frame}>
+        <svg class="map-svg" viewBox={MAP_VIEWBOX} aria-hidden="true" />
+      </div>
+      {/* The room of the legend, so that the map arrives with no movement. */}
+      {props.places.some((place) => place.key) && (
+        <div class="map-legend map-legend--wait" aria-hidden="true">
+          <span>0</span>
+          <i />
+          <span>000 visitors</span>
+          {props.onFilter && <span class="map-legend-hint">Click a country to filter</span>}
+        </div>
+      )}
+    </>
   );
 }

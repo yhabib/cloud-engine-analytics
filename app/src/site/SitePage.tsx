@@ -18,8 +18,7 @@ import { siteToday } from "../lib/site-zone.ts";
 import { reportStatus } from "../lib/status.ts";
 import { type Bucket, DEFAULT_RANGE, type FilterDimension, parseRoute, RANGES, sitePath } from "../lib/shared.ts";
 import { readSingleKeys, shortcutOf, writeSingleKeys } from "../lib/shortcuts.ts";
-import { countryPlaces } from "../lib/countries.ts";
-import { ActiveFilters, FRAME_ROWS, RuledRows, rowsNeeded } from "./BarList.tsx";
+import { ActiveFilters, FRAME_ROWS, RuledRows } from "./BarList.tsx";
 import { ChartPanel, OverviewFrame } from "./ChartPanel.tsx";
 import { CompareMenu } from "./CompareMenu.tsx";
 import { ControlBar } from "./ControlBar.tsx";
@@ -90,9 +89,11 @@ function SiteView({ site }: { site: string }) {
   const view: SiteState = stale ? { ...shown.current, live: state.live } : state;
   // The controls show the new range and comparison at once. A new filter waits for its data, so that the page
   // moves one time only. The overview knows that its data is old, and dims.
-  const bar: SiteState = stale
-    ? { ...view, range: state.range, compare: state.compare, from: state.from, to: state.to }
-    : view;
+  // After a failed load they mark the range of the data that is on screen.
+  const bar: SiteState =
+    stale && !state.failed
+      ? { ...view, range: state.range, compare: state.compare, from: state.from, to: state.to }
+      : view;
   const overview: SiteState = stale ? { ...view, loading: true } : view;
 
   const [bucket, setBucket] = useState<Bucket | null>(null);
@@ -406,23 +407,32 @@ function moversDue(state: SiteState) {
   return moversShown;
 }
 
-// The first answer of a site sets the room of each panel one time. A later range, filter or tab keeps it; only a
-// longer list makes it grow.
-let rooms: { site: string; rows: number[] } | null = null;
-
-function panelRooms(stats: NonNullable<SiteState["stats"]>) {
-  const rows = [
-    rowsNeeded(stats.referrers, stats.utmSources, stats.utmMediums, stats.utmCampaigns, stats.refs),
-    rowsNeeded(stats.paths, stats.pages, stats.exitPages),
-    // The map and the note under the countries need the room of the frame.
-    Math.max(FRAME_ROWS, rowsNeeded(countryPlaces(stats).places, stats.languages)),
-    rowsNeeded(stats.devices, stats.browsers, stats.oses),
-  ];
-  rooms =
-    rooms?.site === stats.site
-      ? { site: stats.site, rows: rows.map((n, i) => Math.max(n, rooms?.rows[i] ?? 0)) }
-      : { site: stats.site, rows };
-  return Object.fromEntries(rooms.rows.map((n, i) => [`--ledger-need-${i + 1}`, n]));
+// A panel with data has the height of the list that it shows. After that the panel only grows: a shorter list from a
+// new range or filter, or a shorter tab, keeps the room. So the page moves only when a longer list or the map opens.
+function useKeptRoom() {
+  const grid = useRef<HTMLDivElement>(null);
+  const watch = useRef<ResizeObserver | null>(null);
+  useEffect(() => {
+    let width = innerWidth;
+    const observer = new ResizeObserver((entries) => {
+      // Another window width gives each panel another natural height: start again.
+      const reset = innerWidth !== width;
+      width = innerWidth;
+      for (const { target, contentRect } of entries) {
+        const body = target as HTMLElement;
+        if (reset) body.style.minHeight = "";
+        else if (contentRect.height > (Number.parseFloat(body.style.minHeight) || 0))
+          body.style.minHeight = `${contentRect.height}px`;
+      }
+    });
+    watch.current = observer;
+    return () => observer.disconnect();
+  }, []);
+  // A lazy panel arrives later: each render looks for new bodies.
+  useEffect(() => {
+    for (const body of grid.current?.querySelectorAll(".panel-body") ?? []) watch.current?.observe(body);
+  });
+  return grid;
 }
 
 function Report({
@@ -437,6 +447,7 @@ function Report({
   noteRequest: NoteRequest | null;
 }) {
   const onFilter = state.range === "realtime" ? undefined : actions.setFilter;
+  const grid = useKeptRoom();
   return (
     <div class="ledger-parts">
       <ActiveFilters.Provider
@@ -448,7 +459,7 @@ function Report({
               <LazyMovers state={state} stats={stats} onFilter={onFilter} />
             </div>
           )}
-          <div class="ledger-grid" style={panelRooms(stats)}>
+          <div class="ledger-grid ledger-grid--fit" ref={grid}>
             <Sources stats={stats} onFilter={onFilter} />
             <Pages
               stats={stats}
