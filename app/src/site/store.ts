@@ -54,7 +54,7 @@ const asSiteStats = (
 ): SiteStats => ({ ...rest, from, eventDays: [], rejected: 0, engagement: [] });
 
 type ComparisonData = Pick<SiteState, "previous" | "compared" | "previousRows" | "current">;
-const NO_COMPARISON = { previous: null, compared: null, previousRows: null, current: null };
+const NO_COMPARISON = { previous: null, compared: null, previousRows: null, current: null, previousUnread: false };
 
 const daysChange = (p: ComparedPeriod & { kind: "days" }, stats: SiteStats): ComparisonData => ({
   previous: stats,
@@ -602,6 +602,7 @@ export function createSiteStore({
         filterInfo: null,
         recut,
         ...change,
+        previousUnread: !!prevPeriod && change === NO_COMPARISON,
         hours: kind === "hour" ? (extra as HourRow[]) : null,
         realtime: range === "realtime" ? (extra as Realtime) : null,
       });

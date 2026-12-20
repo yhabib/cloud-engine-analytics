@@ -110,6 +110,8 @@ export type SiteState = {
   stats: SiteStats | null;
   compare: Compare;
   compared: ComparedPeriod | null;
+  // The period before exists, but its read failed or its rows are not kept. It is not "no data".
+  previousUnread: boolean;
   previous: ChangeStats | null;
   previousRows:
     | { kind: "days"; from: number; to: number; days: DayRow[]; durations?: DurationRow[] }
