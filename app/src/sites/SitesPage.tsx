@@ -245,6 +245,7 @@ export function SitesPage() {
   } else if (state.status === "error") {
     body = (
       <div class="dashboard__state dashboard__state--error" role="alert">
+        <p class="state-lead">The sites did not load.</p>
         <p>{state.error}</p>
         <button type="button" class="button" onClick={retry}>
           Retry
