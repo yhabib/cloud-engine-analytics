@@ -697,15 +697,32 @@
     display: none;
   }
 
+  /* One height for each range and each state, so the loading frame can keep the same room. */
+  .dash .overview-foot {
+    align-content: center;
+    height: 72px;
+  }
+
   .dash .overview-summary {
     flex-basis: 100%;
+    min-height: 1lh;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
+  .dash .overview-aside {
+    min-height: 28px;
+  }
+
   .dash .plot-legend {
     flex-wrap: nowrap;
     min-width: 0;
+    overflow: hidden;
+  }
+
+  /* Beside the "Hours in UTC" switch there is no room for the dotted entry. */
+  .dash .overview-aside:has(.dash-zone-switch) .plot-legend-item:has(.plot-legend--partial) {
+    display: none;
   }
 }

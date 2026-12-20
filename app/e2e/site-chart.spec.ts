@@ -703,6 +703,14 @@ test("on a phone, the foot of the overview panel is two lines", async ({ page })
     }),
   );
   expect(heights).toEqual([1, 1]);
+  // The foot has one height for each range, so that its loading frame fits.
+  for (const range of ["30d", "today", "12m", "realtime"]) {
+    await page.goto(`${SITE}&range=${range}`);
+    await expect(page.locator(".overview-foot")).toHaveCSS("height", "72px");
+    const foot = page.locator(".overview-foot");
+    expect(await foot.evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true);
+  }
+  await page.goto(`${SITE}&range=30d`);
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(page.locator("#change")).toContainText("The best day was");
