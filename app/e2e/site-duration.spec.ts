@@ -34,9 +34,7 @@ test("visit duration tile is sixth, selects the chart metric, and shows the coun
   await expect(page.locator("#plot path.plot-bar")).toHaveCount(14);
 });
 
-test("visit duration tile is a plain tile without sparkline on Today and not offered in the metric menu", async ({
-  page,
-}) => {
+test("visit duration tile is a plain tile without sparkline on Today", async ({ page }) => {
   await page.clock.setFixedTime(NOW);
   await page.goto(`${SITE}&range=today`);
 
@@ -48,14 +46,6 @@ test("visit duration tile is a plain tile without sparkline on Today and not off
   await expect(row.locator(".sparkline")).toHaveCount(0);
   await expect(tile.locator(".metric-change")).toHaveCount(0);
   await expect(tile.locator(".metric-num")).toHaveText(/^(\d+s|\d+m \d{2}s|\d+h \d{2}m)$/);
-
-  await page
-    .locator("#say")
-    .getByRole("button", { name: /visitors/ })
-    .click();
-  const menu = page.getByRole("menu");
-  await expect(menu).toBeVisible();
-  await expect(menu.getByRole("menuitemradio", { name: /^Visit duration/ })).toHaveCount(0);
 });
 
 test("a site with no duration rows shows a dash", async ({ page }) => {

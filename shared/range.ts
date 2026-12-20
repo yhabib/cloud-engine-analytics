@@ -17,14 +17,15 @@ export type Bucket = Count & {
 
 const DAY_MS = 86400000;
 
+// `label` is the full name (page title, legend). `short` is the text of the period control.
 export const RANGES = [
-  { id: "realtime", label: "Realtime", key: "R", group: 1, phrase: "right now" },
-  { id: "today", label: "Today", key: "D", group: 1, phrase: "today" },
-  { id: "yesterday", label: "Yesterday", key: "E", group: 1, phrase: "yesterday" },
-  { id: "7d", label: "Last 7 days", key: "W", group: 2, phrase: "last 7 days" },
-  { id: "30d", label: "Last 30 days", key: "T", group: 2, phrase: "last 30 days" },
-  { id: "mtd", label: "Month to date", key: "M", group: 3, phrase: "this month" },
-  { id: "12m", label: "Last 12 months", key: "L", group: 3, phrase: "last 12 months" },
+  { id: "realtime", label: "Realtime", short: "Realtime", key: "R", group: 1, phrase: "right now" },
+  { id: "today", label: "Today", short: "Today", key: "D", group: 1, phrase: "today" },
+  { id: "yesterday", label: "Yesterday", short: "Yesterday", key: "E", group: 1, phrase: "yesterday" },
+  { id: "7d", label: "Last 7 days", short: "7 days", key: "W", group: 2, phrase: "last 7 days" },
+  { id: "30d", label: "Last 30 days", short: "30 days", key: "T", group: 2, phrase: "last 30 days" },
+  { id: "mtd", label: "Month to date", short: "This month", key: "M", group: 3, phrase: "this month" },
+  { id: "12m", label: "Last 12 months", short: "12 months", key: "L", group: 3, phrase: "last 12 months" },
 ];
 
 export const DEFAULT_RANGE = "30d";

@@ -35,6 +35,15 @@ test("constants", () => {
     "Month to date",
     "Last 12 months",
   ]);
+  expect(RANGES.map((r) => r.short)).toStrictEqual([
+    "Realtime",
+    "Today",
+    "Yesterday",
+    "7 days",
+    "30 days",
+    "This month",
+    "12 months",
+  ]);
   expect(RANGES.map((r) => r.phrase)).toStrictEqual([
     "right now",
     "today",

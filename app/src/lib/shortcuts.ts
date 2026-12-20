@@ -9,7 +9,6 @@ export type ShortcutAction = string;
 // The ranges take their letter from RANGES; these are the other shortcuts.
 const FIXED: Record<string, ShortcutAction> = {
   s: "site",
-  c: "metric",
   u: "custom",
   n: "note",
   x: "compare",
@@ -70,7 +69,6 @@ export function shortcutOf(
 // The rows of the help dialog of the site page: a label and the keys. "/" is left out: only the grid page uses it.
 export const SITE_SHORTCUT_ROWS: readonly (readonly [string, readonly string[]])[] = [
   ["Change the site", ["S"]],
-  ["Change the metric", ["C"]],
   ["Realtime, today, yesterday", ["R", "D", "E"]],
   ["Last 7 days, last 30 days", ["W", "T"]],
   ["Month to date, last 12 months", ["M", "L"]],

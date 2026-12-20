@@ -7,9 +7,8 @@ const SIZES = [
   { name: "1280 px", width: 1280, height: 800 },
 ];
 
-// The sentence holds two menus, the site and the metric; the period is plain text and has buttons in the bar.
-function sentence(page: Page) {
-  return page.locator("#say");
+function heading(page: Page) {
+  return page.getByRole("heading", { level: 1 });
 }
 
 function period(page: Page) {
@@ -31,25 +30,25 @@ for (const size of SIZES) {
   test(`site header: every menu stays inside the viewport at ${size.name}`, async ({ page }) => {
     await page.setViewportSize({ width: size.width, height: size.height });
     await page.goto(SITE);
+    // Under 900 px the period is a menu too.
     const chips = [
-      sentence(page).getByRole("button", { name: "landing", exact: true }),
-      sentence(page).getByRole("button", { name: /visitors|page views|sessions/ }),
+      page.getByRole("button", { name: /^vs / }),
+      ...(size.width < 900 ? [page.getByRole("button", { name: "30 days", exact: true })] : []),
     ];
     for (const chip of chips) {
       await expect(chip).toBeVisible();
       await expect(chip).toHaveAttribute("aria-haspopup", "menu");
     }
-    for (const [at, chip] of chips.entries()) {
+    for (const chip of chips) {
       await step(page, `open ${await chip.innerText()}`, async () => {
         await chip.click();
-        // The site name opens the switcher of the bar; focus goes into its search and back to its button.
-        if (at > 0) await expect(chip).toHaveAttribute("aria-expanded", "true");
+        await expect(chip).toHaveAttribute("aria-expanded", "true");
         const menu = page.getByRole("menu");
         await expect(menu).toBeVisible();
         await inViewport(page, menu);
         await page.keyboard.press("Escape");
         await expect(menu).toBeHidden();
-        await expect(at === 0 ? page.getByRole("button", { name: /^Site: landing/ }) : chip).toBeFocused();
+        await expect(chip).toBeFocused();
       });
     }
     const overflow = await page.evaluate(
@@ -61,7 +60,7 @@ for (const size of SIZES) {
 
 test("site header: S opens the site switcher, typing filters, Enter opens the match", async ({ page }) => {
   await page.goto(SITE);
-  await expect(period(page).getByRole("button", { name: "Last 30 days" })).toHaveAttribute("aria-pressed", "true");
+  await expect(period(page).getByRole("button", { name: "30 days" })).toHaveAttribute("aria-pressed", "true");
   const button = page.getByRole("button", { name: "Site: landing. Change the site." });
   await expect(button).toHaveAttribute("aria-haspopup", "menu");
   await page.keyboard.press("s");
@@ -81,62 +80,39 @@ test("site header: S opens the site switcher, typing filters, Enter opens the ma
   await expect(menu).toBeHidden();
 });
 
-test("site header: the site in the sentence opens the same menu, Escape closes it", async ({ page }) => {
+test("site header: the keys 1 to 6 pick the metric, and C does nothing", async ({ page }) => {
   await page.goto(SITE);
-  await sentence(page).getByRole("button", { name: "landing", exact: true }).click();
-  const menu = page.getByRole("menu", { name: "Sites" });
-  await expect(menu).toBeVisible();
-  await expect(menu.getByRole("textbox", { name: "Search sites" })).toBeFocused();
-  await page.keyboard.press("Escape");
-  await expect(menu).toBeHidden();
+  const tiles = page.getByRole("group", { name: "Metrics" });
+  await expect(tiles.getByRole("button", { name: /^Visitors/ })).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("2");
+  await expect(page).toHaveURL(/metric=views/);
+  await expect(tiles.getByRole("button", { name: /^Page views/ })).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("1");
+  await expect(page).not.toHaveURL(/metric=views/);
+  await page.keyboard.press("c");
+  await expect(page.getByRole("menu")).toHaveCount(0);
 });
 
-test("site header: pick a metric and a range with the keyboard", async ({ page }) => {
+test("site header: the heading is for a screen reader, the period buttons change the range", async ({ page }) => {
   await page.goto(SITE);
-  const metric = sentence(page).getByRole("button", { name: /visitors/ });
-
-  await step(page, "pick the page views metric", async () => {
-    await metric.focus();
-    await page.keyboard.press("Enter");
-    const menu = page.getByRole("menu");
-    await expect(menu).toBeVisible();
-    await expect(menu.getByRole("menuitemradio", { name: /^Visitors/ })).toBeFocused();
-    await page.keyboard.press("ArrowDown");
-    await expect(menu.getByRole("menuitemradio", { name: /^Page views/ })).toBeFocused();
-    await page.keyboard.press("Enter");
-    await expect(page).toHaveURL(/metric=views/);
-    await expect(sentence(page).getByRole("button", { name: /page views/ })).toBeFocused();
-  });
-
-  await step(page, "the metric key 2 picks page views, 1 picks visitors", async () => {
-    await page.locator("body").click({ position: { x: 5, y: 5 } });
-    await page.keyboard.press("1");
-    await expect(page).not.toHaveURL(/metric=views/);
-    await page.keyboard.press("2");
-    await expect(page).toHaveURL(/metric=views/);
-    await expect(sentence(page)).toContainText("page views");
-  });
-});
-
-test("site header: the sentence has no period menu, the period buttons change the range", async ({ page }) => {
-  await page.goto(SITE);
-  await expect(sentence(page)).toContainText("in the last 30 days.", { useInnerText: true });
-  await expect(sentence(page).getByRole("button", { name: /last 30 days/ })).toHaveCount(0);
+  await expect(heading(page)).toHaveText("landing, Last 30 days");
+  await expect(heading(page)).toHaveClass(/visually-hidden/);
+  await expect(page).toHaveTitle("landing · Last 30 days");
+  await expect(page.locator(".say-h1")).toHaveCount(0);
   const buttons = period(page).getByRole("button");
-  await expect(buttons.first()).toHaveText("Realtime");
-  await expect(buttons.last()).toHaveText("Custom…");
-  await expect(period(page).getByRole("button", { name: "Last 7 days" })).toHaveAttribute("title", "Last 7 days (W)");
+  await expect(buttons).toHaveText(["Today", "Yesterday", "7 days", "30 days", "This month", "12 months", "Custom"]);
+  await expect(period(page).getByRole("button", { name: "7 days" })).toHaveAttribute("title", "Last 7 days (W)");
 
-  await period(page).getByRole("button", { name: "Last 7 days" }).click();
+  await period(page).getByRole("button", { name: "7 days" }).click();
   await expect(page).toHaveURL(/range=7d/);
-  await expect(period(page).getByRole("button", { name: "Last 7 days" })).toHaveAttribute("aria-pressed", "true");
-  await expect(period(page).getByRole("button", { name: "Last 30 days" })).toHaveAttribute("aria-pressed", "false");
-  await expect(sentence(page)).toContainText("in the last 7 days.", { useInnerText: true });
+  await expect(period(page).getByRole("button", { name: "7 days" })).toHaveAttribute("aria-pressed", "true");
+  await expect(period(page).getByRole("button", { name: "30 days" })).toHaveAttribute("aria-pressed", "false");
+  await expect(heading(page)).toHaveText("landing, Last 7 days");
 });
 
 test("site header: the custom range dialog sets range, from and to", async ({ page }) => {
   await page.goto(SITE);
-  await period(page).getByRole("button", { name: "Custom…" }).click();
+  await period(page).getByRole("button", { name: "Custom" }).click();
   const dialog = page.getByRole("dialog", { name: "Custom range" });
   await expect(dialog).toBeVisible();
 
@@ -158,19 +134,19 @@ test("site header: the custom range dialog sets range, from and to", async ({ pa
     await dialog.getByRole("button", { name: "Apply" }).click();
     await expect(dialog).toBeHidden();
     await expect(page).toHaveURL(new RegExp(`range=custom&from=${from}&to=${to}`));
-    await expect(sentence(page)).toContainText(/from .* to /);
-    await expect(period(page).getByRole("button", { name: "Custom…" })).toHaveAttribute("aria-pressed", "true");
+    await expect(heading(page)).toHaveText("landing, Custom range");
+    await expect(period(page).getByRole("button", { name: "Custom" })).toHaveAttribute("aria-pressed", "true");
   });
 });
 
 test("site header: a range shortcut changes the range, the live count opens Realtime", async ({ page }) => {
   await page.goto(SITE);
-  await expect(period(page).getByRole("button", { name: "Last 30 days" })).toHaveAttribute("aria-pressed", "true");
+  await expect(period(page).getByRole("button", { name: "30 days" })).toHaveAttribute("aria-pressed", "true");
 
   await step(page, "press W", async () => {
     await page.keyboard.press("w");
     await expect(page).toHaveURL(/range=7d/);
-    await expect(period(page).getByRole("button", { name: "Last 7 days" })).toHaveAttribute("aria-pressed", "true");
+    await expect(period(page).getByRole("button", { name: "7 days" })).toHaveAttribute("aria-pressed", "true");
   });
 
   await step(page, "press S to open the site menu", async () => {
@@ -181,34 +157,42 @@ test("site header: a range shortcut changes the range, the live count opens Real
   });
 
   await step(page, "click the live count", async () => {
-    const live = page.getByRole("button", { name: /current visitors?$/ });
+    const live = page.getByRole("button", { name: /online$/ });
     await expect(live).toBeVisible();
+    await expect(live).toHaveAttribute("aria-pressed", "false");
     await live.click();
     await expect(page).toHaveURL(/range=realtime/);
-    await expect(sentence(page)).toContainText("right now");
+    await expect(live).toHaveAttribute("aria-pressed", "true");
+    await expect(heading(page)).toHaveText("landing, Realtime");
   });
 });
 
-test("site header: the Realtime headline gives the live count", async ({ page }) => {
+test("site header: Realtime keeps the live count, pressed, and no period is pressed", async ({ page }) => {
   await page.goto(`${SITE}&range=realtime&metric=visitors`);
-  expect((await sentence(page).innerText()).replace(/\s+/g, " ").replace(" .", ".").trim()).toBe(
-    "landing has 3 visitors right now.",
-  );
-  await expect(sentence(page).getByRole("button", { name: /visitors|views|sessions|bounce/i })).toHaveCount(0);
-  await expect(page.locator("#live")).toBeHidden();
+  const live = page.locator("#live");
+  await expect(live).toHaveText("3 online");
+  await expect(live).toHaveAttribute("aria-pressed", "true");
+  await expect(period(page).locator('[aria-pressed="true"]')).toHaveCount(0);
+  await expect(period(page).getByRole("button", { name: "Realtime" })).toHaveCount(0);
   await expect(page.locator("body")).not.toContainText("so far today");
 
   await page.keyboard.press("d");
-  await expect(sentence(page)).toContainText(" had ");
-  await expect(page.locator("#live")).toBeVisible();
+  await expect(page).toHaveURL(/range=today/);
+  await expect(live).toHaveAttribute("aria-pressed", "false");
 
   await page.keyboard.press("r");
   await expect(page).toHaveURL(/range=realtime/);
+
+  await step(page, "a click on the pressed count goes back to the default period", async () => {
+    await live.click();
+    await expect(page).toHaveURL(/range=30d/);
+    await expect(period(page).getByRole("button", { name: "30 days" })).toHaveAttribute("aria-pressed", "true");
+  });
 });
 
 test("site header: the shortcuts dialog opens and closes", async ({ page }) => {
   await page.goto(SITE);
-  await expect(period(page).getByRole("button", { name: "Last 30 days" })).toHaveAttribute("aria-pressed", "true");
+  await expect(period(page).getByRole("button", { name: "30 days" })).toHaveAttribute("aria-pressed", "true");
   const dialog = page.getByRole("dialog", { name: "Keyboard shortcuts" });
 
   await step(page, "open it with the button and close it with Close", async () => {
@@ -233,7 +217,7 @@ test("site header: the shortcuts dialog opens and closes", async ({ page }) => {
     await dialog.getByRole("button", { name: "Close" }).click();
     await page.keyboard.press("w");
     await expect(page).not.toHaveURL(/range=7d/);
-    await expect(period(page).getByRole("button", { name: "Last 30 days" })).toHaveAttribute("aria-pressed", "true");
+    await expect(period(page).getByRole("button", { name: "30 days" })).toHaveAttribute("aria-pressed", "true");
   });
 });
 
@@ -246,12 +230,54 @@ for (const path of ["/", "/site/?id=landing"]) {
   });
 }
 
-test("site header: the change line compares with the 30 days before and names the best day", async ({ page }) => {
+test("site header: the numbers start at the top, on flat paper", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`${SITE}&range=30d`);
-  const change = page.locator("#change");
-  await expect(change).toHaveText(/^(Up|Down|The same as) /);
-  await expect(change).toContainText("the 30 days before");
-  await expect(change).toContainText("The best day was");
-  await expect(sentence(page)).toHaveCSS("font-size", "40px");
+  const tile = page.locator("#metrics [data-metric]").first();
+  await expect(tile).toBeVisible();
+  expect((await tile.boundingBox())?.y).toBeLessThanOrEqual(150);
+  const grounds = await page.evaluate(() =>
+    [".dash-page", ".dash-page::before"].map((sel) => {
+      const [el, pseudo] = sel.split("::");
+      return getComputedStyle(document.querySelector(el) as Element, pseudo ? `::${pseudo}` : undefined)
+        .backgroundImage;
+    }),
+  );
+  expect(grounds).toEqual(["none", "none"]);
+});
+
+test("site header: the control row is one row at a content width of 1120 px", async ({ page }) => {
+  await page.setViewportSize({ width: 1184, height: 800 });
+  await page.goto(`${SITE}&range=30d`);
+  const tops = await page.evaluate(() =>
+    ["#live", ".bar .tool-btn", ".bar .seg", ".bar .cmp-btn"].map(
+      (sel) => (document.querySelector(sel) as HTMLElement).getBoundingClientRect().top,
+    ),
+  );
+  await expect(page.locator("#live")).toBeVisible();
+  const [live, filter, seg, compare] = tops;
+  expect(Math.abs(live - filter)).toBeLessThanOrEqual(1);
+  // The controls have different heights and one centre line.
+  expect(Math.abs(seg - filter)).toBeLessThanOrEqual(8);
+  expect(Math.abs(compare - filter)).toBeLessThanOrEqual(8);
+  expect((await page.locator(".bar-in").boundingBox())?.height).toBeLessThanOrEqual(56);
+});
+
+test("site header: at 390 px the period is one menu button", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${SITE}&range=30d`);
+  await expect(period(page)).toBeHidden();
+  const button = page.getByRole("button", { name: "30 days", exact: true });
+  await expect(button).toBeVisible();
+  expect((await page.locator(".bar-in").boundingBox())?.height).toBeLessThanOrEqual(52);
+  await button.click();
+  const menu = page.getByRole("menu", { name: "Period" });
+  await expect(menu.getByRole("menuitemradio")).toHaveCount(7);
+  await expect(menu.getByRole("menuitemradio", { name: /^30 days/ })).toHaveAttribute("aria-checked", "true");
+  await menu.getByRole("menuitemradio", { name: /^7 days/ }).click();
+  await expect(page).toHaveURL(/range=7d/);
+  await expect(page.getByRole("button", { name: "7 days", exact: true })).toBeVisible();
+  // The live count and the filter keep their names for a screen reader.
+  await expect(page.getByRole("button", { name: /online$/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Filter" })).toBeVisible();
 });

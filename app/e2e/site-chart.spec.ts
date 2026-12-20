@@ -39,7 +39,7 @@ test("pointer and keyboard scrubbing show a day's metrics", async ({ page }) => 
   const box = await series.boundingBox();
   if (!box) throw new Error("Chart has no bounds");
   await page.mouse.move(box.x + box.width / 14, box.y + box.height / 2);
-  await expect(page.locator("#say .say-day")).toHaveText("Monday, Nov 30");
+  await expect(page.locator("#plot .plot-tip-date")).toHaveText("Monday, Nov 30");
   await expect(visitors.locator(".metric-num")).toHaveText("67");
   await expect(row.locator(".metric-change:not(.is-held)")).toHaveCount(0);
   await expect(visitors.locator(".metric-change.is-held .metric-change-from")).toHaveText("from 408");
@@ -54,17 +54,16 @@ test("pointer and keyboard scrubbing show a day's metrics", async ({ page }) => 
 
   await plot.focus();
   await page.keyboard.press("ArrowRight");
-  await expect(page.locator("#say .say-day")).toHaveText("Tuesday, Dec 1");
+  await expect(page.locator("#plot .plot-tip-date")).toHaveText("Tuesday, Dec 1");
   await expect(page.locator("#plot + [aria-live]")).toContainText("Tuesday, Dec 1:");
   await page.keyboard.press("ArrowLeft");
-  await expect(page.locator("#say .say-day")).toHaveText("Monday, Nov 30");
+  await expect(page.locator("#plot .plot-tip-date")).toHaveText("Monday, Nov 30");
   await page.keyboard.press("Escape");
   await expect(visitors.locator(".metric-num")).toHaveText(total ?? "");
   await expect(row.locator(".metric-change")).toHaveCount(6);
   await expect(page.locator("#spike")).toBeEmpty();
   await expect(plot.locator(".plot-tip")).toHaveCount(0);
   await expect(plot.locator(".plot-band")).toHaveCount(0);
-  await expect(page.locator("#say")).toContainText("last 7 days");
 });
 
 test("drag across days to zoom and return to the last 30 days", async ({ page }) => {
@@ -99,7 +98,7 @@ test("drag across days to zoom and return to the last 30 days", async ({ page })
   await page.keyboard.press("Escape");
   await expect(brush).toHaveCount(0);
   await page.mouse.up();
-  const period = page.getByRole("group", { name: "Period" }).getByRole("button", { name: "Last 30 days" });
+  const period = page.getByRole("group", { name: "Period" }).getByRole("button", { name: "30 days" });
   await expect(period).toHaveAttribute("aria-pressed", "true");
 
   await drag();
@@ -168,7 +167,6 @@ test("the comparison menu shows dates, updates the legend, and supports X", asyn
   await expect(bars).toHaveCount(0);
   await expect(legend).not.toContainText(/Last year|Period before/);
   await expect(page.locator(".metric-change")).toHaveCount(0);
-  await expect(page.locator("#change")).toHaveText(/^The best day was/);
 
   await page.keyboard.press("x");
   await expect(page).not.toHaveURL(/compare=/);
@@ -177,7 +175,7 @@ test("the comparison menu shows dates, updates the legend, and supports X", asyn
   await menu.getByRole("menuitemradio", { name: "Off" }).click();
   await expect(trigger).toHaveText("No comparison");
 
-  await page.getByRole("group", { name: "Period" }).getByRole("button", { name: "Last 12 months" }).click();
+  await page.getByRole("group", { name: "Period" }).getByRole("button", { name: "12 months" }).click();
   await expect(trigger).toHaveText("No comparison");
   await trigger.click();
   await expect(menu.getByText("No earlier data")).toHaveCount(2);
@@ -271,14 +269,14 @@ test("Realtime refresh keeps the selected minute", async ({ page }) => {
   await expect(plot.getByRole("img", { name: /^Page views for each minute/ })).toBeVisible();
   await plot.focus();
   await page.keyboard.press("ArrowLeft");
-  await expect(page.locator("#say")).toContainText("at 15:00 UTC");
+  await expect(page.locator("#plot .plot-tip-date")).toHaveText("15:00 UTC");
   await expect(plot.locator("path.plot-bar")).not.toHaveCount(0);
   const marker = plot.locator("path.plot-bar--on");
   const initialX = await marker.getAttribute("d");
   await page.clock.fastForward(30_000);
   // The new minute shifts the selected one left within the moving window.
   await expect(marker).not.toHaveAttribute("d", initialX ?? "");
-  await expect(page.locator("#say")).toContainText("at 15:00 UTC");
+  await expect(page.locator("#plot .plot-tip-date")).toHaveText("15:00 UTC");
 });
 
 test("Realtime labels the time windows and its tiles are plain", async ({ page }) => {
@@ -427,7 +425,7 @@ test("the chart stays in place while the pointer reads a day", async ({ page }) 
   const before = await series.boundingBox();
   if (!before) throw new Error("Chart has no bounds");
   await page.mouse.move(before.x + before.width / 14, before.y + before.height / 2);
-  await expect(page.locator("#say .say-day")).toHaveText("Monday, Nov 30");
+  await expect(page.locator("#plot .plot-tip-date")).toHaveText("Monday, Nov 30");
   await expect(page.locator("#chart-foot #visitors-note")).toBeVisible();
   expect((await series.boundingBox())?.y).toBe(before.y);
 });

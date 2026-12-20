@@ -7,29 +7,27 @@ const VIEWPORTS = [
 ];
 const RANGES = [
   { id: "today", name: "Today" },
-  { id: "7d", name: "Last 7 days" },
-  { id: "30d", name: "Last 30 days" },
+  { id: "7d", name: "7 days" },
+  { id: "30d", name: "30 days" },
 ];
 
 for (const viewport of VIEWPORTS) {
-  test(`site live: sits in the control bar below the sentence at ${viewport.name}`, async ({ page }) => {
+  test(`site live: sits in the control row beside the filter at ${viewport.name}`, async ({ page }) => {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
 
     for (const range of RANGES) {
       await step(page, `${range.name} (${range.id})`, async () => {
         await page.goto(`${SITE}&range=${range.id}`);
         const live = page.locator("#live");
-        await expect(page.locator("#say")).toHaveText(/^landing\s+had\s+/, { useInnerText: true });
         await expect(live).toBeVisible();
-        await expect(page.locator(".bar #live")).toHaveCount(1);
-        await expect(page.locator(".dash-say #live")).toHaveCount(0);
-        await expect(live).toContainText(/current visitors?$/);
+        await expect(page.locator(".bar .bar-tools #live")).toHaveCount(1);
+        await expect(live).toHaveText(/^[\d,]+ online$/);
 
-        const sayBox = await page.locator("#say").boundingBox();
         const liveBox = await live.boundingBox();
-        expect(sayBox).not.toBeNull();
+        const filterBox = await page.locator(".bar .tool-btn").boundingBox();
         expect(liveBox).not.toBeNull();
-        if (sayBox && liveBox) expect(liveBox.y).toBeGreaterThanOrEqual(sayBox.y + sayBox.height);
+        expect(filterBox).not.toBeNull();
+        if (liveBox && filterBox) expect(Math.abs(liveBox.y - filterBox.y)).toBeLessThanOrEqual(1);
       });
     }
   });
@@ -39,10 +37,7 @@ test("site live: the count opens Realtime", async ({ page }) => {
   await page.goto(SITE);
   await page.locator(".bar #live").click();
   await expect(page).toHaveURL(/range=realtime/);
-  await expect(page.getByRole("group", { name: "Period" }).getByRole("button", { name: "Realtime" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
+  await expect(page.locator(".bar #live")).toHaveAttribute("aria-pressed", "true");
 });
 
 test("site live: the bar sticks to the top after a scroll", async ({ page }) => {
