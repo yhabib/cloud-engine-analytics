@@ -54,8 +54,8 @@
 }
 
 .sites__link {
+  flex: 0 1 auto;
   min-width: 0;
-  max-width: 18ch;
   overflow: hidden;
   font-size: var(--t-12);
   text-overflow: ellipsis;
@@ -422,6 +422,11 @@
   white-space: nowrap;
 }
 
+/* The room of "UTC", so the columns keep their width when that zone arrives. */
+.sites__zone > :first-child {
+  min-width: 2rem;
+}
+
 .dash .settings-main .zones__browser {
   width: 100%;
   margin-bottom: var(--space-3);
@@ -542,13 +547,32 @@
     justify-content: flex-start;
     margin-inline-start: calc(-1 * var(--space-2));
   }
+}
 
-  .sites__link {
-    max-width: none;
-    flex: 0 1 auto;
+/* As a table, the Public column takes the room that the other columns leave, and the link is cut to fit it.
+   So the table is never wider than its card. */
+@media (width >= 1100px) {
+  .dash #sites-section .table td[data-label="Public"] {
+    width: 100%;
+    max-width: 0;
+  }
+
+  .sites__public {
+    min-width: 8.5rem;
   }
 }
 
 .dash .settings-main #public-hint {
   margin: 0 0 var(--space-3);
+}
+
+/* The sections arrive together, one time. */
+.dash .settings-main > .settings__section {
+  animation: dash-notice-in 150ms var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dash .settings-main > .settings__section {
+    animation: none;
+  }
 }

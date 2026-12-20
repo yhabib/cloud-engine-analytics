@@ -77,16 +77,14 @@ const GOALS = JSON.stringify({ landing: [{ name: "Signup", kind: { event: "signu
 // A visitor who was signed in at the last visit.
 const BACK = { "signed-in": "1" };
 
-const LOADS: { name: string; url: string; ready: string; seed: Record<string, string>; wideOnly?: boolean }[] = [
+const LOADS: { name: string; url: string; ready: string; seed: Record<string, string> }[] = [
   { name: "site page", url: "/site/?id=landing", ready: ".ledger-row .ledger-key", seed: BACK },
   { name: "site page, 7 days", url: "/site/?id=landing&range=7d", ready: ".ledger-row .ledger-key", seed: BACK },
-  // On a phone the foot of the chart has more lines for Today than its frame.
   {
     name: "site page, today",
     url: "/site/?id=landing&range=today",
     ready: ".ledger-row .ledger-key",
     seed: BACK,
-    wideOnly: true,
   },
   {
     name: "site page with goals",
@@ -112,6 +110,23 @@ const LOADS: { name: string; url: string; ready: string; seed: Record<string, st
     ready: ".panel-empty",
     seed: { ...BACK, "e2e-empty-stats": "1" },
   },
+  {
+    name: "site page, Realtime",
+    url: "/site/?id=landing&range=realtime",
+    ready: ".ledger-row .ledger-key",
+    seed: BACK,
+  },
+  {
+    name: "site page, a filter",
+    url: "/site/?id=landing&f.device=Mobile",
+    ready: ".ledger-row .ledger-key",
+    seed: BACK,
+  },
+  { name: "site page, by hour", url: "/site/?id=landing&view=hours", ready: ".heat-grid", seed: BACK },
+  { name: "site page, no data yet", url: "/site/?id=beta", ready: "main", seed: { ...BACK, "e2e-ledger-sites": "1" } },
+  { name: "site page, unknown site", url: "/site/?id=nope", ready: "main", seed: BACK },
+  { name: "site page, private and signed out", url: "/site/?id=shop", ready: "main", seed: { "e2e-signed-out": "1" } },
+  { name: "site page, an error", url: "/site/?id=landing", ready: "main", seed: { ...BACK, "e2e-fail-stats": "1" } },
   { name: "sites page", url: "/", ready: "[data-site-card]", seed: BACK },
   { name: "sites page, 4 sites", url: "/", ready: "[data-site-card]", seed: { ...BACK, "e2e-ledger-sites": "1" } },
   {
@@ -122,6 +137,14 @@ const LOADS: { name: string; url: string; ready: string; seed: Record<string, st
   },
   { name: "sites page, signed out", url: "/", ready: "[data-site-card]", seed: { "e2e-signed-out": "1" } },
   { name: "sites page, viewer", url: "/", ready: "[data-site-card]", seed: { ...BACK, "e2e-viewer": "landing" } },
+  { name: "settings page", url: "/settings/", ready: "#owners-section", seed: BACK },
+  {
+    name: "settings page, 4 sites",
+    url: "/settings/",
+    ready: "#owners-section",
+    seed: { ...BACK, "e2e-ledger-sites": "1" },
+  },
+  { name: "settings page, signed out", url: "/settings/", ready: "#gate p", seed: { "e2e-signed-out": "1" } },
 ];
 
 for (const viewport of VIEWPORTS) {
@@ -129,7 +152,6 @@ for (const viewport of VIEWPORTS) {
     test.use({ viewport });
 
     for (const load of LOADS) {
-      if (load.wideOnly && viewport.width < 900) continue;
       test(`${load.name}: nothing moves while it loads`, async ({ page }) => {
         await slowPage(page, load.seed);
         await page.goto(load.url);
@@ -184,15 +206,14 @@ async function openSite(page: Page, url = "/site/?id=landing") {
   await page.evaluate((slow) => localStorage.setItem("e2e-slow", String(slow)), SLOW_MS);
 }
 
-// wideOnly: on a phone the foot of the chart has a different number of lines after these changes.
 // oneMove: the "What changed" strip leaves with this change (Today and no comparison have none), so the blocks move one time, at the key.
-const CHANGES: { name: string; act: (page: Page) => Promise<unknown>; wideOnly?: boolean; oneMove?: boolean }[] = [
+const CHANGES: { name: string; act: (page: Page) => Promise<unknown>; oneMove?: boolean }[] = [
   { name: "the range, to 7 days", act: (page) => page.keyboard.press("w") },
   { name: "the range, to 12 months", act: (page) => page.keyboard.press("y") },
-  { name: "the range, to Today", act: (page) => page.keyboard.press("d"), wideOnly: true, oneMove: true },
+  { name: "the range, to Today", act: (page) => page.keyboard.press("d"), oneMove: true },
   { name: "the metric", act: (page) => page.locator('[data-metric="views"]').click() },
-  { name: "the comparison", act: (page) => page.keyboard.press("x"), wideOnly: true, oneMove: true },
-  { name: "the chart view", act: (page) => page.getByRole("button", { name: "By hour" }).click(), wideOnly: true },
+  { name: "the comparison", act: (page) => page.keyboard.press("x"), oneMove: true },
+  { name: "the chart view", act: (page) => page.getByRole("button", { name: "By hour" }).click() },
   { name: "a tab, to a list", act: (page) => page.getByRole("tab", { name: "Languages" }).click() },
   { name: "a tab, to the map", act: (page) => page.getByRole("tab", { name: "Map" }).click() },
 ];
@@ -202,7 +223,6 @@ for (const viewport of VIEWPORTS) {
     test.use({ viewport });
 
     for (const change of CHANGES) {
-      if (change.wideOnly && viewport.width < 900) continue;
       test(`a change of ${change.name}: each block keeps its place`, async ({ page }) => {
         await openSite(page);
         await watchBlocks(page);

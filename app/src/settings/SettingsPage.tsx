@@ -143,7 +143,7 @@ export function SettingsPage() {
           </>
         )}
       </main>
-      <Footer client={client} />
+      <Footer client={client} waiting={!!canister && !gate && load.status !== "ready"} />
       <PaletteHost
         open={palette.open}
         onClose={palette.hide}

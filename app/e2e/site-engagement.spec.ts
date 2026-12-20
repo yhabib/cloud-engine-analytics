@@ -41,7 +41,7 @@ test("Engagement shows time on page and scroll depth, with searchable CSV detail
 test("an owner sees the setup hint when the site has no engagement data", async ({ page }) => {
   await page.goto("/site/?id=shop");
   const hint = page.locator("[data-engagement-hint]");
-  await expect(hint.locator("code").first()).toHaveText('data-auto-events="engagement"');
+  await expect(hint).toHaveText("Time on page is off. Read the docs");
   await expect(hint.getByRole("link", { name: "Read the docs" })).toHaveAttribute("href", /.+/);
   await expect(page.getByRole("tab", { name: "Engagement" })).toHaveCount(0);
 });

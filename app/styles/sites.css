@@ -341,6 +341,14 @@
 .s-row.is-placeholder .s-cell {
   background: var(--dash-wash);
   border-radius: var(--radius-sm);
+  /* A fast answer comes before the blocks show. */
+  animation: dash-notice-in 200ms var(--ease-out) 250ms backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .s-row.is-placeholder :is(.s-spark, .s-cell) {
+    animation: none;
+  }
 }
 .s-row.is-placeholder .s-cell {
   justify-self: end;
