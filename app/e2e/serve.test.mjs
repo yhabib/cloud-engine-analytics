@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
+import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -144,9 +146,27 @@ test("a Content-Type of _headers sets the type of a file with no extension", asy
   assert.equal(response.status, 404);
 });
 
-// The e2e build has the analytics ID of app/vite.config.ts, so it has the manifest.
-test("the e2e build serves the architecture manifest as JSON, not the page", async (t) => {
-  const origin = await start(t, fileURLToPath(new URL("../dist-e2e", import.meta.url)));
+// The e2e build has the analytics ID of app/vite.config.ts. The manifest is off by default.
+test("the e2e build has no architecture manifest", async (t) => {
+  const root = fileURLToPath(new URL("../dist-e2e", import.meta.url));
+  assert.equal(existsSync(join(root, ".well-known/ic-architecture")), false);
+  const origin = await start(t, root);
+  const response = await fetch(`${origin}/.well-known/ic-architecture`);
+  assert.equal(response.status, 404);
+});
+
+test("a build with AGENT_MANIFEST=on serves the architecture manifest as JSON", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "e2e-manifest-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const vite = join(dirname(createRequire(import.meta.url).resolve("vite/package.json")), "bin/vite.js");
+  const build = spawnSync(process.execPath, [vite, "build", "--mode", "e2e", "--outDir", root, "--emptyOutDir"], {
+    cwd: fileURLToPath(new URL("..", import.meta.url)),
+    env: { ...process.env, AGENT_MANIFEST: "on" },
+    encoding: "utf8",
+  });
+  assert.equal(build.status, 0, build.stderr);
+
+  const origin = await start(t, root);
   const response = await fetch(`${origin}/.well-known/ic-architecture`);
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("content-type"), "application/json");

@@ -731,13 +731,13 @@ icp canister call <engine-operator-id> setApp '(record { key = "cloud-engine-ana
 
 ## AI agents
 
-An AI agent with an ICP connector can read the stats from the analytics canister. It needs no server of ours and no API key.
+The app can publish an architecture manifest of the ICP service discovery at `/.well-known/ic-architecture` (JSON with no file extension). The file names one canister, the analytics canister, and points to its `get_api_doc` query. An AI agent with an ICP connector uses it to find the canister.
 
-A build that has `ANALYTICS_CANISTER_ID` writes the file `/.well-known/ic-architecture` (the architecture manifest of the ICP service discovery, JSON with no file extension). It names one canister, the analytics canister, and tells the agent to call `get_api_doc` first. `scripts/deploy.sh` sets the ID, so our production app has the file. A build with no ID has no file. `app/public/_headers` gives the file the type `application/json`.
+The manifest is off by default. No build writes the file, and the app does not serve it, unless the operator turns it on. To turn it on, set `AGENT_MANIFEST=on` in the environment of the build of the app (for our production app: add `AGENT_MANIFEST: on` to the `env` of the deploy job in `.github/workflows/deploy.yml`). The build must also have `ANALYTICS_CANISTER_ID`. To turn it off again, remove the variable and deploy.
+
+Read this before you turn it on: publishing the file opts the app in to ICP MCP, and it is the acceptance of the ICP MCP App Operator Terms by the operator of the app (https://internetcomputer.org/icp-mcp/app-operator-terms/).
 
 The file gives no new access. It holds only the canister ID, which the page already shows. A private site still needs the identity of an owner or a viewer, and a public site is open as before (see "Stats").
-
-Publishing the file opts the app in to ICP MCP, and the operator of the app accepts the ICP MCP App Operator Terms with it (https://internetcomputer.org/icp-mcp/app-operator-terms/). To build with no file, set `AGENT_MANIFEST=off`.
 
 ## Security headers
 
