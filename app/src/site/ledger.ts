@@ -1,5 +1,2 @@
-// One chunk for the report sections that are drawn together, so each does not pay for its own.
-export { Events } from "./Events.tsx";
-export { Funnels } from "./Funnels.tsx";
-export { Goals } from "./Goals.tsx";
-export { Notes } from "./Notes.tsx";
+// One chunk for the Conversions panel and its tabs, so each tab does not pay for its own.
+export { Conversions } from "./Conversions.tsx";

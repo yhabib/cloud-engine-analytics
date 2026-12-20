@@ -12,9 +12,9 @@ import {
   gridLines,
   niceMax,
   noDataLabel,
-  barPath,
   partialIndex,
-  plotCoordinates,
+  lineShape,
+  plotPoints,
   scaleTop,
   seriesValues,
 } from "./plot.ts";
@@ -67,11 +67,11 @@ test("barHeights and gridLines", () => {
   assert.deepEqual(barHeights([5], 0), [0]);
   assert.deepEqual(
     gridLines(2000, "visitors").map((g) => g.label),
-    ["2,000", "", "1,000", ""],
+    ["2,000", "1,000", "0"],
   );
   assert.deepEqual(
     gridLines(1, "views-per-session").map((g) => g.label),
-    ["1.0", "", "0.5", ""],
+    ["1.0", "0.5", "0.0"],
   );
 });
 
@@ -125,11 +125,11 @@ test("barHeights gives null for null values", () => {
 test("gridLines for bounce-rate reads as percents", () => {
   assert.deepEqual(
     gridLines(0.5, "bounce-rate").map((g) => g.label),
-    ["50%", "", "25%", ""],
+    ["50%", "25%", "0%"],
   );
   assert.deepEqual(
     gridLines(1, "bounce-rate").map((g) => g.label),
-    ["100%", "", "50%", ""],
+    ["100%", "50%", "0%"],
   );
 });
 
@@ -232,7 +232,7 @@ test("scale labels follow the data and bounce rates stay within 100%", () => {
   ] as const) {
     assert.deepEqual(
       gridLines(scaleTop([max, 1], "visitors"), "visitors").map(({ label }) => label),
-      [top, "", half, ""],
+      [top, half, "0"],
     );
   }
   assert.equal(scaleTop([0.9, 1.1], "bounce-rate"), 1);
@@ -243,7 +243,7 @@ test("scale labels follow the data and bounce rates stay within 100%", () => {
   assert.equal(scaleTop([4000], "visit-duration"), 7200);
   assert.deepEqual(
     gridLines(scaleTop([92], "visit-duration"), "visit-duration").map(({ label }) => label),
-    ["2m 00s", "", "1m 00s", ""],
+    ["2m 00s", "1m 00s", "0s"],
   );
   assert.equal(
     barText(
@@ -259,53 +259,50 @@ test("scale labels follow the data and bounce rates stay within 100%", () => {
   );
 });
 
-test("bar coordinates align with their buckets and keep zeros and gaps distinct", () => {
-  const { points } = plotCoordinates([10, 0, null, 0.1], 20, { width: 100, height: 100 });
-  assert.deepEqual(
-    points.map((point) => point?.bar ?? null),
-    [
-      { x: 4.75, y: 50, width: 15.5, height: 50 },
-      { x: 29.75, y: 100, width: 15.5, height: 0 },
-      null,
-      { x: 79.75, y: 98, width: 15.5, height: 2 },
-    ],
-  );
+test("points sit in the middle of their slots and keep zeros and gaps distinct", () => {
+  const { points, slot } = plotPoints([10, 0, null, 20], 20, { width: 100, height: 100 });
+  assert.equal(slot, 25);
+  assert.deepEqual(points, [{ x: 12.5, y: 50 }, { x: 37.5, y: 100 }, null, { x: 87.5, y: 0 }]);
+  assert.deepEqual(plotPoints([], 20, { width: 100, height: 100 }), { points: [], slot: 0 });
 });
 
-test("a bar is 62% of its slot, from 3 px to 40 px", () => {
-  const size = { width: 1000, height: 100 };
-  const width = (count: number) => plotCoordinates(Array(count).fill(10), 20, size).points[0]?.bar.width ?? 0;
-  assert.equal(Number(width(30).toFixed(1)), 20.7);
-  assert.equal(width(7), 40);
-  assert.equal(width(2), 40);
-  assert.equal(width(400), 2.5); // never wider than the slot
-  assert.equal(plotCoordinates(Array(250).fill(10), 20, size).points[0]?.bar.width, 3);
-  assert.deepEqual(plotCoordinates([10, 20], 20, size).previousBars, []);
+test("a line is one path for each run of points, with an area down to the zero line", () => {
+  const { points } = plotPoints([10, 20, 0, 10, 20, 10, 0], 20, { width: 700, height: 100 });
+  const shape = lineShape(points, 100);
+  assert.equal(shape.line, "M50 50L150 0L250 100L350 50L450 0L550 50L650 100");
+  assert.equal(shape.area, "M50 100L50 50L150 0L250 100L350 50L450 0L550 50L650 100L650 100Z");
+  assert.equal(shape.dotted, "");
+  assert.deepEqual(shape.dots, []);
 });
 
-test("two bars in a slot are 38% of the slot each, 20 px at most, 2 px apart", () => {
-  const size = { width: 1000, height: 100 };
-  const pair = plotCoordinates([10, 20], 20, size, [5, 10]);
-  assert.equal(pair.paired, true);
-  assert.equal(pair.points[0]?.bar.width, 20);
-  assert.equal(pair.previousBars[0]?.width, 20);
-  // previous on the left, current on the right, one slot
-  assert.equal((pair.previousBars[0]?.x ?? 0) + 20 + 2, pair.points[0]?.bar.x);
-  assert.ok((pair.points[0]?.bar.x ?? 0) + 20 <= 500);
-  const thirty = plotCoordinates(Array(30).fill(10), 20, size, Array(30).fill(5));
-  assert.equal(Number(thirty.points[0]?.bar.width.toFixed(2)), 12.67);
-  assert.equal(Number(thirty.previousBars[0]?.width.toFixed(2)), 12.67);
+test("a gap splits the line, and a point that stands alone gets a dot", () => {
+  const { points } = plotPoints([10, 20, null, 10, null, 20, 10, 0, 0, 0], 20, { width: 1000, height: 100 });
+  const shape = lineShape(points, 100);
+  assert.equal(shape.line, "M50 50L150 0M550 0L650 50L750 100L850 100L950 100");
+  assert.deepEqual(shape.dots, [3]);
+  assert.equal(shape.area.split("Z").length - 1, 2);
 });
 
-test("a slot under 9 px with a comparison puts a thinner current bar over the previous one", () => {
-  const { points, previousBars, paired, slot } = plotCoordinates([10, 20], 20, { width: 16, height: 100 }, [10, 20]);
-  assert.equal(slot, 8);
-  assert.equal(paired, false);
-  const current = points[0]?.bar;
-  const before = previousBars[0];
-  assert.ok(current && before);
-  assert.ok(current.width < before.width);
-  assert.equal(current.x + current.width / 2, before.x + before.width / 2);
+test("the segment to the bucket that still fills is dotted", () => {
+  const { points } = plotPoints([10, 20, 10, 0, 10, 20, 10, null], 20, { width: 800, height: 100 });
+  const shape = lineShape(points, 100, 6);
+  assert.equal(shape.line, "M50 50L150 0L250 50L350 100L450 50L550 0");
+  assert.equal(shape.dotted, "M550 0L650 50");
+  assert.match(shape.area, /L650 50L650 100Z$/);
+});
+
+test("few points get a dot each, and one point is only a dot", () => {
+  const few = lineShape(plotPoints([10, 20, 10], 20, { width: 300, height: 100 }).points, 100, 2);
+  assert.deepEqual(few.dots, [0, 1, 2]);
+  assert.equal(few.line, "M50 50L150 0");
+  assert.equal(few.dotted, "M150 0L250 50");
+  const one = lineShape(plotPoints([null, null, 10], 20, { width: 300, height: 100 }).points, 100, 2);
+  assert.deepEqual(one, { line: "", dotted: "", area: "", dots: [2] });
+  // Two points, the second still fills: the first has no solid segment, so it gets a dot.
+  const pair = lineShape(plotPoints([...Array(8).fill(null), 10, 20], 20, { width: 1000, height: 100 }).points, 100, 9);
+  assert.equal(pair.line, "");
+  assert.equal(pair.dotted, "M850 50L950 0");
+  assert.deepEqual(pair.dots, [8, 9]);
 });
 
 test("the first slot with data marks the days before the first stored day", () => {
@@ -316,22 +313,6 @@ test("the first slot with data marks the days before the first stored day", () =
   assert.equal(firstDataIndex(series, 200), 0);
   assert.equal(firstDataIndex(series, null), 0);
   assert.equal(noDataLabel(Date.UTC(2026, 11, 3) / D), "No data before Dec 3");
-});
-
-test("previous bars line up with the current slots when the previous series is shorter", () => {
-  const { previousBars, points } = plotCoordinates([1, 2, 3, 4], 4, { width: 400, height: 100 }, [4, null, 2]);
-  assert.equal(previousBars.length, 4);
-  assert.equal(previousBars[1], null);
-  assert.equal(previousBars[3], null);
-  assert.equal(previousBars[0]?.height, 100);
-  assert.equal(previousBars[2]?.height, 50);
-  assert.ok((previousBars[2]?.x ?? 0) < (points[2]?.bar.x ?? 0));
-  assert.ok((previousBars[2]?.x ?? 0) > 200);
-});
-
-test("a bar path is round at the top and square at the base", () => {
-  assert.equal(barPath({ x: 10, y: 20, width: 8, height: 30 }, 4), "M10 50V24a4 4 0 0 1 4 -4h0a4 4 0 0 1 4 4V50Z");
-  assert.match(barPath({ x: 0, y: 98, width: 8, height: 2 }, 4), /^M0 100V100a2 2 /);
 });
 
 test("the partial bucket is today, this month or this hour, and none for minutes", () => {

@@ -19,7 +19,7 @@ test("site goals: revenue total and average for a goal with a currency", async (
 
   await step(page, "the site page shows revenue only on Purchase", async () => {
     await page.goto("/site/?id=landing&range=30d");
-    const panel = page.getByRole("region", { name: "Goals" });
+    const panel = page.locator("#ledger-panel-goals");
     const purchase = panel.getByRole("listitem").filter({ hasText: "Purchase" });
     const cell = purchase.locator(".ledger-second");
     await expect(cell).toHaveText("$59.97");

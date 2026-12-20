@@ -3,8 +3,8 @@ set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
-# The deploy job sets these IDs. E2E builds and tests must stay independent of production canisters.
-unset ANALYTICS_CANISTER_ID APP_CANISTER_ID LANDING_CANISTER_ID
+# The deploy job sets these values. E2E builds and tests must stay independent of production canisters.
+unset ANALYTICS_CANISTER_ID APP_CANISTER_ID LANDING_CANISTER_ID AGENT_MANIFEST
 
 npm ci
 npm run build -w tracker

@@ -50,7 +50,8 @@ test("pointer and keyboard scrubbing show a day's metrics", async ({ page }) => 
   await expect(tip).toContainText("Monday, Nov 30");
   await expect(tip.locator(".plot-tip-row", { hasText: "Top source" })).toContainText("news.example");
   await expect(tip.locator(".plot-tip-row", { hasText: "Top page" })).toContainText("/");
-  await expect(plot.locator(".plot-band")).toHaveCount(1);
+  await expect(plot.locator(".plot-guide")).toHaveCount(1);
+  await expect(plot.locator(".plot-dot--on")).toHaveCount(1);
 
   await plot.focus();
   await page.keyboard.press("ArrowRight");
@@ -63,7 +64,7 @@ test("pointer and keyboard scrubbing show a day's metrics", async ({ page }) => 
   await expect(row.locator(".metric-change")).toHaveCount(6);
   await expect(page.locator("#spike")).toBeEmpty();
   await expect(plot.locator(".plot-tip")).toHaveCount(0);
-  await expect(plot.locator(".plot-band")).toHaveCount(0);
+  await expect(plot.locator(".plot-guide")).toHaveCount(0);
 });
 
 test("drag across days to zoom and return to the last 30 days", async ({ page }) => {
@@ -77,22 +78,22 @@ test("drag across days to zoom and return to the last 30 days", async ({ page })
   const plot = page.locator("#plot");
   const chart = plot.getByRole("img", { name: /^Visitors for each day.*Drag to zoom\.$/ });
   await chart.scrollIntoViewIfNeeded();
-  const bars = chart.locator("path.plot-bar:not(.plot-bar--prev)");
-  await expect(bars).toHaveCount(30);
-  const start = await bars.nth(13).boundingBox();
-  const end = await bars.nth(17).boundingBox();
-  if (!start || !end) throw new Error("Chart bars have no bounds");
+  await expect(chart.locator("path.plot-line:not(.plot-line--prev)").first()).toBeVisible();
+  const area = await chart.boundingBox();
+  if (!area) throw new Error("Chart has no bounds");
+  // The middle of the slots of day 14 and day 18 of 30.
+  const slotX = (i: number) => area.x + ((i + 0.5) / 30) * area.width;
   const drag = async () => {
-    await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+    await page.mouse.move(slotX(13), area.y + area.height / 2);
     await page.mouse.down();
-    await page.mouse.move(end.x + end.width / 2, end.y + end.height / 2, { steps: 5 });
+    await page.mouse.move(slotX(17), area.y + area.height / 2, { steps: 5 });
   };
 
   await drag();
   const brush = plot.locator(".plot-brush");
   const tip = plot.locator(".plot-tip--brush");
   await expect(brush).toBeVisible();
-  await expect(plot.locator(".plot-band")).toHaveCount(0);
+  await expect(plot.locator(".plot-guide")).toHaveCount(0);
   await expect(tip.locator(".plot-tip-date")).toHaveText("Nov 20 to Nov 24");
   await expect(tip.locator(".plot-tip-val b")).toHaveText("288");
   await expect(tip).toContainText("visitors in 5 days");
@@ -135,8 +136,8 @@ test("Last 7 days compares all tiles and draws the previous period by default", 
   ]);
   await expect(page.locator("#metrics")).not.toContainText("from ");
 
-  await expect(page.locator("path.plot-bar--prev").first()).toBeVisible();
-  await expect(page.locator("#plot [role=img]")).toHaveAccessibleName(/show the previous period\. Drag to zoom\.$/);
+  await expect(page.locator("path.plot-line--prev").first()).toBeVisible();
+  await expect(page.locator("#plot [role=img]")).toHaveAccessibleName(/shows the previous period\. Drag to zoom\.$/);
   await expect(page.locator("#plot-legend")).toContainText("Period before");
 });
 
@@ -146,7 +147,7 @@ test("the comparison menu shows dates, updates the legend, and supports X", asyn
   const trigger = page.locator(".bar .cmp-btn");
   const menu = page.getByRole("menu", { name: "Compare with" });
   const legend = page.locator("#plot-legend");
-  const bars = page.locator("path.plot-bar--prev");
+  const bars = page.locator("path.plot-line--prev");
   await expect(trigger).toHaveText("vs previous period");
   await expect(legend).toContainText("Period before");
   await trigger.click();
@@ -221,29 +222,64 @@ test("a custom comparison uses the picked dates in the legend, trigger, and URL"
   await expect(trigger).toHaveText("vs previous period");
 });
 
-test("bars are paths, the last day is partial, and scrubbing keeps the other bars at full ink", async ({ page }) => {
+test("the chart is a line with an area, and the way to today is dotted", async ({ page }) => {
   await page.clock.setFixedTime(NOW);
-  await page.goto(`${SITE}&range=30d`);
+  await page.goto(`${SITE}&range=30d&compare=off`);
   const plot = page.locator("#plot");
-  await expect(plot.locator("rect.plot-bar")).toHaveCount(0);
-  await expect(plot.locator("path.plot-bar").first()).toBeVisible();
-  const last = plot.locator("path.plot-bar").last();
-  await expect(last).toHaveClass(/plot-bar--partial/);
-  await expect(plot.locator("path.plot-bar--partial")).toHaveCount(1);
+  const line = plot.locator("path.plot-line:not(.plot-line--partial)");
+  await expect(line).toHaveCount(1);
+  await expect(line).toHaveCSS("stroke-width", "2px");
+  await expect(line).toHaveCSS("fill", "none");
+  // 29 full days are one line of straight segments.
+  expect((await line.getAttribute("d"))?.match(/[ML]/g)).toHaveLength(29);
+  await expect(plot.locator("path.plot-area")).toHaveCount(1);
+  const partial = plot.locator("path.plot-line--partial");
+  await expect(partial).toHaveCount(1);
+  expect((await partial.getAttribute("d"))?.match(/[ML]/g)).toHaveLength(2);
+  await expect(partial).not.toHaveCSS("stroke-dasharray", "none");
+  // 30 points have no dots.
+  await expect(plot.locator("circle.plot-dot")).toHaveCount(0);
   await expect(page.locator("#plot-legend")).toContainText("Today so far");
 
   await plot.focus();
   await page.keyboard.press("ArrowLeft");
-  await expect(plot.locator("path.plot-bar--on")).toHaveCount(1);
-  await expect(plot).not.toHaveClass(/plot-chart--scrub/);
+  await expect(plot.locator("circle.plot-dot--on")).toHaveCount(1);
+  await expect(plot.locator(".plot-guide")).toHaveCount(1);
 });
 
-test("Realtime draws one bar per minute", async ({ page }) => {
+test("6 points or fewer show a dot on each point", async ({ page }) => {
+  await page.clock.setFixedTime(NOW);
+  await page.addInitScript(() => localStorage.setItem("e2e-first-day", "4"));
+  await page.goto(`${SITE}&range=30d&compare=off`);
+  const plot = page.locator("#plot");
+  // Day 4 ago to today: 5 points.
+  await expect(plot.locator("circle.plot-dot")).toHaveCount(5);
+  await expect(plot.locator("circle.plot-dot--partial")).toHaveCount(1);
+  expect(
+    (await plot.locator("path.plot-line:not(.plot-line--partial)").getAttribute("d"))?.match(/[ML]/g),
+  ).toHaveLength(4);
+
+  // One day of data is one dot and no line.
+  await page.addInitScript(() => localStorage.setItem("e2e-first-day", "0"));
+  await page.goto(`${SITE}&range=30d&compare=off`);
+  await expect(plot.locator("circle.plot-dot")).toHaveCount(1);
+  await expect(plot.locator("path.plot-line")).toHaveCount(0);
+  await expect(plot.locator("path.plot-area")).toHaveCount(0);
+});
+
+test("a short period marks each point of the period before", async ({ page }) => {
+  await page.clock.setFixedTime(NOW);
+  await page.goto(`${SITE}&range=custom&from=2026-11-20&to=2026-11-24`);
+  const plot = page.locator("#plot");
+  await expect(plot.locator("path.plot-line--prev")).toHaveCount(1);
+  await expect(plot.locator("circle.plot-dot--prev")).toHaveCount(5);
+});
+
+test("Realtime draws the minutes as one line", async ({ page }) => {
   await page.clock.setFixedTime(NOW);
   await page.goto(`${SITE}&range=realtime`);
   const plot = page.locator("#plot");
-  await expect(plot.locator("path.plot-bar").first()).toBeVisible();
-  await expect(plot.locator(".plot-line")).toHaveCount(0);
+  await expect(plot.locator("path.plot-line")).toHaveCount(1);
   await expect(page.locator("#plot-legend")).toHaveCount(0);
 });
 
@@ -278,12 +314,12 @@ test("Realtime refresh keeps the selected minute", async ({ page }) => {
   await plot.focus();
   await page.keyboard.press("ArrowLeft");
   await expect(page.locator("#plot .plot-tip-date")).toHaveText("15:00 UTC");
-  await expect(plot.locator("path.plot-bar")).not.toHaveCount(0);
-  const marker = plot.locator("path.plot-bar--on");
-  const initialX = await marker.getAttribute("d");
+  await expect(plot.locator("path.plot-line")).not.toHaveCount(0);
+  const marker = plot.locator("circle.plot-dot--on");
+  const initialX = await marker.getAttribute("cx");
   await page.clock.fastForward(30_000);
   // The new minute shifts the selected one left within the moving window.
-  await expect(marker).not.toHaveAttribute("d", initialX ?? "");
+  await expect(marker).not.toHaveAttribute("cx", initialX ?? "");
   await expect(page.locator("#plot .plot-tip-date")).toHaveText("15:00 UTC");
 });
 
@@ -308,7 +344,7 @@ test("Realtime labels the time windows and its tiles are plain", async ({ page }
   await expect(metrics.locator(".sparkline")).toHaveCount(0);
   await expect(metrics.locator(".metric-change [role=img]")).toHaveCount(0);
   await expect(page.locator(".cmp-btn")).toHaveCount(0);
-  await expect(page.locator(".plot-bar--prev")).toHaveCount(0);
+  await expect(page.locator(".plot-line--prev")).toHaveCount(0);
   await metrics.getByText("Page views", { exact: true }).click();
   await expect(page).toHaveURL(/metric=visitors/);
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
@@ -333,17 +369,9 @@ test("notes add a marker, can be edited, and link to the note's days", async ({ 
   await page.clock.setFixedTime(NOW);
   await page.goto(`${SITE}&canister=rrkah-fqaaa-aaaaa-aaaaq-cai`);
   const notes = page.locator("#notes");
+  const notesTab = page.getByRole("tab", { name: "Notes", exact: true });
+  await notesTab.click();
   await expect(notes).toBeVisible();
-
-  // Notes sits beside Events in .ledger-pair at 1440 px.
-  const pair = page.locator(".ledger-pair");
-  await expect(pair.locator("#notes")).toBeVisible();
-  await expect(pair.locator(".ledger-events")).toBeVisible();
-  const eventsWide = await pair.locator(".ledger-events").boundingBox();
-  const notesWide = await notes.boundingBox();
-  if (!eventsWide || !notesWide) throw new Error("Pair sections have no bounds");
-  expect(notesWide.x).toBeGreaterThanOrEqual(eventsWide.x + eventsWide.width);
-  expect(Math.abs(notesWide.y - eventsWide.y)).toBeLessThanOrEqual(4);
 
   // (a) Add a note for today with "New note for today" and "Add".
   const todayInput = notes.getByRole("textbox", { name: "New note for today" });
@@ -361,12 +389,15 @@ test("notes add a marker, can be edited, and link to the note's days", async ({ 
   const todayMarker = page.getByRole("button", { name: "Note on Dec 6: Today launch" });
   await expect(todayMarker).toBeVisible();
 
-  // (b) Read a day with ArrowLeft and press n.
+  // (b) Read a day with ArrowLeft and press n. The key selects the Notes tab again.
+  await page.getByRole("tab", { name: "Events", exact: true }).click();
+  await expect(notes).toBeHidden();
   const plot = page.locator("#plot");
   await plot.focus();
   for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("n");
   const dayField = notes.getByRole("textbox", { name: "Note for Dec 3" });
+  await expect(notesTab).toHaveAttribute("aria-selected", "true");
   await expect(dayField).toBeFocused();
   await dayField.fill("Version 2 launch");
   await dayField.press("Enter");
@@ -400,6 +431,16 @@ test("notes add a marker, can be edited, and link to the note's days", async ({ 
   await page.keyboard.press("Escape");
   await expect(pop).toBeHidden();
 
+  // Escape closes the note also when it comes before the next frame after the focus.
+  await updated.blur();
+  await updated.evaluate(async (el: HTMLElement) => {
+    el.focus();
+    await Promise.resolve();
+    el.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await new Promise((done) => setTimeout(done, 300));
+  });
+  await expect(pop).toHaveCount(0);
+
   // Clear Dec 3 note to delete it.
   await notes.getByRole("button", { name: "Edit note of Dec 3, 2026" }).click();
   await expect(dayField).toHaveValue("Version 2 shipped");
@@ -408,12 +449,12 @@ test("notes add a marker, can be edited, and link to the note's days", async ({ 
   await expect(updated).toHaveCount(0);
   await expect(notes.locator(".notes-row")).toHaveCount(1);
 
-  // At 390 px Notes sits below Events in .ledger-pair.
+  // At 390 px the tabs are one menu button, and the notes stay shown.
   await page.setViewportSize({ width: 390, height: 844 });
-  const eventsNarrow = await pair.locator(".ledger-events").boundingBox();
-  const notesNarrow = await notes.boundingBox();
-  if (!eventsNarrow || !notesNarrow) throw new Error("Narrow pair sections have no bounds");
-  expect(notesNarrow.y).toBeGreaterThanOrEqual(eventsNarrow.y + eventsNarrow.height);
+  await expect(
+    page.locator(".ledger-section--conversions").getByRole("button", { name: "Notes", exact: true }),
+  ).toBeVisible();
+  await expect(notes).toBeVisible();
 
   // (d) The "7 days around" link navigates to range=note&day=.
   const aroundLink = notes.getByRole("link", { name: "Show 7 days around Dec 6, 2026" });
@@ -450,7 +491,10 @@ test("the chart, axis, and metrics fit a 360 px viewport", async ({ page }) => {
     expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(360);
     expect(await el.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
   }
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+  // The room of the scroll bar is not part of the page.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(
+    true,
+  );
 });
 
 test("at 390 px the tiles show two per row and keep the change visible", async ({ page }) => {
@@ -564,39 +608,31 @@ test("with no data in the period before, each tile says New", async ({ page }) =
 });
 
 for (const theme of ["light", "dark"] as const) {
-  test(`the bars use the data colours, and the read bar keeps its colour (${theme} theme)`, async ({ page }) => {
+  test(`the lines use the data colours (${theme} theme)`, async ({ page }) => {
     await page.addInitScript((theme) => localStorage.setItem("theme", theme), theme);
     await page.clock.setFixedTime(NOW);
     await page.goto(`${SITE}&range=7d`);
     const plot = page.locator("#plot");
-    await expect(plot.locator("path.plot-bar").first()).toBeVisible();
-    const fills = () =>
-      plot.evaluate((el) => {
-        const token = (name: string) => {
-          const probe = document.body.appendChild(document.createElement("i"));
-          probe.style.color = `var(${name})`;
-          const colour = getComputedStyle(probe).color;
-          probe.remove();
-          return colour;
-        };
-        const fill = (sel: string) => {
-          const bar = el.querySelector(sel);
-          return bar ? getComputedStyle(bar).fill : null;
-        };
-        return {
-          bar: fill("path.plot-bar:not(.plot-bar--prev)") === token("--dash-data"),
-          prev: fill("path.plot-bar--prev") === token("--dash-data-prev"),
-          on: fill("path.plot-bar--on"),
-          data: token("--dash-data"),
-        };
-      });
-    expect(await fills()).toMatchObject({ bar: true, prev: true, on: null });
-
-    await plot.focus();
-    await page.keyboard.press("ArrowLeft");
-    await expect(plot.locator(".plot-band")).toHaveCount(1);
-    const read = await fills();
-    expect(read.on).toBe(read.data);
+    await expect(plot.locator("path.plot-line").first()).toBeVisible();
+    const colours = await plot.evaluate((el) => {
+      const token = (name: string) => {
+        const probe = document.body.appendChild(document.createElement("i"));
+        probe.style.color = `var(${name})`;
+        const colour = getComputedStyle(probe).color;
+        probe.remove();
+        return colour;
+      };
+      const stroke = (sel: string) => {
+        const path = el.querySelector(sel);
+        return path ? getComputedStyle(path).stroke : null;
+      };
+      return {
+        line: stroke("path.plot-line:not(.plot-line--prev)") === token("--dash-data"),
+        prev: stroke("path.plot-line--prev") === token("--dash-data-prev"),
+        prevFill: getComputedStyle(el.querySelector("path.plot-line--prev") as Element).fill,
+      };
+    });
+    expect(colours).toEqual({ line: true, prev: true, prevFill: "none" });
   });
 }
 
@@ -608,26 +644,29 @@ test("the days before the first stored day get one block and one label", async (
   await page.goto(`${SITE}&range=30d`);
   const plot = page.locator("#plot");
   await expect(plot.locator(".plot-void-label")).toHaveText("No data before Nov 19");
-  await expect(plot.locator("rect.plot-void")).toHaveCount(1);
+  // The days before the first data are a gap: the line has 17 full days, and no block marks the gap.
+  await expect(plot.locator("rect.plot-void")).toHaveCount(0);
+  expect(
+    (await plot.locator("path.plot-line:not(.plot-line--partial)").getAttribute("d"))?.match(/[ML]/g),
+  ).toHaveLength(17);
   await expect(plot.getByRole("img")).toHaveAccessibleName(/No data before Nov 19\./);
 
   await page.goto(`${SITE}&range=7d`);
-  await expect(plot.locator("path.plot-bar").first()).toBeVisible();
+  await expect(plot.locator("path.plot-line").first()).toBeVisible();
   await expect(plot).not.toContainText("No data before");
-  await expect(plot.locator("rect.plot-void")).toHaveCount(0);
 });
 
 test("a site with data before the range has no block, and a filter hides it", async ({ page }) => {
   await page.clock.setFixedTime(NOW);
   await page.goto(`${SITE}&range=30d`);
   const plot = page.locator("#plot");
-  await expect(plot.locator("path.plot-bar").first()).toBeVisible();
+  await expect(plot.locator("path.plot-line").first()).toBeVisible();
   await expect(plot).not.toContainText("No data before");
 
   await page.addInitScript(() => localStorage.setItem("e2e-first-day", "17"));
   await page.goto(`${SITE}&range=30d&f.browser=Chrome`);
-  await expect(plot.locator("path.plot-bar").first()).toBeVisible();
-  await expect(plot.locator("rect.plot-void")).toHaveCount(0);
+  await expect(plot.locator("path.plot-line").first()).toBeVisible();
+  await expect(plot.locator(".plot-void-label")).toHaveCount(0);
 });
 
 test("the plot is 280 px high, and 200 px under 900 px", async ({ page }) => {
@@ -637,4 +676,59 @@ test("the plot is 280 px high, and 200 px under 900 px", async ({ page }) => {
   await expect(page.locator("#plot")).toHaveCSS("height", "280px");
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator("#plot")).toHaveCSS("height", "200px");
+});
+
+test("an empty period before has no bars and no legend entry", async ({ page }) => {
+  await page.clock.setFixedTime(NOW);
+  await page.addInitScript(() => localStorage.setItem("e2e-first-day", "17"));
+  await page.goto(`${SITE}&range=30d`);
+  const plot = page.locator("#plot");
+  await expect(plot.locator("path.plot-line").first()).toBeVisible();
+  await expect(plot.locator("path.plot-line--prev")).toHaveCount(0);
+  await expect(page.locator("#plot-legend")).toHaveText("Today so far");
+
+  await page.goto(`${SITE}&range=7d`);
+  await expect(plot.locator("path.plot-line--prev").first()).toBeVisible();
+  await expect(page.locator("#plot-legend")).toContainText("Period before");
+});
+
+test("on a phone, 12 months show each third month name in full", async ({ page }) => {
+  await page.clock.setFixedTime(NOW);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${SITE}&range=12m`);
+  const labels = page.locator("#axis .plot-axis-label:visible");
+  await expect(labels).toHaveText(["Dec", "Mar", "Jun", "Sep", "This month"]);
+  const cut = await labels.evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth).length);
+  expect(cut).toBe(0);
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(labels).toHaveCount(13);
+});
+
+test("on a phone, the foot of the overview panel is two lines", async ({ page }) => {
+  await page.clock.setFixedTime(NOW);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${SITE}&range=30d`);
+  await expect(page.locator("#change")).toContainText("Up 40% on the 30 days before.");
+  await expect(page.locator("#change .overview-best")).toBeHidden();
+  await expect(page.locator("#plot-legend .plot-legend-item:visible")).toHaveText(["Period before", "Today so far"]);
+  const heights = await page.evaluate(() =>
+    ["#change", "#plot-legend"].map((sel) => {
+      const el = document.querySelector(sel) as HTMLElement;
+      return Math.round(el.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(el).lineHeight));
+    }),
+  );
+  expect(heights).toEqual([1, 1]);
+  // The foot has one height for each range, so that its loading frame fits.
+  for (const range of ["30d", "today", "12m", "realtime"]) {
+    await page.goto(`${SITE}&range=${range}`);
+    await expect(page.locator(".overview-foot")).toHaveCSS("height", "72px");
+    const foot = page.locator(".overview-foot");
+    expect(await foot.evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true);
+  }
+  await page.goto(`${SITE}&range=30d`);
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.locator("#change")).toContainText("The best day was");
+  await expect(page.locator("#plot-legend")).toContainText("Last 30 days");
 });

@@ -11,6 +11,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ### Added
 
+- Dashboard app: an optional architecture manifest at `/.well-known/ic-architecture`, off by default. A build with `AGENT_MANIFEST=on` and `ANALYTICS_CANISTER_ID` writes it. To publish it is to accept the ICP MCP App Operator Terms (see "AI agents" in the README).
 - Dashboard app: a command palette behind the "Jump to" button and Ctrl+K (Cmd+K on a Mac), on the sites page, the site page and the settings page. It finds sites, periods, metrics, the panels of the page and the settings sections. The keyboard shortcuts stay on `?`.
 - Analytics canister: a new query `get_api_doc()` returns a markdown guide to the API for an AI agent (day and hour numbers, read-only queries, filters, limits). Each caller can call it. It is a constant text.
 - Sites page: a signed-in user who is not an owner sees the line "You are signed in as a viewer. Owners see all sites.", with the principal, a Copy button and a link to Settings.
@@ -63,10 +64,14 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ### Changed
 
+- Site page: each panel keeps its place and its height when the range, the metric, the comparison, the chart view, a tab or the site changes. The old data stays and dims after a short delay. The page keeps the room of the scroll bar.
 - Sites page: the page does not move while it loads. The list starts with one row, then each site has a row of its final height, and the "Add site" button, the "Add a site" row and the Engine panel keep their room. The note for a viewer is under the list.
 - Dashboard app: the site page does not move while it loads. The fonts load with the page, the header and the control row keep the room of the account and of the live count, and the chart panel has its final height from the first paint. The low memory warning and the page messages lie over the page at the bottom.
-- Dashboard app: the chart has blue bars that fill their slots (62% of a slot, 40 px at most), a lighter bar for the compared period, a gutter for the scale labels, a zero line, and a block "No data before <date>" for the days before the first stored day of the site. The chart is 280 px high (200 px under 900 px).
+- Dashboard app: the chart is a line in the data colour with an area that fades out, a dotted segment to the bucket that still fills, a thin line for the compared period, a vertical guide with a dot under the pointer, a gutter for the scale labels and a zero line. The days before the first stored day of the site are a gap with the quiet label "No data before <date>". Realtime and the hours of a day use the same line. The chart is 280 px high (200 px under 900 px).
+- Dashboard app: an error, a notice and a setup state show as one centred block with the frame of a panel. On the sites page, a site with no data shows its whole snippet.
+- Settings: the page has the shape of the dashboard. The gradient head is gone, each section is a panel, and under 1100 px each site is a block in place of a wide table.
 - Site page: the overview panel has a switch "Over time" and "By hour". "By hour" shows the visitors of the last 7 days as a grid of days and hours in the zone of the site (`view=hours`). The switch is hidden in Realtime and with a filter.
+- Site page: a period before with no data draws no line and has no legend entry. On a phone, 12 months show each third month name, and the foot of the overview panel is two lines.
 - Dashboard app: the tiles and the chart are one panel. Each tile shows the change against the compared period, or "New" when that period has no data, and the value before moved to the tooltip. The foot of the panel gives the change in words, the best day and the legend. The notes on visitors, visit duration and time zones are behind an info button.
 - Dashboard app: the site page starts with one control row and then the numbers. The large sentence, its metric menu (key C) and the gradient are gone. The periods read Today, Yesterday, 7 days, 30 days, This month, 12 months and Custom. The live count reads "N online", sits beside Filter, opens Realtime and shows as pressed there. Under 900 px the period is one menu button.
 - Sites page: the list of sites is one panel with a short title, a summary line with the change, hour bars in the data colour and, for an owner with three sites or fewer, an "Add a site" row. The sentence at the top is gone.
@@ -89,10 +94,12 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 - Dashboard app: the Canister box shows `Included in your engine` for Cycles when the balance is 0.
 - Install: `scripts/install.sh` no longer sets a freezing threshold, so that step cannot fail the install.
 - The landing page has new navigation, a hero that explains where data stays, and a dark closing section with installation and live dashboard links.
+- Site page: between 900 and 1100 px the period is one menu button, so the control bar stays on one row. A menu at the right of the page opens into the page, each menu has a thin border, and the "All rows" dialog uses the look of the panel rows.
 - Dashboard app: the Visit duration tile, chart labels and headline pad the seconds and minutes to two digits (2m 05s, 1h 03m).
 
 ### Fixed
 
+- Dashboard app: it sends its `Content-Security-Policy`, `X-Content-Type-Options` and `Referrer-Policy` again, from `app/public/_headers`; the `@dfinity/static-site` recipe does not read `.ic-assets.json5`. The browser caches the hashed files in `/assets/` for a year and the fonts of the app and the landing page for a week, so a page load no longer revalidates them.
 - Dashboard app: the chart stays in place while the pointer reads a day; the visitors note and the change of each metric keep their room while hidden.
 
 ## 0.1.0

@@ -1,10 +1,11 @@
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CANISTER_ID_PATTERN } from "@cloud-engine-analytics/shared/canister-id-pattern.ts";
 import { fontsDir } from "@cloud-engine-analytics/shared/paths.mjs";
 import preact from "@preact/preset-vite";
 import type { Plugin } from "vite";
+import { agentManifest } from "./src/lib/agent-manifest.ts";
 import { defineConfig } from "vitest/config";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -38,7 +39,7 @@ function htmlPlaceholdersPlugin(env: NodeJS.ProcessEnv): Plugin {
   };
 }
 
-function copyAssetsPlugin(): Plugin {
+function copyAssetsPlugin(env: NodeJS.ProcessEnv): Plugin {
   let outDir = join(here, "dist");
   return {
     name: "app-copy-assets",
@@ -62,6 +63,11 @@ function copyAssetsPlugin(): Plugin {
       }
       cpSync(iconFile, join(outDir, "icon.svg"));
       for (const file of trackerFiles) cpSync(join(trackerDist, file), join(outDir, file));
+      const manifest = agentManifest(canisterId(env.ANALYTICS_CANISTER_ID), env.AGENT_MANIFEST);
+      if (manifest) {
+        mkdirSync(join(outDir, ".well-known"), { recursive: true });
+        writeFileSync(join(outDir, ".well-known/ic-architecture"), manifest);
+      }
     },
   };
 }
@@ -74,7 +80,7 @@ export default defineConfig(({ mode }) => {
   return {
     root: here,
     define: { __APP_VERSION__: JSON.stringify(version) },
-    plugins: [preact(), htmlPlaceholdersPlugin(env), copyAssetsPlugin()],
+    plugins: [preact(), htmlPlaceholdersPlugin(env), copyAssetsPlugin(env)],
     resolve: {
       alias: isE2e
         ? [{ find: /^@cloud-engine-analytics\/shared\/api\.(js|ts)$/, replacement: join(here, "e2e/stub-api.ts") }]

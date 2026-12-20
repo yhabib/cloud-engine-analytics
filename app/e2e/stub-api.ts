@@ -101,6 +101,8 @@ const e2eCountries = (site: string): Row[] | null => {
   return site === "landing" && raw ? (JSON.parse(raw) as Row[]) : null;
 };
 
+const OLDER_WEIGHTS = [0.5, 1.6, 1, 0.75];
+
 function stats(site: string, from: number, to: number) {
   guard(site);
   // A site without its own fixture rows gets the rows of "landing", scaled down.
@@ -116,7 +118,18 @@ function stats(site: string, from: number, to: number) {
   const durations = rawDurations
     .map(({ daysAgo, ...d }) => ({ day: today() - daysAgo, ...d }))
     .filter((d) => d.day >= from && d.day <= to);
-  const rows = (rs: Row[]) => (emptyStats() ? [] : rs.map((r) => ({ ...r, views: Math.round(r.views * scale) })));
+  // A period that ended 30 days ago or more has other weights for its rows, so a comparison has rows that moved.
+  const older = to <= today() - 30;
+  const weight = (n: number, first: number) =>
+    older ? (n === 0 ? first : OLDER_WEIGHTS[n % OLDER_WEIGHTS.length]) : 1;
+  const rows = (rs: Row[], first = OLDER_WEIGHTS[0]) =>
+    emptyStats()
+      ? []
+      : rs.map((r, n) => ({
+          ...r,
+          views: Math.round(r.views * scale),
+          visitors: Math.round(r.visitors * weight(n, first)),
+        }));
   return {
     site,
     from,
@@ -124,7 +137,8 @@ function stats(site: string, from: number, to: number) {
     total: sum(days),
     days,
     paths: rows(src.paths),
-    referrers: rows(e2eReferrers() ?? src.referrers),
+    // The first referrer is new: it has no visitors in an older period.
+    referrers: rows(e2eReferrers() ?? src.referrers, 0),
     utmSources: rows(src.utmSources),
     utmMediums: rows(src.utmMediums),
     utmCampaigns: rows(src.utmCampaigns),
@@ -135,7 +149,7 @@ function stats(site: string, from: number, to: number) {
     languages: rows(src.languages),
     timeZones: rows(src.timeZones),
     countries: rows(e2eCountries(site) ?? (src as { countries?: Row[] }).countries ?? []),
-    events: src.events,
+    events: emptyStats() ? [] : src.events,
     eventDays: src.eventDays
       .map(({ daysAgo, ...e }) => ({ day: today() - daysAgo, ...e }))
       .filter((e) => e.day >= from && e.day <= to),

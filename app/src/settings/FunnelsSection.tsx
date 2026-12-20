@@ -265,27 +265,33 @@ export function FunnelsSection(props: { client: FullClient; sites: { id: string 
                       <div class="settings__actions">
                         <button
                           type="button"
+                          aria-label={`Move step ${n} up`}
+                          title={`Move step ${n} up`}
                           class="button button--secondary button--sm"
                           disabled={busy || i === 0}
                           onClick={() => moveStep(i, -1)}
                         >
-                          {`Move step ${n} up`}
+                          ↑
                         </button>
                         <button
                           type="button"
+                          aria-label={`Move step ${n} down`}
+                          title={`Move step ${n} down`}
                           class="button button--secondary button--sm"
                           disabled={busy || i === steps.length - 1}
                           onClick={() => moveStep(i, 1)}
                         >
-                          {`Move step ${n} down`}
+                          ↓
                         </button>
                         <button
                           type="button"
+                          aria-label={`Remove step ${n}`}
+                          title={`Remove step ${n}`}
                           class="button button--danger button--sm"
                           disabled={busy || steps.length <= MIN_STEPS}
                           onClick={() => setSteps((all) => all.filter((x) => x.id !== s.id))}
                         >
-                          {`Remove step ${n}`}
+                          Remove
                         </button>
                       </div>
                     </div>

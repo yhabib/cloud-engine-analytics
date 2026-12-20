@@ -1,6 +1,8 @@
 import { expect, step, test } from "./helpers.ts";
 
-const region = (page: import("@playwright/test").Page) => page.getByRole("region", { name: "Funnels" });
+type Page = import("@playwright/test").Page;
+const funnelsTab = (page: Page) => page.getByRole("tab", { name: "Funnels", exact: true });
+const region = (page: Page) => page.locator("#ledger-panel-funnels");
 const TOO_LARGE = "This range holds too many hits for a filter. Select a shorter range.";
 
 const seed = (page: import("@playwright/test").Page) =>
@@ -39,6 +41,7 @@ test("site funnels: add funnels in settings, select one and read the steps", asy
 
   await step(page, "select Checkout and read the numbers", async () => {
     await page.goto("/site/?id=landing&range=30d");
+    await funnelsTab(page).click();
     const panel = region(page);
     await panel.getByLabel("Funnel", { exact: true }).selectOption("Docs");
     await expect(page).toHaveURL(/funnel=Docs$/);
@@ -61,6 +64,8 @@ test("site funnels: add funnels in settings, select one and read the steps", asy
 
   await step(page, "reload keeps Checkout", async () => {
     await page.reload();
+    // The address holds the funnel, so the panel opens on Funnels.
+    await expect(funnelsTab(page)).toHaveAttribute("aria-selected", "true");
     await expect(region(page).getByLabel("Funnel", { exact: true })).toHaveValue("Checkout");
     await expect(region(page)).toContainText("40.0% of the visitors finish the flow");
   });
@@ -68,6 +73,7 @@ test("site funnels: add funnels in settings, select one and read the steps", asy
 
 test("site funnels: owner with no funnels sees the empty state and link", async ({ page }) => {
   await page.goto("/site/?id=shop&range=30d");
+  await funnelsTab(page).click();
   const panel = region(page);
   await expect(panel).toContainText("No funnels yet.");
   const link = panel.getByRole("link", { name: "Add a funnel" });
@@ -80,21 +86,24 @@ test("site funnels: owner with no funnels sees the empty state and link", async 
 test("site funnels: viewer with no funnels sees only the text", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("e2e-viewer", "landing"));
   await page.goto("/site/?id=landing&range=30d");
+  await funnelsTab(page).click();
   const panel = region(page);
   await expect(panel).toContainText("This site has no funnels yet.");
   await expect(panel.getByRole("link")).toHaveCount(0);
 });
 
-test("site funnels: Realtime hides the panel", async ({ page }) => {
+test("site funnels: Realtime hides the Funnels tab", async ({ page }) => {
   await seed(page);
   await page.goto("/site/?id=landing&range=realtime");
   await expect(page.locator(".ledger-window")).toBeVisible();
-  await expect(region(page)).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "Events", exact: true })).toBeVisible();
+  await expect(funnelsTab(page)).toHaveCount(0);
 });
 
 test("site funnels: range too large shows the filter message", async ({ page }) => {
   await seed(page);
   await page.addInitScript(() => localStorage.setItem("e2e-fail-funnel", "range too large for a filter"));
   await page.goto("/site/?id=landing&range=30d");
+  await funnelsTab(page).click();
   await expect(region(page).getByRole("alert")).toHaveText(TOO_LARGE);
 });

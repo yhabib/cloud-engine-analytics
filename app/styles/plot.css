@@ -17,6 +17,9 @@
   height: 280px;
   margin-top: var(--space-6);
   outline-offset: 6px;
+  /* A drag zooms. It must not select the scale labels. */
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .dash .plot-grid {
@@ -46,26 +49,20 @@
   white-space: nowrap;
 }
 
-/* The days before the first stored day. */
-.dash .plot-void {
-  fill: var(--dash-wash);
-}
-
-/* Between two grid lines. */
+/* The days before the first stored day have no line: a quiet label on the zero line says why. */
 .dash .plot-void-label {
   position: absolute;
-  top: 37.5%;
-  left: var(--plot-inset);
-  transform: translateY(-50%);
+  bottom: 6px;
+  left: calc(var(--plot-inset) + var(--space-2));
   color: var(--dash-ink-3);
   font-family: var(--font-dash);
   font-size: var(--t-12);
-  text-align: center;
+  line-height: 1;
   white-space: nowrap;
   pointer-events: none;
 }
 
-.dash .plot-bars {
+.dash .plot-svg {
   position: absolute;
   top: 0;
   left: var(--plot-inset);
@@ -74,44 +71,77 @@
   overflow: visible;
 }
 
-.dash .plot-bar {
+.dash .plot-line {
+  fill: none;
+  stroke: var(--dash-data);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The compared period: thin and quiet, with no area. */
+.dash .plot-line--prev {
+  stroke: var(--dash-data-prev);
+  stroke-width: 1.5;
+}
+
+/* The way to the bucket that still fills. */
+.dash .plot-line--partial {
+  stroke-dasharray: 0.1 4.5;
+}
+
+.dash .plot-area {
+  stroke: none;
+  pointer-events: none;
+}
+
+.dash .plot-area-top {
+  stop-color: var(--dash-data);
+  stop-opacity: 0.2;
+}
+
+.dash .plot-area-end {
+  stop-color: var(--dash-data);
+  stop-opacity: 0;
+}
+
+.dash .plot-dot {
   fill: var(--dash-data);
-  transition:
-    opacity 150ms var(--ease-out),
-    fill 100ms var(--ease-out);
+  stroke: var(--dash-surface);
+  stroke-width: 1.5;
 }
 
-.dash .plot-bar--prev {
+.dash .plot-dot--prev {
   fill: var(--dash-data-prev);
+  stroke: none;
 }
 
-/* The bucket that still fills. */
-.dash .plot-bar--partial {
-  fill-opacity: 0.55;
+.dash .plot-dot--partial {
+  fill: var(--dash-surface);
+  stroke: var(--dash-data);
 }
 
-/* Bars grow from 55% only after a period change by pointer. */
-.dash .plot-chart--grow .plot-bar {
-  animation: plot-grow 320ms var(--ease-out) backwards;
-  transform-box: fill-box;
-  transform-origin: 50% 100%;
+.dash .plot-dot--on {
+  stroke-width: 2;
 }
 
-@keyframes plot-grow {
+/* The line fades in only after a period change by pointer. */
+.dash .plot-chart--grow .plot-series {
+  animation: plot-fade 180ms var(--ease-out) backwards;
+}
+
+@keyframes plot-fade {
   from {
-    transform: scaleY(0.55);
     opacity: 0;
   }
 }
 
-.dash .plot-chart .plot-bar--on {
-  opacity: 1;
-  fill: var(--dash-data);
-  fill-opacity: 1;
-}
-
-.dash .plot-band {
-  fill: var(--dash-wash);
+.dash .plot-guide {
+  fill: none;
+  stroke: var(--dash-ink-3);
+  stroke-width: 1;
+  stroke-opacity: 0.5;
+  pointer-events: none;
 }
 
 .dash .plot-brush {
@@ -330,6 +360,11 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
+
+  /* 13 month names do not fit a phone: each third one shows. */
+  .dash .plot-axis-label--minor {
+    display: none;
+  }
 }
 
 .dash .overview-foot {
@@ -466,34 +501,31 @@
   gap: var(--space-2);
 }
 
+/* A short piece of each line. */
 .dash .plot-legend-item i {
-  width: 10px;
-  height: 10px;
-  border-radius: 2px 2px 0 0;
-  background: var(--dash-data);
+  width: 14px;
+  border-top: 2px solid var(--dash-data);
+  border-radius: 1px;
 }
 
 .dash .plot-legend-item .plot-legend--prev {
-  background: var(--dash-data-prev);
+  border-top: 1.5px solid var(--dash-data-prev);
 }
 
 .dash .plot-legend-item .plot-legend--partial {
-  opacity: 0.55;
+  border-top-style: dotted;
 }
 
 .dash .plot-legend-item .plot-legend--note {
   width: 8px;
   height: 8px;
+  border: 0;
   border-radius: 50%;
   background: var(--dash-accent);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dash .plot-bar {
-    transition: none;
-  }
-
-  .dash .plot-chart--grow .plot-bar,
+  .dash .plot-chart--grow .plot-series,
   .dash .plot-tip {
     animation: none;
   }
@@ -536,7 +568,8 @@
 
 /* The last 7 days by hour: one row for each day, one column for each hour. */
 .dash .heat {
-  min-height: 292px;
+  /* The height of the chart and its axis, so the panel is the same in both views. */
+  min-height: calc(280px + 10px + var(--t-12) * 1.45);
   margin: var(--space-2) var(--space-4) var(--space-3);
   font-family: var(--font-dash);
 }
@@ -637,7 +670,7 @@
 
 @media (max-width: 899.98px) {
   .dash .heat {
-    min-height: 212px;
+    min-height: calc(200px + 10px + var(--t-12) * 1.45);
   }
 
   .dash .heat-grid {
@@ -655,5 +688,42 @@
 
   .dash .heat-grid th {
     font-size: 11px;
+  }
+}
+
+/* On a phone the foot is two lines: the change, then the legend and the info button. */
+@media (max-width: 599.98px) {
+  .dash .overview-best--more,
+  .dash .plot-legend-item--period {
+    display: none;
+  }
+
+  /* One height for each range and each state, so the loading frame can keep the same room. */
+  .dash .overview-foot {
+    align-content: center;
+    height: 72px;
+  }
+
+  .dash .overview-summary {
+    flex-basis: 100%;
+    min-height: 1lh;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .dash .overview-aside {
+    min-height: 28px;
+  }
+
+  .dash .plot-legend {
+    flex-wrap: nowrap;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  /* Beside the "Hours in UTC" switch there is no room for the dotted entry. */
+  .dash .overview-aside:has(.dash-zone-switch) .plot-legend-item:has(.plot-legend--partial) {
+    display: none;
   }
 }

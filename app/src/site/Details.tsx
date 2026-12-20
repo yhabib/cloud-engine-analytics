@@ -5,6 +5,10 @@ export type DetailRow = { name: string; value: number | null };
 
 export type DetailsProps<Row extends DetailRow = DetailRow> = {
   title: string;
+  // The text of the link, in place of "All 48 pages".
+  label?: string;
+  // A column before the name.
+  lead?: { label: string; text: (row: Row) => string };
   // The plural in the foot link, "All 48 pages". Defaults to the lower case title.
   noun?: string;
   dimension: string;
@@ -49,7 +53,7 @@ export function Details<Row extends DetailRow>(props: DetailsProps<Row>) {
           setOpen(true);
         }}
       >
-        All {rows.length} {noun} <span aria-hidden="true">→</span>
+        {props.label ?? `All ${rows.length} ${noun}`} <span aria-hidden="true">→</span>
       </button>
       {Dialog && (
         <Dialog

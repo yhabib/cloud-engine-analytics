@@ -200,6 +200,7 @@ function SiteView({ site }: { site: string }) {
         <NotOwner canisterId={canisterId} principal={auth.principal} onRetry={actions.retry} />
       ) : (
         <div class="dashboard__state dashboard__state--error" role="alert">
+          <p class="state-lead">The data did not load.</p>
           <p>{err}</p>
           <button type="button" class="button" onClick={actions.retry}>
             Retry
@@ -207,7 +208,7 @@ function SiteView({ site }: { site: string }) {
         </div>
       );
   } else {
-    body = <ReportFrame />;
+    body = <ReportFrame movers={moversDue(view)} />;
   }
 
   return (
@@ -353,13 +354,24 @@ function lazy<P extends object>(load: () => Promise<ComponentType<P>>) {
 }
 
 const LazyPlaces = lazy(() => import("./Places.tsx").then((m) => m.Places));
-const LazyEvents = lazy(() => import("./ledger.ts").then((m) => m.Events));
-const LazyNotes = lazy(() => import("./ledger.ts").then((m) => m.Notes));
+const LazyMovers = lazy(() => import("./Movers.tsx").then((m) => m.Movers));
+const LazyConversions = lazy(() => import("./ledger.ts").then((m) => m.Conversions));
 const LazyRangeDialog = lazy(() => import("./RangeDialog.tsx").then((m) => m.RangeDialog));
 const LazyFilterMenu = lazy(() => import("./FilterMenu.tsx").then((m) => m.FilterMenu));
-const LazyGoals = lazy(() => import("./ledger.ts").then((m) => m.Goals));
-const LazyFunnels = lazy(() => import("./ledger.ts").then((m) => m.Funnels));
 const LazyMemoryWarning = lazy(() => import("../components/MemoryWarning.tsx").then((m) => m.MemoryWarning));
+
+// The "What changed" strip needs day rows of the period before. "today" compares hours.
+const moversAsked = (state: SiteState) =>
+  state.range !== "realtime" && state.range !== "today" && state.compare.mode !== "off";
+let moversShown = false;
+// True when the page keeps the room of the strip. During a load, the last answer stays, so the page does not jump.
+function moversDue(state: SiteState) {
+  if (!moversAsked(state)) moversShown = false;
+  else if (!state.stats) moversShown = true;
+  else if (!state.loading)
+    moversShown = state.previousRows?.kind === "days" && Number(state.previous?.total?.visitors) > 0;
+  return moversShown;
+}
 
 function Report({
   state,
@@ -373,7 +385,6 @@ function Report({
   noteRequest: NoteRequest | null;
 }) {
   const onFilter = state.range === "realtime" ? undefined : actions.setFilter;
-  const showNotes = Boolean(state.owner && state.site);
   return (
     <div class="ledger-parts">
       <ActiveFilters.Provider
@@ -381,6 +392,11 @@ function Report({
       >
         <div class="ledger">
           {state.range === "realtime" && <p class="ledger-window">Today ({state.siteZone.zone})</p>}
+          {moversDue(state) && (
+            <div class="movers-slot">
+              <LazyMovers state={state} stats={stats} onFilter={onFilter} />
+            </div>
+          )}
           <div class="ledger-grid">
             <Sources stats={stats} onFilter={onFilter} />
             <Pages
@@ -395,28 +411,27 @@ function Report({
             </div>
             <Devices stats={stats} onFilter={onFilter} />
           </div>
-          <div class={showNotes ? "ledger-pair" : "ledger-pair ledger-pair--single"}>
-            <div class="ledger-pair__col">
-              <LazyEvents state={state} onSelect={actions.selectEvent} onFilter={onFilter} />
-            </div>
-            {showNotes && <LazyNotes key={state.site} state={state} actions={actions} request={noteRequest} />}
+          {/* The slot keeps the room of the panel while its code loads. */}
+          <div class="ledger-slot ledger-slot--conversions">
+            <LazyConversions state={state} actions={actions} onFilter={onFilter} noteRequest={noteRequest} />
           </div>
-          {state.range !== "realtime" && (
-            <>
-              <LazyGoals state={state} onFilter={onFilter} />
-              <LazyFunnels state={state} actions={actions} />
-            </>
-          )}
         </div>
       </ActiveFilters.Provider>
     </div>
   );
 }
 
-function ReportFrame() {
+function ReportFrame({ movers }: { movers: boolean }) {
   return (
     <div class="ledger-parts" aria-busy="true">
       <div class="ledger">
+        {movers && (
+          <div class="movers-slot">
+            <section class="panel movers">
+              <h2 class="movers-title">What changed</h2>
+            </section>
+          </div>
+        )}
         <div class="ledger-grid">
           {["Sources", "Pages", "Locations", "Devices"].map((title) => (
             <section class="panel ledger-section" key={title}>
@@ -428,6 +443,16 @@ function ReportFrame() {
               </div>
             </section>
           ))}
+        </div>
+        <div class="ledger-slot ledger-slot--conversions">
+          <section class="panel ledger-section">
+            <div class="panel-head ledger-head">
+              <h2 class="panel-title ledger-title">Conversions</h2>
+            </div>
+            <div class="panel-body">
+              <RuledRows count={3} />
+            </div>
+          </section>
         </div>
       </div>
     </div>

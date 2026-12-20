@@ -24,7 +24,7 @@ export default function DetailsDialog<Row extends DetailRow>(
     onClose,
     open,
   } = props;
-  const { csvValueLabel = valueLabel, valueText, extraColumns = [] } = props;
+  const { csvValueLabel = valueLabel, valueText, extraColumns = [], lead } = props;
   const [query, setQuery] = useState("");
   useEffect(() => {
     if (open) setQuery("");
@@ -47,12 +47,14 @@ export default function DetailsDialog<Row extends DetailRow>(
 
   function downloadCsv() {
     const headers = [
+      ...(lead ? [lead.label] : []),
       nameLabel,
       csvValueLabel,
       ...(shared ? [SHARE_LABEL] : []),
       ...extraColumns.map((col) => col.label),
     ];
     const records = visible.map(({ name, row, share }) => [
+      ...(lead ? [lead.text(row)] : []),
       name,
       row.value ?? "",
       ...(shared ? [share] : []),
@@ -80,6 +82,7 @@ export default function DetailsDialog<Row extends DetailRow>(
             ref={search}
             class="input"
             type="search"
+            placeholder="Search"
             value={query}
             onInput={(event) => setQuery(event.currentTarget.value)}
             onKeyDown={(event) => {
@@ -93,6 +96,7 @@ export default function DetailsDialog<Row extends DetailRow>(
           <table class="table">
             <thead>
               <tr>
+                {lead && <th scope="col">{lead.label}</th>}
                 <th scope="col">{nameLabel}</th>
                 <th class="num" scope="col">
                   {valueLabel}
@@ -112,6 +116,7 @@ export default function DetailsDialog<Row extends DetailRow>(
             <tbody>
               {visible.map(({ name, row, share, index }) => (
                 <tr key={index}>
+                  {lead && <td>{lead.text(row)}</td>}
                   <td>{name}</td>
                   <td class="num">
                     {row.value === null

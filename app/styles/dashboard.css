@@ -4,6 +4,11 @@
   height: auto;
 }
 
+/* The room of the scroll bar is always there, so a longer page does not move sideways. */
+html:has(.dash) {
+  scrollbar-gutter: stable;
+}
+
 /* The page */
 .dash {
   margin: 0;
@@ -236,6 +241,8 @@
   color: var(--dash-pill-ink);
   font: inherit;
   font-weight: 500;
+  white-space: nowrap;
+  flex: none;
   cursor: pointer;
   transition: transform 150ms var(--ease-out);
 }
@@ -393,32 +400,56 @@
   top: 50%;
 }
 
-/* Loading, error and notices: no box */
+/* Error, notice and setup states: one centred block in the shape of a panel. */
 .dash .dashboard__state {
-  padding: 54px 0 0;
-  background: none;
-  border: 0;
-  border-radius: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+  padding: 56px 24px;
+  background: var(--dash-surface);
+  border: 1px solid var(--dash-rule);
+  border-radius: 12px;
   color: var(--dash-ink-2);
-  text-align: left;
-}
-
-.dash .dashboard__state--error {
-  color: var(--dash-alert);
+  text-align: center;
 }
 
 .dash .dashboard__state p {
-  margin: 0 0 12px;
+  max-width: 56ch;
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 
-.dash .dashboard__state p:last-child {
-  margin-bottom: 0;
+.dash .dashboard__state .state-lead {
+  color: var(--dash-ink);
+  font-weight: 600;
 }
 
+.dash .dashboard__state .button {
+  margin-top: 8px;
+}
+
+/* A setup state holds a command to copy, so it reads from the left. */
+.dash .dashboard__state.onboarding {
+  align-items: flex-start;
+  gap: 16px;
+  max-width: none;
+  padding: 24px;
+  text-align: left;
+}
+
+.dash .dashboard__state.onboarding > * {
+  box-sizing: border-box;
+  max-width: min(100%, 44rem);
+  margin-top: 0;
+}
+
+/* The old data stays while the new data loads. It dims after a short delay, so a fast answer does not blink. */
 .is-stale {
   opacity: 0.5;
   pointer-events: none;
-  transition: opacity 150ms var(--ease-out);
+  transition: opacity 150ms var(--ease-out) 150ms;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -531,4 +562,9 @@
   .dash .shell-footer {
     padding-inline: 20px;
   }
+}
+
+/* The site switcher has no count before the sites load, or when the visitor is signed out. */
+.dash .dash-switch .dash-mono:empty {
+  display: none;
 }

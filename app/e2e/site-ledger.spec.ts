@@ -104,7 +104,8 @@ test("pages: entry pages list the sessions that start on each page", async ({ pa
 test("events: names, counts and rates of visitors", async ({ page }) => {
   await page.goto(SITE);
   const events = page.locator(".ledger-events");
-  await expect(events.getByRole("heading", { name: "Events" })).toBeVisible();
+  // The fixture has events and no goals, so the Conversions panel opens on Events.
+  await expect(page.getByRole("tab", { name: "Events", exact: true })).toHaveAttribute("aria-selected", "true");
   const rows = events.locator(".ledger-row");
   await expect(rows).toHaveCount(2);
   await expect(rows.nth(0).locator(".ledger-key")).toHaveText("signup");

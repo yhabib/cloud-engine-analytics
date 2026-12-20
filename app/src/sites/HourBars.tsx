@@ -12,7 +12,9 @@ export function HourBars({ values, hour }: { values: number[]; hour: number | nu
       preserveAspectRatio="none"
       aria-hidden="true"
     >
-      <line x1="0" x2={width} y1={height - 0.5} y2={height - 0.5} vector-effect="non-scaling-stroke" />
+      {values.some((value) => value > 0) && (
+        <line x1="0" x2={width} y1={height - 0.5} y2={height - 0.5} vector-effect="non-scaling-stroke" />
+      )}
       {values.map((value, i) => {
         const barHeight = value === 0 ? 0 : Math.max(1.5, (value / max) * (height - 4));
         return (

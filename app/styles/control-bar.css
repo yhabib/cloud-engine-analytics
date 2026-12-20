@@ -166,21 +166,14 @@
   }
 }
 
-/* Under 900 px the period is one menu button, and the row keeps one line. */
+/* Under 1100 px the segments do not fit beside the tools: the period is one menu button, and the row keeps one line. */
 .dash .period-pick {
   display: none;
 }
 
-@media (max-width: 899.98px) {
-  .dash .bar-sentinel {
-    margin-top: var(--space-1);
-  }
-
+@media (max-width: 1099.98px) {
   .dash .bar-in {
     flex-wrap: nowrap;
-    gap: var(--space-2);
-    min-height: 48px;
-    padding: 6px 0;
   }
 
   .dash .period {
@@ -221,6 +214,18 @@
   .dash .cmp-btn-text {
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+}
+
+@media (max-width: 899.98px) {
+  .dash .bar-sentinel {
+    margin-top: var(--space-1);
+  }
+
+  .dash .bar-in {
+    gap: var(--space-2);
+    min-height: 48px;
+    padding: 6px 0;
   }
 
   .dash .bar-tools {

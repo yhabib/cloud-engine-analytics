@@ -76,6 +76,11 @@ export function ChartPanel({ state, actions }: { state: SiteState; actions: Site
     [range, state.previousRows, siteZone, kind],
   );
   const partial = useMemo(() => (kind ? partialIndex(series, kind, today, Date.now()) : -1), [series, kind, today]);
+  // A period before with no data draws no line and has no legend entry.
+  const shownPrevious = useMemo(
+    () => (mode !== "off" && previous.some((b) => b.views || b.sessions || b.visitors) ? previous : []),
+    [mode, previous],
+  );
   const hasNote = kind === "day" && state.notes.some((note) => series.some((b) => b.start === note.day));
   if (!stats || !kind) return null;
 
@@ -113,7 +118,7 @@ export function ChartPanel({ state, actions }: { state: SiteState; actions: Site
         durationNote={durationNote}
         series={series}
         partial={partial}
-        previous={mode === "off" ? [] : previous}
+        previous={shownPrevious}
         viewPicker={canPickView && <ViewPicker view={state.view} onPick={actions.selectView} />}
         heat={
           byHour &&
@@ -139,7 +144,11 @@ export function ChartPanel({ state, actions }: { state: SiteState; actions: Site
           <p class={stale ? "overview-summary is-stale" : "overview-summary"} id="change">
             {line.change && <span class={tone}>{line.change.text}</span>}
             {line.rest}
-            {line.best && (line.change || line.rest ? ` ${line.best}` : line.best)}
+            {line.best && (
+              <span class={line.change || line.rest ? "overview-best overview-best--more" : "overview-best"}>
+                {line.change || line.rest ? ` ${line.best}` : line.best}
+              </span>
+            )}
           </p>
         )}
         <div class="overview-aside">
@@ -148,7 +157,7 @@ export function ChartPanel({ state, actions }: { state: SiteState; actions: Site
             <ChartLegend
               period={range === "custom" ? "This period" : (RANGES.find(({ id }) => id === range)?.label ?? "")}
               compared={
-                mode === "off" || previous.length === 0
+                shownPrevious.length === 0
                   ? null
                   : mode === "previous"
                     ? "Period before"
@@ -449,7 +458,7 @@ function ChartLegend({
   return (
     <p class="plot-legend" id="plot-legend">
       {compared && (
-        <span class="plot-legend-item">
+        <span class="plot-legend-item plot-legend-item--period">
           <i />
           {period}
         </span>

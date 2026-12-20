@@ -20,7 +20,8 @@ const TYPE_AHEAD_MS = 700;
 
 // Puts a fixed box below the trigger, or above it when there is more room there,
 // and keeps it inside the viewport: pulled left when it would pass the right edge,
-// scrolled when it is taller than the room.
+// scrolled when it is taller than the room. A trigger in the right half of the page
+// gets the right edges in line, so that the box opens into the page.
 export function placeMenu(trigger: HTMLElement, menu: HTMLElement): void {
   const view = document.documentElement;
   const vw = view.clientWidth;
@@ -35,7 +36,8 @@ export function placeMenu(trigger: HTMLElement, menu: HTMLElement): void {
   const underneath = height <= below || below >= above;
   const room = Math.max(0, underneath ? below : above);
   const shown = Math.min(height, room);
-  const left = Math.max(GAP, Math.min(t.left, vw - width - GAP));
+  const start = t.left + t.width / 2 > vw / 2 ? t.right - width : t.left;
+  const left = Math.max(GAP, Math.min(start, vw - width - GAP));
   const top = underneath ? t.bottom + GAP : t.top - GAP - shown;
   // Grows from the corner that stays near the trigger.
   const side = Math.abs(left + width - t.right) < Math.abs(left - t.left) ? "right" : "left";

@@ -41,43 +41,46 @@
 .sites__actions {
   display: flex;
   flex-wrap: nowrap;
-  gap: var(--space-2);
+  gap: var(--space-1);
   align-items: center;
+  justify-content: flex-end;
   white-space: nowrap;
 }
 
 .sites__public {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
 }
 
 .sites__link {
-  font-size: var(--text-sm);
-  overflow-wrap: anywhere;
+  min-width: 0;
+  max-width: 18ch;
+  overflow: hidden;
+  font-size: var(--t-12);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.dash .dash-say:has(#principal) {
-  padding-bottom: var(--space-8);
+/* The head of the page: the title, and the principal of the owner as one quiet line. */
+.dash .settings-top {
+  margin-block-end: var(--space-6);
 }
 
-.dash .dash-say #principal {
-  flex-basis: 100%;
-  margin-top: var(--space-2);
+.dash .settings-top #principal {
+  min-width: 0;
   font-family: var(--font-mono);
-  font-size: var(--text-sm);
-  color: var(--dash-ink-2);
+  font-size: var(--t-12);
+  color: var(--dash-ink-3);
   overflow-wrap: anywhere;
 }
 
-.dash .dash-say #principal:empty {
+.dash .settings-top #principal:empty {
   display: none;
 }
 
 .dash .settings-main {
   flex: 1 0 auto;
-  padding-top: var(--space-8);
 }
 
 .dash .settings-main #gate:empty {
@@ -89,11 +92,8 @@
   color: var(--dash-ink-2);
 }
 
-.dash .settings-main .dashboard__state {
-  padding-top: 0;
-}
-
 .dash .settings-main .settings__section {
+  gap: var(--space-3);
   margin-top: var(--space-8);
 }
 
@@ -112,42 +112,104 @@
 
 .dash .settings-main .settings__heading {
   font-family: var(--font-dash);
-  font-weight: var(--weight-medium);
-  letter-spacing: -0.025em;
+  font-size: var(--t-17);
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: -0.01em;
   color: var(--dash-ink);
 }
 
+/* A card is a panel of the dashboard: the same ground, border and corner. */
 .dash .settings-main .card {
-  background: var(--dash-menu);
+  background: var(--dash-surface);
   border-color: var(--dash-rule);
+  border-radius: 12px;
   box-shadow: none;
   color: var(--dash-ink);
 }
 
 .dash .settings-main .card__header {
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+  padding: 0 var(--space-4);
   border-color: var(--dash-rule);
+}
+
+.dash .settings-main .card__body {
+  padding: var(--space-4);
 }
 
 .dash .settings-main .card__title,
 .dash .settings-main .dialog__title {
   font-family: var(--font-dash);
-  font-weight: var(--weight-medium);
-  letter-spacing: -0.02em;
+  font-size: var(--t-15);
+  font-weight: 600;
   color: var(--dash-ink);
 }
 
+.dash .settings-main .card__body > .field__hint:first-child,
+.dash .settings-main .card__body > p:first-child {
+  margin-top: 0;
+}
+
+/* A field is as wide as its value needs, not as wide as the card. */
+.dash .settings-main .card :is(.input, .select, .field__hint) {
+  max-width: 30rem;
+}
+
+/* A table has the rows of the sites list: a quiet head, one rule between the rows, no frame. */
 .dash .settings-main .table-wrap {
-  border-color: var(--dash-rule);
+  margin-inline: calc(-1 * var(--space-4));
+  border: 0;
+  border-block-start: 1px solid var(--dash-rule);
+  border-radius: 0;
+}
+
+.dash .settings-main .card__body > .table-wrap:first-child {
+  margin-block-start: calc(-1 * var(--space-4));
+  border-block-start: 0;
+}
+
+.dash .settings-main .card__body > .table-wrap:last-child {
+  margin-block-end: calc(-1 * var(--space-4));
+}
+
+.dash .settings-main .card__body > .table-wrap:not(:last-child) {
+  border-block-end: 1px solid var(--dash-rule);
 }
 
 .dash .settings-main .table {
   font-family: var(--font-dash);
+  font-size: var(--t-14);
   color: var(--dash-ink);
 }
 
 .dash .settings-main .table th {
-  color: var(--dash-ink-2);
-  background: var(--dash-sky-1);
+  padding-block: var(--space-3) var(--space-2);
+  color: var(--dash-ink-3);
+  background: none;
+  font-size: var(--t-12);
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.dash .settings-main .table th,
+.dash .settings-main .table td {
+  padding-inline: var(--space-3);
+}
+
+.dash .settings-main .table :is(th, td):first-child {
+  padding-inline-start: var(--space-4);
+}
+
+.dash .settings-main .table :is(th, td):last-child {
+  padding-inline-end: var(--space-4);
+}
+
+.dash .settings-main .table td {
+  padding-block: var(--space-3);
+  vertical-align: middle;
 }
 
 .dash .settings-main .table th,
@@ -156,7 +218,39 @@
 }
 
 .dash .settings-main .table tbody tr:hover {
-  background: var(--dash-paper);
+  background: none;
+}
+
+/* In a row, the action that removes is quiet. The dialog that confirms it keeps the solid button. */
+.dash .settings-main .table .button--danger,
+.dash .settings-main .settings__form .button--danger {
+  background: transparent;
+  border-color: var(--dash-rule);
+}
+
+.dash .settings-main .table .button--danger,
+.dash .settings-main .table .button--danger:hover,
+.dash .settings-main .settings__form .button--danger,
+.dash .settings-main .settings__form .button--danger:hover {
+  color: var(--dash-alert);
+}
+
+.dash .settings-main .table .button--danger:not([disabled]):not([aria-disabled="true"]):hover,
+.dash .settings-main .settings__form .button--danger:not([disabled]):not([aria-disabled="true"]):hover {
+  background: var(--dash-wash);
+  border-color: var(--dash-rule);
+  opacity: 1;
+}
+
+.dash .settings-main .table td:last-child {
+  text-align: right;
+}
+
+.dash .settings-main #canister-section .canister-info {
+  padding: var(--space-4);
+  border: 1px solid var(--dash-rule);
+  border-radius: 12px;
+  background: var(--dash-surface);
 }
 
 .dash .settings-main code {
@@ -323,9 +417,9 @@
 
 .sites__zone {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-1);
+  white-space: nowrap;
 }
 
 .dash .settings-main .zones__browser {
@@ -386,4 +480,75 @@
   margin: var(--space-2) 0 0;
   color: var(--dash-ink-2);
   font-size: var(--text-sm);
+}
+
+/* Under 1100 px the six columns do not fit: each site becomes a block, and each value carries its label. */
+@media (width < 1100px) {
+  .dash #sites-section .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .dash #sites-section .table,
+  .dash #sites-section .table tbody {
+    display: block;
+  }
+
+  .dash #sites-section .table tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3) var(--space-4);
+    padding: var(--space-4);
+    border-bottom: 1px solid var(--dash-rule);
+  }
+
+  .dash #sites-section .table tr:last-child {
+    border-bottom: 0;
+  }
+
+  .dash #sites-section .table td {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+
+  .dash #sites-section .table td:first-child,
+  .dash #sites-section .table td:last-child,
+  .dash #sites-section .table td[data-label="Public"] {
+    grid-column: 1 / -1;
+  }
+
+  .dash #sites-section .table td:first-child {
+    font-size: var(--t-15);
+    font-weight: 600;
+  }
+
+  .dash #sites-section .table td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 2px;
+    color: var(--dash-ink-3);
+    font-size: var(--t-12);
+  }
+
+  .sites__actions {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    margin-inline-start: calc(-1 * var(--space-2));
+  }
+
+  .sites__link {
+    max-width: none;
+    flex: 0 1 auto;
+  }
+}
+
+.dash .settings-main #public-hint {
+  margin: 0 0 var(--space-3);
 }

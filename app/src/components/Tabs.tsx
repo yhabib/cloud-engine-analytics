@@ -24,13 +24,24 @@ export function Tabs(props: {
   tabs: TabSpec[];
   after?: ComponentChildren;
   plain?: boolean;
+  // The shown tab, when the parent decides it. `onSelect` then gets each choice of the user.
+  selected?: string;
+  onSelect?: (id: string) => void;
+  // A panel of the full width: its tabs stay in a row down to a phone.
+  wide?: boolean;
 }) {
-  const [selected, setSelected] = useState(props.tabs[0]?.id);
+  const [own, setOwn] = useState(props.tabs[0]?.id);
+  const selected = props.selected ?? own;
+  const setSelected = (id: string | undefined) => {
+    if (id === undefined) return;
+    setOwn(id);
+    props.onSelect?.(id);
+  };
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const prefix = "ledger";
   const count = props.tabs.length;
   const active = props.tabs.find((tab) => tab.id === selected) ?? props.tabs[0];
-  if (active?.id !== selected) setSelected(active?.id);
+  if (props.selected === undefined && active?.id !== own) setOwn(active?.id);
   const choose = (index: number, focus: boolean) => {
     setSelected(props.tabs[index].id);
     if (focus) refs.current[index]?.focus();
@@ -50,7 +61,11 @@ export function Tabs(props: {
     <section class={framed(`ledger-section ledger-section--${props.name}`, "panel")}>
       <div class={framed("ledger-head", "panel-head")}>
         <h2 class={framed("ledger-title", "panel-title")}>{props.title}</h2>
-        <div class={many ? "ledger-tabs ledger-tabs--many" : "ledger-tabs"} role="tablist" aria-label={props.title}>
+        <div
+          class={many ? `ledger-tabs ledger-tabs--many${props.wide ? " ledger-tabs--wide" : ""}` : "ledger-tabs"}
+          role="tablist"
+          aria-label={props.title}
+        >
           {props.tabs.map((tab, i) => (
             <button
               key={tab.id}
@@ -79,7 +94,7 @@ export function Tabs(props: {
         </div>
         {many && (
           // The same choice as one button, for a narrow screen.
-          <span class="ledger-tabpick">
+          <span class={props.wide ? "ledger-tabpick ledger-tabpick--wide" : "ledger-tabpick"}>
             <Menu
               triggerClass="ledger-tabbtn"
               label={props.title}

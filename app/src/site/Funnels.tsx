@@ -1,4 +1,3 @@
-import type { ComponentChildren } from "preact";
 import { FILTER_DAYS_NOTICE, FILTER_PARTIAL_NOTICE } from "../lib/filters.ts";
 import { finishText, funnelRows, leftText, percentText, stepLabel } from "../lib/funnels.ts";
 import { grouped } from "../lib/ledger.ts";
@@ -16,45 +15,31 @@ export function Funnels(props: { state: SiteState; actions: Pick<SiteActions, "s
   if (state.range === "realtime") return null;
 
   const { funnels } = state;
-  const title = (
-    <h2 class="ledger-title" id="funnels-heading">
-      Funnels
-    </h2>
-  );
-  const shell = (children: ComponentChildren) => (
-    <section class="ledger-goals ledger-goals--empty" aria-labelledby="funnels-heading">
-      {title}
-      {children}
-    </section>
-  );
-
   if (!funnels.list && !funnels.listError) {
     return (
-      <section class="ledger-goals" aria-labelledby="funnels-heading">
-        <div class="ledger-head">{title}</div>
+      <div class="ledger-funnels">
         <RuledRows count={3} />
-      </section>
+      </div>
     );
   }
   if (funnels.listError)
-    return shell(
-      <p class="ledger-line" role="alert">
+    return (
+      <p class="panel-empty" role="alert">
         {funnels.listError}
-      </p>,
+      </p>
     );
 
   const list = funnels.list ?? [];
   if (list.length === 0) {
-    return shell(
-      <p class="ledger-line">
-        {state.owner ? (
-          <>
-            No funnels yet. <a href={funnelsLink(state.site, state.canister)}>Add a funnel</a>
-          </>
-        ) : (
-          "This site has no funnels yet."
-        )}
-      </p>,
+    return state.owner ? (
+      <div class="panel-empty ledger-funnels">
+        <p>No funnels yet.</p>
+        <a class="button button--primary" href={funnelsLink(state.site, state.canister)}>
+          Add a funnel
+        </a>
+      </div>
+    ) : (
+      <p class="panel-empty ledger-funnels">This site has no funnels yet.</p>
     );
   }
 
@@ -73,17 +58,10 @@ export function Funnels(props: { state: SiteState; actions: Pick<SiteActions, "s
     </div>
   );
   const help = <p class="ledger-note">{FUNNEL_HELP}</p>;
-  const head = (
-    <>
-      {title}
-      {picker}
-    </>
-  );
-
   if (funnels.status !== "ready" || !data) {
     return (
-      <section class="ledger-goals" aria-labelledby="funnels-heading">
-        <div class="ledger-head">{head}</div>
+      <div class="ledger-funnels">
+        {picker}
         {funnels.status === "error" ? (
           <p class="ledger-line" role="alert">
             {funnels.error}
@@ -92,7 +70,7 @@ export function Funnels(props: { state: SiteState; actions: Pick<SiteActions, "s
           <RuledRows count={3} />
         )}
         {help}
-      </section>
+      </div>
     );
   }
 
@@ -104,8 +82,8 @@ export function Funnels(props: { state: SiteState; actions: Pick<SiteActions, "s
     state.filterInfo?.clipped;
 
   return (
-    <section class="ledger-goals" aria-labelledby="funnels-heading">
-      <div class="ledger-head">{head}</div>
+    <div class="ledger-funnels">
+      {picker}
       <ol class="funnel-steps">
         {rows.map((row, i) => (
           <li class="funnel-step" key={i}>
@@ -135,6 +113,6 @@ export function Funnels(props: { state: SiteState; actions: Pick<SiteActions, "s
         </p>
       ) : null}
       {data.partial ? <p class="ledger-note">{FILTER_PARTIAL_NOTICE}</p> : null}
-    </section>
+    </div>
   );
 }

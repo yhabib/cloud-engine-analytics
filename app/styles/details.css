@@ -62,3 +62,63 @@
 .details-note:empty {
   display: none;
 }
+
+/* The table of the dialog has the look of the panel rows: a quiet head, tabular figures, one rule between the rows. */
+.dash .details-search .field__label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.dash .details-table {
+  border: 0;
+  border-radius: 0;
+}
+
+.dash .details-table .table {
+  font-family: var(--font-dash);
+  font-size: var(--t-14);
+  color: var(--dash-ink);
+}
+
+.dash .details-table :is(th, td) {
+  padding: var(--space-2) var(--space-3);
+  border-bottom-color: var(--dash-rule);
+}
+
+.dash .details-table :is(th, td):first-child {
+  padding-inline-start: 0;
+}
+
+.dash .details-table :is(th, td):last-child {
+  padding-inline-end: 0;
+}
+
+.dash .details-table th {
+  background: var(--dash-menu);
+  color: var(--dash-ink-3);
+  font-family: var(--font-dash);
+  font-size: var(--t-12);
+  font-weight: 400;
+  box-shadow: 0 1px 0 var(--dash-rule);
+}
+
+.dash .details-table .num {
+  font-family: var(--font-dash);
+  font-variant-numeric: tabular-nums;
+}
+
+.dash .details-table td.num:nth-child(2) {
+  font-weight: 500;
+}
+
+.dash .details-table td.num:nth-child(n + 3) {
+  color: var(--dash-ink-3);
+}
+
+.dash .details-table tbody tr:hover {
+  background: none;
+}
