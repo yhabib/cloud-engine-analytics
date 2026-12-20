@@ -185,6 +185,7 @@ const buildIdl = (IDL, withRecut, withOp = false) => {
     delete_site_data: IDL.Func([IDL.Text], [Result(IDL.Null)], []),
     get_owners: IDL.Func([], [Result(IDL.Vec(IDL.Principal))], ["query"]),
     health: IDL.Func([], [IDL.Text], ["query"]),
+    get_api_doc: IDL.Func([], [IDL.Text], ["query"]),
     version: IDL.Func([], [IDL.Text], ["query"]),
     hourly: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat], [Result(IDL.Vec(HourRow))], ["query"]),
     http_request: IDL.Func([HttpRequest], [HttpResponse], ["query"]),

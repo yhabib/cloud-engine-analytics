@@ -266,6 +266,10 @@ Each beacon takes the country from the `X-Country-Code` header. The ICP gateway 
 
 Earlier builds had their own IP-to-country table (`geo_begin`, `geo_chunk`, `geo_commit`, `geo_info`). An upgrade empties that table and frees its memory.
 
+## API guide for AI agents
+
+`get_api_doc()` is a query that returns a markdown guide to this API, at most 6000 bytes: the access rule, the day and hour numbers, the read-only queries, the filters, the limits and the calls that change data. Each caller can call it, also the anonymous caller. The text is a constant (`canister/src/ApiDoc.mo`). It holds no data of a site and gives no access.
+
 ## Stats
 
 `stats(site, from, to)` returns the aggregates of a site for the days `from` to `to`, both included. Days are the day numbers of the site: its local days from the zone change on. Days stored before the change stay UTC days, and a site with no zone is in UTC. "Today" in the clamp is the day of the site. A caller who is not an owner and not a viewer of the site gets `err` with "not authorized" for a private site, and every caller gets the same `err` for a site that does not exist, so the answer does not reveal which site IDs exist. This check runs before the range check. It then returns `err` with "invalid range" if `from` is greater than `to`. Days older than the retention are not returned. Every method that can fail returns `variant { ok: ...; err: text }` (`variant { ok; err: text }` for a method that returns nothing), so a caller reads `ok` or `err` and the call does not trap. Each Result type has its own name in `canister/analytics.did` (`UnitResult`, `StatsResult`, `FilteredStatsResult`, `PrincipalsResult`, `HourRowsResult`, `SiteHoursResult`, `SiteInfosResult`, `NatResult`, `RawHitDaysResult`, `RealtimeResult`, `ResourcesResult`), so adding a method does not rename the others.
