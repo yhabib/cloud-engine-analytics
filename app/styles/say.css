@@ -144,6 +144,13 @@
   font: 500 12px var(--font-mono);
 }
 
+/* A touch screen has no keyboard: the menus show no key hints. */
+@media (pointer: coarse) {
+  .dash .pick-key {
+    display: none;
+  }
+}
+
 /* Shortcut button and panel */
 .dash .keys-btn {
   width: 36px;

@@ -107,6 +107,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 - Dashboard app: the Visit duration tile, chart labels and headline pad the seconds and minutes to two digits (2m 05s, 1h 03m).
 - Dashboard app: on a touch screen each small button, tab, link and switch has a hit area of 40 px or more, with the same look. A signed-out visitor has no "Settings" link in the header, and on a phone the theme button moves into the menu, so the site name has room.
 - Settings: the forms "Add a site", "Add a goal" and "Add a funnel" are behind their buttons and open in place, so the page is shorter. The `#add-site` address still opens the form of a site.
+- Site page: the help names the periods as the control bar does ("7 days", "This month") and says "Read one point". A touch screen shows no key hints in the menus. The details dialog says "Share" and its search field has an ink focus frame. The filter menu has 16 px check boxes, and on a phone the row of kinds fades at the right edge.
 
 ### Fixed
 
