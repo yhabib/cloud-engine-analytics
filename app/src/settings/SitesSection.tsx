@@ -510,7 +510,16 @@ export function SitesSection({ client, sites, canister, refreshSites, notify }: 
                           <div class="sites__zone">
                             {(() => {
                               const z = zones[s.id];
-                              if (!z) return <span class="sites__none">…</span>;
+                              if (!z)
+                                return (
+                                  <>
+                                    <span class="sites__none">…</span>
+                                    {/* Keeps the room of the button while the zone loads. */}
+                                    <span class="button button--ghost button--sm is-waiting" aria-hidden="true">
+                                      Change
+                                    </span>
+                                  </>
+                                );
                               if ("error" in z)
                                 return (
                                   <span class="settings__error" role="alert">

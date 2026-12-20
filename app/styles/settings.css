@@ -7,7 +7,7 @@
   display: grid;
   gap: var(--space-4);
   margin-top: var(--space-6);
-  min-width: 0;
+  min-width: 2rem;
 }
 
 .settings__section[hidden] {
@@ -54,7 +54,7 @@
 }
 
 .sites__link {
-  min-width: 0;
+  min-width: 2rem;
   max-width: 18ch;
   overflow: hidden;
   font-size: var(--t-12);
@@ -68,7 +68,7 @@
 }
 
 .dash .settings-top #principal {
-  min-width: 0;
+  min-width: 2rem;
   font-family: var(--font-mono);
   font-size: var(--t-12);
   color: var(--dash-ink-3);
@@ -422,6 +422,11 @@
   white-space: nowrap;
 }
 
+/* The room of "UTC", so the columns keep their width when that zone arrives. */
+.sites__zone > :first-child {
+  min-width: 2rem;
+}
+
 .dash .settings-main .zones__browser {
   width: 100%;
   margin-bottom: var(--space-3);
@@ -511,7 +516,7 @@
 
   .dash #sites-section .table td {
     display: block;
-    min-width: 0;
+    min-width: 2rem;
     padding: 0;
     border: 0;
     text-align: left;
@@ -551,4 +556,15 @@
 
 .dash .settings-main #public-hint {
   margin: 0 0 var(--space-3);
+}
+
+/* The sections arrive together, one time. */
+.dash .settings-main > .settings__section {
+  animation: dash-notice-in 150ms var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dash .settings-main > .settings__section {
+    animation: none;
+  }
 }
