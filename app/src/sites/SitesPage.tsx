@@ -1,4 +1,5 @@
 import type { ComponentChildren } from "preact";
+import { prefetchSitePage } from "../lib/prefetch-site.ts";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { SiteSwitcher, type SiteSwitcherHandle } from "../components/SiteSwitcher.tsx";
@@ -91,6 +92,11 @@ export function SitesPage() {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, []);
+
+  const ready = state.status === "ready";
+  useEffect(() => {
+    if (ready) prefetchSitePage();
+  }, [ready]);
 
   const visibleSites = useMemo(() => {
     if (state.status !== "ready") return [];

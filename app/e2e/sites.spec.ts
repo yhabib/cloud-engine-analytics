@@ -164,3 +164,12 @@ test("/sites/?id=landing redirects to /site/?id=landing", async ({ page }) => {
   await expect(page).toHaveURL(/\/site\/\?id=landing$/);
   await expect(page.getByRole("button", { name: "30 days", exact: true })).toBeVisible();
 });
+
+test("the sites page gets the start code of the site page while it is idle", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("[data-site-card]").first()).toBeVisible();
+  const links = page.locator('head link[rel="prefetch"][as="script"]');
+  await expect(links.first()).toHaveAttribute("href", /^\/assets\/.+\.js$/);
+  const hrefs = await links.evaluateAll((els) => els.map((el) => el.getAttribute("href")));
+  expect(hrefs.some((href) => /\/assets\/site-/.test(href ?? ""))).toBe(true);
+});
