@@ -131,14 +131,15 @@
   min-width: 0;
 }
 
-/* The two panels of one grid row keep room for the longest list of their tabs: 6 rows at least, 9 at most.
-   So each tab gives the panel one height, and a site with few rows shows no large empty box. */
+/* Before the first answer a panel keeps room for 6 rows. The first answer sets the room: the longest list of the
+   tabs of the two panels of one grid row, 9 rows at most. So each tab gives the panel one height, and a site
+   with few rows shows no large empty box. */
 .dash .ledger-grid > :nth-child(-n + 2) {
-  --ledger-rows: var(--ledger-need-a, 6);
+  --ledger-rows: max(var(--ledger-need-1, 6), var(--ledger-need-2, 6));
 }
 
 .dash .ledger-grid > :nth-child(n + 3) {
-  --ledger-rows: var(--ledger-need-b, 6);
+  --ledger-rows: max(var(--ledger-need-3, 6), var(--ledger-need-4, 6));
 }
 
 /* The body keeps the room of these rows and of the "All" link. A short list leaves room for a note under it. */
@@ -628,13 +629,21 @@
     gap: 16px;
   }
 
-  /* A narrow screen shows 6 rows at most and keeps room for 5. */
-  .dash .ledger-grid > :nth-child(n) {
-    --ledger-rows: clamp(5, var(--ledger-need-a, 5), 6);
+  /* One column: each panel has its own room. A narrow screen shows 6 rows at most; the frame keeps room for 5. */
+  .dash .ledger-grid > :nth-child(1) {
+    --ledger-rows: min(var(--ledger-need-1, 5), 6);
   }
 
-  .dash .ledger-grid > :nth-child(n + 3) {
-    --ledger-rows: clamp(5, var(--ledger-need-b, 5), 6);
+  .dash .ledger-grid > :nth-child(2) {
+    --ledger-rows: min(var(--ledger-need-2, 5), 6);
+  }
+
+  .dash .ledger-grid > :nth-child(3) {
+    --ledger-rows: min(var(--ledger-need-3, 5), 6);
+  }
+
+  .dash .ledger-grid > :nth-child(4) {
+    --ledger-rows: min(var(--ledger-need-4, 5), 6);
   }
 
   .dash .ledger-grid .ledger-rows--frame .ledger-row:nth-child(n + 6) {

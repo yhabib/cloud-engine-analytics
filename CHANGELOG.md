@@ -67,7 +67,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 - Site page: each panel keeps its place and its height when the range, the metric, the comparison, the chart view, a tab or the site changes. The old data stays and dims after a short delay. The page keeps the room of the scroll bar.
 - Site page: Realtime, a filter, the chart by hour and a site with no data load with no movement. A message state (unknown site, private site, error) fades in at its place.
 - Settings: the page loads with no movement. The footer waits for the sections, and the row of a site keeps its shape while its time zone loads.
-- Site page: a panel keeps room for 6 rows (5 on a phone). The two panels of one row grow together, up to 9 rows, only if one of their lists has more rows.
+- Site page: the first answer sets the room of each panel one time: the longest list of its tabs, from 3 to 9 rows. A site with few rows shows no large empty box. A later range, filter or tab keeps the room.
 - Site page: a change of range or comparison shows the new choice in the controls at once, and the overview dims with the lists until the new data arrives.
 - Site page: if a load fails after the first one, the last good report stays on screen. A message offers Retry, and the text of the error is behind "Details".
 - Speed: the code of the world map loads only when the Map tab opens or gets the pointer. The sites page gets the start code of the site page while the browser is idle.

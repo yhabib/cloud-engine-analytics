@@ -18,6 +18,7 @@ import { siteToday } from "../lib/site-zone.ts";
 import { reportStatus } from "../lib/status.ts";
 import { type Bucket, DEFAULT_RANGE, type FilterDimension, parseRoute, RANGES, sitePath } from "../lib/shared.ts";
 import { readSingleKeys, shortcutOf, writeSingleKeys } from "../lib/shortcuts.ts";
+import { countryPlaces } from "../lib/countries.ts";
 import { ActiveFilters, FRAME_ROWS, RuledRows, rowsNeeded } from "./BarList.tsx";
 import { ChartPanel, OverviewFrame } from "./ChartPanel.tsx";
 import { CompareMenu } from "./CompareMenu.tsx";
@@ -405,6 +406,25 @@ function moversDue(state: SiteState) {
   return moversShown;
 }
 
+// The first answer of a site sets the room of each panel one time. A later range, filter or tab keeps it; only a
+// longer list makes it grow.
+let rooms: { site: string; rows: number[] } | null = null;
+
+function panelRooms(stats: NonNullable<SiteState["stats"]>) {
+  const rows = [
+    rowsNeeded(stats.referrers, stats.utmSources, stats.utmMediums, stats.utmCampaigns, stats.refs),
+    rowsNeeded(stats.paths, stats.pages, stats.exitPages),
+    // The map and the note under the countries need the room of the frame.
+    Math.max(FRAME_ROWS, rowsNeeded(countryPlaces(stats).places, stats.languages)),
+    rowsNeeded(stats.devices, stats.browsers, stats.oses),
+  ];
+  rooms =
+    rooms?.site === stats.site
+      ? { site: stats.site, rows: rows.map((n, i) => Math.max(n, rooms?.rows[i] ?? 0)) }
+      : { site: stats.site, rows };
+  return Object.fromEntries(rooms.rows.map((n, i) => [`--ledger-need-${i + 1}`, n]));
+}
+
 function Report({
   state,
   stats,
@@ -429,29 +449,7 @@ function Report({
               <LazyMovers state={state} stats={stats} onFilter={onFilter} />
             </div>
           )}
-          <div
-            class="ledger-grid"
-            style={{
-              "--ledger-need-a": rowsNeeded(
-                stats.referrers,
-                stats.utmSources,
-                stats.utmMediums,
-                stats.utmCampaigns,
-                stats.refs,
-                stats.paths,
-                stats.pages,
-                stats.exitPages,
-              ),
-              // Countries from time zones are at most as many as the zones (their table is in the lazy panel).
-              "--ledger-need-b": rowsNeeded(
-                stats.countries.length > 0 ? stats.countries : stats.timeZones,
-                stats.languages,
-                stats.devices,
-                stats.browsers,
-                stats.oses,
-              ),
-            }}
-          >
+          <div class="ledger-grid" style={panelRooms(stats)}>
             <Sources stats={stats} onFilter={onFilter} />
             <Pages
               stats={stats}

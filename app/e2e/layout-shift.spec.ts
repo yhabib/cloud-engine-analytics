@@ -252,22 +252,20 @@ for (const viewport of VIEWPORTS) {
       expect(await page.evaluate(() => window.__layouts.length)).toBeLessThanOrEqual(2);
     });
 
-    test("another site: each block has the same place", async ({ page }) => {
-      const blocks = () =>
-        page.evaluate(() => {
-          return window.__layouts.at(-1);
-        });
+    test("another site: the overview has the same place", async ({ page }) => {
+      // The panels under it have the room that the data of each site needs.
+      const overview = () => page.evaluate(() => window.__layouts.at(-1)?.split("\n")[0]);
       await openSite(page);
       await watchBlocks(page);
-      const first = await blocks();
+      const first = await overview();
       await openSite(page, "/site/?id=shop");
       await watchBlocks(page);
-      expect(await blocks()).toBe(first);
+      expect(await overview()).toBe(first);
     });
   });
 }
 
-test("a panel keeps room for 6 rows, and its grid row grows with a longer list", async ({ page }) => {
+test("the first answer sets the room of the panels, and a longer list makes its grid row grow", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const heights = () =>
     page.evaluate(() =>
@@ -277,13 +275,21 @@ test("a panel keeps room for 6 rows, and its grid row grows with a longer list",
   const [sources, pages, places, devices] = await heights();
   expect(sources).toBe(pages);
   expect(places).toBe(devices);
+  // The lists of the first grid row are shorter than the longest list of the second one (7 rows).
+  expect(sources).toBeLessThan(places);
 
   await page.evaluate((rows) => localStorage.setItem("e2e-referrers", rows), MANY);
   await openSite(page);
   await page.getByRole("tab", { name: "Referrers" }).click();
   await expect(page.locator(".ledger-section--sources [role=tabpanel]:not([hidden]) .ledger-row")).toHaveCount(8);
-  // Two rows more for the two panels of the first grid row; the second grid row keeps its height.
-  expect(await heights()).toEqual([sources + 72, pages + 72, places, devices]);
+  // Eight rows are one more than the seven of the second grid row.
+  expect(await heights()).toEqual([places + 36, places + 36, places, devices]);
+
+  // A filter leaves fewer rows. The room stays.
+  await page.locator(".ledger-section--pages").getByRole("button", { name: "/docs/" }).click();
+  await expect(page).toHaveURL(/f\.path=/);
+  await quiet(page);
+  expect(await heights()).toEqual([places + 36, places + 36, places, devices]);
 });
 
 test("a change of range with a slow answer keeps the old data, dimmed, and shows the new range at once", async ({

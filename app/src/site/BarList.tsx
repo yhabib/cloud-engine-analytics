@@ -39,12 +39,14 @@ const CHECK = (
 export const EMPTY_TEXT = "No visitors in this period.";
 // The rows of a list in a panel, at most. A narrow screen shows fewer, by a rule in ledger.css.
 export const PANEL_ROWS = 9;
-// The rows that a panel keeps room for. A panel is higher only if a list of its grid row has more rows.
+// The rows that a panel keeps room for before the first answer.
 export const FRAME_ROWS = 6;
+// The least room of a panel with data: the empty text or a note fits.
+const LEAST_ROWS = 3;
 
-// The room that the two panels of one grid row need: the longest list of all their tabs.
+// The room that a panel needs: the longest list of its tabs, between the least room and the most rows.
 export const rowsNeeded = (...lists: { length: number }[]) =>
-  Math.min(PANEL_ROWS, Math.max(FRAME_ROWS, ...lists.map((list) => list.length)));
+  Math.min(PANEL_ROWS, Math.max(LEAST_ROWS, ...lists.map((list) => list.length)));
 
 export function Empty() {
   const { filters, onClear } = useContext(ActiveFilters);
