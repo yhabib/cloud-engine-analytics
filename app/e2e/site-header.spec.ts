@@ -249,12 +249,13 @@ test("site header: the numbers start at the top, on flat paper", async ({ page }
 test("site header: the control row is one row at a content width of 1120 px", async ({ page }) => {
   await page.setViewportSize({ width: 1184, height: 800 });
   await page.goto(`${SITE}&range=30d`);
+  await expect(page.locator("#live")).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
   const tops = await page.evaluate(() =>
     ["#live", ".bar .tool-btn", ".bar .seg", ".bar .cmp-btn"].map(
       (sel) => (document.querySelector(sel) as HTMLElement).getBoundingClientRect().top,
     ),
   );
-  await expect(page.locator("#live")).toBeVisible();
   const [live, filter, seg, compare] = tops;
   expect(Math.abs(live - filter)).toBeLessThanOrEqual(1);
   // The controls have different heights and one centre line.
@@ -280,4 +281,13 @@ test("site header: at 390 px the period is one menu button", async ({ page }) =>
   // The live count and the filter keep their names for a screen reader.
   await expect(page.getByRole("button", { name: /online$/ })).toBeVisible();
   await expect(page.getByRole("button", { name: "Filter" })).toBeVisible();
+});
+
+test("site header: the foot of the chart compares with the 30 days before and names the best day", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`${SITE}&range=30d`);
+  const change = page.locator(".overview-foot #change");
+  await expect(change).toHaveText(/^(Up|Down|The same as) /);
+  await expect(change).toContainText("the 30 days before");
+  await expect(change).toContainText("The best day was");
 });

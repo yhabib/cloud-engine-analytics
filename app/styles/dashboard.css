@@ -260,7 +260,7 @@
 }
 
 .dash .dash-chart-title {
-  margin: var(--space-6) 0 0;
+  margin: var(--space-4) 0 0;
   font-family: var(--font-dash);
   font-size: var(--t-14);
   font-weight: 500;
@@ -308,10 +308,6 @@
 /* First-load frame: muted dashes in the tiles, quiet grid in the plot. */
 .dash .dash-frame {
   pointer-events: none;
-}
-
-.dash .dash-frame .metric-tile {
-  padding-bottom: var(--space-6);
 }
 
 .dash .dash-frame .metric-label::first-letter {

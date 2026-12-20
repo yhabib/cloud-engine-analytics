@@ -100,6 +100,7 @@ export type SiteState = {
   from: number | null;
   to: number | null;
   zone: "local" | "utc";
+  view: ChartView;
   siteZone: SiteTimeZone;
   metric: string;
   filters: Filter[];
@@ -110,6 +111,8 @@ export type SiteState = {
   stats: SiteStats | null;
   compare: Compare;
   compared: ComparedPeriod | null;
+  // The period before exists, but its read failed or its rows are not kept. It is not "no data".
+  previousUnread: boolean;
   previous: ChangeStats | null;
   previousRows:
     | { kind: "days"; from: number; to: number; days: DayRow[]; durations?: DurationRow[] }
@@ -132,6 +135,9 @@ export type SiteState = {
   funnels: FunnelsState;
 };
 
+/** The chart of the overview panel: the period over time, or the last 7 days by hour. */
+export type ChartView = "time" | "hours";
+
 export type SiteActions = {
   selectSite(id: string): void;
   selectRange(id: string): void;
@@ -139,6 +145,8 @@ export type SiteActions = {
   selectCustomRange(from: number, to: number): void;
   selectMetric(id: string): void;
   selectZone(zone: "local" | "utc"): void;
+  selectView(view: ChartView): void;
+  hourly(fromHour: number, toHour: number): Promise<HourRow[] | null>;
   setFilter(filter: Filter): void;
   removeFilter(dimension: FilterDimension): void;
   clearFilters(): void;

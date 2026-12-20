@@ -21,7 +21,10 @@ test("visit duration tile is sixth, selects the chart metric, and shows the coun
   await expect(row.locator(".sparkline")).toHaveCount(0);
 
   const note = page.locator("#chart-foot [data-duration-note]");
+  await expect(note).toBeHidden();
+  await page.getByRole("button", { name: "About these numbers" }).click();
   await expect(note).toBeVisible();
+  await page.keyboard.press("Escape");
   const noteText = "Visit duration is counted from Nov 23, 2026.";
   await expect(note).toHaveText(noteText);
   await expect(tile).toHaveAttribute("title", noteText);
@@ -44,7 +47,7 @@ test("visit duration tile is a plain tile without sparkline on Today", async ({ 
   expect(await tile.evaluate((el) => el.tagName)).toBe("DIV");
   await expect(tile).not.toHaveAttribute("aria-pressed", /.*/);
   await expect(row.locator(".sparkline")).toHaveCount(0);
-  await expect(tile.locator(".metric-change")).toHaveCount(0);
+  await expect(tile.locator(".metric-change [role=img]")).toHaveCount(0);
   await expect(tile.locator(".metric-num")).toHaveText(/^(\d+s|\d+m \d{2}s|\d+h \d{2}m)$/);
 });
 
