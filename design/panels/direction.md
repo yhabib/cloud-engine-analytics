@@ -116,7 +116,7 @@ Colour roles, three only: blue is data, green and red are change, the accent red
 1. Comparison is on and both values exist and the base is not 0: `▲ 19%` in `--dash-up`, or `▼ 4%` in `--dash-down`, or `0%` in `ink-3`. Bounce rate inverts the colour (exists). The title and the tooltip give "from 15,670".
 2. Comparison is on and the period before has no data: no change line in the tiles. The foot of the panel says "No data in the period before." one time.
 3. Comparison is off, or Realtime: the line keeps its room and is empty.
-4. During a scrub: the line keeps its room and hides (exists, `MetricRow.tsx:58`).
+4. During a scrub: the tiles keep the totals and the change lines. The tip of the chart carries the day.
 
 **Chart.** A line with a soft area for each period (the bars of the first version are gone). No chart library.
 

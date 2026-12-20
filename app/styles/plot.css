@@ -709,9 +709,17 @@
 
 /* On a phone the foot is two lines: the change, then the legend and the info button. */
 @media (max-width: 599.98px) {
-  /* The legend keeps the main line and the line of the period before. */
-  .dash .overview-best--more,
-  .dash .plot-legend-item--partial {
+  .dash .overview-best--more {
+    display: none;
+  }
+
+  /* With a period before, the legend keeps the main line and that period: the dotted entry has no room. */
+  .dash .plot-legend:has(.plot-legend--prev) .plot-legend-item--partial {
+    display: none;
+  }
+
+  /* Beside the "Hours in UTC" switch there is room for one entry: the period before, or a note. */
+  .dash .overview-aside:has(.dash-zone-switch) :is(.plot-legend-item--period, .plot-legend-item--partial) {
     display: none;
   }
 
