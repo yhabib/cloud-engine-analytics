@@ -12,18 +12,15 @@ export function Live(props: { count: number | null; pressed: boolean; onToggle: 
       class="dash-live"
       title={pressed ? "Close Realtime" : "Open Realtime (R)"}
       aria-pressed={pressed}
-      hidden={count === null}
+      // Not known yet: the button keeps its room, so the row does not move when the count comes.
+      disabled={count === null}
       onClick={onToggle}
     >
-      {count !== null && (
-        <>
-          <span class="dash-live-dot" aria-hidden="true" />
-          <span>
-            {count.toLocaleString("en-US")}
-            <span class="dash-live-word"> online</span>
-          </span>
-        </>
-      )}
+      <span class="dash-live-dot" aria-hidden="true" />
+      <span>
+        {(count ?? 0).toLocaleString("en-US")}
+        <span class="dash-live-word"> online</span>
+      </span>
     </button>
   );
 }
