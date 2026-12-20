@@ -107,18 +107,14 @@ export function Chart({
   const compared = previousValues.length > 0;
   const { points, slot } = useMemo(() => plotPoints(values, top, size), [values, top, size]);
   const shape = useMemo(() => lineShape(points, size.height, partial), [points, size.height, partial]);
-  const before = useMemo(
-    () =>
-      lineShape(
-        plotPoints(
-          values.map((_, i) => previousValues[i] ?? null),
-          top,
-          size,
-        ).points,
-        size.height,
-      ).line,
-    [values, previousValues, top, size],
-  );
+  const before = useMemo(() => {
+    const { points: previousPoints } = plotPoints(
+      values.map((_, i) => previousValues[i] ?? null),
+      top,
+      size,
+    );
+    return { points: previousPoints, ...lineShape(previousPoints, size.height) };
+  }, [values, previousValues, top, size]);
   const bucket = index === null ? null : series[index];
   const unit = METRICS.find(({ id }) => id === metric)?.unit ?? METRICS[0].unit;
   const label = chartLabel(unit.charAt(0).toUpperCase() + unit.slice(1), range, kind, zone, state.siteZone);
@@ -272,7 +268,11 @@ export function Chart({
           ) : null}
           <title>{label}</title>
           <g class="plot-series">
-            {before && <path class="plot-line plot-line--prev" d={before} />}
+            {before.line && <path class="plot-line plot-line--prev" d={before.line} />}
+            {before.dots.map((i) => {
+              const point = before.points[i];
+              return point && <circle key={i} class="plot-dot plot-dot--prev" cx={point.x} cy={point.y} r={2} />;
+            })}
             {shape.area && <path class="plot-area" d={shape.area} fill="url(#plot-area-fill)" />}
             {shape.line && <path class="plot-line" d={shape.line} />}
             {shape.dotted && <path class="plot-line plot-line--partial" d={shape.dotted} />}

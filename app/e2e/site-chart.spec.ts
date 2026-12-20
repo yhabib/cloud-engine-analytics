@@ -267,6 +267,14 @@ test("6 points or fewer show a dot on each point", async ({ page }) => {
   await expect(plot.locator("path.plot-area")).toHaveCount(0);
 });
 
+test("a short period marks each point of the period before", async ({ page }) => {
+  await page.clock.setFixedTime(NOW);
+  await page.goto(`${SITE}&range=custom&from=2026-11-20&to=2026-11-24`);
+  const plot = page.locator("#plot");
+  await expect(plot.locator("path.plot-line--prev")).toHaveCount(1);
+  await expect(plot.locator("circle.plot-dot--prev")).toHaveCount(5);
+});
+
 test("Realtime draws the minutes as one line", async ({ page }) => {
   await page.clock.setFixedTime(NOW);
   await page.goto(`${SITE}&range=realtime`);
