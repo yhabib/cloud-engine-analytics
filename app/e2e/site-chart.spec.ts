@@ -609,20 +609,52 @@ test("with no data in the period before, the foot says it one time and the tiles
 test("12 months: a month before the first stored day is a gap, and one month is one dot", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.clock.setFixedTime(NOW);
-  // NOW is Dec 6: 40 days ago is in October, so 3 months have data.
+  // NOW is Dec 6: 200 days ago is in May, so 8 of the 13 months have data.
+  await page.addInitScript(() => localStorage.setItem("e2e-first-day", "200"));
+  await page.goto(`${SITE}&range=12m`);
+  const plot = page.locator("#plot");
+  await expect(plot.locator(".plot-void-label")).toHaveText("No data before May 20");
+  await expect(page.locator("#axis .plot-axis-label")).toHaveCount(13);
+  expect(
+    (await plot.locator("path.plot-line:not(.plot-line--partial)").getAttribute("d"))?.match(/[ML]/g),
+  ).toHaveLength(7);
+  await expect(page.locator("#data-since")).toHaveCount(0);
+});
+
+test("data that fills less than half of the range: the chart starts at the first stored day", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.clock.setFixedTime(NOW);
+  // 40 days ago is in October: 3 of the 13 months have data.
   await page.addInitScript(() => localStorage.setItem("e2e-first-day", "40"));
   await page.goto(`${SITE}&range=12m`);
   const plot = page.locator("#plot");
-  await expect(plot.locator(".plot-void-label")).toHaveText("No data before Oct 27");
-  expect(
-    (await plot.locator("path.plot-line:not(.plot-line--partial)").getAttribute("d"))?.match(/[ML]/g),
-  ).toHaveLength(2);
-  await expect(plot.locator("path.plot-line--partial")).toHaveCount(1);
+  const labels = page.locator("#axis .plot-axis-label");
+  await expect(page.locator("#data-since")).toHaveText("Data since Oct 27");
+  await expect(labels).toHaveText(["Oct", "Nov", "This month"]);
+  await expect(plot.locator(".plot-void-label")).toHaveCount(0);
+  await expect(plot.locator("circle.plot-dot")).toHaveCount(3);
 
+  // 30 days with 5 days of data: 5 points, and the first label is the first stored day.
+  await page.addInitScript(() => localStorage.setItem("e2e-first-day", "4"));
+  await page.goto(`${SITE}&range=30d`);
+  await expect(page.locator("#data-since")).toHaveText("Data since Dec 2");
+  await expect(labels).toHaveText(["Dec 2", "Today"]);
+  await expect(plot.locator("circle.plot-dot")).toHaveCount(5);
+  // A hover reads the day under the pointer of the shorter chart.
+  const box = await plot.locator("svg").boundingBox();
+  if (!box) throw new Error("Chart has no bounds");
+  await page.mouse.move(box.x + box.width * 0.1, box.y + box.height / 2);
+  await expect(plot.locator(".plot-tip-date")).toHaveText("Wednesday, Dec 2");
+
+  // One month of data is one dot. 30 days with 17 days of data keep the whole range and the gap.
   await page.addInitScript(() => localStorage.setItem("e2e-first-day", "3"));
   await page.goto(`${SITE}&range=12m`);
   await expect(plot.locator("circle.plot-dot")).toHaveCount(1);
   await expect(plot.locator("path.plot-line")).toHaveCount(0);
+  await page.addInitScript(() => localStorage.setItem("e2e-first-day", "16"));
+  await page.goto(`${SITE}&range=30d`);
+  await expect(page.locator("#data-since")).toHaveCount(0);
+  await expect(plot.locator(".plot-void-label")).toHaveText("No data before Nov 20");
 });
 
 for (const theme of ["light", "dark"] as const) {

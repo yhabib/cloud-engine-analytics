@@ -97,6 +97,11 @@ export function firstDataIndex(series: readonly Bucket[], firstDay: number | nul
   return index > 0 ? index : 0;
 }
 
+/** "Data since Dec 16" */
+export function dataSinceLabel(firstDay: number): string {
+  return `Data since ${shortDate.format(firstDay * DAY_MS)}`;
+}
+
 /** "No data before Dec 3" */
 export function noDataLabel(firstDay: number): string {
   return `No data before ${shortDate.format(firstDay * DAY_MS)}`;

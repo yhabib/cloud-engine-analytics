@@ -127,7 +127,8 @@ Colour roles, three only: blue is data, green and red are change, the accent red
 - The compared period: a 1.5 px line in `--dash-data-prev`, no area. It is off when that period has no data, also in the legend.
 - Dots: none by default. Each point has a dot when there are 6 points or fewer, and a point that stands alone is a dot.
 - Hover: the whole column reads. A 1 px vertical guide, a dot on the line, and the tooltip beside the guide (`ChartTip.tsx`).
-- First day with data inside the range (days and months): the slots before it have no line and one quiet label on the zero line, "No data before Dec 3". The first stored day comes from `state.baseline`.
+- Data that fills less than half of the range: the chart starts at the first stored day, and the row above the chart says "Data since Dec 16" in `ink-3`.
+- First day with data inside the range (days and months), with data in half of the range or more: the slots before it have no line and one quiet label on the zero line, "No data before Dec 3". The first stored day comes from `state.baseline`.
 - Drag zoom, arrow keys, note dots (accent) and spike dots stay.
 - Foot of the panel, one line, 13 px: at the left the change in words and the best day (from `lib/headline.ts` `subline`). At the right the legend and an ⓘ button. The ⓘ popover holds the three lines of fine print (`ChartPanel.tsx:105-135`).
 

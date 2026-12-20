@@ -3,7 +3,7 @@ import type { ComponentChildren } from "preact";
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { placeMenu } from "../components/Menu.tsx";
 import { subline } from "../lib/headline.ts";
-import { bucketKey, partialIndex } from "../lib/plot.ts";
+import { bucketKey, dataSinceLabel, firstDataIndex, partialIndex } from "../lib/plot.ts";
 import { chartMetric, kindOf, previousSeriesOf, seriesOf } from "../lib/series.ts";
 import { type Bucket, formatMetric, METRICS, NOTE_RANGE, RANGES, unitOf } from "../lib/shared.ts";
 import { type DayTop, findSpikes, type Spike, weekdayOf } from "../lib/spikes.ts";
@@ -67,14 +67,25 @@ export function ChartPanel({ state, actions }: { state: SiteState; actions: Site
     duration.hasUncounted && duration.firstDay !== null
       ? `Visit duration is counted from ${durationDateFormat.format(new Date(duration.firstDay * DAY_MS))}.`
       : undefined;
-  const series = useMemo(
+  const fullSeries = useMemo(
     () => seriesOf({ range, day, from, to, hours, realtime, stats, metric, siteZone }, kind, today, Date.now()),
     [range, day, from, to, hours, realtime, stats, metric, siteZone, kind, today],
   );
-  const previous = useMemo(
+  const fullPrevious = useMemo(
     () => previousSeriesOf({ range, previousRows: state.previousRows, siteZone }, kind),
     [range, state.previousRows, siteZone, kind],
   );
+  // The first stored day of the site. With a filter, a day with no row is not a day with no data.
+  const firstDay = useMemo(() => {
+    if ((kind !== "day" && kind !== "month") || state.filters.length > 0 || state.recut || !state.baseline) return null;
+    const days = state.baseline.filter((d) => d.views > 0 || d.visitors > 0).map((d) => d.day);
+    return days.length ? Math.min(...days) : null;
+  }, [kind, state.filters.length, state.recut, state.baseline]);
+  // A site whose data fills less than half of the range: the chart starts at the first stored day.
+  const lead = firstDataIndex(fullSeries, firstDay, kind === "month");
+  const cut = lead > fullSeries.length / 2 ? lead : 0;
+  const series = useMemo(() => fullSeries.slice(cut), [fullSeries, cut]);
+  const previous = useMemo(() => fullPrevious.slice(cut), [fullPrevious, cut]);
   const partial = useMemo(() => (kind ? partialIndex(series, kind, today, Date.now()) : -1), [series, kind, today]);
   // A period before with no data draws no line and has no legend entry.
   const shownPrevious = useMemo(
@@ -128,6 +139,8 @@ export function ChartPanel({ state, actions }: { state: SiteState; actions: Site
         series={series}
         partial={partial}
         previous={shownPrevious}
+        firstDay={firstDay}
+        since={cut > 0 && firstDay !== null ? dataSinceLabel(firstDay) : ""}
         comparable={comparable}
         viewPicker={canPickView && <ViewPicker view={state.view} onPick={actions.selectView} />}
         heat={
@@ -317,6 +330,8 @@ function ReportChart({
   series,
   partial,
   previous,
+  firstDay,
+  since,
   comparable,
   viewPicker,
   heat,
@@ -333,6 +348,9 @@ function ReportChart({
   series: readonly Bucket[];
   partial: number;
   previous: readonly Bucket[];
+  firstDay: number | null;
+  // "Data since Dec 16" when the chart starts at the first stored day, else empty.
+  since: string;
   comparable: boolean;
   viewPicker: ComponentChildren;
   heat: ComponentChildren;
@@ -416,6 +434,11 @@ function ReportChart({
             Page views per minute, last 30 minutes
           </h2>
         )}
+        {since && !heat && (
+          <p class="overview-since" id="data-since">
+            {since}
+          </p>
+        )}
         {viewPicker}
       </div>
       {heat}
@@ -425,6 +448,7 @@ function ReportChart({
           state={state}
           series={series}
           previous={previous}
+          firstDay={firstDay}
           kind={kind}
           metric={metric}
           spikes={spikes}
