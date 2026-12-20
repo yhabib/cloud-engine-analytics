@@ -95,7 +95,7 @@ test("site funnels: viewer with no funnels sees only the text", async ({ page })
 test("site funnels: Realtime hides the Funnels tab", async ({ page }) => {
   await seed(page);
   await page.goto("/site/?id=landing&range=realtime");
-  await expect(page.locator(".ledger-window")).toBeVisible();
+  await expect(page.locator(".metric-window")).toBeVisible();
   await expect(page.getByRole("tab", { name: "Events", exact: true })).toBeVisible();
   await expect(funnelsTab(page)).toHaveCount(0);
 });

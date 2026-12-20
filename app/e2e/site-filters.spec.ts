@@ -54,7 +54,7 @@ test("an invalid filter shows no filter bar", async ({ page }) => {
 
 test("Realtime hides the filter bar and keeps the filter in the address", async ({ page }) => {
   await page.goto(`${SITE}&range=realtime&f.path=/docs/`);
-  await expect(page.locator(".ledger-window")).toBeVisible();
+  await expect(page.locator(".metric-window")).toBeVisible();
   await expect(filters(page)).toHaveCount(0);
   await expect(page).toHaveURL(/f\.path=/);
 });

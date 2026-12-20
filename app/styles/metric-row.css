@@ -82,8 +82,9 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.dash .metric-change.is-held {
-  visibility: hidden;
+/* Realtime has no comparison: the tiles are a label and a number. */
+.dash .metric-row--plain .metric-change {
+  display: none;
 }
 .dash .metric-change--good {
   color: var(--dash-up);

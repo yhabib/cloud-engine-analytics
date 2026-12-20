@@ -40,10 +40,11 @@ test("pointer and keyboard scrubbing show a day's metrics", async ({ page }) => 
   if (!box) throw new Error("Chart has no bounds");
   await page.mouse.move(box.x + box.width / 14, box.y + box.height / 2);
   await expect(page.locator("#plot .plot-tip-date")).toHaveText("Monday, Nov 30");
-  await expect(visitors.locator(".metric-num")).toHaveText("67");
-  await expect(row.locator(".metric-change:not(.is-held)")).toHaveCount(0);
-  await expect(visitors.locator(".metric-change.is-held [role=img]")).toHaveAttribute("title", "from 408");
-  await expect(visitors.locator(".metric-change")).toBeHidden();
+  // The tiles keep the totals of the period: the tip carries the day.
+  await expect(page.locator("#plot .plot-tip-val b")).toHaveText("67");
+  await expect(visitors.locator(".metric-num")).toHaveText(total as string);
+  await expect(visitors.locator(".metric-change [role=img]")).toHaveAttribute("title", "from 408");
+  await expect(visitors.locator(".metric-change")).toBeVisible();
   await expect(page.locator("#spike")).toContainText("Top source: news.example · Top page: /");
   await expect(page.locator("#spike")).toHaveClass(/visually-hidden/);
   const tip = plot.locator(".plot-tip");
@@ -328,15 +329,17 @@ test("Realtime labels the time windows and its tiles are plain", async ({ page }
   await page.goto(`${SITE}&range=realtime&metric=visitors`);
   const title = page.getByText("Page views per minute, last 30 minutes", { exact: true });
   await expect(title).toBeVisible();
-  const labels = page.getByText("Today (UTC)", { exact: true });
-  await expect(labels).toHaveCount(2);
+  // One label, in the panel above the tiles. The foot says that the lists show today too.
+  const label = page.getByText("Today (UTC)", { exact: true });
+  await expect(label).toHaveCount(1);
   const metrics = page.locator("#metrics");
   const metricsBox = await metrics.boundingBox();
-  const lists = await page.locator(".ledger-grid").boundingBox();
-  const first = await labels.nth(0).boundingBox();
-  const second = await labels.nth(1).boundingBox();
+  const first = await label.boundingBox();
   expect(first && metricsBox && first.y + first.height <= metricsBox.y + 1).toBe(true);
-  expect(second && lists && second.y + second.height <= lists.y + 1).toBe(true);
+  await expect(page.locator("#change")).toHaveText(
+    "The chart shows page views per minute. The tiles and the lists show today so far.",
+  );
+  await expect(metrics.locator(".metric-change").first()).toBeHidden();
   await expect(page.getByText("whatever metric is chosen above")).toHaveCount(0);
   await expect(page.getByText("not only the last 30 minutes")).toHaveCount(0);
   await expect(metrics.locator("button")).toHaveCount(0);
@@ -735,7 +738,7 @@ test("an empty period before has no bars and no legend entry", async ({ page }) 
   const plot = page.locator("#plot");
   await expect(plot.locator("path.plot-line").first()).toBeVisible();
   await expect(plot.locator("path.plot-line--prev")).toHaveCount(0);
-  await expect(page.locator("#plot-legend")).toHaveText("Today so far");
+  await expect(page.locator("#plot-legend .plot-legend-item")).toHaveText(["Last 30 days", "Today so far"]);
 
   await page.goto(`${SITE}&range=7d`);
   await expect(plot.locator("path.plot-line--prev").first()).toBeVisible();
@@ -761,7 +764,7 @@ test("on a phone, the foot of the overview panel is two lines", async ({ page })
   await page.goto(`${SITE}&range=30d`);
   await expect(page.locator("#change")).toContainText("Up 40% on the 30 days before.");
   await expect(page.locator("#change .overview-best")).toBeHidden();
-  await expect(page.locator("#plot-legend .plot-legend-item:visible")).toHaveText(["Period before", "Today so far"]);
+  await expect(page.locator("#plot-legend .plot-legend-item:visible")).toHaveText(["Last 30 days", "Period before"]);
   const heights = await page.evaluate(() =>
     ["#change", "#plot-legend"].map((sel) => {
       const el = document.querySelector(sel) as HTMLElement;

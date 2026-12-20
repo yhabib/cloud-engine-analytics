@@ -573,6 +573,11 @@
   font-size: var(--t-13);
 }
 
+.dash .view-seg button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .dash .overview-view + .plot-chart {
   margin-top: var(--space-2);
 }
@@ -704,8 +709,9 @@
 
 /* On a phone the foot is two lines: the change, then the legend and the info button. */
 @media (max-width: 599.98px) {
+  /* The legend keeps the main line and the line of the period before. */
   .dash .overview-best--more,
-  .dash .plot-legend-item--period {
+  .dash .plot-legend-item--partial {
     display: none;
   }
 
@@ -731,10 +737,5 @@
     flex-wrap: nowrap;
     min-width: 0;
     overflow: hidden;
-  }
-
-  /* Beside the "Hours in UTC" switch there is no room for the dotted entry. */
-  .dash .overview-aside:has(.dash-zone-switch) .plot-legend-item:has(.plot-legend--partial) {
-    display: none;
   }
 }

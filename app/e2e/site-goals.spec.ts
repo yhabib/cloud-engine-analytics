@@ -76,7 +76,7 @@ test("site goals: Realtime hides the Goals tab", async ({ page }) => {
     );
   });
   await page.goto("/site/?id=landing&range=realtime");
-  await expect(page.locator(".ledger-window")).toBeVisible();
+  await expect(page.locator(".metric-window")).toBeVisible();
   await expect(page.getByRole("tab", { name: "Events", exact: true })).toBeVisible();
   await expect(goalsTab(page)).toHaveCount(0);
 });
