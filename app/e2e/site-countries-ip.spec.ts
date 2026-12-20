@@ -19,8 +19,8 @@ test("with IP countries in the range the countries come from the IP", async ({ p
   await page.goto(SITE);
 
   const countries = page.getByRole("tabpanel", { name: "Countries", exact: true });
-  await expect(countries.getByText(IP_NOTE)).toBeVisible();
-  // The Unknown row is not a known country.
+  // The visitors with no country are not a row. One line counts the known ones, in place of the source note.
+  await expect(countries.getByText(IP_NOTE)).toHaveCount(0);
   await expect(countries.locator("[data-countries-known]")).toHaveText(
     "Countries are known for 500 of 1,773 visitors.",
   );
@@ -31,7 +31,8 @@ test("with IP countries in the range the countries come from the IP", async ({ p
 
   await page.getByRole("tab", { name: "Countries", exact: true }).click();
   const panel = page.getByRole("tabpanel", { name: "Countries", exact: true });
-  await expect(panel.locator(".ledger-row", { hasText: "Unknown" })).toHaveCount(1);
+  await expect(panel.locator(".ledger-row", { hasText: "Unknown" })).toHaveCount(0);
+  await expect(panel.locator(".ledger-share")).toHaveText(["60%", "40%"]);
   await panel.getByRole("button", { name: "France", exact: true }).click();
   await expect(page).toHaveURL(/f\.country=FR/);
   await expect(page.getByRole("button", { name: "Remove filter Country France" })).toBeVisible();

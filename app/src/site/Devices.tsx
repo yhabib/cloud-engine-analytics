@@ -2,7 +2,7 @@ import type { ComponentType } from "preact";
 import { Tabs, type TabSpec } from "../components/Tabs.tsx";
 import { deviceName, sortBy, visitorsOf } from "../lib/ledger.ts";
 import type { Filter, FilterDimension } from "../lib/shared.ts";
-import { BarList, PANEL_ROWS } from "./BarList.tsx";
+import { BarList, NARROW_ROWS, PANEL_ROWS } from "./BarList.tsx";
 import { Details } from "./Details.tsx";
 import { BrowserIcon, SystemIcon } from "./icons.tsx";
 import { keyFilter } from "./row-filters.ts";
@@ -49,6 +49,8 @@ export function Devices(props: { stats: SiteStats; onFilter?: (filter: Filter) =
       ),
       action: (
         <Details
+          shown={NARROW_ROWS}
+          shownWide={PANEL_ROWS}
           title={title}
           dimension={id}
           nameLabel={nameLabel}

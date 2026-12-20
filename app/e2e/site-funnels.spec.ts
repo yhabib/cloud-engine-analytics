@@ -83,13 +83,11 @@ test("site funnels: owner with no funnels sees the empty state and link", async 
   await expect(page.locator("#funnels-site")).toHaveValue("shop");
 });
 
-test("site funnels: viewer with no funnels sees only the text", async ({ page }) => {
+test("site funnels: viewer with no funnels has no Funnels tab", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("e2e-viewer", "landing"));
   await page.goto("/site/?id=landing&range=30d");
-  await funnelsTab(page).click();
-  const panel = region(page);
-  await expect(panel).toContainText("This site has no funnels yet.");
-  await expect(panel.getByRole("link")).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "Events", exact: true })).toBeVisible();
+  await expect(funnelsTab(page)).toHaveCount(0);
 });
 
 test("site funnels: Realtime hides the Funnels tab", async ({ page }) => {

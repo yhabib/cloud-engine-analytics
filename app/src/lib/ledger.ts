@@ -108,6 +108,6 @@ export function rejectedText(value: unknown): string {
   const n = Number(value);
   if (!Number.isFinite(n) || n <= 0) return "";
   return n === 1
-    ? "1 beacon was turned away by the rate limit on these days."
-    : `${n.toLocaleString("en-US")} beacons were turned away by the rate limit on these days.`;
+    ? "1 page view was not counted: too many came at once."
+    : `${n.toLocaleString("en-US")} page views were not counted: too many came at once.`;
 }

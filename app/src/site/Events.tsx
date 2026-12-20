@@ -99,7 +99,8 @@ export function Events(props: {
   const lastDate = isoOfDay(stats.to);
   const ep = state.eventProps;
   const propsData = ep.status === "ready" && active !== null ? ep.data : null;
-  const rejected = rejectedText(stats.rejected);
+  // The line is for the owner, who can act on it.
+  const rejected = state.owner ? rejectedText(stats.rejected) : "";
   return (
     <>
       {items.length ? (
@@ -118,6 +119,7 @@ export function Events(props: {
             onFilter={props.onFilter}
           />
           <Details
+            label="Details"
             title="Events"
             dimension="events"
             nameLabel="Event"
@@ -195,6 +197,7 @@ function PropTabs(props: {
       body: <BarList items={items} limit={items.length} shared onFilter={onFilter} />,
       action: (
         <Details
+          label="Details"
           title={prop.name}
           noun="values"
           dimension={`prop-${prop.name}`}

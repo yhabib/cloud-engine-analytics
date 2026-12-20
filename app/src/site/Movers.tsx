@@ -29,7 +29,7 @@ export function Movers(props: { state: SiteState; stats: SiteStats; onFilter?: (
       <h2 class="movers-title" id="movers-title">
         What changed
       </h2>
-      {all.length === 0 && <p class="movers-none">No row changed against the period before.</p>}
+      {all.length === 0 && <p class="movers-none">Nothing changed much against the period before.</p>}
       <ul class="movers-list">
         {all.slice(0, SHOWN).map((m) => {
           const body = (
@@ -37,6 +37,7 @@ export function Movers(props: { state: SiteState; stats: SiteStats; onFilter?: (
               <span class={m.delta > 0 ? "mover-delta mover-delta--up" : "mover-delta mover-delta--down"}>
                 <span aria-hidden="true">{m.delta > 0 ? "▲" : "▼"}</span> {signed(m.delta)}
               </span>
+              <span class="mover-kind">{MOVER_DIMENSIONS[m.dimension]}</span>
               <span class={m.dimension === "path" ? "mover-label mover-label--path" : "mover-label"}>{m.label}</span>
             </>
           );
