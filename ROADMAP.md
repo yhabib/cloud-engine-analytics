@@ -17,7 +17,6 @@ Tracker:
 
 Dashboard:
 
-- Hour-of-day view for ranges longer than one day.
 - Notes on the chart that all owners and viewers of a site see. Today a note stays in one browser.
 - Email reports.
 
