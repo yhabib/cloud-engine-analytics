@@ -14,9 +14,12 @@ test("sites list shows fixture sites, totals, canister status and search", async
     await expect(landing.locator(".s-spark rect")).toHaveCount(24);
     await expect(landing.locator(".s-meta")).toContainText("237");
     await expect(shop).toContainText("48");
-    await expect(page.locator("#say")).toHaveText("2 sites had 190 visitors in the last 24 hours.");
-    await expect(page.locator("#say b")).toHaveText("190 visitors");
-    await expect(page.locator(".say-sub")).toHaveText("Down 2% on the 24 hours before.");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Sites");
+    const summary = page.locator("[data-sites-summary]");
+    await expect(summary).toHaveText("2 sites, 190 visitors in the last 24 hours.▼ Down 2% on the 24 hours before");
+    await expect(summary.locator('[data-change="down"]')).toHaveCSS("color", "rgb(192, 48, 31)");
+    await expect(page.locator(".dash-sky, .say-h1")).toHaveCount(0);
+    await expect(landing.locator("[data-change]")).toHaveText("▼ Down 3%");
     const status = page.locator("[data-canister-status]");
     await expect(status).toContainText("5.00 T cycles");
     await expect(status).toContainText("4.0 MiB");
@@ -96,18 +99,54 @@ test("hovering a bar shows the same UTC hour across all rows", async ({ page }) 
   await expect(page.locator(".s-head .hour")).toHaveText("13:00, this hour so far");
   await expect(rows.locator(".s-cell.big")).toHaveText(["3", "2"]);
 
-  await page.locator("#say").hover();
+  await page.getByRole("heading", { name: "Sites" }).hover();
   await expect(page.locator(".s-head")).toContainText("Visitors per hour, last 24 hours");
   await expect(rows.locator(".s-cell.big")).toHaveText(["142", "48"]);
   await landingBars.dispatchEvent("pointermove", { pointerType: "touch", clientX: box.x + 10 });
   await expect(page.locator(".s-head .hour")).toHaveCount(0);
 });
 
-test("the headline names a single public site without showing its host", async ({ page }) => {
+test("a visitor sees a single public site without its host, and no Add a site row", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("e2e-signed-out", "1"));
   await page.goto("/");
-  await expect(page.locator("#say")).toHaveText("landing had 142 visitors in the last 24 hours.");
+  await expect(page.locator("[data-sites-summary]")).toContainText("1 site, 142 visitors in the last 24 hours.");
   await expect(page.locator("[data-site-card] .s-name")).toHaveText("landing");
+  await expect(page.locator("[data-add-row]")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Add site" })).toHaveCount(0);
+});
+
+test("the list is a panel, and an owner with few sites gets an Add a site row", async ({ page }) => {
+  await page.goto(`/?canister=${CANISTER}`);
+  const panel = page.locator(".sites-panel");
+  await expect(panel.locator("[data-site-card]")).toHaveCount(2);
+  await expect(panel).toHaveCSS("border-top-left-radius", "12px");
+  await expect(panel).toHaveCSS("border-top-width", "1px");
+  const add = panel.locator("[data-add-row]");
+  await expect(add).toHaveText("+ Add a site");
+  await expect(add).toHaveCSS("border-top-style", "dashed");
+  await expect(add).toHaveAttribute("href", `/settings/?canister=${CANISTER}#add-site`);
+  await expect(page.locator("[data-canister-status].panel")).toBeVisible();
+
+  // The row is not a search result.
+  await page.getByLabel("Search sites").fill("shop");
+  await expect(add).toHaveCount(0);
+});
+
+test("the hour bars use the data colour, and the Add a site row leaves with four sites", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("e2e-ledger-sites", "1"));
+  await page.goto("/");
+  await expect(page.locator("[data-site-card]")).toHaveCount(4);
+  await expect(page.locator("[data-add-row]")).toHaveCount(0);
+  const data = await page.evaluate(() => {
+    const probe = document.createElement("i");
+    probe.style.color = "var(--dash-data)";
+    document.body.append(probe);
+    const colour = getComputedStyle(probe).color;
+    probe.remove();
+    return colour;
+  });
+  await expect(page.locator('[data-site-card="landing"] .s-spark rect').first()).toHaveCSS("fill", data);
+  await expect(page.locator('[data-site-card="shop"] [data-change]')).toHaveText("0%");
 });
 
 test("a site row carries the canister query parameter", async ({ page }) => {

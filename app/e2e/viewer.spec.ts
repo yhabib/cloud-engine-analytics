@@ -55,3 +55,34 @@ test("a viewer sees no Add site in the switcher", async ({ page }) => {
   await expect(menu.getByRole("menuitem", { name: "Add site" })).toHaveCount(0);
   await expect(page.locator("[data-add-site]")).toHaveCount(0);
 });
+
+test("a viewer gets one line that says why the list can be short", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await viewerOf(page, "");
+  await page.goto("/?canister=aaaaa-aa");
+  await expect(page.locator("[data-site-card]")).toHaveCount(1);
+  const note = page.locator("[data-viewer-note]");
+  await expect(note).toContainText("You are signed in as a viewer. Owners see all sites.");
+  const principal = (await note.locator("[data-principal]").textContent()) ?? "";
+  expect(principal.length).toBeGreaterThan(5);
+  // The note names no hidden site and no count.
+  await expect(note).not.toContainText("shop");
+  await expect(note).not.toContainText(/\d+ (more |other |hidden )?sites?/);
+  await note.getByRole("button", { name: "Copy" }).click();
+  await expect(note.getByRole("button", { name: "Copied" })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(principal);
+  await expect(note.getByRole("link", { name: "See the add_owner command in Settings" })).toHaveAttribute(
+    "href",
+    "/settings/?canister=aaaaa-aa",
+  );
+});
+
+test("an owner and a signed-out visitor get no viewer line", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("[data-site-card]")).toHaveCount(2);
+  await expect(page.locator("[data-viewer-note]")).toHaveCount(0);
+  await page.evaluate(() => localStorage.setItem("e2e-signed-out", "1"));
+  await page.reload();
+  await expect(page.locator("[data-site-card]")).toHaveCount(1);
+  await expect(page.locator("[data-viewer-note]")).toHaveCount(0);
+});
