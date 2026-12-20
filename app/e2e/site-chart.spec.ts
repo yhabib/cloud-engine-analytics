@@ -553,3 +553,12 @@ test.describe("foot of the overview panel", () => {
     });
   }
 });
+
+test("with no data in the period before, each tile says New", async ({ page }) => {
+  await page.clock.setFixedTime(NOW);
+  await page.goto(`${SITE}&range=12m`);
+  const changes = page.locator("#metrics .metric-change [role=img]");
+  await expect(changes).toHaveText(["New", "New", "New", "New", "New", "New"]);
+  await expect(changes.first()).toHaveAccessibleName("No data in the period before");
+  await expect(changes.first()).toHaveAttribute("title", "No data in the period before");
+});
