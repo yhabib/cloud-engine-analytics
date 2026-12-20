@@ -296,7 +296,7 @@ test("Realtime labels the time windows and its tiles are plain", async ({ page }
   await expect(labels).toHaveCount(2);
   const metrics = page.locator("#metrics");
   const metricsBox = await metrics.boundingBox();
-  const lists = await page.locator(".ledger-cols").boundingBox();
+  const lists = await page.locator(".ledger-grid").boundingBox();
   const first = await labels.nth(0).boundingBox();
   const second = await labels.nth(1).boundingBox();
   expect(first && metricsBox && first.y + first.height <= metricsBox.y + 1).toBe(true);
