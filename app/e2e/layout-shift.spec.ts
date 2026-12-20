@@ -112,6 +112,23 @@ const LOADS: { name: string; url: string; ready: string; seed: Record<string, st
     ready: ".panel-empty",
     seed: { ...BACK, "e2e-empty-stats": "1" },
   },
+  {
+    name: "site page, Realtime",
+    url: "/site/?id=landing&range=realtime",
+    ready: ".ledger-row .ledger-key",
+    seed: BACK,
+  },
+  {
+    name: "site page, a filter",
+    url: "/site/?id=landing&f.device=Mobile",
+    ready: ".ledger-row .ledger-key",
+    seed: BACK,
+  },
+  { name: "site page, by hour", url: "/site/?id=landing&view=hours", ready: ".heat-grid", seed: BACK },
+  { name: "site page, no data yet", url: "/site/?id=beta", ready: "main", seed: { ...BACK, "e2e-ledger-sites": "1" } },
+  { name: "site page, unknown site", url: "/site/?id=nope", ready: "main", seed: BACK },
+  { name: "site page, private and signed out", url: "/site/?id=shop", ready: "main", seed: { "e2e-signed-out": "1" } },
+  { name: "site page, an error", url: "/site/?id=landing", ready: "main", seed: { ...BACK, "e2e-fail-stats": "1" } },
   { name: "sites page", url: "/", ready: "[data-site-card]", seed: BACK },
   { name: "sites page, 4 sites", url: "/", ready: "[data-site-card]", seed: { ...BACK, "e2e-ledger-sites": "1" } },
   {
