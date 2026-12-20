@@ -176,6 +176,7 @@ export function createSiteStore({
       live: null,
       sites: [],
       owner: false,
+      isPublic: null,
       notes: [],
       noteError: "",
       goals: IDLE_GOALS,
@@ -634,15 +635,18 @@ export function createSiteStore({
     try {
       const zonePromise = settled(() => client.siteTimeZone(site), UTC_SITE_ZONE);
       let ids: string[] = [];
+      let isPublic: boolean | null = null;
       try {
         if (signedIn) {
           const listed = await client.listSites();
           if (started !== session) return;
           ids = listed.map((s) => s.id);
+          isPublic = listed.find((s) => s.id === site)?.isPublic ?? null;
           isOwner = true;
         } else {
           ids = await client.listPublicSites();
           if (started !== session) return;
+          if (ids.includes(site)) isPublic = true;
         }
       } catch {
         if (started !== session) return;
@@ -676,6 +680,7 @@ export function createSiteStore({
         sites: sitesWith(ids, site),
         notes: Array.isArray(listedNotes) ? listedNotes : [],
         owner: isOwner,
+        isPublic,
         siteZone,
         funnels: { ...listedFunnels, selected },
       });
