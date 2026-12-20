@@ -5,7 +5,7 @@ import { placeMenu } from "../components/Menu.tsx";
 import { subline } from "../lib/headline.ts";
 import { bucketKey, dataSinceLabel, firstDataIndex, partialIndex } from "../lib/plot.ts";
 import { chartMetric, kindOf, previousSeriesOf, seriesOf } from "../lib/series.ts";
-import { type Bucket, formatMetric, METRICS, NOTE_RANGE, RANGES, unitOf } from "../lib/shared.ts";
+import { type Bucket, buckets, formatMetric, METRICS, NOTE_RANGE, RANGES, unitOf } from "../lib/shared.ts";
 import { type DayTop, findSpikes, type Spike, weekdayOf } from "../lib/spikes.ts";
 import { siteToday } from "../lib/site-zone.ts";
 import { olderDaysNote, zoneNote } from "../lib/zone.ts";
@@ -85,16 +85,25 @@ export function ChartPanel({ state, actions }: { state: SiteState; actions: Site
   // A site whose data fills less than half of the range: the chart starts at the first stored day.
   const lead = firstDataIndex(fullSeries, firstDay, kind === "month");
   const cut = lead > fullSeries.length / 2 ? lead : 0;
-  const series = useMemo(() => fullSeries.slice(cut), [fullSeries, cut]);
-  const previous = useMemo(() => fullPrevious.slice(cut), [fullPrevious, cut]);
-  const partial = useMemo(() => (kind ? partialIndex(series, kind, today, Date.now()) : -1), [series, kind, today]);
+  // Data in one month only: one point says little, so the chart shows that month by day.
+  const byDay = kind === "month" && cut > 0 && cut === fullSeries.length - 1 && firstDay !== null && !!stats;
+  const plotKind = byDay ? "day" : kind;
+  const series = useMemo(
+    () => (byDay ? buckets(stats.days, "30d", firstDay, stats.to, stats.durations) : fullSeries.slice(cut)),
+    [byDay, stats, firstDay, fullSeries, cut],
+  );
+  const previous = useMemo(() => (byDay ? [] : fullPrevious.slice(cut)), [byDay, fullPrevious, cut]);
+  const partial = useMemo(
+    () => (plotKind ? partialIndex(series, plotKind, today, Date.now()) : -1),
+    [series, plotKind, today],
+  );
   // A period before with no data draws no line and has no legend entry.
   const shownPrevious = useMemo(
     () => (mode !== "off" && previous.some((b) => b.views || b.sessions || b.visitors) ? previous : []),
     [mode, previous],
   );
-  const hasNote = kind === "day" && state.notes.some((note) => series.some((b) => b.start === note.day));
-  if (!stats || !kind) return null;
+  const hasNote = plotKind === "day" && state.notes.some((note) => series.some((b) => b.start === note.day));
+  if (!stats || !kind || !plotKind) return null;
 
   const previousDuration =
     (kind === "day" || kind === "month") && state.previousRows?.kind === "days"
@@ -119,20 +128,20 @@ export function ChartPanel({ state, actions }: { state: SiteState; actions: Site
     },
     previous: state.previous?.total ? { ...state.previous.total, ...previousDuration } : null,
     compared: state.compared?.label ?? (comparable ? "the period before" : null),
-    series: kind === "day" ? series : [],
+    series: plotKind === "day" ? series : [],
   });
   const tone = line.change?.good == null ? undefined : line.change.good ? "overview-up" : "overview-down";
-  const zoomable = kind === "day" && series.length > 2;
+  const zoomable = plotKind === "day" && series.length > 2;
   const older = !state.recut && olderDaysNote(siteZone, from);
   return (
     <section class="panel overview" id="overview" aria-label="Overview">
       <ReportChart
-        key={JSON.stringify([state.site, range, from, to, day, kind])}
+        key={JSON.stringify([state.site, range, from, to, day, plotKind])}
         Chart={Chart}
         state={state}
         actions={actions}
         stats={stats}
-        kind={kind}
+        kind={plotKind}
         metric={metric}
         multiDayRange={multiDayRange}
         duration={duration}
@@ -155,7 +164,7 @@ export function ChartPanel({ state, actions }: { state: SiteState; actions: Site
       />
       {!byHour &&
         (ChartAxis ? (
-          <ChartAxis series={series} range={range} kind={kind} zone={zone} site={siteZone} stale={stale} />
+          <ChartAxis series={series} range={range} kind={plotKind} zone={zone} site={siteZone} stale={stale} />
         ) : (
           <AxisFrame />
         ))}
@@ -189,7 +198,7 @@ export function ChartPanel({ state, actions }: { state: SiteState; actions: Site
                       ? "Last year"
                       : (state.compared?.dates ?? null)
               }
-              partial={partial >= 0 ? partialText(kind) : null}
+              partial={partial >= 0 ? partialText(plotKind) : null}
               note={hasNote}
               onBack={range === "custom" ? () => actions.selectRange("30d") : undefined}
             />

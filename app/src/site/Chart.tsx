@@ -371,13 +371,15 @@ export function ChartAxis({
               <span
                 key={index}
                 class={
-                  end
-                    ? "plot-axis-label plot-axis-label--end"
-                    : kind === "month" && (series.length - 1 - index) % 3 !== 0
-                      ? "plot-axis-label plot-axis-label--minor"
-                      : "plot-axis-label"
+                  series.length === 1
+                    ? "plot-axis-label plot-axis-label--only"
+                    : end
+                      ? "plot-axis-label plot-axis-label--end"
+                      : kind === "month" && (series.length - 1 - index) % 3 !== 0
+                        ? "plot-axis-label plot-axis-label--minor"
+                        : "plot-axis-label"
                 }
-                style={{ left: end ? undefined : `${(index / series.length) * 100}%` }}
+                style={{ left: end || series.length === 1 ? undefined : `${(index / series.length) * 100}%` }}
               >
                 {text}
               </span>

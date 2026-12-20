@@ -649,11 +649,29 @@ test("data that fills less than half of the range: the chart starts at the first
   await page.mouse.move(box.x + box.width * 0.1, box.y + box.height / 2);
   await expect(plot.locator(".plot-tip-date")).toHaveText("Wednesday, Dec 2");
 
-  // One month of data is one dot. 30 days with 17 days of data keep the whole range and the gap.
+  // 12 months with data in one month only show that month by day.
   await page.addInitScript(() => localStorage.setItem("e2e-first-day", "3"));
+  await page.goto(`${SITE}&range=12m`);
+  await expect(page.locator("#data-since")).toHaveText("Data since Dec 3");
+  await expect(labels).toHaveText(["Dec 3", "Today"]);
+  await expect(plot.locator("circle.plot-dot")).toHaveCount(4);
+  await expect(page.locator("#plot-legend")).toContainText("Today so far");
+  await page.mouse.move(box.x + box.width * 0.1, box.y + box.height / 2);
+  await expect(plot.locator(".plot-tip-date")).toHaveText("Thursday, Dec 3");
+  await page.mouse.move(0, 0);
+
+  // One day of data is one dot, and its label is below it.
+  await page.addInitScript(() => localStorage.setItem("e2e-first-day", "0"));
   await page.goto(`${SITE}&range=12m`);
   await expect(plot.locator("circle.plot-dot")).toHaveCount(1);
   await expect(plot.locator("path.plot-line")).toHaveCount(0);
+  await expect(labels).toHaveText(["Today"]);
+  const dot = await plot.locator("circle.plot-dot").boundingBox();
+  const label = await labels.boundingBox();
+  if (!dot || !label) throw new Error("The dot or its label has no bounds");
+  expect(Math.abs(dot.x + dot.width / 2 - (label.x + label.width / 2))).toBeLessThan(2);
+
+  // 30 days with 17 days of data keep the whole range and the gap.
   await page.addInitScript(() => localStorage.setItem("e2e-first-day", "16"));
   await page.goto(`${SITE}&range=30d`);
   await expect(page.locator("#data-since")).toHaveCount(0);
