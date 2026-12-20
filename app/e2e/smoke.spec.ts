@@ -18,7 +18,7 @@ test("dashboard smoke", async ({ page }) => {
   });
 
   const panels: Record<string, string[]> = {
-    Sources: ["Referrers", "Source", "Medium", "Campaign", "Ref"],
+    Sources: ["Channels", "Referrers", "Source", "Medium", "Campaign", "Ref"],
     Pages: ["Top pages", "Entry pages", "Exit pages", "Bounce rate"],
     Countries: ["Countries", "Languages"],
   };
