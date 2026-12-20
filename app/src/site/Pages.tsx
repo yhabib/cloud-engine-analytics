@@ -3,7 +3,7 @@ import { docsUrl } from "../lib/docs-url.ts";
 import { durationText, engagementRows, hasEngagement } from "../lib/engagement.ts";
 import { bounceRows, entryRows, exitRows, sortBy, visitorsOf } from "../lib/ledger.ts";
 import type { Filter } from "../lib/shared.ts";
-import { BarList, PANEL_ROWS } from "./BarList.tsx";
+import { BarList, NARROW_ROWS, PANEL_ROWS } from "./BarList.tsx";
 import { Details } from "./Details.tsx";
 import { keyFilter } from "./row-filters.ts";
 import type { SiteStats } from "./types.ts";
@@ -53,6 +53,7 @@ export function Pages(props: {
     ),
     action: (
       <Details
+        shown={NARROW_ROWS}
         title={title}
         noun={noun}
         dimension={id}
@@ -102,6 +103,7 @@ export function Pages(props: {
       ),
       action: (
         <Details
+          shown={NARROW_ROWS}
           title="Engagement"
           noun="pages"
           dimension="engagement"

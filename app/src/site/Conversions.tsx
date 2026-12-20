@@ -27,20 +27,24 @@ export function Conversions(props: {
     if (noteRequest) setPicked("notes");
   }
 
+  const { goals, funnels } = state;
+  const hasGoals = (goals.data?.goals.length ?? 0) > 0;
+  const hasFunnels = (funnels.list?.length ?? 0) > 0;
+  // A viewer cannot add a goal or a funnel, so an empty tab says nothing to them.
   const tabs: TabSpec[] = [];
-  if (!realtime) tabs.push({ id: "goals", title: "Goals", body: <Goals state={state} onFilter={onFilter} /> });
+  if (!realtime && (state.owner || hasGoals))
+    tabs.push({ id: "goals", title: "Goals", body: <Goals state={state} onFilter={onFilter} /> });
   tabs.push({
     id: "events",
     title: "Events",
     body: <Events state={state} onSelect={actions.selectEvent} onFilter={onFilter} />,
   });
-  if (!realtime) tabs.push({ id: "funnels", title: "Funnels", body: <Funnels state={state} actions={actions} /> });
+  if (!realtime && (state.owner || hasFunnels || funnelAsked))
+    tabs.push({ id: "funnels", title: "Funnels", body: <Funnels state={state} actions={actions} /> });
 
   // The first tab with data, else Goals. Goals keeps the place while it loads, so the panel does not jump twice.
-  const { goals, funnels } = state;
-  const goalsFirst = goals.status === "idle" || goals.status === "loading" || (goals.data?.goals.length ?? 0) > 0;
+  const goalsFirst = hasGoals || (state.owner && (goals.status === "idle" || goals.status === "loading"));
   const hasEvents = (state.stats?.events.length ?? 0) > 0;
-  const hasFunnels = (funnels.list?.length ?? 0) > 0;
   const first = realtime
     ? "events"
     : funnelAsked && (hasFunnels || !funnels.list)
@@ -51,7 +55,9 @@ export function Conversions(props: {
           ? "events"
           : hasFunnels
             ? "funnels"
-            : "goals";
+            : state.owner
+              ? "goals"
+              : "events";
   const selected = picked !== null && (picked === "notes" || tabs.some((t) => t.id === picked)) ? picked : first;
 
   if (state.owner && state.site) {

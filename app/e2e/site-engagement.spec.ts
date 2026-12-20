@@ -15,7 +15,7 @@ test("Engagement shows time on page and scroll depth, with searchable CSV detail
   await expect(rows.first().getByLabel("Scroll depth 64%")).toBeVisible();
   await expect(rows.last().locator(".ledger-bar")).toHaveCount(0);
 
-  await page.getByRole("button", { name: /^All \d+ pages$/ }).click();
+  await page.locator(".ledger-section--pages").getByRole("button", { name: "Details", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Engagement" });
   await expect(dialog.getByRole("columnheader")).toHaveText(["Page", "Time on page", "Scroll depth (%)"]);
   const detailRows = dialog.locator("tbody").getByRole("row");

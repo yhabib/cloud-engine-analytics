@@ -4,7 +4,7 @@ import { type CountryRow, countryPlaces, flagOf } from "../lib/countries.ts";
 import { languageName } from "../lib/languages.ts";
 import { grouped, sortBy, visitorsOf } from "../lib/ledger.ts";
 import type { Filter } from "../lib/shared.ts";
-import { BarList, Empty, PANEL_ROWS } from "./BarList.tsx";
+import { BarList, Empty, NARROW_ROWS, PANEL_ROWS } from "./BarList.tsx";
 import { Details } from "./Details.tsx";
 import { LazyWorldMap } from "./LazyWorldMap.tsx";
 import { countryFilter, keyFilter } from "./row-filters.ts";
@@ -33,13 +33,16 @@ export function Places(props: { stats: SiteStats; note?: ComponentChildren; onFi
     ...c,
     value: visitorsOf(c),
   }));
-  const countryItems = countryRows.map((c) => ({
-    id: c.key || "unknown",
-    label: label(c),
-    value: c.value,
-    filter: countryFilter(c.key, timeZones, source),
-    name: c.name,
-  }));
+  // A visitor with no country is not a row: the line under the list counts the known ones.
+  const countryItems = countryRows
+    .filter((c) => c.key)
+    .map((c) => ({
+      id: c.key,
+      label: label(c),
+      value: c.value,
+      filter: countryFilter(c.key, timeZones, source),
+      name: c.name,
+    }));
   const languageRows = sortBy<SiteStats["languages"][number]>(languages, visitorsOf).map((r) => ({
     key: r.key,
     name: languageName(r.key),
@@ -55,6 +58,7 @@ export function Places(props: { stats: SiteStats; note?: ComponentChildren; onFi
   const note = <p class="ledger-note">{source === "ip" ? NOTE_IP : NOTE_TIME_ZONE}</p>;
   const countryDetails = (
     <Details
+      shown={NARROW_ROWS}
       title="Countries"
       dimension="countries"
       nameLabel="Country"
@@ -90,8 +94,7 @@ export function Places(props: { stats: SiteStats; note?: ComponentChildren; onFi
                 onFilter={props.onFilter}
                 columns={{ name: "Country", value: "Visitors" }}
               />
-              {countryRows.length > 0 && note}
-              {partial}
+              {partial || (countryRows.length > 0 && note)}
             </>
           ),
           action: countryDetails,
@@ -128,6 +131,7 @@ export function Places(props: { stats: SiteStats; note?: ComponentChildren; onFi
           ),
           action: (
             <Details
+              shown={NARROW_ROWS}
               title="Languages"
               dimension="languages"
               nameLabel="Language"

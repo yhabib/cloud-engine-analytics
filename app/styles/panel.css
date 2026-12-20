@@ -157,6 +157,12 @@
   color: var(--dash-down);
 }
 
+.dash .mover-kind {
+  flex: none;
+  margin-right: -4px;
+  color: var(--dash-ink-3);
+}
+
 .dash .mover-label {
   min-width: 0;
   overflow: hidden;

@@ -2,7 +2,7 @@ import { Tabs } from "../components/Tabs.tsx";
 import { channelRows, sourceName } from "../lib/channels.ts";
 import { noneLabel, referrerName, sortBy, visitorsOf } from "../lib/ledger.ts";
 import type { Filter, FilterDimension } from "../lib/shared.ts";
-import { BarList, PANEL_ROWS } from "./BarList.tsx";
+import { BarList, NARROW_ROWS, PANEL_ROWS } from "./BarList.tsx";
 import { Details } from "./Details.tsx";
 import { SourceIcon } from "./icons.tsx";
 import { keyFilter } from "./row-filters.ts";
@@ -54,6 +54,7 @@ export function Sources(props: { stats: SiteStats; onFilter?: (filter: Filter) =
       ),
       action: (
         <Details
+          shown={NARROW_ROWS}
           title={title}
           noun={noun}
           dimension={id}
@@ -93,6 +94,7 @@ export function Sources(props: { stats: SiteStats; onFilter?: (filter: Filter) =
     ),
     action: (
       <Details
+        shown={NARROW_ROWS}
         title="Channels"
         noun="channels"
         dimension="channels"

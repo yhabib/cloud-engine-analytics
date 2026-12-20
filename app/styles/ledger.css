@@ -237,6 +237,12 @@
     background 100ms ease;
 }
 
+/* A bar that ends behind the first letters has a straight end, so it reads as the start of a bar. */
+.dash .ledger-bar--short {
+  min-width: 4px;
+  border-radius: 6px 0 0 6px;
+}
+
 .dash .ledger-row::before {
   content: "";
   position: absolute;

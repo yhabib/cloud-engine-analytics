@@ -9,7 +9,12 @@ test("with a comparison the strip shows the four largest movers", async ({ page 
   const strip = page.getByRole("region", { name: "What changed" });
   const movers = strip.locator("button.mover");
   await expect(movers).toHaveCount(4);
-  await expect(movers).toHaveText(["▲ +270/", "▼ −216Chrome", "▲ +210Desktop", "▲ +180news.example"]);
+  await expect(movers).toHaveText([
+    "▲ +270Page/",
+    "▼ −216BrowserChrome",
+    "▲ +210ScreenDesktop",
+    "▲ +180Referrernews.example",
+  ]);
   await expect(movers.nth(1).locator(".mover-delta")).toHaveClass(/mover-delta--down/);
   await expect(movers.first()).toHaveAttribute("title", "Page /: 540 visitors, 270 before. Show only this");
   // The strip sits between the overview and the lists.

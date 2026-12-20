@@ -9,6 +9,8 @@ export type DetailsProps<Row extends DetailRow = DetailRow> = {
   label?: string;
   // A column before the name.
   lead?: { label: string; text: (row: Row) => string };
+  // The rows that the panel shows at each width. With no more rows than this, the link reads "Details".
+  shown?: number;
   // The plural in the foot link, "All 48 pages". Defaults to the lower case title.
   noun?: string;
   dimension: string;
@@ -53,7 +55,11 @@ export function Details<Row extends DetailRow>(props: DetailsProps<Row>) {
           setOpen(true);
         }}
       >
-        {props.label ?? `All ${rows.length} ${noun}`} <span aria-hidden="true">→</span>
+        {props.label ??
+          (rows.length <= (props.shown ?? 0)
+            ? "Details"
+            : `All ${rows.length} ${rows.length === 1 ? noun.replace(/ies$/, "y").replace(/s$/, "") : noun}`)}{" "}
+        <span aria-hidden="true">→</span>
       </button>
       {Dialog && (
         <Dialog

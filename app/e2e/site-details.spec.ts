@@ -75,7 +75,8 @@ test("Languages shows language names and opens the language report", async ({ pa
   const panel = page.getByRole("tabpanel", { name: "Languages" });
   await expect(panel.locator(".ledger-key").first()).toHaveText("English");
 
-  await page.getByRole("button", { name: /^All \d+ languages$/ }).click();
+  // The panel shows each of the 3 rows, so the link does not say "All".
+  await page.locator(".ledger-section--locations").getByRole("button", { name: "Details", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Languages" });
   await expect(dialog.getByRole("columnheader", { name: "Language", exact: true })).toBeVisible();
   await expect(dialog.locator("tbody").getByRole("row").first()).toContainText("English");
@@ -85,7 +86,7 @@ test("Languages shows language names and opens the language report", async ({ pa
 test("Events details list the events and download them as CSV", async ({ page }) => {
   await page.goto("/site/?id=landing");
   const panel = page.locator(".ledger-events");
-  const trigger = panel.getByRole("button", { name: /^All \d+ events$/ });
+  const trigger = panel.getByRole("button", { name: "Details", exact: true });
   await trigger.click();
   const dialog = page.getByRole("dialog", { name: "Events" });
   const rows = dialog.locator("tbody").getByRole("row");
@@ -112,7 +113,7 @@ test("Events details list the events and download them as CSV", async ({ page })
 test("Entry pages details list the entries, search them and name the CSV", async ({ page }) => {
   await page.goto("/site/?id=landing");
   await page.getByRole("tab", { name: "Entry pages", exact: true }).click();
-  await page.getByRole("button", { name: /^All \d+ entry pages$/ }).click();
+  await page.locator(".ledger-section--pages").getByRole("button", { name: "Details", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Entry pages" });
   await expect(dialog.getByRole("columnheader", { name: "Page" })).toBeVisible();
   await expect(dialog.getByRole("columnheader", { name: "Entries" })).toBeVisible();
