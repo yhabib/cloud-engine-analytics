@@ -80,6 +80,7 @@ export function Goals(props: { state: SiteState; onFilter?: (filter: Filter) => 
         onFilter={onFilter}
       />
       <Details
+        label="Details"
         title="Goals"
         dimension="goals"
         nameLabel="Goal"

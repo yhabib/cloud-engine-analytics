@@ -545,6 +545,17 @@
   margin-left: auto;
 }
 
+.dash .overview-since {
+  margin: 0;
+  color: var(--dash-ink-3);
+  font-family: var(--font-dash);
+  font-size: var(--t-13);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .dash .overview .overview-view .dash-chart-title {
   margin: 0;
 }

@@ -39,6 +39,11 @@ const CHECK = (
 export const EMPTY_TEXT = "No visitors in this period.";
 // The rows of a list in a panel. A narrow screen shows fewer, by a rule in ledger.css.
 export const PANEL_ROWS = 9;
+// The rows that a panel shows at each width.
+export const NARROW_ROWS = 6;
+
+// Below this percent of the name column a bar ends behind the first letters of its label.
+const SHORT_BAR = 12;
 
 export function Empty() {
   const { filters, onClear } = useContext(ActiveFilters);
@@ -147,7 +152,11 @@ export function BarList(props: {
                 </span>
               )}
               {value !== null && (
-                <span class="ledger-bar" style={`width:${barWidth(value, max)}%`} aria-hidden="true" />
+                <span
+                  class={barWidth(value, max) < SHORT_BAR ? "ledger-bar ledger-bar--short" : "ledger-bar"}
+                  style={`width:${barWidth(value, max)}%`}
+                  aria-hidden="true"
+                />
               )}
             </li>
           );

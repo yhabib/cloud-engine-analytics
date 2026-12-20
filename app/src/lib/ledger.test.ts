@@ -123,8 +123,8 @@ describe("ledger", () => {
 
   it("rejectedText", () => {
     expect(rejectedText(0)).toBe("");
-    expect(rejectedText(1)).toBe("1 beacon was turned away by the rate limit on these days.");
-    expect(rejectedText(1200)).toBe("1,200 beacons were turned away by the rate limit on these days.");
+    expect(rejectedText(1)).toBe("1 page view was not counted: too many came at once.");
+    expect(rejectedText(1200)).toBe("1,200 page views were not counted: too many came at once.");
   });
 });
 

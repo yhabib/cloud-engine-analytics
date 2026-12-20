@@ -48,8 +48,10 @@ export function MetricRow({
       title: describeVisitors ? VISITORS_NOTE : isDuration ? durationNote : undefined,
       "aria-describedby": describeVisitors ? "visitors-note" : undefined,
     };
-    const change = compared === null ? null : tileChange(current, previous, id, compared);
-    const tone = change?.direction === "new" ? "new" : change?.good == null ? "same" : change.good ? "good" : "bad";
+    // With no data in the period before, the tiles have no change line: the chart foot says it one time.
+    const found = compared === null ? null : tileChange(current, previous, id, compared);
+    const change = found?.direction === "new" ? null : found;
+    const tone = change?.good == null ? "same" : change.good ? "good" : "bad";
     const inner = (
       <>
         <span class="metric-label">{unit.charAt(0).toUpperCase() + unit.slice(1)}</span>
@@ -60,11 +62,7 @@ export function MetricRow({
           aria-hidden={!change || holdChanges || undefined}
         >
           {change && (
-            <span
-              role="img"
-              aria-label={change.label}
-              title={change.direction === "new" ? change.label : `from ${change.previous}`}
-            >
+            <span role="img" aria-label={change.label} title={`from ${change.previous}`}>
               {change.text}
             </span>
           )}

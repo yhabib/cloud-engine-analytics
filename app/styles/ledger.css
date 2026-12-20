@@ -237,6 +237,12 @@
     background 100ms ease;
 }
 
+/* A bar that ends behind the first letters has a straight end, so it reads as the start of a bar. */
+.dash .ledger-bar--short {
+  min-width: 4px;
+  border-radius: 6px 0 0 6px;
+}
+
 .dash .ledger-row::before {
   content: "";
   position: absolute;
@@ -660,6 +666,13 @@
 
   .dash .ledger-more:hover span {
     transform: translateX(2px);
+  }
+}
+
+/* A wide panel shows each row of this list, so the link is only for a narrow one. */
+@media (min-width: 900px) {
+  .dash .ledger-more--narrow {
+    display: none;
   }
 }
 

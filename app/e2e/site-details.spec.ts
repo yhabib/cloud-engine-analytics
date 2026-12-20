@@ -2,6 +2,8 @@ import { readFile } from "node:fs/promises";
 import { expect, test } from "./helpers.ts";
 
 test("Systems details show the full report and keep keyboard focus in the dialog", async ({ page }) => {
+  // A wide panel shows each of the 7 systems and has no foot link. A narrow one shows 6.
+  await page.setViewportSize({ width: 880, height: 900 });
   await page.goto("/site/?id=landing");
   await page.getByRole("tab", { name: "Systems", exact: true }).click();
   const panel = page.locator("#ledger-panel-systems");
@@ -54,6 +56,8 @@ test("Systems details show the full report and keep keyboard focus in the dialog
 });
 
 test("Systems CSV downloads the filtered rows with unfiltered shares", async ({ page }) => {
+  // A wide panel shows each of the 7 systems and has no foot link. A narrow one shows 6.
+  await page.setViewportSize({ width: 880, height: 900 });
   await page.goto("/site/?id=landing");
   await page.getByRole("tab", { name: "Systems", exact: true }).click();
   await page.getByRole("button", { name: /^All \d+ systems$/ }).click();
@@ -69,23 +73,18 @@ test("Systems CSV downloads the filtered rows with unfiltered shares", async ({ 
   expect(await readFile(await download.path(), "utf8")).toBe("\uFEFFSystem,Visitors,Share (%)\r\nFreeBSD,20,2\r\n");
 });
 
-test("Languages shows language names and opens the language report", async ({ page }) => {
+test("Languages shows language names, and no foot link when the panel shows each row", async ({ page }) => {
   await page.goto("/site/?id=landing");
   await page.getByRole("tab", { name: "Languages" }).click();
   const panel = page.getByRole("tabpanel", { name: "Languages" });
-  await expect(panel.locator(".ledger-key").first()).toHaveText("English");
-
-  await page.getByRole("button", { name: /^All \d+ languages$/ }).click();
-  const dialog = page.getByRole("dialog", { name: "Languages" });
-  await expect(dialog.getByRole("columnheader", { name: "Language", exact: true })).toBeVisible();
-  await expect(dialog.locator("tbody").getByRole("row").first()).toContainText("English");
-  await expect(dialog.getByRole("status")).toHaveText("3 of 3 rows");
+  await expect(panel.locator(".ledger-key")).toHaveText(["English", "German", "French"]);
+  await expect(page.locator(".ledger-section--locations .ledger-more")).toHaveCount(0);
 });
 
 test("Events details list the events and download them as CSV", async ({ page }) => {
   await page.goto("/site/?id=landing");
   const panel = page.locator(".ledger-events");
-  const trigger = panel.getByRole("button", { name: /^All \d+ events$/ });
+  const trigger = panel.getByRole("button", { name: "Details", exact: true });
   await trigger.click();
   const dialog = page.getByRole("dialog", { name: "Events" });
   const rows = dialog.locator("tbody").getByRole("row");
@@ -110,14 +109,16 @@ test("Events details list the events and download them as CSV", async ({ page })
 });
 
 test("Entry pages details list the entries, search them and name the CSV", async ({ page }) => {
+  // The link shows only for a list that is longer than the panel.
+  await page.addInitScript(() => localStorage.setItem("e2e-more-pages", "7"));
   await page.goto("/site/?id=landing");
   await page.getByRole("tab", { name: "Entry pages", exact: true }).click();
-  await page.getByRole("button", { name: /^All \d+ entry pages$/ }).click();
+  await page.getByRole("button", { name: "All 10 entry pages", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Entry pages" });
   await expect(dialog.getByRole("columnheader", { name: "Page" })).toBeVisible();
   await expect(dialog.getByRole("columnheader", { name: "Entries" })).toBeVisible();
   const rows = dialog.locator("tbody").getByRole("row");
-  await expect(rows).toHaveCount(3);
+  await expect(rows).toHaveCount(10);
   await dialog.getByRole("searchbox", { name: "Search" }).fill("docs");
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText("/docs/");
@@ -130,6 +131,8 @@ test("Entry pages details list the entries, search them and name the CSV", async
 });
 
 test("the chart shows no tip while a dialog is open", async ({ page }) => {
+  // A wide panel shows each of the 7 systems and has no foot link. A narrow one shows 6.
+  await page.setViewportSize({ width: 880, height: 900 });
   await page.goto("/site/?id=landing");
   await page.getByRole("tab", { name: "Systems", exact: true }).click();
   await page.getByRole("button", { name: /^All \d+ systems$/ }).click();

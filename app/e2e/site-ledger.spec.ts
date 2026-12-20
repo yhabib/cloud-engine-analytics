@@ -115,7 +115,9 @@ test("events: names, counts and rates of visitors", async ({ page }) => {
   await expect(rows.nth(0).locator(".ledger-second")).toHaveAttribute("aria-label", "120 times");
   await expect(events.locator(".ledger-colhead")).toHaveText("EventVisitorsRateTimes");
   await expect(rows.nth(1).locator(".ledger-key")).toHaveText("download");
-  await expect(page.locator(".ledger-rejected-note")).toContainText("7 beacons were turned away");
+  await expect(page.locator(".ledger-rejected-note")).toContainText(
+    "7 page views were not counted: too many came at once.",
+  );
 });
 
 for (const width of [360, 1280]) {
@@ -346,4 +348,26 @@ test("Tab reaches each row one time", async ({ page }) => {
   }
   await page.keyboard.press("Tab");
   await expect(page.locator("#ledger-panel-referrers :focus")).toHaveCount(0);
+});
+
+test("a viewer does not see the line about page views that were not counted", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("e2e-viewer", "landing"));
+  await page.goto(SITE);
+  await expect(page.locator(".ledger-events .ledger-row")).toHaveCount(2);
+  await expect(page.locator(".ledger-rejected-note")).toHaveCount(0);
+});
+
+test("a bar that ends behind the first letters has a straight end", async ({ page }) => {
+  const row = (key: string, n: number) => ({ key, views: n, sessions: n, visitors: n });
+  await page.addInitScript(
+    (rows) => localStorage.setItem("e2e-countries", JSON.stringify(rows)),
+    [row("FR", 300), row("DE", 6)],
+  );
+  await page.goto(SITE);
+  const bars = page.getByRole("tabpanel", { name: "Countries", exact: true }).locator(".ledger-bar");
+  await expect(bars).toHaveCount(2);
+  await expect(bars.first()).not.toHaveClass(/ledger-bar--short/);
+  await expect(bars.last()).toHaveClass(/ledger-bar--short/);
+  expect(await bars.last().evaluate((el) => getComputedStyle(el).borderTopRightRadius)).toBe("0px");
+  expect((await bars.last().boundingBox())!.width).toBeGreaterThanOrEqual(4);
 });

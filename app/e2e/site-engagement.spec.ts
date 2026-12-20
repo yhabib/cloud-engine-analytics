@@ -15,25 +15,30 @@ test("Engagement shows time on page and scroll depth, with searchable CSV detail
   await expect(rows.first().getByLabel("Scroll depth 64%")).toBeVisible();
   await expect(rows.last().locator(".ledger-bar")).toHaveCount(0);
 
-  await page.getByRole("button", { name: /^All \d+ pages$/ }).click();
+  // The panel shows each of the 3 pages, so it has no foot link.
+  await expect(page.locator(".ledger-section--pages .ledger-more")).toHaveCount(0);
+  await page.evaluate(() => localStorage.setItem("e2e-more-pages", "7"));
+  await page.reload();
+  await tabs.getByRole("tab", { name: "Engagement" }).click();
+  await page.getByRole("button", { name: "All 10 pages", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Engagement" });
   await expect(dialog.getByRole("columnheader")).toHaveText(["Page", "Time on page", "Scroll depth (%)"]);
   const detailRows = dialog.locator("tbody").getByRole("row");
   await expect(detailRows.first().getByRole("cell")).toHaveText(["/", "1m 32s", "64%"]);
-  await expect(detailRows.last().getByRole("cell")).toHaveText(["/pricing", "", ""]);
+  await expect(detailRows.nth(2).getByRole("cell")).toHaveText(["/pricing", "", ""]);
   const search = dialog.getByRole("searchbox", { name: "Search" });
   await search.fill("pricing");
-  await expect(dialog.getByRole("status")).toHaveText("1 of 3 rows");
+  await expect(dialog.getByRole("status")).toHaveText("1 of 10 rows");
   await expect(detailRows).toHaveText("/pricing");
   await search.clear();
-  await expect(dialog.getByRole("status")).toHaveText("3 of 3 rows");
+  await expect(dialog.getByRole("status")).toHaveText("10 of 10 rows");
 
   const [download] = await Promise.all([
     page.waitForEvent("download"),
     dialog.getByRole("button", { name: "Download CSV" }).click(),
   ]);
   expect(download.suggestedFilename()).toMatch(/^landing-engagement-\d{4}-\d{2}-\d{2}-\d{4}-\d{2}-\d{2}\.csv$/);
-  expect(await readFile(await download.path(), "utf8")).toBe(
+  expect(await readFile(await download.path(), "utf8")).toContain(
     "\uFEFFPage,Time on page (s),Scroll depth (%)\r\n/,92,64\r\n/docs/,45,75\r\n/pricing,,\r\n",
   );
 });

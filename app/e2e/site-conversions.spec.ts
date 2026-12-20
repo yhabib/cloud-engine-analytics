@@ -19,15 +19,15 @@ test("a site with no goals, no events and no funnels shows one panel with one ne
   await expect(page.getByRole("heading", { name: /^(Goals|Events|Funnels|Notes)$/ })).toHaveCount(0);
 });
 
-test("a viewer has three tabs and no link to the settings", async ({ page }) => {
+test("a viewer of a site with no goals and no funnels sees only Events", async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem("e2e-empty-stats", "1");
     localStorage.setItem("e2e-viewer", "landing");
   });
   await page.goto(SITE);
-  await expect(tabs(page)).toHaveText(["Goals", "Events", "Funnels"]);
+  await expect(tabs(page)).toHaveText(["Events"]);
   const panel = page.locator(".ledger-section--conversions");
-  await expect(panel.locator(".panel-empty:visible")).toHaveText("This site has no goals yet.");
+  await expect(panel.locator(".panel-empty:visible")).toContainText("No custom events in this period.");
   await expect(panel.getByRole("link")).toHaveCount(0);
 });
 

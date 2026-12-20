@@ -130,13 +130,15 @@ function stats(site: string, from: number, to: number) {
           views: Math.round(r.views * scale),
           visitors: Math.round(r.visitors * weight(n, first)),
         }));
+  // "e2e-more-pages" adds this number of pages, for a list that is longer than its panel.
+  const more = Array.from({ length: Number(localStorage.getItem("e2e-more-pages") ?? 0) }, (_, n) => `/more-${n + 1}`);
   return {
     site,
     from,
     to,
     total: sum(days),
     days,
-    paths: rows(src.paths),
+    paths: rows([...src.paths, ...more.map((key) => ({ key, views: 3, sessions: 2, visitors: 2 }))]),
     // The first referrer is new: it has no visitors in an older period.
     referrers: rows(e2eReferrers() ?? src.referrers, 0),
     utmSources: rows(src.utmSources),
@@ -155,8 +157,11 @@ function stats(site: string, from: number, to: number) {
       .filter((e) => e.day >= from && e.day <= to),
     durations,
     rejected: src.rejected,
-    engagement: site in data.stats ? src.engagement : [],
-    pages: src.pages,
+    engagement: [
+      ...(site in data.stats ? src.engagement : []),
+      ...more.map((key) => ({ key, seconds: 20, depth: 50, count: 1 })),
+    ],
+    pages: [...src.pages, ...more.map((key) => ({ key, views: 3, sessions: 2, exits: 1, bounces: 1 }))],
     exitPages: src.exitPages,
   };
 }

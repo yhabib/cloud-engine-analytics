@@ -16,7 +16,7 @@ test("event properties: select an event, read a tab, filter by a value and open 
   await expect(panel).toContainText("3 visitors");
   await expect(panel).toContainText("2 visitors");
 
-  await props.getByRole("button", { name: /^All \d+ values$/ }).click();
+  await props.getByRole("button", { name: "Details", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("cell", { name: "pro", exact: true })).toBeVisible();
   await expect(dialog.getByRole("cell", { name: "free", exact: true })).toBeVisible();

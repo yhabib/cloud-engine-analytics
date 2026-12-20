@@ -14,11 +14,12 @@ export type TileChange = {
 
 export const NO_DATA_BEFORE = "No data in the period before";
 
-const isEmpty = (count: Partial<Count> | null | undefined) =>
+export const isEmpty = (count: Partial<Count> | null | undefined) =>
   !count || !(count.views || count.sessions || count.visitors);
 
 // The change of one metric against the compared period. Null when no change can be given:
 // no value now, or a period before that has data but no value for this metric.
+// Two empty periods are "the same" for each metric, also for a rate that has no value then.
 export function tileChange(
   current: Partial<Count> | null | undefined,
   previous: Partial<Count> | null | undefined,
@@ -26,7 +27,7 @@ export function tileChange(
   compared = "the previous period",
 ): TileChange | null {
   const cur = metricValue(current, metric);
-  if (cur === null) return null;
+  if (cur === null) return previous && isEmpty(current) && isEmpty(previous) ? same(compared, "–") : null;
   const base = previous == null ? null : metricValue(previous, metric);
   if (base === null || base === 0) {
     if (cur === 0 && base === 0) return same(compared, formatMetric(base, metric));

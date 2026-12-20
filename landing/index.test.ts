@@ -353,13 +353,13 @@ test("features: the dashboard grid of seven cells", () => {
   assert.ok(html.indexOf('<section id="features"') < html.indexOf('<section id="compare"'));
   const { content } = labelledSection("features-title");
   assert.ok(content.includes('<p class="land-eyebrow"><b>03</b> The dashboard</p>'));
-  assert.deepEqual(elements(content, "h2").map(elementText), ["One page. One sentence. Each number that you need."]);
+  assert.deepEqual(elements(content, "h2").map(elementText), ["One page. Each number that you need."]);
   const cells = elements(content, "div").filter(({ attrs }) => classes(attrs).includes("land-cell"));
   assert.equal(cells.length, 7);
   assert.deepEqual(
     cells.map((c) => elementText(elements(c.content, "h3")[0])),
     [
-      "A sentence, not a wall of charts",
+      "Six numbers and one chart",
       "Now",
       "Where they come from",
       "What they read",

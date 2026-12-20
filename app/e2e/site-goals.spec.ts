@@ -56,14 +56,13 @@ test("site goals: owner with no goals sees empty state and link to settings", as
   await expect(page.locator("#goals-site")).toHaveValue("shop");
 });
 
-test("site goals: viewer with no goals sees only the empty text", async ({ page }) => {
+test("site goals: viewer with no goals has no Goals tab", async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem("e2e-viewer", "landing");
   });
   await page.goto("/site/?id=landing&range=30d");
-  const panel = await openGoals(page);
-  await expect(panel).toContainText("This site has no goals yet.");
-  await expect(panel.getByRole("link")).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "Events", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "Goals", exact: true })).toHaveCount(0);
 });
 
 test("site goals: Realtime hides the Goals tab", async ({ page }) => {
@@ -95,7 +94,7 @@ test("site goals: Details dialog lists goals and downloads CSV", async ({ page }
   });
   await page.goto("/site/?id=landing&range=30d");
   const panel = goalsPanel(page);
-  await panel.getByRole("button", { name: /^All \d+ goals$/ }).click();
+  await panel.getByRole("button", { name: "Details", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Goals" });
   const rows = dialog.locator("tbody").getByRole("row");
   await expect(rows).toHaveCount(2);
