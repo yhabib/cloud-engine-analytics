@@ -158,12 +158,16 @@ function SiteView({ site }: { site: string }) {
     return () => document.removeEventListener("keydown", onKey);
   }, []);
 
-  // A command of the palette that this page runs: the same actions as the single keys.
+  // A command of the palette that this page runs, with the guards of the single keys.
   const runCommand = (id: string) => {
     if (id.startsWith("range:")) actions.selectRange(id.slice(6));
-    else if (id.startsWith("metric:")) actions.selectMetric(id.slice(7));
-    else if (id === "custom") setPicker("range");
-    else if (id === "compare") actions.selectCompare({ mode: state.compare.mode === "off" ? "previous" : "off" });
+    else if (id.startsWith("metric:")) {
+      const metric = id.slice(7);
+      const kind = kindOf(view, siteToday(view.siteZone));
+      if (metric !== "visit-duration" || kind === "day" || kind === "month") actions.selectMetric(metric);
+    } else if (id === "custom") {
+      if (!stale && view.stats && view.from !== null && view.to !== null) setPicker("range");
+    } else if (id === "compare") actions.selectCompare({ mode: state.compare.mode === "off" ? "previous" : "off" });
     else if (id === "help") setHelp(true);
     else if (id === "filter") {
       const button = document.querySelector<HTMLButtonElement>(".bar .tool-btn");

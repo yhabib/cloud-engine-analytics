@@ -144,3 +144,18 @@ test("palette: on a phone the button opens it, it fits the screen, and Close clo
   await palette(page).getByRole("button", { name: "Close" }).click();
   await expect(palette(page)).toBeHidden();
 });
+
+test("palette: a metric command has the guard of its key (no visit duration for hours)", async ({ page }) => {
+  await page.goto(`${SITE}&range=today`);
+  await expect(page.getByRole("group", { name: "Period" })).toBeVisible();
+  await page.keyboard.press("Control+k");
+  await field(page).fill("visit duration");
+  await page.keyboard.press("Enter");
+  await expect(palette(page)).toBeHidden();
+  await expect(page).not.toHaveURL(/metric=visit-duration/);
+
+  await page.keyboard.press("Control+k");
+  await field(page).fill("bounce rate");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/metric=bounce-rate/);
+});
