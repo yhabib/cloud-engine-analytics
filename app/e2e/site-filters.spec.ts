@@ -251,3 +251,31 @@ test("the chip open button works with the keyboard", async ({ page }) => {
   await expect(menu(page)).toBeHidden();
   await expect(chipOpen(page)).toBeFocused();
 });
+
+test("Back removes the last filter and the last change of period, and a metric adds no step", async ({ page }) => {
+  await page.goto(`${SITE}&range=30d`);
+  await expect(tile(page)).not.toHaveText("");
+  await page.getByRole("button", { name: "7 days", exact: true }).click();
+  await expect(page).toHaveURL(/range=7d/);
+  await page.getByRole("button", { name: "/docs/", exact: true }).first().click();
+  await expect(filters(page)).toContainText("/docs/");
+  await page
+    .getByRole("group", { name: "Metrics" })
+    .getByRole("button", { name: /^Page views / })
+    .click();
+  await expect(page).toHaveURL(/metric=views/);
+
+  await page.goBack();
+  await expect(page).toHaveURL(/range=7d/);
+  await expect(page).not.toHaveURL(/f\.path/);
+  await expect(filters(page)).toHaveCount(0);
+  await expect(tile(page)).not.toHaveText("");
+
+  await page.goBack();
+  await expect(page).toHaveURL(/range=30d/);
+  await expect(page.getByRole("button", { name: "30 days", exact: true })).toHaveAttribute("aria-pressed", "true");
+
+  await page.goForward();
+  await expect(page).toHaveURL(/range=7d/);
+  await expect(page.getByRole("button", { name: "7 days", exact: true })).toHaveAttribute("aria-pressed", "true");
+});

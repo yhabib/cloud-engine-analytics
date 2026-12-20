@@ -65,6 +65,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 ### Changed
 
 - Landing page: the dashboard section shows the numbers with their change in place of the sentence that the dashboard no longer has. Its title is "One page. Each number that you need.".
+- Site page: the Back button of the browser undoes the last change of period, comparison or filter. Before, Back left the dashboard. A change of metric or chart view adds no step.
 - Site page: each panel keeps its place and its height when the range, the metric, the comparison, the chart view, a tab or the site changes. The old data stays and dims after a short delay. The page keeps the room of the scroll bar.
 - Site page: Realtime, a filter, the chart by hour and a site with no data load with no movement. A message state (unknown site, private site, error) fades in at its place.
 - Settings: the page loads with no movement. The footer waits for the sections, and the row of a site keeps its shape while its time zone loads.
