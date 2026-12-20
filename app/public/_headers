@@ -17,3 +17,7 @@
 
 /*.html
   Cache-Control: no-cache
+
+# The architecture manifest has no file extension. The file exists only in a build with AGENT_MANIFEST=on.
+/.well-known/ic-architecture
+  Content-Type: application/json

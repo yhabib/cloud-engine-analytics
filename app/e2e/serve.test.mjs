@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
+import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -112,4 +114,63 @@ test("adds the headers of matching _headers blocks and hides the file", async (t
   const config = await fetch(`${origin}/_headers`);
   assert.equal(config.status, 404);
   assert.equal(await config.text(), "<h1>Custom 404</h1>");
+});
+
+test("a Content-Type of _headers sets the type of a file with no extension", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "e2e-serve-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await mkdir(join(root, ".well-known"));
+  await writeFile(join(root, ".well-known/ic-architecture"), '{"version":"1.0.0"}');
+  await writeFile(join(root, ".well-known/other"), "x");
+  await writeFile(join(root, "index.html"), "<h1>Home</h1>");
+  await writeFile(
+    join(root, "_headers"),
+    "# a comment\n/.well-known/ic-architecture\n  Content-Type: application/json\n\n/*.html\n  X-Test: page\n",
+  );
+
+  const origin = await start(t, root);
+  let response = await fetch(`${origin}/.well-known/ic-architecture`);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("content-type"), "application/json");
+  assert.equal(response.headers.get("x-test"), null);
+  assert.deepEqual(await response.json(), { version: "1.0.0" });
+
+  response = await fetch(`${origin}/.well-known/other`);
+  assert.equal(response.headers.get("content-type"), "application/octet-stream");
+
+  response = await fetch(origin);
+  assert.equal(response.headers.get("content-type"), "text/html; charset=utf-8");
+  assert.equal(response.headers.get("x-test"), "page");
+
+  response = await fetch(`${origin}/_headers`);
+  assert.equal(response.status, 404);
+});
+
+// The e2e build has the analytics ID of app/vite.config.ts. The manifest is off by default.
+test("the e2e build has no architecture manifest", async (t) => {
+  const root = fileURLToPath(new URL("../dist-e2e", import.meta.url));
+  assert.equal(existsSync(join(root, ".well-known/ic-architecture")), false);
+  const origin = await start(t, root);
+  const response = await fetch(`${origin}/.well-known/ic-architecture`);
+  assert.equal(response.status, 404);
+});
+
+test("a build with AGENT_MANIFEST=on serves the architecture manifest as JSON", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "e2e-manifest-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const vite = join(dirname(createRequire(import.meta.url).resolve("vite/package.json")), "bin/vite.js");
+  const build = spawnSync(process.execPath, [vite, "build", "--mode", "e2e", "--outDir", root, "--emptyOutDir"], {
+    cwd: fileURLToPath(new URL("..", import.meta.url)),
+    env: { ...process.env, AGENT_MANIFEST: "on" },
+    encoding: "utf8",
+  });
+  assert.equal(build.status, 0, build.stderr);
+
+  const origin = await start(t, root);
+  const response = await fetch(`${origin}/.well-known/ic-architecture`);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("content-type"), "application/json");
+  const manifest = await response.json();
+  assert.equal(manifest.canisters.length, 1);
+  assert.equal(manifest.canisters[0].id, "rrkah-fqaaa-aaaaa-aaaaq-cai");
 });

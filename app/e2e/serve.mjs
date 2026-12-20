@@ -71,7 +71,9 @@ function serve(req, res) {
   const type = target ? (TYPES[extname(target)] ?? "application/octet-stream") : plainText;
   let body;
   if (req.method !== "HEAD") body = target ? readFileSync(target) : "not found";
-  res.writeHead(status, { ...(target ? headersFor(headerRules, assetKey(target)) : {}), "content-type": type });
+  const headers = target ? headersFor(headerRules, assetKey(target)) : {};
+  // A Content-Type of _headers sets the type of the file, as in the canister (for a file with no extension).
+  res.writeHead(status, { ...headers, "content-type": headers["content-type"] ?? type });
   res.end(body);
 }
 
