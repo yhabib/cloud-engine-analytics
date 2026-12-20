@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -95,4 +95,45 @@ test("adds the headers of .ic-assets.json5 rules and hides the file", async (t) 
   const config = await fetch(`${origin}/.ic-assets.json5`);
   assert.equal(config.status, 404);
   assert.equal(await config.text(), "<h1>Custom 404</h1>");
+});
+
+test("a Content-Type of _headers sets the type of a file with no extension", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "e2e-serve-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await mkdir(join(root, ".well-known"));
+  await writeFile(join(root, ".well-known/ic-architecture"), '{"version":"1.0.0"}');
+  await writeFile(join(root, ".well-known/other"), "x");
+  await writeFile(join(root, "index.html"), "<h1>Home</h1>");
+  await writeFile(
+    join(root, "_headers"),
+    "# a comment\n/.well-known/ic-architecture\n  Content-Type: application/json\n\n/*.html\n  X-Test: page\n",
+  );
+
+  const origin = await start(t, root);
+  let response = await fetch(`${origin}/.well-known/ic-architecture`);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("content-type"), "application/json");
+  assert.equal(response.headers.get("x-test"), null);
+  assert.deepEqual(await response.json(), { version: "1.0.0" });
+
+  response = await fetch(`${origin}/.well-known/other`);
+  assert.equal(response.headers.get("content-type"), "application/octet-stream");
+
+  response = await fetch(origin);
+  assert.equal(response.headers.get("content-type"), "text/html; charset=utf-8");
+  assert.equal(response.headers.get("x-test"), "page");
+
+  response = await fetch(`${origin}/_headers`);
+  assert.equal(response.status, 404);
+});
+
+// The e2e build has the analytics ID of app/vite.config.ts, so it has the manifest.
+test("the e2e build serves the architecture manifest as JSON, not the page", async (t) => {
+  const origin = await start(t, fileURLToPath(new URL("../dist-e2e", import.meta.url)));
+  const response = await fetch(`${origin}/.well-known/ic-architecture`);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("content-type"), "application/json");
+  const manifest = await response.json();
+  assert.equal(manifest.canisters.length, 1);
+  assert.equal(manifest.canisters[0].id, "rrkah-fqaaa-aaaaa-aaaaq-cai");
 });

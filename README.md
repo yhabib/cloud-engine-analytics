@@ -721,6 +721,16 @@ icp canister call <engine-operator-id> setApp '(record { key = "cloud-engine-ana
 
 `setApp` replaces the whole record, so always pass every field and every canister. The field types here follow the console's app metadata; check them against the Candid of your engine operator, which is not in this repo.
 
+## AI agents
+
+An AI agent with an ICP connector can read the stats from the analytics canister. It needs no server of ours and no API key.
+
+A build that has `ANALYTICS_CANISTER_ID` writes the file `/.well-known/ic-architecture` (the architecture manifest of the ICP service discovery, JSON with no file extension). It names one canister, the analytics canister, and tells the agent to call `get_api_doc` first. `scripts/deploy.sh` sets the ID, so our production app has the file. A build with no ID has no file. `app/public/_headers` gives the file the type `application/json`.
+
+The file gives no new access. It holds only the canister ID, which the page already shows. A private site still needs the identity of an owner or a viewer, and a public site is open as before (see "Stats").
+
+Publishing the file opts the app in to ICP MCP, and the operator of the app accepts the ICP MCP App Operator Terms with it (https://internetcomputer.org/icp-mcp/app-operator-terms/). To build with no file, set `AGENT_MANIFEST=off`.
+
 ## Security headers
 
 The app sends a `Content-Security-Policy`, `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin` from `app/public/.ic-assets.json5`. A change that loads from a new origin must add it there, or the browser blocks it.

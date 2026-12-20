@@ -56,6 +56,38 @@ const headerRules = isFile(assetsConfigFile)
     }))
   : [];
 
+// Rules of _headers, the header file of the static-site canister: a path pattern on its own line (one
+// `*` at most, which also matches `/`), then indented `Name: value` lines. The file itself is never served.
+const headersFile = join(root, "_headers");
+const fileRules = [];
+if (isFile(headersFile)) {
+  for (const line of readFileSync(headersFile, "utf8").split(/\r?\n/)) {
+    if (!line.trim() || line.trim().startsWith("#")) continue;
+    const last = fileRules.at(-1);
+    const at = line.indexOf(":");
+    if (/^\s/.test(line) && last && at > 0)
+      last.headers[line.slice(0, at).trim().toLowerCase()] = line.slice(at + 1).trim();
+    else {
+      const source = line
+        .trim()
+        .split("*")
+        .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&"));
+      fileRules.push({ match: new RegExp(`^${source.join(".*")}$`), headers: {} });
+    }
+  }
+}
+
+// The headers of _headers for a served file, matched on its path in the folder. The first Content-Type wins.
+function fileHeadersFor(target) {
+  const key = `/${relative(root, target).split(sep).join("/")}`;
+  const headers = {};
+  for (const rule of fileRules) {
+    if (!rule.match.test(key)) continue;
+    for (const [name, value] of Object.entries(rule.headers)) headers[name] ??= value;
+  }
+  return headers;
+}
+
 function headersFor(pathname, target) {
   const paths = [pathname.replace(/^\//, "")];
   if (target) paths.push(relative(root, target).split(sep).join("/"));
@@ -74,7 +106,7 @@ function lookup(pathname) {
     return null;
   }
   const file = resolve(join(root, path));
-  if (file === redirectsFile || file === assetsConfigFile) return null;
+  if (file === redirectsFile || file === assetsConfigFile || file === headersFile) return null;
   if (file !== root && !file.startsWith(root + sep)) return null;
   if (path.endsWith("/")) return isFile(join(file, "index.html")) ? join(file, "index.html") : null;
   return isFile(file) ? file : null;
@@ -100,7 +132,11 @@ function serve(req, res) {
   const type = target ? (TYPES[extname(target)] ?? "application/octet-stream") : plainText;
   let body;
   if (req.method !== "HEAD") body = target ? readFileSync(target) : "not found";
-  res.writeHead(status, { ...headersFor(pathname, target), "content-type": type });
+  res.writeHead(status, {
+    ...headersFor(pathname, target),
+    "content-type": type,
+    ...(target ? fileHeadersFor(target) : {}),
+  });
   res.end(body);
 }
 
