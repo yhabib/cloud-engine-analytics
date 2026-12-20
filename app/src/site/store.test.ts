@@ -503,6 +503,15 @@ describe("createSiteStore", () => {
     expect(store.getState().zone).toBe("local");
     expect(urls.at(-1)).toBe("/site/?id=landing&range=30d&metric=sessions");
 
+    expect(store.getState().view).toBe("time");
+    store.selectView("hours");
+    expect(store.getState().view).toBe("hours");
+    expect(urls.at(-1)).toBe("/site/?id=landing&range=30d&metric=sessions&view=hours");
+    expect(await store.hourly(10, 20)).toEqual([{ hour: 10, views: 4, sessions: 3, visitors: 2, bounces: 0 }]);
+    expect(client.hourly).toHaveBeenLastCalledWith("landing", 10, 20);
+    store.selectView("time");
+    expect(urls.at(-1)).toBe("/site/?id=landing&range=30d&metric=sessions");
+
     expect(vi.mocked(client.stats).mock.calls.length).toBe(statsCalls);
     store.dispose();
   });

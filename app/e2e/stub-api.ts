@@ -303,7 +303,16 @@ export function createClient(
         return Promise.reject(e);
       }
       const rows = (data.hourly as Record<string, typeof data.hourly.landing>)[site] ?? data.hourly.landing;
-      return later(hourRows(rows, from, to));
+      // The fixture holds 48 hours. A longer span (the heat map) gets a fixed pattern for the older hours.
+      const older =
+        to - from <= 48 || localStorage.getItem("e2e-empty-stats") === "1"
+          ? []
+          : Array.from({ length: 144 }, (_, i) => {
+              const hoursAgo = 48 + i;
+              const visitors = ((thisHour() - hoursAgo) % 24) % 7 === 0 ? 0 : 1 + ((hoursAgo * 7) % 13);
+              return { hoursAgo, views: visitors * 2, sessions: visitors, visitors, bounces: 0 };
+            });
+      return later(hourRows([...older, ...rows], from, to));
     },
     overview: (from: number, to: number) =>
       later(
