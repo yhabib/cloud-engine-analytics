@@ -77,16 +77,14 @@ const GOALS = JSON.stringify({ landing: [{ name: "Signup", kind: { event: "signu
 // A visitor who was signed in at the last visit.
 const BACK = { "signed-in": "1" };
 
-const LOADS: { name: string; url: string; ready: string; seed: Record<string, string>; wideOnly?: boolean }[] = [
+const LOADS: { name: string; url: string; ready: string; seed: Record<string, string> }[] = [
   { name: "site page", url: "/site/?id=landing", ready: ".ledger-row .ledger-key", seed: BACK },
   { name: "site page, 7 days", url: "/site/?id=landing&range=7d", ready: ".ledger-row .ledger-key", seed: BACK },
-  // On a phone the foot of the chart has more lines for Today than its frame.
   {
     name: "site page, today",
     url: "/site/?id=landing&range=today",
     ready: ".ledger-row .ledger-key",
     seed: BACK,
-    wideOnly: true,
   },
   {
     name: "site page with goals",
@@ -146,7 +144,6 @@ for (const viewport of VIEWPORTS) {
     test.use({ viewport });
 
     for (const load of LOADS) {
-      if (load.wideOnly && viewport.width < 900) continue;
       test(`${load.name}: nothing moves while it loads`, async ({ page }) => {
         await slowPage(page, load.seed);
         await page.goto(load.url);
@@ -201,15 +198,14 @@ async function openSite(page: Page, url = "/site/?id=landing") {
   await page.evaluate((slow) => localStorage.setItem("e2e-slow", String(slow)), SLOW_MS);
 }
 
-// wideOnly: on a phone the foot of the chart has a different number of lines after these changes.
 // oneMove: the "What changed" strip leaves with this change (Today and no comparison have none), so the blocks move one time, at the key.
-const CHANGES: { name: string; act: (page: Page) => Promise<unknown>; wideOnly?: boolean; oneMove?: boolean }[] = [
+const CHANGES: { name: string; act: (page: Page) => Promise<unknown>; oneMove?: boolean }[] = [
   { name: "the range, to 7 days", act: (page) => page.keyboard.press("w") },
   { name: "the range, to 12 months", act: (page) => page.keyboard.press("y") },
-  { name: "the range, to Today", act: (page) => page.keyboard.press("d"), wideOnly: true, oneMove: true },
+  { name: "the range, to Today", act: (page) => page.keyboard.press("d"), oneMove: true },
   { name: "the metric", act: (page) => page.locator('[data-metric="views"]').click() },
-  { name: "the comparison", act: (page) => page.keyboard.press("x"), wideOnly: true, oneMove: true },
-  { name: "the chart view", act: (page) => page.getByRole("button", { name: "By hour" }).click(), wideOnly: true },
+  { name: "the comparison", act: (page) => page.keyboard.press("x"), oneMove: true },
+  { name: "the chart view", act: (page) => page.getByRole("button", { name: "By hour" }).click() },
   { name: "a tab, to a list", act: (page) => page.getByRole("tab", { name: "Languages" }).click() },
   { name: "a tab, to the map", act: (page) => page.getByRole("tab", { name: "Map" }).click() },
 ];
@@ -219,7 +215,6 @@ for (const viewport of VIEWPORTS) {
     test.use({ viewport });
 
     for (const change of CHANGES) {
-      if (change.wideOnly && viewport.width < 900) continue;
       test(`a change of ${change.name}: each block keeps its place`, async ({ page }) => {
         await openSite(page);
         await watchBlocks(page);
