@@ -35,6 +35,7 @@ import { Live } from "./Live.tsx";
 import type { NoteRequest } from "./Notes.tsx";
 import { Pages } from "./Pages.tsx";
 import { ChartContext, type ChartLink } from "./scrub.ts";
+import { Share } from "./Share.tsx";
 import { Sources } from "./Sources.tsx";
 import type { SiteActions, SiteState } from "./types.ts";
 import { useSite } from "./useSite.ts";
@@ -234,6 +235,7 @@ function SiteView({ site }: { site: string }) {
               onToggle={() => actions.selectRange(view.range === "realtime" ? DEFAULT_RANGE : "realtime")}
             />
           }
+          share={<Share state={view} />}
         />
         <div class="dash-wrap">
           <ChartPanel state={view} actions={actions} />

@@ -123,6 +123,8 @@ export type SiteState = {
   live: number | null;
   sites: string[];
   owner: boolean;
+  // If anyone can read the site; null when the page cannot know it.
+  isPublic: boolean | null;
   notes: Note[];
   noteError: string;
   goals: GoalsState;
