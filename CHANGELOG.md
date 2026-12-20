@@ -59,6 +59,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 - Dashboard app: sends a Content-Security-Policy, `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin`.
 - Releases: `scripts/release.sh --live vX.Y.Z` checks that the live backend reports the version of the tag.
 - Dashboard app: a Share button in the control row of the site page. "Copy link" copies the address of the view. "Copy summary" copies one sentence, for example "landing had 1,773 visitors in the last 30 days. Up 40% on the 30 days before." "Copy picture" and "Download picture" give a PNG of 1200 x 630 with the sentence, the six numbers and the bars, in the theme of the page. The browser makes the picture, and nothing is sent. The menu says if the site is public or private.
+- Dashboard app: a Channels tab, the first tab of Sources. It groups the referrers into Direct, Search, Social, AI assistants, Email and Referral, and a click on a channel filters the page to its hosts. The Referrers tab shows a readable name for a known host ("X" for t.co, "Hacker News" for news.ycombinator.com), with the host in the title. The visitors of a channel are a sum over its hosts, so a visitor who came from two hosts counts twice.
 
 ### Changed
 

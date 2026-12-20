@@ -74,6 +74,17 @@ const noPublicSites = () => localStorage.getItem("e2e-no-public-sites") === "1";
 const lowMemory = () => localStorage.getItem("e2e-low-memory") === "1";
 const zeroCycles = () => localStorage.getItem("e2e-zero-cycles") === "1";
 const emptyStats = () => localStorage.getItem("e2e-empty-stats") === "1";
+// "e2e-referrers" replaces the referrer rows: a JSON object of host to visitors.
+const e2eReferrers = (): Row[] | null => {
+  const raw = localStorage.getItem("e2e-referrers");
+  if (!raw) return null;
+  return Object.entries(JSON.parse(raw) as Record<string, number>).map(([key, visitors]) => ({
+    key,
+    views: visitors * 2,
+    sessions: visitors,
+    visitors,
+  }));
+};
 const readable = (site: string, viewer: string[] | null) =>
   data.sites.some((s) => s.id === site && ((s.isPublic && !noPublicSites()) || viewer?.includes(site)));
 const guard = (site: string) => {
@@ -113,7 +124,7 @@ function stats(site: string, from: number, to: number) {
     total: sum(days),
     days,
     paths: rows(src.paths),
-    referrers: rows(src.referrers),
+    referrers: rows(e2eReferrers() ?? src.referrers),
     utmSources: rows(src.utmSources),
     utmMediums: rows(src.utmMediums),
     utmCampaigns: rows(src.utmCampaigns),
