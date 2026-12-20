@@ -72,13 +72,31 @@ export function barHeights(values: readonly (number | null)[], top: number) {
 }
 
 /**
- * The two grid lines: the top of the scale and the half.
+ * The grid lines above the zero line: the top of the scale, the half, and a quarter line on each side of the half.
+ * Only the top and the half have a label: a nice scale top has a round half, and not always a round quarter.
  */
 export function gridLines(top: number, metric?: string) {
   return [
     { at: 0, label: formatMetric(top, metric) },
+    { at: 25, label: "" },
     { at: 50, label: formatMetric(top / 2, metric) },
+    { at: 75, label: "" },
   ];
+}
+
+/**
+ * The index of the first slot with stored data, for a day series: the slots before it get the "no data" block.
+ * 0 when the first stored day is unknown, before the series, or after its last day.
+ */
+export function firstDataIndex(series: readonly Bucket[], firstDay: number | null): number {
+  if (firstDay === null) return 0;
+  const index = series.findIndex((b) => b.start === firstDay);
+  return index > 0 ? index : 0;
+}
+
+/** "No data before Dec 3" */
+export function noDataLabel(firstDay: number): string {
+  return `No data before ${shortDate.format(firstDay * DAY_MS)}`;
 }
 
 /**
@@ -203,9 +221,14 @@ export function noteLabel(day: number, text: string): string {
 
 export type Bar = { x: number; y: number; width: number; height: number };
 
-const MAX_BAR = 24;
-const MAX_PAIRED_BAR = 11;
-const OVERLAY_SLOT = 22;
+const MAX_BAR = 40;
+const MIN_BAR = 3;
+const BAR_SHARE = 0.62;
+const MAX_PAIRED_BAR = 20;
+const PAIRED_SHARE = 0.38;
+const PAIR_GAP = 2;
+// Under this slot width two bars of 3 px and their gap do not fit side by side.
+const OVERLAY_SLOT = 9;
 
 /**
  * Which bucket is still filling: today for days, the current month for months, the current
@@ -229,8 +252,9 @@ export function partialIndex(series: readonly Bucket[], kind: string, today: num
 
 /**
  * Bar rectangles for the values and, in the same slots, for the previous period.
- * A bar is at most 24 px wide, 11 px when two share a slot (previous left, current right).
- * A slot under 22 px with a comparison puts a thinner current bar over the previous one.
+ * A bar is 62% of its slot, from 3 px to 40 px. Two bars in a slot are 38% of the slot each, 20 px at most,
+ * 2 px apart (previous left, current right).
+ * A slot under 9 px with a comparison puts a thinner current bar over the previous one.
  */
 export function plotCoordinates(
   values: readonly (number | null)[],
@@ -240,11 +264,10 @@ export function plotCoordinates(
 ) {
   const slot = values.length ? width / values.length : 0;
   const compared = previousValues.length > 0;
-  const room = Math.max(0, slot - Math.min(width > 900 ? 4 : 2, slot / 2));
   const overlay = compared && slot < OVERLAY_SLOT;
   const paired = compared && !overlay;
-  const wide = Math.min(MAX_BAR, room);
-  const half = Math.max(0, Math.min(MAX_PAIRED_BAR, (room - 2) / 2));
+  const wide = Math.min(slot, MAX_BAR, Math.max(MIN_BAR, slot * BAR_SHARE));
+  const half = Math.min(MAX_PAIRED_BAR, Math.max(MIN_BAR, slot * PAIRED_SHARE));
   const thin = Math.min(wide, Math.max(2, Math.round(wide * 0.45)));
   const barOf = (percent: number | null, x: number, w: number): Bar | null => {
     if (percent === null) return null;
@@ -256,7 +279,7 @@ export function plotCoordinates(
     if (percent === null) return null;
     const center = (i + 0.5) * slot;
     const w = paired ? half : overlay ? thin : wide;
-    const x = paired ? center + 1 : center - w / 2;
+    const x = paired ? center + PAIR_GAP / 2 : center - w / 2;
     return { x: center, y: height - (percent / 100) * height, bar: barOf(percent, x, w) as Bar };
   });
   const previousBars = compared
@@ -265,7 +288,7 @@ export function plotCoordinates(
         top,
       ).map((percent, i) => {
         const center = (i + 0.5) * slot;
-        return paired ? barOf(percent, center - 1 - half, half) : barOf(percent, center - wide / 2, wide);
+        return paired ? barOf(percent, center - PAIR_GAP / 2 - half, half) : barOf(percent, center - wide / 2, wide);
       })
     : [];
   return { points, previousBars, slot, paired };

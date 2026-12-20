@@ -267,11 +267,14 @@ function ReportChart({
     };
   }, [kind, state.previous, state.previousRows]);
   const durationSelectable = kind === "day" || kind === "month";
-  // Realtime and the note view have no comparison. With a filter, a missing period before means "not stored", not "no data".
+  // Realtime and the note view have no comparison. While a period loads, the period before is not known yet.
+  // With a filter, a missing period before means "not stored", not "no data".
   const comparable =
     state.compare.mode !== "off" &&
     kind !== "minute" &&
     state.range !== NOTE_RANGE &&
+    !stale &&
+    !state.previousUnread &&
     (state.compared !== null || state.filters.length === 0);
 
   return (

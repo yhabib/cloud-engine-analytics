@@ -562,3 +562,79 @@ test("with no data in the period before, each tile says New", async ({ page }) =
   await expect(changes.first()).toHaveAccessibleName("No data in the period before");
   await expect(changes.first()).toHaveAttribute("title", "No data in the period before");
 });
+
+for (const theme of ["light", "dark"] as const) {
+  test(`the bars use the data colours, and the read bar keeps its colour (${theme} theme)`, async ({ page }) => {
+    await page.addInitScript((theme) => localStorage.setItem("theme", theme), theme);
+    await page.clock.setFixedTime(NOW);
+    await page.goto(`${SITE}&range=7d`);
+    const plot = page.locator("#plot");
+    await expect(plot.locator("path.plot-bar").first()).toBeVisible();
+    const fills = () =>
+      plot.evaluate((el) => {
+        const token = (name: string) => {
+          const probe = document.body.appendChild(document.createElement("i"));
+          probe.style.color = `var(${name})`;
+          const colour = getComputedStyle(probe).color;
+          probe.remove();
+          return colour;
+        };
+        const fill = (sel: string) => {
+          const bar = el.querySelector(sel);
+          return bar ? getComputedStyle(bar).fill : null;
+        };
+        return {
+          bar: fill("path.plot-bar:not(.plot-bar--prev)") === token("--dash-data"),
+          prev: fill("path.plot-bar--prev") === token("--dash-data-prev"),
+          on: fill("path.plot-bar--on"),
+          data: token("--dash-data"),
+        };
+      });
+    expect(await fills()).toMatchObject({ bar: true, prev: true, on: null });
+
+    await plot.focus();
+    await page.keyboard.press("ArrowLeft");
+    await expect(plot.locator(".plot-band")).toHaveCount(1);
+    const read = await fills();
+    expect(read.on).toBe(read.data);
+  });
+}
+
+test("the days before the first stored day get one block and one label", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.clock.setFixedTime(NOW);
+  // The site started 12 days into the 30-day range.
+  await page.addInitScript(() => localStorage.setItem("e2e-first-day", "17"));
+  await page.goto(`${SITE}&range=30d`);
+  const plot = page.locator("#plot");
+  await expect(plot.locator(".plot-void-label")).toHaveText("No data before Nov 19");
+  await expect(plot.locator("rect.plot-void")).toHaveCount(1);
+  await expect(plot.getByRole("img")).toHaveAccessibleName(/No data before Nov 19\./);
+
+  await page.goto(`${SITE}&range=7d`);
+  await expect(plot.locator("path.plot-bar").first()).toBeVisible();
+  await expect(plot).not.toContainText("No data before");
+  await expect(plot.locator("rect.plot-void")).toHaveCount(0);
+});
+
+test("a site with data before the range has no block, and a filter hides it", async ({ page }) => {
+  await page.clock.setFixedTime(NOW);
+  await page.goto(`${SITE}&range=30d`);
+  const plot = page.locator("#plot");
+  await expect(plot.locator("path.plot-bar").first()).toBeVisible();
+  await expect(plot).not.toContainText("No data before");
+
+  await page.addInitScript(() => localStorage.setItem("e2e-first-day", "17"));
+  await page.goto(`${SITE}&range=30d&f.browser=Chrome`);
+  await expect(plot.locator("path.plot-bar").first()).toBeVisible();
+  await expect(plot.locator("rect.plot-void")).toHaveCount(0);
+});
+
+test("the plot is 280 px high, and 200 px under 900 px", async ({ page }) => {
+  await page.clock.setFixedTime(NOW);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`${SITE}&range=30d`);
+  await expect(page.locator("#plot")).toHaveCSS("height", "280px");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator("#plot")).toHaveCSS("height", "200px");
+});

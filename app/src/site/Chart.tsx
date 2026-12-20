@@ -8,13 +8,15 @@ import {
   brushText,
   bucketKey,
   chartLabel,
+  firstDataIndex,
   gridLines,
+  noDataLabel,
   noteLabel,
   plotCoordinates,
   scaleTop,
   seriesValues,
 } from "../lib/plot.ts";
-import { type Bucket, indexFromX, isoOfDay, METRICS, noteHref, stepIndex } from "../lib/shared.ts";
+import { type Bucket, formatMetric, indexFromX, isoOfDay, METRICS, noteHref, stepIndex } from "../lib/shared.ts";
 import type { Spike } from "../lib/spikes.ts";
 import type { SiteTimeZone } from "../lib/shared.ts";
 import type { Zone } from "../lib/zone.ts";
@@ -91,7 +93,7 @@ export function Chart({
   );
   const top = scaleTop([...values, ...previousValues], metric);
   const compared = previousValues.length > 0;
-  const { points, previousBars, paired, slot } = useMemo(
+  const { points, previousBars, slot } = useMemo(
     () => plotCoordinates(values, top, size, previousValues),
     [values, top, size, previousValues],
   );
@@ -102,6 +104,14 @@ export function Chart({
   const previousLabel = compared ? " The lighter bars on the left show the previous period." : "";
   const zoomable = kind === "day" && series.length > 2;
   const readout = brush ? brushText(brush) : null;
+  // The first stored day of the site. With a filter, a day with no row is not a day with no data.
+  const firstDay = useMemo(() => {
+    if (kind !== "day" || state.filters.length > 0 || state.recut || !state.baseline) return null;
+    const days = state.baseline.filter((d) => d.views > 0 || d.visitors > 0).map((d) => d.day);
+    return days.length ? Math.min(...days) : null;
+  }, [kind, state.filters.length, state.recut, state.baseline]);
+  const empty = firstDataIndex(series, firstDay);
+  const emptyLabel = empty > 0 && firstDay !== null ? noDataLabel(firstDay) : "";
 
   const shown = !brush && bucket && !bucket.future ? bucket : null;
   const note = kind === "day" ? state.notes.find((n) => n.day === shown?.start)?.text : undefined;
@@ -226,16 +236,20 @@ export function Chart({
       >
         {gridLines(top, metric).map(({ at, label }) => (
           <div class="plot-grid" style={{ top: `${at}%` }} key={at}>
-            <span class="plot-grid-label">{label}</span>
+            {label && <span class="plot-grid-label">{label}</span>}
           </div>
         ))}
+        <div class="plot-grid plot-grid--zero" style={{ top: "100%" }}>
+          <span class="plot-grid-label">{formatMetric(0, metric)}</span>
+        </div>
         <svg
           ref={plot}
           class="plot-bars"
           viewBox={`0 0 ${size.width} ${size.height}`}
           role="img"
-          aria-label={`${label}${spikeLabel}${previousLabel}${zoomable ? " Drag to zoom." : ""}`}
+          aria-label={`${label}${spikeLabel}${previousLabel}${emptyLabel && ` ${emptyLabel}.`}${zoomable ? " Drag to zoom." : ""}`}
         >
+          {empty > 0 && <rect class="plot-void" x={0} y={0} width={slot * empty} height={size.height} rx={4} />}
           {brush ? (
             <rect
               class="plot-brush"
@@ -254,7 +268,7 @@ export function Chart({
             const prev = previousBars[i];
             if (!point || (point.bar.height === 0 && !prev?.height)) return null;
             const delay = { "animation-delay": `${Math.min(i * 6, 180)}ms` };
-            const radius = paired ? 3 : 4;
+            const radius = 3;
             const bar =
               i === index ? "plot-bar plot-bar--on" : i === partial ? "plot-bar plot-bar--partial" : "plot-bar";
             return (
@@ -270,6 +284,12 @@ export function Chart({
             );
           })}
         </svg>
+        {/* The label shows only when the block has room for it. */}
+        {emptyLabel && slot * empty >= 130 && (
+          <span class="plot-void-label" style={{ width: `${slot * empty}px` }}>
+            {emptyLabel}
+          </span>
+        )}
         {kind === "day" && <ChartNotes state={state} series={series} />}
         {readout ? (
           <div class="plot-tip plot-tip--brush" ref={tip}>
