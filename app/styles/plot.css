@@ -536,7 +536,8 @@
 
 /* The last 7 days by hour: one row for each day, one column for each hour. */
 .dash .heat {
-  min-height: 292px;
+  /* The height of the chart and its axis, so the panel is the same in both views. */
+  min-height: calc(280px + 10px + var(--t-12) * 1.45);
   margin: var(--space-2) var(--space-4) var(--space-3);
   font-family: var(--font-dash);
 }
@@ -637,7 +638,7 @@
 
 @media (max-width: 899.98px) {
   .dash .heat {
-    min-height: 212px;
+    min-height: calc(200px + 10px + var(--t-12) * 1.45);
   }
 
   .dash .heat-grid {
