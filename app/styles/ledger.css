@@ -438,15 +438,6 @@
   white-space: nowrap;
 }
 
-/* The Realtime time window of the lists, above the first row of panels. */
-.dash .ledger-window {
-  margin: 0 0 16px;
-  font-family: var(--font-dash);
-  font-size: var(--t-13);
-  font-weight: 500;
-  color: var(--dash-ink-3);
-}
-
 .dash .ledger-clear {
   appearance: none;
   padding: 0;

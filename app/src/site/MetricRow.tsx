@@ -7,7 +7,6 @@ export const VISITORS_NOTE =
 
 export function MetricRow({
   count,
-  rangeCount,
   current,
   previous,
   compared,
@@ -16,13 +15,12 @@ export function MetricRow({
   selectable,
   durationSelectable,
   multiDay,
-  holdChanges,
   durationNote,
   onPick,
   zoneName,
 }: {
+  // The totals of the period. They stay while the pointer reads a day in the chart.
   count: Count;
-  rangeCount?: Count;
   current: Partial<Count> | null;
   previous: Partial<Count> | null;
   // The name of the compared period, or null when the comparison is off.
@@ -33,8 +31,6 @@ export function MetricRow({
   durationSelectable?: boolean;
   multiDay: boolean;
   zoneName: string;
-  // Hide the changes and keep their room, so the chart stays still under the pointer.
-  holdChanges: boolean;
   durationNote: string | undefined;
   onPick: (id: string) => void;
 }) {
@@ -42,7 +38,6 @@ export function MetricRow({
   const tiles = METRICS.map(({ id, unit }) => {
     const isDuration = id === "visit-duration";
     const tileSelectable = isDuration ? selectable && canPickDuration : selectable;
-    const shownCount = isDuration && !tileSelectable ? (rangeCount ?? count) : count;
     const describeVisitors = multiDay && id === "visitors";
     const note = {
       title: describeVisitors ? VISITORS_NOTE : isDuration ? durationNote : undefined,
@@ -55,11 +50,11 @@ export function MetricRow({
     const inner = (
       <>
         <span class="metric-label">{unit.charAt(0).toUpperCase() + unit.slice(1)}</span>
-        <b class="metric-num">{formatMetric(metricValue(shownCount, id), id)}</b>
+        <b class="metric-num">{formatMetric(metricValue(count, id), id)}</b>
         {/* The line keeps its room when it is empty, so the tiles have one height. */}
         <span
-          class={`metric-change${change ? (holdChanges ? " is-held" : ` metric-change--${tone}`) : ""}`}
-          aria-hidden={!change || holdChanges || undefined}
+          class={change ? `metric-change metric-change--${tone}` : "metric-change"}
+          aria-hidden={!change || undefined}
         >
           {change && (
             <span role="img" aria-label={change.label} title={`from ${change.previous}`}>

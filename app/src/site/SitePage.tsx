@@ -443,7 +443,6 @@ function Report({
         value={{ filters: state.filters, onRemove: actions.removeFilter, onClear: actions.clearFilters }}
       >
         <div class="ledger">
-          {state.range === "realtime" && <p class="ledger-window">Today ({state.siteZone.zone})</p>}
           {moversDue(state) && (
             <div class="movers-slot">
               <LazyMovers state={state} stats={stats} onFilter={onFilter} />

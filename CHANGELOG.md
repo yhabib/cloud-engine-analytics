@@ -79,7 +79,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 - Dashboard app: the chart is a line in the data colour with an area that fades out, a dotted segment to the bucket that still fills, a thin line for the compared period, a vertical guide with a dot under the pointer, a gutter for the scale labels and a zero line. The days and the months before the first stored day of the site are a gap with the quiet label "No data before <date>". If the data fills less than half of the range, the chart starts at the first stored day and a quiet note above it says "Data since <date>". Realtime and the hours of a day use the same line. The chart is 280 px high (200 px under 900 px).
 - Dashboard app: an error, a notice and a setup state show as one centred block with the frame of a panel. On the sites page, a site with no data shows its whole snippet.
 - Settings: the page has the shape of the dashboard. The gradient head is gone, each section is a panel, and under 1100 px each site is a block in place of a wide table.
-- Site page: the overview panel has a switch "Over time" and "By hour". "By hour" shows the visitors of the last 7 days as a grid of days and hours in the zone of the site (`view=hours`). The switch is hidden in Realtime and with a filter.
+- Site page: the overview panel has a switch "Over time" and "By hour". "By hour" shows the visitors of the last 7 days as a grid of days and hours in the zone of the site (`view=hours`). The switch is hidden in Realtime. With a filter, "By hour" is off.
 - Site page: a period before with no data draws no line and has no legend entry. On a phone, 12 months show each third month name, and the foot of the overview panel is two lines.
 - Dashboard app: the tiles and the chart are one panel. Each tile shows the change against the compared period, and the value before moved to the tooltip. When that period has no data, the tiles show no change and the foot says "No data in the period before." one time. The foot of the panel gives the change in words, the best day and the legend. The notes on visitors, visit duration and time zones are behind an info button.
 - Dashboard app: the site page starts with one control row and then the numbers. The large sentence, its metric menu (key C) and the gradient are gone. The periods read Today, Yesterday, 7 days, 30 days, This month, 12 months and Custom. The live count reads "N online", sits beside Filter, opens Realtime and shows as pressed there. Under 900 px the period is one menu button.
@@ -110,7 +110,8 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 - Dashboard app: the `Content-Security-Policy` allows `https://icp-api.io`. The sign-in client calls Internet Identity through that host, so without it a signed-in owner showed as signed out.
 - Dashboard app: it sends its `Content-Security-Policy`, `X-Content-Type-Options` and `Referrer-Policy` again, from `app/public/_headers`; the `@dfinity/static-site` recipe does not read `.ic-assets.json5`. The browser caches the hashed files in `/assets/` for a year and the fonts of the app and the landing page for a week, so a page load no longer revalidates them.
-- Dashboard app: the chart stays in place while the pointer reads a day; the visitors note and the change of each metric keep their room while hidden.
+- Dashboard app: the tiles keep the totals of the period and their changes while the pointer reads a day in the chart. The tip carries the day.
+- Site page: the legend of the chart starts with the main line. Realtime says "Today (UTC)" one time, and its tiles have no empty line for a change.
 
 ## 0.1.0
 

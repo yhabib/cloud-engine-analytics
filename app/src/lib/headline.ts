@@ -107,7 +107,7 @@ export function subline(input: {
   if (input.rangeId === "realtime") {
     return {
       ...none,
-      rest: "The chart shows page views per minute. The tiles show today so far.",
+      rest: "The chart shows page views per minute. The tiles and the lists show today so far.",
     };
   }
   if (input.rangeId === NOTE_RANGE) return none;
