@@ -1,3 +1,4 @@
+import ApiDoc "ApiDoc";
 import Array "mo:core/Array";
 import Cycles "mo:core/Cycles";
 import Debug "mo:core/Debug";
@@ -290,6 +291,7 @@ persistent actor Analytics {
       #event_props : () -> (site : Text, from : Nat, to : Nat, event : Text, filters : [Types.Filter]);
       #get_owners : () -> ();
       #funnel : () -> (site : Text, name : Text, from : Nat, to : Nat, filters : [Types.Filter]);
+      #get_api_doc : () -> ();
       #filtered_stats : () -> (site : Text, from : Nat, to : Nat, filters : [Types.Filter], recut : ?Bool);
       #health : () -> ();
       #hourly : () -> (site : Text, fromHour : Nat, toHour : Nat);
@@ -341,6 +343,11 @@ persistent actor Analytics {
 
   public query func version() : async Text {
     Health.version();
+  };
+
+  // A markdown guide to this API for an AI agent (the optional `get_api_doc` of the ICP service discovery).
+  public query func get_api_doc() : async Text {
+    ApiDoc.text();
   };
 
   public shared query ({ caller }) func resources() : async Types.ResourcesResult {

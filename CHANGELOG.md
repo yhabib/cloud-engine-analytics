@@ -11,6 +11,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ### Added
 
+- Analytics canister: a new query `get_api_doc()` returns a markdown guide to the API for an AI agent (day and hour numbers, read-only queries, filters, limits). Each caller can call it. It is a constant text.
 - Dashboard app: the filter menu and address support "is not" (`!`), "contains" (`~`) and the Entry page dimension (`f.entryPage`), and filter chips show the condition.
 - Analytics canister: `Filter` takes an optional `op` (is, is not, contains) and there is a new filter dimension `entryPage`; callers that do not send `op` are unchanged.
 - Dashboard app: a filter chip opens the filter menu on its own dimension, so a value can be changed without removing the chip first.
