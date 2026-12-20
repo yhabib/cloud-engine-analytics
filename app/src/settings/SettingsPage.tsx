@@ -106,20 +106,20 @@ export function SettingsPage() {
 
   return (
     <>
-      <div class="dash-sky">
-        <div class="dash-wrap">
-          <AppHeader page="settings" auth={auth} onJump={palette.show} />
-          <MemoryWarning client={client} signedIn={auth.signedIn} />
-          <p class="dash-message" id="message" role="status">
-            {message || auth.error}
-          </p>
-          <div class="dash-say">
-            <h1 class="say-h1">Settings</h1>
-            <span id="principal">{auth.signedIn ? (auth.principal ?? "") : ""}</span>
-          </div>
-        </div>
+      <div class="dash-wrap">
+        <AppHeader page="settings" auth={auth} onJump={palette.show} />
+        <MemoryWarning client={client} signedIn={auth.signedIn} />
+        <p class="dash-message" id="message" role="status">
+          {message || auth.error}
+        </p>
       </div>
       <main class="dash-wrap dash-main settings-main">
+        <div class="sites-top settings-top">
+          <h1 class="sites-title">Settings</h1>
+          <span id="principal" title="Your principal">
+            {auth.signedIn ? (auth.principal ?? "") : ""}
+          </span>
+        </div>
         <div id="gate" aria-live="polite">
           {gate}
         </div>
