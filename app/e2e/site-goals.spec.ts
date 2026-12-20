@@ -14,6 +14,7 @@ test("site goals: add a goal in settings, see it on the site page, and filter by
   await step(page, "add Signup goal in settings", async () => {
     await page.goto("/settings/");
     const goals = page.locator("#goals-section");
+    await goals.getByRole("button", { name: "Add a goal", exact: true }).click();
     await goals.getByLabel("Name", { exact: true }).fill("Signup");
     await goals.getByLabel("Kind", { exact: true }).selectOption("event");
     await goals.getByLabel("Event name", { exact: true }).fill("signup");

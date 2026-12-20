@@ -4,6 +4,7 @@ import { errorText } from "../lib/errors.ts";
 import { goalsSiteOfHash } from "../lib/links.ts";
 import type { FullClient } from "../lib/shared.ts";
 import { checkGoal } from "../lib/validate.ts";
+import { AddForm } from "./AddForm.tsx";
 
 type List = { loading: boolean; error: string; goals: Goal[] };
 
@@ -16,6 +17,7 @@ export function GoalsSection(props: { client: FullClient; sites: { id: string }[
   const [list, setList] = useState<List>({ loading: true, error: "", goals: [] });
   const [reload, setReload] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
   const [kind, setKind] = useState<"event" | "path">("event");
   const [value, setValue] = useState("");
@@ -73,6 +75,7 @@ export function GoalsSection(props: { client: FullClient; sites: { id: string }[
       setKind("event");
       setValue("");
       setCurrency("");
+      setAdding(false);
     }
     setReload((n) => n + 1);
   }
@@ -185,84 +188,89 @@ export function GoalsSection(props: { client: FullClient; sites: { id: string }[
                   )}
                 </div>
               </div>
-              <form class="settings__form" noValidate onSubmit={submit}>
-                <h3 class="card__title">Add a goal</h3>
-                <div class="field">
-                  <label class="field__label" for="goal-name">
-                    Name
-                  </label>
-                  <input
-                    class="input"
-                    id="goal-name"
-                    type="text"
-                    autocomplete="off"
-                    value={name}
-                    readOnly={busy}
-                    onInput={(e) => setName(e.currentTarget.value)}
-                  />
-                </div>
-                <div class="field">
-                  <label class="field__label" for="goal-kind">
-                    Kind
-                  </label>
-                  <select
-                    class="select"
-                    id="goal-kind"
-                    value={kind}
-                    disabled={busy}
-                    onChange={(e) => setKind(e.currentTarget.value === "path" ? "path" : "event")}
-                  >
-                    <option value="event">Custom event</option>
-                    <option value="path">Page path</option>
-                  </select>
-                </div>
-                <div class="field">
-                  <label class="field__label" for="goal-value">
-                    {kind === "event" ? "Event name" : "Path"}
-                  </label>
-                  <input
-                    class="input"
-                    id="goal-value"
-                    type="text"
-                    autocomplete="off"
-                    spellcheck={false}
-                    value={value}
-                    readOnly={busy}
-                    onInput={(e) => setValue(e.currentTarget.value)}
-                  />
-                  {kind === "path" && (
-                    <span class="field__hint">
-                      A path ending in * matches every page that starts with the text before it (for example /docs/*).
-                    </span>
-                  )}
-                </div>
-                {kind === "event" && (
+              <AddForm label="Add a goal" open={adding} onOpen={() => setAdding(true)}>
+                <form class="settings__form" noValidate onSubmit={submit}>
+                  <h3 class="card__title">Add a goal</h3>
                   <div class="field">
-                    <label class="field__label" for="goal-currency">
-                      Currency (optional)
+                    <label class="field__label" for="goal-name">
+                      Name
                     </label>
                     <input
                       class="input"
-                      id="goal-currency"
+                      id="goal-name"
+                      type="text"
+                      autocomplete="off"
+                      value={name}
+                      readOnly={busy}
+                      onInput={(e) => setName(e.currentTarget.value)}
+                    />
+                  </div>
+                  <div class="field">
+                    <label class="field__label" for="goal-kind">
+                      Kind
+                    </label>
+                    <select
+                      class="select"
+                      id="goal-kind"
+                      value={kind}
+                      disabled={busy}
+                      onChange={(e) => setKind(e.currentTarget.value === "path" ? "path" : "event")}
+                    >
+                      <option value="event">Custom event</option>
+                      <option value="path">Page path</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label class="field__label" for="goal-value">
+                      {kind === "event" ? "Event name" : "Path"}
+                    </label>
+                    <input
+                      class="input"
+                      id="goal-value"
                       type="text"
                       autocomplete="off"
                       spellcheck={false}
-                      maxLength={3}
-                      value={currency}
+                      value={value}
                       readOnly={busy}
-                      onInput={(e) => setCurrency(e.currentTarget.value)}
+                      onInput={(e) => setValue(e.currentTarget.value)}
                     />
-                    <span class="field__hint">
-                      Three letters, for example USD. The Goals panel then shows the revenue of this goal.
-                    </span>
+                    {kind === "path" && (
+                      <span class="field__hint">
+                        A path ending in * matches every page that starts with the text before it (for example /docs/*).
+                      </span>
+                    )}
                   </div>
-                )}
-                <div class="settings__actions">
-                  <button type="submit" class="button button--primary" disabled={formDisabled}>
-                    Add
-                  </button>
-                </div>
-              </form>
+                  {kind === "event" && (
+                    <div class="field">
+                      <label class="field__label" for="goal-currency">
+                        Currency (optional)
+                      </label>
+                      <input
+                        class="input"
+                        id="goal-currency"
+                        type="text"
+                        autocomplete="off"
+                        spellcheck={false}
+                        maxLength={3}
+                        value={currency}
+                        readOnly={busy}
+                        onInput={(e) => setCurrency(e.currentTarget.value)}
+                      />
+                      <span class="field__hint">
+                        Three letters, for example USD. The Goals panel then shows the revenue of this goal.
+                      </span>
+                    </div>
+                  )}
+                  <div class="settings__actions">
+                    <button type="submit" class="button button--primary" disabled={formDisabled}>
+                      Add
+                    </button>
+                    <button type="button" class="button button--ghost" onClick={() => setAdding(false)}>
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              </AddForm>
               <p class="settings__error" role="alert">
                 {formError}
               </p>
