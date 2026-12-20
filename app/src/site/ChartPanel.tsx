@@ -5,7 +5,7 @@ import { placeMenu } from "../components/Menu.tsx";
 import { subline } from "../lib/headline.ts";
 import { bucketKey, partialIndex } from "../lib/plot.ts";
 import { chartMetric, kindOf, previousSeriesOf, seriesOf } from "../lib/series.ts";
-import { type Bucket, formatMetric, RANGES, unitOf } from "../lib/shared.ts";
+import { type Bucket, formatMetric, NOTE_RANGE, RANGES, unitOf } from "../lib/shared.ts";
 import { type DayTop, findSpikes, type Spike, weekdayOf } from "../lib/spikes.ts";
 import { siteToday } from "../lib/site-zone.ts";
 import { olderDaysNote, zoneNote } from "../lib/zone.ts";
@@ -267,6 +267,12 @@ function ReportChart({
     };
   }, [kind, state.previous, state.previousRows]);
   const durationSelectable = kind === "day" || kind === "month";
+  // Realtime and the note view have no comparison. With a filter, a missing period before means "not stored", not "no data".
+  const comparable =
+    state.compare.mode !== "off" &&
+    kind !== "minute" &&
+    state.range !== NOTE_RANGE &&
+    (state.compared !== null || state.filters.length === 0);
 
   return (
     <>
@@ -277,7 +283,7 @@ function ReportChart({
         current={currentTotal}
         previous={previousTotal}
         compared={
-          state.compare.mode === "off"
+          !comparable
             ? null
             : state.compare.mode === "previous"
               ? "the previous period"
