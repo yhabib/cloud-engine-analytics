@@ -114,7 +114,7 @@ Colour roles, three only: blue is data, green and red are change, the accent red
 **When the change shows.**
 
 1. Comparison is on and both values exist and the base is not 0: `▲ 19%` in `--dash-up`, or `▼ 4%` in `--dash-down`, or `0%` in `ink-3`. Bounce rate inverts the colour (exists). The title and the tooltip give "from 15,670".
-2. Comparison is on and the base is 0 or missing: the word `New` in `ink-3`, title "No data in the period before".
+2. Comparison is on and the period before has no data: no change line in the tiles. The foot of the panel says "No data in the period before." one time.
 3. Comparison is off, or Realtime: the line keeps its room and is empty.
 4. During a scrub: the line keeps its room and hides (exists, `MetricRow.tsx:58`).
 
@@ -127,7 +127,7 @@ Colour roles, three only: blue is data, green and red are change, the accent red
 - The compared period: a 1.5 px line in `--dash-data-prev`, no area. It is off when that period has no data, also in the legend.
 - Dots: none by default. Each point has a dot when there are 6 points or fewer, and a point that stands alone is a dot.
 - Hover: the whole column reads. A 1 px vertical guide, a dot on the line, and the tooltip beside the guide (`ChartTip.tsx`).
-- First day with data inside the range: the slots before it have no line and one quiet label on the zero line, "No data before Dec 3". The first stored day comes from `state.baseline`.
+- First day with data inside the range (days and months): the slots before it have no line and one quiet label on the zero line, "No data before Dec 3". The first stored day comes from `state.baseline`.
 - Drag zoom, arrow keys, note dots (accent) and spike dots stay.
 - Foot of the panel, one line, 13 px: at the left the change in words and the best day (from `lib/headline.ts` `subline`). At the right the legend and an ⓘ button. The ⓘ popover holds the three lines of fine print (`ChartPanel.tsx:105-135`).
 
