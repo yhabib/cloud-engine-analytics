@@ -3,6 +3,15 @@
   --plot-inset: 44px;
 }
 
+/* The overview panel: the tiles, the chart, the axis and a foot. */
+.dash .overview {
+  margin-top: var(--space-2);
+}
+
+.dash .overview :is(.plot-chart, .plot-axis, .dash-chart-title) {
+  margin-inline: var(--space-4);
+}
+
 .dash .plot-chart {
   position: relative;
   height: 300px;
@@ -208,7 +217,7 @@
   padding: 8px 10px;
   border: 1px solid var(--dash-rule);
   border-radius: 6px;
-  background: var(--dash-paper);
+  background: var(--dash-surface);
   color: var(--dash-ink);
   font-family: var(--font-dash);
   font-size: var(--t-13);
@@ -250,7 +259,7 @@
 }
 
 .dash .plot-axis {
-  padding: 10px 0 30px var(--plot-inset);
+  padding: 10px 0 var(--space-3) var(--plot-inset);
   font-family: var(--font-dash);
   font-size: var(--t-12);
   color: var(--dash-ink-2);
@@ -284,7 +293,7 @@
 
   .dash .plot-grid-label {
     padding-right: 4px;
-    background: var(--dash-paper);
+    background: var(--dash-surface);
   }
 }
 
@@ -303,25 +312,113 @@
   }
 }
 
+.dash .overview-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-6);
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
+  border-top: 1px solid var(--dash-rule);
+  color: var(--dash-ink-2);
+  font-family: var(--font-dash);
+  font-size: var(--t-13);
+}
+
+.dash .overview-summary {
+  flex: 1 1 16em;
+  min-width: 0;
+  margin: 0;
+}
+
+.dash :is(.overview-up, .overview-down) {
+  font-weight: 500;
+}
+
+.dash .overview-up {
+  color: var(--dash-up);
+}
+
+.dash .overview-down {
+  color: var(--dash-down);
+}
+
+.dash .overview-aside {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1) var(--space-4);
+  margin-left: auto;
+}
+
+@media (max-width: 899.98px) {
+  .dash .overview-aside {
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    width: 100%;
+  }
+}
+
 .dash .plot-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 18px;
+  gap: 4px 14px;
   align-items: center;
-  margin: -22px 0 18px var(--plot-inset);
+  margin: 0;
   color: var(--dash-ink-3);
-  font-family: var(--font-dash);
-  font-size: var(--t-13);
 }
 
 .dash .plot-legend-item {
   display: inline-flex;
   align-items: center;
   gap: 7px;
+  white-space: nowrap;
 }
 
-.dash .plot-drag-hint {
-  margin-left: auto;
+.dash .info-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: none;
+  color: var(--dash-ink-3);
+  cursor: pointer;
+}
+
+.dash .info-btn svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .dash .info-btn:hover {
+    background: var(--dash-wash-2);
+    color: var(--dash-ink);
+  }
+}
+
+.dash .info-pop {
+  width: min(340px, calc(100vw - 16px));
+  padding: var(--space-3) var(--space-4);
+  color: var(--dash-ink-2);
+  font-size: var(--t-13);
+  line-height: 1.45;
+}
+
+.dash .info-pop > * {
+  margin: 0;
+}
+
+.dash .info-pop > * + * {
+  margin-top: var(--space-2);
 }
 
 @media (pointer: coarse) {
@@ -345,12 +442,8 @@
 
 .dash .chart-foot {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-4);
-  margin: 0;
-  color: var(--dash-ink-3);
-  font-family: var(--font-dash);
-  font-size: var(--t-13);
+  flex-direction: column;
+  gap: var(--space-2);
 }
 
 .dash .plot-legend-item i {

@@ -62,6 +62,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ### Changed
 
+- Dashboard app: the tiles and the chart are one panel. Each tile shows the change against the compared period, or "New" when that period has no data, and the value before moved to the tooltip. The foot of the panel gives the change in words, the best day and the legend. The notes on visitors, visit duration and time zones are behind an info button.
 - Dashboard app: the site page starts with one control row and then the numbers. The large sentence, its metric menu (key C) and the gradient are gone. The periods read Today, Yesterday, 7 days, 30 days, This month, 12 months and Custom. The live count reads "N online", sits beside Filter, opens Realtime and shows as pressed there. Under 900 px the period is one menu button.
 - Sites page: the list of sites is one panel with a short title, a summary line with the change, hour bars in the data colour and, for an owner with three sites or fewer, an "Add a site" row. The sentence at the top is gone.
 - Landing page: shorter copy. The Cost section and the hero and end-band command chips are gone, the table has 6 rows with this product first, the limits are one list, the FAQ has 4 questions, and the install Copy buttons copy the visible lines.

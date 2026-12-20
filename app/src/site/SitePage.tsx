@@ -92,9 +92,8 @@ function SiteView({ site }: { site: string }) {
   const view: SiteState = stale ? { ...shown.current, live: state.live } : state;
 
   const [bucket, setBucket] = useState<Bucket | null>(null);
-  const [lower, setLower] = useState<HTMLElement | null>(null);
   const controls = useRef<ChartLink["controls"]["current"]>(null);
-  const link = useMemo<ChartLink>(() => ({ bucket, setBucket, lower, controls }), [bucket, lower]);
+  const link = useMemo<ChartLink>(() => ({ bucket, setBucket, controls }), [bucket]);
 
   const [help, setHelp] = useState(false);
   const palette = usePalette();
@@ -260,7 +259,6 @@ function SiteView({ site }: { site: string }) {
           <ChartPanel state={view} actions={actions} />
           {firstLoad && <SkyFrame />}
         </div>
-        <div style="display: contents" ref={setLower} />
         <main class="dash-wrap dash-main">
           <p id="report-status" class="visually-hidden" role="status">
             {text}
@@ -417,12 +415,13 @@ function Report({
 
 function SkyFrame() {
   return (
-    <div class="dash-frame" aria-hidden="true">
+    <div class="panel overview dash-frame" aria-hidden="true">
       <div class="metric-row">
         {METRICS.map(({ id, unit }) => (
           <div key={id} class="metric-tile">
             <span class="metric-label">{unit}</span>
             <b class="metric-num">–</b>
+            <span class="metric-change" />
           </div>
         ))}
       </div>
@@ -430,6 +429,10 @@ function SkyFrame() {
         <div class="plot-grid" />
         <div class="plot-grid" />
       </div>
+      <div class="plot-axis">
+        <div class="plot-axis-track" />
+      </div>
+      <div class="overview-foot" />
     </div>
   );
 }
