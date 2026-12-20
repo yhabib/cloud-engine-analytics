@@ -109,6 +109,11 @@
   --dash-bar-partial: rgba(21, 20, 18, 0.38);
   --dash-map-lo: #cfcbbf;
   --dash-map-hi: #151412;
+  --dash-surface: #ffffff;
+  --dash-data: #3451d1;
+  --dash-data-prev: #a4b1ea;
+  --dash-data-wash: #e3e7f9;
+  --dash-data-wash-2: #cdd4f4;
 }
 
 :root[data-theme="dark"] {
@@ -173,4 +178,9 @@
   --dash-bar-partial: rgba(242, 239, 232, 0.4);
   --dash-map-lo: #4a4740;
   --dash-map-hi: #f2efe8;
+  --dash-surface: #1d1b18;
+  --dash-data: #8ea4ff;
+  --dash-data-prev: #505980;
+  --dash-data-wash: #383c4f;
+  --dash-data-wash-2: #454b69;
 }
