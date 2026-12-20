@@ -14,7 +14,7 @@ const PAGES: Array<{
   {
     path: "/site/?id=landing",
     ready: async (page) => {
-      await expect(page.getByRole("button", { name: /last 30 days/i })).toBeVisible();
+      await expect(page.getByRole("button", { name: "30 days", exact: true })).toBeVisible();
     },
   },
   {

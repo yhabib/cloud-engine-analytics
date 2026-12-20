@@ -73,16 +73,18 @@ export function CompareMenu({
           else if (mode) actions.selectCompare({ mode });
         }}
       >
-        {compare.mode === "off" ? (
-          "No comparison"
-        ) : (
-          <>
-            vs{" "}
-            <b>
-              {compare.mode === "previous" ? "previous period" : compare.mode === "year" ? "last year" : customDates}
-            </b>
-          </>
-        )}
+        <span class="cmp-btn-text">
+          {compare.mode === "off" ? (
+            "No comparison"
+          ) : (
+            <>
+              vs{" "}
+              <b>
+                {compare.mode === "previous" ? "previous period" : compare.mode === "year" ? "last year" : customDates}
+              </b>
+            </>
+          )}
+        </span>
       </Menu>
     </span>
   );

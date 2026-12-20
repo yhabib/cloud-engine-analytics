@@ -2,7 +2,6 @@ import type { ComponentChildren, ComponentType } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { Footer } from "../components/Footer.tsx";
-import type { MenuHandle } from "../components/Menu.tsx";
 import { SiteSwitcher, type SiteSwitcherHandle } from "../components/SiteSwitcher.tsx";
 import { Notice } from "../components/Notice.tsx";
 import { useAuth } from "../components/useAuth.ts";
@@ -15,7 +14,15 @@ import { canisterParam } from "../lib/links.ts";
 import { kindOf } from "../lib/series.ts";
 import { siteToday } from "../lib/site-zone.ts";
 import { reportStatus } from "../lib/status.ts";
-import { type Bucket, type FilterDimension, METRICS, parseRoute, RANGES, sitePath } from "../lib/shared.ts";
+import {
+  type Bucket,
+  DEFAULT_RANGE,
+  type FilterDimension,
+  METRICS,
+  parseRoute,
+  RANGES,
+  sitePath,
+} from "../lib/shared.ts";
 import { readSingleKeys, shortcutOf, writeSingleKeys } from "../lib/shortcuts.ts";
 import { ActiveFilters, RuledRows } from "./BarList.tsx";
 import { ChartPanel } from "./ChartPanel.tsx";
@@ -53,14 +60,10 @@ function NotFound() {
   const client = useClient(auth);
   return (
     <>
-      <div class="dash-sky">
-        <div class="dash-wrap">
-          <AppHeader page="dashboard" auth={auth} />
-          <LazyMemoryWarning client={client} signedIn={auth.signedIn} />
-          <div class="dash-say">
-            <h1 class="say-h1">Dashboard</h1>
-          </div>
-        </div>
+      <div class="dash-wrap">
+        <AppHeader page="dashboard" auth={auth} />
+        <LazyMemoryWarning client={client} signedIn={auth.signedIn} />
+        <h1 class="visually-hidden">Dashboard</h1>
       </div>
       <main class="dash-wrap dash-main">{allSites(NO_PAGE, canisterParam(location.search) ?? undefined)}</main>
       <Footer client={client} />
@@ -91,16 +94,6 @@ function SiteView({ site }: { site: string }) {
   const controls = useRef<ChartLink["controls"]["current"]>(null);
   const link = useMemo<ChartLink>(() => ({ bucket, setBucket, lower, controls }), [bucket, lower]);
 
-  // The sky is painted behind the page, down to the bottom of the chart, so that the control bar can stay sticky.
-  const page = useRef<HTMLDivElement>(null);
-  const horizon = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    // The marker after the chart is a block in the wrapper, which is its offset parent.
-    const ro = new ResizeObserver(() => page.current?.style.setProperty("--sky-h", `${horizon.current?.offsetTop}px`));
-    ro.observe(page.current as Element);
-    return () => ro.disconnect();
-  }, []);
-
   const [help, setHelp] = useState(false);
   const [picker, setPicker] = useState<"range" | "compare" | null>(null);
   const [noteRequest, setNoteRequest] = useState<NoteRequest | null>(null);
@@ -113,7 +106,6 @@ function SiteView({ site }: { site: string }) {
   const openFilter = (anchor: HTMLElement, dimension: FilterDimension | null) =>
     setFilterMenu((prev) => ({ anchor, dimension, seq: (prev?.seq ?? 0) + 1 }));
   const switcher = useRef<SiteSwitcherHandle>(null);
-  const metricMenu = useRef<MenuHandle>(null);
 
   useEffect(() => {
     setNoteRequest(null);
@@ -128,10 +120,9 @@ function SiteView({ site }: { site: string }) {
       const { view: v, actions: a, stale: frozen, singleKeys: single, compare } = now.current;
       const action = shortcutOf(e, { singleKeys: single });
       if (!action) return;
-      const menu = action === "site" ? switcher.current : action === "metric" ? metricMenu.current : null;
-      if (menu) {
+      if (action === "site") {
         e.preventDefault();
-        menu.open();
+        switcher.current?.open();
       } else if (action === "custom") {
         if (!frozen && v.stats && v.from !== null && v.to !== null) {
           e.preventDefault();
@@ -139,7 +130,7 @@ function SiteView({ site }: { site: string }) {
         }
       } else if (action.startsWith("metric:")) {
         const id = action.slice(7);
-        // Visit duration is only for days and months, as in the menu of the sentence.
+        // Visit duration is only for days and months.
         const kind = kindOf(v, siteToday(v.siteZone));
         if (id !== "visit-duration" || kind === "day" || kind === "month") a.selectMetric(id);
       } else if (RANGES.some((r) => r.id === action)) a.selectRange(action);
@@ -207,7 +198,7 @@ function SiteView({ site }: { site: string }) {
 
   return (
     <ChartContext.Provider value={link}>
-      <div class="dash-page" ref={page}>
+      <div class="dash-page">
         <div class="dash-wrap">
           <AppHeader
             page="dashboard"
@@ -228,15 +219,7 @@ function SiteView({ site }: { site: string }) {
           <p class="dash-message" id="message" role="status">
             {auth.error}
           </p>
-          <div class="dash-say">
-            <Header
-              state={view}
-              actions={actions}
-              onSite={(el) => switcher.current?.open(el)}
-              metricMenu={metricMenu}
-              stale={stale}
-            />
-          </div>
+          <Header state={view} />
         </div>
         <ControlBar
           state={view}
@@ -245,14 +228,17 @@ function SiteView({ site }: { site: string }) {
           onFilter={openFilter}
           compare={<CompareMenu state={view} actions={actions} onCustom={() => setPicker("compare")} />}
           live={
-            <Live count={view.range === "realtime" ? null : view.live} onOpen={() => actions.selectRange("realtime")} />
+            <Live
+              count={view.range === "realtime" ? (view.realtime?.live ?? view.live) : view.live}
+              pressed={view.range === "realtime"}
+              onToggle={() => actions.selectRange(view.range === "realtime" ? DEFAULT_RANGE : "realtime")}
+            />
           }
         />
         <div class="dash-wrap">
           <ChartPanel state={view} actions={actions} />
           {firstLoad && <SkyFrame />}
         </div>
-        <div ref={horizon} />
         <div style="display: contents" ref={setLower} />
         <main class="dash-wrap dash-main">
           <p id="report-status" class="visually-hidden" role="status">

@@ -123,5 +123,5 @@ test("a site row carries the canister query parameter", async ({ page }) => {
 test("/sites/?id=landing redirects to /site/?id=landing", async ({ page }) => {
   await page.goto("/sites/?id=landing");
   await expect(page).toHaveURL(/\/site\/\?id=landing$/);
-  await expect(page.getByRole("button", { name: /last 30 days/i })).toBeVisible();
+  await expect(page.getByRole("button", { name: "30 days", exact: true })).toBeVisible();
 });

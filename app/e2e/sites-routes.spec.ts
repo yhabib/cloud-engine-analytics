@@ -13,13 +13,13 @@ test("/sites/landing opens the landing site", async ({ page }) => {
   const response = await page.goto("/sites/landing");
   expect(response?.status()).toBe(200);
   await expect(page).toHaveURL("/site/?id=landing");
-  await expect(page.getByRole("button", { name: /last 30 days/i })).toBeVisible();
+  await expect(page.getByRole("button", { name: "30 days", exact: true })).toBeVisible();
 });
 
 test("legacy site links keep the range and metric", async ({ page }) => {
   await page.goto("/sites/landing?range=7d&metric=views");
   await expect(page).toHaveURL("/site/?id=landing&range=7d&metric=views");
-  await expect(page.getByRole("button", { name: /last 7 days/i })).toBeVisible();
+  await expect(page.getByRole("button", { name: "7 days", exact: true })).toBeVisible();
 });
 
 test("legacy site links accept a trailing slash", async ({ page }) => {

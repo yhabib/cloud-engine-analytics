@@ -8,16 +8,17 @@
   display: inline-flex;
   align-items: center;
   gap: 9px;
-  height: 36px;
-  margin-left: auto;
-  padding: 0 12px;
+  height: 34px;
+  padding: 0 var(--space-3);
   border: 0;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-full);
   background: transparent;
   color: var(--dash-ink-2);
   font: inherit;
   font-size: var(--t-14);
   font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
   cursor: pointer;
   transition: background 120ms ease;
 }
@@ -27,6 +28,11 @@
     background: var(--dash-wash);
     color: var(--dash-ink);
   }
+}
+
+.dash .dash-live[aria-pressed="true"] {
+  background: var(--dash-wash-2);
+  color: var(--dash-ink);
 }
 
 .dash .dash-live[hidden] {

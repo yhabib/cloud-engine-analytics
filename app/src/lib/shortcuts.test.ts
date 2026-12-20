@@ -8,7 +8,6 @@ describe("shortcutOf", () => {
   it("maps every key", () => {
     const want: Record<string, string> = {
       s: "site",
-      c: "metric",
       r: "realtime",
       d: "today",
       e: "yesterday",
