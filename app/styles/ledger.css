@@ -131,15 +131,10 @@
   min-width: 0;
 }
 
-/* Before the first answer a panel keeps room for 6 rows. The first answer sets the room: the longest list of the
-   tabs of the two panels of one grid row, 9 rows at most. So each tab gives the panel one height, and a site
-   with few rows shows no large empty box. */
-.dash .ledger-grid > :nth-child(-n + 2) {
-  --ledger-rows: max(var(--ledger-need-1, 6), var(--ledger-need-2, 6));
-}
-
-.dash .ledger-grid > :nth-child(n + 3) {
-  --ledger-rows: max(var(--ledger-need-3, 6), var(--ledger-need-4, 6));
+/* Before the first answer a panel keeps room for 6 rows. A panel with data keeps room for 3 rows at least, has the
+   height of the list that it shows, and then only grows (SitePage.tsx keeps the largest height). */
+.dash .ledger-grid--fit {
+  --ledger-rows: 3;
 }
 
 /* The body keeps the room of these rows and of the "All" link. A short list leaves room for a note under it. */
@@ -626,21 +621,9 @@
     gap: 16px;
   }
 
-  /* One column: each panel has its own room. A narrow screen shows 6 rows at most; the frame keeps room for 5. */
-  .dash .ledger-grid > :nth-child(1) {
-    --ledger-rows: min(var(--ledger-need-1, 5), 6);
-  }
-
-  .dash .ledger-grid > :nth-child(2) {
-    --ledger-rows: min(var(--ledger-need-2, 5), 6);
-  }
-
-  .dash .ledger-grid > :nth-child(3) {
-    --ledger-rows: min(var(--ledger-need-3, 5), 6);
-  }
-
-  .dash .ledger-grid > :nth-child(4) {
-    --ledger-rows: min(var(--ledger-need-4, 5), 6);
+  /* A narrow screen shows 6 rows at most; the frame keeps room for 5. */
+  .dash .ledger-grid:not(.ledger-grid--fit) {
+    --ledger-rows: 5;
   }
 
   .dash .ledger-grid .ledger-rows--frame .ledger-row:nth-child(n + 6) {

@@ -216,6 +216,7 @@ async function openSite(page: Page, url = "/site/?id=landing") {
 }
 
 // oneMove: the "What changed" strip leaves with this change (Today and no comparison have none), so the blocks move one time, at the key.
+// A tab with a longer list, or the map, makes its panel grow one time, at the click.
 const CHANGES: { name: string; act: (page: Page) => Promise<unknown>; oneMove?: boolean }[] = [
   { name: "the range, to 7 days", act: (page) => page.keyboard.press("w") },
   { name: "the range, to 12 months", act: (page) => page.keyboard.press("y") },
@@ -223,8 +224,8 @@ const CHANGES: { name: string; act: (page: Page) => Promise<unknown>; oneMove?: 
   { name: "the metric", act: (page) => page.locator('[data-metric="views"]').click() },
   { name: "the comparison", act: (page) => page.keyboard.press("x"), oneMove: true },
   { name: "the chart view", act: (page) => page.getByRole("button", { name: "By hour" }).click() },
-  { name: "a tab, to a list", act: (page) => page.getByRole("tab", { name: "Languages" }).click() },
-  { name: "a tab, to the map", act: (page) => page.getByRole("tab", { name: "Map" }).click() },
+  { name: "a tab, to a list", act: (page) => page.getByRole("tab", { name: "Languages" }).click(), oneMove: true },
+  { name: "a tab, to the map", act: (page) => page.getByRole("tab", { name: "Map" }).click(), oneMove: true },
 ];
 
 for (const viewport of VIEWPORTS) {
@@ -265,31 +266,32 @@ for (const viewport of VIEWPORTS) {
   });
 }
 
-test("the first answer sets the room of the panels, and a longer list makes its grid row grow", async ({ page }) => {
+test("a panel has the height of its list, grows with a longer one, and then keeps the room", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const heights = () =>
     page.evaluate(() =>
       [...document.querySelectorAll(".ledger-grid > *")].map((el) => Math.round(el.getBoundingClientRect().height)),
     );
+  await page.addInitScript((rows) => localStorage.setItem("e2e-referrers", rows), MANY);
   await openSite(page);
   const [sources, pages, places, devices] = await heights();
   expect(sources).toBe(pages);
   expect(places).toBe(devices);
-  // The lists of the first grid row are shorter than the longest list of the second one (7 rows).
-  expect(sources).toBeLessThan(places);
 
-  await page.evaluate((rows) => localStorage.setItem("e2e-referrers", rows), MANY);
-  await openSite(page);
   await page.getByRole("tab", { name: "Referrers" }).click();
   await expect(page.locator(".ledger-section--sources [role=tabpanel]:not([hidden]) .ledger-row")).toHaveCount(8);
-  // Eight rows are one more than the seven of the second grid row.
-  expect(await heights()).toEqual([places + 36, places + 36, places, devices]);
+  const grown = await heights();
+  expect(grown[0]).toBeGreaterThan(sources);
+  expect(grown).toEqual([grown[0], grown[0], places, devices]);
 
-  // A filter leaves fewer rows. The room stays.
+  // A shorter tab and a filter keep the room.
+  await page.getByRole("tab", { name: "Channels" }).click();
+  await quiet(page);
+  expect(await heights()).toEqual(grown);
   await page.locator(".ledger-section--pages").getByRole("button", { name: "/docs/" }).click();
   await expect(page).toHaveURL(/f\.path=/);
   await quiet(page);
-  expect(await heights()).toEqual([places + 36, places + 36, places, devices]);
+  expect(await heights()).toEqual(grown);
 });
 
 test("a change of range with a slow answer keeps the old data, dimmed, and shows the new range at once", async ({
@@ -319,6 +321,8 @@ test("a failed load after the first one keeps the report and offers Retry", asyn
   const failed = page.locator(".dash-failed");
   await expect(failed).toContainText("The new data did not load.");
   await expect(failed.getByText("stats unavailable")).toBeHidden();
+  // The bar marks the range of the data that is on screen.
+  await expect(page.getByRole("button", { name: "30 days", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".ledger-row .ledger-key").first()).toBeVisible();
   await expect(page.locator(".dashboard__state")).toHaveCount(0);
   await quiet(page);

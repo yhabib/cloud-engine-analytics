@@ -47,12 +47,6 @@ const SHORT_BAR = 12;
 
 // The rows that a panel keeps room for before the first answer.
 export const FRAME_ROWS = 6;
-// The least room of a panel with data: the empty text or a note fits.
-const LEAST_ROWS = 3;
-
-// The room that a panel needs: the longest list of its tabs, between the least room and the most rows.
-export const rowsNeeded = (...lists: { length: number }[]) =>
-  Math.min(PANEL_ROWS, Math.max(LEAST_ROWS, ...lists.map((list) => list.length)));
 
 export function Empty() {
   const { filters, onClear } = useContext(ActiveFilters);
