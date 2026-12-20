@@ -1,4 +1,4 @@
-/* Dashboard sentence, its menus and the shortcut list. */
+/* The page heading of the index and of Settings, the menus and the shortcut list. */
 .dash .say-h1 {
   margin: 0;
   font-family: var(--font-dash);
@@ -41,54 +41,7 @@
   opacity: 0.55;
 }
 
-.dash .say-num {
-  font-variant-numeric: tabular-nums;
-}
-
-/* The green dot at the start of the Realtime headline */
-.dash .say-live-dot {
-  display: inline-block;
-  width: 0.2em;
-  height: 0.2em;
-  margin-right: 0.3em;
-  vertical-align: middle;
-}
-
-.dash .say-day {
-  white-space: nowrap;
-}
-
-/* What changed, under the sentence */
-.dash .say-change {
-  flex-basis: 100%;
-  max-width: 46em;
-  min-height: 1.4em;
-  margin: 10px 0 0;
-  font-family: var(--font-dash);
-  font-size: var(--t-17);
-  line-height: 1.4;
-  font-weight: 400;
-  color: var(--dash-ink-2);
-}
-
-.dash .say-change-good,
-.dash .say-change-bad {
-  font-weight: 500;
-}
-
-.dash .say-change-good {
-  color: var(--dash-up);
-}
-
-.dash .say-change-bad {
-  color: var(--dash-down);
-}
-
-.dash .say-br {
-  display: inline;
-}
-
-/* Menu below a button of the sentence */
+/* Menu below its button */
 .dash .pick-menu {
   /* A popover in the top layer, placed by Menu.tsx inside the viewport. */
   position: fixed;
@@ -236,18 +189,6 @@
   border-top: 1px solid var(--dash-rule);
   color: var(--dash-ink-2);
   cursor: pointer;
-}
-
-@media (max-width: 899.98px) {
-  .dash .say-br {
-    display: none;
-  }
-}
-
-@media (max-width: 899px) {
-  .dash .say-change {
-    font-size: var(--t-15);
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

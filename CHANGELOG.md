@@ -59,6 +59,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ### Changed
 
+- Dashboard app: the site page starts with one control row and then the numbers. The large sentence, its metric menu (key C) and the gradient are gone. The periods read Today, Yesterday, 7 days, 30 days, This month, 12 months and Custom. The live count reads "N online", sits beside Filter, opens Realtime and shows as pressed there. Under 900 px the period is one menu button.
 - Landing page: shorter copy. The Cost section and the hero and end-band command chips are gone, the table has 6 rows with this product first, the limits are one list, the FAQ has 4 questions, and the install Copy buttons copy the visible lines.
 - Landing page: section headings are smaller (64 px at most) and have 20 px of space under the eyebrow, the Install heading spans the full width above the steps, and the terminal has an edge in the dark theme.
 - Landing page: the "Install it" button sits under the hero text, the curl command breaks after `-fsSLO`, the compare heading breaks after "away." and the number chips do not split.

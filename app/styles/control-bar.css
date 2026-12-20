@@ -1,7 +1,7 @@
-/* The control bar: the period, the comparison, the filter and the live count. Sticky under the sentence. */
+/* The control row: the period and the comparison, then the live count, the filter and the share slot. Sticky. */
 .dash .bar-sentinel {
   height: 1px;
-  margin-top: var(--space-6);
+  margin-top: var(--space-2);
 }
 
 .dash .bar {
@@ -20,9 +20,9 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
-  min-height: 56px;
-  padding: 10px 0;
+  gap: var(--space-2) var(--space-3);
+  min-height: 52px;
+  padding: var(--space-2) 0;
 }
 
 .dash .bar .filter-bar {
@@ -115,16 +115,31 @@
   box-shadow: 0 0 0 1px var(--dash-rule);
 }
 
-/* The live dot of the Realtime button. */
-.dash .seg button[title^="Realtime"]::before {
-  content: "";
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  margin-right: 7px;
-  border-radius: var(--radius-full);
-  background: var(--dash-live-dot);
-  vertical-align: 1px;
+.dash .period-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--dash-ink);
+  font: inherit;
+  font-size: var(--t-14);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.dash .period-btn svg {
+  width: 12px;
+  height: 12px;
+  opacity: 0.6;
+}
+
+/* The right end of the row: the live count, the filter and the share slot. */
+.dash .bar-tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -134,56 +149,86 @@
   }
 }
 
-@media (max-width: 600px) {
+/* Under 900 px the period is one menu button, and the row keeps one line. */
+.dash .period-pick {
+  display: none;
+}
+
+@media (max-width: 899.98px) {
+  .dash .bar-sentinel {
+    margin-top: var(--space-1);
+  }
+
   .dash .bar-in {
-    gap: 6px;
-    padding: var(--space-2) 0;
+    flex-wrap: nowrap;
+    gap: var(--space-2);
+    min-height: 48px;
+    padding: 6px 0;
   }
 
   .dash .period {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    width: 100%;
-    padding-right: 0;
+    flex: 0 1 auto;
+    gap: var(--space-2);
+    min-width: 0;
     background: none;
   }
 
-  .dash .cmp-btn {
-    height: 34px;
-    margin: 0;
-    padding: 0 10px 0 14px;
-    border: 0;
-    border-radius: var(--radius-full);
-    background: var(--dash-wash-2);
-  }
-
   .dash .seg {
-    gap: var(--space-1);
-    width: calc(100% + var(--space-4) * 2);
-    max-width: none;
-    margin: 0 calc(var(--space-4) * -1);
-    padding-inline: var(--space-4);
-    scroll-snap-type: x proximity;
+    display: none;
   }
 
-  .dash .seg button {
-    height: 34px;
-    padding: 0 14px;
-    border-radius: var(--radius-full);
+  .dash .period-pick {
+    display: inline-flex;
+    flex: none;
+  }
+
+  .dash .period-btn,
+  .dash .cmp-btn {
+    height: 36px;
+    margin: 0;
+    padding: 0 10px 0 var(--space-3);
+    border: 0;
+    border-radius: var(--radius-md);
     background: var(--dash-wash-2);
-    scroll-snap-align: start;
   }
 
-  .dash .seg button[aria-pressed="true"] {
-    background: var(--dash-pill);
-    color: var(--dash-pill-ink);
-    box-shadow: none;
+  .dash .period > span:last-child {
+    display: flex;
+    min-width: 0;
+  }
+
+  .dash .cmp-btn {
+    min-width: 0;
+  }
+
+  .dash .cmp-btn-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .dash .bar-tools {
+    gap: var(--space-1);
+  }
+
+  .dash .bar-tools .tool-btn {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  /* The word stays for a screen reader. */
+  .dash :is(.tool-btn-text, .dash-live-word) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dash .bar,
   .dash .seg button {
     transition: none;
   }
