@@ -64,7 +64,7 @@ export function RuledRows({ count }: { count: number }) {
   );
 }
 
-// The ledger rows: label, value, share, rate and a bar. No items: the empty text.
+// The ledger rows: label, value, share and rate. The bar fills the name column behind the label. No items: the empty text.
 export function BarList(props: {
   items: BarItem[];
   limit: number;

@@ -242,3 +242,51 @@ test("an empty unfiltered list shows the empty text and no clear button", async 
   await expect(panel.locator(".ledger-empty")).toHaveText("No visitors in this period.");
   await expect(panel.getByRole("button", { name: "Clear the filters" })).toHaveCount(0);
 });
+
+test("a row has a filled bar behind its name", async ({ page }) => {
+  await page.goto(SITE);
+  const rows = page.locator("#ledger-panel-top-pages .ledger-row");
+  await expect(rows).toHaveCount(3);
+  const bar = rows.first().locator(".ledger-bar");
+  const wash = await page.evaluate(() => {
+    const probe = document.createElement("i");
+    probe.style.background = "var(--dash-data-wash)";
+    document.querySelector(".dash")!.append(probe);
+    const colour = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return colour;
+  });
+  await expect(bar).toHaveCSS("height", "28px");
+  await expect(bar).toHaveCSS("background-color", wash);
+  // The largest row fills the name column. The bar does not reach under the numbers.
+  const key = await rows.first().locator(".ledger-key").boundingBox();
+  const box = await bar.boundingBox();
+  expect(Math.abs(box!.x - key!.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(box!.width - key!.width)).toBeLessThanOrEqual(1);
+  const smaller = await rows.nth(1).locator(".ledger-bar").boundingBox();
+  expect(smaller!.width).toBeLessThan(box!.width);
+});
+
+test("a click on the number of a row adds the filter of that row", async ({ page }) => {
+  await page.goto(SITE);
+  const row = page.locator("#ledger-panel-top-pages .ledger-row").nth(1);
+  // Keep the row clear of the sticky control bar.
+  await row.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  // The button of the row lies over the number, so click the point and not the element.
+  const box = await row.locator(".ledger-value").boundingBox();
+  await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
+  await expect(page).toHaveURL(/f\.path=(%2F|\/)docs/);
+});
+
+test("Tab reaches each row one time", async ({ page }) => {
+  await page.goto(SITE);
+  const picks = page.locator("#ledger-panel-referrers .ledger-pick");
+  await expect(picks).toHaveCount(3);
+  await picks.first().focus();
+  for (const n of [1, 2]) {
+    await page.keyboard.press("Tab");
+    await expect(picks.nth(n)).toBeFocused();
+  }
+  await page.keyboard.press("Tab");
+  await expect(page.locator("#ledger-panel-referrers :focus")).toHaveCount(0);
+});
