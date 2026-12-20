@@ -56,7 +56,7 @@ test("first load shows the frame instead of Loading text", async ({ page }) => {
   await page.goto("/site/?id=landing");
   await expect(page.locator(".metric-tile")).toHaveCount(6);
   await expect(page.locator(".plot-grid")).toHaveCount(2);
-  await expect(page.locator(".ledger-rows--frame")).toHaveCount(4);
+  await expect(page.locator(".ledger-rows--frame")).toHaveCount(5);
   await expect(page.getByText("Loading…")).toHaveCount(0);
 });
 

@@ -361,17 +361,9 @@ test("notes add a marker, can be edited, and link to the note's days", async ({ 
   await page.clock.setFixedTime(NOW);
   await page.goto(`${SITE}&canister=rrkah-fqaaa-aaaaa-aaaaq-cai`);
   const notes = page.locator("#notes");
+  const notesTab = page.getByRole("tab", { name: "Notes", exact: true });
+  await notesTab.click();
   await expect(notes).toBeVisible();
-
-  // Notes sits beside Events in .ledger-pair at 1440 px.
-  const pair = page.locator(".ledger-pair");
-  await expect(pair.locator("#notes")).toBeVisible();
-  await expect(pair.locator(".ledger-events")).toBeVisible();
-  const eventsWide = await pair.locator(".ledger-events").boundingBox();
-  const notesWide = await notes.boundingBox();
-  if (!eventsWide || !notesWide) throw new Error("Pair sections have no bounds");
-  expect(notesWide.x).toBeGreaterThanOrEqual(eventsWide.x + eventsWide.width);
-  expect(Math.abs(notesWide.y - eventsWide.y)).toBeLessThanOrEqual(4);
 
   // (a) Add a note for today with "New note for today" and "Add".
   const todayInput = notes.getByRole("textbox", { name: "New note for today" });
@@ -389,12 +381,15 @@ test("notes add a marker, can be edited, and link to the note's days", async ({ 
   const todayMarker = page.getByRole("button", { name: "Note on Dec 6: Today launch" });
   await expect(todayMarker).toBeVisible();
 
-  // (b) Read a day with ArrowLeft and press n.
+  // (b) Read a day with ArrowLeft and press n. The key selects the Notes tab again.
+  await page.getByRole("tab", { name: "Events", exact: true }).click();
+  await expect(notes).toBeHidden();
   const plot = page.locator("#plot");
   await plot.focus();
   for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("n");
   const dayField = notes.getByRole("textbox", { name: "Note for Dec 3" });
+  await expect(notesTab).toHaveAttribute("aria-selected", "true");
   await expect(dayField).toBeFocused();
   await dayField.fill("Version 2 launch");
   await dayField.press("Enter");
@@ -446,12 +441,12 @@ test("notes add a marker, can be edited, and link to the note's days", async ({ 
   await expect(updated).toHaveCount(0);
   await expect(notes.locator(".notes-row")).toHaveCount(1);
 
-  // At 390 px Notes sits below Events in .ledger-pair.
+  // At 390 px the tabs are one menu button, and the notes stay shown.
   await page.setViewportSize({ width: 390, height: 844 });
-  const eventsNarrow = await pair.locator(".ledger-events").boundingBox();
-  const notesNarrow = await notes.boundingBox();
-  if (!eventsNarrow || !notesNarrow) throw new Error("Narrow pair sections have no bounds");
-  expect(notesNarrow.y).toBeGreaterThanOrEqual(eventsNarrow.y + eventsNarrow.height);
+  await expect(
+    page.locator(".ledger-section--conversions").getByRole("button", { name: "Notes", exact: true }),
+  ).toBeVisible();
+  await expect(notes).toBeVisible();
 
   // (d) The "7 days around" link navigates to range=note&day=.
   const aroundLink = notes.getByRole("link", { name: "Show 7 days around Dec 6, 2026" });
