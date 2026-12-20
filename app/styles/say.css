@@ -55,7 +55,10 @@
   padding: 6px;
   border-radius: 14px;
   background: var(--dash-menu);
-  box-shadow: var(--dash-menu-shadow);
+  /* The ring is the border of a panel. It takes no room, so the place of the menu does not change. */
+  box-shadow:
+    0 0 0 1px var(--dash-rule),
+    var(--dash-menu-shadow);
   font-family: var(--font-dash);
   font-size: var(--t-15);
   line-height: 1.3;
