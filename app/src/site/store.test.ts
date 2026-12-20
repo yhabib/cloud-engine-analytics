@@ -507,6 +507,32 @@ describe("createSiteStore", () => {
     store.dispose();
   });
 
+  it("marks a period before that could not be read", async () => {
+    const client = makeClient({
+      stats: vi.fn(async (site: string, from: number, to: number) => {
+        if (to === TODAY - 7) throw new Error("read failed");
+        return makeStats(site, from, to, 10);
+      }),
+    });
+    const timers = makeFakeTimers();
+    const store = createSiteStore({
+      client,
+      site: "landing",
+      canister: "rrkah-fqaaa-aaaaa-aaaaq-cai",
+      signedIn: true,
+      search: "?id=landing&range=7d",
+      now: () => NOW_MS,
+      setTimer: timers.setTimer,
+      clearTimer: timers.clearTimer,
+    });
+    await store.start();
+    await flush();
+    expect(store.getState().status).toBe("ready");
+    expect(store.getState().compared).toBeNull();
+    expect(store.getState().previousUnread).toBe(true);
+    store.dispose();
+  });
+
   it("refreshes live count every 30s only while visible", async () => {
     let visible = true;
     const liveMock = vi.fn().mockResolvedValueOnce(4).mockResolvedValueOnce(9).mockResolvedValueOnce(12);
