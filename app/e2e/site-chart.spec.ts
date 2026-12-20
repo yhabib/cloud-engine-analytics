@@ -638,3 +638,50 @@ test("the plot is 280 px high, and 200 px under 900 px", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator("#plot")).toHaveCSS("height", "200px");
 });
+
+test("an empty period before has no bars and no legend entry", async ({ page }) => {
+  await page.clock.setFixedTime(NOW);
+  await page.addInitScript(() => localStorage.setItem("e2e-first-day", "17"));
+  await page.goto(`${SITE}&range=30d`);
+  const plot = page.locator("#plot");
+  await expect(plot.locator("path.plot-bar").first()).toBeVisible();
+  await expect(plot.locator("path.plot-bar--prev")).toHaveCount(0);
+  await expect(page.locator("#plot-legend")).toHaveText("Today so far");
+
+  await page.goto(`${SITE}&range=7d`);
+  await expect(plot.locator("path.plot-bar--prev").first()).toBeVisible();
+  await expect(page.locator("#plot-legend")).toContainText("Period before");
+});
+
+test("on a phone, 12 months show each third month name in full", async ({ page }) => {
+  await page.clock.setFixedTime(NOW);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${SITE}&range=12m`);
+  const labels = page.locator("#axis .plot-axis-label:visible");
+  await expect(labels).toHaveText(["Dec", "Mar", "Jun", "Sep", "This month"]);
+  const cut = await labels.evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth).length);
+  expect(cut).toBe(0);
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(labels).toHaveCount(13);
+});
+
+test("on a phone, the foot of the overview panel is two lines", async ({ page }) => {
+  await page.clock.setFixedTime(NOW);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${SITE}&range=30d`);
+  await expect(page.locator("#change")).toContainText("Up 40% on the 30 days before.");
+  await expect(page.locator("#change .overview-best")).toBeHidden();
+  await expect(page.locator("#plot-legend .plot-legend-item:visible")).toHaveText(["Period before", "Today so far"]);
+  const heights = await page.evaluate(() =>
+    ["#change", "#plot-legend"].map((sel) => {
+      const el = document.querySelector(sel) as HTMLElement;
+      return Math.round(el.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(el).lineHeight));
+    }),
+  );
+  expect(heights).toEqual([1, 1]);
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.locator("#change")).toContainText("The best day was");
+  await expect(page.locator("#plot-legend")).toContainText("Last 30 days");
+});

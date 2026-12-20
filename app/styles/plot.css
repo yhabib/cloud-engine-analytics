@@ -330,6 +330,11 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
+
+  /* 13 month names do not fit a phone: each third one shows. */
+  .dash .plot-axis-label--minor {
+    display: none;
+  }
 }
 
 .dash .overview-foot {
@@ -655,5 +660,25 @@
 
   .dash .heat-grid th {
     font-size: 11px;
+  }
+}
+
+/* On a phone the foot is two lines: the change, then the legend and the info button. */
+@media (max-width: 599.98px) {
+  .dash .overview-best--more,
+  .dash .plot-legend-item--period {
+    display: none;
+  }
+
+  .dash .overview-summary {
+    flex-basis: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .dash .plot-legend {
+    flex-wrap: nowrap;
+    min-width: 0;
   }
 }
