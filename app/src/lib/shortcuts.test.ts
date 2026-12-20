@@ -92,6 +92,11 @@ describe("the help rows", () => {
     for (const r of RANGES) expect(listed).toContain(r.key);
   });
 
+  it("name each range with the label of the control bar", () => {
+    const labels = SITE_SHORTCUT_ROWS.flatMap(([label]) => label.split(", ")).map((l) => l.toLowerCase());
+    for (const r of RANGES) expect(labels).toContain(r.short.toLowerCase());
+  });
+
   it("includes the note shortcut row", () => {
     expect(SITE_SHORTCUT_ROWS).toContainEqual(["Note for the selected day", ["N"]]);
   });

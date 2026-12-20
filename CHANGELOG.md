@@ -98,6 +98,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 - The landing page has new navigation, a hero that explains where data stays, and a dark closing section with installation and live dashboard links.
 - Site page: between 900 and 1100 px the period is one menu button, so the control bar stays on one row. A menu at the right of the page opens into the page, each menu has a thin border, and the "All rows" dialog uses the look of the panel rows.
 - Dashboard app: the Visit duration tile, chart labels and headline pad the seconds and minutes to two digits (2m 05s, 1h 03m).
+- Site page: the help names the periods as the control bar does ("7 days", "This month") and says "Read one point". A touch screen shows no key hints in the menus. The details dialog says "Share" and its search field has an ink focus frame. The filter menu has 16 px check boxes, and on a phone the row of kinds fades at the right edge.
 
 ### Fixed
 
