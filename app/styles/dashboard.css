@@ -330,6 +330,13 @@ html:has(.dash) {
 /* Below the horizon */
 .dash .dash-main {
   padding-bottom: 8px;
+  animation: dash-notice-in 150ms var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dash .dash-main {
+    animation: none;
+  }
 }
 
 .dash #report {

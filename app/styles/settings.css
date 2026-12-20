@@ -422,6 +422,11 @@
   white-space: nowrap;
 }
 
+/* The room of "UTC", so the columns keep their width when that zone arrives. */
+.sites__zone > :first-child {
+  min-width: 2rem;
+}
+
 .dash .settings-main .zones__browser {
   width: 100%;
   margin-bottom: var(--space-3);
@@ -559,4 +564,15 @@
 
 .dash .settings-main #public-hint {
   margin: 0 0 var(--space-3);
+}
+
+/* The sections arrive together, one time. */
+.dash .settings-main > .settings__section {
+  animation: dash-notice-in 150ms var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dash .settings-main > .settings__section {
+    animation: none;
+  }
 }

@@ -181,6 +181,9 @@ function SiteView({ site }: { site: string }) {
         ? reportStatus({ kind: "report", site, rangeId: view.range })
         : "";
 
+  // A message takes the place of the report. It is a new block that fades in, not the old block in a new place.
+  const shape = stats || firstLoad ? "report" : status;
+
   let body: ComponentChildren = null;
   if (!canisterId) {
     body = <Notice text={NO_CANISTER} action={{ label: "Read the docs", href: docsUrl() }} />;
@@ -257,7 +260,7 @@ function SiteView({ site }: { site: string }) {
           <ChartPanel state={view} actions={actions} />
           {firstLoad && <OverviewFrame />}
         </div>
-        <main class="dash-wrap dash-main">
+        <main class="dash-wrap dash-main" key={shape}>
           <p id="report-status" class="visually-hidden" role="status">
             {text}
           </p>
@@ -266,7 +269,7 @@ function SiteView({ site }: { site: string }) {
           </div>
         </main>
       </div>
-      <Footer client={client} />
+      <Footer client={client} key={shape} />
       <PaletteHost
         open={palette.open}
         onClose={palette.hide}
