@@ -93,7 +93,7 @@ Content: 1120 px max, 32 px side padding. Ground: flat `--dash-paper`. No gradie
 | `--dash-surface` (new)                               | `#ffffff`                       | `#1d1b18`                       | Panel ground                                                                               |
 | `--dash-rule` (exists)                               | ink 12%                         | ink 14%                         | Panel border, row lines, grid lines                                                        |
 | `--dash-ink`, `--dash-ink-2`, `--dash-ink-3` (exist) | `#151412`, `#57554f`, `#66635b` | `#f2efe8`, `#b3afa5`, `#99958b` | Text. `ink-3` on surface: 6.0:1 light, 5.75:1 dark                                         |
-| `--dash-data` (new)                                  | `#3451d1`                       | `#8ea4ff`                       | Chart bars, selected tile line, hour bars on the index. 6.5:1 on surface light, 7.3:1 dark |
+| `--dash-data` (new)                                  | `#3451d1`                       | `#8ea4ff`                       | Chart line, selected tile line, hour bars on the index. 6.5:1 on surface light, 7.3:1 dark |
 | `--dash-data-prev` (new)                             | `#a4b1ea`                       | `#505980`                       | Bar of the compared period. 3.1:1 against the data bar                                     |
 | `--dash-data-wash` (new)                             | `#e3e7f9`                       | `#383c4f`                       | Filled row bar. Ink on it: 15.0:1 light, 9.5:1 dark                                        |
 | `--dash-data-wash-2` (new)                           | `#cdd4f4`                       | `#454b69`                       | Row bar on hover and on a pressed row                                                      |
@@ -118,14 +118,16 @@ Colour roles, three only: blue is data, green and red are change, the accent red
 3. Comparison is off, or Realtime: the line keeps its room and is empty.
 4. During a scrub: the line keeps its room and hides (exists, `MetricRow.tsx:58`).
 
-**Chart.** Bars for each period. No line, no area, no chart library.
+**Chart.** A line with a soft area for each period (the bars of the first version are gone). No chart library.
 
 - Plot height 280 px (200 px on mobile). A 40 px gutter at the left holds the y labels (12 px, `ink-3`).
-- Three grid lines (top, two thirds, one third) in `--dash-rule`, and a zero line in ink at 30%.
-- Bar width: 62% of the slot, at most 40 px, at least 3 px. With a comparison: two bars, each 38% of the slot, at most 20 px, 2 px apart. Top radius 3 px.
-- Colours: `--dash-data`, `--dash-data-prev`. The bucket that still fills: `--dash-data` at 55% opacity, legend "Today so far" (exists as a rule, `ChartPanel.tsx:270-272`).
-- Hover: the bar goes to full `--dash-data`, the others stay. A band in `--dash-wash` marks the slot. The tooltip stays as it is (`ChartTip.tsx`).
-- First day with data inside the range: the slots before it get a flat `--dash-wash` block and one label, "No data before Dec 3". The first stored day comes from `state.baseline`.
+- Two grid lines (top and half) in `--dash-rule`, and a zero line in ink at 30%.
+- Line: straight segments, 2 px, `--dash-data`, round joins. Area: `--dash-data` from 20% at the top to 0 at the zero line. A missing value is a gap, not a zero.
+- The segment to the bucket that still fills is dotted, legend "Today so far".
+- The compared period: a 1.5 px line in `--dash-data-prev`, no area. It is off when that period has no data, also in the legend.
+- Dots: none by default. Each point has a dot when there are 6 points or fewer, and a point that stands alone is a dot.
+- Hover: the whole column reads. A 1 px vertical guide, a dot on the line, and the tooltip beside the guide (`ChartTip.tsx`).
+- First day with data inside the range: the slots before it have no line and one quiet label on the zero line, "No data before Dec 3". The first stored day comes from `state.baseline`.
 - Drag zoom, arrow keys, note dots (accent) and spike dots stay.
 - Foot of the panel, one line, 13 px: at the left the change in words and the best day (from `lib/headline.ts` `subline`). At the right the legend and an ⓘ button. The ⓘ popover holds the three lines of fine print (`ChartPanel.tsx:105-135`).
 

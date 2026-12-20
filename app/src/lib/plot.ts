@@ -72,20 +72,17 @@ export function barHeights(values: readonly (number | null)[], top: number) {
 }
 
 /**
- * The grid lines above the zero line: the top of the scale, the half, and a quarter line on each side of the half.
- * Only the top and the half have a label: a nice scale top has a round half, and not always a round quarter.
+ * The grid lines above the zero line: the top of the scale and the half. A nice scale top has a round half.
  */
 export function gridLines(top: number, metric?: string) {
   return [
     { at: 0, label: formatMetric(top, metric) },
-    { at: 25, label: "" },
     { at: 50, label: formatMetric(top / 2, metric) },
-    { at: 75, label: "" },
   ];
 }
 
 /**
- * The index of the first slot with stored data, for a day series: the slots before it get the "no data" block.
+ * The index of the first slot with stored data, for a day series: the slots before it have no line.
  * 0 when the first stored day is unknown, before the series, or after its last day.
  */
 export function firstDataIndex(series: readonly Bucket[], firstDay: number | null): number {
@@ -219,17 +216,6 @@ export function noteLabel(day: number, text: string): string {
   return `Note on ${shortDate.format(new Date(day * DAY_MS))}: ${text}`;
 }
 
-export type Bar = { x: number; y: number; width: number; height: number };
-
-const MAX_BAR = 40;
-const MIN_BAR = 3;
-const BAR_SHARE = 0.62;
-const MAX_PAIRED_BAR = 20;
-const PAIRED_SHARE = 0.38;
-const PAIR_GAP = 2;
-// Under this slot width two bars of 3 px and their gap do not fit side by side.
-const OVERLAY_SLOT = 9;
-
 /**
  * Which bucket is still filling: today for days, the current month for months, the current
  * hour for hours. -1 for minutes, and for a closed range that does not reach now.
@@ -250,55 +236,61 @@ export function partialIndex(series: readonly Bucket[], kind: string, today: num
   return -1;
 }
 
-/**
- * Bar rectangles for the values and, in the same slots, for the previous period.
- * A bar is 62% of its slot, from 3 px to 40 px. Two bars in a slot are 38% of the slot each, 20 px at most,
- * 2 px apart (previous left, current right).
- * A slot under 9 px with a comparison puts a thinner current bar over the previous one.
- */
-export function plotCoordinates(
+export type Point = { x: number; y: number };
+
+/** A point in the middle of each slot. null for a null value: a gap, not a zero. */
+export function plotPoints(
   values: readonly (number | null)[],
   top: number,
   { width, height }: { width: number; height: number },
-  previousValues: readonly (number | null)[] = [],
 ) {
   const slot = values.length ? width / values.length : 0;
-  const compared = previousValues.length > 0;
-  const overlay = compared && slot < OVERLAY_SLOT;
-  const paired = compared && !overlay;
-  const wide = Math.min(slot, MAX_BAR, Math.max(MIN_BAR, slot * BAR_SHARE));
-  const half = Math.min(MAX_PAIRED_BAR, Math.max(MIN_BAR, slot * PAIRED_SHARE));
-  const thin = Math.min(wide, Math.max(2, Math.round(wide * 0.45)));
-  const barOf = (percent: number | null, x: number, w: number): Bar | null => {
-    if (percent === null) return null;
-    const h = (percent / 100) * height;
-    const barHeight = h > 0 ? Math.min(height, Math.max(2, h)) : 0;
-    return { x, y: height - barHeight, width: w, height: barHeight };
-  };
-  const points = barHeights(values, top).map((percent, i) => {
-    if (percent === null) return null;
-    const center = (i + 0.5) * slot;
-    const w = paired ? half : overlay ? thin : wide;
-    const x = paired ? center + PAIR_GAP / 2 : center - w / 2;
-    return { x: center, y: height - (percent / 100) * height, bar: barOf(percent, x, w) as Bar };
-  });
-  const previousBars = compared
-    ? barHeights(
-        values.map((_, i) => previousValues[i] ?? null),
-        top,
-      ).map((percent, i) => {
-        const center = (i + 0.5) * slot;
-        return paired ? barOf(percent, center - PAIR_GAP / 2 - half, half) : barOf(percent, center - wide / 2, wide);
-      })
-    : [];
-  return { points, previousBars, slot, paired };
+  const points = barHeights(values, top).map((percent, i): Point | null =>
+    percent === null ? null : { x: (i + 0.5) * slot, y: height - (percent / 100) * height },
+  );
+  return { points, slot };
 }
 
+// With this many points or fewer, each point gets a dot.
+const DOTS_UP_TO = 6;
+
+const round = (n: number) => Number(n.toFixed(2));
+const lineTo = (run: readonly Point[]) => run.map((p, i) => `${i ? "L" : "M"}${round(p.x)} ${round(p.y)}`).join("");
+
 /**
- * A bar as a path: round at the data end (top), square at the base.
+ * The line of a series as SVG paths. Each run of points with no gap is one line and one area down to `height`.
+ * The segment that ends at the `partial` point (the bucket that still fills) is in `dotted`, not in `line`.
+ * `dots` holds the points to mark: each one when there are few, and each point that stands alone.
  */
-export function barPath({ x, y, width, height }: Bar, radius: number): string {
-  const r = Math.max(0, Math.min(radius, width / 2, height));
-  const f = (n: number) => Number(n.toFixed(2));
-  return `M${f(x)} ${f(y + height)}V${f(y + r)}a${r} ${r} 0 0 1 ${r} ${-r}h${f(width - 2 * r)}a${r} ${r} 0 0 1 ${r} ${r}V${f(y + height)}Z`;
+export function lineShape(points: readonly (Point | null)[], height: number, partial = -1) {
+  const runs: { from: number; points: Point[] }[] = [];
+  points.forEach((point, i) => {
+    if (!point) return;
+    const last = runs.at(-1);
+    if (last && last.from + last.points.length === i) last.points.push(point);
+    else runs.push({ from: i, points: [point] });
+  });
+  const count = runs.reduce((n, run) => n + run.points.length, 0);
+  let line = "";
+  let dotted = "";
+  let area = "";
+  const dots: number[] = [];
+  for (const run of runs) {
+    const end = run.from + run.points.length - 1;
+    const open = end === partial && run.points.length > 1;
+    const solid = open ? run.points.slice(0, -1) : run.points;
+    if (solid.length > 1) line += lineTo(solid);
+    if (open) dotted += lineTo(run.points.slice(-2));
+    if (run.points.length > 1) {
+      const first = run.points[0];
+      const last = run.points[run.points.length - 1];
+      area += `M${round(first.x)} ${round(height)}L${lineTo(run.points).slice(1)}L${round(last.x)} ${round(height)}Z`;
+    }
+    run.points.forEach((_, i) => {
+      // The end of a solid line of one point has no segment to show it.
+      const alone = run.points.length === 1 || (open && solid.length === 1 && i === 0);
+      if (count <= DOTS_UP_TO || alone) dots.push(run.from + i);
+    });
+  }
+  return { line, dotted, area, dots };
 }
