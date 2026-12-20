@@ -117,6 +117,7 @@ test("Entry pages details list the entries, search them and name the CSV", async
   const dialog = page.getByRole("dialog", { name: "Entry pages" });
   await expect(dialog.getByRole("columnheader", { name: "Page" })).toBeVisible();
   await expect(dialog.getByRole("columnheader", { name: "Entries" })).toBeVisible();
+  await expect(dialog.getByRole("columnheader", { name: "Share", exact: true })).toBeVisible();
   const rows = dialog.locator("tbody").getByRole("row");
   await expect(rows).toHaveCount(10);
   await dialog.getByRole("searchbox", { name: "Search" }).fill("docs");

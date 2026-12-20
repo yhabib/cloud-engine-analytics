@@ -64,7 +64,7 @@ test("the cells use the data colour in steps", async ({ page }) => {
   await expect(page.locator("#heat-scale i")).toHaveCount(5);
 });
 
-test("Realtime and a filter have no By hour view", async ({ page }) => {
+test("Realtime has no By hour view, and a filter turns it off", async ({ page }) => {
   await page.goto(`${SITE}&view=hours&range=realtime`);
   await expect(page.locator(".plot-chart")).toBeVisible();
   await expect(page.getByRole("group", { name: "Chart view" })).toHaveCount(0);
@@ -72,7 +72,12 @@ test("Realtime and a filter have no By hour view", async ({ page }) => {
 
   await page.goto(`${SITE}&view=hours&f.path=/docs/`);
   await expect(page.locator(".plot-chart")).toBeVisible();
-  await expect(page.getByRole("group", { name: "Chart view" })).toHaveCount(0);
+  await expect(page.locator("#heat")).toHaveCount(0);
+  const view = page.getByRole("group", { name: "Chart view" });
+  await expect(view.getByRole("button", { name: "Over time" })).toHaveAttribute("aria-pressed", "true");
+  const byHour = view.getByRole("button", { name: "By hour" });
+  await expect(byHour).toBeDisabled();
+  await expect(byHour).toHaveAttribute("title", "Not with a filter");
   await expect(page.locator("#heat")).toHaveCount(0);
 });
 

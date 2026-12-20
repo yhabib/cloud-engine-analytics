@@ -110,9 +110,27 @@ test("the world map loads in a lazy JS chunk", async ({ page }) => {
   const res = await page.goto(SITE);
   const html = await res?.text();
   expect(html).not.toMatch(/WorldMap/i);
+  await page.getByRole("tab", { name: "Map", exact: true }).click();
   await expect(page.locator(".map-country--on")).not.toHaveCount(0);
   const entryIndex = jsUrls.findIndex((url) => /\/assets\/site-.*\.js$/.test(url));
   const mapIndex = jsUrls.findIndex((url) => /\/assets\/WorldMap-.*\.js$/i.test(url));
   expect(entryIndex).toBeGreaterThanOrEqual(0);
   expect(mapIndex).toBeGreaterThan(entryIndex);
+});
+
+test("the map code loads only when the Map tab gets the pointer or opens", async ({ page }) => {
+  const chunks: string[] = [];
+  page.on("request", (request) => {
+    if (/WorldMap/.test(request.url())) chunks.push(request.url());
+  });
+  await page.goto("/site/?id=landing");
+  await expect(page.locator(".ledger-row .ledger-key").first()).toBeVisible();
+  await page.waitForTimeout(1000);
+  expect(chunks).toHaveLength(0);
+
+  const tab = page.getByRole("tab", { name: "Map" });
+  await tab.hover();
+  await expect.poll(() => chunks.length).toBe(1);
+  await tab.click();
+  await expect(page.locator(".map-svg path").first()).toBeVisible();
 });

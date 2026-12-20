@@ -300,6 +300,72 @@ html:has(.dash) {
   font-size: var(--t-13);
 }
 
+/* A failed load after the first one: the message lies over the page, and the last good report stays. */
+.dash .dash-failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--dash-rule);
+  color: var(--dash-ink);
+  font-size: var(--t-13);
+}
+
+.dash .state-details {
+  color: var(--dash-ink-2);
+  font-size: var(--t-13);
+}
+
+.dash .state-details summary {
+  cursor: pointer;
+}
+
+.dash .state-details p {
+  margin: var(--space-1) 0 0;
+  overflow-wrap: anywhere;
+}
+
+.dash .dash-failed .state-details[open] {
+  flex-basis: 100%;
+}
+
+/* The first Tab stop of each page. It shows only with the focus, over the header, so nothing moves. */
+.dash .skip-link {
+  position: absolute;
+  z-index: 40;
+  top: var(--space-2);
+  left: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: 8px;
+  background: var(--dash-ink);
+  color: var(--dash-bg);
+  font-size: var(--t-13);
+  text-decoration: none;
+}
+
+.dash .skip-link:not(:focus-visible) {
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.dash #content:focus {
+  outline: none;
+}
+
+/* One rule for each animation of the dashboard, so that a new one cannot miss it. */
+@media (prefers-reduced-motion: reduce) {
+  .dash *,
+  .dash *::before,
+  .dash *::after {
+    animation: none !important;
+  }
+}
+
 .dash .dash-message:empty {
   display: none;
 }
@@ -506,6 +572,10 @@ html:has(.dash) {
   }
 }
 
+.dash .dash-menu-theme {
+  display: none;
+}
+
 @media (max-width: 900px) {
   .dash .dash-wrap {
     padding: 0 20px;
@@ -574,4 +644,20 @@ html:has(.dash) {
 /* The site switcher has no count before the sites load, or when the visitor is signed out. */
 .dash .dash-switch .dash-mono:empty {
   display: none;
+}
+
+/* A signed-out phone: the theme button moves into the menu, so the site name has room. */
+@media (max-width: 479.98px) {
+  .dash .dash-top.dash-top--out .keys-btn[data-theme-toggle] {
+    display: none;
+  }
+
+  .dash .dash-top.dash-top--out {
+    gap: 6px;
+  }
+
+  .dash .dash-top--out .dash-menu-theme {
+    display: flex;
+    margin-top: 6px;
+  }
 }

@@ -4,7 +4,8 @@ import { csvFileName, csvText, filterRows } from "../lib/details.ts";
 import { grouped, shares } from "../lib/ledger.ts";
 import type { DetailRow, DetailsProps } from "./Details.tsx";
 
-const SHARE_LABEL = "Share (%)";
+// The CSV has the unit in its head, because its cells are plain numbers.
+const SHARE_CSV_LABEL = "Share (%)";
 
 // The dialog with every row, a search box and the CSV download. Loaded when first opened.
 export default function DetailsDialog<Row extends DetailRow>(
@@ -50,7 +51,7 @@ export default function DetailsDialog<Row extends DetailRow>(
       ...(lead ? [lead.label] : []),
       nameLabel,
       csvValueLabel,
-      ...(shared ? [SHARE_LABEL] : []),
+      ...(shared ? [SHARE_CSV_LABEL] : []),
       ...extraColumns.map((col) => col.label),
     ];
     const records = visible.map(({ name, row, share }) => [
@@ -103,7 +104,7 @@ export default function DetailsDialog<Row extends DetailRow>(
                 </th>
                 {shared && (
                   <th class="num" scope="col">
-                    {SHARE_LABEL}
+                    Share
                   </th>
                 )}
                 {extraColumns.map(({ label }) => (

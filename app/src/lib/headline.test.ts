@@ -113,7 +113,7 @@ test("subline: Realtime and the note range", () => {
     previous: counts(1),
   });
   assert.equal(live.change, null);
-  assert.equal(live.rest, "The chart shows page views per minute. The tiles show today so far.");
+  assert.equal(live.rest, "The chart shows page views per minute. The tiles and the lists show today so far.");
   const note = subline({
     rangeId: "note",
     compared: null,

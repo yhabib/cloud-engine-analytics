@@ -16,7 +16,7 @@ function NotFoundPage() {
       <Notices>
         <MemoryWarning client={client} signedIn={auth.signedIn} />
       </Notices>
-      <main class="dash-main">
+      <main class="dash-main" id="content" tabIndex={-1}>
         <Notice text="This page does not exist." action={{ label: "Show all sites", href: "/" }} />
       </main>
       <Footer client={client} />

@@ -1,4 +1,5 @@
 import type { ComponentChildren } from "preact";
+import { prefetchSitePage } from "../lib/prefetch-site.ts";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { SiteSwitcher, type SiteSwitcherHandle } from "../components/SiteSwitcher.tsx";
@@ -91,6 +92,11 @@ export function SitesPage() {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, []);
+
+  const ready = state.status === "ready";
+  useEffect(() => {
+    if (ready) prefetchSitePage();
+  }, [ready]);
 
   const visibleSites = useMemo(() => {
     if (state.status !== "ready") return [];
@@ -279,7 +285,7 @@ export function SitesPage() {
           </p>
         </Notices>
       </div>
-      <main class="dash-wrap dash-main">
+      <main class="dash-wrap dash-main" id="content" tabIndex={-1}>
         <div class="sites-top" data-sites-head>
           <h1 class="sites-title">Sites</h1>
           {list && renderTools(state.status !== "loading" && state.owner ? true : mayOwn ? "wait" : false)}

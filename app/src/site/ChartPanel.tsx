@@ -44,9 +44,10 @@ export function ChartPanel({ state, actions }: { state: SiteState; actions: Site
   const today = siteToday(state.siteZone);
   const { day, from, to, hours, realtime, stats, range, zone, siteZone, loading: stale } = state;
   const kind = kindOf(state, today);
-  // The hour rows have no filter, and Realtime and the note view have their own chart.
-  const canPickView = !!kind && kind !== "minute" && range !== NOTE_RANGE && state.filters.length === 0;
-  const byHour = canPickView && state.view === "hours";
+  // Realtime and the note view have their own chart. The hour rows have no filter.
+  const canPickView = !!kind && kind !== "minute" && range !== NOTE_RANGE;
+  const filtered = state.filters.length > 0;
+  const byHour = canPickView && !filtered && state.view === "hours";
   useEffect(() => {
     if (!byHour) return;
     let active = true;
@@ -142,7 +143,7 @@ export function ChartPanel({ state, actions }: { state: SiteState; actions: Site
         firstDay={firstDay}
         since={cut > 0 && firstDay !== null ? dataSinceLabel(firstDay) : ""}
         comparable={comparable}
-        viewPicker={canPickView && <ViewPicker view={state.view} onPick={actions.selectView} />}
+        viewPicker={canPickView && <ViewPicker byHour={byHour} filtered={filtered} onPick={actions.selectView} />}
         heat={
           byHour &&
           (heat ? (
@@ -271,14 +272,28 @@ function ChartInfo({ children }: { children: ComponentChildren }) {
   );
 }
 
-function ViewPicker({ view, onPick }: { view: ChartView; onPick: (view: ChartView) => void }) {
+function ViewPicker({
+  byHour,
+  filtered,
+  onPick,
+}: {
+  byHour: boolean;
+  filtered: boolean;
+  onPick: (view: ChartView) => void;
+}) {
   return (
     // biome-ignore lint/a11y/useSemanticElements: a group of toggle buttons, not a form fieldset
     <div class="seg view-seg" id="chart-view" role="group" aria-label="Chart view">
-      <button type="button" aria-pressed={view !== "hours"} onClick={() => onPick("time")}>
+      <button type="button" aria-pressed={!byHour} onClick={() => onPick("time")}>
         Over time
       </button>
-      <button type="button" aria-pressed={view === "hours"} onClick={() => onPick("hours")}>
+      <button
+        type="button"
+        aria-pressed={byHour}
+        disabled={filtered}
+        title={filtered ? "Not with a filter" : undefined}
+        onClick={() => onPick("hours")}
+      >
         By hour
       </button>
     </div>
@@ -377,7 +392,6 @@ function ReportChart({
         : new Map<number, Spike>(),
     [baseline, series, kind, metric, state.filters.length, state.recut],
   );
-  const multiDay = bucket ? kind === "month" : multiDayRange;
   const scrubbedDay = kind === "day" ? bucket?.start : undefined;
   const top = useDayTop(scrubbedDay, actions.dayTop);
   const rangeTotal = useMemo(
@@ -400,8 +414,7 @@ function ReportChart({
     <>
       <MetricRow
         zoneName={state.siteZone.zone}
-        count={kind === "minute" ? rangeTotal : (bucket ?? rangeTotal)}
-        rangeCount={rangeTotal}
+        count={rangeTotal}
         current={currentTotal}
         previous={previousTotal}
         compared={
@@ -417,8 +430,7 @@ function ReportChart({
         stale={stale}
         selectable={kind !== "minute"}
         durationSelectable={durationSelectable}
-        multiDay={multiDay}
-        holdChanges={!!bucket}
+        multiDay={multiDayRange}
         durationNote={durationNote}
         onPick={actions.selectMetric}
       />
@@ -483,7 +495,8 @@ function ChartLegend({
   if (!compared && !partial && !note && !onBack) return null;
   return (
     <p class="plot-legend" id="plot-legend">
-      {compared && (
+      {/* The main line comes first. It has no entry when it would be the only one. */}
+      {(compared || partial || note) && (
         <span class="plot-legend-item plot-legend-item--period">
           <i />
           {period}
@@ -496,7 +509,7 @@ function ChartLegend({
         </span>
       )}
       {partial && (
-        <span class="plot-legend-item">
+        <span class="plot-legend-item plot-legend-item--partial">
           <i class="plot-legend--partial" />
           {partial}
         </span>

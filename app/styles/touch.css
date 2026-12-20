@@ -1,0 +1,72 @@
+/* A touch screen: each small target gets a hit area of 40 px or more. The look stays the same. */
+@media (pointer: coarse) {
+  .dash
+    :is(
+      .dash-brand,
+      .dash-switch,
+      .dash-jump,
+      .dash-menu-btn,
+      .dash-pill,
+      .keys-btn,
+      .dash-who,
+      .period-btn,
+      .cmp-btn,
+      .dash-live,
+      .tool-btn,
+      .info-btn,
+      .view-seg button,
+      .ledger-more,
+      .ledger-tab,
+      .ledger-tabbtn,
+      .ledger-trend-btn,
+      .sites-sort button,
+      .button,
+      .switch,
+      .shell-footer__link
+    ) {
+    position: relative;
+  }
+
+  .dash
+    :is(
+      .dash-brand,
+      .dash-switch,
+      .dash-jump,
+      .dash-menu-btn,
+      .dash-pill,
+      .keys-btn,
+      .dash-who,
+      .period-btn,
+      .cmp-btn,
+      .dash-live,
+      .tool-btn,
+      .info-btn,
+      .view-seg button,
+      .ledger-more,
+      .ledger-tab,
+      .ledger-tabbtn,
+      .ledger-trend-btn,
+      .sites-sort button,
+      .button,
+      .switch,
+      .shell-footer__link
+    )::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 40px);
+    height: max(100%, 40px);
+    transform: translate(-50%, -50%);
+  }
+
+  /* The hit area of a view button reaches out of its group. */
+  .dash .view-seg {
+    overflow: visible;
+  }
+
+  /* Room for the hit area of the switch, so that it does not reach the buttons under it. */
+  .dash .sites__public {
+    min-height: 40px;
+  }
+}

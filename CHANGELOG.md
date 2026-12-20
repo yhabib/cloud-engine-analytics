@@ -69,12 +69,17 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 - Site page: each panel keeps its place and its height when the range, the metric, the comparison, the chart view, a tab or the site changes. The old data stays and dims after a short delay. The page keeps the room of the scroll bar.
 - Site page: Realtime, a filter, the chart by hour and a site with no data load with no movement. A message state (unknown site, private site, error) fades in at its place.
 - Settings: the page loads with no movement. The footer waits for the sections, and the row of a site keeps its shape while its time zone loads.
+- Site page: the first answer sets the room of each panel one time: the longest list of its tabs, from 3 to 9 rows. A site with few rows shows no large empty box. A later range, filter or tab keeps the room.
+- Site page: a change of range or comparison shows the new choice in the controls at once, and the overview dims with the lists until the new data arrives.
+- Site page: if a load fails after the first one, the last good report stays on screen. A message offers Retry, and the text of the error is behind "Details".
+- Speed: the code of the world map loads only when the Map tab opens or gets the pointer. The sites page gets the start code of the site page while the browser is idle.
+- Accessibility: each page starts with a "Skip to content" link. The chart has a name for a screen reader. The sites page has the title "Sites". With reduced motion no animation runs.
 - Sites page: the page does not move while it loads. The list starts with one row, then each site has a row of its final height, and the "Add site" button, the "Add a site" row and the Engine panel keep their room. The note for a viewer is under the list.
 - Dashboard app: the site page does not move while it loads. The fonts load with the page, the header and the control row keep the room of the account and of the live count, and the chart panel has its final height from the first paint. The low memory warning and the page messages lie over the page at the bottom.
 - Dashboard app: the chart is a line in the data colour with an area that fades out, a dotted segment to the bucket that still fills, a thin line for the compared period, a vertical guide with a dot under the pointer, a gutter for the scale labels and a zero line. The days and the months before the first stored day of the site are a gap with the quiet label "No data before <date>". If the data fills less than half of the range, the chart starts at the first stored day and a quiet note above it says "Data since <date>". Realtime and the hours of a day use the same line. The chart is 280 px high (200 px under 900 px).
 - Dashboard app: an error, a notice and a setup state show as one centred block with the frame of a panel. On the sites page, a site with no data shows its whole snippet.
 - Settings: the page has the shape of the dashboard. The gradient head is gone, each section is a panel, and under 1100 px each site is a block in place of a wide table.
-- Site page: the overview panel has a switch "Over time" and "By hour". "By hour" shows the visitors of the last 7 days as a grid of days and hours in the zone of the site (`view=hours`). The switch is hidden in Realtime and with a filter.
+- Site page: the overview panel has a switch "Over time" and "By hour". "By hour" shows the visitors of the last 7 days as a grid of days and hours in the zone of the site (`view=hours`). The switch is hidden in Realtime. With a filter, "By hour" is off.
 - Site page: a period before with no data draws no line and has no legend entry. On a phone, 12 months show each third month name, and the foot of the overview panel is two lines.
 - Dashboard app: the tiles and the chart are one panel. Each tile shows the change against the compared period, and the value before moved to the tooltip. When that period has no data, the tiles show no change and the foot says "No data in the period before." one time. The foot of the panel gives the change in words, the best day and the legend. The notes on visitors, visit duration and time zones are behind an info button.
 - Dashboard app: the site page starts with one control row and then the numbers. The large sentence, its metric menu (key C) and the gradient are gone. The periods read Today, Yesterday, 7 days, 30 days, This month, 12 months and Custom. The live count reads "N online", sits beside Filter, opens Realtime and shows as pressed there. Under 900 px the period is one menu button.
@@ -100,12 +105,16 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 - The landing page has new navigation, a hero that explains where data stays, and a dark closing section with installation and live dashboard links.
 - Site page: between 900 and 1100 px the period is one menu button, so the control bar stays on one row. A menu at the right of the page opens into the page, each menu has a thin border, and the "All rows" dialog uses the look of the panel rows.
 - Dashboard app: the Visit duration tile, chart labels and headline pad the seconds and minutes to two digits (2m 05s, 1h 03m).
+- Dashboard app: on a touch screen each small button, tab, link and switch has a hit area of 40 px or more, with the same look. A signed-out visitor has no "Settings" link in the header, and on a phone the theme button moves into the menu, so the site name has room.
+- Settings: the forms "Add a site", "Add a goal" and "Add a funnel" are behind their buttons and open in place, so the page is shorter. The `#add-site` address still opens the form of a site.
+- Site page: the help names the periods as the control bar does ("7 days", "This month") and says "Read one point". A touch screen shows no key hints in the menus. The details dialog says "Share" and its search field has an ink focus frame. The filter menu has 16 px check boxes, and on a phone the row of kinds fades at the right edge.
 
 ### Fixed
 
 - Dashboard app: the `Content-Security-Policy` allows `https://icp-api.io`. The sign-in client calls Internet Identity through that host, so without it a signed-in owner showed as signed out.
 - Dashboard app: it sends its `Content-Security-Policy`, `X-Content-Type-Options` and `Referrer-Policy` again, from `app/public/_headers`; the `@dfinity/static-site` recipe does not read `.ic-assets.json5`. The browser caches the hashed files in `/assets/` for a year and the fonts of the app and the landing page for a week, so a page load no longer revalidates them.
-- Dashboard app: the chart stays in place while the pointer reads a day; the visitors note and the change of each metric keep their room while hidden.
+- Dashboard app: the tiles keep the totals of the period and their changes while the pointer reads a day in the chart. The tip carries the day.
+- Site page: the legend of the chart starts with the main line. Realtime says "Today (UTC)" one time, and its tiles have no empty line for a change.
 
 ## 0.1.0
 

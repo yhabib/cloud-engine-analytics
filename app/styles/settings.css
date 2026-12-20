@@ -576,3 +576,22 @@
     animation: none;
   }
 }
+
+.dash .settings-main .card__body > .add-form:not(:first-child) {
+  margin-top: var(--space-6);
+}
+
+/* The form of an AddForm fades in where its button was. */
+.dash .settings-main .add-form > :not(button) {
+  transition: opacity 150ms var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dash .settings-main .add-form > :not(button) {
+    transition: none;
+  }
+}

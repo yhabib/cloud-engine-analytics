@@ -116,7 +116,7 @@ export function SettingsPage() {
           </p>
         </Notices>
       </div>
-      <main class="dash-wrap dash-main settings-main">
+      <main class="dash-wrap dash-main settings-main" id="content" tabIndex={-1}>
         <div class="sites-top settings-top">
           <h1 class="sites-title">Settings</h1>
           <span id="principal" title="Your principal">

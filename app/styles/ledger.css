@@ -4,8 +4,8 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 24px;
   padding-top: 24px;
-  /* The rows that a panel keeps room for, so that the panels of the page have one height. */
-  --ledger-rows: 9;
+  /* The rows that a panel keeps room for. The grid rows set it from their lists. */
+  --ledger-rows: 6;
   --ledger-row-h: 36px;
 }
 
@@ -131,8 +131,18 @@
   min-width: 0;
 }
 
-/* The body keeps the room of its usual rows and of the "All" link, so each tab and each site gives the panel
-   one height. A short list leaves room for a note under it. */
+/* Before the first answer a panel keeps room for 6 rows. The first answer sets the room: the longest list of the
+   tabs of the two panels of one grid row, 9 rows at most. So each tab gives the panel one height, and a site
+   with few rows shows no large empty box. */
+.dash .ledger-grid > :nth-child(-n + 2) {
+  --ledger-rows: max(var(--ledger-need-1, 6), var(--ledger-need-2, 6));
+}
+
+.dash .ledger-grid > :nth-child(n + 3) {
+  --ledger-rows: max(var(--ledger-need-3, 6), var(--ledger-need-4, 6));
+}
+
+/* The body keeps the room of these rows and of the "All" link. A short list leaves room for a note under it. */
 .dash .ledger-grid .panel-body {
   box-sizing: content-box;
   min-height: calc(var(--ledger-rows) * var(--ledger-row-h) + 30px + 12px + var(--t-13) * 1.45);
@@ -428,15 +438,6 @@
   white-space: nowrap;
 }
 
-/* The Realtime time window of the lists, above the first row of panels. */
-.dash .ledger-window {
-  margin: 0 0 16px;
-  font-family: var(--font-dash);
-  font-size: var(--t-13);
-  font-weight: 500;
-  color: var(--dash-ink-3);
-}
-
 .dash .ledger-clear {
   appearance: none;
   padding: 0;
@@ -623,7 +624,27 @@
   .dash .ledger-grid {
     grid-template-columns: minmax(0, 1fr);
     gap: 16px;
-    --ledger-rows: 6;
+  }
+
+  /* One column: each panel has its own room. A narrow screen shows 6 rows at most; the frame keeps room for 5. */
+  .dash .ledger-grid > :nth-child(1) {
+    --ledger-rows: min(var(--ledger-need-1, 5), 6);
+  }
+
+  .dash .ledger-grid > :nth-child(2) {
+    --ledger-rows: min(var(--ledger-need-2, 5), 6);
+  }
+
+  .dash .ledger-grid > :nth-child(3) {
+    --ledger-rows: min(var(--ledger-need-3, 5), 6);
+  }
+
+  .dash .ledger-grid > :nth-child(4) {
+    --ledger-rows: min(var(--ledger-need-4, 5), 6);
+  }
+
+  .dash .ledger-grid .ledger-rows--frame .ledger-row:nth-child(n + 6) {
+    display: none;
   }
 
   .dash .ledger-slot--conversions {

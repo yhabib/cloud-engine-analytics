@@ -11,6 +11,7 @@ test("settings: add, reorder steps, reload, errors and remove funnels", async ({
   });
 
   await step(page, "build a 3-step funnel with Add step, move and remove", async () => {
+    await funnels.getByRole("button", { name: "Add a funnel", exact: true }).click();
     await funnels.getByLabel("Name", { exact: true }).fill("Checkout");
     await funnels.getByLabel("Step 1 event name", { exact: true }).fill("add_to_cart");
     await funnels.getByLabel("Step 2 kind", { exact: true }).selectOption("path");
@@ -42,8 +43,8 @@ test("settings: add, reorder steps, reload, errors and remove funnels", async ({
       "Page path: /checkout/*",
       "Custom event: purchase",
     ]);
-    await expect(funnels.getByLabel("Name", { exact: true })).toHaveValue("");
-    await expect(funnels.getByLabel("Step 3 event name", { exact: true })).toHaveCount(0);
+    await expect(funnels.getByRole("button", { name: "Add a funnel", exact: true })).toBeFocused();
+    await expect(funnels.getByLabel("Name", { exact: true })).toHaveCount(0);
   });
 
   await step(page, "reload and still see it", async () => {
@@ -53,6 +54,7 @@ test("settings: add, reorder steps, reload, errors and remove funnels", async ({
 
   await step(page, "a duplicate name shows the browser error and makes no call", async () => {
     await page.evaluate(() => localStorage.setItem("e2e-fail-set-funnels", "unexpected call"));
+    await funnels.getByRole("button", { name: "Add a funnel", exact: true }).click();
     await funnels.getByLabel("Name", { exact: true }).fill("Checkout");
     await funnels.getByLabel("Step 1 event name", { exact: true }).fill("a");
     await funnels.getByLabel("Step 2 event name", { exact: true }).fill("b");

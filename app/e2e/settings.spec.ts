@@ -26,6 +26,7 @@ test("settings: sites, add a site, confirm and cancel", async ({ page }) => {
   });
 
   await step(page, "reject an invalid site ID", async () => {
+    await page.getByRole("button", { name: "Add a site", exact: true }).click();
     await page.getByLabel("Site ID").fill("Not Valid");
     await page.getByRole("button", { name: "Create site" }).click();
     await expect(page.getByText("A site ID is 1-64 characters of a-z, 0-9 and -.")).toBeVisible();
@@ -86,4 +87,24 @@ test("settings: saving an invalid path pattern shows an error and saves nothing"
   await expect(dialog).toBeHidden();
   await page.reload();
   await expect(sites.getByText("no-slash")).toHaveCount(0);
+});
+
+test("settings: each add form is behind its button, opens in place and closes on Cancel", async ({ page }) => {
+  await page.goto("/settings/");
+  for (const [section, label, field] of [
+    ["#sites-section", "Add a site", "Site ID"],
+    ["#goals-section", "Add a goal", "Name"],
+    ["#funnels-section", "Add a funnel", "Name"],
+  ]) {
+    const box = page.locator(section);
+    const open = box.getByRole("button", { name: label, exact: true });
+    await expect(open).toBeVisible();
+    await expect(box.getByLabel(field, { exact: true })).toHaveCount(0);
+    await open.click();
+    await expect(box.getByRole("heading", { name: label, exact: true })).toBeVisible();
+    await expect(box.getByLabel(field, { exact: true })).toBeFocused();
+    await box.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(box.getByLabel(field, { exact: true })).toHaveCount(0);
+    await expect(open).toBeFocused();
+  }
 });

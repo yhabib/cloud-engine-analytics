@@ -18,7 +18,8 @@ import { siteToday } from "../lib/site-zone.ts";
 import { reportStatus } from "../lib/status.ts";
 import { type Bucket, DEFAULT_RANGE, type FilterDimension, parseRoute, RANGES, sitePath } from "../lib/shared.ts";
 import { readSingleKeys, shortcutOf, writeSingleKeys } from "../lib/shortcuts.ts";
-import { ActiveFilters, PANEL_ROWS, RuledRows } from "./BarList.tsx";
+import { countryPlaces } from "../lib/countries.ts";
+import { ActiveFilters, FRAME_ROWS, RuledRows, rowsNeeded } from "./BarList.tsx";
 import { ChartPanel, OverviewFrame } from "./ChartPanel.tsx";
 import { CompareMenu } from "./CompareMenu.tsx";
 import { ControlBar } from "./ControlBar.tsx";
@@ -62,7 +63,9 @@ function NotFound() {
         </Notices>
         <h1 class="visually-hidden">Dashboard</h1>
       </div>
-      <main class="dash-wrap dash-main">{allSites(NO_PAGE, canisterParam(location.search) ?? undefined)}</main>
+      <main class="dash-wrap dash-main" id="content" tabIndex={-1}>
+        {allSites(NO_PAGE, canisterParam(location.search) ?? undefined)}
+      </main>
       <Footer client={client} />
     </>
   );
@@ -85,6 +88,12 @@ function SiteView({ site }: { site: string }) {
   const shown = useRef(state);
   if (!stale) shown.current = state;
   const view: SiteState = stale ? { ...shown.current, live: state.live } : state;
+  // The controls show the new range and comparison at once. A new filter waits for its data, so that the page
+  // moves one time only. The overview knows that its data is old, and dims.
+  const bar: SiteState = stale
+    ? { ...view, range: state.range, compare: state.compare, from: state.from, to: state.to }
+    : view;
+  const overview: SiteState = stale ? { ...view, loading: true } : view;
 
   const [bucket, setBucket] = useState<Bucket | null>(null);
   const controls = useRef<ChartLink["controls"]["current"]>(null);
@@ -174,8 +183,9 @@ function SiteView({ site }: { site: string }) {
   const compared = picker === "compare" ? view.compared : null;
   const status = state.status;
   const firstLoad = Boolean(canisterId) && !stats && status === "loading";
-  const text =
-    stale || (!stats && status === "loading")
+  const text = state.failed
+    ? ""
+    : stale || (!stats && status === "loading")
       ? reportStatus({ kind: "loading" })
       : stats
         ? reportStatus({ kind: "report", site, rangeId: view.range })
@@ -204,10 +214,13 @@ function SiteView({ site }: { site: string }) {
       ) : (
         <div class="dashboard__state dashboard__state--error" role="alert">
           <p class="state-lead">The data did not load.</p>
-          <p>{err}</p>
           <button type="button" class="button" onClick={actions.retry}>
             Retry
           </button>
+          <details class="state-details">
+            <summary>Details</summary>
+            <p>{err}</p>
+          </details>
         </div>
       );
   } else {
@@ -238,33 +251,50 @@ function SiteView({ site }: { site: string }) {
             <p class="dash-message" id="message" role="status">
               {auth.error}
             </p>
+            {state.failed && (
+              <div class="dash-failed" role="alert">
+                <span>The new data did not load.</span>
+                <button type="button" class="button button--sm" onClick={actions.retry}>
+                  Retry
+                </button>
+                <details class="state-details">
+                  <summary>Details</summary>
+                  <p>{state.failed}</p>
+                </details>
+              </div>
+            )}
           </Notices>
           <Header state={view} />
         </div>
         <ControlBar
-          state={view}
+          state={bar}
           actions={actions}
           onCustom={() => setPicker("range")}
           onFilter={openFilter}
-          compare={<CompareMenu state={view} actions={actions} onCustom={() => setPicker("compare")} />}
+          compare={<CompareMenu state={bar} actions={actions} onCustom={() => setPicker("compare")} />}
           live={
             <Live
               count={view.range === "realtime" ? (view.realtime?.live ?? view.live) : view.live}
-              pressed={view.range === "realtime"}
-              onToggle={() => actions.selectRange(view.range === "realtime" ? DEFAULT_RANGE : "realtime")}
+              pressed={bar.range === "realtime"}
+              onToggle={() => actions.selectRange(bar.range === "realtime" ? DEFAULT_RANGE : "realtime")}
             />
           }
           share={<Share state={view} />}
         />
-        <div class="dash-wrap">
-          <ChartPanel state={view} actions={actions} />
+        {/* The skip link of the header leads here: the tiles are the first content. */}
+        <div class="dash-wrap" id="content" tabIndex={-1}>
+          <ChartPanel state={overview} actions={actions} />
           {firstLoad && <OverviewFrame />}
         </div>
         <main class="dash-wrap dash-main" key={shape}>
           <p id="report-status" class="visually-hidden" role="status">
             {text}
           </p>
-          <div id="report" class={stale ? "is-stale" : undefined} aria-busy={stale ? "true" : undefined}>
+          <div
+            id="report"
+            class={stale ? "is-stale" : undefined}
+            aria-busy={stale && !state.failed ? "true" : undefined}
+          >
             {body}
           </div>
         </main>
@@ -376,6 +406,25 @@ function moversDue(state: SiteState) {
   return moversShown;
 }
 
+// The first answer of a site sets the room of each panel one time. A later range, filter or tab keeps it; only a
+// longer list makes it grow.
+let rooms: { site: string; rows: number[] } | null = null;
+
+function panelRooms(stats: NonNullable<SiteState["stats"]>) {
+  const rows = [
+    rowsNeeded(stats.referrers, stats.utmSources, stats.utmMediums, stats.utmCampaigns, stats.refs),
+    rowsNeeded(stats.paths, stats.pages, stats.exitPages),
+    // The map and the note under the countries need the room of the frame.
+    Math.max(FRAME_ROWS, rowsNeeded(countryPlaces(stats).places, stats.languages)),
+    rowsNeeded(stats.devices, stats.browsers, stats.oses),
+  ];
+  rooms =
+    rooms?.site === stats.site
+      ? { site: stats.site, rows: rows.map((n, i) => Math.max(n, rooms?.rows[i] ?? 0)) }
+      : { site: stats.site, rows };
+  return Object.fromEntries(rooms.rows.map((n, i) => [`--ledger-need-${i + 1}`, n]));
+}
+
 function Report({
   state,
   stats,
@@ -394,13 +443,12 @@ function Report({
         value={{ filters: state.filters, onRemove: actions.removeFilter, onClear: actions.clearFilters }}
       >
         <div class="ledger">
-          {state.range === "realtime" && <p class="ledger-window">Today ({state.siteZone.zone})</p>}
           {moversDue(state) && (
             <div class="movers-slot">
               <LazyMovers state={state} stats={stats} onFilter={onFilter} />
             </div>
           )}
-          <div class="ledger-grid">
+          <div class="ledger-grid" style={panelRooms(stats)}>
             <Sources stats={stats} onFilter={onFilter} />
             <Pages
               stats={stats}
@@ -442,7 +490,7 @@ function ReportFrame({ movers }: { movers: boolean }) {
                 <h2 class="panel-title ledger-title">{title}</h2>
               </div>
               <div class="panel-body">
-                <RuledRows count={PANEL_ROWS} />
+                <RuledRows count={FRAME_ROWS} />
               </div>
             </section>
           ))}

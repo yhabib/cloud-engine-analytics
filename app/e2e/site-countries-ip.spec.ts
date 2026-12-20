@@ -24,6 +24,7 @@ test("with IP countries in the range the countries come from the IP", async ({ p
   await expect(countries.locator("[data-countries-known]")).toHaveText(
     "Countries are known for 500 of 1,773 visitors.",
   );
+  await page.getByRole("tab", { name: "Map", exact: true }).click();
   const map = page.locator(".map");
   await expect(map.locator('.map-country--on[data-code="FR"]')).toHaveCount(1);
   await expect(map.locator('.map-country--on[data-code="DE"]')).toHaveCount(1);

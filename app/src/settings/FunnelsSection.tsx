@@ -4,6 +4,7 @@ import { errorText } from "../lib/errors.ts";
 import { funnelsSiteOfHash } from "../lib/links.ts";
 import type { FullClient } from "../lib/shared.ts";
 import { checkFunnel } from "../lib/validate.ts";
+import { AddForm } from "./AddForm.tsx";
 
 type List = { loading: boolean; error: string; funnels: Funnel[] };
 type Draft = { id: number; kind: "event" | "path"; value: string };
@@ -24,6 +25,7 @@ export function FunnelsSection(props: { client: FullClient; sites: { id: string 
   const [list, setList] = useState<List>({ loading: true, error: "", funnels: [] });
   const [reload, setReload] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
   const [steps, setSteps] = useState<Draft[]>(emptySteps);
   const [formError, setFormError] = useState("");
@@ -76,6 +78,7 @@ export function FunnelsSection(props: { client: FullClient; sites: { id: string 
     if (clearForm) {
       setName("");
       setSteps(emptySteps());
+      setAdding(false);
     }
     setReload((n) => n + 1);
   }
@@ -208,109 +211,116 @@ export function FunnelsSection(props: { client: FullClient; sites: { id: string 
                   )}
                 </div>
               </div>
-              <form class="settings__form" noValidate onSubmit={submit}>
-                <h3 class="card__title">Add a funnel</h3>
-                <div class="field">
-                  <label class="field__label" for="funnel-name">
-                    Name
-                  </label>
-                  <input
-                    class="input"
-                    id="funnel-name"
-                    type="text"
-                    autocomplete="off"
-                    value={name}
-                    readOnly={busy}
-                    onInput={(e) => setName(e.currentTarget.value)}
-                  />
-                </div>
-                {steps.map((s, i) => {
-                  const n = i + 1;
-                  const valueLabel = s.kind === "event" ? `Step ${n} event name` : `Step ${n} path`;
-                  return (
-                    <div class="field" key={s.id}>
-                      <label class="field__label" for={`funnel-step-${s.id}-kind`}>
-                        {`Step ${n} kind`}
-                      </label>
-                      <select
-                        class="select"
-                        id={`funnel-step-${s.id}-kind`}
-                        value={s.kind}
-                        disabled={busy}
-                        onChange={(e) => patchStep(s.id, { kind: e.currentTarget.value === "path" ? "path" : "event" })}
-                      >
-                        <option value="event">Custom event</option>
-                        <option value="path">Page path</option>
-                      </select>
-                      <label class="field__label" for={`funnel-step-${s.id}-value`}>
-                        {valueLabel}
-                      </label>
-                      <input
-                        class="input"
-                        id={`funnel-step-${s.id}-value`}
-                        type="text"
-                        autocomplete="off"
-                        spellcheck={false}
-                        value={s.value}
-                        readOnly={busy}
-                        aria-describedby={s.kind === "path" ? `funnel-step-${s.id}-hint` : undefined}
-                        onInput={(e) => patchStep(s.id, { value: e.currentTarget.value })}
-                      />
-                      {s.kind === "path" && (
-                        <span class="field__hint" id={`funnel-step-${s.id}-hint`}>
-                          A path ending in * matches every page that starts with the text before it (for example
-                          /docs/*).
-                        </span>
-                      )}
-                      <div class="settings__actions">
-                        <button
-                          type="button"
-                          aria-label={`Move step ${n} up`}
-                          title={`Move step ${n} up`}
-                          class="button button--secondary button--sm"
-                          disabled={busy || i === 0}
-                          onClick={() => moveStep(i, -1)}
+              <AddForm label="Add a funnel" open={adding} onOpen={() => setAdding(true)}>
+                <form class="settings__form" noValidate onSubmit={submit}>
+                  <h3 class="card__title">Add a funnel</h3>
+                  <div class="field">
+                    <label class="field__label" for="funnel-name">
+                      Name
+                    </label>
+                    <input
+                      class="input"
+                      id="funnel-name"
+                      type="text"
+                      autocomplete="off"
+                      value={name}
+                      readOnly={busy}
+                      onInput={(e) => setName(e.currentTarget.value)}
+                    />
+                  </div>
+                  {steps.map((s, i) => {
+                    const n = i + 1;
+                    const valueLabel = s.kind === "event" ? `Step ${n} event name` : `Step ${n} path`;
+                    return (
+                      <div class="field" key={s.id}>
+                        <label class="field__label" for={`funnel-step-${s.id}-kind`}>
+                          {`Step ${n} kind`}
+                        </label>
+                        <select
+                          class="select"
+                          id={`funnel-step-${s.id}-kind`}
+                          value={s.kind}
+                          disabled={busy}
+                          onChange={(e) =>
+                            patchStep(s.id, { kind: e.currentTarget.value === "path" ? "path" : "event" })
+                          }
                         >
-                          ↑
-                        </button>
-                        <button
-                          type="button"
-                          aria-label={`Move step ${n} down`}
-                          title={`Move step ${n} down`}
-                          class="button button--secondary button--sm"
-                          disabled={busy || i === steps.length - 1}
-                          onClick={() => moveStep(i, 1)}
-                        >
-                          ↓
-                        </button>
-                        <button
-                          type="button"
-                          aria-label={`Remove step ${n}`}
-                          title={`Remove step ${n}`}
-                          class="button button--danger button--sm"
-                          disabled={busy || steps.length <= MIN_STEPS}
-                          onClick={() => setSteps((all) => all.filter((x) => x.id !== s.id))}
-                        >
-                          Remove
-                        </button>
+                          <option value="event">Custom event</option>
+                          <option value="path">Page path</option>
+                        </select>
+                        <label class="field__label" for={`funnel-step-${s.id}-value`}>
+                          {valueLabel}
+                        </label>
+                        <input
+                          class="input"
+                          id={`funnel-step-${s.id}-value`}
+                          type="text"
+                          autocomplete="off"
+                          spellcheck={false}
+                          value={s.value}
+                          readOnly={busy}
+                          aria-describedby={s.kind === "path" ? `funnel-step-${s.id}-hint` : undefined}
+                          onInput={(e) => patchStep(s.id, { value: e.currentTarget.value })}
+                        />
+                        {s.kind === "path" && (
+                          <span class="field__hint" id={`funnel-step-${s.id}-hint`}>
+                            A path ending in * matches every page that starts with the text before it (for example
+                            /docs/*).
+                          </span>
+                        )}
+                        <div class="settings__actions">
+                          <button
+                            type="button"
+                            aria-label={`Move step ${n} up`}
+                            title={`Move step ${n} up`}
+                            class="button button--secondary button--sm"
+                            disabled={busy || i === 0}
+                            onClick={() => moveStep(i, -1)}
+                          >
+                            ↑
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Move step ${n} down`}
+                            title={`Move step ${n} down`}
+                            class="button button--secondary button--sm"
+                            disabled={busy || i === steps.length - 1}
+                            onClick={() => moveStep(i, 1)}
+                          >
+                            ↓
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Remove step ${n}`}
+                            title={`Remove step ${n}`}
+                            class="button button--danger button--sm"
+                            disabled={busy || steps.length <= MIN_STEPS}
+                            onClick={() => setSteps((all) => all.filter((x) => x.id !== s.id))}
+                          >
+                            Remove
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  );
-                })}
-                <div class="settings__actions">
-                  <button
-                    type="button"
-                    class="button button--secondary"
-                    disabled={busy || steps.length >= MAX_STEPS}
-                    onClick={() => setSteps((all) => [...all, emptyStep()])}
-                  >
-                    Add step
-                  </button>
-                  <button type="submit" class="button button--primary" disabled={formDisabled}>
-                    Add funnel
-                  </button>
-                </div>
-              </form>
+                    );
+                  })}
+                  <div class="settings__actions">
+                    <button
+                      type="button"
+                      class="button button--secondary"
+                      disabled={busy || steps.length >= MAX_STEPS}
+                      onClick={() => setSteps((all) => [...all, emptyStep()])}
+                    >
+                      Add step
+                    </button>
+                    <button type="submit" class="button button--primary" disabled={formDisabled}>
+                      Add funnel
+                    </button>
+                    <button type="button" class="button button--ghost" onClick={() => setAdding(false)}>
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              </AddForm>
               <p class="settings__error" role="alert">
                 {formError}
               </p>

@@ -77,6 +77,9 @@ const GOALS = JSON.stringify({ landing: [{ name: "Signup", kind: { event: "signu
 // A visitor who was signed in at the last visit.
 const BACK = { "signed-in": "1" };
 
+// Eight hosts: the Sources list has more rows than a panel keeps room for.
+const MANY = JSON.stringify(Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`site${i}.example`, 80 - i * 5])));
+
 const LOADS: { name: string; url: string; ready: string; seed: Record<string, string> }[] = [
   { name: "site page", url: "/site/?id=landing", ready: ".ledger-row .ledger-key", seed: BACK },
   { name: "site page, 7 days", url: "/site/?id=landing&range=7d", ready: ".ledger-row .ledger-key", seed: BACK },
@@ -121,6 +124,12 @@ const LOADS: { name: string; url: string; ready: string; seed: Record<string, st
     url: "/site/?id=landing&f.device=Mobile",
     ready: ".ledger-row .ledger-key",
     seed: BACK,
+  },
+  {
+    name: "site page, a long list",
+    url: "/site/?id=landing",
+    ready: ".ledger-row .ledger-key",
+    seed: { ...BACK, "e2e-referrers": MANY },
   },
   { name: "site page, by hour", url: "/site/?id=landing&view=hours", ready: ".heat-grid", seed: BACK },
   { name: "site page, no data yet", url: "/site/?id=beta", ready: "main", seed: { ...BACK, "e2e-ledger-sites": "1" } },
@@ -243,17 +252,83 @@ for (const viewport of VIEWPORTS) {
       expect(await page.evaluate(() => window.__layouts.length)).toBeLessThanOrEqual(2);
     });
 
-    test("another site: each block has the same place", async ({ page }) => {
-      const blocks = () =>
-        page.evaluate(() => {
-          return window.__layouts.at(-1);
-        });
+    test("another site: the overview has the same place", async ({ page }) => {
+      // The panels under it have the room that the data of each site needs.
+      const overview = () => page.evaluate(() => window.__layouts.at(-1)?.split("\n")[0]);
       await openSite(page);
       await watchBlocks(page);
-      const first = await blocks();
+      const first = await overview();
       await openSite(page, "/site/?id=shop");
       await watchBlocks(page);
-      expect(await blocks()).toBe(first);
+      expect(await overview()).toBe(first);
     });
   });
 }
+
+test("the first answer sets the room of the panels, and a longer list makes its grid row grow", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const heights = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll(".ledger-grid > *")].map((el) => Math.round(el.getBoundingClientRect().height)),
+    );
+  await openSite(page);
+  const [sources, pages, places, devices] = await heights();
+  expect(sources).toBe(pages);
+  expect(places).toBe(devices);
+  // The lists of the first grid row are shorter than the longest list of the second one (7 rows).
+  expect(sources).toBeLessThan(places);
+
+  await page.evaluate((rows) => localStorage.setItem("e2e-referrers", rows), MANY);
+  await openSite(page);
+  await page.getByRole("tab", { name: "Referrers" }).click();
+  await expect(page.locator(".ledger-section--sources [role=tabpanel]:not([hidden]) .ledger-row")).toHaveCount(8);
+  // Eight rows are one more than the seven of the second grid row.
+  expect(await heights()).toEqual([places + 36, places + 36, places, devices]);
+
+  // A filter leaves fewer rows. The room stays.
+  await page.locator(".ledger-section--pages").getByRole("button", { name: "/docs/" }).click();
+  await expect(page).toHaveURL(/f\.path=/);
+  await quiet(page);
+  expect(await heights()).toEqual([places + 36, places + 36, places, devices]);
+});
+
+test("a change of range with a slow answer keeps the old data, dimmed, and shows the new range at once", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openSite(page);
+  await page.evaluate(() => localStorage.setItem("e2e-slow", "1500"));
+  const visitors = await page.locator('[data-metric="visitors"] .metric-num').textContent();
+  await page.getByRole("button", { name: "7 days", exact: true }).click();
+  await expect(page.getByRole("button", { name: "7 days", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.waitForTimeout(600);
+  await expect(page.locator(".ledger-rows--frame")).toHaveCount(0);
+  await expect(page.locator('[data-metric="visitors"] .metric-num')).toHaveText(visitors ?? "");
+  await expect(page.locator(".metric-row")).toHaveClass(/is-stale/);
+  await expect(page.locator("#report")).toHaveClass(/is-stale/);
+  await expect(page.locator(".dash-live")).toBeVisible();
+  await expect(page.locator(".is-stale")).toHaveCount(0, { timeout: 10_000 });
+});
+
+test("a failed load after the first one keeps the report and offers Retry", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openSite(page);
+  await watchBlocks(page);
+  await page.evaluate(() => localStorage.setItem("e2e-fail-stats", "1"));
+  await page.getByRole("button", { name: "7 days", exact: true }).click();
+  const failed = page.locator(".dash-failed");
+  await expect(failed).toContainText("The new data did not load.");
+  await expect(failed.getByText("stats unavailable")).toBeHidden();
+  await expect(page.locator(".ledger-row .ledger-key").first()).toBeVisible();
+  await expect(page.locator(".dashboard__state")).toHaveCount(0);
+  await quiet(page);
+  expect(await page.evaluate(() => window.__layouts.length), "no block moves").toBe(1);
+
+  await failed.getByText("Details").click();
+  await expect(failed.getByText("stats unavailable")).toBeVisible();
+  await page.evaluate(() => localStorage.removeItem("e2e-fail-stats"));
+  await failed.getByRole("button", { name: "Retry" }).click();
+  await expect(failed).toHaveCount(0);
+  await expect(page.locator(".is-stale")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "7 days", exact: true })).toHaveAttribute("aria-pressed", "true");
+});

@@ -964,6 +964,33 @@ describe("site filters", () => {
     return { client, store, urls, navs };
   }
 
+  it("keeps the last good report when a later load fails, and loads again on retry", async () => {
+    let fail = false;
+    const real = makeClient().stats;
+    const stats = vi.fn(async (site: string, from: number, to: number) => {
+      if (fail) throw new Error("stats unavailable");
+      return real(site, from, to);
+    });
+    const { store } = await open("?id=landing&range=30d", { stats });
+    const before = store.getState().stats;
+    expect(before).not.toBeNull();
+
+    fail = true;
+    store.selectRange("7d");
+    await flush();
+    await flush();
+    expect(store.getState()).toMatchObject({ status: "ready", loading: true, failed: "stats unavailable" });
+    expect(store.getState().stats).toBe(before);
+
+    fail = false;
+    store.retry();
+    await flush();
+    await flush();
+    expect(store.getState()).toMatchObject({ status: "ready", loading: false, failed: "" });
+    expect(store.getState().stats).not.toBe(before);
+    store.dispose();
+  });
+
   it("reads filters from the search and ignores invalid values", async () => {
     const { store } = await open("?id=landing&range=7d&f.path=/docs/&f.device=%01");
     expect(store.getState().filters).toEqual([PATH]);

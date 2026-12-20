@@ -14,6 +14,7 @@ test("site goals: add a goal in settings, see it on the site page, and filter by
   await step(page, "add Signup goal in settings", async () => {
     await page.goto("/settings/");
     const goals = page.locator("#goals-section");
+    await goals.getByRole("button", { name: "Add a goal", exact: true }).click();
     await goals.getByLabel("Name", { exact: true }).fill("Signup");
     await goals.getByLabel("Kind", { exact: true }).selectOption("event");
     await goals.getByLabel("Event name", { exact: true }).fill("signup");
@@ -75,7 +76,7 @@ test("site goals: Realtime hides the Goals tab", async ({ page }) => {
     );
   });
   await page.goto("/site/?id=landing&range=realtime");
-  await expect(page.locator(".ledger-window")).toBeVisible();
+  await expect(page.locator(".metric-window")).toBeVisible();
   await expect(page.getByRole("tab", { name: "Events", exact: true })).toBeVisible();
   await expect(goalsTab(page)).toHaveCount(0);
 });

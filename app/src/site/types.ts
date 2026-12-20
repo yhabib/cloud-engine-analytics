@@ -108,6 +108,8 @@ export type SiteState = {
   status: SiteStatus;
   error: string;
   loading: boolean;
+  // The text of a failed load while the last good report stays on screen. Empty if the last load did not fail.
+  failed: string;
   stats: SiteStats | null;
   compare: Compare;
   compared: ComparedPeriod | null;

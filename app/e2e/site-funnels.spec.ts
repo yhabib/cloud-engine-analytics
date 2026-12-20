@@ -24,6 +24,7 @@ test("site funnels: add funnels in settings, select one and read the steps", asy
     await page.goto("/settings/");
     const section = page.locator("#funnels-section");
     await section.locator("#funnels-site").selectOption("landing");
+    await section.getByRole("button", { name: "Add a funnel", exact: true }).click();
     await section.locator("#funnel-name").fill("Checkout");
     await section.getByLabel("Step 1 event name").fill("add_to_cart");
     await section.getByLabel("Step 2 kind").selectOption("path");
@@ -32,6 +33,7 @@ test("site funnels: add funnels in settings, select one and read the steps", asy
     await section.getByLabel("Step 3 event name").fill("purchase");
     await section.getByRole("button", { name: "Add funnel" }).click();
     await expect(section.getByRole("cell", { name: "Checkout", exact: true })).toBeVisible();
+    await section.getByRole("button", { name: "Add a funnel", exact: true }).click();
     await section.locator("#funnel-name").fill("Docs");
     await section.getByLabel("Step 1 event name").fill("a");
     await section.getByLabel("Step 2 event name").fill("b");
@@ -93,7 +95,7 @@ test("site funnels: viewer with no funnels has no Funnels tab", async ({ page })
 test("site funnels: Realtime hides the Funnels tab", async ({ page }) => {
   await seed(page);
   await page.goto("/site/?id=landing&range=realtime");
-  await expect(page.locator(".ledger-window")).toBeVisible();
+  await expect(page.locator(".metric-window")).toBeVisible();
   await expect(page.getByRole("tab", { name: "Events", exact: true })).toBeVisible();
   await expect(funnelsTab(page)).toHaveCount(0);
 });
