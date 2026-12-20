@@ -5,6 +5,7 @@ const SITE = "/site/?id=landing";
 // Fixture time zones: Europe/Zurich, America/New_York, Asia/Tokyo, Europe/Paris, and more.
 test("the map fills the countries of the fixture", async ({ page }) => {
   await page.goto(SITE);
+  await page.getByRole("tab", { name: "Map", exact: true }).click();
   const map = page.locator(".map");
   await expect(map.getByRole("group", { name: /Map of visitors by country/ })).toBeVisible();
   await expect(map.locator(".map-country--on")).not.toHaveCount(0);
@@ -19,6 +20,7 @@ test("the map fills the countries of the fixture", async ({ page }) => {
 
 test("hovering a country shows its tooltip", async ({ page }) => {
   await page.goto(SITE);
+  await page.getByRole("tab", { name: "Map", exact: true }).click();
   const tip = page.locator(".map-tip");
   await page.locator('.map-country--on[data-code="CH"]').hover();
   await expect(tip).toHaveClass(/map-tip--show/);
@@ -30,6 +32,7 @@ test("hovering a country shows its tooltip", async ({ page }) => {
 
 test("focusing a country shows its tooltip", async ({ page }) => {
   await page.goto(SITE);
+  await page.getByRole("tab", { name: "Map", exact: true }).click();
   const japan = page.locator('.map-country--on[data-code="JP"]');
   await expect(japan).toHaveAttribute("aria-label", "Japan: 120 visitors");
   await japan.focus();
@@ -41,6 +44,7 @@ test("focusing a country shows its tooltip", async ({ page }) => {
 
 test("the legend shows the range and the hint", async ({ page }) => {
   await page.goto(SITE);
+  await page.getByRole("tab", { name: "Map", exact: true }).click();
   const legend = page.locator(".map-legend");
   await expect(legend).toContainText("240 visitors");
   await expect(legend).toContainText("Click a country to filter");
@@ -48,9 +52,11 @@ test("the legend shows the range and the hint", async ({ page }) => {
 
 test("clicking a country filters the lists and a second click removes it", async ({ page }) => {
   await page.goto(SITE);
-  const list = page.getByRole("tabpanel", { name: "Countries", exact: true });
+  // The list stays in the page, hidden, while the Map tab shows.
+  const list = page.locator("#ledger-panel-countries");
   await expect(list.locator(".ledger-row").nth(1)).toBeVisible();
   const before = await list.locator(".ledger-row").count();
+  await page.getByRole("tab", { name: "Map", exact: true }).click();
   const ch = page.locator('.map-country--on[data-code="CH"]');
   await ch.click();
   await expect(ch).toHaveClass(/map-country--pressed/);
@@ -62,24 +68,27 @@ test("clicking a country filters the lists and a second click removes it", async
   await expect(list.locator(".ledger-row")).toHaveCount(before);
 });
 
-test("the Countries and Languages tabs show the lists", async ({ page }) => {
+test("Locations has the tabs Countries, Map and Languages", async ({ page }) => {
   await page.goto(SITE);
-  const tablist = page.getByRole("tablist", { name: "Countries", exact: true });
-  await expect(tablist.getByRole("tab")).toHaveCount(2);
-  await expect(tablist.getByRole("tab", { name: "Map" })).toHaveCount(0);
+  const tablist = page.getByRole("tablist", { name: "Locations", exact: true });
+  await expect(tablist.getByRole("tab")).toHaveText(["Countries", "Map", "Languages"]);
   await expect(tablist.getByRole("tab", { name: "Countries", exact: true })).toHaveAttribute("aria-selected", "true");
   const panel = page.getByRole("tabpanel", { name: "Countries", exact: true });
   await expect(panel).toBeVisible();
   await expect(panel.locator(".ledger-row .ledger-key").first()).toHaveText(/Switzerland/);
   await expect(panel.locator(".ledger-row", { hasText: "Japan" }).locator(".ledger-value")).toHaveText("120");
-  await expect(page.getByText("Approximate, from the time zone.")).toBeVisible();
+  await expect(panel.getByText("Approximate, from the time zone.")).toBeVisible();
+  // The time zone gives a country for each visitor, so no count of known countries shows.
+  await expect(page.locator("[data-countries-known]")).toHaveCount(0);
   await tablist.getByRole("tab", { name: "Languages" }).click();
-  await expect(page.getByText("Approximate, from the time zone.")).toBeVisible();
+  await expect(page.getByRole("tabpanel", { name: "Languages" }).locator(".ledger-key").first()).toHaveText("English");
+  await expect(panel).toBeHidden();
 });
 
 test("at 360 px the map fits the width", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto(SITE);
+  await page.getByRole("tab", { name: "Map", exact: true }).click();
   const svg = page.locator(".map-svg");
   await expect(svg).toBeVisible();
   const box = await svg.boundingBox();

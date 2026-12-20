@@ -24,7 +24,7 @@ import {
   sitePath,
 } from "../lib/shared.ts";
 import { readSingleKeys, shortcutOf, writeSingleKeys } from "../lib/shortcuts.ts";
-import { ActiveFilters, RuledRows } from "./BarList.tsx";
+import { ActiveFilters, PANEL_ROWS, RuledRows } from "./BarList.tsx";
 import { ChartPanel } from "./ChartPanel.tsx";
 import { CompareMenu } from "./CompareMenu.tsx";
 import { ControlBar } from "./ControlBar.tsx";
@@ -352,17 +352,20 @@ function Report({
       >
         <div class="ledger">
           {state.range === "realtime" && <p class="ledger-window">Today ({state.siteZone.zone})</p>}
-          <div class="ledger-cols">
+          <div class="ledger-grid">
+            <Sources stats={stats} onFilter={onFilter} />
             <Pages
               stats={stats}
               owner={state.owner}
               filtered={state.filters.length > 0 || state.recut}
               onFilter={onFilter}
             />
-            <Sources stats={stats} onFilter={onFilter} />
+            {/* The slot keeps the place of the panel while its code loads. */}
+            <div class="ledger-slot">
+              <LazyPlaces stats={stats} onFilter={onFilter} />
+            </div>
+            <Devices stats={stats} onFilter={onFilter} />
           </div>
-          <LazyPlaces stats={stats} onFilter={onFilter} />
-          <Devices stats={stats} onFilter={onFilter} />
           <div class={showNotes ? "ledger-pair" : "ledger-pair ledger-pair--single"}>
             <div class="ledger-pair__col">
               <LazyEvents state={state} onSelect={actions.selectEvent} onFilter={onFilter} />
@@ -409,23 +412,18 @@ function ReportFrame() {
   return (
     <div class="ledger-parts" aria-busy="true">
       <div class="ledger">
-        {(
-          [
-            ["ledger-cols", ["Pages", "Sources"], 5],
-            ["ledger-strip", ["Countries", "Devices"], 4],
-          ] as const
-        ).map(([cls, titles, count]) => (
-          <div class={cls} key={cls}>
-            {titles.map((title) => (
-              <section class="ledger-section" key={title}>
-                <div class="ledger-head">
-                  <h2 class="ledger-title">{title}</h2>
-                </div>
-                <RuledRows count={count} />
-              </section>
-            ))}
-          </div>
-        ))}
+        <div class="ledger-grid">
+          {["Sources", "Pages", "Locations", "Devices"].map((title) => (
+            <section class="panel ledger-section" key={title}>
+              <div class="panel-head ledger-head">
+                <h2 class="panel-title ledger-title">{title}</h2>
+              </div>
+              <div class="panel-body">
+                <RuledRows count={PANEL_ROWS} />
+              </div>
+            </section>
+          ))}
+        </div>
       </div>
     </div>
   );

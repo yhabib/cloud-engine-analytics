@@ -10,13 +10,13 @@
 
 .dash .map-country {
   fill: color-mix(in srgb, var(--dash-ink) 9%, transparent);
-  stroke: var(--dash-paper);
+  stroke: var(--dash-surface);
   stroke-width: 0.5;
   vector-effect: non-scaling-stroke;
 }
 
 .dash .map-country--on {
-  fill: color-mix(in oklab, var(--dash-map-hi) var(--map-share), var(--dash-map-lo));
+  fill: color-mix(in oklab, var(--dash-data) var(--map-share), var(--dash-data-wash-2));
 }
 
 .dash .map-country--pick {
@@ -92,7 +92,7 @@
   width: 120px;
   height: 6px;
   border-radius: 3px;
-  background: linear-gradient(90deg, var(--dash-map-lo), var(--dash-map-hi));
+  background: linear-gradient(90deg, var(--dash-data-wash-2), var(--dash-data));
 }
 
 .dash .map-legend-hint {
