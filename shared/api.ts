@@ -1,11 +1,13 @@
 import { Actor, HttpAgent } from "@icp-sdk/core/agent";
-import type { Identity } from "@icp-sdk/core/agent";
+import type { HttpAgentOptions, Identity } from "@icp-sdk/core/agent";
 import type { IDL as IDLNamespace } from "@icp-sdk/core/candid";
 import { Principal } from "@icp-sdk/core/principal";
 import { AuthClient } from "@icp-sdk/auth/client";
+import { createNodeKeyStore } from "./node-key-store.ts";
 import type {
   Auth,
   Filter as FilterArg,
+  FilterOp,
   DurationRow,
   EngagementRow,
   FilteredStats as FilteredStatsResult,
@@ -85,6 +87,15 @@ type RawEventProps = {
   partial: boolean;
   props: { name: string; values: { value: string; count: bigint; visitors: bigint }[] }[];
 };
+type RawFilter = { dimension: string; keys: string[]; op: [] | [{ [K in FilterOp]?: null }] };
+function rawFilters(filters: FilterArg[]): RawFilter[] {
+  return filters.map((f) => ({
+    dimension: f.dimension,
+    keys: f.keys,
+    op: f.op === undefined || f.op === "is" ? [] : [{ [f.op]: null }],
+  }));
+}
+
 type RawFilteredStats = {
   site: string;
   from: bigint;
@@ -121,7 +132,6 @@ type Result<T> = { ok: T } | { err: string };
 /** The methods of the actor that the client calls (Actor.createActor returns an untyped actor). */
 type CanisterActor = {
   version(): Promise<string>;
-  geo_info(): Promise<{ version: string; ipv4Records: bigint; ipv6Records: bigint; bytes: bigint }>;
   resources(): Promise<
     Result<{
       cycles: bigint;
@@ -136,17 +146,17 @@ type CanisterActor = {
     site: string,
     from: bigint,
     to: bigint,
-    filters: FilterArg[],
+    filters: RawFilter[],
     recut: [] | [boolean],
   ): Promise<Result<RawFilteredStats>>;
-  conversions(site: string, from: bigint, to: bigint, filters: FilterArg[]): Promise<Result<RawConversions>>;
-  funnel(site: string, name: string, from: bigint, to: bigint, filters: FilterArg[]): Promise<Result<RawFunnelStats>>;
+  conversions(site: string, from: bigint, to: bigint, filters: RawFilter[]): Promise<Result<RawConversions>>;
+  funnel(site: string, name: string, from: bigint, to: bigint, filters: RawFilter[]): Promise<Result<RawFunnelStats>>;
   event_props(
     site: string,
     from: bigint,
     to: bigint,
     event: string,
-    filters: FilterArg[],
+    filters: RawFilter[],
   ): Promise<Result<RawEventProps>>;
   hourly(site: string, from: bigint, to: bigint): Promise<Result<RawHourRow[]>>;
   overview(from: bigint, to: bigint): Promise<Result<RawSiteHours[]>>;
@@ -249,7 +259,8 @@ export const idlFactory = ({ IDL }: { IDL: typeof IDLNamespace }) => {
     utmCampaigns: IDL.Vec(Row),
     refs: IDL.Vec(Row),
   });
-  const Filter = IDL.Record({ dimension: IDL.Text, keys: IDL.Vec(IDL.Text) });
+  const FilterOp = IDL.Variant({ is: IDL.Null, isNot: IDL.Null, contains: IDL.Null });
+  const Filter = IDL.Record({ dimension: IDL.Text, keys: IDL.Vec(IDL.Text), op: IDL.Opt(FilterOp) });
   const SiteInfo = IDL.Record({
     id: IDL.Text,
     isPublic: IDL.Bool,
@@ -338,17 +349,7 @@ export const idlFactory = ({ IDL }: { IDL: typeof IDLNamespace }) => {
   });
   const FunnelStats = IDL.Record({ firstDay: IDL.Opt(IDL.Nat), partial: IDL.Bool, visitors: IDL.Vec(IDL.Nat) });
   const Result = (T: IDLNamespace.Type) => IDL.Variant({ ok: T, err: IDL.Text });
-  const GeoInfo = IDL.Record({
-    version: IDL.Text,
-    ipv4Records: IDL.Nat,
-    ipv6Records: IDL.Nat,
-    bytes: IDL.Nat,
-  });
   return IDL.Service({
-    geo_begin: IDL.Func([IDL.Text], [Result(IDL.Null)], []),
-    geo_chunk: IDL.Func([IDL.Nat, IDL.Vec(IDL.Nat8)], [Result(IDL.Null)], []),
-    geo_commit: IDL.Func([IDL.Vec(IDL.Nat8)], [Result(IDL.Null)], []),
-    geo_info: IDL.Func([], [GeoInfo], ["query"]),
     resources: IDL.Func([], [Result(Resources)], ["query"]),
     version: IDL.Func([], [IDL.Text], ["query"]),
     stats: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat], [Result(Stats)], ["query"]),
@@ -581,6 +582,36 @@ function parsePrincipal(text: unknown): Principal {
   }
 }
 
+type NodeKeyStore = NonNullable<HttpAgentOptions["subnetNodeKeyExpirableStore"]>;
+let nodeKeyStore: NodeKeyStore | undefined | null = null;
+
+// One agent per host for the anonymous identity, and one per host for each identity object. Each agent
+// fetches the subnet node keys before its first verified query, so a shared agent fetches them one time.
+// The WeakMap does not keep an identity alive: after sign-out, the agents of that identity go with it.
+const anonymousAgents = new Map<string, Promise<HttpAgent>>();
+const identityAgents = new WeakMap<Identity, Map<string, Promise<HttpAgent>>>();
+
+export function sharedAgent(host: string, identity?: Identity): Promise<HttpAgent> {
+  let agents = anonymousAgents;
+  if (identity) {
+    agents = identityAgents.get(identity) ?? new Map();
+    identityAgents.set(identity, agents);
+  }
+  const cached = agents.get(host);
+  if (cached) return cached;
+  if (nodeKeyStore === null) nodeKeyStore = createNodeKeyStore();
+  const agent = HttpAgent.create({
+    host,
+    ...(identity ? { identity } : {}),
+    ...(nodeKeyStore ? { subnetNodeKeyExpirableStore: nodeKeyStore } : {}),
+  });
+  agents.set(host, agent);
+  agent.catch(() => {
+    if (agents.get(host) === agent) agents.delete(host);
+  });
+  return agent;
+}
+
 export function createClient({
   canisterId,
   identity,
@@ -596,11 +627,8 @@ export function createClient({
   let real = actor as CanisterActor | undefined;
   const getActor = async () => {
     if (!real) {
-      const agent = await HttpAgent.create({
-        host: host ?? window.location.origin,
-        // Callers (settings) pass the identity as unknown; it is an Identity at runtime.
-        ...(identity ? { identity: identity as Identity } : {}),
-      });
+      // Callers (settings) pass the identity as unknown; it is an Identity at runtime.
+      const agent = await sharedAgent(host ?? window.location.origin, identity as Identity | undefined);
       // The actor from createActor is untyped: cast it to the methods used here.
       real = Actor.createActor(idlFactory as unknown as IDLNamespace.InterfaceFactory, {
         agent,
@@ -614,13 +642,6 @@ export function createClient({
   const unit = (fn: (a: CanisterActor) => Promise<Result<null>>) => ok(fn).then(() => {});
   return {
     version: () => run((a) => a.version()),
-    geoInfo: () =>
-      run((a) => a.geo_info()).then((g) => ({
-        version: g.version,
-        ipv4Records: num(g.ipv4Records),
-        ipv6Records: num(g.ipv6Records),
-        bytes: num(g.bytes),
-      })),
     resources: () =>
       ok((a) => a.resources()).then((r) => ({
         cycles: num(r.cycles),
@@ -631,15 +652,15 @@ export function createClient({
       })),
     stats: (site, from, to) => ok((a) => a.stats(site, BigInt(from), BigInt(to))).then(toStats),
     filteredStats: (site, from, to, filters, recut) =>
-      ok((a) => a.filtered_stats(site, BigInt(from), BigInt(to), filters, recut === true ? [true] : [])).then(
-        toFilteredStats,
-      ),
+      ok((a) =>
+        a.filtered_stats(site, BigInt(from), BigInt(to), rawFilters(filters), recut === true ? [true] : []),
+      ).then(toFilteredStats),
     conversions: (site, from, to, filters) =>
-      ok((a) => a.conversions(site, BigInt(from), BigInt(to), filters)).then(toConversions),
+      ok((a) => a.conversions(site, BigInt(from), BigInt(to), rawFilters(filters))).then(toConversions),
     funnel: (site, name, from, to, filters) =>
-      ok((a) => a.funnel(site, name, BigInt(from), BigInt(to), filters)).then(toFunnelStats),
+      ok((a) => a.funnel(site, name, BigInt(from), BigInt(to), rawFilters(filters))).then(toFunnelStats),
     eventProps: (site, from, to, event, filters) =>
-      ok((a) => a.event_props(site, BigInt(from), BigInt(to), event, filters)).then(toEventProps),
+      ok((a) => a.event_props(site, BigInt(from), BigInt(to), event, rawFilters(filters))).then(toEventProps),
     hourly: (site, fromHour, toHour) =>
       ok((a) => a.hourly(site, BigInt(fromHour), BigInt(toHour))).then((rs) => rs.map(hourRow)),
     overview: (fromHour, toHour) =>

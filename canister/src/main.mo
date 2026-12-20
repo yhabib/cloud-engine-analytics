@@ -1,3 +1,4 @@
+import ApiDoc "ApiDoc";
 import Array "mo:core/Array";
 import Cycles "mo:core/Cycles";
 import Debug "mo:core/Debug";
@@ -8,7 +9,7 @@ import Countries "Countries";
 import Errors "Errors";
 import Event "Event";
 import FilteredStats "FilteredStats";
-import Geo "Geo";
+import Country "Country";
 import Funnels "Funnels";
 import Goals "Goals";
 import Health "Health";
@@ -130,17 +131,12 @@ persistent actor Analytics {
     Option.get(PureMap.get(pathPatterns, Text.compare, site), []);
   };
 
-  // The IP-to-country table (see Geo.mo): its version and its IPv4 and IPv6 records. Added after the
-  // first deploy: it starts empty on the upgrade that adds it; the other vars are unchanged. The
-  // table lives in these Blobs in the heap of the persistent actor.
+  // Unused: the IP-to-country table that the canister had before the gateway sent
+  // `X-Country-Code`. They stay so that an upgrade from a build with the table keeps its stable
+  // signature, and `postupgrade` empties them to free the memory of an old table.
   var geoVersion : Text = "";
   var geoV4 : Blob = "";
   var geoV6 : Blob = "";
-
-  // The table upload in progress. An upgrade drops an upload that is not complete.
-  transient var geoUpload : ?Geo.Upload = null;
-
-  func geoTable() : Geo.Table = { version = geoVersion; v4 = geoV4; v6 = geoV6 };
 
   // Timers do not survive an upgrade, so this is transient and `postupgrade` arms it again.
   transient var midnightTimer : ?Timer.TimerId = null;
@@ -224,6 +220,9 @@ persistent actor Analytics {
   armMidnight<system>();
 
   system func postupgrade() {
+    geoVersion := "";
+    geoV4 := "";
+    geoV6 := "";
     let now = Time.now();
     let floor = monthStateV5.upTo;
     for (site in sites.vals()) {
@@ -290,12 +289,9 @@ persistent actor Analytics {
       #conversions : () -> (site : Text, from : Nat, to : Nat, filters : [Types.Filter]);
       #delete_site_data : () -> (site : Text);
       #event_props : () -> (site : Text, from : Nat, to : Nat, event : Text, filters : [Types.Filter]);
-      #geo_begin : () -> (version : Text);
-      #geo_chunk : () -> (index : Nat, data : Blob);
-      #geo_commit : () -> (sha256 : Blob);
-      #geo_info : () -> ();
       #get_owners : () -> ();
       #funnel : () -> (site : Text, name : Text, from : Nat, to : Nat, filters : [Types.Filter]);
+      #get_api_doc : () -> ();
       #filtered_stats : () -> (site : Text, from : Nat, to : Nat, filters : [Types.Filter], recut : ?Bool);
       #health : () -> ();
       #hourly : () -> (site : Text, fromHour : Nat, toHour : Nat);
@@ -331,10 +327,6 @@ persistent actor Analytics {
         if (not Owners.isOwner(owners, caller) and not Principal.isController(caller)) Runtime.trap(Errors.notAnOwner);
         true;
       };
-      case (#geo_begin _ or #geo_chunk _ or #geo_commit _) {
-        if (not Owners.isOwner(owners, caller)) Runtime.trap(Errors.notAnOwner);
-        true;
-      };
       case _ true;
     };
   };
@@ -351,6 +343,11 @@ persistent actor Analytics {
 
   public query func version() : async Text {
     Health.version();
+  };
+
+  // A markdown guide to this API for an AI agent (the optional `get_api_doc` of the ICP service discovery).
+  public query func get_api_doc() : async Text {
+    ApiDoc.text();
   };
 
   public shared query ({ caller }) func resources() : async Types.ResourcesResult {
@@ -371,13 +368,13 @@ persistent actor Analytics {
       let ?site = Beacon.siteFor(sites, req.url, req.headers) else return Http.forbidden();
       // Out of memory soon: store nothing, so owners can still delete data.
       if (Health.lowMemory(Prim.rts_heap_size(), Health.memoryLimitBytes, Health.memoryReserveBytes)) return Http.serviceUnavailable();
-      let ip = switch (Http.header(req.headers, "x-real-ip")) {
+      switch (Http.header(req.headers, "x-real-ip")) {
         case (null or ?"") return Http.badRequest();
-        case (?v) v;
+        case _ {};
       };
       let ua = Option.get(Http.header(req.headers, "user-agent"), "");
       if (UserAgent.isBot(ua)) return Http.noContent();
-      let country = Geo.countryKey(geoTable(), ip);
+      let country = Country.fromHeader(Http.header(req.headers, "x-country-code"));
       let entry = stepSite(site.id, Time.now());
       let today = entry.day;
       let saltBytes = switch (PureMap.get(siteSalts, Text.compare, site.id)) {
@@ -504,43 +501,6 @@ persistent actor Analytics {
   public shared query ({ caller }) func list_viewers(site : Text) : async Types.PrincipalsResult {
     if (not Owners.isOwner(owners, caller)) return #err(Errors.notAnOwner);
     #ok(Viewers.list(siteViewers, site));
-  };
-
-  // Owners upload a new table in chunks: geo_begin, geo_chunk 0, 1, ..., geo_commit. The old table
-  // answers until a commit succeeds.
-  public shared ({ caller }) func geo_begin(version : Text) : async Types.UnitResult {
-    if (not Owners.isOwner(owners, caller)) return #err(Errors.notAnOwner);
-    switch (Geo.begin(version)) {
-      case (#err msg) #err msg;
-      case (#ok u) { geoUpload := ?u; #ok };
-    };
-  };
-
-  public shared ({ caller }) func geo_chunk(index : Nat, data : Blob) : async Types.UnitResult {
-    if (not Owners.isOwner(owners, caller)) return #err(Errors.notAnOwner);
-    switch (Geo.chunk(geoUpload, index, data)) {
-      case (#err msg) #err msg;
-      case (#ok u) { geoUpload := ?u; #ok };
-    };
-  };
-
-  public shared ({ caller }) func geo_commit(sha256 : Blob) : async Types.UnitResult {
-    if (not Owners.isOwner(owners, caller)) return #err(Errors.notAnOwner);
-    let pending = geoUpload;
-    geoUpload := null;
-    switch (Geo.commit(pending, sha256)) {
-      case (#err msg) #err msg;
-      case (#ok t) {
-        geoVersion := t.version;
-        geoV4 := t.v4;
-        geoV6 := t.v6;
-        #ok;
-      };
-    };
-  };
-
-  public query func geo_info() : async Geo.GeoInfo {
-    Geo.info(geoTable());
   };
 
   public shared ({ caller }) func add_site(id : Text, origins : [Text]) : async Types.UnitResult {

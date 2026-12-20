@@ -1,5 +1,5 @@
 // The single-key shortcuts of the site page. Pure: no DOM.
-import { RANGES } from "./shared.ts";
+import { METRICS, RANGES } from "./shared.ts";
 
 export const SHORTCUT_STORE_KEY = "dash-shortcuts";
 
@@ -9,8 +9,10 @@ export type ShortcutAction = string;
 // The ranges take their letter from RANGES; these are the other shortcuts.
 const FIXED: Record<string, ShortcutAction> = {
   s: "site",
-  c: "metric",
   u: "custom",
+  n: "note",
+  x: "compare",
+  f: "filter",
   arrowleft: "prev",
   arrowright: "next",
   escape: "escape",
@@ -20,6 +22,7 @@ const FIXED: Record<string, ShortcutAction> = {
 
 export const KEYS: Readonly<Record<string, ShortcutAction>> = Object.freeze({
   ...Object.fromEntries(RANGES.map((r) => [r.key.toLowerCase(), r.id])),
+  ...Object.fromEntries(METRICS.map((m, i) => [String(i + 1), `metric:${m.id}`])),
   ...FIXED,
 });
 
@@ -66,13 +69,16 @@ export function shortcutOf(
 // The rows of the help dialog of the site page: a label and the keys. "/" is left out: only the grid page uses it.
 export const SITE_SHORTCUT_ROWS: readonly (readonly [string, readonly string[]])[] = [
   ["Change the site", ["S"]],
-  ["Change the metric", ["C"]],
   ["Realtime, today, yesterday", ["R", "D", "E"]],
   ["Last 7 days, last 30 days", ["W", "T"]],
   ["Month to date, last 12 months", ["M", "L"]],
+  ["Pick a metric", ["1", "6"]],
   ["Custom range", ["U"]],
+  ["Compare or not", ["X"]],
+  ["Open the filter menu", ["F"]],
   ["Read one bar", ["←", "→"]],
   ["Back to the total", ["Esc"]],
+  ["Note for the selected day", ["N"]],
   ["Show this list", ["?"]],
 ];
 

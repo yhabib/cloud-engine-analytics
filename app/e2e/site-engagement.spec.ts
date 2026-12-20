@@ -4,13 +4,8 @@ import { expect, test } from "./helpers.ts";
 test("Engagement shows time on page and scroll depth, with searchable CSV details", async ({ page }) => {
   await page.goto("/site/?id=landing&range=30d");
   const tabs = page.getByRole("tablist", { name: "Pages", exact: true });
-  await expect(tabs.getByRole("tab")).toHaveText([
-    "Top pages",
-    "Entry pages",
-    "Exit pages",
-    "Bounce rate",
-    "Engagement",
-  ]);
+  // The tabs show short texts. Their names stay "Top pages", "Entry pages" and so on.
+  await expect(tabs.getByRole("tab")).toHaveText(["Top", "Entry", "Exit", "Bounce", "Engagement"]);
   await tabs.getByRole("tab", { name: "Engagement" }).click();
   const panel = page.getByRole("tabpanel", { name: "Engagement" });
   const rows = panel.getByRole("listitem");
@@ -20,7 +15,7 @@ test("Engagement shows time on page and scroll depth, with searchable CSV detail
   await expect(rows.first().getByLabel("Scroll depth 64%")).toBeVisible();
   await expect(rows.last().locator(".ledger-bar")).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Details: Engagement" }).click();
+  await page.getByRole("button", { name: /^All \d+ pages$/ }).click();
   const dialog = page.getByRole("dialog", { name: "Engagement" });
   await expect(dialog.getByRole("columnheader")).toHaveText(["Page", "Time on page", "Scroll depth (%)"]);
   const detailRows = dialog.locator("tbody").getByRole("row");

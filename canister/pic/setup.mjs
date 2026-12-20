@@ -19,7 +19,10 @@ export const idlFactory = ({ IDL }) => buildIdl(IDL, false);
 /** The same factory with the 5 arguments of `filtered_stats` (`recut : opt bool` last). */
 export const idlFactoryWithRecut = ({ IDL }) => buildIdl(IDL, true);
 
-const buildIdl = (IDL, withRecut) => {
+/** The factory of a current client: `Filter` has `op : opt FilterOp`, and `filtered_stats` has the 4 arguments. */
+export const idlFactoryWithOp = ({ IDL }) => buildIdl(IDL, false, true);
+
+const buildIdl = (IDL, withRecut, withOp = false) => {
   const Count = IDL.Record({
     bounces: IDL.Nat,
     sessions: IDL.Nat,
@@ -64,7 +67,13 @@ const buildIdl = (IDL, withRecut) => {
     utmCampaigns: IDL.Vec(Row),
     refs: IDL.Vec(Row),
   });
-  const Filter = IDL.Record({ dimension: IDL.Text, keys: IDL.Vec(IDL.Text) });
+  const FilterOp = IDL.Variant({ is: IDL.Null, isNot: IDL.Null, contains: IDL.Null });
+  // without `withOp`, the Filter of an old client (no `op`)
+  const Filter = IDL.Record({
+    dimension: IDL.Text,
+    keys: IDL.Vec(IDL.Text),
+    ...(withOp ? { op: IDL.Opt(FilterOp) } : {}),
+  });
   const PageRow = IDL.Record({
     bounces: IDL.Nat,
     exits: IDL.Nat,
@@ -169,23 +178,14 @@ const buildIdl = (IDL, withRecut) => {
   });
   const FunnelStats = IDL.Record({ firstDay: IDL.Opt(IDL.Nat), partial: IDL.Bool, visitors: IDL.Vec(IDL.Nat) });
   const Result = (T) => IDL.Variant({ ok: T, err: IDL.Text });
-  const GeoInfo = IDL.Record({
-    version: IDL.Text,
-    ipv4Records: IDL.Nat,
-    ipv6Records: IDL.Nat,
-    bytes: IDL.Nat,
-  });
   return IDL.Service({
-    geo_begin: IDL.Func([IDL.Text], [Result(IDL.Null)], []),
-    geo_chunk: IDL.Func([IDL.Nat, IDL.Vec(IDL.Nat8)], [Result(IDL.Null)], []),
-    geo_commit: IDL.Func([IDL.Vec(IDL.Nat8)], [Result(IDL.Null)], []),
-    geo_info: IDL.Func([], [GeoInfo], ["query"]),
     add_owner: IDL.Func([IDL.Principal], [Result(IDL.Null)], []),
     add_viewer: IDL.Func([IDL.Text, IDL.Principal], [Result(IDL.Null)], []),
     add_site: IDL.Func([IDL.Text, IDL.Vec(IDL.Text)], [Result(IDL.Null)], []),
     delete_site_data: IDL.Func([IDL.Text], [Result(IDL.Null)], []),
     get_owners: IDL.Func([], [Result(IDL.Vec(IDL.Principal))], ["query"]),
     health: IDL.Func([], [IDL.Text], ["query"]),
+    get_api_doc: IDL.Func([], [IDL.Text], ["query"]),
     version: IDL.Func([], [IDL.Text], ["query"]),
     hourly: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat], [Result(IDL.Vec(HourRow))], ["query"]),
     http_request: IDL.Func([HttpRequest], [HttpResponse], ["query"]),
@@ -331,7 +331,7 @@ export async function upgradeCanister(pic, canisterId, wasmPath) {
 }
 
 /** Sends one beacon to /e?site=<site>; returns the HTTP status code. */
-export async function beacon(actor, { site, origin, ip, userAgent, body }) {
+export async function beacon(actor, { site, origin, ip, userAgent, body, headers = [] }) {
   const res = await actor.http_request_update({
     method: "POST",
     url: `/e?site=${site}`,
@@ -340,6 +340,7 @@ export async function beacon(actor, { site, origin, ip, userAgent, body }) {
       ["x-real-ip", ip],
       ["user-agent", userAgent],
       ["content-type", "text/plain"],
+      ...headers,
     ],
     body: new TextEncoder().encode(body),
     certificate_version: [],

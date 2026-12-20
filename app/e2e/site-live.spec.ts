@@ -7,47 +7,49 @@ const VIEWPORTS = [
 ];
 const RANGES = [
   { id: "today", name: "Today" },
-  { id: "7d", name: "Last 7 days" },
-  { id: "30d", name: "Last 30 days" },
+  { id: "7d", name: "7 days" },
+  { id: "30d", name: "30 days" },
 ];
 
 for (const viewport of VIEWPORTS) {
-  test(`site live: sits below the headline and above the insight at ${viewport.name}`, async ({ page }) => {
+  test(`site live: sits in the control row beside the filter at ${viewport.name}`, async ({ page }) => {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
 
     for (const range of RANGES) {
       await step(page, `${range.name} (${range.id})`, async () => {
         await page.goto(`${SITE}&range=${range.id}`);
-
-        const say = page.locator("#say");
         const live = page.locator("#live");
-        const change = page.locator("#change");
-        const container = page.locator(".dash-say");
-
-        await expect(say).toHaveText(/^landing\s+had\s+/, { useInnerText: true });
         await expect(live).toBeVisible();
+        await expect(page.locator(".bar .bar-tools #live")).toHaveCount(1);
+        await expect(live).toHaveText(/^[\d,]+ online$/);
 
-        const sayBox = await say.boundingBox();
         const liveBox = await live.boundingBox();
-        const containerBox = await container.boundingBox();
-
-        expect(sayBox, "#say has a bounding box").not.toBeNull();
-        expect(liveBox, "#live has a bounding box").not.toBeNull();
-        expect(containerBox, ".dash-say has a bounding box").not.toBeNull();
-        if (!sayBox || !liveBox || !containerBox) return;
-
-        expect(liveBox.y).toBeGreaterThanOrEqual(sayBox.y + sayBox.height);
-        expect(Math.abs(liveBox.x - sayBox.x)).toBeLessThanOrEqual(1);
-        expect(liveBox.width).toBeLessThan(containerBox.width);
-
-        if (await change.isVisible()) {
-          const changeBox = await change.boundingBox();
-          expect(changeBox, "#change has a bounding box").not.toBeNull();
-          if (changeBox) {
-            expect(liveBox.y + liveBox.height).toBeLessThanOrEqual(changeBox.y);
-          }
-        }
+        const filterBox = await page.locator(".bar .tool-btn").first().boundingBox();
+        expect(liveBox).not.toBeNull();
+        expect(filterBox).not.toBeNull();
+        if (liveBox && filterBox) expect(Math.abs(liveBox.y - filterBox.y)).toBeLessThanOrEqual(1);
       });
     }
   });
 }
+
+test("site live: the count opens Realtime", async ({ page }) => {
+  await page.goto(SITE);
+  await page.locator(".bar #live").click();
+  await expect(page).toHaveURL(/range=realtime/);
+  await expect(page.locator(".bar #live")).toHaveAttribute("aria-pressed", "true");
+});
+
+test("site live: the bar sticks to the top after a scroll", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await page.goto(`${SITE}&range=30d`);
+  const bar = page.locator(".bar");
+  await expect(bar).toBeVisible();
+  await expect(bar).not.toHaveClass(/is-stuck/);
+  await page.mouse.wheel(0, 700);
+  await expect(bar).toHaveClass(/is-stuck/);
+  await expect.poll(async () => (await bar.boundingBox())?.y ?? Number.NaN).toBeLessThanOrEqual(1);
+  await expect(page.locator(".bar #live")).toBeVisible();
+  await page.mouse.wheel(0, -2000);
+  await expect(bar).not.toHaveClass(/is-stuck/);
+});

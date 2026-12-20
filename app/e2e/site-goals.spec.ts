@@ -22,7 +22,9 @@ test("site goals: add a goal in settings, see it on the site page, and filter by
     await expect(row).toContainText("Signup");
     await expect(row).toContainText("5 conversions");
     await expect(row.locator(".ledger-value")).toHaveText("3");
-    await expect(row.locator(".ledger-share")).toHaveText(/^\d+\.\d%$/);
+    await expect(row.locator(".ledger-share").first()).toHaveText(/^\d+\.\d%$/);
+    const head = panel.locator(".ledger-colhead");
+    await expect(head).toHaveText("GoalVisitorsRateRevenue");
   });
 
   await step(page, "click Signup to filter by goal", async () => {
@@ -60,7 +62,9 @@ test("site goals: Realtime hides the Goals panel", async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem(
       "e2e-goals",
-      JSON.stringify({ landing: [{ name: "Signup", kind: { event: "signup" }, currency: null }] }),
+      JSON.stringify({
+        landing: [{ name: "Signup", kind: { event: "signup" }, currency: null }],
+      }),
     );
   });
   await page.goto("/site/?id=landing&range=realtime");
@@ -82,7 +86,7 @@ test("site goals: Details dialog lists goals and downloads CSV", async ({ page }
   });
   await page.goto("/site/?id=landing&range=30d");
   const panel = goalsRegion(page);
-  await panel.getByRole("button", { name: "Details: Goals" }).click();
+  await panel.getByRole("button", { name: /^All \d+ goals$/ }).click();
   const dialog = page.getByRole("dialog", { name: "Goals" });
   const rows = dialog.locator("tbody").getByRole("row");
   await expect(rows).toHaveCount(2);

@@ -1,32 +1,68 @@
-/* The bottom edge is the horizon; the axis sits below it. */
+/* A gutter at the left holds the scale labels. The axis sits below the zero line. */
 .dash :is(.plot-chart, .plot-axis) {
-  --plot-inset: 44px;
+  --plot-inset: 40px;
+}
+
+/* The overview panel: the tiles, the chart, the axis and a foot. */
+.dash .overview {
+  margin-top: var(--space-2);
+}
+
+.dash .overview :is(.plot-chart, .plot-axis, .dash-chart-title) {
+  margin-inline: var(--space-4);
 }
 
 .dash .plot-chart {
   position: relative;
-  height: 260px;
-  margin-top: 44px;
+  height: 280px;
+  margin-top: var(--space-6);
   outline-offset: 6px;
 }
 
 .dash .plot-grid {
   position: absolute;
-  left: 0;
+  left: var(--plot-inset);
   right: 0;
   border-top: 1px solid var(--dash-rule);
   pointer-events: none;
 }
 
+.dash .plot-grid--zero {
+  border-top-color: color-mix(in srgb, var(--dash-ink) 30%, transparent);
+}
+
+/* In the gutter, centred on its line. */
 .dash .plot-grid-label {
   position: absolute;
-  left: 0;
-  top: 5px;
-  z-index: 1;
+  top: 0;
+  right: 100%;
+  margin-right: var(--space-2);
+  transform: translateY(-50%);
   font-family: var(--font-dash);
   font-size: var(--t-12);
+  line-height: 1;
   color: var(--dash-ink-3);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* The days before the first stored day. */
+.dash .plot-void {
+  fill: var(--dash-wash);
+}
+
+/* Between two grid lines. */
+.dash .plot-void-label {
+  position: absolute;
+  top: 37.5%;
+  left: var(--plot-inset);
+  transform: translateY(-50%);
+  color: var(--dash-ink-3);
+  font-family: var(--font-dash);
+  font-size: var(--t-12);
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
 }
 
 .dash .plot-bars {
@@ -39,34 +75,135 @@
 }
 
 .dash .plot-bar {
-  fill: var(--dash-bar);
+  fill: var(--dash-data);
   transition:
     opacity 150ms var(--ease-out),
     fill 100ms var(--ease-out);
 }
 
-.dash .plot-line {
-  fill: none;
-  stroke: var(--dash-bar);
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 2;
+.dash .plot-bar--prev {
+  fill: var(--dash-data-prev);
 }
 
-.dash .plot-line--previous {
-  stroke: var(--dash-ink);
-  stroke-dasharray: 4 5;
-  opacity: 0.45;
+/* The bucket that still fills. */
+.dash .plot-bar--partial {
+  fill-opacity: 0.55;
 }
 
-.dash .plot-chart--scrub :is(.plot-bar, .plot-line:not(.plot-line--previous)) {
-  opacity: 0.22;
+/* Bars grow from 55% only after a period change by pointer. */
+.dash .plot-chart--grow .plot-bar {
+  animation: plot-grow 320ms var(--ease-out) backwards;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
 }
 
-.dash .plot-chart .plot-bar--on,
-.dash .plot-bar--spike {
+@keyframes plot-grow {
+  from {
+    transform: scaleY(0.55);
+    opacity: 0;
+  }
+}
+
+.dash .plot-chart .plot-bar--on {
   opacity: 1;
-  fill: var(--dash-accent);
+  fill: var(--dash-data);
+  fill-opacity: 1;
+}
+
+.dash .plot-band {
+  fill: var(--dash-wash);
+}
+
+.dash .plot-brush {
+  fill: var(--dash-data-wash);
+  fill-opacity: 0.7;
+  pointer-events: none;
+}
+
+.dash .plot-tip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  min-width: 208px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--dash-menu);
+  box-shadow: var(--dash-menu-shadow);
+  color: var(--dash-ink);
+  font-family: var(--font-dash);
+  font-size: var(--t-13);
+  pointer-events: none;
+  animation: plot-tip-in 120ms ease;
+}
+
+@keyframes plot-tip-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.dash .plot-tip-date {
+  color: var(--dash-ink-2);
+  font-weight: 500;
+}
+
+.dash .plot-tip-val {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.dash .plot-tip-val b {
+  font-size: var(--t-20);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.dash .plot-tip-val span {
+  color: var(--dash-ink-2);
+}
+
+.dash .plot-tip-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+  margin-top: 4px;
+  color: var(--dash-ink-2);
+}
+
+.dash .plot-tip-row b {
+  max-width: 18ch;
+  overflow: hidden;
+  color: var(--dash-ink);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dash .plot-tip-key {
+  display: inline-block;
+  width: 10px;
+  height: 8px;
+  margin-right: 7px;
+  border-radius: 2px 2px 0 0;
+  background: var(--dash-data-prev);
+}
+
+.dash .plot-tip hr {
+  height: 1px;
+  margin: 9px 0 5px;
+  border: 0;
+  background: var(--dash-rule);
+}
+
+.dash .plot-tip-note {
+  margin-top: 8px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  background: var(--dash-accent-wash);
+  color: var(--dash-ink);
 }
 
 .dash .plot-notes {
@@ -109,7 +246,7 @@
   padding: 8px 10px;
   border: 1px solid var(--dash-rule);
   border-radius: 6px;
-  background: var(--dash-sky-1);
+  background: var(--dash-surface);
   color: var(--dash-ink);
   font-family: var(--font-dash);
   font-size: var(--t-13);
@@ -151,7 +288,7 @@
 }
 
 .dash .plot-axis {
-  padding: 10px 0 30px var(--plot-inset);
+  padding: 10px 0 var(--space-3) var(--plot-inset);
   font-family: var(--font-dash);
   font-size: var(--t-12);
   color: var(--dash-ink-2);
@@ -174,18 +311,9 @@
   font-weight: 500;
 }
 
-@media (max-width: 900px) {
-  .dash :is(.plot-chart, .plot-axis) {
-    --plot-inset: 0px;
-  }
-
+@media (max-width: 899.98px) {
   .dash .plot-chart {
     height: 200px;
-  }
-
-  .dash .plot-grid-label {
-    padding-right: 4px;
-    background: var(--dash-sky-1);
   }
 }
 
@@ -204,8 +332,317 @@
   }
 }
 
+.dash .overview-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-6);
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
+  border-top: 1px solid var(--dash-rule);
+  color: var(--dash-ink-2);
+  font-family: var(--font-dash);
+  font-size: var(--t-13);
+}
+
+.dash .overview-summary {
+  flex: 1 1 16em;
+  min-width: 0;
+  margin: 0;
+}
+
+.dash :is(.overview-up, .overview-down) {
+  font-weight: 500;
+}
+
+.dash .overview-up {
+  color: var(--dash-up);
+}
+
+.dash .overview-down {
+  color: var(--dash-down);
+}
+
+.dash .overview-aside {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1) var(--space-4);
+  margin-left: auto;
+}
+
+@media (max-width: 899.98px) {
+  .dash .overview-aside {
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    width: 100%;
+  }
+}
+
+.dash .plot-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  align-items: center;
+  margin: 0;
+  color: var(--dash-ink-3);
+}
+
+.dash .plot-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+
+.dash .info-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: none;
+  color: var(--dash-ink-3);
+  cursor: pointer;
+}
+
+.dash .info-btn svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .dash .info-btn:hover {
+    background: var(--dash-wash-2);
+    color: var(--dash-ink);
+  }
+}
+
+.dash .info-pop {
+  width: min(340px, calc(100vw - 16px));
+  padding: var(--space-3) var(--space-4);
+  color: var(--dash-ink-2);
+  font-size: var(--t-13);
+  line-height: 1.45;
+}
+
+.dash .info-pop > * {
+  margin: 0;
+}
+
+.dash .info-pop > * + * {
+  margin-top: var(--space-2);
+}
+
+@media (pointer: coarse) {
+  .dash .plot-drag-hint {
+    display: none;
+  }
+}
+
+.dash .plot-back {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--dash-accent-ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.dash .plot-back:hover {
+  text-decoration: underline;
+}
+
+.dash .chart-foot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.dash .plot-legend-item i {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px 2px 0 0;
+  background: var(--dash-data);
+}
+
+.dash .plot-legend-item .plot-legend--prev {
+  background: var(--dash-data-prev);
+}
+
+.dash .plot-legend-item .plot-legend--partial {
+  opacity: 0.55;
+}
+
+.dash .plot-legend-item .plot-legend--note {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--dash-accent);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .dash .plot-bar {
     transition: none;
+  }
+
+  .dash .plot-chart--grow .plot-bar,
+  .dash .plot-tip {
+    animation: none;
+  }
+}
+
+/* The switch between the bars and the hours, at the right above the chart. */
+.dash .overview-view {
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--space-3) var(--space-4) 0;
+}
+
+.dash .view-seg {
+  padding: 2px;
+  border-radius: 9px;
+  background: var(--dash-wash-2);
+}
+
+.dash .view-seg button {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 7px;
+  font-size: var(--t-13);
+}
+
+.dash .overview-view + .plot-chart {
+  margin-top: var(--space-2);
+}
+
+/* The last 7 days by hour: one row for each day, one column for each hour. */
+.dash .heat {
+  min-height: 292px;
+  margin: var(--space-2) var(--space-4) var(--space-3);
+  font-family: var(--font-dash);
+}
+
+.dash .heat-error {
+  display: grid;
+  place-items: center;
+  color: var(--dash-ink-2);
+  font-size: var(--t-14);
+}
+
+.dash .heat-grid {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 3px;
+  table-layout: fixed;
+}
+
+.dash .heat-grid th {
+  color: var(--dash-ink-3);
+  font-size: var(--t-12);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.dash .heat-grid thead :is(td, th) {
+  height: 20px;
+  padding: 0;
+  text-align: left;
+}
+
+.dash .heat-grid thead td {
+  width: 84px;
+}
+
+.dash .heat-grid tbody th {
+  padding: 0 var(--space-2) 0 0;
+  text-align: left;
+}
+
+.dash .heat-cell {
+  height: 32px;
+  padding: 0;
+  border-radius: 4px;
+}
+
+.dash .heat-0 {
+  background: var(--dash-wash);
+}
+
+.dash .heat-1 {
+  background: color-mix(in srgb, var(--dash-data) 20%, var(--dash-surface));
+}
+
+.dash .heat-2 {
+  background: color-mix(in srgb, var(--dash-data) 42%, var(--dash-surface));
+}
+
+.dash .heat-3 {
+  background: color-mix(in srgb, var(--dash-data) 70%, var(--dash-surface));
+}
+
+.dash .heat-4 {
+  background: var(--dash-data);
+}
+
+.dash .heat-cell.is-future {
+  box-shadow: inset 0 0 0 1px var(--dash-wash-2);
+}
+
+.dash .heat.is-stale {
+  opacity: 0.55;
+}
+
+.dash .heat-scale {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin: 0;
+  color: var(--dash-ink-3);
+  font-size: var(--t-12);
+}
+
+.dash .heat-scale .heat-cell {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+.dash .heat-scale .heat-cell:first-of-type {
+  margin-left: var(--space-1);
+}
+
+.dash .heat-scale .heat-cell:last-of-type {
+  margin-right: var(--space-1);
+}
+
+@media (max-width: 899.98px) {
+  .dash .heat {
+    min-height: 212px;
+  }
+
+  .dash .heat-grid {
+    border-spacing: 2px;
+  }
+
+  .dash .heat-grid thead td {
+    width: 70px;
+  }
+
+  .dash .heat-cell {
+    height: 22px;
+    border-radius: 3px;
+  }
+
+  .dash .heat-grid th {
+    font-size: 11px;
   }
 }

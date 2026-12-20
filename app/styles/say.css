@@ -1,11 +1,11 @@
-/* Dashboard sentence, its menus and the shortcut list. */
+/* The page heading of the index and of Settings, the menus and the shortcut list. */
 .dash .say-h1 {
   margin: 0;
   font-family: var(--font-dash);
-  font-size: 56px;
-  line-height: 1.12;
+  font-size: var(--t-40);
+  line-height: 1.15;
   font-weight: 500;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.032em;
   color: var(--dash-ink);
 }
 
@@ -41,55 +41,7 @@
   opacity: 0.55;
 }
 
-.dash .say-num {
-  font-variant-numeric: tabular-nums;
-}
-
-/* The green dot at the start of the Realtime headline */
-.dash .say-live-dot {
-  display: inline-block;
-  width: 0.2em;
-  height: 0.2em;
-  margin-right: 0.3em;
-  vertical-align: middle;
-}
-
-.dash .say-day {
-  white-space: nowrap;
-}
-
-/* What changed, under the sentence */
-.dash .say-change {
-  flex-basis: 100%;
-  max-width: 46em;
-  margin: 20px 0 0;
-  font-family: var(--font-dash);
-  font-size: var(--t-20);
-  line-height: 1.4;
-  font-weight: 400;
-  color: var(--dash-ink-2);
-}
-
-.dash .say-change[hidden] {
-  display: none;
-}
-
-.dash .say-change-key {
-  color: var(--dash-ink);
-  font-weight: 500;
-  overflow-wrap: anywhere;
-}
-
-.dash .say-change-num {
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.dash .say-br {
-  display: inline;
-}
-
-/* Menu below a button of the sentence */
+/* Menu below its button */
 .dash .pick-menu {
   /* A popover in the top layer, placed by Menu.tsx inside the viewport. */
   position: fixed;
@@ -109,6 +61,23 @@
   line-height: 1.3;
   letter-spacing: 0;
   color: var(--dash-ink);
+}
+
+.dash .pick-menu:popover-open {
+  transition:
+    opacity 140ms ease,
+    transform 160ms var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dash .pick-menu:popover-open {
+    transition: none;
+  }
 }
 
 .dash .pick-menu:not(:popover-open) {
@@ -220,23 +189,6 @@
   border-top: 1px solid var(--dash-rule);
   color: var(--dash-ink-2);
   cursor: pointer;
-}
-
-@media (max-width: 899.98px) {
-  .dash .say-br {
-    display: none;
-  }
-}
-
-@media (max-width: 899px) {
-  .dash .say-h1 {
-    font-size: 32px;
-    line-height: 1.22;
-  }
-
-  .dash .say-change {
-    font-size: 16px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

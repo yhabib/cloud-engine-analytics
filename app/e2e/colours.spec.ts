@@ -28,34 +28,33 @@ for (const theme of ["light", "dark"] as const) {
       await assertNoBlueBackgrounds(page);
 
       const addSite = page.getByRole("link", { name: "Add site" });
-      const signOut = page.locator("header .dash-pill");
       await expect(addSite).toBeVisible();
-      await expect(signOut).toBeVisible();
-
-      const [addStyle, pillStyle] = await Promise.all([
-        addSite.evaluate((el) => {
-          const s = getComputedStyle(el);
-          return { bg: s.backgroundColor, color: s.color, radius: s.borderRadius };
-        }),
-        signOut.evaluate((el) => {
-          const s = getComputedStyle(el);
-          return { bg: s.backgroundColor, color: s.color, radius: s.borderRadius };
-        }),
-      ]);
-      expect(addStyle).toEqual(pillStyle);
-
-      const [skyBox, addBox] = await Promise.all([page.locator(".dash-sky").boundingBox(), addSite.boundingBox()]);
-      expect(skyBox, ".dash-sky has a box").not.toBeNull();
+      const addStyle = await addSite.evaluate((el) => {
+        const s = getComputedStyle(el);
+        return { bg: s.backgroundColor, color: s.color, radius: s.borderRadius };
+      });
+      const [headBox, addBox] = await Promise.all([page.locator("header").boundingBox(), addSite.boundingBox()]);
+      expect(headBox, "the header has a box").not.toBeNull();
       expect(addBox, "Add site link has a box").not.toBeNull();
-      if (skyBox && addBox) {
-        expect(addBox.y - (skyBox.y + skyBox.height)).toBeGreaterThanOrEqual(16);
+      if (headBox && addBox) {
+        expect(addBox.y - (headBox.y + headBox.height)).toBeGreaterThanOrEqual(16);
       }
+      // Sign out through the account menu; the Sign in pill shows after it.
+      await page.getByRole("button", { name: /^Account:/ }).click();
+      await page.getByRole("menuitem", { name: "Sign out" }).click();
+      const signIn = page.locator("header .dash-pill");
+      await expect(signIn).toBeVisible();
+      const pillStyle = await signIn.evaluate((el) => {
+        const s = getComputedStyle(el);
+        return { bg: s.backgroundColor, color: s.color, radius: s.borderRadius };
+      });
+      expect(addStyle).toEqual(pillStyle);
     });
 
     await step(page, `open /site/?id=landing with shortcuts dialog in ${theme} theme`, async () => {
       await page.goto("/site/?id=landing");
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-      await page.getByRole("button", { name: "Keyboard shortcuts" }).click();
+      await page.getByRole("button", { name: "Jump to" }).click();
       const dialog = page.getByRole("dialog", { name: "Keyboard shortcuts" });
       await expect(dialog).toBeVisible();
       const singleKeys = dialog.getByRole("switch", { name: "Single-key shortcuts" });
@@ -73,18 +72,55 @@ for (const theme of ["light", "dark"] as const) {
       await assertNoBlueBackgrounds(page);
 
       const createSite = page.getByRole("button", { name: "Create site" });
-      const signOut = page.locator("header .dash-pill");
-      const [createStyle, pillStyle] = await Promise.all([
-        createSite.evaluate((el) => {
-          const s = getComputedStyle(el);
-          return { bg: s.backgroundColor, color: s.color, radius: s.borderRadius };
-        }),
-        signOut.evaluate((el) => {
-          const s = getComputedStyle(el);
-          return { bg: s.backgroundColor, color: s.color, radius: s.borderRadius };
-        }),
-      ]);
+      const createStyle = await createSite.evaluate((el) => {
+        const s = getComputedStyle(el);
+        return { bg: s.backgroundColor, color: s.color, radius: s.borderRadius };
+      });
+      await page.getByRole("button", { name: /^Account:/ }).click();
+      await page.getByRole("menuitem", { name: "Sign out" }).click();
+      const signIn = page.locator("header .dash-pill");
+      await expect(signIn).toBeVisible();
+      const pillStyle = await signIn.evaluate((el) => {
+        const s = getComputedStyle(el);
+        return { bg: s.backgroundColor, color: s.color, radius: s.borderRadius };
+      });
       expect(createStyle).toEqual(pillStyle);
     });
+  });
+}
+
+const DATA_TOKENS = {
+  light: {
+    "--dash-surface": "rgb(255, 255, 255)",
+    "--dash-data": "rgb(52, 81, 209)",
+    "--dash-data-prev": "rgb(164, 177, 234)",
+    "--dash-data-wash": "rgb(227, 231, 249)",
+    "--dash-data-wash-2": "rgb(205, 212, 244)",
+  },
+  dark: {
+    "--dash-surface": "rgb(29, 27, 24)",
+    "--dash-data": "rgb(142, 164, 255)",
+    "--dash-data-prev": "rgb(80, 89, 128)",
+    "--dash-data-wash": "rgb(56, 60, 79)",
+    "--dash-data-wash-2": "rgb(69, 75, 105)",
+  },
+} as const;
+
+for (const theme of ["light", "dark"] as const) {
+  test(`surface and data colour tokens (${theme} theme)`, async ({ page }) => {
+    await page.addInitScript((theme) => localStorage.setItem("theme", theme), theme);
+    await page.goto("/");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    // The build shortens a hex value, so a probe reads each token as a computed colour.
+    const values = await page.evaluate((names) => {
+      const probe = document.body.appendChild(document.createElement("i"));
+      const read = names.map((name) => {
+        probe.style.color = `var(${name})`;
+        return [name, getComputedStyle(probe).color];
+      });
+      probe.remove();
+      return Object.fromEntries(read);
+    }, Object.keys(DATA_TOKENS[theme]));
+    expect(values).toEqual(DATA_TOKENS[theme]);
   });
 }

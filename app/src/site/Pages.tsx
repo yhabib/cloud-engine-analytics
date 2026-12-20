@@ -3,7 +3,7 @@ import { docsUrl } from "../lib/docs-url.ts";
 import { durationText, engagementRows, hasEngagement } from "../lib/engagement.ts";
 import { bounceRows, entryRows, exitRows, sortBy, visitorsOf } from "../lib/ledger.ts";
 import type { Filter } from "../lib/shared.ts";
-import { BarList, FIRST_ROWS } from "./BarList.tsx";
+import { BarList, PANEL_ROWS } from "./BarList.tsx";
 import { Details } from "./Details.tsx";
 import { keyFilter } from "./row-filters.ts";
 import type { SiteStats } from "./types.ts";
@@ -21,9 +21,18 @@ export function Pages(props: {
     key: r.key,
     value: visitorsOf(r),
   }));
-  const tab = (id: string, title: string, valueLabel: string, rows: typeof top, percent = false) => ({
+  const tab = (
+    id: string,
+    title: string,
+    short: string,
+    valueLabel: string,
+    rows: typeof top,
+    percent = false,
+    noun?: string,
+  ) => ({
     id,
     title,
+    short,
     body: (
       <BarList
         items={rows.map(({ key, value }) => ({
@@ -35,15 +44,17 @@ export function Pages(props: {
           name: key,
           text: percent ? `${value}%` : undefined,
         }))}
-        limit={FIRST_ROWS}
+        limit={PANEL_ROWS}
         shared={!percent}
         fixedMax={percent ? 100 : undefined}
         onFilter={props.onFilter}
+        columns={{ name: "Page", value: valueLabel.replace(/ \(%\)$/, "") }}
       />
     ),
     action: (
       <Details
         title={title}
+        noun={noun}
         dimension={id}
         nameLabel="Page"
         valueLabel={valueLabel}
@@ -57,10 +68,10 @@ export function Pages(props: {
     ),
   });
   const tabs: TabSpec[] = [
-    tab("top-pages", "Top pages", "Visitors", top),
-    tab("entry-pages", "Entry pages", "Entries", entryRows(s.pages)),
-    tab("exit-pages", "Exit pages", "Exits", exitRows(s.exitPages)),
-    tab("bounce-pages", "Bounce rate", "Bounce rate (%)", bounceRows(s.pages), true),
+    tab("top-pages", "Top pages", "Top", "Visitors", top, false, "pages"),
+    tab("entry-pages", "Entry pages", "Entry", "Entries", entryRows(s.pages)),
+    tab("exit-pages", "Exit pages", "Exit", "Exits", exitRows(s.exitPages)),
+    tab("bounce-pages", "Bounce rate", "Bounce", "Bounce rate (%)", bounceRows(s.pages), true, "pages"),
   ];
   const showEngagement = !props.filtered && hasEngagement(s.engagement);
   if (showEngagement) {
@@ -78,24 +89,37 @@ export function Pages(props: {
             filter: keyFilter("path", key),
             name: key,
             text: durationText(seconds),
-            second: { text: depthText(depth), label: depth === null ? undefined : `Scroll depth ${depth}%` },
+            second: {
+              text: depthText(depth),
+              label: depth === null ? undefined : `Scroll depth ${depth}%`,
+            },
           }))}
-          limit={FIRST_ROWS}
+          limit={PANEL_ROWS}
           shared={false}
           onFilter={props.onFilter}
+          columns={{ name: "Page", value: "Time on page" }}
         />
       ),
       action: (
         <Details
           title="Engagement"
+          noun="pages"
           dimension="engagement"
           nameLabel="Page"
           valueLabel="Time on page"
           csvValueLabel="Time on page (s)"
           valueText={durationText}
-          rows={rows.map(({ key, seconds, depth }) => ({ name: key, value: seconds, depth }))}
+          rows={rows.map(({ key, seconds, depth }) => ({
+            name: key,
+            value: seconds,
+            depth,
+          }))}
           extraColumns={[
-            { label: "Scroll depth (%)", text: ({ depth }) => depthText(depth), csv: ({ depth }) => depth ?? "" },
+            {
+              label: "Scroll depth (%)",
+              text: ({ depth }) => depthText(depth),
+              csv: ({ depth }) => depth ?? "",
+            },
           ]}
           shared={false}
           site={s.site}

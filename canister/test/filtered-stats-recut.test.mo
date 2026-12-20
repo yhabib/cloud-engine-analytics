@@ -68,13 +68,13 @@ suite("FilteredStats.recutOn", func() {
 
   test("filters use whole-block sessions and preserve empty days", func() {
     let s = splitSession();
-    let keepEntry = recut(s, 10, 11, [{ dimension = "path"; keys = ["/entry"] }], 11);
+    let keepEntry = recut(s, 10, 11, [{ dimension = "path"; keys = ["/entry"]; op = null }], 11);
     assert keepEntry.days[1] == { day = 11; views = 0; visitors = 0; sessions = 0; bounces = 0 };
     assert keepEntry.exitPages == [];
     assert keepEntry.durations == [{ day = 10; seconds = 7200 }, { day = 11; seconds = 0 }];
-    let keepExit = recut(s, 10, 11, [{ dimension = "path"; keys = ["/exit"] }], 11);
+    let keepExit = recut(s, 10, 11, [{ dimension = "path"; keys = ["/exit"]; op = null }], 11);
     assert keepExit.durations == [{ day = 10; seconds = 0 }, { day = 11; seconds = 0 }];
-    let keepEvent = recut(s, 10, 11, [{ dimension = "event"; keys = ["click"] }], 11);
+    let keepEvent = recut(s, 10, 11, [{ dimension = "event"; keys = ["click"]; op = null }], 11);
     assert keepEvent.total.views == 2;
   });
 
@@ -85,7 +85,7 @@ suite("FilteredStats.recutOn", func() {
         == FilteredStats.computeOn(s, site, 9, 10, filters, [], 10, Hits.maxScanRows);
     };
     check([]);
-    check([{ dimension = "path"; keys = ["/exit"] }]);
+    check([{ dimension = "path"; keys = ["/exit"]; op = null }]);
   });
 
   test("hours keep their original range even when the recut range is empty", func() {
@@ -115,9 +115,9 @@ suite("FilteredStats.recutOn", func() {
 
   test("invalid filters are rejected before the scan limit", func() {
     let s = splitSession();
-    assert FilteredStats.recutOn(s, site, 10, 11, [{ dimension = "bad"; keys = ["x"] }], [], utcPlus13, 11, 0)
+    assert FilteredStats.recutOn(s, site, 10, 11, [{ dimension = "bad"; keys = ["x"]; op = null }], [], utcPlus13, 11, 0)
       == #err(Errors.invalidFilter);
-    assert FilteredStats.recutOn(s, site, 11, 11, [{ dimension = "path"; keys = ["/exit"] }], [], utcPlus13, 11, 3)
+    assert FilteredStats.recutOn(s, site, 11, 11, [{ dimension = "path"; keys = ["/exit"]; op = null }], [], utcPlus13, 11, 3)
       == #err(Errors.rangeTooLarge);
   });
 

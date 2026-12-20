@@ -1,15 +1,17 @@
+import type { ComponentChildren } from "preact";
 import { Tabs } from "../components/Tabs.tsx";
-import { type CountryRow, countries, flagOf } from "../lib/countries.ts";
+import { type CountryRow, countryPlaces, flagOf } from "../lib/countries.ts";
 import { languageName } from "../lib/languages.ts";
-import { sortBy, visitorsOf } from "../lib/ledger.ts";
+import { grouped, sortBy, visitorsOf } from "../lib/ledger.ts";
 import type { Filter } from "../lib/shared.ts";
-import { BarList, Empty, SECOND_ROWS } from "./BarList.tsx";
+import { BarList, Empty, PANEL_ROWS } from "./BarList.tsx";
 import { Details } from "./Details.tsx";
 import { LazyWorldMap } from "./LazyWorldMap.tsx";
 import { countryFilter, keyFilter } from "./row-filters.ts";
 import type { SiteStats } from "./types.ts";
 
-const COUNTRIES_NOTE = "Approximate, from the time zone.";
+const NOTE_TIME_ZONE = "Approximate, from the time zone.";
+const NOTE_IP = "Countries come from the IP address. The IP address is not stored.";
 
 function label(c: CountryRow) {
   return (
@@ -24,15 +26,18 @@ function label(c: CountryRow) {
   );
 }
 
-export function Places(props: { stats: SiteStats; onFilter?: (filter: Filter) => void }) {
+export function Places(props: { stats: SiteStats; note?: ComponentChildren; onFilter?: (filter: Filter) => void }) {
   const { site, from, to, timeZones, languages } = props.stats;
-  const places = countries(timeZones);
-  const countryRows = sortBy<CountryRow>(places, visitorsOf).map((c) => ({ ...c, value: visitorsOf(c) }));
+  const { source, places } = countryPlaces(props.stats);
+  const countryRows = sortBy<CountryRow>(places, visitorsOf).map((c) => ({
+    ...c,
+    value: visitorsOf(c),
+  }));
   const countryItems = countryRows.map((c) => ({
     id: c.key || "unknown",
     label: label(c),
     value: c.value,
-    filter: countryFilter(c.key, timeZones),
+    filter: countryFilter(c.key, timeZones, source),
     name: c.name,
   }));
   const languageRows = sortBy<SiteStats["languages"][number]>(languages, visitorsOf).map((r) => ({
@@ -47,7 +52,7 @@ export function Places(props: { stats: SiteStats; onFilter?: (filter: Filter) =>
     filter: keyFilter("language", r.key),
     name: r.name,
   }));
-  const note = countryRows.length ? <p class="ledger-note">{COUNTRIES_NOTE}</p> : null;
+  const note = <p class="ledger-note">{source === "ip" ? NOTE_IP : NOTE_TIME_ZONE}</p>;
   const countryDetails = (
     <Details
       title="Countries"
@@ -55,38 +60,72 @@ export function Places(props: { stats: SiteStats; onFilter?: (filter: Filter) =>
       nameLabel="Country"
       valueLabel="Visitors"
       rows={countryRows}
+      note={props.note}
       site={site}
       from={from}
       to={to}
     />
   );
+  // The gateway gives the country only for new hits, so older days have none.
+  const known = countryRows.reduce((sum, c) => sum + (c.key ? c.value : 0), 0);
+  const visitors = Number(props.stats.total?.visitors) || 0;
+  const partial = source === "ip" && known < visitors && (
+    <p class="ledger-note" data-countries-known>
+      Countries are known for {grouped(known)} of {grouped(visitors)} visitors.
+    </p>
+  );
   return (
     <Tabs
-      title="Countries"
-      name="countries"
+      title="Locations"
+      name="locations"
       tabs={[
         {
-          id: "map",
-          title: "Map",
-          class: "ledger-map",
+          id: "countries",
+          title: "Countries",
           body: (
             <>
-              <LazyWorldMap places={places} />
-              {countryRows.length === 0 && <Empty />}
+              <BarList
+                items={countryItems}
+                limit={PANEL_ROWS}
+                onFilter={props.onFilter}
+                columns={{ name: "Country", value: "Visitors" }}
+              />
+              {countryRows.length > 0 && note}
+              {partial}
             </>
           ),
           action: countryDetails,
         },
         {
-          id: "countries",
-          title: "Countries",
-          body: <BarList items={countryItems} limit={SECOND_ROWS} onFilter={props.onFilter} />,
-          action: countryDetails,
+          id: "map",
+          title: "Map",
+          body:
+            countryRows.length === 0 ? (
+              <Empty />
+            ) : (
+              <>
+                <div class="ledger-map">
+                  <LazyWorldMap
+                    places={places}
+                    onFilter={props.onFilter}
+                    filterOf={(code) => countryFilter(code, timeZones, source)}
+                  />
+                </div>
+                {note}
+              </>
+            ),
         },
         {
           id: "languages",
           title: "Languages",
-          body: <BarList items={languageItems} limit={SECOND_ROWS} onFilter={props.onFilter} />,
+          body: (
+            <BarList
+              items={languageItems}
+              limit={PANEL_ROWS}
+              onFilter={props.onFilter}
+              columns={{ name: "Language", value: "Visitors" }}
+            />
+          ),
           action: (
             <Details
               title="Languages"
@@ -101,7 +140,6 @@ export function Places(props: { stats: SiteStats; onFilter?: (filter: Filter) =>
           ),
         },
       ]}
-      after={note}
     />
   );
 }

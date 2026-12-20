@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { RANGES } from "./shared.ts";
+import { METRICS, RANGES } from "./shared.ts";
 import { KEYS, readSingleKeys, SITE_SHORTCUT_ROWS, shortcutOf, writeSingleKeys } from "./shortcuts.ts";
 
 const ev = (key: string, extra: Record<string, unknown> = {}) => ({ key, target: { tagName: "BODY" }, ...extra });
@@ -8,7 +8,6 @@ describe("shortcutOf", () => {
   it("maps every key", () => {
     const want: Record<string, string> = {
       s: "site",
-      c: "metric",
       r: "realtime",
       d: "today",
       e: "yesterday",
@@ -17,6 +16,9 @@ describe("shortcutOf", () => {
       m: "mtd",
       l: "12m",
       u: "custom",
+      n: "note",
+      x: "compare",
+      f: "filter",
       ArrowLeft: "prev",
       ArrowRight: "next",
       Escape: "escape",
@@ -24,7 +26,7 @@ describe("shortcutOf", () => {
       "/": "search",
     };
     for (const [key, name] of Object.entries(want)) expect(shortcutOf(ev(key))).toBe(name);
-    expect(Object.keys(KEYS)).toHaveLength(Object.keys(want).length);
+    expect(Object.keys(KEYS)).toHaveLength(Object.keys(want).length + METRICS.length);
   });
 
   it("takes the letter of every range from RANGES, in both cases", () => {
@@ -32,6 +34,11 @@ describe("shortcutOf", () => {
       expect(shortcutOf(ev(r.key.toLowerCase()))).toBe(r.id);
       expect(shortcutOf(ev(r.key.toUpperCase()))).toBe(r.id);
     }
+  });
+
+  it("maps n and N to note", () => {
+    expect(shortcutOf(ev("n"))).toBe("note");
+    expect(shortcutOf(ev("N"))).toBe("note");
   });
 
   it("ignores modifiers, text fields and handled events", () => {
@@ -47,13 +54,28 @@ describe("shortcutOf", () => {
   });
 
   it("ignores unknown keys", () => {
-    expect(shortcutOf(ev("x"))).toBeNull();
+    expect(shortcutOf(ev("x"))).toBe("compare");
     expect(shortcutOf(ev("constructor"))).toBeNull();
     expect(shortcutOf(ev(""))).toBeNull();
   });
 
-  it("does not map the digit keys 1, 2 and 3", () => {
-    for (const key of ["1", "2", "3"]) expect(shortcutOf(ev(key))).toBeNull();
+  it("maps the keys 1 to 6 to the metrics in order", () => {
+    for (const [i, m] of METRICS.entries()) expect(shortcutOf(ev(String(i + 1)))).toBe(`metric:${m.id}`);
+    expect(METRICS).toHaveLength(6);
+    expect(shortcutOf(ev("2"))).toBe("metric:views");
+  });
+
+  it("ignores the metric keys with modifiers, in text fields and with single keys off", () => {
+    expect(shortcutOf(ev("1", { metaKey: true }))).toBeNull();
+    expect(shortcutOf(ev("1", { ctrlKey: true }))).toBeNull();
+    expect(shortcutOf(ev("1", { altKey: true }))).toBeNull();
+    expect(shortcutOf(ev("1", { target: { tagName: "INPUT" } }))).toBeNull();
+    expect(shortcutOf(ev("1"), { singleKeys: false })).toBeNull();
+  });
+
+  it("maps no key after 6", () => {
+    expect(shortcutOf(ev("7"))).toBeNull();
+    expect(shortcutOf(ev("0"))).toBeNull();
   });
 
   it("leaves only the keys of more than one character when single keys are off", () => {
@@ -70,9 +92,16 @@ describe("the help rows", () => {
     for (const r of RANGES) expect(listed).toContain(r.key);
   });
 
-  it("do not list the digit keys 1, 2 or 3", () => {
-    const listed = SITE_SHORTCUT_ROWS.flatMap(([, keys]) => keys);
-    for (const key of ["1", "2", "3"]) expect(listed).not.toContain(key);
+  it("includes the note shortcut row", () => {
+    expect(SITE_SHORTCUT_ROWS).toContainEqual(["Note for the selected day", ["N"]]);
+  });
+
+  it("includes the filter shortcut row", () => {
+    expect(SITE_SHORTCUT_ROWS).toContainEqual(["Open the filter menu", ["F"]]);
+  });
+
+  it("list the metric keys 1 to 6", () => {
+    expect(SITE_SHORTCUT_ROWS).toContainEqual(["Pick a metric", ["1", "6"]]);
   });
 });
 

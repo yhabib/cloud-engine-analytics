@@ -18,7 +18,7 @@
 <div class="dash-wrap">
 <main class="docs">
 <h1 class="land-h1">Docs</h1>
-<p class="land-note">You need a cloud engine to install the app. Get one at <a href="https://opencloud.org">Open Cloud</a>.</p>
+<p class="land-note">You need a cloud engine to install the app. Get one at <a href="https://opencloud.org" target="_blank" rel="noopener">Open Cloud</a>.</p>
 <div class="docs-layout">
 <nav class="docs-toc" aria-label="On this page">
 <ul>
@@ -31,6 +31,7 @@
 <li><a href="#csp-title">Content Security Policy</a></li>
 <li><a href="#origins-title">Allowed origins and custom domains</a></li>
 <li><a href="#stores-title">What the canister stores</a></li>
+<li><a href="#countries-from-ip">Countries from IP</a></li>
 <li><a href="#memory">Memory</a></li>
 <li><a href="#limits-title">Limits and abuse</a></li>
 </ul>
@@ -38,7 +39,7 @@
 <div class="docs-body">
 <section aria-labelledby="install-title">
 <h2 class="land-h2" id="install-title">Install the app</h2>
-<p>The app is two canisters: the backend and the dashboard. The engine console shows them as one app, "Analytics". Each release carries a ready-to-deploy bundle, so you need only the <code>icp</code> CLI (<code>npm install --global @icp-sdk/icp-cli@1.8.0</code>, or the install way of <a href="https://cli.internetcomputer.org/">cli.internetcomputer.org</a>) and an engine admin account. No git, Node.js build, mops or ic-wasm.</p>
+<p>The app is two canisters: the backend and the dashboard. The engine console shows them as one app, "Analytics". Each release carries a ready-to-deploy bundle, so you need only the <code>icp</code> CLI (<code>npm install --global @icp-sdk/icp-cli@1.8.0</code>, or the install way of <a href="https://cli.internetcomputer.org/" target="_blank" rel="noopener">cli.internetcomputer.org</a>) and an engine admin account. No git, Node.js build, mops or ic-wasm.</p>
 <h3>Install the app on your engine</h3>
 <p>Only an engine admin can create canisters.</p>
 <div class="land-code">
@@ -57,7 +58,7 @@ icp deploy -e ic --engine <em>&lt;your-engine&gt;</em></code></pre>
 </div>
 <p><code>--engine &lt;your-engine&gt;</code> takes the name of the engine. <code>--subnet &lt;subnet-id&gt;</code> works too (the subnet ID is on the Settings page of the engine).</p>
 <p>After the deploy the canister IDs are in <code>analytics/.icp/data/mappings/ic.ids.json</code> and in the engine console (app "Analytics": Backend and Dashboard). The dashboard URL is <code>https://&lt;app-id&gt;.icp.net</code>.</p>
-<p>To check the download, get <code>SHA256SUMS</code> from the same release on the <a href="%GITHUB_URL%/releases">releases page</a> and run <code>sha256sum --ignore-missing -c SHA256SUMS</code> in the folder with both files.</p>
+<p>To check the download, get <code>SHA256SUMS</code> from the same release on the <a href="%GITHUB_URL%/releases" target="_blank" rel="noopener">releases page</a> and run <code>sha256sum --ignore-missing -c SHA256SUMS</code> in the folder with both files.</p>
 <p>On a cloud engine the app costs no cycles. The engine includes computation and storage, the canisters hold 0 cycles, and there is nothing to top up.</p>
 <h3>Add your site</h3>
 <p>Open the dashboard (the "Open" button of the app in the engine console works too) and sign in with Internet Identity.</p>
@@ -70,7 +71,7 @@ icp deploy -e ic --engine <em>&lt;your-engine&gt;</em></code></pre>
 <p>The dashboard has <code>/</code> for all sites you can see, <code>/site/?id=&lt;site-id&gt;</code> for one site, and <code>/settings/</code> for settings. Owners can add dated notes to a site's chart. Notes stay in that browser.</p>
 <p>The Pages panel has an Engagement tab with the time on page and the scroll depth of each page. Time on page is the average engaged time of a page view, for example <code>1m 32s</code>. Scroll depth is the average share of the page those views scrolled, in percent, at most 100. A page with no engagement data shows no value. The tab needs <code>data-auto-events="engagement"</code> with <code>tracker.auto.js</code> and costs about one more update call per page view. It shows only when the range has engagement data, and it is hidden while a filter is set.</p>
 <p>The site page's sixth tile, Visit duration, shows the average time from the first to the last page view of a session, for example <code>1m 32s</code>. The average uses sessions from days with a duration sum. The tile shows a dash if the range has no duration data, and a note gives the first counted date if some days with sessions lack a sum. On daily and monthly charts, select the tile to chart the average or use <code>metric=visit-duration</code> in the address. When the tile compares periods, a longer visit is shown as a positive change. On hourly and minute charts the tile shows the average for the range and stays read-only, with no comparison.</p>
-<p>Click a row of Pages, Sources, Countries, Languages, Devices, Events or Goals to filter the site page to that segment. A filter bar above the metric tiles shows one chip per filter, with a remove button and Clear all. The filters live in the address as <code>f.&lt;dimension&gt;</code> parameters, for example <code>/site/?id=&lt;site-id&gt;&amp;f.path=/docs/&amp;f.browser=Firefox</code>, so a reload or a shared link shows the same segment. Filters count the raw hits of the last 90 days only: a range that starts earlier shows the notice "Filters use the last 90 days. Remove the filters to see older days." Realtime does not use filters.</p>
+<p>Click a row of Pages, Sources, Countries, Languages, Devices, Events or Goals to filter the site page to that segment. A filter bar above the metric tiles shows one chip per filter, with a remove button and Clear all. The filters live in the address as <code>f.&lt;dimension&gt;</code> parameters, for example <code>/site/?id=&lt;site-id&gt;&amp;f.path=/docs/&amp;f.browser=Firefox</code> (a country uses <code>f.country=&lt;code&gt;</code> such as <code>f.country=FR</code> with the IP source, or <code>f.timeZone</code> with the time zone source), so a reload or a shared link shows the same segment. Prefix a value with <code>!</code> for "is not" (<code>f.path=!/docs/</code>) or <code>~</code> for "contains" (<code>f.path=~docs</code>). Filters count the raw hits of the last 90 days only: a range that starts earlier shows the notice "Filters use the last 90 days. Remove the filters to see older days." Realtime does not use filters.</p>
 <p>Select an event in the Events panel (the button at the start of its row) to see its properties: one tab per property name, with the times, visitors and share of each value. Click a value to filter the page with <code>f.prop.&lt;name&gt;=&lt;value&gt;</code>. Each tab has a Details dialog with CSV export. It counts the raw hits of the last 90 days, shows the 90-day and partial notices like Goals, shows nothing for an event without properties and is hidden in Realtime.</p>
 <h3>Add the script tag</h3>
 <p>Add this tag to every page:</p>
@@ -83,7 +84,7 @@ icp deploy -e ic --engine <em>&lt;your-engine&gt;</em></code></pre>
 <button type="button" class="land-copy" data-copy="docs-snippet" aria-live="polite">Copy</button>
 </div>
 <h3 id="upgrade">Upgrade</h3>
-<p>Read the <a href="%GITHUB_URL%/releases">releases page</a> for what changed. Then download the new archive, unpack it over the same folder and deploy there:</p>
+<p>Read the <a href="%GITHUB_URL%/releases" target="_blank" rel="noopener">releases page</a> for what changed. Then download the new archive, unpack it over the same folder and deploy there:</p>
 <div class="land-code">
 <pre class="land-pre"><code id="docs-upgrade">curl -fsSLO https://github.com/yhabib/cloud-engine-analytics/releases/latest/download/cloud-engine-analytics.tar.gz
 tar -xzf cloud-engine-analytics.tar.gz -C analytics
@@ -278,23 +279,30 @@ tracker.track(name, value);</code></pre>
 
 <section aria-labelledby="stores-title">
 <h2 class="land-h2" id="stores-title">What the canister stores</h2>
-<p>For each site and day of the site, the canister stores total page views, sessions, unique visitors and bounces. It breaks down views, sessions and visitors by path, referrer host, <code>utm_source</code>, <code>utm_medium</code>, <code>utm_campaign</code>, <code>ref</code>, device class, browser, OS, language and time zone. It also stores exits and bounces per page, and the daily count of beacons rejected with 429.</p>
+<p>For each site and day of the site, the canister stores total page views, sessions, unique visitors and bounces. It breaks down views, sessions and visitors by path, referrer host, <code>utm_source</code>, <code>utm_medium</code>, <code>utm_campaign</code>, <code>ref</code>, device class, browser, OS, language, time zone and country. It also stores exits and bounces per page, and the daily count of beacons rejected with 429.</p>
 <p>The canister also stores the daily sum of session durations in seconds for each site. A session runs from the first to the last page view and ends after 30 minutes without a page view or at the local midnight of the site. One page view contributes 0 seconds. The reset drops sums after 396 days, and deleting the site's data or removing the site deletes its sums. Counting starts with the upgrade that adds visit duration. Earlier days have no sum, and on the upgrade day only page views recorded after the upgrade add to it.</p>
 <p>Custom events have a count and a unique visitor count per day and event key (<code>name</code> or <code>name:value</code>). An event contributes to the visitor count only after a counted page view from that visitor on the same site and day of the site.</p>
 <p>The site page shows its days and hours in the time zone of the site, which it reads with <code>site_time_zone</code>. Today and Yesterday show the 23 to 25 hourly bars of the local day, and a switch labels the hours in UTC instead. A note under the chart says which zone the hours and days are in, and when the range reaches days before the zone was set, that those days are in UTC. Realtime says "Today (&lt;zone name&gt;)". The spike marks compare a day with the same weekday of the site.</p>
 <p>The canister keeps 396 days of daily stats and rolls up closed days by month. It also keeps hourly totals for the last 8 days, per-minute views and visitors for the last 30 minutes, and live visitors for the last 5 minutes. Stats return up to 100 rows per ranked list.</p>
 <p>The canister replaces a trailing <code>/index.html</code> with <code>/</code> and cuts the path to 200 characters. It stores up to 100 characters of the referrer's host without <code>www.</code>, using "(none)" when the host matches one of the site's own origins. It lowercases UTM and <code>ref</code> values and cuts them to 100 characters.</p>
-<p>The canister also keeps one small row for each accepted page view and custom event of the last 90 days. A row holds the minute since the local midnight of the site, one integer id for each of path, referrer, UTM values, <code>ref</code>, device, browser, OS, language, time zone, event name and event value, and a visitor number and a session number of that site and day. At most 500000 rows are kept for each site and day of the site; over that, the aggregates still count the hit and the day is marked full. A row takes about 35 bytes. Only an owner can call <code>raw_hit_days(site)</code>, which returns the day, the row count and the full flag.</p>
+<p>The canister also keeps one small row for each accepted page view and custom event of the last 90 days. A row holds the minute since the local midnight of the site, one integer id for each of path, referrer, UTM values, <code>ref</code>, device, browser, OS, language, time zone, country, event name and event value, and a visitor number and a session number of that site and day. At most 500000 rows are kept for each site and day of the site; over that, the aggregates still count the hit and the day is marked full. A row takes about 35 bytes. Only an owner can call <code>raw_hit_days(site)</code>, which returns the day, the row count and the full flag.</p>
 <p>With filters, visit duration is calculated from the minutes of the first and last page views of every matching session in the stored rows. The result has one-minute precision.</p>
 <p>Only an owner can call <code>delete_site_data(site)</code> to delete all stored stats and rows for a site.</p>
 <p>It never stores:</p>
 <ul>
-<li>IP addresses.</li>
+<li>IP addresses. The canister uses the IP in memory for the hash, and never stores it.</li>
 <li>A log of requests. A row never holds the visitor hash, the IP or the User-Agent.</li>
 <li>Visitor hashes of past days. The visitor hash is SHA-256 of the IP, User-Agent, site ID and a salt that changes at the local midnight of the site, and only the current salt of a site is kept. A salt lives one local day at most. At the local midnight of a site, the canister drops its salt, visitor hashes, session state, live visitors and raw-hit visitor numbers, even when no beacon arrives; the reset does not touch other sites. A timer runs at the earliest next local midnight of all sites and is armed again after each upgrade.</li>
 </ul>
 <p>The tracker sets no cookie and writes no localStorage or sessionStorage. It only reads the <code>cea_ignore</code> opt-out flag that the owner sets by hand.</p>
-<p>The country is approximate for now and comes from the browser time zone.</p>
+<p>The canister stores the 2-letter country from the IP, as the gateway sends it in <code>X-Country-Code</code>. The IP is used in memory for the hash and is never stored. The dashboard shows these countries when the range has them and falls back to the approximate country from the time zone otherwise; see <a href="#countries-from-ip">Countries from IP</a>.</p>
+</section>
+
+<section aria-labelledby="countries-from-ip">
+<h2 class="land-h2" id="countries-from-ip">Countries from IP</h2>
+<p>The Countries panel (map and list) has two sources: the countries from the IP, and the approximate countries from the browser time zone. The panel uses the IP countries when the range has at least one row other than "(none)", and falls back to the time zones otherwise. The two sources are never mixed in one range. The "(none)" row shows as "Unknown" and has no place on the map.</p>
+<p>Below the panel, the note reads "Countries come from the IP address. The IP address is not stored." with the IP source, and "Approximate, from the time zone." with the time zone source. With the IP source, clicking a country adds <code>f.country=&lt;code&gt;</code> with its 2-letter code, as in <code>/site/?id=&lt;site-id&gt;&amp;f.country=FR</code>. With the time zone source, clicking a country adds a <code>f.timeZone</code> filter.</p>
+<p>The ICP gateway (<code>ic-gateway</code> v0.7.7 and later) finds the country of each request from its IP and sends it to the canister in <code>X-Country-Code</code>. It removes a value that the client sends. The canister uses this header when it is 2 letters in A to Z and not "ZZ". Otherwise the country is "(none)".</p>
 </section>
 
 <section aria-labelledby="memory">
@@ -318,7 +326,8 @@ tracker.track(name, value);</code></pre>
 <p>The canister cannot stop these:</p>
 <ul>
 <li><code>Origin</code> is only checked against the allowed list. A script outside a browser can set any <code>Origin</code>.</li>
-<li><code>http_request_update</code> is a public method. Anyone can call it directly, without the gateway, with any headers, including <code>X-Real-IP</code>.</li>
+<li><code>http_request_update</code> is a public method. Anyone can call it directly, without the gateway, with any headers, including <code>X-Real-IP</code> and <code>X-Country-Code</code>.</li>
+<li>A direct call can send a false <code>X-Real-IP</code> or <code>X-Country-Code</code>, so the country can be false, as the visitor hash can.</li>
 <li>A script that changes the User-Agent can also get past the per-visitor limit.</li>
 </ul>
 <p>Accepted forged beacons can inflate counts and use up the site's minute budget. The daily limits are 100000 visitors per site and 1000 keys per list, with new keys beyond the limit counted as "(other)". See <a href="#stores-title">What the canister stores</a> for how to delete a site's stats.</p>

@@ -28,7 +28,6 @@ export type MountedTheme = {
   readonly state: Theme;
 };
 
-const STATES: readonly Theme[] = ["light", "dark", "system"];
 const QUERY = "(prefers-color-scheme: dark)";
 const LABELS: Record<Theme, string> = { light: "Light", dark: "Dark", system: "System" };
 const ICONS = {
@@ -48,11 +47,13 @@ function isTheme(value: unknown): value is Theme {
 }
 
 export function readTheme(stored: unknown): Theme {
-  return isTheme(stored) ? stored : "light";
+  return isTheme(stored) ? stored : "system";
 }
 
-export function nextTheme(state: unknown): Theme {
-  return STATES[(STATES.indexOf(readTheme(state)) + 1) % STATES.length];
+// From "system", the first click always shows the other theme.
+export function nextTheme(state: unknown, systemIsDark: boolean): Theme {
+  const order: readonly Theme[] = systemIsDark ? ["system", "light", "dark"] : ["system", "dark", "light"];
+  return order[(order.indexOf(readTheme(state)) + 1) % order.length];
 }
 
 export function resolveTheme(state: unknown, systemIsDark: boolean): "light" | "dark" {
@@ -71,7 +72,7 @@ export function mountTheme(button: ThemeButton, { storage, matchMedia, root }: M
   try {
     state = readTheme(store?.getItem("theme"));
   } catch {
-    state = "light";
+    state = "system";
   }
 
   function apply(): void {
@@ -83,7 +84,7 @@ export function mountTheme(button: ThemeButton, { storage, matchMedia, root }: M
   }
 
   button.addEventListener("click", () => {
-    state = nextTheme(state);
+    state = nextTheme(state, Boolean(query?.matches));
     try {
       store?.setItem("theme", state);
     } catch {

@@ -7,11 +7,25 @@ import type { FullClient } from "../lib/shared.ts";
 export type OverviewState =
   | { status: "loading" }
   | { status: "loading-overview"; ids: string[]; owner: boolean }
-  | { status: "ready"; sites: SiteSummary[]; all: AllSummary; owner: boolean; resources: CanisterResources | null }
+  | {
+      status: "ready";
+      sites: SiteSummary[];
+      all: AllSummary;
+      owner: boolean;
+      toHour: number;
+      resources: CanisterResources | null;
+      // Site id → host of its first origin; empty unless the caller owns the sites.
+      hosts: Record<string, string>;
+    }
   | { status: "empty-owner" }
   | { status: "empty-guest" }
   | { status: "not-owner" }
   | { status: "error"; error: string };
+
+// The host of the first origin that parses, or null.
+export function hostOf(origins: readonly string[]): string | null {
+  return URL.parse(origins[0] ?? "")?.host || null;
+}
 
 export function useOverview(client: FullClient | null, signedIn: boolean): { state: OverviewState; retry: () => void } {
   const [state, setState] = useState<OverviewState>({ status: "loading" });
@@ -29,11 +43,16 @@ export function useOverview(client: FullClient | null, signedIn: boolean): { sta
     (async () => {
       let ids: string[];
       let owner = false;
+      const hosts = new Map<string, string>();
       try {
         if (signedIn) {
           const listed = await client.listSites();
           if (cancelled) return;
           ids = listed.map((s) => s.id);
+          for (const { id, origins } of listed) {
+            const host = hostOf(origins);
+            if (host) hosts.set(id, host);
+          }
           owner = true;
         } else {
           ids = await client.listPublicSites();
@@ -52,7 +71,15 @@ export function useOverview(client: FullClient | null, signedIn: boolean): { sta
               setState({ status: "not-owner" });
             } else {
               const summary = summarize(entries, toHour);
-              setState({ status: "ready", sites: summary.sites, all: summary.all, owner: false, resources: null });
+              setState({
+                status: "ready",
+                sites: summary.sites,
+                all: summary.all,
+                owner: false,
+                toHour,
+                resources: null,
+                hosts: {},
+              });
             }
           } catch (overviewError) {
             if (cancelled) return;
@@ -86,7 +113,16 @@ export function useOverview(client: FullClient | null, signedIn: boolean): { sta
         const [entries, resources] = await Promise.all([client.overview(fromHour, toHour), resourcesPromise]);
         if (cancelled) return;
         const summary = summarize(entries, toHour);
-        setState({ status: "ready", sites: summary.sites, all: summary.all, owner, resources });
+        const sites = summary.sites.map((site) => ({ ...site, host: hosts.get(site.site) }));
+        setState({
+          status: "ready",
+          sites,
+          all: summary.all,
+          owner,
+          toHour,
+          resources,
+          hosts: Object.fromEntries(hosts),
+        });
       } catch (error) {
         if (cancelled) return;
         setState({ status: "error", error: errorMessage(error) });

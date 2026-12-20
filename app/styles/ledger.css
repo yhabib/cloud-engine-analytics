@@ -1,41 +1,34 @@
-/* Dashboard ground: lists without cards. The rule under a row is its bar. */
-.dash .ledger-cols {
-  display: grid;
-  grid-template-columns: 7fr 5fr;
-  gap: 64px;
-  padding-top: 54px;
-}
-
-.dash .ledger-cols:has(#ledger-tab-engagement) > .ledger-section {
-  min-width: 0;
-}
-
-.dash .ledger-strip {
+/* The report: a grid of two equal panels. A filled block behind the name is the bar of a row. */
+.dash .ledger-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 40px;
-  margin-top: 72px;
+  gap: 24px;
+  padding-top: 24px;
+  /* The rows that a panel keeps room for, so that the panels of the page have one height. */
+  --ledger-rows: 9;
+  --ledger-row-h: 36px;
+}
+
+.dash .ledger-slot {
+  display: grid;
+  min-width: 0;
 }
 
 .dash .ledger-title {
   margin: 0;
   font-family: var(--font-dash);
-  font-size: 24px;
+  font-size: var(--t-17);
   line-height: 1.2;
-  font-weight: 500;
-  letter-spacing: -0.025em;
+  font-weight: 600;
+  letter-spacing: -0.015em;
   color: var(--dash-ink);
-}
-
-.dash .ledger-strip .ledger-title {
-  font-size: 18px;
-  letter-spacing: -0.02em;
 }
 
 .dash .ledger-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 16px;
+  gap: 8px 16px;
   min-width: 0;
   padding-bottom: 14px;
   border-bottom: 1px solid var(--dash-head);
@@ -49,26 +42,88 @@
 
 .dash .ledger-tabs {
   display: flex;
-  flex-wrap: nowrap;
-  gap: 4px 14px;
+  flex-wrap: wrap;
+  gap: 2px;
   min-width: 0;
-  /* Room for the 2px outline + 3px offset inside the scroll box without shifting layout. */
-  padding: 6px;
-  margin: -6px -6px -6px auto;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scroll-padding-inline: 6px;
-  scrollbar-width: none;
+  margin-left: auto;
   font-family: var(--font-dash);
   font-size: var(--t-14);
 }
 
-.dash .ledger-tabs::-webkit-scrollbar {
-  display: none;
+/* In a panel the head has no rule, and the tabs take the small size. */
+.dash .panel > .ledger-head {
+  flex-wrap: nowrap;
+  align-items: center;
+  padding-bottom: 0;
+  border-bottom: 0;
 }
 
-.dash .ledger-section--pages .ledger-tabs:has(#ledger-tab-engagement) {
-  column-gap: 6px;
+.dash .panel .ledger-title {
+  font-size: var(--t-15);
+  letter-spacing: 0;
+}
+
+.dash .panel > .ledger-head .ledger-tab,
+.dash .ledger-tabbtn {
+  font-size: var(--t-13);
+}
+
+/* The tabs of a panel as one menu button, when the panel is too narrow for them. */
+.dash .ledger-tabpick {
+  display: none;
+  margin-left: auto;
+}
+
+.dash .ledger-tabbtn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  margin: 0;
+  padding: 0 8px 0 10px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--dash-wash-2);
+  font-family: var(--font-dash);
+  font-weight: 500;
+  color: var(--dash-ink);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.dash .ledger-tabbtn svg {
+  width: 12px;
+  height: 12px;
+  opacity: 0.6;
+}
+
+.dash .ledger-tabbtn:focus-visible {
+  outline: 2px solid var(--dash-accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 1179.98px) {
+  .dash .ledger-tabs--many {
+    display: none;
+  }
+
+  .dash .ledger-tabpick {
+    display: inline-flex;
+  }
+}
+
+/* The shown tab fills the panel, so that the link under it stays at the foot. */
+.dash .panel-body > [role="tabpanel"]:not([hidden]) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.dash .ledger-grid .panel-body > [role="tabpanel"]:not([hidden]),
+.dash .ledger-grid .ledger-rows--frame {
+  min-height: calc(var(--ledger-rows) * var(--ledger-row-h) + 30px);
 }
 
 .dash .ledger-tabs .ledger-tab {
@@ -83,68 +138,159 @@
 .dash .ledger-tab {
   appearance: none;
   display: inline-flex;
-  align-items: flex-end;
+  align-items: center;
   box-sizing: border-box;
-  min-height: 24px;
+  height: 28px;
   background: none;
   border: 0;
-  border-bottom: 1.5px solid transparent;
-  border-radius: 0;
+  border-radius: 7px;
   margin: 0;
-  padding: 0 0 2px;
+  padding: 0 8px;
   font: inherit;
+  font-size: var(--t-14);
   color: var(--dash-ink-3);
   cursor: pointer;
-  transition: color 0.12s var(--ease-out);
+  transition:
+    color 0.12s var(--ease-out),
+    background 0.12s var(--ease-out);
 }
 
-.dash .ledger-tab:hover {
-  color: var(--dash-ink);
+@media (hover: hover) and (pointer: fine) {
+  .dash .ledger-tab:hover {
+    color: var(--dash-ink);
+  }
 }
 
 .dash .ledger-tab[aria-selected="true"] {
   color: var(--dash-ink);
-  border-color: var(--dash-ink);
+  font-weight: 500;
+  background: var(--dash-wash-2);
 }
 
 .dash .ledger-rows {
+  position: relative;
+  isolation: isolate;
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
+.dash .ledger-colhead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(72px, auto) 48px;
+  column-gap: 8px;
+  padding: 9px 8px 4px;
+  font-family: var(--font-dash);
+  font-size: var(--t-12);
+  color: var(--dash-ink-3);
+}
+
+.dash .ledger-colhead--plain {
+  grid-template-columns: minmax(0, 1fr) minmax(72px, auto);
+}
+
+.dash .ledger-colhead > :not(:first-child) {
+  text-align: right;
+}
+
 .dash .ledger-row {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto 46px;
-  align-items: baseline;
-  column-gap: 14px;
-  padding: 13px 0 12px;
-  border-bottom: 1px solid var(--dash-rule);
+  grid-template-columns: minmax(0, 1fr) minmax(72px, auto) 48px;
+  align-items: center;
+  column-gap: 8px;
+  height: 36px;
+  box-sizing: border-box;
+  padding: 0 8px 0 0;
   font-family: var(--font-dash);
   font-variant-numeric: tabular-nums;
   color: var(--dash-ink);
 }
 
+/* The bar shares the grid cell of the name, so its width is a share of the name column. */
 .dash .ledger-bar {
-  position: absolute;
-  left: 0;
-  bottom: -1px;
-  height: 2px;
-  background: var(--dash-bar);
-  border-radius: 0 2px 2px 0;
-  transition: background 0.12s var(--ease-out);
+  grid-area: 1 / 1;
+  justify-self: start;
+  height: 28px;
+  z-index: -1;
+  background: var(--dash-data-wash);
+  border-radius: 6px;
+  pointer-events: none;
+  transition:
+    width 320ms var(--ease-out),
+    background 100ms ease;
 }
 
-.dash .ledger-row:hover .ledger-bar {
-  background: var(--dash-accent);
+.dash .ledger-row::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+  background: var(--dash-wash);
+  opacity: 0;
+  z-index: -1;
+  pointer-events: none;
+  transition: opacity 100ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .dash .ledger-row:hover::before {
+    opacity: 1;
+  }
+
+  .dash .ledger-row:hover .ledger-bar {
+    background: var(--dash-data-wash-2);
+  }
+}
+
+.dash .ledger-row:active::before {
+  background: var(--dash-wash-2);
+  opacity: 1;
+}
+
+.dash .ledger-rows--frame .ledger-row {
+  pointer-events: none;
+}
+
+/* First load: each empty row shows a still block where the bar comes. */
+.dash .ledger-rows--frame .ledger-row::before {
+  inset: 4px 0;
+  opacity: 1;
+}
+
+.dash .ledger-row--pressed .ledger-bar {
+  background: var(--dash-data-wash-2);
+}
+
+.dash .ledger-key > :is(button, a):not(.ledger-pick) {
+  position: relative;
+  z-index: 1;
+}
+
+.dash .ledger-check {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--dash-ink);
+}
+
+@media (pointer: coarse) {
+  .dash .ledger-row {
+    height: 44px;
+  }
+
+  .dash .ledger-grid {
+    --ledger-row-h: 44px;
+  }
 }
 
 .dash .ledger-key {
+  grid-area: 1 / 1;
   display: flex;
   align-items: center;
   gap: 10px;
   min-width: 0;
+  padding: 0 8px;
   font-weight: 500;
 }
 
@@ -173,27 +319,39 @@
   font-variant-numeric: tabular-nums;
 }
 
-.dash .ledger-rows--plain .ledger-row,
-.dash .ledger-strip .ledger-row {
-  grid-template-columns: minmax(0, 1fr) auto;
+.dash .ledger-rows--plain .ledger-row {
+  grid-template-columns: minmax(0, 1fr) minmax(72px, auto);
 }
 
 .dash .ledger-rows--rates .ledger-row {
-  grid-template-columns: minmax(0, 1fr) auto 46px;
+  grid-template-columns: minmax(0, 1fr) minmax(72px, auto) 48px;
 }
 
 .dash .ledger-row--second {
   grid-auto-flow: column;
-  grid-auto-columns: 46px;
+  grid-auto-columns: 48px;
 }
 
-.dash .ledger-strip .ledger-row {
-  padding: 10px 0 9px;
-  font-size: var(--t-14);
+.dash .ledger-rows--rates .ledger-row--second,
+.dash .ledger-colhead--second {
+  grid-template-columns: minmax(0, 1fr) 64px 56px 84px;
 }
 
-.dash .ledger-strip .ledger-share {
-  display: none;
+.dash .ledger-rows--rates .ledger-second {
+  color: var(--dash-ink-2);
+  font-weight: 400;
+}
+
+.dash .ledger-rows--rates .ledger-second[aria-label="No revenue"] {
+  color: var(--dash-ink-3);
+}
+
+@media (max-width: 600px) {
+  .dash .ledger-rows--rates .ledger-row--second,
+  .dash .ledger-colhead--second {
+    grid-template-columns: minmax(0, 1fr) 52px 44px 68px;
+    column-gap: 8px;
+  }
 }
 
 .dash .ledger-map {
@@ -222,8 +380,7 @@
   line-height: 1;
 }
 
-.dash .ledger-note,
-.dash .ledger-empty {
+.dash .ledger-note {
   margin: 12px 0 0;
   font-family: var(--font-dash);
   color: var(--dash-ink-3);
@@ -244,12 +401,38 @@
   color: var(--dash-ink-3);
 }
 
-.dash .ledger-empty {
-  font-size: var(--t-14);
+.dash .ledger-clear {
+  appearance: none;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  font: inherit;
+  font-weight: 500;
+  color: var(--dash-accent-ink);
+  cursor: pointer;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .dash .ledger-clear:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+.dash .ledger-clear:focus-visible {
+  outline: 2px solid var(--dash-accent);
+  outline-offset: 2px;
 }
 
 .dash .ledger-events {
   margin-top: 72px;
+}
+
+.dash .ledger-pick::after {
+  content: "";
+  position: absolute;
+  inset: 0;
 }
 
 .dash .ledger-pick {
@@ -274,15 +457,17 @@
   transition: color 0.12s var(--ease-out);
 }
 
-.dash .ledger-pick:hover,
+/* The button covers the row, so the focus ring goes around the row. */
 .dash .ledger-pick:focus-visible {
-  color: var(--dash-accent);
-  text-decoration: underline;
-  text-decoration-thickness: 1.5px;
-  text-underline-offset: 3px;
+  outline: none;
 }
 
-.dash .ledger-pick:focus-visible,
+.dash .ledger-pick:focus-visible::after {
+  border-radius: 6px;
+  outline: 2px solid var(--dash-accent);
+  outline-offset: -2px;
+}
+
 .dash .ledger-trend-btn:focus-visible {
   outline: 2px solid var(--dash-accent);
   outline-offset: 2px;
@@ -308,7 +493,7 @@
 }
 
 .dash .ledger-row:has(.ledger-trend-btn[aria-pressed="true"]) .ledger-bar {
-  background: var(--dash-accent);
+  background: var(--dash-data-wash-2);
 }
 
 .dash .ledger-trend {
@@ -376,23 +561,72 @@
   background: var(--dash-rule);
 }
 
-@media (max-width: 900px) {
-  .dash .ledger-cols {
+@media (max-width: 899.98px) {
+  .dash .ledger-grid {
     grid-template-columns: minmax(0, 1fr);
-    gap: 56px;
+    gap: 16px;
+    --ledger-rows: 6;
   }
 
-  .dash .ledger-strip {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 44px 28px;
-    margin-top: 56px;
+  .dash .ledger-grid .ledger-row:nth-child(n + 7) {
+    display: none;
   }
+}
+
+.dash .ledger-more {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 12px 0 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 2px;
+  font: inherit;
+  font-family: var(--font-dash);
+  font-size: var(--t-13);
+  font-weight: 500;
+  color: var(--dash-ink-2);
+  cursor: pointer;
+  transition: color 0.12s var(--ease-out);
+}
+
+.dash .ledger-more span {
+  display: inline-block;
+  transition: transform 0.12s var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .dash .ledger-more:hover {
+    color: var(--dash-ink);
+  }
+
+  .dash .ledger-more:hover span {
+    transform: translateX(2px);
+  }
+}
+
+.dash .ledger-more:focus-visible {
+  outline: 2px solid var(--dash-accent);
+  outline-offset: 2px;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .dash .ledger-tab,
   .dash .ledger-bar,
-  .dash .ledger-pick {
+  .dash .ledger-pick,
+  .dash .ledger-row::before,
+  .dash .ledger-more,
+  .dash .ledger-more span {
     transition: none;
+  }
+
+  .dash .ledger-bar {
+    transition: background 100ms ease;
+  }
+
+  .dash .ledger-more:hover span {
+    transform: none;
   }
 }

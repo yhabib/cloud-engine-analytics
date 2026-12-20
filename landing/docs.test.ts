@@ -95,7 +95,7 @@ test("has the tracker tag for the landing site", () => {
   assert.equal(tag.attrs["data-canister-url"], "%ANALYTICS_URL%");
 });
 
-test("has the eleven sections in order", () => {
+test("has the twelve sections in order", () => {
   assert.deepEqual(
     tags.filter((t) => t.name === "section").map((t) => t.attrs["aria-labelledby"]),
     [
@@ -108,6 +108,7 @@ test("has the eleven sections in order", () => {
       "csp-title",
       "origins-title",
       "stores-title",
+      "countries-from-ip",
       "memory",
       "limits-title",
     ],
@@ -216,6 +217,13 @@ test("links to the script snippet and deletion instructions without repeating th
   );
   assert.match(sectionOf("limits-title"), /<a href="#stores-title">/);
   assert.doesNotMatch(text, /older events keep their count|the month of the upgrade has partial event visitors/);
+});
+
+test("the stores section names the country and says the IP is never stored", () => {
+  const section = visibleText(sectionOf("stores-title"));
+  assert.match(section, /country/);
+  assert.match(section, /2-letter country from the IP/);
+  assert.match(section, /never stores it|is never stored/);
 });
 
 test("the page does not contain the old name", () => {
@@ -414,7 +422,7 @@ test("the page uses the landing look: no old classes, land-h2, table of contents
   for (const old of ["card", "card__body", "snippet", "copy__button", "page__heading"])
     assert.ok(!tags.some((t) => classes(t).includes(old)), old);
   const h2s = tags.filter((t) => t.name === "h2");
-  assert.equal(h2s.length, 11);
+  assert.equal(h2s.length, 12);
   for (const t of h2s) assert.ok(classes(t).includes("land-h2"));
   const ids = h2s.map((t) => t.attrs.id);
   assert.deepEqual(ids, [
@@ -427,6 +435,7 @@ test("the page uses the landing look: no old classes, land-h2, table of contents
     "csp-title",
     "origins-title",
     "stores-title",
+    "countries-from-ip",
     "memory",
     "limits-title",
   ]);
@@ -513,4 +522,19 @@ test("documents the Engagement tab of the Pages panel", () => {
   assert.ok(lower.includes("time on page"));
   assert.ok(lower.includes("scroll depth"));
   assert.ok(html.includes('data-auto-events="engagement"'));
+});
+
+test("has a countries-from-ip section that names the gateway header", () => {
+  assert.ok(tags.some((t) => t.name === "h2" && t.attrs.id === "countries-from-ip"));
+  const secText = visibleText(sectionOf("countries-from-ip"));
+  assert.ok(secText.includes("X-Country-Code"));
+  assert.ok(!secText.includes("DB-IP"));
+  assert.ok(!secText.includes("geo-update"));
+});
+
+test("the landing docs and README describe IP countries and time zone fallback", () => {
+  assert.ok(text.includes("f.country=FR"));
+  assert.ok(!text.includes("The dashboard still shows the approximate country from the time zone for now."));
+  assert.ok(readme.split("\n").includes("## Countries from IP"));
+  assert.ok(!readme.includes("Countries are approximate: they come from the visitor's time zone"));
 });

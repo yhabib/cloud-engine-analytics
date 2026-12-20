@@ -1,31 +1,23 @@
 import type { Count } from "@cloud-engine-analytics/shared/metrics.ts";
-import { Sparkline } from "../components/Sparkline.tsx";
-import { type Bucket, formatMetric, METRICS, metricValue } from "../lib/shared.ts";
+import { formatMetric, METRICS, metricValue } from "../lib/shared.ts";
 import { tileChange } from "../lib/tile-change.ts";
 
-const VISITORS_NOTE = "Visitors are the sum of each day's unique visitors: someone who came on two days counts twice.";
-const DAY_MS = 86400000;
-const durationDateFormat = new Intl.DateTimeFormat("en-US", {
-  timeZone: "UTC",
-  month: "short",
-  day: "numeric",
-  year: "numeric",
-});
+export const VISITORS_NOTE =
+  "Visitors are the sum of each day's unique visitors: someone who came on two days counts twice.";
 
 export function MetricRow({
   count,
   rangeCount,
   current,
   previous,
-  series,
+  compared,
   metric,
   stale,
   selectable,
   durationSelectable,
   multiDay,
-  keepNoteSpace,
   holdChanges,
-  durationNoteDay,
+  durationNote,
   onPick,
   zoneName,
 }: {
@@ -33,48 +25,50 @@ export function MetricRow({
   rangeCount?: Count;
   current: Partial<Count> | null;
   previous: Partial<Count> | null;
-  series: readonly (Bucket | Count)[];
+  // The name of the compared period, or null when the comparison is off.
+  compared: string | null;
   metric: string;
   stale: boolean;
   selectable: boolean;
   durationSelectable?: boolean;
   multiDay: boolean;
   zoneName: string;
-  // Keep the room of the hidden visitors note and changes, so the chart stays still under the pointer.
-  keepNoteSpace: boolean;
+  // Hide the changes and keep their room, so the chart stays still under the pointer.
   holdChanges: boolean;
-  durationNoteDay?: number | null;
+  durationNote: string | undefined;
   onPick: (id: string) => void;
 }) {
-  const elapsed = series.filter((b) => !("future" in b && b.future));
-  const note = multiDay;
   const canPickDuration = durationSelectable ?? selectable;
   const tiles = METRICS.map(({ id, unit }) => {
     const isDuration = id === "visit-duration";
     const tileSelectable = isDuration ? selectable && canPickDuration : selectable;
     const shownCount = isDuration && !tileSelectable ? (rangeCount ?? count) : count;
-    const visitorsNote = note && id === "visitors" ? { title: VISITORS_NOTE, "aria-describedby": "visitors-note" } : {};
-    const change = tileChange(current, previous, id);
-    const showSparkline = !isDuration || tileSelectable;
+    const describeVisitors = multiDay && id === "visitors";
+    const note = {
+      title: describeVisitors ? VISITORS_NOTE : isDuration ? durationNote : undefined,
+      "aria-describedby": describeVisitors ? "visitors-note" : undefined,
+    };
+    const change = compared === null ? null : tileChange(current, previous, id, compared);
+    const tone = change?.direction === "new" ? "new" : change?.good == null ? "same" : change.good ? "good" : "bad";
     const inner = (
       <>
         <span class="metric-label">{unit.charAt(0).toUpperCase() + unit.slice(1)}</span>
         <b class="metric-num">{formatMetric(metricValue(shownCount, id), id)}</b>
-        {change && holdChanges && (
-          <span class="metric-change is-held" aria-hidden="true">
-            {change.text}
-          </span>
-        )}
-        {change && !holdChanges && (
-          <span
-            class={`metric-change metric-change--${change.good === null ? "same" : change.good ? "good" : "bad"}`}
-            role="img"
-            aria-label={change.label}
-          >
-            {change.text}
-          </span>
-        )}
-        {showSparkline && <Sparkline values={elapsed.map((value) => metricValue(value, id) ?? 0)} label="" />}
+        {/* The line keeps its room when it is empty, so the tiles have one height. */}
+        <span
+          class={`metric-change${change ? (holdChanges ? " is-held" : ` metric-change--${tone}`) : ""}`}
+          aria-hidden={!change || holdChanges || undefined}
+        >
+          {change && (
+            <span
+              role="img"
+              aria-label={change.label}
+              title={change.direction === "new" ? change.label : `from ${change.previous}`}
+            >
+              {change.text}
+            </span>
+          )}
+        </span>
       </>
     );
     return tileSelectable ? (
@@ -83,47 +77,28 @@ export function MetricRow({
         type="button"
         class="metric-btn"
         data-metric={id}
-        {...visitorsNote}
+        {...note}
         aria-pressed={id === metric}
         onClick={() => onPick(id)}
       >
         {inner}
       </button>
     ) : (
-      <div key={id} class="metric-tile" data-metric={id} {...visitorsNote}>
+      <div key={id} class="metric-tile" data-metric={id} {...note}>
         {inner}
       </div>
     );
   });
-  const row = (
-    <fieldset
-      id="metrics"
-      class={`metric-row${selectable ? "" : " metric-row--plain"}${stale ? " is-stale" : ""}`}
-      aria-label="Metrics"
-    >
-      {tiles}
-    </fieldset>
-  );
   return (
     <>
       {!selectable && <p class="metric-window">Today ({zoneName})</p>}
-      {row}
-      {note ? (
-        <p class="metric-window" id="visitors-note" data-visitors-note>
-          {VISITORS_NOTE}
-        </p>
-      ) : (
-        keepNoteSpace && (
-          <p class="metric-window is-held" aria-hidden="true">
-            {VISITORS_NOTE}
-          </p>
-        )
-      )}
-      {durationNoteDay != null && (
-        <p class="metric-window" data-duration-note>
-          Visit duration is counted from {durationDateFormat.format(new Date(durationNoteDay * DAY_MS))}.
-        </p>
-      )}
+      <fieldset
+        id="metrics"
+        class={`metric-row${selectable ? "" : " metric-row--plain"}${stale ? " is-stale" : ""}`}
+        aria-label="Metrics"
+      >
+        {tiles}
+      </fieldset>
     </>
   );
 }

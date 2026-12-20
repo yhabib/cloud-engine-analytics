@@ -1,4 +1,5 @@
 import type { FunnelStep } from "@cloud-engine-analytics/shared/api-types.ts";
+import { grouped } from "./ledger.ts";
 
 export const FUNNEL_PARAM = "funnel";
 
@@ -32,7 +33,8 @@ export type FunnelRow = {
   label: string;
   visitors: number;
   ofFirst: number | null;
-  dropOff: number | null;
+  left: number | null;
+  leftPercent: number | null;
 };
 
 function roundedPercent(count: number, total: number): number {
@@ -44,12 +46,14 @@ export function funnelRows(steps: FunnelStep[], visitors: number[]): FunnelRow[]
   const first = Number(visitors[0]) || 0;
   return steps.map((step, i) => {
     const count = Number(visitors[i]) || 0;
-    const previous = Number(visitors[i - 1]) || 0;
+    const last = i === steps.length - 1;
+    const left = last ? null : Math.max(0, count - (Number(visitors[i + 1]) || 0));
     return {
       label: stepLabel(step),
       visitors: count,
       ofFirst: first === 0 ? null : roundedPercent(count, first),
-      dropOff: i === 0 || previous === 0 ? null : roundedPercent(previous - count, previous),
+      left,
+      leftPercent: left === null || count === 0 ? null : roundedPercent(left, count),
     };
   });
 }
@@ -62,4 +66,13 @@ export function conversionRate(visitors: number[]): number | null {
 
 export function percentText(p: number | null): string {
   return p === null ? "n/a" : `${p.toFixed(1)}%`;
+}
+
+export function finishText(visitors: number[]): string | null {
+  const rate = conversionRate(visitors);
+  return rate === null ? null : `${percentText(rate)} of the visitors finish the flow`;
+}
+
+export function leftText(row: FunnelRow): string | null {
+  return row.left === null ? null : `${grouped(row.left)} left here, ${percentText(row.leftPercent)}`;
 }

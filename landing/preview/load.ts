@@ -1,6 +1,5 @@
 // Fills the panel element. No DOM globals: the element and dependencies are passed in.
 // The mount stays hidden and empty unless the stats load and have visitors.
-import { parseParams } from "@cloud-engine-analytics/shared/range.ts";
 import { setHtml } from "@cloud-engine-analytics/shared/ui/html.ts";
 import { panelDays, renderPanel, showYouLabel } from "./render.ts";
 import type { PanelStats } from "./render.ts";
@@ -28,7 +27,8 @@ export async function loadPreview(
   el: PreviewElement,
   { createClient, todayDay, onReady, webdriver, readIgnore, hostname }: PreviewDeps,
 ): Promise<void> {
-  const canisterId = parseParams(`?canister=${encodeURIComponent(el.dataset?.canister ?? "")}`).canister;
+  // build.ts writes a valid canister ID or an empty string.
+  const canisterId = el.dataset?.canister ?? "";
   const site = el.dataset?.site ?? "";
   if (!canisterId || !site) return;
   try {

@@ -101,7 +101,6 @@ test("stays hidden and empty with zero visitors", async () => {
 
 for (const [canister, site] of [
   ["", "landing"],
-  ["nope", "landing"],
   [ID, ""],
 ]) {
   test(`no call for canister "${canister}" site "${site}"`, async () => {

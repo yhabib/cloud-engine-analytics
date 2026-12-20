@@ -5,6 +5,7 @@ import { PocketIc, PocketIcServer, SubnetStateType } from "@dfinity/pic";
 import { headWasm, identities, installCanister, beacon, okOf } from "./setup.mjs";
 
 const BEACONS = 100;
+
 const USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36";
 
 let server;
@@ -37,6 +38,7 @@ test("one page view costs about the number of million cycles in the README", asy
       ip,
       userAgent: USER_AGENT,
       body: "n=pageview&p=%2F",
+      headers: [["x-country-code", "DE"]],
     });
 
   assert.equal(await send("203.0.113.250"), 204); // warm-up
@@ -47,6 +49,14 @@ test("one page view costs about the number of million cycles in the README", asy
     assert.equal(await send(ip), 204);
   }
   const after = await pic.getCyclesBalance(canisterId);
+
+  const today = BigInt(Math.floor((await pic.getTime()) / 86_400_000));
+  const stats = okOf(await actor.stats("demo", today, today));
+  assert.ok(!stats.countries.some((r) => r.key === "(none)"), "every page view must have a country");
+  assert.equal(
+    stats.countries.reduce((n, r) => n + Number(r.views), 0),
+    BEACONS + 1,
+  );
 
   const perBeacon = Number(before - after) / BEACONS;
   assert.ok(perBeacon > 0, "the subnet must charge cycles");

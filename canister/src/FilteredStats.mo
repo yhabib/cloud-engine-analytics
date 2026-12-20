@@ -60,32 +60,48 @@ module {
     ?name;
   };
 
+  // The entry page filter: a path filter on the first page view of the session of a row.
+  let entryPageDimension : Text = "entryPage";
+  // Its `DimSet.dim`; the sets of this dimension are path id sets.
+  let entryDim : Nat = 1000;
+  let maxContainsKey : Nat = 100;
+
   func isDimension(name : Text) : Bool {
-    if (name == eventDimension or name == goalDimension or propNameOf(name) != null) return true;
+    if (name == eventDimension or name == entryPageDimension or name == goalDimension or propNameOf(name) != null) return true;
     for ((n, _) in dimensions.vals()) { if (n == name) return true };
     false;
   };
 
   func dimNumber(name : Text) : ?Nat {
+    if (name == entryPageDimension) return ?entryDim;
     for ((n, d) in dimensions.vals()) { if (n == name) return ?d };
     null;
   };
 
-  /// The rules of a valid filter list: each dimension is a known one, occurs at most once, and
-  /// has 1 to 64 keys. An empty list is valid.
+  /// The rules of a valid filter list: each dimension is a known one, occurs at most once (whatever
+  /// its op), and has 1 to 64 keys; with op `contains` each key has 1 to 100 characters. An empty
+  /// list is valid.
   public func validate(filters : [Types.Filter]) : Bool {
     var seen : [Text] = [];
     for (f in filters.vals()) {
       if (not isDimension(f.dimension)) return false;
       if (f.keys.size() == 0 or f.keys.size() > maxKeys) return false;
+      if (f.op == ?#contains) {
+        for (k in f.keys.vals()) {
+          let n = Text.size(k);
+          if (n == 0 or n > maxContainsKey) return false;
+        };
+      };
       for (d in seen.vals()) { if (d == f.dimension) return false };
       seen := Array.concat(seen, [f.dimension]);
     };
     true;
   };
 
-  /// The matching sets of one block: a filter on dimension `dim` keeps rows whose id is set.
-  type DimSet = { dim : Nat; ids : [var Bool] };
+  /// The matching sets of one block: a filter on dimension `dim` keeps rows whose id is set (an
+  /// `isNot` set is already negated). For `entryPage` (`entryDim`) the ids are path ids of the
+  /// entry page, and `noEntry` tells whether a row without an entry page matches.
+  type DimSet = { dim : Nat; ids : [var Bool]; noEntry : Bool };
 
   /// A block prepared for the scans: its columns, the session slots, the page views of each
   /// session and the filter sets. Every accumulation over the matching rows of the block
@@ -103,12 +119,16 @@ module {
     sets : [DimSet];
     // for each `prop:<name>` filter: the sessions holding an event row with a matching value
     propSessions : [[var Bool]];
+    // for each `prop:<name>` filter: true for `isNot` (the session must hold no matching row)
+    propNeg : [Bool];
     // sessions holding a matching event row; null without an `event` filter
     eventSessions : ?[var Bool];
+    eventNeg : Bool;
     // the goal bit masks of the block (bit g = goal g of the list); null without goals to resolve
     goalMasks : ?GoalMasks;
     // sessions holding a row that matches a goal of a `goal` filter; null without a `goal` filter
     goalSessions : ?[var Bool];
+    goalNeg : Bool;
   };
 
   // The goals of a block resolved once: bit g of `path[id]` is set when a page view row with path id
@@ -183,26 +203,64 @@ module {
 
   func emptySet(b : Hits.Block, dim : Nat) : [var Bool] = VarArray.repeat<Bool>(false, Hits.tableSize(b, dim) + 1);
 
-  func dimSet(b : Hits.Block, dim : Nat, keys : [Text]) : ?DimSet {
-    let ids = emptySet(b, dim);
+  // The ids of the texts that contain one of the lowercased keys; the work is per table entry.
+  func containsIds(texts : [Text], first : Nat, keys : [Text], ids : [var Bool]) : Bool {
+    let lowered = Array.map<Text, Text>(keys, Text.toLower);
     var any = false;
-    for (k in keys.vals()) {
-      // "(none)" is id 0 of the country dimension, and is not in the block tables
-      let found = if (dim == Hits.dimCountry) Hits.countryIdOf(b, k) else Hits.idOf(b, dim, k);
-      switch found {
-        case (?id) { ids[id] := true; any := true };
-        case null {};
+    var id = first;
+    while (id < texts.size()) {
+      let t = Text.toLower(texts[id]);
+      if (Array.any<Text>(lowered, func k = Text.contains(t, #text k))) { ids[id] := true; any := true };
+      id += 1;
+    };
+    any;
+  };
+
+  func isContains(op : ?Types.FilterOp) : Bool = op == ?#contains;
+  func isNegated(op : ?Types.FilterOp) : Bool = op == ?#isNot;
+
+  // The set of a row dimension for op `is`, `isNot` or `contains`. For `isNot` and `contains` over
+  // an `isNot` set nothing is skipped: null only when no row of the block can match (`is`,
+  // `contains` without a hit).
+  func dimSet(b : Hits.Block, dim : Nat, keys : [Text], op : ?Types.FilterOp) : ?DimSet {
+    let table = if (dim == entryDim) Hits.dimPath else dim;
+    let ids = emptySet(b, table);
+    var any = false;
+    if (isContains(op)) {
+      // "(none)" is id 0 of the country dimension; the other dimensions have no text at id 0
+      if (table == Hits.dimCountry) {
+        any := containsIds(Hits.countryTexts(b), 0, keys, ids);
+      } else {
+        any := containsIds(Hits.textsOf(b, table), 1, keys, ids);
+      };
+    } else {
+      for (k in keys.vals()) {
+        // "(none)" is id 0 of the country dimension, and is not in the block tables
+        let found = if (table == Hits.dimCountry) Hits.countryIdOf(b, k) else Hits.idOf(b, table, k);
+        switch found {
+          case (?id) { ids[id] := true; any := true };
+          case null {};
+        };
       };
     };
-    if any ?{ dim; ids } else null;
+    if (isNegated(op)) {
+      var id = 0;
+      while (id < ids.size()) { ids[id] := not ids[id]; id += 1 };
+      return ?{ dim; ids; noEntry = true };
+    };
+    if any ?{ dim; ids; noEntry = false } else null;
   };
 
   // The (name id, value id) pairs and name ids of the block that the keys of an `event` filter
   // match: a key is an event name, or name # ":" # value for a non-empty value.
-  func eventSets(b : Hits.Block, keys : [Text]) : ?([var Bool], PureSet.Set<Nat>) {
+  func eventSets(b : Hits.Block, keys : [Text], op : ?Types.FilterOp) : ?([var Bool], PureSet.Set<Nat>) {
     let names = emptySet(b, Hits.dimEventName);
     var pairs = PureSet.empty<Nat>();
     var any = false;
+    if (isContains(op)) {
+      // event names only, not the name:value form
+      return if (containsIds(Hits.textsOf(b, Hits.dimEventName), 1, keys, names)) ?(names, pairs) else null;
+    };
     for (k in keys.vals()) {
       switch (Hits.idOf(b, Hits.dimEventName, k)) {
         case (?id) { names[id] := true; any := true };
@@ -239,38 +297,70 @@ module {
     var hasEvent = false;
     var hasGoal = false;
     var goalFilter = 0;
+    var eventNeg = false;
+    var goalNeg = false;
+    var propNeg : [Bool] = [];
     for (f in filters.vals()) {
       if (f.dimension == goalDimension) {
-        hasGoal := true;
+        let lowered = Array.map<Text, Text>(f.keys, Text.toLower);
+        var mask = 0;
         var g = 0;
         for (goal in goals.vals()) {
-          if (Array.any<Text>(f.keys, func k = k == goal.name)) goalFilter += 2 ** g;
+          let hit = if (isContains(f.op)) {
+            let name = Text.toLower(goal.name);
+            Array.any<Text>(lowered, func k = Text.contains(name, #text k));
+          } else Array.any<Text>(f.keys, func k = k == goal.name);
+          if hit mask += 2 ** g;
           g += 1;
         };
-        if (goalFilter == 0) return null;
+        if (mask == 0) {
+          // nothing is excluded by an `isNot` filter without a goal of that name
+          if (isNegated(f.op)) {} else return null;
+        } else {
+          hasGoal := true;
+          goalFilter := mask;
+          goalNeg := isNegated(f.op);
+        };
       } else if (f.dimension == eventDimension) {
-        hasEvent := true;
-        events := eventSets(b, f.keys);
-        switch events { case null return null; case _ {} };
+        switch (eventSets(b, f.keys, f.op)) {
+          case null { if (not isNegated(f.op)) return null };
+          case (?e) {
+            hasEvent := true;
+            events := ?e;
+            eventNeg := isNegated(f.op);
+          };
+        };
       } else switch (propNameOf(f.dimension)) {
         case (?name) {
-          if (not Hits.hasProps(b)) return null;
-          let ?nid = Hits.propNameId(b, name) else return null;
-          let ids = VarArray.repeat<Bool>(false, Array.size(Hits.propValues(b, nid)));
-          var any = false;
-          for (k in f.keys.vals()) {
-            switch (Hits.propValueId(b, nid, k)) {
-              case (?id) { if (id < ids.size()) { ids[id] := true; any := true } };
-              case null {};
+          // without a block value that matches, `isNot` excludes nothing and the others match nothing
+          let nidOpt = if (Hits.hasProps(b)) Hits.propNameId(b, name) else null;
+          switch (nidOpt) {
+            case null { if (not isNegated(f.op)) return null };
+            case (?nid) {
+              let values = Hits.propValues(b, nid);
+              let ids = VarArray.repeat<Bool>(false, Array.size(values));
+              var any = false;
+              if (isContains(f.op)) {
+                any := containsIds(values, 1, f.keys, ids);
+              } else {
+                for (k in f.keys.vals()) {
+                  switch (Hits.propValueId(b, nid, k)) {
+                    case (?id) { if (id < ids.size()) { ids[id] := true; any := true } };
+                    case null {};
+                  };
+                };
+              };
+              if (any) {
+                propSets := Array.concat(propSets, [(nid, ids)]);
+                propNeg := Array.concat(propNeg, [isNegated(f.op)]);
+              } else if (not isNegated(f.op)) return null;
             };
           };
-          if (not any) return null;
-          propSets := Array.concat(propSets, [(nid, ids)]);
         };
         case null {
           switch (dimNumber(f.dimension)) {
             case (?d) {
-              switch (dimSet(b, d, f.keys)) {
+              switch (dimSet(b, d, f.keys, f.op)) {
                 case (?s) dimSets := Array.concat(dimSets, [s]);
                 case null return null;
               };
@@ -311,7 +401,7 @@ module {
     let goalSessions : ?[var Bool] = if hasGoal ?VarArray.repeat<Bool>(false, slots + 1) else null;
     let gf = Nat.toNat64(goalFilter);
     let propSessions = Array.tabulate<[var Bool]>(propSets.size(), func _ = VarArray.repeat<Bool>(false, slots + 1));
-    let prep = { n; cols; visitorSlots = nv; offsets; pvCount; lastPv; firstPv; sets = dimSets; propSessions; eventSessions; goalMasks = masks; goalSessions };
+    let prep = { n; cols; visitorSlots = nv; offsets; pvCount; lastPv; firstPv; sets = dimSets; propSessions; propNeg; eventSessions; eventNeg; goalMasks = masks; goalSessions; goalNeg };
     i := 0;
     while (i < n) {
       let w0 = cols.w0[i];
@@ -377,29 +467,41 @@ module {
     let w1 = p.cols.w1[i];
     let w2 = p.cols.w2[i];
     for (s in p.sets.vals()) {
-      let id = if (s.dim == Hits.dimCountry) Hits.countryOfWord(w2) else Hits.dimOfWords(s.dim, w0, w1, w2);
-      if (id >= s.ids.size() or not s.ids[id]) return false;
+      if (s.dim == entryDim) {
+        let slot = slotOf(p, i);
+        let first = if (slot == noSlot) 0 else p.firstPv[slot];
+        if (first == 0) {
+          if (not s.noEntry) return false;
+        } else {
+          let r = Nat.sub(first, 1);
+          let id = Hits.dimOfWords(Hits.dimPath, p.cols.w0[r], p.cols.w1[r], p.cols.w2[r]);
+          if (id >= s.ids.size() or not s.ids[id]) return false;
+        };
+      } else {
+        let id = if (s.dim == Hits.dimCountry) Hits.countryOfWord(w2) else Hits.dimOfWords(s.dim, w0, w1, w2);
+        if (id >= s.ids.size() or not s.ids[id]) return false;
+      };
     };
+    var k = 0;
     for (ps in p.propSessions.vals()) {
-      let slot = slotOf(p, i);
-      if (slot == noSlot or not ps[slot]) return false;
+      if (not sessionOk(slotOf(p, i), ps, p.propNeg[k])) return false;
+      k += 1;
     };
     switch (p.eventSessions) {
-      case (?es) {
-        let slot = slotOf(p, i);
-        if (slot == noSlot or not es[slot]) return false;
-      };
+      case (?es) { if (not sessionOk(slotOf(p, i), es, p.eventNeg)) return false };
       case null {};
     };
     switch (p.goalSessions) {
-      case (?gs) {
-        let slot = slotOf(p, i);
-        if (slot == noSlot or not gs[slot]) return false;
-      };
+      case (?gs) { if (not sessionOk(slotOf(p, i), gs, p.goalNeg)) return false };
       case null {};
     };
     true;
   };
+
+  // A session filter: the session holds a matching row (or, negated, holds none); a row without a
+  // session matches only a negated filter.
+  func sessionOk(slot : Nat, sessions : [var Bool], negated : Bool) : Bool =
+    if (slot == noSlot) negated else sessions[slot] != negated;
 
   type Counts = { var views : Nat; var visitors : Nat; var sessions : Nat; var bounces : Nat; var seconds : Nat };
 

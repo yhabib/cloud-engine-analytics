@@ -1,21 +1,30 @@
-import type { ComponentChildren } from "preact";
+import { type ComponentChildren, Fragment } from "preact";
 import { useRef, useState } from "preact/hooks";
 import { nextTabIndex } from "../lib/ledger.ts";
+import { Menu } from "./Menu.tsx";
 
 export type TabSpec = {
   id: string;
   title: string;
+  // The text of the tab, when the title is too long for a row of tabs. The title stays the name of the tab.
+  short?: string;
   body: ComponentChildren;
   class?: string;
   action?: ComponentChildren;
 };
 
-function TabAction({ action }: { action: ComponentChildren }) {
-  return <>{action}</>;
-}
+// More tabs than this become one menu button on a narrow screen.
+const MENU_ABOVE = 3;
 
-// A ledger section with a heading and an accessible tab list: roving tabindex, arrow keys, Home and End. Panels stay mounted, hidden.
-export function Tabs(props: { title: string; name: string; tabs: TabSpec[]; after?: ComponentChildren }) {
+// A panel with a heading and an accessible tab list: roving tabindex, arrow keys, Home and End. Panels stay mounted, hidden.
+// `plain` gives a section with no frame, for a list inside another section.
+export function Tabs(props: {
+  title: string;
+  name: string;
+  tabs: TabSpec[];
+  after?: ComponentChildren;
+  plain?: boolean;
+}) {
   const [selected, setSelected] = useState(props.tabs[0]?.id);
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const prefix = "ledger";
@@ -26,11 +35,22 @@ export function Tabs(props: { title: string; name: string; tabs: TabSpec[]; afte
     setSelected(props.tabs[index].id);
     if (focus) refs.current[index]?.focus();
   };
+  const many = !props.plain && count > MENU_ABOVE;
+  const framed = (cls: string, panel: string) => (props.plain ? cls : `${panel} ${cls}`);
+  const body = (
+    <>
+      {props.tabs.map((tab) => (
+        <TabPanel key={tab.id} tab={tab} prefix={prefix} shown={tab.id === active?.id} />
+      ))}
+      {active?.action && <Fragment key={active.id}>{active.action}</Fragment>}
+      {props.after}
+    </>
+  );
   return (
-    <section class={`ledger-section ledger-section--${props.name}`}>
-      <div class="ledger-head">
-        <h2 class="ledger-title">{props.title}</h2>
-        <div class="ledger-tabs" role="tablist" aria-label={props.title}>
+    <section class={framed(`ledger-section ledger-section--${props.name}`, "panel")}>
+      <div class={framed("ledger-head", "panel-head")}>
+        <h2 class={framed("ledger-title", "panel-title")}>{props.title}</h2>
+        <div class={many ? "ledger-tabs ledger-tabs--many" : "ledger-tabs"} role="tablist" aria-label={props.title}>
           {props.tabs.map((tab, i) => (
             <button
               key={tab.id}
@@ -41,6 +61,7 @@ export function Tabs(props: { title: string; name: string; tabs: TabSpec[]; afte
               class="ledger-tab"
               role="tab"
               id={`${prefix}-tab-${tab.id}`}
+              aria-label={tab.short ? tab.title : undefined}
               aria-selected={tab.id === active?.id}
               aria-controls={`${prefix}-panel-${tab.id}`}
               tabIndex={tab.id === active?.id ? 0 : -1}
@@ -52,16 +73,25 @@ export function Tabs(props: { title: string; name: string; tabs: TabSpec[]; afte
                 choose(next, true);
               }}
             >
-              {tab.title}
+              {tab.short ?? tab.title}
             </button>
           ))}
         </div>
-        {active?.action && <TabAction key={active.id} action={active.action} />}
+        {many && (
+          // The same choice as one button, for a narrow screen.
+          <span class="ledger-tabpick">
+            <Menu
+              triggerClass="ledger-tabbtn"
+              label={props.title}
+              items={props.tabs.map((tab) => ({ value: tab.id, label: tab.title, checked: tab.id === active?.id }))}
+              onPick={setSelected}
+            >
+              {active?.title}
+            </Menu>
+          </span>
+        )}
       </div>
-      {props.tabs.map((tab) => (
-        <TabPanel key={tab.id} tab={tab} prefix={prefix} shown={tab.id === active?.id} />
-      ))}
-      {props.after}
+      {props.plain ? body : <div class="panel-body">{body}</div>}
     </section>
   );
 }

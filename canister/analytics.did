@@ -215,13 +215,6 @@ type Goal =
    kind: GoalKind;
    name: text;
  };
-type GeoInfo = 
- record {
-   bytes: nat;
-   ipv4Records: nat;
-   ipv6Records: nat;
-   version: text;
- };
 type FunnelsResult = 
  variant {
    err: text;
@@ -280,10 +273,17 @@ type FilteredStats =
    utmMediums: vec Row;
    utmSources: vec Row;
  };
+type FilterOp = 
+ variant {
+   contains;
+   is;
+   isNot;
+ };
 type Filter = 
  record {
    dimension: text;
    keys: vec text;
+   op: opt FilterOp;
  };
 type EventRow = 
  record {
@@ -361,10 +361,7 @@ service : {
    recut: opt bool) -> (FilteredStatsResult) query;
   funnel: (site: text, name: text, from: nat, to: nat, filters:
    vec Filter) -> (FunnelResult) query;
-  geo_begin: (version: text) -> (UnitResult);
-  geo_chunk: (index: nat, data: blob) -> (UnitResult);
-  geo_commit: (sha256: blob) -> (UnitResult);
-  geo_info: () -> (GeoInfo) query;
+  get_api_doc: () -> (text) query;
   get_owners: () -> (PrincipalsResult) query;
   health: () -> (text) query;
   hourly: (site: text, fromHour: nat, toHour: nat) -> (HourRowsResult) query;

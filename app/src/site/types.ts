@@ -1,4 +1,4 @@
-import type { ChangeStats } from "../lib/changes.ts";
+import type { ChangeStats, Compare, ComparedPeriod } from "../lib/changes.ts";
 import type { Funnel, FunnelStats } from "@cloud-engine-analytics/shared/api-types.ts";
 import type {
   Conversions,
@@ -100,6 +100,7 @@ export type SiteState = {
   from: number | null;
   to: number | null;
   zone: "local" | "utc";
+  view: ChartView;
   siteZone: SiteTimeZone;
   metric: string;
   filters: Filter[];
@@ -108,6 +109,10 @@ export type SiteState = {
   error: string;
   loading: boolean;
   stats: SiteStats | null;
+  compare: Compare;
+  compared: ComparedPeriod | null;
+  // The period before exists, but its read failed or its rows are not kept. It is not "no data".
+  previousUnread: boolean;
   previous: ChangeStats | null;
   previousRows:
     | { kind: "days"; from: number; to: number; days: DayRow[]; durations?: DurationRow[] }
@@ -121,6 +126,8 @@ export type SiteState = {
   live: number | null;
   sites: string[];
   owner: boolean;
+  // If anyone can read the site; null when the page cannot know it.
+  isPublic: boolean | null;
   notes: Note[];
   noteError: string;
   goals: GoalsState;
@@ -128,12 +135,18 @@ export type SiteState = {
   funnels: FunnelsState;
 };
 
+/** The chart of the overview panel: the period over time, or the last 7 days by hour. */
+export type ChartView = "time" | "hours";
+
 export type SiteActions = {
   selectSite(id: string): void;
   selectRange(id: string): void;
+  selectCompare(compare: Compare): void;
   selectCustomRange(from: number, to: number): void;
   selectMetric(id: string): void;
   selectZone(zone: "local" | "utc"): void;
+  selectView(view: ChartView): void;
+  hourly(fromHour: number, toHour: number): Promise<HourRow[] | null>;
   setFilter(filter: Filter): void;
   removeFilter(dimension: FilterDimension): void;
   clearFilters(): void;

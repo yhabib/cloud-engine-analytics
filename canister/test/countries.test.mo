@@ -3,7 +3,7 @@ import Nat "mo:core/Nat";
 import Text "mo:core/Text";
 import PureMap "mo:core/pure/Map";
 import Countries "../src/Countries";
-import Geo "../src/Geo";
+import Country "../src/Country";
 import Stats "../src/Stats";
 import Store "../src/Store";
 import Types "../src/Types";
@@ -49,14 +49,13 @@ suite("Countries", func() {
 
   test("no match counts under (none)", func() {
     reset();
-    view("s", "a", 100, Geo.none, Store.maxVisitorsPerDay);
+    view("s", "a", 100, Country.none, Store.maxVisitorsPerDay);
     assert eq(get("s", "(none)"), 1, 1, 1);
   });
 
-  test("no table gives (none)", func() {
+  test("no header gives (none)", func() {
     reset();
-    assert Geo.countryKey(Geo.empty, "1.2.3.4") == "(none)";
-    view("s", "a", 100, Geo.countryKey(Geo.empty, "1.2.3.4"), Store.maxVisitorsPerDay);
+    view("s", "a", 100, Country.fromHeader(null), Store.maxVisitorsPerDay);
     assert eq(get("s", "(none)"), 1, 1, 1);
   });
 

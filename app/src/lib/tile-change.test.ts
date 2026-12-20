@@ -2,15 +2,32 @@ import { describe, expect, it } from "vitest";
 import { tileChange } from "./tile-change.ts";
 
 describe("tileChange", () => {
-  it("has no percentage when the previous value is zero", () => {
-    expect(tileChange({ views: 10 }, { views: 0 }, "views")).toBeNull();
-    expect(tileChange({ views: 0 }, { views: 0 }, "views")).toBeNull();
+  it("says New when there is a value now and no data in the period before", () => {
+    const fresh = {
+      pct: 0,
+      direction: "new",
+      good: null,
+      text: "New",
+      label: "No data in the period before",
+      previous: "",
+    };
+    expect(tileChange({ visitors: 5 }, { visitors: 0 }, "visitors")).toEqual(fresh);
+    expect(tileChange({ visitors: 5 }, { visitors: 0 }, "visitors")?.text).toBe("New");
+    expect(tileChange({ views: 10 }, null, "views")).toEqual(fresh);
+    expect(tileChange({ views: 10 }, undefined, "views")).toEqual(fresh);
+    expect(tileChange({ views: 30, sessions: 10, bounces: 3 }, { views: 0, sessions: 0 }, "bounce-rate")).toEqual(
+      fresh,
+    );
+  });
+
+  it("has no change when there is no value now, or when the period before has data but no value", () => {
+    expect(tileChange({ views: 0 }, null, "views")).toBeNull();
+    expect(tileChange({ sessions: 0 }, { sessions: 10, bounces: 4 }, "bounce-rate")).toBeNull();
     expect(tileChange({ sessions: 10, bounces: 3 }, { sessions: 10, bounces: 0 }, "bounce-rate")).toBeNull();
   });
 
-  it("has no percentage when the previous period is missing", () => {
-    expect(tileChange({ views: 10 }, null, "views")).toBeNull();
-    expect(tileChange({ views: 10 }, undefined, "views")).toBeNull();
+  it("says the same for zero now and zero before", () => {
+    expect(tileChange({ views: 0 }, { views: 0 }, "views")?.text).toBe("0%");
   });
 
   it("needs previous sessions for bounce rate and views per session, and current sessions for bounce rate", () => {
@@ -25,8 +42,9 @@ describe("tileChange", () => {
       pct: 0,
       direction: "same",
       good: null,
-      text: "→ 0%",
+      text: "0%",
       label: "Same as the previous period",
+      previous: "100",
     });
   });
 
@@ -35,16 +53,32 @@ describe("tileChange", () => {
       pct: 12,
       direction: "up",
       good: true,
-      text: "↑ 12%",
+      text: "▲ 12%",
       label: "Up 12% from the previous period",
+      previous: "100",
     });
     expect(tileChange({ sessions: 95 }, { sessions: 100 }, "sessions")).toEqual({
       pct: -5,
       direction: "down",
       good: false,
-      text: "↓ 5%",
+      text: "▼ 5%",
       label: "Down 5% from the previous period",
+      previous: "100",
     });
+  });
+
+  it("names the chosen comparison", () => {
+    expect(tileChange({ views: 105 }, { views: 100 }, "views", "last year")?.label).toBe("Up 5% from last year");
+    expect(tileChange({ views: 100 }, { views: 100 }, "views", "last year")?.label).toBe("Same as last year");
+  });
+
+  it("formats the previous value in the metric's units", () => {
+    expect(tileChange({ views: 1200 }, { views: 1000 }, "views")?.previous).toBe("1,000");
+    expect(tileChange({ sessions: 10, bounces: 3 }, { sessions: 10, bounces: 4 }, "bounce-rate")?.previous).toBe("40%");
+    expect(
+      tileChange({ seconds: 300, durationSessions: 2 }, { seconds: 250, durationSessions: 2 }, "visit-duration")
+        ?.previous,
+    ).toBe("2m 05s");
   });
 
   it("uses relative change and favors a lower bounce rate", () => {
@@ -66,7 +100,7 @@ describe("tileChange", () => {
 
   it("formats large percentages with en-US grouping", () => {
     expect(tileChange({ views: 13 }, { views: 1 }, "views")).toMatchObject({
-      text: "↑ 1,200%",
+      text: "▲ 1,200%",
       label: "Up 1,200% from the previous period",
     });
   });
@@ -78,6 +112,6 @@ describe("tileChange", () => {
     expect(tileChange(shorter, longer, "visit-duration")).toMatchObject({ pct: -33, direction: "down", good: false });
     expect(tileChange(longer, { views: 10, sessions: 2 }, "visit-duration")).toBeNull();
     expect(tileChange({ views: 10, sessions: 2 }, shorter, "visit-duration")).toBeNull();
-    expect(tileChange(longer, { seconds: 0, durationSessions: 2 }, "visit-duration")).toBeNull();
+    expect(tileChange(longer, { sessions: 2, seconds: 0, durationSessions: 2 }, "visit-duration")).toBeNull();
   });
 });

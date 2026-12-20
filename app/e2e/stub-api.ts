@@ -20,6 +20,14 @@ const thisMinute = () => Math.floor(nowMs() / 60000);
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 const data: Data = clone(fixture);
+const overview: Record<string, Data["overview"]["landing"]> = data.overview;
+if (localStorage.getItem("e2e-ledger-sites") === "1") {
+  for (const id of ["retired", "beta"]) {
+    data.sites.push({ id, origins: [`https://${id}.example`], isPublic: false, pathPatterns: [] });
+  }
+  overview.retired = [{ hoursAgo: 25, visitors: 10, sessions: 10, views: 10, bounces: 0 }];
+  overview.beta = [];
+}
 const sum = (rows: Count[]): Count => ({
   views: rows.reduce((a, r) => a + r.views, 0),
   sessions: rows.reduce((a, r) => a + r.sessions, 0),
@@ -65,6 +73,7 @@ const ownerOnly = (): Promise<never> | null =>
 const noPublicSites = () => localStorage.getItem("e2e-no-public-sites") === "1";
 const lowMemory = () => localStorage.getItem("e2e-low-memory") === "1";
 const zeroCycles = () => localStorage.getItem("e2e-zero-cycles") === "1";
+const emptyStats = () => localStorage.getItem("e2e-empty-stats") === "1";
 const readable = (site: string, viewer: string[] | null) =>
   data.sites.some((s) => s.id === site && ((s.isPublic && !noPublicSites()) || viewer?.includes(site)));
 const guard = (site: string) => {
@@ -75,19 +84,28 @@ const guard = (site: string) => {
     throw new Error("not authorized");
 };
 
+// A test seeds the IP countries of the landing site with localStorage "e2e-countries" (JSON array of rows).
+const e2eCountries = (site: string): Row[] | null => {
+  const raw = localStorage.getItem("e2e-countries");
+  return site === "landing" && raw ? (JSON.parse(raw) as Row[]) : null;
+};
+
 function stats(site: string, from: number, to: number) {
   guard(site);
   // A site without its own fixture rows gets the rows of "landing", scaled down.
   const src = (data.stats as Record<string, (typeof data.stats)["landing"]>)[site] ?? data.stats.landing;
   const scale = site in data.stats ? 1 : 0.3;
+  // A test sets localStorage "e2e-first-day" (days ago) for a site that started then.
+  const firstDaysAgo = Number(localStorage.getItem("e2e-first-day") ?? Number.POSITIVE_INFINITY);
   const days = src.days
+    .filter(({ daysAgo }) => daysAgo <= firstDaysAgo)
     .map(({ daysAgo, ...c }) => ({ day: today() - daysAgo, ...c }))
     .filter((d) => d.day >= from && d.day <= to);
   const rawDurations = site in data.stats ? (src.durations ?? []) : [];
   const durations = rawDurations
     .map(({ daysAgo, ...d }) => ({ day: today() - daysAgo, ...d }))
     .filter((d) => d.day >= from && d.day <= to);
-  const rows = (rs: Row[]) => rs.map((r) => ({ ...r, views: Math.round(r.views * scale) }));
+  const rows = (rs: Row[]) => (emptyStats() ? [] : rs.map((r) => ({ ...r, views: Math.round(r.views * scale) })));
   return {
     site,
     from,
@@ -105,7 +123,7 @@ function stats(site: string, from: number, to: number) {
     oses: rows(src.oses),
     languages: rows(src.languages),
     timeZones: rows(src.timeZones),
-    countries: rows((src as { countries?: Row[] }).countries ?? []),
+    countries: rows(e2eCountries(site) ?? (src as { countries?: Row[] }).countries ?? []),
     events: src.events,
     eventDays: src.eventDays
       .map(({ daysAgo, ...e }) => ({ day: today() - daysAgo, ...e }))
@@ -142,13 +160,18 @@ const halve = <T extends Count>(c: T): T => ({
   bounces: Math.floor(c.bounces / 2),
 });
 
-function filteredStats(
-  site: string,
-  from: number,
-  to: number,
-  filters: { dimension: string; keys: string[] }[],
-  recut?: boolean,
-) {
+type StubFilter = { dimension: string; keys: string[]; op?: "is" | "isNot" | "contains" };
+
+function matchesFilter(f: StubFilter, key: string): boolean {
+  if (f.op === "isNot") return !f.keys.includes(key);
+  if (f.op === "contains") {
+    const low = key.toLowerCase();
+    return f.keys.some((k) => low.includes(k.toLowerCase()));
+  }
+  return f.keys.includes(key);
+}
+
+function filteredStats(site: string, from: number, to: number, filters: StubFilter[], recut?: boolean) {
   const out = plainFilteredStats(site, from, to, filters);
   if (recut !== true) return out;
   const src = (data.stats as Record<string, (typeof data.stats)["landing"]>)[site] ?? data.stats.landing;
@@ -156,7 +179,7 @@ function filteredStats(
   return { ...out, firstDay: oldest === null ? null : Math.max(oldest, today() - 89) };
 }
 
-function plainFilteredStats(site: string, from: number, to: number, filters: { dimension: string; keys: string[] }[]) {
+function plainFilteredStats(site: string, from: number, to: number, filters: StubFilter[]) {
   const { eventDays: _eventDays, rejected: _rejected, engagement: _engagement, ...rest } = stats(site, from, to);
   const src = (data.stats as Record<string, (typeof data.stats)["landing"]>)[site] ?? data.stats.landing;
   const oldest = src.days.length === 0 ? null : today() - Math.max(...src.days.map((d) => d.daysAgo));
@@ -173,9 +196,16 @@ function plainFilteredStats(site: string, from: number, to: number, filters: { d
     firstDay: src.days.length === 0 ? null : today() - 89,
   };
   for (const f of filters) {
+    if (f.dimension === "entryPage") {
+      out.pages = (out.pages as { key: string }[]).filter((r) => matchesFilter(f, r.key));
+      out.paths = (out.paths as { key: string }[]).filter((r) => matchesFilter(f, r.key));
+      continue;
+    }
     const list = LISTS[f.dimension];
     if (list)
-      out[list] = (rest as unknown as Record<string, { key: string }[]>)[list].filter((r) => f.keys.includes(r.key));
+      out[list] = (out[list] as { key?: string; name?: string }[]).filter((r) =>
+        matchesFilter(f, r.key ?? r.name ?? ""),
+      );
   }
   if (to - from <= 1) {
     const rows = (data.hourly as Record<string, typeof data.hourly.landing>)[site] ?? data.hourly.landing;
@@ -202,24 +232,21 @@ export function createClient(
 ) {
   return {
     version: () => later("0.1.0"),
-    geoInfo: () => later({ version: "", ipv4Records: 0, ipv6Records: 0, bytes: 0 }),
     resources: () => {
       const base = zeroCycles() ? { ...data.resources, cycles: 0 } : data.resources;
       // 90 % of the 3 GiB limit
       return ownerOnly() ?? later(lowMemory() ? { ...base, memoryBytes: 2899102925 } : base);
     },
     stats: async (site: string, from: number, to: number) => {
+      if (localStorage.getItem("e2e-hold-stats") === "1") return new Promise<never>(() => {});
       if (localStorage.getItem("e2e-fail-stats") === "1") throw new Error("stats unavailable");
       return clone(stats(site, from, to));
     },
-    filteredStats: async (
-      site: string,
-      from: number,
-      to: number,
-      filters: { dimension: string; keys: string[] }[],
-      recut?: boolean,
-    ) => clone(filteredStats(site, from, to, filters, recut)),
-    conversions: async (site: string, from: number, to: number, filters: { dimension: string; keys: string[] }[]) => {
+    filteredStats: async (site: string, from: number, to: number, filters: StubFilter[], recut?: boolean) => {
+      if (localStorage.getItem("e2e-hold-stats") === "1") return new Promise<never>(() => {});
+      return clone(filteredStats(site, from, to, filters, recut));
+    },
+    conversions: async (site: string, from: number, to: number, filters: StubFilter[]) => {
       guard(site);
       const fs = filteredStats(site, from, to, filters);
       return clone({
@@ -236,13 +263,7 @@ export function createClient(
         })),
       });
     },
-    funnel: async (
-      site: string,
-      name: string,
-      from: number,
-      to: number,
-      filters: { dimension: string; keys: string[] }[],
-    ) => {
+    funnel: async (site: string, name: string, from: number, to: number, filters: StubFilter[]) => {
       guard(site);
       const fail = localStorage.getItem("e2e-fail-funnel");
       if (fail) throw new Error(fail);
@@ -255,13 +276,7 @@ export function createClient(
         visitors: f.steps.map((_, i) => Math.max(10 - 3 * i, 0)),
       });
     },
-    eventProps: async (
-      site: string,
-      from: number,
-      to: number,
-      event: string,
-      filters: { dimension: string; keys: string[] }[],
-    ) => {
+    eventProps: async (site: string, from: number, to: number, event: string, filters: StubFilter[]) => {
       guard(site);
       const fs = filteredStats(site, from, to, filters);
       return clone({
@@ -288,14 +303,23 @@ export function createClient(
         return Promise.reject(e);
       }
       const rows = (data.hourly as Record<string, typeof data.hourly.landing>)[site] ?? data.hourly.landing;
-      return later(hourRows(rows, from, to));
+      // The fixture holds 48 hours. A longer span (the heat map) gets a fixed pattern for the older hours.
+      const older =
+        to - from <= 48 || localStorage.getItem("e2e-empty-stats") === "1"
+          ? []
+          : Array.from({ length: 144 }, (_, i) => {
+              const hoursAgo = 48 + i;
+              const visitors = ((thisHour() - hoursAgo) % 24) % 7 === 0 ? 0 : 1 + ((hoursAgo * 7) % 13);
+              return { hoursAgo, views: visitors * 2, sessions: visitors, visitors, bounces: 0 };
+            });
+      return later(hourRows([...older, ...rows], from, to));
     },
     overview: (from: number, to: number) =>
       later(
-        Object.entries(data.overview)
+        Object.entries(overview)
           .filter(([site]) => {
             const viewer = viewerSites();
-            return viewer === null || readable(site, viewer);
+            return (signedIn && viewer === null) || readable(site, viewer);
           })
           .map(([site, rows]) => ({
             site,

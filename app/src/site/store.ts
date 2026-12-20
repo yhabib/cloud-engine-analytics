@@ -1,4 +1,11 @@
-import { type ChangeStats, hourTotals, previousPeriod } from "../lib/changes.ts";
+import {
+  type Compare,
+  type ComparedPeriod,
+  compareParam,
+  hourTotals,
+  previousPeriod,
+  readCompare,
+} from "../lib/changes.ts";
 import { errorMessage, isNotAuthorized, isUnknownSite, NO_SITE } from "../lib/errors.ts";
 import { FILTER_RANGE_TOO_LARGE, readFilters, removeFilter, setFilter, withFilters } from "../lib/filters.ts";
 import { createNoteStore, type NoteStorage } from "../lib/notes.ts";
@@ -25,7 +32,16 @@ import { dayHours, filteredHoursToUtc, siteToday, UTC_SITE_ZONE } from "../lib/s
 import { keepsRecut, wantsRecut } from "../lib/recut.ts";
 import { topOfDay } from "../lib/spikes.ts";
 import { ZONES } from "../lib/zone.ts";
-import type { EventPropsState, FunnelsState, GoalsState, Note, SiteActions, SiteState, SiteStats } from "./types.ts";
+import type {
+  ChartView,
+  EventPropsState,
+  FunnelsState,
+  GoalsState,
+  Note,
+  SiteActions,
+  SiteState,
+  SiteStats,
+} from "./types.ts";
 
 export const LIVE_MS = 30000;
 export const REALTIME_MS = 30000;
@@ -46,11 +62,22 @@ const asSiteStats = (
   from: number,
 ): SiteStats => ({ ...rest, from, eventDays: [], rejected: 0, engagement: [] });
 
+type ComparisonData = Pick<SiteState, "previous" | "compared" | "previousRows" | "current">;
+const NO_COMPARISON = { previous: null, compared: null, previousRows: null, current: null, previousUnread: false };
+
+const daysChange = (p: ComparedPeriod & { kind: "days" }, stats: SiteStats): ComparisonData => ({
+  previous: stats,
+  compared: p,
+  previousRows: { kind: p.kind, from: p.from, to: p.to, days: stats.days, durations: stats.durations },
+  current: null,
+});
+
 const hoursChange = (
-  p: Extract<NonNullable<ReturnType<typeof previousPeriod>>, { kind: "hours" }>,
+  p: ComparedPeriod & { kind: "hours" },
   prevHours: HourRow[],
   curHours: readonly HourRow[],
-) => ({
+): ComparisonData => ({
+  compared: p,
   previous: hourTotals(prevHours, p.prevFromHour, p.prevToHour),
   previousRows: { kind: "hours" as const, day: p.prevDay, fromHour: p.prevFromHour, hours: prevHours },
   current: hourTotals(curHours, p.fromHour, p.toHour),
@@ -69,9 +96,7 @@ const EMPTY_DATA = {
   loading: false,
   stats: null,
   filterInfo: null,
-  previous: null,
-  previousRows: null,
-  current: null,
+  ...NO_COMPARISON,
   hours: null,
   realtime: null,
   recut: false,
@@ -146,10 +171,12 @@ export function createSiteStore({
       site,
       canister,
       range: p.range,
+      compare: readCompare(rawSearch),
       day: p.range === NOTE_RANGE ? parseDay(rawSearch) : null,
       from: null,
       to: null,
       zone: p.tz === "utc" ? "utc" : "local",
+      view: new URLSearchParams(rawSearch).get("view") === "hours" ? "hours" : "time",
       siteZone: UTC_SITE_ZONE,
       metric: p.metric,
       filters: readFilters(rawSearch),
@@ -159,6 +186,7 @@ export function createSiteStore({
       live: null,
       sites: [],
       owner: false,
+      isPublic: null,
       notes: [],
       noteError: "",
       goals: IDLE_GOALS,
@@ -339,7 +367,11 @@ export function createSiteStore({
       }),
       filters,
     );
-    return (targetSite === state.site && wantedFunnel && funnelLib?.withFunnel(path, state.funnels.selected)) || path;
+    const reportPath =
+      (targetSite === state.site && wantedFunnel && funnelLib?.withFunnel(path, state.funnels.selected)) || path;
+    const compare = compareParam(state.compare);
+    const viewPath = state.view === "hours" ? `${reportPath}&view=hours` : reportPath;
+    return compare === null ? viewPath : `${viewPath}&compare=${encodeURIComponent(compare)}`;
   }
 
   function writeUrl(): void {
@@ -376,28 +408,20 @@ export function createSiteStore({
       partial: result.partial,
       clipped: firstDay === null || firstDay > from || range === "12m",
     };
-    let change: { previous: ChangeStats | null; previousRows: SiteState["previousRows"]; current: ChangeStats | null } =
-      { previous: null, previousRows: null, current: null };
+    let change: ComparisonData = NO_COMPARISON;
     if (prevPeriod && firstDay !== null) {
       const prevStart = prevPeriod.kind === "days" ? prevPeriod.from : prevPeriod.prevDay;
       if (prevStart >= firstDay) {
         try {
           if (prevPeriod.kind === "days") {
             const p = (await read(prevPeriod.from, prevPeriod.to)).result;
-            if (p) {
-              change = {
-                previous: asSiteStats(p, prevPeriod.from),
-                previousRows: { ...prevPeriod, days: p.days, durations: p.durations },
-                current: null,
-              };
-            }
+            if (p) change = daysChange(prevPeriod, asSiteStats(p, prevPeriod.from));
           } else {
-            const p = (await read(prevPeriod.prevDay, prevPeriod.prevDay)).result;
-            if (p)
-              change = hoursChange(prevPeriod, filteredHoursToUtc(p.hours, prevPeriod.prevDay, offsets), hours ?? []);
+            const p = (await read(prevStart, prevStart)).result;
+            if (p) change = hoursChange(prevPeriod, filteredHoursToUtc(p.hours, prevStart, offsets), hours ?? []);
           }
         } catch {
-          change = { previous: null, previousRows: null, current: null };
+          change = NO_COMPARISON;
         }
         if (id !== seq) return;
       }
@@ -482,7 +506,7 @@ export function createSiteStore({
     stopPoll();
     stopRealtime();
     const id = ++seq;
-    const { range } = state;
+    const { range, compare } = state;
     try {
       const offsets = state.siteZone.offsets;
       const today = currentToday();
@@ -497,7 +521,7 @@ export function createSiteStore({
       const kind = seriesKind(range, { from, to, today });
       const goals = range === "realtime" ? IDLE_GOALS : LOADING_GOALS;
       if (state.stats !== null) {
-        emit({ from, to, loading: true, previous: null, previousRows: null, current: null, goals });
+        emit({ from, to, loading: true, ...NO_COMPARISON, goals });
       } else {
         emit({ from, to, status: "loading", error: "", loading: false, goals });
       }
@@ -508,6 +532,7 @@ export function createSiteStore({
         today,
         nowMs: now(),
         oldestDay: today - (RETENTION_DAYS - 1),
+        compare,
         offsets,
       });
       const filters = state.filters;
@@ -570,20 +595,15 @@ export function createSiteStore({
           return;
         }
       }
-      let change: {
-        previous: ChangeStats | null;
-        previousRows: SiteState["previousRows"];
-        current: ChangeStats | null;
-      } = { previous: null, previousRows: null, current: null };
+      let change: ComparisonData = NO_COMPARISON;
       if (prevPeriod?.kind === "days" && previous) {
-        const previousStats = previous as SiteStats;
-        change = {
-          previous: previousStats,
-          previousRows: { ...prevPeriod, days: previousStats.days, durations: previousStats.durations },
-          current: null,
-        };
-      } else if (prevPeriod?.kind === "hours" && previous) {
-        change = hoursChange(prevPeriod, previous as HourRow[], (extra as HourRow[] | null) ?? []);
+        change = daysChange(prevPeriod, previous as SiteStats);
+      } else if (
+        prevPeriod?.kind === "hours" &&
+        Array.isArray(previous) &&
+        (compare.mode !== "year" || previous.length)
+      ) {
+        change = hoursChange(prevPeriod, previous, (extra as HourRow[] | null) ?? []);
       }
       emit({
         status: "ready",
@@ -593,6 +613,7 @@ export function createSiteStore({
         filterInfo: null,
         recut,
         ...change,
+        previousUnread: !!prevPeriod && change === NO_COMPARISON,
         hours: kind === "hour" ? (extra as HourRow[]) : null,
         realtime: range === "realtime" ? (extra as Realtime) : null,
       });
@@ -626,15 +647,18 @@ export function createSiteStore({
     try {
       const zonePromise = settled(() => client.siteTimeZone(site), UTC_SITE_ZONE);
       let ids: string[] = [];
+      let isPublic: boolean | null = null;
       try {
         if (signedIn) {
           const listed = await client.listSites();
           if (started !== session) return;
           ids = listed.map((s) => s.id);
+          isPublic = listed.find((s) => s.id === site)?.isPublic ?? null;
           isOwner = true;
         } else {
           ids = await client.listPublicSites();
           if (started !== session) return;
+          if (ids.includes(site)) isPublic = true;
         }
       } catch {
         if (started !== session) return;
@@ -668,6 +692,7 @@ export function createSiteStore({
         sites: sitesWith(ids, site),
         notes: Array.isArray(listedNotes) ? listedNotes : [],
         owner: isOwner,
+        isPublic,
         siteZone,
         funnels: { ...listedFunnels, selected },
       });
@@ -709,6 +734,13 @@ export function createSiteStore({
       writeUrl();
       void load();
     },
+    selectCompare(compare: Compare) {
+      if (compareParam(compare) === compareParam(state.compare)) return;
+      state = { ...state, compare };
+      writeUrl();
+      if (client) void load();
+      else notify();
+    },
     selectMetric(id: string) {
       if (!METRICS.some((m) => m.id === id) || id === state.metric) return;
       state = { ...state, metric: id };
@@ -720,6 +752,20 @@ export function createSiteStore({
       state = { ...state, zone };
       writeUrl();
       notify();
+    },
+    selectView(view: ChartView) {
+      if ((view !== "time" && view !== "hours") || view === state.view) return;
+      state = { ...state, view };
+      writeUrl();
+      notify();
+    },
+    async hourly(fromHour: number, toHour: number) {
+      if (!client) return null;
+      try {
+        return await client.hourly(site, fromHour, toHour);
+      } catch {
+        return null;
+      }
     },
     setFilter(filter: Filter) {
       changeFilters(setFilter(state.filters, filter));

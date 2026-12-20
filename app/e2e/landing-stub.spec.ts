@@ -50,18 +50,6 @@ test("the range and metric switches change the sentence and the bars", async ({ 
   await expect(panel.locator('[data-metric="views"]')).toHaveAttribute("aria-pressed", "true");
 });
 
-test("the keys T and W change the range", async ({ page }) => {
-  await page.goto(`${base}/`);
-  const panel = page.locator("#preview");
-  await expect(panel).toBeVisible();
-  await page.keyboard.press("t");
-  await expect(panel.locator(".land-panel-sentence")).toContainText("last 30 days");
-  await expect(panel.locator(".land-panel-bar")).toHaveCount(30);
-  await page.keyboard.press("w");
-  await expect(panel.locator(".land-panel-sentence")).toContainText("last 7 days");
-  await expect(panel.locator(".land-panel-bar")).toHaveCount(7);
-});
-
 test("the chart reads a day with the arrow keys and Escape goes back", async ({ page }) => {
   await page.goto(`${base}/`);
   const panel = page.locator("#preview");

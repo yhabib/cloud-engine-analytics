@@ -1,13 +1,18 @@
 import { expect, step, test } from "./helpers.ts";
 
 const SITE = "/site/?id=landing";
-const note = (page: import("@playwright/test").Page) => page.locator("[data-visitors-note]");
+const note = (page: import("@playwright/test").Page) => page.locator("#visitors-note[data-visitors-note]");
 
 test("a multi-day range explains that visitors are a sum of daily unique visitors", async ({ page }) => {
   await step(page, "open the last 30 days", async () => {
     await page.goto(`${SITE}&range=30d`);
-    await expect(note(page)).toBeVisible();
-    await expect(note(page)).toContainText("sum of each day's unique visitors");
+    const footnote = page.locator("#chart-foot").locator("#visitors-note[data-visitors-note]");
+    await expect(footnote).toBeHidden();
+    await page.getByRole("button", { name: "About these numbers" }).click();
+    await expect(footnote).toBeVisible();
+    await expect(footnote).toHaveText(
+      "Visitors are the sum of each day's unique visitors: someone who came on two days counts twice.",
+    );
     const tile = page.locator('[data-metric="visitors"]');
     await expect(tile).toHaveAttribute("title", /sum of each day's unique visitors/);
     await expect(tile).toHaveAttribute("aria-describedby", "visitors-note");

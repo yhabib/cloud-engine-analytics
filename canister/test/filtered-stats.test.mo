@@ -36,7 +36,7 @@ func ev(name : Text, value : Text) : Hits.Input = { pv("/") with eventName = nam
 func rec(s : Hits.State, v : Text, t : Int, i : Hits.Input, newSession : Bool) : Hits.State =
   Hits.record(s, "a", v, t, i, newSession, Hits.maxRowsPerDay);
 
-func f(dimension : Text, keys : [Text]) : Types.Filter = { dimension; keys };
+func f(dimension : Text, keys : [Text]) : Types.Filter = { dimension; keys; op = null };
 
 func run(s : Hits.State, from : Nat, to : Nat, fs : [Types.Filter], now : Int) : Types.FilteredStats {
   switch (FilteredStats.compute(s, "a", from, to, fs, [], now, big)) {

@@ -4,9 +4,16 @@ import {
   axisLabels,
   barHeights,
   barText,
+  brushRange,
+  brushText,
+  bucketWhen,
   chartLabel,
+  firstDataIndex,
   gridLines,
   niceMax,
+  noDataLabel,
+  barPath,
+  partialIndex,
   plotCoordinates,
   scaleTop,
   seriesValues,
@@ -60,11 +67,11 @@ test("barHeights and gridLines", () => {
   assert.deepEqual(barHeights([5], 0), [0]);
   assert.deepEqual(
     gridLines(2000, "visitors").map((g) => g.label),
-    ["2,000", "1,000"],
+    ["2,000", "", "1,000", ""],
   );
   assert.deepEqual(
     gridLines(1, "views-per-session").map((g) => g.label),
-    ["1.0", "0.5"],
+    ["1.0", "", "0.5", ""],
   );
 });
 
@@ -91,6 +98,26 @@ test("chartLabel", () => {
   assert.match(chartLabel("Visitors", "12m"), /each month\. .* a month\.$/);
 });
 
+test("brushRange clamps, orders and sums inclusive days, trimming future buckets", () => {
+  const series = mk([1123, 2000, 3123, 4000, 5000]);
+  series[3].future = true;
+  series[4].future = true;
+  const expected = { from: day(4), to: day(2), first: 0, last: 2, days: 3, visitors: 6246 };
+  assert.deepEqual(brushRange(0, 4, series), expected);
+  assert.deepEqual(brushRange(8, -1, series), expected);
+  assert.deepEqual(brushText(expected), { dates: "Nov 29 to Dec 1", value: "6,246", unit: "visitors in 3 days" });
+  assert.equal(brushRange(2, 4, series), null);
+});
+
+test("brushRange requires at least two day buckets", () => {
+  const series = mk([7, 8, 9]);
+  assert.equal(brushRange(1, 1, series), null);
+  delete series[1].start;
+  assert.equal(brushRange(0, 2, series), null);
+  assert.equal(brushRange(0, 1, series), null);
+  assert.equal(brushRange(0, 1, []), null);
+});
+
 test("barHeights gives null for null values", () => {
   assert.deepEqual(barHeights([null, 0.5, 0], 1), [null, 50, 0]);
 });
@@ -98,11 +125,11 @@ test("barHeights gives null for null values", () => {
 test("gridLines for bounce-rate reads as percents", () => {
   assert.deepEqual(
     gridLines(0.5, "bounce-rate").map((g) => g.label),
-    ["50%", "25%"],
+    ["50%", "", "25%", ""],
   );
   assert.deepEqual(
     gridLines(1, "bounce-rate").map((g) => g.label),
-    ["100%", "50%"],
+    ["100%", "", "50%", ""],
   );
 });
 
@@ -205,7 +232,7 @@ test("scale labels follow the data and bounce rates stay within 100%", () => {
   ] as const) {
     assert.deepEqual(
       gridLines(scaleTop([max, 1], "visitors"), "visitors").map(({ label }) => label),
-      [top, half],
+      [top, "", half, ""],
     );
   }
   assert.equal(scaleTop([0.9, 1.1], "bounce-rate"), 1);
@@ -216,7 +243,7 @@ test("scale labels follow the data and bounce rates stay within 100%", () => {
   assert.equal(scaleTop([4000], "visit-duration"), 7200);
   assert.deepEqual(
     gridLines(scaleTop([92], "visit-duration"), "visit-duration").map(({ label }) => label),
-    ["2m 00s", "1m 00s"],
+    ["2m 00s", "", "1m 00s", ""],
   );
   assert.equal(
     barText(
@@ -233,25 +260,92 @@ test("scale labels follow the data and bounce rates stay within 100%", () => {
 });
 
 test("bar coordinates align with their buckets and keep zeros and gaps distinct", () => {
-  const { points } = plotCoordinates([10, 0, null, 0.1], 20, { width: 40, height: 100 });
+  const { points } = plotCoordinates([10, 0, null, 0.1], 20, { width: 100, height: 100 });
   assert.deepEqual(
     points.map((point) => point?.bar ?? null),
     [
-      { x: 1, y: 50, width: 8, height: 50 },
-      { x: 11, y: 100, width: 8, height: 0 },
+      { x: 4.75, y: 50, width: 15.5, height: 50 },
+      { x: 29.75, y: 100, width: 15.5, height: 0 },
       null,
-      { x: 31, y: 98, width: 8, height: 2 },
+      { x: 79.75, y: 98, width: 15.5, height: 2 },
     ],
   );
 });
 
-test("line coordinates leave a gap for a missing value", () => {
-  const size = { width: 50, height: 100 };
-  assert.equal(
-    plotCoordinates([10, 5, null, 0, 20], 20, size).line,
-    "M5.00 50.00 L5.00 50.00 L15.00 75.00 M35.00 100.00 L35.00 100.00 L45.00 0.00",
-  );
-  assert.equal(plotCoordinates([], 20, size).line, "");
+test("a bar is 62% of its slot, from 3 px to 40 px", () => {
+  const size = { width: 1000, height: 100 };
+  const width = (count: number) => plotCoordinates(Array(count).fill(10), 20, size).points[0]?.bar.width ?? 0;
+  assert.equal(Number(width(30).toFixed(1)), 20.7);
+  assert.equal(width(7), 40);
+  assert.equal(width(2), 40);
+  assert.equal(width(400), 2.5); // never wider than the slot
+  assert.equal(plotCoordinates(Array(250).fill(10), 20, size).points[0]?.bar.width, 3);
+  assert.deepEqual(plotCoordinates([10, 20], 20, size).previousBars, []);
+});
+
+test("two bars in a slot are 38% of the slot each, 20 px at most, 2 px apart", () => {
+  const size = { width: 1000, height: 100 };
+  const pair = plotCoordinates([10, 20], 20, size, [5, 10]);
+  assert.equal(pair.paired, true);
+  assert.equal(pair.points[0]?.bar.width, 20);
+  assert.equal(pair.previousBars[0]?.width, 20);
+  // previous on the left, current on the right, one slot
+  assert.equal((pair.previousBars[0]?.x ?? 0) + 20 + 2, pair.points[0]?.bar.x);
+  assert.ok((pair.points[0]?.bar.x ?? 0) + 20 <= 500);
+  const thirty = plotCoordinates(Array(30).fill(10), 20, size, Array(30).fill(5));
+  assert.equal(Number(thirty.points[0]?.bar.width.toFixed(2)), 12.67);
+  assert.equal(Number(thirty.previousBars[0]?.width.toFixed(2)), 12.67);
+});
+
+test("a slot under 9 px with a comparison puts a thinner current bar over the previous one", () => {
+  const { points, previousBars, paired, slot } = plotCoordinates([10, 20], 20, { width: 16, height: 100 }, [10, 20]);
+  assert.equal(slot, 8);
+  assert.equal(paired, false);
+  const current = points[0]?.bar;
+  const before = previousBars[0];
+  assert.ok(current && before);
+  assert.ok(current.width < before.width);
+  assert.equal(current.x + current.width / 2, before.x + before.width / 2);
+});
+
+test("the first slot with data marks the days before the first stored day", () => {
+  const series = mk([0, 0, 0, 4, 5]).map((b, i) => ({ ...b, start: 100 + i }));
+  assert.equal(firstDataIndex(series, 103), 3);
+  assert.equal(firstDataIndex(series, 100), 0);
+  assert.equal(firstDataIndex(series, 90), 0);
+  assert.equal(firstDataIndex(series, 200), 0);
+  assert.equal(firstDataIndex(series, null), 0);
+  assert.equal(noDataLabel(Date.UTC(2026, 11, 3) / D), "No data before Dec 3");
+});
+
+test("previous bars line up with the current slots when the previous series is shorter", () => {
+  const { previousBars, points } = plotCoordinates([1, 2, 3, 4], 4, { width: 400, height: 100 }, [4, null, 2]);
+  assert.equal(previousBars.length, 4);
+  assert.equal(previousBars[1], null);
+  assert.equal(previousBars[3], null);
+  assert.equal(previousBars[0]?.height, 100);
+  assert.equal(previousBars[2]?.height, 50);
+  assert.ok((previousBars[2]?.x ?? 0) < (points[2]?.bar.x ?? 0));
+  assert.ok((previousBars[2]?.x ?? 0) > 200);
+});
+
+test("a bar path is round at the top and square at the base", () => {
+  assert.equal(barPath({ x: 10, y: 20, width: 8, height: 30 }, 4), "M10 50V24a4 4 0 0 1 4 -4h0a4 4 0 0 1 4 4V50Z");
+  assert.match(barPath({ x: 0, y: 98, width: 8, height: 2 }, 4), /^M0 100V100a2 2 /);
+});
+
+test("the partial bucket is today, this month or this hour, and none for minutes", () => {
+  const today = Math.floor(Date.UTC(2026, 11, 6) / D);
+  const days = mk([1, 2, 3]).map((b, i) => ({ ...b, start: today - 2 + i }));
+  assert.equal(partialIndex(days, "day", today, 0), 2);
+  assert.equal(partialIndex(days, "day", today + 5, 0), -1);
+  const months = [Date.UTC(2026, 10, 1), Date.UTC(2026, 11, 1)].map((t) => ({ ...mk([1])[0], start: t / D }));
+  assert.equal(partialIndex(months, "month", today, 0), 1);
+  assert.equal(partialIndex(months.slice(0, 1), "month", today, 0), -1);
+  const now = Date.UTC(2026, 11, 6, 15, 0, 40);
+  const hours = [14, 15, 16].map((h) => ({ ...mk([1])[0], hour: Math.floor(Date.UTC(2026, 11, 6, h) / 3600000) }));
+  assert.equal(partialIndex(hours, "hour", today, now), 1);
+  assert.equal(partialIndex(hours, "minute", today, now), -1);
 });
 
 test("custom and note ranges label actual dates, and hourly ticks follow the selected zone", () => {
@@ -335,4 +429,13 @@ test("barText and chartLabel use the site zone name", () => {
     chartLabel("Visitors", "today", "hour", "utc", nz),
     "Visitors for each hour (UTC). Use the arrow keys to read an hour.",
   );
+});
+
+test("bucketWhen names a day, a month, an hour and a minute", () => {
+  const start = Math.floor(Date.UTC(2026, 10, 30) / D);
+  assert.equal(bucketWhen({ start }, "day"), "Monday, Nov 30");
+  assert.equal(bucketWhen({ start }, "day", "utc", undefined, true), "Nov 30");
+  assert.equal(bucketWhen({ start }, "month"), "November");
+  assert.equal(bucketWhen({ start, hour: start * 24 + 14 }, "hour"), "from 14:00 to 15:00 UTC");
+  assert.equal(bucketWhen({ minute: 5, label: "14:05" }, "minute"), "14:05 UTC");
 });

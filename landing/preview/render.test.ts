@@ -100,14 +100,14 @@ test("panel sentences show all five metrics over both ranges", () => {
       views: "<b>50 page views</b>",
       sessions: "<b>25 sessions</b>",
       "views-per-session": "<b>2.0 views per session</b>",
-      "bounce-rate": "a <b>48% bounce rate</b>",
+      "bounce-rate": "a bounce rate of <b>48%</b>",
     },
     "30d": {
       visitors: "<b>70 visitors</b>",
       views: "<b>250 page views</b>",
       sessions: "<b>100 sessions</b>",
       "views-per-session": "<b>2.5 views per session</b>",
-      "bounce-rate": "an <b>80% bounce rate</b>",
+      "bounce-rate": "a bounce rate of <b>80%</b>",
     },
   };
   for (const range of ["7d", "30d"] as const) {
@@ -121,18 +121,11 @@ test("panel sentences show all five metrics over both ranges", () => {
   }
 });
 
-test("panel sentences use singular units and the article follows the rounded bounce rate", () => {
+test("panel sentences use singular units", () => {
   const one = { views: 1, sessions: 1, visitors: 1, bounces: 0 };
   assert.match(String(renderPanelSentence(one, "visitors", "7d")), /<b>1 visitor<\/b>/);
   assert.match(String(renderPanelSentence(one, "views", "7d")), /<b>1 page view<\/b>/);
   assert.match(String(renderPanelSentence(one, "sessions", "7d")), /<b>1 session<\/b>/);
-  for (const bounces of [8, 11, 18, 89]) {
-    const total = { ...one, sessions: 1000, bounces: bounces * 10 - 1 };
-    assert.match(
-      String(renderPanelSentence(total, "bounce-rate", "7d")),
-      new RegExp(`an <b>${bounces}% bounce rate</b>`),
-    );
-  }
   assert.equal(
     String(renderPanelSentence(zeroCounts, "bounce-rate", "7d")),
     "This page had <b>no bounce rate</b> in the <b>last 7 days</b>.",
@@ -144,7 +137,7 @@ test("panel day sentences use the selected metric and the UTC date", () => {
   assert.equal(String(renderPanelDaySentence(day, "visitors")), "This page had <b>16 visitors</b> on Thursday, Dec 3.");
   assert.equal(
     String(renderPanelDaySentence(day, "bounce-rate")),
-    "This page had a <b>47% bounce rate</b> on Thursday, Dec 3.",
+    "This page had a bounce rate of <b>47%</b> on Thursday, Dec 3.",
   );
 });
 
@@ -167,20 +160,20 @@ test("panel tiles show the five totals in order and only press the selected metr
   assert.match(String(renderPanelTiles(zeroCounts, "bounce-rate")), /<span>Bounce rate<\/span><strong>–<\/strong>/);
 });
 
-test("panel range buttons show their shortcut and pressed state", () => {
+test("panel range buttons show their pressed state", () => {
   for (const range of ["7d", "30d"] as const) {
     const buttons = String(renderPanelRange(range));
-    assert.match(buttons, new RegExp(`data-range="7d" aria-pressed="${range === "7d"}">7 days<kbd>W</kbd>`));
-    assert.match(buttons, new RegExp(`data-range="30d" aria-pressed="${range === "30d"}">30 days<kbd>T</kbd>`));
+    assert.match(buttons, new RegExp(`data-range="7d" aria-pressed="${range === "7d"}">7 days</button>`));
+    assert.match(buttons, new RegExp(`data-range="30d" aria-pressed="${range === "30d"}">30 days</button>`));
   }
 });
 
 test("panel bars round heights and mark only the last bar as today", () => {
   const values = [0, 3, 1];
   const bars = [
-    '<div class="land-panel-bar" style="height:0%;--i:0"></div>',
-    '<div class="land-panel-bar" style="height:100%;--i:1"></div>',
-    '<div class="land-panel-bar land-panel-bar--today" style="height:33.33%;--i:2">',
+    '<div class="land-panel-bar" style="height:0%"></div>',
+    '<div class="land-panel-bar" style="height:100%"></div>',
+    '<div class="land-panel-bar land-panel-bar--today" style="height:33.33%">',
   ].join("");
   assert.equal(String(renderPanelBars(values, false)), `${bars}</div>`);
   const you = '<span class="land-panel-you">you<span class="land-panel-you-rest"> are in this bar</span></span>';
@@ -202,11 +195,11 @@ test("the full panel shows the selected range and chart with a UTC axis", () => 
     markup,
     /class="land-panel-chart" tabindex="0" role="img" aria-label="Page views of this page for each day\. Use the arrow keys to read a day\."/,
   );
-  assert.match(markup, /class="land-panel-bars land-panel-bars--grow"/);
+  assert.match(markup, /class="land-panel-bars"/);
   assert.equal(markup.match(/class="land-panel-bar\b/g)?.length, 7);
   assert.match(
     markup,
-    /class="land-panel-bar land-panel-bar--today" style="height:66\.67%;--i:6"><span class="land-panel-you">/,
+    /class="land-panel-bar land-panel-bar--today" style="height:66\.67%"><span class="land-panel-you">/,
   );
   assert.equal(String(renderPanelAxis(today - 6)), "<span>Dec 1</span><span>Today</span>");
   assert.match(markup, /class="land-panel-axis"><span>Dec 1<\/span><span>Today<\/span>/);

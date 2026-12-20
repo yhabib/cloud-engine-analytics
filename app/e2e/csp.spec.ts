@@ -42,6 +42,7 @@ test("sign-in, dashboard, site page with map and settings run under the CSP", as
   });
   await step(page, "site page with the map", async () => {
     await page.goto("/site/?id=landing");
+    await page.getByRole("tab", { name: "Map", exact: true }).click();
     await expect(page.getByRole("group", { name: /Map of visitors by country/ })).toBeVisible();
     await expect(page.locator(".map-country--on").first()).toBeVisible();
     await noViolations(page);

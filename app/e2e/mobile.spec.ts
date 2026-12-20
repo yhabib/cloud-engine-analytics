@@ -1,4 +1,4 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { expect, step, test } from "./helpers.ts";
 
 const VIEWPORTS = [
@@ -18,7 +18,7 @@ const PAGES = [
   },
   {
     path: "/site/?id=landing",
-    ready: (p: Page) => p.getByRole("tablist", { name: "Sources" }),
+    ready: (p: Page) => p.getByRole("heading", { name: "Sources", exact: true }),
   },
   {
     path: "/settings/",
@@ -26,41 +26,21 @@ const PAGES = [
   },
 ];
 
-async function expectFocusRingInsideTablist(tablist: Locator, tab: Locator) {
-  await expect(tab).toBeFocused();
-  const [listRect, tabMetrics] = await Promise.all([
-    tablist.evaluate((el) => {
-      const r = el.getBoundingClientRect();
-      return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
-    }),
-    tab.evaluate((el) => {
-      const r = el.getBoundingClientRect();
-      const s = getComputedStyle(el);
-      const width = s.outlineStyle === "none" ? 0 : parseFloat(s.outlineWidth);
-      const offset = parseFloat(s.outlineOffset);
-      return {
-        left: r.left,
-        right: r.right,
-        top: r.top,
-        bottom: r.bottom,
-        spread: width + offset,
-      };
-    }),
-  ]);
-  expect(tabMetrics.spread).toBeGreaterThan(0);
-  expect(tabMetrics.left - tabMetrics.spread).toBeGreaterThanOrEqual(listRect.left - 0.5);
-  expect(tabMetrics.right + tabMetrics.spread).toBeLessThanOrEqual(listRect.right + 0.5);
-  expect(tabMetrics.top - tabMetrics.spread).toBeGreaterThanOrEqual(listRect.top - 0.5);
-  expect(tabMetrics.bottom + tabMetrics.spread).toBeLessThanOrEqual(listRect.bottom + 0.5);
-}
-
 for (const viewport of VIEWPORTS) {
   for (const { path, ready } of PAGES) {
     test(`${path} fits a ${viewport.width} px phone`, async ({ page }) => {
       await page.setViewportSize(viewport);
+      const sites = path === "/" || path === "/sites/";
+      if (sites) await page.addInitScript(() => localStorage.setItem("e2e-ledger-sites", "1"));
       await step(page, "load the page", async () => {
         await page.goto(path);
         await expect(ready(page)).toBeVisible();
+        if (sites) {
+          await expect(page.locator(".s-head")).toBeHidden();
+          await expect(page.locator('[data-site-card="retired"] .s-spark')).toBeHidden();
+          await expect(page.locator('[data-site-card="landing"] .s-meta')).toContainText("237 page views");
+          await expect(page.getByRole("button", { name: "Copy" })).toBeVisible();
+        }
         await page.evaluate(() => document.fonts.ready);
       });
       await step(page, "the page does not scroll sideways", async () => {
@@ -71,66 +51,40 @@ for (const viewport of VIEWPORTS) {
   }
 }
 
-test("the Sources tabs stay on one line and scroll inside their row at 360 px", async ({ page }) => {
+test("the Sources tabs are one menu button at 360 px", async ({ page }) => {
   await page.setViewportSize(VIEWPORTS[0]);
   await page.goto("/site/?id=landing");
-  const tablist = page.getByRole("tablist", { name: "Sources" });
-  await expect(tablist).toBeVisible();
-  await page.evaluate(() => document.fonts.ready);
+  const sources = page.locator(".ledger-section--sources");
+  await expect(sources.getByRole("tablist")).toBeHidden();
+  const button = sources.getByRole("button", { name: "Referrers", exact: true });
+  await expect(button).toBeVisible();
 
-  await step(page, "all tabs share one line", async () => {
-    const tops = await tablist.getByRole("tab").evaluateAll((tabs) => tabs.map((t) => t.getBoundingClientRect().top));
-    expect(tops).toHaveLength(5);
-    expect(new Set(tops).size).toBe(1);
+  await step(page, "the menu holds each tab", async () => {
+    await button.click();
+    const menu = page.getByRole("menu", { name: "Sources" });
+    await expect(menu.getByRole("menuitemradio")).toHaveText(["Referrers", "Source", "Medium", "Campaign", "Ref"]);
+    await expect(menu.getByRole("menuitemradio", { name: "Referrers" })).toHaveAttribute("aria-checked", "true");
   });
 
-  await step(page, "the row fits the screen and shows no scrollbar", async () => {
-    const box = await tablist.boundingBox();
-    expect(box!.x + box!.width).toBeLessThanOrEqual(360);
-    const bar = await tablist.evaluate((el) => (el as HTMLElement).offsetHeight - el.clientHeight);
-    expect(bar).toBe(0);
-  });
-
-  await step(page, "keyboard focus rings fit inside the tablist", async () => {
-    const referrers = tablist.getByRole("tab", { name: "Referrers", exact: true });
-    const source = tablist.getByRole("tab", { name: "Source", exact: true });
-    const ref = tablist.getByRole("tab", { name: "Ref", exact: true });
-    await referrers.focus();
-    await page.keyboard.press("ArrowRight");
-    await expectFocusRingInsideTablist(tablist, source);
-    await page.keyboard.press("ArrowLeft");
-    await expectFocusRingInsideTablist(tablist, referrers);
-    await page.keyboard.press("End");
-    await expectFocusRingInsideTablist(tablist, ref);
-    await page.keyboard.press("Home");
-  });
-
-  await step(page, "Ref can be clicked and shows its panel", async () => {
-    const ref = tablist.getByRole("tab", { name: "Ref", exact: true });
-    await ref.scrollIntoViewIfNeeded();
-    await ref.click();
-    await expect(ref).toHaveAttribute("aria-selected", "true");
-    await expect(page.locator(`#${await ref.getAttribute("aria-controls")}`)).toBeVisible();
+  await step(page, "Ref can be picked and shows its panel", async () => {
+    await page.getByRole("menuitemradio", { name: "Ref", exact: true }).click();
+    await expect(sources.getByRole("button", { name: "Ref", exact: true })).toBeVisible();
+    await expect(page.locator("#ledger-panel-refs")).toBeVisible();
+    await expect(page.locator("#ledger-panel-referrers")).toBeHidden();
   });
 });
 
-test("the Sources tab focus rings are not clipped on desktop (1280 px)", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/site/?id=landing");
-  const tablist = page.getByRole("tablist", { name: "Sources" });
-  await expect(tablist).toBeVisible();
-  await page.evaluate(() => document.fonts.ready);
-
-  await step(page, "keyboard focus rings fit inside the tablist", async () => {
-    const referrers = tablist.getByRole("tab", { name: "Referrers", exact: true });
-    const source = tablist.getByRole("tab", { name: "Source", exact: true });
-    const ref = tablist.getByRole("tab", { name: "Ref", exact: true });
-    await referrers.focus();
-    await page.keyboard.press("ArrowRight");
-    await expectFocusRingInsideTablist(tablist, source);
-    await page.keyboard.press("ArrowLeft");
-    await expectFocusRingInsideTablist(tablist, referrers);
-    await page.keyboard.press("End");
-    await expectFocusRingInsideTablist(tablist, ref);
-  });
+test("a scrub does not move the chart", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/site/?id=landing&range=30d");
+  const plot = page.locator("#plot").getByRole("img");
+  await plot.scrollIntoViewIfNeeded();
+  const before = await plot.boundingBox();
+  if (!before) throw new Error("Chart has no bounds");
+  const scroll = await page.evaluate(() => window.scrollY);
+  await page.mouse.move(before.x + before.width / 3, before.y + before.height / 2);
+  await expect(page.locator("#plot .plot-tip-date")).toBeVisible();
+  expect(await page.evaluate(() => window.scrollY)).toBe(scroll);
+  const after = await plot.boundingBox();
+  expect(after!.y).toBeCloseTo(before.y, 0);
 });

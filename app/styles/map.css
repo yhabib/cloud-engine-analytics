@@ -1,3 +1,7 @@
+.dash .map {
+  position: relative;
+}
+
 .dash .map-svg {
   display: block;
   width: 100%;
@@ -5,27 +9,98 @@
 }
 
 .dash .map-country {
-  fill: var(--dash-rule);
-  stroke: var(--dash-paper);
+  fill: color-mix(in srgb, var(--dash-ink) 9%, transparent);
+  stroke: var(--dash-surface);
   stroke-width: 0.5;
   vector-effect: non-scaling-stroke;
 }
 
 .dash .map-country--on {
-  fill: color-mix(in srgb, var(--dash-bar) var(--map-share), var(--dash-paper));
+  fill: color-mix(in oklab, var(--dash-data) var(--map-share), var(--dash-data-wash-2));
 }
 
-.dash .map-country:hover,
+.dash .map-country--pick {
+  cursor: pointer;
+}
+
+.dash .map-country--pressed,
 .dash .map-country:focus-visible {
   stroke: var(--dash-accent);
+  stroke-width: 1.5;
   outline: none;
 }
 
-.dash .map-readout {
-  min-height: 1.5em;
-  margin: 8px 0 0;
+@media (hover: hover) and (pointer: fine) {
+  .dash .map-country:hover {
+    stroke: var(--dash-accent);
+    stroke-width: 1.5;
+  }
+}
+
+.dash .map-tip {
+  position: absolute;
+  z-index: 4;
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: var(--dash-pop, var(--dash-paper));
+  box-shadow: var(
+    --dash-pop-shadow,
+    0 0 0 1px color-mix(in srgb, var(--dash-ink) 10%, transparent),
+    0 18px 40px -12px color-mix(in srgb, var(--dash-ink) 28%, transparent)
+  );
+  color: var(--dash-ink);
   font-family: var(--font-dash);
   font-size: var(--t-13);
-  line-height: 1.5;
-  color: var(--dash-ink-2);
+  pointer-events: none;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.dash .map-tip--show {
+  opacity: 1;
+}
+
+.dash .map-tip b {
+  font-weight: 600;
+}
+
+.dash .map-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.dash .map-legend {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  font-family: var(--font-dash);
+  font-size: var(--t-12);
+  font-variant-numeric: tabular-nums;
+  color: var(--dash-ink-3);
+}
+
+.dash .map-legend i {
+  flex: none;
+  width: 120px;
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--dash-data-wash-2), var(--dash-data));
+}
+
+.dash .map-legend-hint {
+  margin-left: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dash .map-tip {
+    transition: none;
+  }
 }

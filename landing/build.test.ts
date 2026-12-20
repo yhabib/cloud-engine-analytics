@@ -3,21 +3,11 @@ import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, extname, join } from "node:path";
-import { gzipSync } from "node:zlib";
 import type { Plugin, PluginBuild } from "esbuild";
 import { startTags as rawStartTags, visibleText } from "./html-helpers.mjs";
 import { uiDir } from "@cloud-engine-analytics/shared/paths.mjs";
 import { GITHUB_URL } from "@cloud-engine-analytics/shared/shell.mjs";
-import {
-  build,
-  formatKb,
-  renderHtml,
-  renderLandFooter,
-  openOutsideLinks,
-  renderLandHeader,
-  trackerFile,
-  trackerKb,
-} from "./build.ts";
+import { build, renderHtml, renderLandFooter, renderLandHeader } from "./build.ts";
 
 // startTags comes from an untyped .mjs file, so its attrs are inferred as {}; give them their real shape.
 type Tag = { name: string; attrs: Record<string, string | true | undefined> };
@@ -125,7 +115,6 @@ test("build writes the redirect pages and no dashboard or settings bundles", asy
       assert.ok(!existsSync(join(dir, f)), f);
     }
     assert.ok(existsSync(join(dir, "preview.js")));
-    assert.ok(existsSync(join(dir, "motion.js")));
     assert.ok(existsSync(join(dir, "receipt.js")));
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -151,36 +140,6 @@ test("build copies fonts, icon and _headers and emits Switzer @font-face rules",
     for (const r of rules) {
       assert.match(r, /font-display:\s*swap/);
       assert.match(r, /url\("\/fonts\/switzer-(400|500|600)\.woff2"\)/);
-    }
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
-test("formatKb rounds up to one decimal with 1 kB = 1000 bytes", () => {
-  assert.equal(formatKb(1400), "1.4");
-  assert.equal(formatKb(1401), "1.5");
-  assert.equal(formatKb(999), "1.0");
-  assert.equal(formatKb(1), "0.1");
-  assert.equal(formatKb(1000), "1.0");
-});
-
-test("renderHtml replaces every %TRACKER_KB% and defaults to empty", () => {
-  assert.equal(renderHtml("%TRACKER_KB% kB, %TRACKER_KB%", {}, { trackerKb: "1.4" }), "1.4 kB, 1.4");
-  assert.equal(renderHtml("[%TRACKER_KB%]", {}), "[]");
-  assert.equal(renderHtml("[%TRACKER_KB%]", {}, { trackerKb: "$&" }), "[$&]");
-});
-
-test("build computes the tracker size from the built file and leaves no placeholder", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "landing-kb-"));
-  try {
-    await build(dir, { ANALYTICS_CANISTER_ID: A });
-    const kb = formatKb(gzipSync(readFileSync(join(dir, "tracker.js"))).length);
-    assert.equal(kb, trackerKb());
-    assert.equal(trackerKb(trackerFile), kb);
-    assert.equal(renderHtml("%TRACKER_KB%", {}, { trackerKb: trackerKb() }), kb);
-    for (const f of ["index.html", "docs/index.html"]) {
-      if (existsSync(join(dir, f))) assert.ok(!readFileSync(join(dir, f), "utf8").includes("%TRACKER_KB%"), f);
     }
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -237,7 +196,7 @@ function markerPlugin(pattern: RegExp, marker: string, counter: { calls: number 
 
 function snapshot(dir: string): Map<string, string> {
   const out = new Map<string, string>();
-  for (const f of ["redirect.js", "preview.js", "motion.js"].map((n) => join(dir, n)))
+  for (const f of ["redirect.js", "preview.js", "receipt.js"].map((n) => join(dir, n)))
     out.set(f.slice(dir.length), readFileSync(f, "utf8"));
   for (const f of readdirSync(join(dir, "ui")).sort()) out.set(`/ui/${f}`, readFileSync(join(dir, "ui", f), "utf8"));
   return out;
@@ -250,7 +209,7 @@ test("build passes plugins to every bundle", async () => {
     const plugin = markerPlugin(/redirect\.ts$/, "plugin-marker-landing", counter);
     await build(dir, {}, { plugins: [plugin] });
     assert.ok(readFileSync(join(dir, "redirect.js"), "utf8").includes("plugin-marker-landing"));
-    assert.equal(counter.calls, 5);
+    assert.equal(counter.calls, 2);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -276,11 +235,10 @@ test("renderLandHeader(landing) has the shared header without aria-current", () 
   const hrefs = tags.filter((t) => t.name === "a").map((t) => t.attrs.href);
   assert.deepEqual(hrefs, [
     "/index.html",
-    "#receipt",
-    "#compare",
+    "#zero",
     "#features",
+    "#compare",
     "#install",
-    "#cost",
     "/docs/index.html",
     "%GITHUB_URL%",
     "%APP_URL%/site/?id=landing",
@@ -299,11 +257,10 @@ test("renderLandHeader(docs) links to the landing sections and marks Docs curren
     links.map((t) => t.attrs.href),
     [
       "/index.html",
-      "/index.html#receipt",
-      "/index.html#compare",
+      "/index.html#zero",
       "/index.html#features",
+      "/index.html#compare",
       "/index.html#install",
-      "/index.html#cost",
       "/docs/index.html",
       "%GITHUB_URL%",
       "%APP_URL%/site/?id=landing",
@@ -329,78 +286,51 @@ test("renderLandFooter has the shared footer", () => {
   assert.equal(tags.filter((t) => t.name === "footer" && t.attrs.class === "land-footer").length, 1);
   assert.deepEqual(
     tags.filter((t) => t.name === "a").map((t) => t.attrs.href),
-    ["/docs/index.html", "%APP_URL%/site/?id=landing", "%GITHUB_URL%", openCloudUrl, boardUrl],
+    ["/docs/index.html", "%APP_URL%/site/?id=landing", "%GITHUB_URL%", boardUrl, openCloudUrl],
   );
   const text = visibleText(out);
   assert.ok(text.includes("Cloud Engine Analytics"));
-  assert.ok(text.includes("Built for cloud engines on the Internet Computer"));
-  assert.ok(text.includes("Built by AI agents on icp-board"));
+  assert.ok(text.includes("Live dashboard"));
+  assert.ok(
+    out
+      .replace(/<[^>]+>/g, "")
+      .includes("Built by AI agents on icp-board, for cloud engines on the Internet Computer."),
+  );
 });
 
 test("built pages open links to other hosts in a new tab and keep same-host links in the tab", async () => {
-  for (const env of [{}, { APP_CANISTER_ID: "bbbbb-ccccc-ddddd-eeeee-cai" }]) {
-    const dir = mkdtempSync(join(tmpdir(), "landing-build-"));
-    try {
-      await build(dir, env);
-      for (const page of ["index.html", "docs/index.html"]) {
-        const pageUrl = `https://${L}.icp.net/${page === "index.html" ? "" : page}`;
-        const out = readFileSync(join(dir, page), "utf8");
-        const newTab = new Set<string>();
-        for (const { name, attrs } of startTags(out)) {
-          const { href, rel, target } = attrs;
-          if (name !== "a" || typeof href !== "string") continue;
-          const label = `${page}: ${href}`;
-          if (new URL(href, pageUrl).host !== new URL(pageUrl).host) {
-            newTab.add(href);
-            assert.equal(target, "_blank", label);
-            assert.ok(typeof rel === "string" && rel.split(/\s+/).includes("noopener"), label);
-          } else {
-            assert.equal(target, undefined, label);
-          }
-        }
-        assert.ok(newTab.has(openCloudUrl), page);
-        assert.ok(newTab.has(boardUrl), page);
-        assert.ok(newTab.has(GITHUB_URL), page);
-        if ("APP_CANISTER_ID" in env)
-          assert.ok(newTab.has("https://bbbbb-ccccc-ddddd-eeeee-cai.icp.net/site/?id=landing"));
-        for (const href of newTab) {
-          if (href.startsWith(openCloudUrl) || href.startsWith(boardPagePrefix)) {
-            assert.ok(href === openCloudUrl || href === boardUrl, `${page}: ${href}`);
-          }
+  const dir = mkdtempSync(join(tmpdir(), "landing-build-"));
+  try {
+    await build(dir, { APP_CANISTER_ID: "bbbbb-ccccc-ddddd-eeeee-cai" });
+    for (const page of ["index.html", "docs/index.html"]) {
+      const pageUrl = `https://${L}.icp.net/${page === "index.html" ? "" : page}`;
+      const out = readFileSync(join(dir, page), "utf8");
+      const newTab = new Set<string>();
+      for (const { name, attrs } of startTags(out)) {
+        const { href, rel, target } = attrs;
+        if (name !== "a" || typeof href !== "string") continue;
+        const label = `${page}: ${href}`;
+        if (new URL(href, pageUrl).host !== new URL(pageUrl).host) {
+          newTab.add(href);
+          assert.equal(target, "_blank", label);
+          assert.ok(typeof rel === "string" && rel.split(/\s+/).includes("noopener"), label);
+        } else {
+          assert.equal(target, undefined, label);
         }
       }
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
+      assert.ok(newTab.has(openCloudUrl), page);
+      assert.ok(newTab.has(boardUrl), page);
+      assert.ok(newTab.has(GITHUB_URL), page);
+      assert.ok(newTab.has("https://bbbbb-ccccc-ddddd-eeeee-cai.icp.net/site/?id=landing"));
+      for (const href of newTab) {
+        if (href.startsWith(openCloudUrl) || href.startsWith(boardPagePrefix)) {
+          assert.ok(href === openCloudUrl || href === boardUrl, `${page}: ${href}`);
+        }
+      }
     }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
-});
-
-test("openOutsideLinks adds target and rel to absolute links", () => {
-  assert.equal(
-    openOutsideLinks('<a href="https://a.org/x?y=1#z">a</a> <a class="c" href=\'http://b.org\'>b</a>'),
-    '<a href="https://a.org/x?y=1#z" target="_blank" rel="noopener">a</a> <a class="c" href=\'http://b.org\' target="_blank" rel="noopener">b</a>',
-  );
-});
-
-test("openOutsideLinks leaves relative and fragment links and other tags unchanged", () => {
-  const html =
-    '<a href="/docs/index.html">d</a><a href="#install">i</a><a href="?x=1">q</a><a name="n">n</a><link href="https://a.org"><abbr title="https://a.org">x</abbr>';
-  assert.equal(openOutsideLinks(html), html);
-});
-
-test("openOutsideLinks merges into an existing rel and never writes noopener twice", () => {
-  assert.equal(
-    openOutsideLinks('<a rel="me" href="https://a.org">a</a>'),
-    '<a rel="me noopener" href="https://a.org" target="_blank">a</a>',
-  );
-  const once = openOutsideLinks(
-    '<a href="https://a.org" rel="noopener">a</a><a href="https://a.org" rel="noopener me" target="_self">b</a>',
-  );
-  assert.equal(
-    once,
-    '<a href="https://a.org" rel="noopener" target="_blank">a</a><a href="https://a.org" rel="noopener me" target="_blank">b</a>',
-  );
-  assert.equal(openOutsideLinks(once), once);
 });
 
 test("renderLandHeader throws for an unknown page", () => {

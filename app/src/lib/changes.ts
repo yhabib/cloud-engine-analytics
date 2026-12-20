@@ -1,9 +1,16 @@
-// The "what changed" sentence of the site page. Pure: no DOM, no network.
-import { countries } from "./countries.ts";
-import { type Count, formatNumber, type HourRow, NOTE_RANGE, rangeDays, type Row, type ZoneOffset } from "./shared.ts";
+// The previous period of the site page and the hour sums. Pure: no DOM, no network.
+import {
+  type Count,
+  dayOfIso,
+  type HourRow,
+  isoOfDay,
+  NOTE_RANGE,
+  rangeDays,
+  type Row,
+  seriesKind,
+  type ZoneOffset,
+} from "./shared.ts";
 import { dayHours, UTC_SITE_ZONE } from "./site-zone.ts";
-
-export type ChangeMetric = "visitors" | "views" | "sessions";
 
 export type ChangeStats = {
   total?: Partial<Count> | null;
@@ -14,129 +21,8 @@ export type ChangeStats = {
   browsers?: readonly Row[] | null;
   oses?: readonly Row[] | null;
   timeZones?: readonly Row[] | null;
+  countries?: readonly Row[] | null;
 };
-
-export type ChangeContributor = {
-  label: string;
-  delta: number;
-  amount: string;
-};
-
-export type ChangeSummary = {
-  metric: ChangeMetric;
-  name: string;
-  pct: number;
-  direction: "up" | "down" | "same";
-  lead: string;
-  contributors: ChangeContributor[];
-};
-
-const NAMES: Record<ChangeMetric, string> = {
-  visitors: "Visitors",
-  views: "Page views",
-  sessions: "Sessions",
-};
-const DEVICES: Record<string, string> = {
-  desktop: "Desktop",
-  mobile: "Mobile",
-  tablet: "Tablet",
-  unknown: "Unknown",
-};
-const MINUS = "−";
-
-const val = (row: Partial<Count> | null | undefined, m: ChangeMetric): number => Number(row?.[m]) || 0;
-
-type Dimension<R extends Row = Row> = {
-  rows: (s: ChangeStats) => readonly R[] | null | undefined;
-  skip?: (r: R) => boolean;
-  label: (r: R) => string;
-};
-
-const DIMENSIONS: readonly Dimension<Row & { name?: string }>[] = [
-  { rows: (s) => s.referrers, label: (r) => (r.key === "" || r.key === "(none)" ? "Direct" : r.key) },
-  { rows: (s) => s.paths, label: (r) => r.key },
-  { rows: (s) => s.utmSources, skip: (r) => r.key === "(none)", label: (r) => r.key },
-  { rows: (s) => countries(s.timeZones), label: (r) => r.name ?? r.key },
-  { rows: (s) => s.devices, label: (r) => (Object.hasOwn(DEVICES, r.key) ? DEVICES[r.key] : r.key) },
-  { rows: (s) => s.browsers, label: (r) => r.key },
-  { rows: (s) => s.oses, label: (r) => r.key },
-];
-
-function best(
-  dim: Dimension<Row & { name?: string }>,
-  stats: ChangeStats,
-  previous: ChangeStats,
-  m: ChangeMetric,
-  sign: number,
-): { delta: number; label: string } | null {
-  const cur = (dim.rows(stats) || []).filter((r) => !dim.skip?.(r));
-  const prev = (dim.rows(previous) || []).filter((r) => !dim.skip?.(r));
-  const keys = new Map<
-    string,
-    { cur?: Row & { name?: string }; prev?: Row & { name?: string }; row: Row & { name?: string } }
-  >();
-  for (const r of cur) if (!keys.has(r.key)) keys.set(r.key, { cur: r, row: r });
-  for (const r of prev) {
-    const e = keys.get(r.key);
-    if (e) e.prev = r;
-    else keys.set(r.key, { prev: r, row: r });
-  }
-  let top: { delta: number; label: string } | null = null;
-  for (const e of keys.values()) {
-    const delta = val(e.cur, m) - val(e.prev, m);
-    if (Math.sign(delta) !== sign || Math.abs(delta) < 1) continue;
-    if (!top || Math.abs(delta) > Math.abs(top.delta)) top = { delta, label: dim.label(e.row) };
-  }
-  return top;
-}
-
-export function describeChange({
-  stats,
-  previous,
-  metric,
-  rangeId,
-}: {
-  stats?: ChangeStats | null;
-  previous?: ChangeStats | null;
-  metric?: string;
-  rangeId?: string;
-} = {}): ChangeSummary | null {
-  if (rangeId === "realtime" || !stats || !previous) return null;
-  const m: ChangeMetric = metric === "views" || metric === "sessions" ? metric : "visitors";
-  const base = val(previous.total, m);
-  if (!base) return null;
-  const cur = val(stats.total, m);
-  const pct = Math.round((100 * (cur - base)) / base);
-  const name = NAMES[m];
-  if (pct === 0) {
-    return {
-      metric: m,
-      name,
-      pct: 0,
-      direction: "same",
-      lead: `${name} are about the same as in the previous period.`,
-      contributors: [],
-    };
-  }
-  const direction = pct > 0 ? "up" : "down";
-  const lead = `${name} are ${direction} ${formatNumber(Math.abs(pct))}%.`;
-
-  const sign = Math.sign(cur - base);
-  const found: Array<{ delta: number; label: string; i: number }> = [];
-  DIMENSIONS.forEach((dim, i) => {
-    const b = best(dim, stats, previous, m, sign);
-    if (b) found.push({ ...b, i });
-  });
-  found.sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta) || a.i - b.i);
-  const plural = name.toLowerCase();
-  const contributors: ChangeContributor[] = found.slice(0, 2).map((f) => {
-    const n = Math.abs(f.delta);
-    const amount = `${f.delta > 0 ? "+" : MINUS}${formatNumber(n)} ${n === 1 ? plural.slice(0, -1) : plural}`;
-    return { label: f.label, delta: f.delta, amount };
-  });
-
-  return { metric: m, name, pct, direction, lead, contributors };
-}
 
 export type PreviousPeriod =
   | { kind: "days"; from: number; to: number }
@@ -149,10 +35,58 @@ export type PreviousPeriod =
       prevToHour: number;
     };
 
+export type Compare =
+  | { mode: "off" }
+  | { mode: "previous" }
+  | { mode: "year" }
+  | { mode: "custom"; from: number; to: number };
+export const DEFAULT_COMPARE: Compare = { mode: "previous" };
+export type ComparedPeriod = PreviousPeriod & { label: string; dates: string };
+
+export function readCompare(search: string): Compare {
+  const mode = new URLSearchParams(search).get("compare");
+  if (mode === "off" || mode === "year") return { mode };
+  const dates = mode?.split("..");
+  if (dates?.length === 2) {
+    const from = dayOfIso(dates[0]);
+    const to = dayOfIso(dates[1]);
+    if (from !== null && to !== null && from <= to) return { mode: "custom", from, to };
+  }
+  return DEFAULT_COMPARE;
+}
+
+export function compareParam(compare: Compare): string | null {
+  if (compare.mode === "custom") return `${isoOfDay(compare.from)}..${isoOfDay(compare.to)}`;
+  return compare.mode === "previous" ? null : compare.mode;
+}
+
+const PREVIOUS_LABEL: Record<string, string> = {
+  today: "the same hours yesterday",
+  yesterday: "the day before",
+  "7d": "the 7 days before",
+  "30d": "the 30 days before",
+  "12m": "the 12 months before",
+  mtd: "the same days last month",
+};
+const DAY_MS = 86400000;
+const dateOptions = { timeZone: "UTC", month: "short", day: "numeric" } as const;
+const shortDay = new Intl.DateTimeFormat("en-US", dateOptions);
+const weekday = new Intl.DateTimeFormat("en-US", { ...dateOptions, weekday: "short" });
+
+export function comparedDates(from: number, to: number, today: number): string {
+  const year = new Date(today * DAY_MS).getUTCFullYear();
+  const format = (day: number) => {
+    const date = new Date(day * DAY_MS);
+    const dateYear = date.getUTCFullYear();
+    return (from === to ? weekday : shortDay).format(date) + (dateYear === year ? "" : `, ${dateYear}`);
+  };
+  return from === to ? format(from) : `${format(from)} – ${format(to)}`;
+}
+
 const HOUR_MS = 3600000;
 const monthStart = (day: number): number => rangeDays("mtd", day).from;
 
-// The period the change sentence compares with, or null when there is no equal, fully stored one.
+// The comparison range, or null when it is disabled or outside retention.
 export function previousPeriod({
   rangeId,
   from,
@@ -161,6 +95,7 @@ export function previousPeriod({
   nowMs,
   oldestDay,
   offsets = UTC_SITE_ZONE.offsets,
+  compare = DEFAULT_COMPARE,
 }: {
   rangeId: string;
   from: number;
@@ -169,38 +104,55 @@ export function previousPeriod({
   nowMs: number;
   oldestDay: number;
   offsets?: readonly ZoneOffset[];
-}): PreviousPeriod | null {
-  if (rangeId === "realtime" || rangeId === NOTE_RANGE) return null;
-  if (from === today && to === today && (rangeId === "today" || rangeId === "custom")) {
-    const { fromHour } = dayHours(offsets, today);
-    const k = Math.floor(nowMs / HOUR_MS) - fromHour;
-    if (k <= 0) return null;
-    const prevDay = today - 1;
+  compare?: Compare;
+}): ComparedPeriod | null {
+  if (compare.mode === "off" || rangeId === "realtime" || rangeId === NOTE_RANGE) return null;
+  const year = compare.mode === "year";
+  const custom = compare.mode === "custom" ? compare : null;
+  const elapsed = from === today && to === today && (rangeId === "today" || rangeId === "custom");
+  if (elapsed || ((year || custom) && seriesKind(rangeId, { from, to, today }) === "hour")) {
+    const { fromHour, toHour } = dayHours(offsets, from);
+    const end = elapsed ? Math.floor(nowMs / HOUR_MS) - 1 : toHour;
+    const prevDay = custom?.from ?? from - (year ? 364 : 1);
+    if (end < fromHour || prevDay < oldestDay) return null;
     const prev = dayHours(offsets, prevDay);
+    const dates = comparedDates(prevDay, prevDay, today);
     return {
       kind: "hours",
       fromHour,
-      toHour: fromHour + k - 1,
+      toHour: end,
       prevDay,
       prevFromHour: prev.fromHour,
-      prevToHour: Math.min(prev.fromHour + k - 1, prev.toHour),
+      prevToHour: elapsed ? Math.min(prev.fromHour + end - fromHour, prev.toHour) : prev.toHour,
+      label: custom ? dates : year ? "the same weekday last year" : "the same hours yesterday",
+      dates,
     };
   }
   let prevFrom: number;
   let prevTo: number;
-  if (rangeId === "mtd") {
+  const span = to - from + 1;
+  if (custom) {
+    prevFrom = custom.from;
+    prevTo = custom.to;
+  } else if (year) {
+    prevFrom = from - 364;
+    prevTo = to - 364;
+  } else if (rangeId === "mtd") {
     if (monthStart(from) !== from) return null;
-    const n = to - from + 1;
     prevFrom = monthStart(from - 1);
-    prevTo = prevFrom + n - 1;
+    prevTo = prevFrom + span - 1;
     if (prevTo >= from) return null;
   } else {
-    const span = to - from + 1;
     prevFrom = from - span;
     prevTo = from - 1;
   }
   if (prevFrom < oldestDay) return null;
-  return { kind: "days", from: prevFrom, to: prevTo };
+  const dates = comparedDates(prevFrom, prevTo, today);
+  if (custom) return { kind: "days", from: prevFrom, to: prevTo, label: dates, dates };
+  const label = year
+    ? "the same days last year"
+    : (PREVIOUS_LABEL[rangeId] ?? (span === 1 ? "the day before" : `the ${span.toLocaleString("en-US")} days before`));
+  return { kind: "days", from: prevFrom, to: prevTo, label, dates };
 }
 
 const FIELDS = ["views", "sessions", "visitors", "bounces"] as const;

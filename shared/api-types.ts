@@ -39,8 +39,10 @@ export type Stats = {
   pages: PageRow[];
   exitPages: PageRow[];
 };
+export type FilterOp = "is" | "isNot" | "contains";
 export type FilterDimension =
   | "path"
+  | "entryPage"
   | "referrer"
   | "utmSource"
   | "utmMedium"
@@ -55,7 +57,7 @@ export type FilterDimension =
   | "event"
   | "goal"
   | `prop:${string}`;
-export type Filter = { dimension: FilterDimension; keys: string[] };
+export type Filter = { dimension: FilterDimension; keys: string[]; op?: FilterOp };
 export type FilteredStats = {
   site: string;
   from: number;
@@ -141,11 +143,8 @@ export type Auth = {
 export type ZoneOffset = { from: number; minutes: number }; // from: Unix seconds
 export type SiteTimeZone = { zone: string; offsets: ZoneOffset[]; setAt: number | null; since: number | null }; // setAt: Unix milliseconds, since: day number, null if absent
 
-export type GeoInfo = { version: string; ipv4Records: number; ipv6Records: number; bytes: number };
-
 /** The client of the dashboard plus the methods only the settings page uses. */
 export type FullClient = Client & {
-  geoInfo(): Promise<GeoInfo>;
   resources(): Promise<{
     cycles: number;
     stableMemoryBytes: number;

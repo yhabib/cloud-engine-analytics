@@ -1,9 +1,10 @@
 import type { ComponentChildren } from "preact";
 import { FILTER_DAYS_NOTICE, FILTER_PARTIAL_NOTICE } from "../lib/filters.ts";
-import { conversionRate, funnelRows, percentText, stepLabel } from "../lib/funnels.ts";
+import { finishText, funnelRows, leftText, percentText, stepLabel } from "../lib/funnels.ts";
 import { grouped } from "../lib/ledger.ts";
 import { funnelsLink } from "../lib/links.ts";
 import { isoOfDay } from "../lib/shared.ts";
+import { RuledRows } from "./BarList.tsx";
 import type { SiteActions, SiteState } from "./types.ts";
 
 export const FUNNEL_HELP =
@@ -15,17 +16,27 @@ export function Funnels(props: { state: SiteState; actions: Pick<SiteActions, "s
   if (state.range === "realtime") return null;
 
   const { funnels } = state;
-  const shell = (children: ComponentChildren, empty = true) => (
-    <section class={empty ? "ledger-goals ledger-goals--empty" : "ledger-goals"} aria-labelledby="funnels-heading">
-      <h2 class="ledger-title" id="funnels-heading">
-        Funnels
-      </h2>
+  const title = (
+    <h2 class="ledger-title" id="funnels-heading">
+      Funnels
+    </h2>
+  );
+  const shell = (children: ComponentChildren) => (
+    <section class="ledger-goals ledger-goals--empty" aria-labelledby="funnels-heading">
+      {title}
       {children}
     </section>
   );
 
-  if (funnels.list === null && funnels.listError === "") return shell(<p class="ledger-line">Loading…</p>);
-  if (funnels.listError !== "")
+  if (!funnels.list && !funnels.listError) {
+    return (
+      <section class="ledger-goals" aria-labelledby="funnels-heading">
+        <div class="ledger-head">{title}</div>
+        <RuledRows count={3} />
+      </section>
+    );
+  }
+  if (funnels.listError)
     return shell(
       <p class="ledger-line" role="alert">
         {funnels.listError}
@@ -35,13 +46,15 @@ export function Funnels(props: { state: SiteState; actions: Pick<SiteActions, "s
   const list = funnels.list ?? [];
   if (list.length === 0) {
     return shell(
-      state.owner ? (
-        <p class="ledger-line">
-          No funnels yet. <a href={funnelsLink(state.site, state.canister)}>Add a funnel</a>
-        </p>
-      ) : (
-        <p class="ledger-line">This site has no funnels yet.</p>
-      ),
+      <p class="ledger-line">
+        {state.owner ? (
+          <>
+            No funnels yet. <a href={funnelsLink(state.site, state.canister)}>Add a funnel</a>
+          </>
+        ) : (
+          "This site has no funnels yet."
+        )}
+      </p>,
     );
   }
 
@@ -62,14 +75,12 @@ export function Funnels(props: { state: SiteState; actions: Pick<SiteActions, "s
   const help = <p class="ledger-note">{FUNNEL_HELP}</p>;
   const head = (
     <>
-      <h2 class="ledger-title" id="funnels-heading">
-        Funnels
-      </h2>
+      {title}
       {picker}
     </>
   );
 
-  if (funnels.status === "error" || funnels.status === "loading" || funnels.status === "idle" || !data) {
+  if (funnels.status !== "ready" || !data) {
     return (
       <section class="ledger-goals" aria-labelledby="funnels-heading">
         <div class="ledger-head">{head}</div>
@@ -78,7 +89,7 @@ export function Funnels(props: { state: SiteState; actions: Pick<SiteActions, "s
             {funnels.error}
           </p>
         ) : (
-          <p class="ledger-line">Loading…</p>
+          <RuledRows count={3} />
         )}
         {help}
       </section>
@@ -90,7 +101,7 @@ export function Funnels(props: { state: SiteState; actions: Pick<SiteActions, "s
     data.firstDay === null ||
     (state.from !== null && data.firstDay > state.from) ||
     state.range === "12m" ||
-    Boolean(state.filterInfo?.clipped);
+    state.filterInfo?.clipped;
 
   return (
     <section class="ledger-goals" aria-labelledby="funnels-heading">
@@ -98,17 +109,24 @@ export function Funnels(props: { state: SiteState; actions: Pick<SiteActions, "s
       <ol class="funnel-steps">
         {rows.map((row, i) => (
           <li class="funnel-step" key={i}>
-            <span class="funnel-label">{`${i + 1}. ${stepLabel(funnel.steps[i])}`}</span>
-            <span class="funnel-numbers">
-              <span>{`${grouped(row.visitors)} visitors`}</span>
-              <span class="ledger-of">{`${percentText(row.ofFirst)} of step 1`}</span>
-              {i > 0 ? <span class="ledger-of">{`${percentText(row.dropOff)} drop-off`}</span> : null}
-            </span>
-            <span class="funnel-bar" style={`width:${row.ofFirst ?? 0}%`} aria-hidden="true" />
+            <div class="funnel-top">
+              <span class="funnel-label">{stepLabel(funnel.steps[i])}</span>
+              <span class="funnel-visitors">
+                {grouped(row.visitors)}
+                <span class="visually-hidden"> visitors</span>
+              </span>
+              <span class="funnel-share">
+                {percentText(row.ofFirst)}
+                <span class="visually-hidden"> of step 1</span>
+              </span>
+            </div>
+            <div class="funnel-track">
+              <div class="funnel-fill" style={`width:${row.ofFirst ?? 0}%`} aria-hidden="true" />
+            </div>
+            <div class="funnel-left">{i === rows.length - 1 ? finishText(data.visitors) : leftText(row)}</div>
           </li>
         ))}
       </ol>
-      <p class="funnel-rate">{`Conversion rate: ${percentText(conversionRate(data.visitors))}`}</p>
       {help}
       {clipped ? (
         <p class="ledger-note">

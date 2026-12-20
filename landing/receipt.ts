@@ -17,8 +17,6 @@ export interface Receipt {
   system: string;
 }
 
-const LINE_STEP_MS = 70;
-
 const has = (ua: string, s: string): boolean => ua.includes(s);
 const anyOf = (ua: string, xs: string[]): boolean => xs.some((x) => ua.includes(x));
 
@@ -85,8 +83,10 @@ export function receiptOf(input: ReceiptInput): Receipt {
 }
 
 export interface ReceiptDeps extends ReceiptInput {
-  root: Pick<Document, "documentElement" | "querySelector" | "querySelectorAll">;
+  root: Pick<Document, "querySelector" | "querySelectorAll">;
   IntersectionObserver?: typeof IntersectionObserver;
+  /** navigator.webdriver: an automated browser sees the receipt at once. */
+  webdriver?: boolean;
 }
 
 export function mount(deps: ReceiptDeps): void {
@@ -109,15 +109,13 @@ export function mount(deps: ReceiptDeps): void {
     if (cell) cell.textContent = value;
   }
 
-  if (!root.documentElement.classList.contains("js-motion")) return;
-  root.querySelectorAll<HTMLElement>(".land-slip .land-slip-ln").forEach((line, i) => {
-    line.style.setProperty("transition-delay", `${i * LINE_STEP_MS}ms`);
-  });
+  // landing.css hides the lines of a .land-print slip until it gets land-in, unless motion is reduced.
   const Observer = deps.IntersectionObserver;
-  if (!Observer) {
-    slip.classList.add("land-in");
-    return;
-  }
+  if (!Observer || deps.webdriver) return;
+  root.querySelectorAll<HTMLElement>(".land-slip .land-slip-ln").forEach((line, i) => {
+    line.style.setProperty("--i", String(i));
+  });
+  slip.classList.add("land-print");
   const observer = new Observer((entries) => {
     for (const entry of entries) {
       if (!entry.isIntersecting) continue;
@@ -145,6 +143,7 @@ if (typeof document !== "undefined") {
     language: read(() => navigator.language),
     timeZone: read(() => Intl.DateTimeFormat().resolvedOptions().timeZone),
     userAgent: navigator.userAgent,
+    webdriver: navigator.webdriver,
     IntersectionObserver: typeof IntersectionObserver === "undefined" ? undefined : IntersectionObserver,
   });
 }

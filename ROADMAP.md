@@ -2,10 +2,6 @@
 
 Features that are not in the product yet. The order inside a part is the planned order. Nothing here has a date. [CHANGELOG.md](CHANGELOG.md) lists what is released.
 
-## Waits for a change outside this repository
-
-- Country of each page view from the IP. The IP-to-country table and its upload are done. The lookup waits for a change on the gateway.
-
 ## Next
 
 - Revenue on goals: a custom event carries an amount and a currency, and the Goals panel shows the revenue of each goal.
@@ -21,7 +17,6 @@ Tracker:
 
 Dashboard:
 
-- Hour-of-day view for ranges longer than one day.
 - Notes on the chart that all owners and viewers of a site see. Today a note stays in one browser.
 - Email reports.
 

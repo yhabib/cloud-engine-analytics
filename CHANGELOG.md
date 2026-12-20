@@ -11,11 +11,20 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ### Added
 
+- Analytics canister: a new query `get_api_doc()` returns a markdown guide to the API for an AI agent (day and hour numbers, read-only queries, filters, limits). Each caller can call it. It is a constant text.
+- Sites page: a signed-in user who is not an owner sees the line "You are signed in as a viewer. Owners see all sites.", with the principal, a Copy button and a link to Settings.
+- Dashboard app: the filter menu and address support "is not" (`!`), "contains" (`~`) and the Entry page dimension (`f.entryPage`), and filter chips show the condition.
+- Analytics canister: `Filter` takes an optional `op` (is, is not, contains) and there is a new filter dimension `entryPage`; callers that do not send `op` are unchanged.
+- Dashboard app: a filter chip opens the filter menu on its own dimension, so a value can be changed without removing the chip first.
+- Dashboard app: a sticky control bar under the sentence with the period as buttons, the live count and the comparison switch. The keys 1 to 6 pick the metric.
+- Dashboard app: a quiet top bar with a "Jump to" button (opens the keyboard shortcuts for now) and an account menu that holds the principal, the nav links on small screens and Sign out.
+- Site page: the Countries panel uses the countries from the IP when the range has them (else the time zones) and filters by `country`.
+- Dashboard app: the site chart draws thin bars (24 px at most), shows the previous period as a paired bar in the same slot, shades the bucket that is still filling ("Today so far"), draws Realtime as bars, and has a legend line under the axis. The bars grow only after a period change by pointer.
+- Analytics canister: takes the country of each page view from the `X-Country-Code` header of the gateway and stores only the country.
 - Site page: a Funnels panel shows the visitors, percent of step 1 and drop-off of each step of a funnel, and its conversion rate.
 - Settings: a Funnels section to add, reorder the steps of and remove the funnels of a site.
 - Analytics canister: it stores funnels (`set_funnels`, `list_funnels`) and the query `funnel` returns the visitors that reach each step over the last 90 days.
 - Revenue on goals: `cea.track(name, { revenue: { amount, currency } })` sends `a` and `q` on custom event beacons, the analytics canister stores them in version-3 raw-hit blocks (90 days) and returns `revenue` and `revenueCount` from `conversions`, and the Goals panel shows total and average revenue for goals with a currency.
-- Analytics canister: an IP-to-country table. The owner methods `geo_begin`, `geo_chunk` and `geo_commit` upload it and the public query `geo_info` reports it; `scripts/geo-update.mjs` converts DB-IP "IP to Country Lite" (CC BY 4.0) and uploads it. See Countries from IP in the README.
 - Site page: select an event in the Events panel to see its properties in tabs, and click a value to filter the page by it (`f.prop.<name>`).
 - Analytics canister: `filtered_stats` takes the optional last argument `recut` that groups the raw hits of the last 90 days by the days of the current zone of the site; old callers are unchanged.
 - Landing page: a section "Where a page view goes" compares the product with hosted and self-hosted analytics in three routes and a table; it replaces the sections "For teams with apps on a cloud engine." and the one that named two other products.
@@ -24,7 +33,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 - Dashboard app: the site page has a Goals panel with the visitors, conversions and conversion rate of each goal, and the goal filter (`f.goal`).
 - Dashboard app: the settings have a Goals section to add and remove the goals of a site.
 - Dashboard app: the Pages panel has an Engagement tab with time on page and scroll depth per page for sites that send the engagement beacon.
-- Landing: the hero shows a live dashboard panel with a range switch (7 or 30 days, keys W and T), five metric tiles, daily bars that read a day on hover or with the arrow keys, and the bar of today.
+- Landing: the hero shows a live dashboard panel with a range switch (7 or 30 days), five metric tiles, daily bars that read a day on hover or with the arrow keys, and the bar of today.
 - Analytics canister: the engagement beacon (`n=engagement` with `p`, `e`, `d` and `i`) stores time on page and scroll depth per site, UTC day and path, and `stats` returns them in the new `engagement` list; the tracker does not send it yet. See Beacons in the README.
 - Install: `scripts/install.sh --engine <name>` deploys to an engine by name.
 - Dashboard app: owners see a low-memory banner on each page when the memory used reaches 80 % of the limit or the guard is on, and the settings have a Canister section with the memory used, the limit and the backend version.
@@ -38,7 +47,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 - Dashboard app: the Pages panel has an Entry pages tab: the pages where sessions start, by entries.
 - Analytics canister: `stats` and `filtered_stats` return daily session duration sums in `durations`.
 - Dashboard app: the site page has a sixth tile, Visit duration, that shows the average duration per session and can be selected for daily and monthly charts.
-- Landing page: the headline words rise one after the other and the sections fade in as they scroll into view; the motion is off with reduced motion and without JavaScript.
+- Landing page: the receipt prints its lines one after the other when it scrolls into view; the motion is off with reduced motion and without JavaScript.
 - Releases: each release carries cloud-engine-analytics.tar.gz, a ready-to-deploy bundle (icp project bundle) that installs with only the icp CLI; it is listed in SHA256SUMS.
 - Dashboard app: a click on a row of Pages, Sources, Countries, Languages, Devices or Events filters the site page with `filtered_stats` (raw hits of the last 90 days); the filters are kept in the address as `f.<dimension>` parameters and shown as chips above the metric tiles.
 - Analytics canister: stores one small row for each accepted page view and custom event of the last 90 days (at most 500000 for each site and day), with no visitor hash, IP or User-Agent, and the owner-only query `raw_hit_days(site)`; `delete_site_data` and `remove_site` delete the rows.
@@ -48,10 +57,21 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 - Analytics canister: `system func inspect` rejects the admin update calls with "not an owner" before they run when the caller is neither an owner nor a controller.
 - Dashboard app: sends a Content-Security-Policy, `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin`.
 - Releases: `scripts/release.sh --live vX.Y.Z` checks that the live backend reports the version of the tag.
+- Dashboard app: a Share button in the control row of the site page. "Copy link" copies the address of the view. "Copy summary" copies one sentence, for example "landing had 1,773 visitors in the last 30 days. Up 40% on the 30 days before." "Copy picture" and "Download picture" give a PNG of 1200 x 630 with the sentence, the six numbers and the bars, in the theme of the page. The browser makes the picture, and nothing is sent. The menu says if the site is public or private.
 
 ### Changed
 
+- Dashboard app: the chart has blue bars that fill their slots (62% of a slot, 40 px at most), a lighter bar for the compared period, a gutter for the scale labels, a zero line, and a block "No data before <date>" for the days before the first stored day of the site. The chart is 280 px high (200 px under 900 px).
+- Site page: the overview panel has a switch "Over time" and "By hour". "By hour" shows the visitors of the last 7 days as a grid of days and hours in the zone of the site (`view=hours`). The switch is hidden in Realtime and with a filter.
+- Dashboard app: the tiles and the chart are one panel. Each tile shows the change against the compared period, or "New" when that period has no data, and the value before moved to the tooltip. The foot of the panel gives the change in words, the best day and the legend. The notes on visitors, visit duration and time zones are behind an info button.
+- Dashboard app: the site page starts with one control row and then the numbers. The large sentence, its metric menu (key C) and the gradient are gone. The periods read Today, Yesterday, 7 days, 30 days, This month, 12 months and Custom. The live count reads "N online", sits beside Filter, opens Realtime and shows as pressed there. Under 900 px the period is one menu button.
+- Sites page: the list of sites is one panel with a short title, a summary line with the change, hour bars in the data colour and, for an owner with three sites or fewer, an "Add a site" row. The sentence at the top is gone.
+- Landing page: shorter copy. The Cost section and the hero and end-band command chips are gone, the table has 6 rows with this product first, the limits are one list, the FAQ has 4 questions, and the install Copy buttons copy the visible lines.
+- Landing page: section headings are smaller (64 px at most) and have 20 px of space under the eyebrow, the Install heading spans the full width above the steps, and the terminal has an edge in the dark theme.
+- Landing page: the "Install it" button sits under the hero text, the curl command breaks after `-fsSLO`, the compare heading breaks after "away." and the number chips do not split.
+- Landing page and dashboard app: a visitor with no saved theme gets the system theme (light or dark) on the first paint instead of light. From System, the first click on the theme button shows the other theme.
 - Dashboard app: fields, buttons, cards, tables, menus and dialogs use the warm paper and ink colours of the dashboard in both themes instead of cool greys, the small grey text is darker, and each button gets smaller for a moment when you press it.
+- Dashboard app: the page uses one agent for each identity, so it fetches the subnet node keys one time instead of three times, and it keeps the keys for 24 hours instead of 5 minutes.
 - Dashboard app: the switch row under the site chart centers its switches and notes on one line, and the Previous period switch is named "Compare with previous period".
 - Landing page: visit duration, entry pages and the filter by a click on a row show as "Yes" in the comparison table and are no longer marked as coming; the feature grid names entry pages.
 - Landing page: the cost section says there is no plan, no fee for each event and no cycles to top up, instead of a cycle cost for each page view; the limits section has the eyebrow "Honest limits"; a new section "Before you install." answers six questions.

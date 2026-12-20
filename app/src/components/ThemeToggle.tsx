@@ -39,13 +39,13 @@ function stored(): Theme {
   try {
     return readTheme(localStorage.getItem("theme"));
   } catch {
-    return "light";
+    return "system";
   }
 }
 
 const systemQuery = () => matchMedia("(prefers-color-scheme: dark)");
 
-// Cycles light, dark, system. Writes localStorage "theme" and html[data-theme].
+// Starts in system. Each click shows the other theme first. Writes localStorage "theme" and html[data-theme].
 export function ThemeToggle() {
   const [theme, setTheme] = useState<Theme>(stored);
 
@@ -69,7 +69,7 @@ export function ThemeToggle() {
       aria-label={label}
       title={label}
       onClick={() => {
-        const next = nextTheme(theme);
+        const next = nextTheme(theme, systemQuery().matches);
         try {
           localStorage.setItem("theme", next);
         } catch {

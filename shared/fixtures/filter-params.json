@@ -1,0 +1,86 @@
+[
+  {
+    "search": "f.path=%2Fdocs%2F",
+    "filters": [{ "dimension": "path", "keys": ["/docs/"] }],
+    "write": true
+  },
+  {
+    "search": "f.path=%21%2Fdocs%2F",
+    "filters": [{ "dimension": "path", "keys": ["/docs/"], "op": "isNot" }],
+    "write": true
+  },
+  {
+    "search": "f.path=%7Edocs",
+    "filters": [{ "dimension": "path", "keys": ["docs"], "op": "contains" }],
+    "write": true
+  },
+  {
+    "search": "f.path=%21%2Fdocs%2F&f.path=%21%2Fblog%2F",
+    "filters": [{ "dimension": "path", "keys": ["/docs/", "/blog/"], "op": "isNot" }],
+    "write": true
+  },
+  {
+    "search": "f.event=%3D%21promo",
+    "filters": [{ "dimension": "event", "keys": ["!promo"] }],
+    "write": true
+  },
+  {
+    "search": "f.event=%3D%7Epromo&f.event=%3D%3Dpromo",
+    "filters": [{ "dimension": "event", "keys": ["~promo", "=promo"] }],
+    "write": true
+  },
+  {
+    "search": "f.prop.plan=%21free",
+    "filters": [{ "dimension": "prop:plan", "keys": ["free"], "op": "isNot" }],
+    "write": true
+  },
+  {
+    "search": "f.prop.plan=%7Epro",
+    "filters": [{ "dimension": "prop:plan", "keys": ["pro"], "op": "contains" }],
+    "write": true
+  },
+  {
+    "search": "f.path=%2Fdocs%2F&f.entryPage=%2F&f.referrer=%28none%29",
+    "filters": [
+      { "dimension": "path", "keys": ["/docs/"] },
+      { "dimension": "entryPage", "keys": ["/"] },
+      { "dimension": "referrer", "keys": ["(none)"] }
+    ],
+    "write": true
+  },
+  {
+    "search": "f.entryPage=%7E%2Fdocs",
+    "filters": [{ "dimension": "entryPage", "keys": ["/docs"], "op": "contains" }],
+    "write": true
+  },
+  {
+    "search": "?f.path=!/docs",
+    "filters": [{ "dimension": "path", "keys": ["/docs"], "op": "isNot" }],
+    "write": false
+  },
+  {
+    "search": "?f.path=~docs",
+    "filters": [{ "dimension": "path", "keys": ["docs"], "op": "contains" }],
+    "write": false
+  },
+  {
+    "search": "?f.event==!promo",
+    "filters": [{ "dimension": "event", "keys": ["!promo"] }],
+    "write": false
+  },
+  {
+    "search": "f.path=!/a&f.path=/b&f.path=~c&f.path=!/d",
+    "filters": [{ "dimension": "path", "keys": ["/a", "/d"], "op": "isNot" }],
+    "write": false
+  },
+  {
+    "search": "f.path=!&f.path=~docs",
+    "filters": [{ "dimension": "path", "keys": ["docs"], "op": "contains" }],
+    "write": false
+  },
+  {
+    "search": "f.entryPage=!/a&f.path=/b",
+    "filters": [{ "dimension": "path", "keys": ["/b"] }, { "dimension": "entryPage", "keys": ["/a"], "op": "isNot" }],
+    "write": false
+  }
+]
