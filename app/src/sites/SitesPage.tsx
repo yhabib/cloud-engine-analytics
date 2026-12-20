@@ -5,6 +5,7 @@ import { SiteSwitcher, type SiteSwitcherHandle } from "../components/SiteSwitche
 import { MemoryWarning } from "../components/MemoryWarning.tsx";
 import { Footer } from "../components/Footer.tsx";
 import { Notice } from "../components/Notice.tsx";
+import { PaletteHost, usePalette } from "../components/PaletteHost.tsx";
 import { useAuth } from "../components/useAuth.ts";
 import { useClient } from "../components/useClient.ts";
 import { pageCanisterId } from "../lib/canister-id.ts";
@@ -69,6 +70,7 @@ export function SitesPage() {
   const [hour, setHour] = useState<number | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const switcher = useRef<SiteSwitcherHandle>(null);
+  const palette = usePalette();
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -237,6 +239,7 @@ export function SitesPage() {
         <AppHeader
           page="dashboard"
           auth={auth}
+          onJump={palette.show}
           switcher={
             <SiteSwitcher
               client={client}
@@ -277,6 +280,15 @@ export function SitesPage() {
         <div id="report">{body}</div>
       </main>
       <Footer client={client} />
+      <PaletteHost
+        open={palette.open}
+        onClose={palette.hide}
+        page="sites"
+        canister={canister}
+        auth={auth}
+        client={client}
+        overview={state}
+      />
     </>
   );
 }

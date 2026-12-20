@@ -11,6 +11,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ### Added
 
+- Dashboard app: a command palette behind the "Jump to" button and Ctrl+K (Cmd+K on a Mac), on the sites page, the site page and the settings page. It finds sites, periods, metrics, the panels of the page and the settings sections. The keyboard shortcuts stay on `?`.
 - Analytics canister: a new query `get_api_doc()` returns a markdown guide to the API for an AI agent (day and hour numbers, read-only queries, filters, limits). Each caller can call it. It is a constant text.
 - Sites page: a signed-in user who is not an owner sees the line "You are signed in as a viewer. Owners see all sites.", with the principal, a Copy button and a link to Settings.
 - Dashboard app: the filter menu and address support "is not" (`!`), "contains" (`~`) and the Entry page dimension (`f.entryPage`), and filter chips show the condition.
