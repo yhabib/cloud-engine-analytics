@@ -200,6 +200,7 @@ function SiteView({ site }: { site: string }) {
         <NotOwner canisterId={canisterId} principal={auth.principal} onRetry={actions.retry} />
       ) : (
         <div class="dashboard__state dashboard__state--error" role="alert">
+          <p class="state-lead">The data did not load.</p>
           <p>{err}</p>
           <button type="button" class="button" onClick={actions.retry}>
             Retry

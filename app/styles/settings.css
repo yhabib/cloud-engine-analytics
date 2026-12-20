@@ -89,10 +89,6 @@
   color: var(--dash-ink-2);
 }
 
-.dash .settings-main .dashboard__state {
-  padding-top: 0;
-}
-
 .dash .settings-main .settings__section {
   margin-top: var(--space-8);
 }
