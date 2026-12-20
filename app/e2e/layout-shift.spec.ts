@@ -77,6 +77,9 @@ const GOALS = JSON.stringify({ landing: [{ name: "Signup", kind: { event: "signu
 // A visitor who was signed in at the last visit.
 const BACK = { "signed-in": "1" };
 
+// Eight hosts: the Sources list has more rows than a panel keeps room for.
+const MANY = JSON.stringify(Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`site${i}.example`, 80 - i * 5])));
+
 const LOADS: { name: string; url: string; ready: string; seed: Record<string, string> }[] = [
   { name: "site page", url: "/site/?id=landing", ready: ".ledger-row .ledger-key", seed: BACK },
   { name: "site page, 7 days", url: "/site/?id=landing&range=7d", ready: ".ledger-row .ledger-key", seed: BACK },
@@ -121,6 +124,12 @@ const LOADS: { name: string; url: string; ready: string; seed: Record<string, st
     url: "/site/?id=landing&f.device=Mobile",
     ready: ".ledger-row .ledger-key",
     seed: BACK,
+  },
+  {
+    name: "site page, a long list",
+    url: "/site/?id=landing",
+    ready: ".ledger-row .ledger-key",
+    seed: { ...BACK, "e2e-referrers": MANY },
   },
   { name: "site page, by hour", url: "/site/?id=landing&view=hours", ready: ".heat-grid", seed: BACK },
   { name: "site page, no data yet", url: "/site/?id=beta", ready: "main", seed: { ...BACK, "e2e-ledger-sites": "1" } },
@@ -257,3 +266,22 @@ for (const viewport of VIEWPORTS) {
     });
   });
 }
+
+test("a panel keeps room for 6 rows, and its grid row grows with a longer list", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const heights = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll(".ledger-grid > *")].map((el) => Math.round(el.getBoundingClientRect().height)),
+    );
+  await openSite(page);
+  const [sources, pages, places, devices] = await heights();
+  expect(sources).toBe(pages);
+  expect(places).toBe(devices);
+
+  await page.evaluate((rows) => localStorage.setItem("e2e-referrers", rows), MANY);
+  await openSite(page);
+  await page.getByRole("tab", { name: "Referrers" }).click();
+  await expect(page.locator(".ledger-section--sources [role=tabpanel]:not([hidden]) .ledger-row")).toHaveCount(8);
+  // Two rows more for the two panels of the first grid row; the second grid row keeps its height.
+  expect(await heights()).toEqual([sources + 72, pages + 72, places, devices]);
+});

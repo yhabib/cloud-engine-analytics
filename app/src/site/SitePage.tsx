@@ -18,7 +18,7 @@ import { siteToday } from "../lib/site-zone.ts";
 import { reportStatus } from "../lib/status.ts";
 import { type Bucket, DEFAULT_RANGE, type FilterDimension, parseRoute, RANGES, sitePath } from "../lib/shared.ts";
 import { readSingleKeys, shortcutOf, writeSingleKeys } from "../lib/shortcuts.ts";
-import { ActiveFilters, PANEL_ROWS, RuledRows } from "./BarList.tsx";
+import { ActiveFilters, FRAME_ROWS, RuledRows, rowsNeeded } from "./BarList.tsx";
 import { ChartPanel, OverviewFrame } from "./ChartPanel.tsx";
 import { CompareMenu } from "./CompareMenu.tsx";
 import { ControlBar } from "./ControlBar.tsx";
@@ -400,7 +400,29 @@ function Report({
               <LazyMovers state={state} stats={stats} onFilter={onFilter} />
             </div>
           )}
-          <div class="ledger-grid">
+          <div
+            class="ledger-grid"
+            style={{
+              "--ledger-need-a": rowsNeeded(
+                stats.referrers,
+                stats.utmSources,
+                stats.utmMediums,
+                stats.utmCampaigns,
+                stats.refs,
+                stats.paths,
+                stats.pages,
+                stats.exitPages,
+              ),
+              // Countries from time zones are at most as many as the zones (their table is in the lazy panel).
+              "--ledger-need-b": rowsNeeded(
+                stats.countries.length > 0 ? stats.countries : stats.timeZones,
+                stats.languages,
+                stats.devices,
+                stats.browsers,
+                stats.oses,
+              ),
+            }}
+          >
             <Sources stats={stats} onFilter={onFilter} />
             <Pages
               stats={stats}
@@ -442,7 +464,7 @@ function ReportFrame({ movers }: { movers: boolean }) {
                 <h2 class="panel-title ledger-title">{title}</h2>
               </div>
               <div class="panel-body">
-                <RuledRows count={PANEL_ROWS} />
+                <RuledRows count={FRAME_ROWS} />
               </div>
             </section>
           ))}

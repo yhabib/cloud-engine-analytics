@@ -4,8 +4,8 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 24px;
   padding-top: 24px;
-  /* The rows that a panel keeps room for, so that the panels of the page have one height. */
-  --ledger-rows: 9;
+  /* The rows that a panel keeps room for. The grid rows set it from their lists. */
+  --ledger-rows: 6;
   --ledger-row-h: 36px;
 }
 
@@ -131,8 +131,17 @@
   min-width: 0;
 }
 
-/* The body keeps the room of its usual rows and of the "All" link, so each tab and each site gives the panel
-   one height. A short list leaves room for a note under it. */
+/* The two panels of one grid row keep room for the longest list of their tabs: 6 rows at least, 9 at most.
+   So each tab gives the panel one height, and a site with few rows shows no large empty box. */
+.dash .ledger-grid > :nth-child(-n + 2) {
+  --ledger-rows: var(--ledger-need-a, 6);
+}
+
+.dash .ledger-grid > :nth-child(n + 3) {
+  --ledger-rows: var(--ledger-need-b, 6);
+}
+
+/* The body keeps the room of these rows and of the "All" link. A short list leaves room for a note under it. */
 .dash .ledger-grid .panel-body {
   box-sizing: content-box;
   min-height: calc(var(--ledger-rows) * var(--ledger-row-h) + 30px + 12px + var(--t-13) * 1.45);
@@ -617,7 +626,19 @@
   .dash .ledger-grid {
     grid-template-columns: minmax(0, 1fr);
     gap: 16px;
-    --ledger-rows: 6;
+  }
+
+  /* A narrow screen shows 6 rows at most and keeps room for 5. */
+  .dash .ledger-grid > :nth-child(n) {
+    --ledger-rows: clamp(5, var(--ledger-need-a, 5), 6);
+  }
+
+  .dash .ledger-grid > :nth-child(n + 3) {
+    --ledger-rows: clamp(5, var(--ledger-need-b, 5), 6);
+  }
+
+  .dash .ledger-grid .ledger-rows--frame .ledger-row:nth-child(n + 6) {
+    display: none;
   }
 
   .dash .ledger-slot--conversions {
