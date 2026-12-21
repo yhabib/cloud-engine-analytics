@@ -43,7 +43,7 @@ test("the sites page and the settings page have no period and no metric", () => 
     const list = ids({ ...base, page, site: null, panels: [] });
     expect(list.some((id) => /^(range|metric):|^(custom|compare|filter|help)$/.test(id))).toBe(false);
     expect(list).toContain("site:docs");
-    expect(list).toContain("settings:owners-section");
+    expect(list).toContain("settings:access-section");
   }
 });
 

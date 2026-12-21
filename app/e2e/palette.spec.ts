@@ -115,13 +115,13 @@ test("palette: the sites page and the settings page have it, with no period", as
   await expect(page).toHaveURL(/\/site\/\?id=landing/);
 
   await page.goto("/settings/");
-  await expect(page.getByRole("heading", { name: "Owners", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Canister", exact: true })).toBeVisible();
   await page.keyboard.press("Control+k");
-  await field(page).fill("owners");
+  await field(page).fill("access");
   await page.keyboard.press("Enter");
   await expect(palette(page)).toBeHidden();
   await expect(page).toHaveURL(/\/settings\/$/);
-  await expect(page.getByRole("heading", { name: "Owners", exact: true })).toBeInViewport();
+  await expect(page.getByRole("heading", { name: "Access", exact: true })).toBeInViewport();
 });
 
 test("palette: on a phone the button opens it, it fits the screen, and Close closes it", async ({ page }) => {

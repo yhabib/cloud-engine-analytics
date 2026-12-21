@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expect, step, test } from "./helpers.ts";
 
-const section = (page: Page) => page.locator("#invites-section");
+const section = (page: Page) => page.locator("#access-section");
 
 // Makes an invite in Settings as the owner and gives the link.
 async function makeInvite(page: Page, role: "owner" | "viewer", site?: string): Promise<string> {
@@ -32,7 +32,11 @@ test("Settings: an owner makes, copies, lists and revokes invite links", async (
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/settings/");
   const box = section(page);
-  await expect(box.locator("[data-invites-none]")).toHaveText("No open invites.");
+  // With no open invite, the list and its head do not show.
+  await expect(box.getByRole("heading", { name: "People" })).toBeVisible();
+  await expect(box.locator("[data-invites]")).toHaveCount(0);
+  await expect(box.getByRole("heading", { name: "Open invites" })).toHaveCount(0);
+  await expect(box.getByText("No open invites.")).toHaveCount(0);
   let link = "";
   await step(page, "make an owner link", async () => {
     link = await makeInvite(page, "owner");
@@ -40,6 +44,7 @@ test("Settings: an owner makes, copies, lists and revokes invite links", async (
     await expect(box.locator("[data-invite-new]")).toContainText(/Owner\. It ends on \d+ \w+ \d{4}/);
     await box.locator("[data-invite-new]").getByRole("button", { name: "Copy" }).click();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
+    await expect(box.getByRole("heading", { name: "Open invites" })).toBeVisible();
     await expect(box.locator("[data-invites] tbody tr")).toHaveCount(1);
     await expect(box.locator("[data-invites] tbody tr")).toContainText("Owner");
     // The list never shows the secret.
@@ -54,7 +59,8 @@ test("Settings: an owner makes, copies, lists and revokes invite links", async (
     await box.getByRole("button", { name: "Create link" }).click();
     await expect(box.locator("[data-invites] tbody tr")).toHaveCount(2);
     await expect(box.locator("[data-invites] tbody tr").nth(1)).toContainText("Viewer of shop");
-    await box.getByRole("button", { name: /^Revoke the invite: Owner/ }).click();
+    await expect(box.getByRole("button", { name: /^Revoke the invite for a viewer of shop, ends / })).toBeVisible();
+    await box.getByRole("button", { name: /^Revoke the invite for an owner, ends / }).click();
     await expect(box.locator("[data-invites] tbody tr")).toHaveCount(1);
     await expect(box.locator("[data-invites] tbody tr")).toContainText("Viewer of shop");
   });
@@ -178,8 +184,9 @@ test("Settings: a revoke of the new invite removes its link from the page", asyn
   await makeInvite(page, "owner");
   const box = section(page);
   await expect(box.locator("[data-invite-new]")).toBeVisible();
-  await box.getByRole("button", { name: /^Revoke the invite: Owner/ }).click();
-  await expect(box.locator("[data-invites-none]")).toBeVisible();
+  await box.getByRole("button", { name: /^Revoke the invite for an owner/ }).click();
+  await expect(box.locator("[data-invites]")).toHaveCount(0);
+  await expect(box.getByRole("heading", { name: "Open invites" })).toHaveCount(0);
   await expect(box.locator("[data-invite-new]")).toHaveCount(0);
 });
 

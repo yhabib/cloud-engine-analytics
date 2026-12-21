@@ -28,6 +28,13 @@ if (localStorage.getItem("e2e-ledger-sites") === "1") {
   overview.retired = [{ hoursAgo: 25, visitors: 10, sessions: 10, views: 10, bounces: 0 }];
   overview.beta = [];
 }
+// "e2e-many-sites": 11 sites more, so the dashboard has more sites than the Access panel loads viewers for.
+if (localStorage.getItem("e2e-many-sites") === "1") {
+  for (let i = 1; i <= 11; i++) {
+    data.sites.push({ id: `site-${i}`, origins: [`https://site-${i}.example`], isPublic: false, pathPatterns: [] });
+    overview[`site-${i}`] = [];
+  }
+}
 const sum = (rows: Count[]): Count => ({
   views: rows.reduce((a, r) => a + r.views, 0),
   sessions: rows.reduce((a, r) => a + r.sessions, 0),
@@ -520,7 +527,10 @@ export function createClient(
     addOwner: async (principal: string) => {
       if (!data.owners.includes(principal)) data.owners.push(principal);
     },
+    // "e2e-last-owner": another owner left in the meantime, so the canister refuses.
     removeOwner: async (principal: string) => {
+      if (data.owners.length <= 1 || localStorage.getItem("e2e-last-owner") === "1")
+        throw new Error("cannot remove the last owner");
       data.owners = data.owners.filter((p) => p !== principal);
     },
     listViewers: (site: string) => ownerOnly() ?? later((data.viewers as Record<string, string[]>)[site] ?? []),
