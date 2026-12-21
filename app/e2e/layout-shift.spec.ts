@@ -689,3 +689,29 @@ test("the measure for the shape memory does not move a page that is scrolled to 
   await expect.poll(() => storedPanel(page, "range=7d", "sources")).toBeTruthy();
   expect(await page.evaluate(() => scrollY)).toBe(end);
 });
+
+test("the shape memory keeps no panel of the grid while a chosen tab can stretch it", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/site/?id=landing");
+  await expect.poll(() => storedPanel(page, "", "devices")).toBeTruthy();
+  const before = await storedPanel(page, "", "devices");
+  // The map is higher than the list of Devices beside it.
+  await page.locator(".ledger-section--locations").getByRole("tab", { name: "Map" }).click();
+  await page.keyboard.press("w");
+  await expect.poll(() => storedPanel(page, "range=7d", "conversions")).toBeTruthy();
+  expect(await storedPanel(page, "range=7d", "devices")).toBeUndefined();
+  expect(await storedPanel(page, "", "devices")).toEqual(before);
+});
+
+test("the shape memory does not keep Conversions while an event is open", async ({ page }) => {
+  await page.goto("/site/?id=landing");
+  await expect.poll(() => storedPanel(page, "", "conversions")).toBeTruthy();
+  const before = await storedPanel(page, "", "conversions");
+  const events = page.locator(".ledger-section--conversions");
+  await events.getByRole("tab", { name: "Events" }).click();
+  await events.getByRole("button", { name: "Select signup", exact: true }).click();
+  await expect(page.locator(".ledger-section--event-props")).toBeVisible();
+  // The report renders again for the open event. The shape of the address stays as it was.
+  await page.waitForTimeout(800);
+  expect(await storedPanel(page, "", "conversions")).toEqual(before);
+});

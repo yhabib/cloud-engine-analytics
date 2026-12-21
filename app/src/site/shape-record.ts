@@ -13,7 +13,7 @@ export function recordShape(ledger: Element | null | undefined, state: ReturnTyp
   const top = scrollY;
   const kept = bodies.map((body) => body?.style.minHeight ?? "");
   for (const body of bodies) if (body) body.style.minHeight = "";
-  sections.forEach((el, i) => {
+  const read = sections.map((el, i) => {
     const name = /ledger-section--(\S+)/.exec(el.className)?.[1];
     const body = bodies[i];
     const tabs = [...el.querySelectorAll(".panel-head .ledger-tab")];
@@ -23,11 +23,21 @@ export function recordShape(ledger: Element | null | undefined, state: ReturnTyp
     );
     // A reload shows the first tab again, and Conversions the tab that it picks from the data: a tab that the
     // visitor chose is not kept.
-    if (!name || !body || el.dataset.picked || (sel > 0 && name !== "conversions")) return;
+    const chosen = !!el.dataset.picked || (sel > 0 && name !== "conversions");
+    if (!name || !body) return { chosen };
     const h = Number.parseFloat(getComputedStyle(body).height) || 0;
     const n = [...body.querySelectorAll<HTMLElement>(".ledger-row")].filter((row) => row.offsetParent).length;
-    panels[name] = { h, n, tabs: tabs.map((tab) => tab.textContent ?? ""), sel };
+    return {
+      chosen,
+      name,
+      grid: !!el.closest(".ledger-grid"),
+      shape: { h, n, tabs: tabs.map((tab) => tab.textContent ?? ""), sel },
+    };
   });
+  // A chosen tab in the grid can stretch the panel beside it: then no panel of the grid is kept.
+  const stretched = read.some((panel) => panel.chosen && panel.grid !== false);
+  for (const panel of read)
+    if (panel.name && !panel.chosen && !(panel.grid && stretched)) panels[panel.name] = panel.shape;
   bodies.forEach((body, i) => {
     if (body) body.style.minHeight = kept[i];
   });

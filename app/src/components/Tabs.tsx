@@ -29,7 +29,7 @@ export function Tabs(props: {
   onSelect?: (id: string) => void;
   // A panel of the full width: its tabs stay in a row down to a phone.
   wide?: boolean;
-  // The shown tab is a choice of the user, not the one that a new load shows.
+  // The panel shows a choice of the user (a tab, an opened row), not what a new load shows.
   picked?: boolean;
 }) {
   const [own, setOwn] = useState(props.tabs[0]?.id);

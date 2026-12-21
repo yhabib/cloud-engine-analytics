@@ -77,7 +77,7 @@ export function Conversions(props: {
       tabs={tabs}
       selected={selected}
       onSelect={setPicked}
-      picked={selected !== first}
+      picked={selected !== first || state.eventProps.event !== null}
       wide
     />
   );
