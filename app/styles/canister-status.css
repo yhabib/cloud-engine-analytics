@@ -26,9 +26,9 @@
 }
 
 .engine__track {
-  height: 4px;
+  height: 6px;
   margin-block-start: var(--space-2);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-full);
   background: var(--dash-wash-2);
   overflow: hidden;
 }
@@ -36,7 +36,7 @@
 .engine__fill {
   display: block;
   height: 100%;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-full);
   background: var(--dash-data);
 }
 

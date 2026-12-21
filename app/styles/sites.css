@@ -50,7 +50,29 @@
 
 .sites-delta {
   margin-inline-start: var(--space-2);
+}
+
+/* A change is a small chip in the colour of its direction, as in the tiles of the site page. */
+.sites-delta,
+.s-chip {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--dash-wash-2);
+  font-size: var(--t-13);
+  font-weight: var(--weight-medium);
+  line-height: 20px;
   white-space: nowrap;
+}
+
+.sites-delta[data-change="up"],
+[data-change="up"] > .s-chip {
+  background: var(--dash-up-wash);
+}
+
+.sites-delta[data-change="down"],
+[data-change="down"] > .s-chip {
+  background: var(--dash-down-wash);
 }
 
 .sites-viewer {

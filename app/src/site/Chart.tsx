@@ -300,7 +300,10 @@ export function Chart({
             })}
           </g>
           {!brush && shown && index !== null && points[index] && (
-            <circle class="plot-dot plot-dot--on" cx={points[index].x} cy={points[index].y} r={4.5} />
+            <>
+              <circle class="plot-halo" cx={points[index].x} cy={points[index].y} r={10} />
+              <circle class="plot-dot plot-dot--on" cx={points[index].x} cy={points[index].y} r={4.5} />
+            </>
           )}
         </svg>
         {/* The label shows only when the days before the first data have room for it. */}

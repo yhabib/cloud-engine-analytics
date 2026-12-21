@@ -24,10 +24,11 @@
   appearance: none;
 }
 
+/* The focus of a field is ink: red means only an error. */
 .select:focus-visible {
   outline: none;
-  border-color: var(--dash-accent);
-  box-shadow: 0 0 0 2px var(--dash-accent);
+  border-color: var(--dash-ink);
+  box-shadow: 0 0 0 1px var(--dash-ink);
 }
 
 .select[aria-invalid="true"] {

@@ -114,6 +114,11 @@
   --dash-data-prev: #a4b1ea;
   --dash-data-wash: #e3e7f9;
   --dash-data-wash-2: #cdd4f4;
+  --dash-area-top: 0.18;
+  --dash-up-wash: rgba(20, 108, 54, 0.1);
+  --dash-down-wash: rgba(192, 48, 31, 0.1);
+  --dash-panel-edge: var(--dash-rule);
+  --dash-panel-shadow: 0 1px 2px rgba(21, 20, 18, 0.05);
 }
 
 :root[data-theme="dark"] {
@@ -180,7 +185,12 @@
   --dash-map-hi: #f2efe8;
   --dash-surface: #1d1b18;
   --dash-data: #8ea4ff;
-  --dash-data-prev: #505980;
-  --dash-data-wash: #383c4f;
-  --dash-data-wash-2: #454b69;
+  --dash-data-prev: #6672ad;
+  --dash-data-wash: #2f3558;
+  --dash-data-wash-2: #3d4575;
+  --dash-area-top: 0.3;
+  --dash-up-wash: rgba(95, 207, 151, 0.14);
+  --dash-down-wash: rgba(242, 121, 106, 0.16);
+  --dash-panel-edge: rgba(242, 239, 232, 0.1);
+  --dash-panel-shadow: inset 0 1px 0 rgba(242, 239, 232, 0.04), 0 1px 2px rgba(0, 0, 0, 0.4);
 }

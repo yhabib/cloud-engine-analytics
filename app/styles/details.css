@@ -73,12 +73,6 @@
   white-space: nowrap;
 }
 
-/* The focus of the search field is ink, because red reads as an error. */
-.dash .details-search .input:focus-visible {
-  border-color: var(--dash-ink);
-  box-shadow: 0 0 0 1px var(--dash-ink);
-}
-
 .dash .details-table {
   border: 0;
   border-radius: 0;

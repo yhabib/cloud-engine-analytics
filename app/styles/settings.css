@@ -272,10 +272,11 @@
   color: var(--dash-ink-2);
 }
 
-.dash .settings-main .input {
-  background: var(--dash-paper);
+/* An input and a select have one look. */
+.dash .settings-main :is(.input, .select) {
+  background-color: var(--dash-surface);
   color: var(--dash-ink);
-  border-color: var(--dash-rule);
+  border-color: color-mix(in srgb, var(--dash-ink) 20%, transparent);
   font-family: var(--font-dash);
 }
 
@@ -283,19 +284,17 @@
   color: var(--dash-ink-3);
 }
 
-.dash .settings-main .input:focus-visible {
-  outline: none;
-  border-color: var(--dash-accent);
-  box-shadow: 0 0 0 2px var(--dash-accent);
+.dash .settings-main :is(.input, .select):focus-visible {
+  border-color: var(--dash-ink);
 }
 
 .dash .settings-main .input[aria-invalid="true"] {
   border-color: var(--dash-alert);
 }
 
-.dash .settings-main .input[disabled] {
+.dash .settings-main :is(.input, .select)[disabled] {
   color: var(--dash-ink-3);
-  background: var(--dash-rule);
+  background-color: var(--dash-rule);
 }
 
 .dash .settings-main .button {

@@ -235,7 +235,7 @@
   pointer-events: none;
   transition:
     width 320ms var(--ease-out),
-    background 100ms ease;
+    background 120ms ease;
 }
 
 /* A bar that ends behind the first letters has a straight end, so it reads as the start of a bar. */
@@ -253,7 +253,7 @@
   opacity: 0;
   z-index: -1;
   pointer-events: none;
-  transition: opacity 100ms ease;
+  transition: opacity 120ms ease;
 }
 
 @media (hover: hover) and (pointer: fine) {

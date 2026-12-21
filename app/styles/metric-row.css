@@ -37,7 +37,11 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: background 120ms ease;
+  transition: background-color 120ms ease;
+}
+/* The selected tile: a soft tint that fades down from its line. */
+.dash .metric-btn[aria-pressed="true"] {
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--dash-data) 8%, transparent), transparent 80%);
 }
 /* The line of the selected tile, on the top edge of the panel. */
 .dash .metric-btn::before {
@@ -52,8 +56,9 @@
   transform-origin: left;
   transition: transform 260ms var(--ease-out);
 }
+.dash .metric-btn:first-child,
 .dash .metric-btn:first-child::before {
-  border-top-left-radius: 12px;
+  border-top-left-radius: 11px;
 }
 .dash .metric-btn[aria-pressed="true"]::before {
   transform: scaleX(1);
@@ -80,6 +85,23 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+/* The change is a small chip in the colour of its direction. */
+.dash .metric-change > [role="img"] {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--dash-wash-2);
+  color: var(--dash-ink-2);
+}
+.dash :is(.metric-change--good, .metric-change--bad) > [role="img"] {
+  color: inherit;
+}
+.dash .metric-change--good > [role="img"] {
+  background: var(--dash-up-wash);
+}
+.dash .metric-change--bad > [role="img"] {
+  background: var(--dash-down-wash);
+}
 .dash .metric-change--good {
   color: var(--dash-up);
 }
@@ -102,7 +124,7 @@
 
 @media (hover: hover) and (pointer: fine) {
   .dash .metric-btn:hover {
-    background: var(--dash-wash);
+    background-color: var(--dash-wash);
   }
   .dash .metric-btn:hover .metric-label {
     color: var(--dash-ink);
@@ -122,8 +144,9 @@
   .dash :is(.metric-btn, .metric-tile):nth-child(n + 4) {
     border-top: 1px solid var(--dash-rule);
   }
+  .dash .metric-btn:nth-child(3),
   .dash .metric-btn:nth-child(3)::before {
-    border-top-right-radius: 12px;
+    border-top-right-radius: 11px;
   }
   .dash .metric-num {
     font-size: var(--t-20);
@@ -145,17 +168,20 @@
   .dash :is(.metric-btn, .metric-tile):nth-child(n + 3) {
     border-top: 1px solid var(--dash-rule);
   }
+  .dash .metric-btn:nth-child(3),
   .dash .metric-btn:nth-child(3)::before {
     border-radius: 0;
   }
+  .dash .metric-btn:nth-child(2),
   .dash .metric-btn:nth-child(2)::before {
-    border-top-right-radius: 12px;
+    border-top-right-radius: 11px;
   }
 }
 
 @media (min-width: 900px) {
+  .dash .metric-btn:last-child,
   .dash .metric-btn:last-child::before {
-    border-top-right-radius: 12px;
+    border-top-right-radius: 11px;
   }
 }
 
