@@ -16,6 +16,8 @@ export function Movers(props: { state: SiteState; stats: SiteStats; onFilter?: (
   // The strip stays and says so: the page under it keeps its place.
   const known = state.previousRows?.kind === "days" && !!previous && Number(previous.total?.visitors) > 0;
   const all = known && previous ? movers(stats, previous) : [];
+  // The period before was read by day, and it has no visitors. A failed read or a comparison by hour is not "no data".
+  const empty = state.previousRows?.kind === "days" && !state.previousUnread && !known;
 
   const title = (m: Mover) =>
     `${MOVER_DIMENSIONS[m.dimension]} ${m.label}: ${m.current.toLocaleString("en-US")} visitors, ${m.previous.toLocaleString("en-US")} before${onFilter ? ". Show only this" : ""}`;
@@ -26,7 +28,11 @@ export function Movers(props: { state: SiteState; stats: SiteStats; onFilter?: (
       </h2>
       {all.length === 0 && (
         <p class="movers-none">
-          {known ? "Nothing changed much against the period before." : "No data in the period before."}
+          {known
+            ? "Nothing changed much against the period before."
+            : empty
+              ? "No data in the period before."
+              : "The rows of the period before are not available."}
         </p>
       )}
       <ul class="movers-list">
