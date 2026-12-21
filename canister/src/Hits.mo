@@ -11,6 +11,7 @@ import VarArray "mo:core/VarArray";
 import PureMap "mo:core/pure/Map";
 import HitProps "HitProps";
 import HitRevenue "HitRevenue";
+import SiteKeys "SiteKeys";
 import Visitor "Visitor";
 
 module {
@@ -409,8 +410,7 @@ module {
   /// of days before `today`, drops its blocks older than `oldestDay(today)`, and removes the
   /// site when no block is left. Other sites and `day` stay.
   public func resetSite(s : State, site : Text, today : Nat) : State {
-    let prefix = site # "\n";
-    let visitors = PureMap.filter<Text, (Nat, Nat)>(s.visitors, Text.compare, func(k, _) = not Text.startsWith(k, #text prefix));
+    let visitors = SiteKeys.dropMap(s.visitors, site);
     let ds = switch (PureMap.get(s.sites, Text.compare, site)) {
       case null return { s with visitors };
       case (?x) x;
@@ -436,11 +436,10 @@ module {
 
   /// Drops every block of `site` and its entries in the visitor map.
   public func deleteSite(s : State, site : Text) : State {
-    let prefix = site # "\n";
     {
       s with
       sites = PureMap.remove(s.sites, Text.compare, site);
-      visitors = PureMap.filter<Text, (Nat, Nat)>(s.visitors, Text.compare, func(k, _) = not Text.startsWith(k, #text prefix));
+      visitors = SiteKeys.dropMap(s.visitors, site);
     };
   };
 
