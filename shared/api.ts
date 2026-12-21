@@ -18,6 +18,7 @@ import type {
   FunnelStats,
   Goal,
   HourRow,
+  InviteRole,
   PageRow,
   Realtime,
   SiteInfo,
@@ -127,6 +128,8 @@ type RawFunnel = { name: string; steps: ({ event: string } | { path: string })[]
 type RawZoneOffset = { from: bigint; minutes: bigint };
 type RawSiteTimeZone = { zone: string; offsets: RawZoneOffset[]; setAt: [] | [bigint]; since: [] | [bigint] };
 type RawHitDay = { day: bigint; rows: bigint; full: boolean };
+type RawInviteRole = { owner: null } | { viewer: string };
+type RawInvite = { id: bigint; role: RawInviteRole; createdBy: Principal; createdAt: bigint; expiresAt: bigint };
 type Result<T> = { ok: T } | { err: string };
 
 /** The methods of the actor that the client calls (Actor.createActor returns an untyped actor). */
@@ -182,6 +185,13 @@ type CanisterActor = {
   list_viewers(site: string): Promise<Result<Principal[]>>;
   add_viewer(site: string, p: Principal): Promise<Result<null>>;
   remove_viewer(site: string, p: Principal): Promise<Result<null>>;
+  has_owner(): Promise<boolean>;
+  claim_owner(code: string): Promise<Result<null>>;
+  print_setup_code(): Promise<Result<null>>;
+  create_invite(role: RawInviteRole): Promise<Result<{ id: bigint; secret: string; expiresAt: bigint }>>;
+  list_invites(): Promise<Result<RawInvite[]>>;
+  revoke_invite(id: bigint): Promise<Result<null>>;
+  accept_invite(secret: string): Promise<Result<{ role: RawInviteRole; used: boolean }>>;
 };
 
 // Hand-written to match canister/analytics.did (only the methods the dashboard calls).
@@ -348,8 +358,25 @@ export const idlFactory = ({ IDL }: { IDL: typeof IDLNamespace }) => {
     props: IDL.Vec(PropRows),
   });
   const FunnelStats = IDL.Record({ firstDay: IDL.Opt(IDL.Nat), partial: IDL.Bool, visitors: IDL.Vec(IDL.Nat) });
+  const InviteRole = IDL.Variant({ owner: IDL.Null, viewer: IDL.Text });
+  const InviteInfo = IDL.Record({
+    id: IDL.Nat,
+    role: InviteRole,
+    createdBy: IDL.Principal,
+    createdAt: IDL.Int,
+    expiresAt: IDL.Int,
+  });
+  const NewInvite = IDL.Record({ id: IDL.Nat, secret: IDL.Text, expiresAt: IDL.Int });
+  const AcceptedInvite = IDL.Record({ role: InviteRole, used: IDL.Bool });
   const Result = (T: IDLNamespace.Type) => IDL.Variant({ ok: T, err: IDL.Text });
   return IDL.Service({
+    has_owner: IDL.Func([], [IDL.Bool], ["query"]),
+    claim_owner: IDL.Func([IDL.Text], [Result(IDL.Null)], []),
+    print_setup_code: IDL.Func([], [Result(IDL.Null)], []),
+    create_invite: IDL.Func([InviteRole], [Result(NewInvite)], []),
+    list_invites: IDL.Func([], [Result(IDL.Vec(InviteInfo))], ["query"]),
+    revoke_invite: IDL.Func([IDL.Nat], [Result(IDL.Null)], []),
+    accept_invite: IDL.Func([IDL.Text], [Result(AcceptedInvite)], []),
     resources: IDL.Func([], [Result(Resources)], ["query"]),
     version: IDL.Func([], [IDL.Text], ["query"]),
     stats: IDL.Func([IDL.Text, IDL.Nat, IDL.Nat], [Result(Stats)], ["query"]),
@@ -539,6 +566,10 @@ const toStep = (s: RawFunnel["steps"][number]): Funnel["steps"][number] =>
 const toFunnel = (f: RawFunnel): Funnel => ({ name: f.name, steps: f.steps.map(toStep) });
 const fromFunnel = (f: Funnel): RawFunnel => ({ name: f.name, steps: f.steps.map(toStep) });
 
+const toRole = (r: RawInviteRole): InviteRole => ("viewer" in r ? { viewer: r.viewer } : "owner");
+// Nanoseconds to milliseconds.
+const toMs = (ns: bigint): number => num(ns / 1_000_000n);
+
 const toSite = (s: RawSite): SiteInfo => ({
   id: s.id,
   origins: [...s.origins],
@@ -701,6 +732,27 @@ export function createClient({
     listViewers: (site) => ok((a) => a.list_viewers(site)).then((ps) => ps.map((p) => p.toText())),
     addViewer: (site, principal) => unit((a) => a.add_viewer(site, parsePrincipal(principal))),
     removeViewer: (site, principal) => unit((a) => a.remove_viewer(site, parsePrincipal(principal))),
+    hasOwner: () => run((a) => a.has_owner()),
+    claimOwner: (code) => unit((a) => a.claim_owner(code)),
+    printSetupCode: () => unit((a) => a.print_setup_code()),
+    createInvite: (role) =>
+      ok((a) => a.create_invite(role === "owner" ? { owner: null } : { viewer: role.viewer })).then((r) => ({
+        id: num(r.id),
+        secret: r.secret,
+        expiresAt: toMs(r.expiresAt),
+      })),
+    listInvites: () =>
+      ok((a) => a.list_invites()).then((rs) =>
+        rs.map((r) => ({
+          id: num(r.id),
+          role: toRole(r.role),
+          createdBy: r.createdBy.toText(),
+          createdAt: toMs(r.createdAt),
+          expiresAt: toMs(r.expiresAt),
+        })),
+      ),
+    revokeInvite: (id) => unit((a) => a.revoke_invite(BigInt(id))),
+    acceptInvite: (secret) => ok((a) => a.accept_invite(secret)).then((r) => ({ role: toRole(r.role), used: r.used })),
   };
 }
 

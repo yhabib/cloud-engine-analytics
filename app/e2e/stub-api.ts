@@ -59,7 +59,7 @@ const known = (site: string) => data.sites.some((s) => s.id === site);
 let signedIn = true;
 // The viewer mode: a signed-in user who owns nothing and may read the listed sites and the public ones.
 const viewerSites = (): string[] | null => {
-  const raw = localStorage.getItem("e2e-viewer");
+  const raw = noOwner() ? "" : localStorage.getItem("e2e-viewer");
   return raw === null || !signedIn
     ? null
     : raw
@@ -70,6 +70,20 @@ const viewerSites = (): string[] | null => {
 // In the viewer mode the owner-only methods answer like the canister: an err, which the client turns into a rejection.
 const ownerOnly = (): Promise<never> | null =>
   viewerSites() !== null ? Promise.reject(new Error("not an owner")) : null;
+// "e2e-no-owner": the canister has no owner yet, so the signed-in user owns nothing. SETUP_CODE is its setup code.
+const noOwner = () => localStorage.getItem("e2e-no-owner") === "1";
+const SETUP_CODE = "00010aff102030405060708090a0b0c0";
+// The invites live in localStorage "e2e-invites", so a link that one page makes works on the next page.
+type StubInvite = {
+  id: number;
+  secret: string;
+  role: "owner" | { viewer: string };
+  createdAt: number;
+  expiresAt: number;
+};
+const readInvites = (): StubInvite[] =>
+  (JSON.parse(localStorage.getItem("e2e-invites") ?? "[]") as StubInvite[]).filter((i) => i.expiresAt > nowMs());
+const writeInvites = (list: StubInvite[]) => localStorage.setItem("e2e-invites", JSON.stringify(list));
 const noPublicSites = () => localStorage.getItem("e2e-no-public-sites") === "1";
 const lowMemory = () => localStorage.getItem("e2e-low-memory") === "1";
 const zeroCycles = () => localStorage.getItem("e2e-zero-cycles") === "1";
@@ -515,6 +529,47 @@ export function createClient(
       await ownerOnly();
       const v = data.viewers as Record<string, string[]>;
       v[site] = (v[site] ?? []).filter((p) => p !== principal);
+    },
+    hasOwner: () => later(!noOwner()),
+    claimOwner: async (code: string) => {
+      if (!signedIn || !noOwner() || code !== SETUP_CODE) throw new Error("invalid setup code");
+      localStorage.removeItem("e2e-no-owner");
+      localStorage.removeItem("e2e-viewer");
+    },
+    printSetupCode: async () => {
+      if (!signedIn || !noOwner()) throw new Error("invalid setup code");
+    },
+    createInvite: async (role: "owner" | { viewer: string }) => {
+      await ownerOnly();
+      if (role !== "owner" && !known(role.viewer)) throw new Error("unknown site");
+      const list = readInvites();
+      if (list.length >= 20) throw new Error("too many open invites");
+      const id = Number(localStorage.getItem("e2e-invite-id") ?? 0) + 1;
+      localStorage.setItem("e2e-invite-id", String(id));
+      const secret = id.toString(16).padStart(32, "a");
+      const createdAt = nowMs();
+      const expiresAt = createdAt + 7 * DAY_MS;
+      writeInvites([...list, { id, secret, role, createdAt, expiresAt }]);
+      return { id, secret, expiresAt };
+    },
+    listInvites: async () => {
+      await ownerOnly();
+      return readInvites().map(({ secret: _secret, ...i }) => ({ ...i, createdBy: data.owners[0] ?? "" }));
+    },
+    revokeInvite: async (id: number) => {
+      await ownerOnly();
+      writeInvites(readInvites().filter((i) => i.id !== id));
+    },
+    // The stub has one identity. In the viewer mode, an accepted invite gives it the role. An owner made the link itself.
+    acceptInvite: async (secret: string) => {
+      const invite = readInvites().find((i) => i.secret === secret);
+      if (!signedIn || !invite) throw new Error("invalid invite");
+      const viewer = viewerSites();
+      if (viewer === null) return { role: invite.role, used: false };
+      writeInvites(readInvites().filter((i) => i.id !== invite.id));
+      if (invite.role === "owner") localStorage.removeItem("e2e-viewer");
+      else localStorage.setItem("e2e-viewer", [...new Set([...viewer, invite.role.viewer])].join(","));
+      return { role: invite.role, used: true };
     },
   });
 }

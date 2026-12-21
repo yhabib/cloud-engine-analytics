@@ -124,8 +124,8 @@ check_already_installed --engine my-engine
 expected="Installed Cloud Engine Analytics.
 Dashboard: https://$app_id.icp.net
 Backend: https://$analytics_id.icp.net
-Next step: open the dashboard, sign in with Internet Identity, and run this once with the principal it shows:
-  icp canister call -e ic analytics add_owner '(principal \"<your-principal>\")'"
+Next step: open the dashboard and sign in with Internet Identity. Then enter the setup code to become the owner. This command shows it:
+  icp canister logs analytics -e ic"
 check_success() {
   local expected_log="identity principal
 deploy -e ic $1"

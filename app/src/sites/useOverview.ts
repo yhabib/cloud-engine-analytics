@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "preact/hooks";
 import type { CanisterResources } from "../lib/canister-status.ts";
 import { errorMessage } from "../lib/errors.ts";
 import { type AllSummary, overviewRange, type SiteSummary, summarize } from "../lib/overview.ts";
+import { loadHasOwner } from "../lib/owner-check.ts";
 import type { FullClient } from "../lib/shared.ts";
 
 export type OverviewState =
@@ -68,6 +69,9 @@ export function useOverview(client: FullClient | null, signedIn: boolean): { sta
             const entries = await client.overview(fromHour, toHour);
             if (cancelled) return;
             if (entries.length === 0) {
+              // The owner block needs the answer, so it comes in one step.
+              await loadHasOwner(client);
+              if (cancelled) return;
               setState({ status: "not-owner" });
             } else {
               const summary = summarize(entries, toHour);

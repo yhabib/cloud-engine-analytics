@@ -1,0 +1,100 @@
+import type { Page } from "@playwright/test";
+import { expect, step, test } from "./helpers.ts";
+
+// The setup code of the stub (e2e/stub-api.ts), as the canister log shows it.
+const CODE = "0001-0aff-1020-3040-5060-7080-90a0-b0c0";
+const LOG_LINE = `Setup code: ${CODE} (enter it in the dashboard to become the first owner; it works one time)`;
+
+async function noOwner(page: Page) {
+  await page.addInitScript(() => {
+    // Only the first load of the test: a later load keeps what the test did.
+    if (sessionStorage.getItem("seeded")) return;
+    sessionStorage.setItem("seeded", "1");
+    localStorage.setItem("e2e-no-owner", "1");
+    localStorage.setItem("e2e-no-public-sites", "1");
+  });
+}
+
+for (const width of [1440, 390]) {
+  test(`no owner yet, ${width} px: the setup code makes the first owner`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await noOwner(page);
+    const block = page.locator('[data-owner-setup="code"]');
+    await step(page, "the steps of the setup code", async () => {
+      await page.goto("/");
+      await expect(block).toContainText("This dashboard has no owner yet.");
+      await expect(block.locator(".owner-steps > li")).toHaveCount(3);
+      await expect(block).toContainText("Logs");
+      await expect(block).toContainText("Each member of your engine can read this log");
+      // The CLI command is a fallback that is closed at first.
+      await expect(block.locator("[data-command]")).toBeHidden();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    });
+    await step(page, "an empty field and a wrong code", async () => {
+      await block.getByRole("button", { name: "Become the owner" }).click();
+      await expect(block.getByRole("alert")).toHaveText("Enter the setup code.");
+      await block.getByLabel("Paste the code here.").fill("0000-0000-0000-0000-0000-0000-0000-0000");
+      await page.keyboard.press("Enter");
+      await expect(block.getByRole("alert")).toContainText("This code is not correct.");
+      await expect(block).toBeVisible();
+    });
+    await step(page, "the whole log line, with the keyboard", async () => {
+      await block.getByLabel("Paste the code here.").fill(LOG_LINE);
+      await page.keyboard.press("Enter");
+      // The identity is the owner of a dashboard with sites: the list opens, with the owner tools.
+      await expect(page.locator('[data-site-card="shop"]')).toBeVisible();
+      await expect(page.locator("[data-add-site]")).toBeVisible();
+      await expect(page.locator(".owner-setup")).toHaveCount(0);
+    });
+    await step(page, "a reload stays in", async () => {
+      await page.reload();
+      await expect(page.locator('[data-site-card="shop"]')).toBeVisible();
+      await expect(page.locator(".owner-setup")).toHaveCount(0);
+    });
+  });
+}
+
+test("no owner yet: the code can be written to the log again, and the CLI command is a fallback", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await noOwner(page);
+  await page.goto("/?canister=aaaaa-aa");
+  const block = page.locator('[data-owner-setup="code"]');
+  await block.getByText("The log has no setup code").click();
+  await block.getByRole("button", { name: "Write the code again" }).click();
+  await expect(block).toContainText("Load the Logs tab again");
+
+  await block.getByText("Use the icp CLI").click();
+  const command = block.locator("[data-command]");
+  const principal = await block.locator("[data-principal]").innerText();
+  await expect(command).toHaveText(`icp canister call -n ic aaaaa-aa add_owner '(principal "${principal}")'`);
+  const pre = block.locator(".command:has([data-command])").locator("pre");
+  expect(await pre.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  await block.locator(".command:has([data-command])").getByRole("button", { name: "Copy" }).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(await command.innerText());
+  await block.getByRole("button", { name: "Check again" }).click();
+  await expect(block.locator("[data-owner-status]")).toHaveText(/still not an owner/);
+  // The fallback stays open after the check.
+  await expect(command).toBeVisible();
+});
+
+test("no owner yet: Settings and a site page show the setup code step", async ({ page }) => {
+  await noOwner(page);
+  await page.goto("/settings/");
+  await expect(page.locator('[data-owner-setup="code"]').getByLabel("Paste the code here.")).toBeVisible();
+  await page.goto("/site/?id=shop");
+  const block = page.locator('[data-owner-setup="code"]');
+  await block.getByLabel("Paste the code here.").fill(CODE);
+  await block.getByRole("button", { name: "Become the owner" }).click();
+  await expect(page.locator("#plot")).toBeVisible();
+});
+
+test("no owner yet, signed out: the page asks for the sign-in, not for a code", async ({ page }) => {
+  await noOwner(page);
+  await page.addInitScript(() => localStorage.setItem("e2e-signed-out", "1"));
+  await page.goto("/");
+  await expect(page.locator("main").getByText("Sign in to see your sites.")).toBeVisible();
+  await expect(page.locator(".owner-setup")).toHaveCount(0);
+});

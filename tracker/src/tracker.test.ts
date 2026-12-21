@@ -210,6 +210,20 @@ describe("tracker", () => {
     expect(sent).toHaveLength(1);
   });
 
+  it("never sends the secret of an invite link (#invite=...)", () => {
+    const secret = "0123456789abcdef0123456789abcdef";
+    const { sent, api, location, listeners } = setup({ pathname: "/", hash: `#invite=${secret}` });
+    api.track("x");
+    location.hash = `#invite=${secret}`;
+    listeners.hashchange();
+    expect(sent).toHaveLength(2);
+    for (const [url, body] of sent) {
+      expect(String(url)).not.toContain(secret);
+      expect(body.toString()).not.toContain(secret);
+      expect(body.get("p")).toBe("/");
+    }
+  });
+
   it("ignores the hash with data-hash-routes false", () => {
     const { sent, api, location, listeners } = setup({ pathname: "/", hash: "#/about", hashRoutes: "false" });
     expect(listeners.hashchange).toBeUndefined();

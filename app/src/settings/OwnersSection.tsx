@@ -8,8 +8,10 @@ export function OwnersSection(props: {
   principal: string | null;
   notify: (text: string) => void;
   restart: () => void;
+  // The list of owners changed.
+  onChange?: () => void;
 }) {
-  const { client, principal, notify, restart } = props;
+  const { client, principal, notify, restart, onChange } = props;
   const [owners, setOwners] = useState<string[] | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -72,6 +74,7 @@ export function OwnersSection(props: {
       return;
     }
     await load();
+    onChange?.();
     notify("Owner removed.");
   }
 
@@ -167,7 +170,8 @@ export function OwnersSection(props: {
           <p>
             {yourself
               ? "You lose access to these settings until another owner adds you again."
-              : "This principal can no longer manage the sites."}
+              : "This principal can no longer manage the sites."}{" "}
+            The open invite links that this owner made stop.
           </p>
           <p>
             <code>{confirming}</code>

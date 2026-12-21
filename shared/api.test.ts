@@ -961,3 +961,64 @@ test("the four filter methods send op as [] for a missing op and for is, and as 
   await c.eventProps("s", 1, 2, "e", fs).catch(() => {});
   expect(sent).toStrictEqual([expected, expected, expected, expected]);
 });
+
+test("the invite methods map the roles and turn nanoseconds into milliseconds", async () => {
+  const { Principal } = await import("@icp-sdk/core/principal");
+  const calls = [];
+  const actor = {
+    has_owner: async () => false,
+    claim_owner: async (code) => (calls.push(["claim", code]), { ok: null }),
+    create_invite: async (role) => (
+      calls.push(["create", role]), { ok: { id: 3n, secret: "ab".repeat(16), expiresAt: 1_700_000_000_123_000_000n } }
+    ),
+    list_invites: async () => ({
+      ok: [
+        {
+          id: 1n,
+          role: { owner: null },
+          createdBy: Principal.fromText(P1),
+          createdAt: 5_000_000n,
+          expiresAt: 9_000_000n,
+        },
+        {
+          id: 2n,
+          role: { viewer: "shop" },
+          createdBy: Principal.fromText(P2),
+          createdAt: 6_000_000n,
+          expiresAt: 9_000_000n,
+        },
+      ],
+    }),
+    revoke_invite: async (id) => (calls.push(["revoke", id]), { ok: null }),
+    accept_invite: async (secret) => (calls.push(["accept", secret]), { ok: { role: { viewer: "shop" }, used: true } }),
+  };
+  const c = createClient({ actor });
+  expect(await c.hasOwner()).toBe(false);
+  await c.claimOwner("code");
+  expect(await c.createInvite("owner")).toStrictEqual({ id: 3, secret: "ab".repeat(16), expiresAt: 1_700_000_000_123 });
+  await c.createInvite({ viewer: "shop" });
+  expect(await c.listInvites()).toStrictEqual([
+    { id: 1, role: "owner", createdBy: P1, createdAt: 5, expiresAt: 9 },
+    { id: 2, role: { viewer: "shop" }, createdBy: P2, createdAt: 6, expiresAt: 9 },
+  ]);
+  await c.revokeInvite(2);
+  expect(await c.acceptInvite("s")).toStrictEqual({ role: { viewer: "shop" }, used: true });
+  expect(calls).toStrictEqual([
+    ["claim", "code"],
+    ["create", { owner: null }],
+    ["create", { viewer: "shop" }],
+    ["revoke", 2n],
+    ["accept", "s"],
+  ]);
+});
+
+test("a refused claim and a dead invite reject with the text of the canister", async () => {
+  const c = createClient({
+    actor: {
+      claim_owner: async () => ({ err: "invalid setup code" }),
+      accept_invite: async () => ({ err: "invalid invite" }),
+    },
+  });
+  await expect(c.claimOwner("x")).rejects.toThrow("invalid setup code");
+  await expect(c.acceptInvite("x")).rejects.toThrow("invalid invite");
+});

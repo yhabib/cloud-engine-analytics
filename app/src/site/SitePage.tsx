@@ -219,7 +219,15 @@ function SiteView({ site }: { site: string }) {
   if (!canisterId) {
     body = <Notice text={NO_CANISTER} action={{ label: "Read the docs", href: docsUrl() }} />;
   } else if (checking) {
-    body = <LazyOwnerSetup canisterId={canisterId} principal={auth.principal} onRetry={actions.retry} checking />;
+    body = (
+      <LazyOwnerSetup
+        client={client}
+        canisterId={canisterId}
+        principal={auth.principal}
+        onRetry={actions.retry}
+        checking
+      />
+    );
   } else if (stats && panels) {
     body = (
       <Report
@@ -244,7 +252,7 @@ function SiteView({ site }: { site: string }) {
       err === FILTER_RANGE_TOO_LARGE || (notPublic && !auth.signedIn) ? (
         <Notice text={err} />
       ) : notPublic && !state.owner ? (
-        <LazyOwnerSetup canisterId={canisterId} principal={auth.principal} onRetry={actions.retry} />
+        <LazyOwnerSetup client={client} canisterId={canisterId} principal={auth.principal} onRetry={actions.retry} />
       ) : (
         <div class="dashboard__state dashboard__state--error" role="alert">
           <p class="state-lead">The data did not load.</p>

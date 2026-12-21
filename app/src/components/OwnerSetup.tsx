@@ -1,76 +1,223 @@
-import { ownerCheck } from "../lib/owner-check.ts";
+import { useEffect, useState } from "preact/hooks";
+import { errorText } from "../lib/errors.ts";
+import { cleanCode, isCode } from "../lib/invite.ts";
+import { loadHasOwner, noAccessHint, ownerCheck, setNoAccessHint } from "../lib/owner-check.ts";
 import { ownerCommand } from "../lib/onboarding.ts";
+import type { FullClient } from "../lib/shared.ts";
 import { CommandBlock } from "./CopyButton.tsx";
 
 const CLI_URL = "https://cli.internetcomputer.org/";
+const WRONG_CODE = "This code is not correct. Copy the newest line that starts with “Setup code:” and try again.";
 
-// An identity that is not an owner yet: the steps and the command that make it one.
-// `checking`: the page asks the canister again.
-export function OwnerSetup(props: {
+function CheckAgain(props: { onRetry: () => void; checking?: boolean; still: string }) {
+  const { onRetry, checking, still } = props;
+  return (
+    <div class="owner-check">
+      <button
+        type="button"
+        class="button"
+        aria-disabled={checking || undefined}
+        onClick={() => {
+          if (checking) return;
+          ownerCheck.asked = true;
+          onRetry();
+        }}
+      >
+        {checking ? "Checking…" : "Check again"}
+      </button>
+      <span role="status" data-owner-status>
+        {checking ? "" : ownerCheck.asked ? still : ""}
+      </span>
+    </div>
+  );
+}
+
+// The canister has no owner: the person who enters the setup code from the canister log becomes the owner.
+function FirstOwner(props: {
+  client: FullClient | null;
   canisterId: string | null | undefined;
   principal: string | null;
   onRetry: () => void;
   checking?: boolean;
 }) {
-  const { canisterId, principal, onRetry, checking } = props;
+  const { client, canisterId, principal, onRetry, checking } = props;
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [printed, setPrinted] = useState("");
+
+  async function claim(event: Event) {
+    event.preventDefault();
+    if (busy || !client) return;
+    const clean = cleanCode(code);
+    if (!isCode(clean)) {
+      setError(code.trim() ? WRONG_CODE : "Enter the setup code.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      await client.claimOwner(clean);
+      setNoAccessHint(null);
+    } catch (e) {
+      // The canister gives one text for each failure. Another person can be the owner now.
+      await loadHasOwner(client);
+      setBusy(false);
+      setError(/invalid setup code/i.test(errorText(e)) ? WRONG_CODE : errorText(e));
+      return;
+    }
+    ownerCheck.hasOwner = true;
+    onRetry();
+  }
+
+  async function print() {
+    if (!client) return;
+    setPrinted("");
+    try {
+      await client.printSetupCode();
+      setPrinted("Done. Load the Logs tab again and look at the last lines.");
+    } catch (e) {
+      await loadHasOwner(client);
+      setPrinted(ownerCheck.hasOwner ? "This dashboard has an owner now." : errorText(e));
+    }
+  }
+
   return (
-    <div class="dashboard__state onboarding owner-setup">
-      <p class="state-lead">This Internet Identity is not an owner yet.</p>
-      <p>
-        Your principal: <code data-principal>{principal}</code>
-      </p>
-      <p>
-        A new install has no owner. The identity that installed the app is normally a controller of the canister, and a
-        controller can add the first owner:
-      </p>
+    <div class="dashboard__state onboarding owner-setup" data-owner-setup="code">
+      <p class="state-lead">This dashboard has no owner yet.</p>
+      <p>Enter the setup code to become the owner. The backend wrote the code to its log.</p>
       <ol class="owner-steps">
         <li>
-          Install the{" "}
-          <a href={CLI_URL} target="_blank" rel="noopener">
-            icp CLI
-          </a>
-          .
+          Open the engine console. Open the app <b>Analytics</b>, then the canister <b>Backend</b>, then its <b>Logs</b>{" "}
+          tab.
         </li>
         <li>
-          Link the identity that you use in the engine console, and make it the default. On Open Cloud the host is{" "}
-          <code>opencloud.org</code>.
-          <CommandBlock
-            text={"icp identity link web <name> --app <engine-console-host>\nicp identity default <name>"}
-          />
+          Copy the line that starts with <code>Setup code:</code>.
         </li>
         <li>
-          Run this command.
-          <CommandBlock name="command" text={ownerCommand(canisterId, principal)} />
-        </li>
-        <li>
-          Click Check again.
-          <div class="owner-check">
-            <button
-              type="button"
-              class="button button--primary"
-              aria-disabled={checking || undefined}
-              onClick={() => {
-                if (checking) return;
-                ownerCheck.asked = true;
-                onRetry();
-              }}
-            >
-              {checking ? "Checking…" : "Check again"}
-            </button>
-            <span role="status" data-owner-status>
-              {checking
-                ? ""
-                : ownerCheck.asked
-                  ? "This identity is still not an owner. Run the command, then check again."
-                  : ""}
-            </span>
-          </div>
+          <form class="owner-code" noValidate onSubmit={claim}>
+            <label for="setup-code">Paste the code here.</label>
+            <div class="owner-code__row">
+              <input
+                class="input"
+                id="setup-code"
+                name="setup-code"
+                type="text"
+                autocomplete="off"
+                autocapitalize="off"
+                spellcheck={false}
+                placeholder="0000-0000-0000-0000-0000-0000-0000-0000"
+                aria-describedby="setup-code-error"
+                aria-invalid={error ? true : undefined}
+                value={code}
+                readOnly={busy}
+                onInput={(e) => setCode(e.currentTarget.value)}
+              />
+              <button type="submit" class="button button--primary" aria-disabled={busy || undefined}>
+                {busy ? "Checking…" : "Become the owner"}
+              </button>
+            </div>
+            <p class="owner-error" id="setup-code-error" role="alert">
+              {error}
+            </p>
+          </form>
         </li>
       </ol>
       <p class="owner-note">
-        If the command answers "not an owner", use a controller of the Backend canister: the engine console lists them.
-        If the CLI says that the delegation has expired, run <code>icp identity reauth &lt;name&gt;</code>.
+        The code works one time. Each member of your engine can read this log, so each member can become the first
+        owner. After that, the code does not work, and owners give access with invite links.
       </p>
+      <details class="owner-more">
+        <summary>The log has no setup code</summary>
+        <p>The log keeps only its newest lines. The backend can write the same code again.</p>
+        <div class="owner-check">
+          <button type="button" class="button" onClick={() => void print()}>
+            Write the code again
+          </button>
+          <span role="status">{printed}</span>
+        </div>
+      </details>
+      <details class="owner-more">
+        <summary>Use the icp CLI</summary>
+        <p>
+          A controller of the Backend canister can also add the first owner with the{" "}
+          <a href={CLI_URL} target="_blank" rel="noopener">
+            icp CLI
+          </a>
+          . Link the identity that you use in the engine console (
+          <code>icp identity link web &lt;name&gt; --app &lt;engine-console-host&gt;</code>, then{" "}
+          <code>icp identity default &lt;name&gt;</code>). Then run this command.
+        </p>
+        <p>
+          Your principal: <code data-principal>{principal}</code>
+        </p>
+        <CommandBlock name="command" text={ownerCommand(canisterId, principal)} />
+        <CheckAgain
+          onRetry={onRetry}
+          checking={checking}
+          still="This identity is still not an owner. Run the command, then check again."
+        />
+      </details>
+    </div>
+  );
+}
+
+// A signed-in identity that has no access. With no owner on the canister, it can become the first owner with the
+// setup code. With an owner, it needs an invite link.
+// `checking`: the page asks the canister again.
+export function OwnerSetup(props: {
+  client: FullClient | null;
+  canisterId: string | null | undefined;
+  principal: string | null;
+  onRetry: () => void;
+  checking?: boolean;
+}) {
+  const { client, onRetry, checking } = props;
+  const [attempt, setAttempt] = useState(0);
+  const [failed, setFailed] = useState(false);
+  // The answer of the canister, or before it what this tab saw at the last load.
+  const hasOwner = ownerCheck.hasOwner ?? noAccessHint();
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: attempt asks again, and it draws the block again with the answer
+  useEffect(() => {
+    if (ownerCheck.hasOwner !== null || !client) return;
+    let live = true;
+    setFailed(false);
+    loadHasOwner(client).then(() => {
+      if (!live) return;
+      setFailed(ownerCheck.hasOwner === null);
+      setAttempt((n) => (ownerCheck.hasOwner === null ? n : n + 1));
+    });
+    return () => {
+      live = false;
+    };
+  }, [client, attempt]);
+
+  if (hasOwner === null) {
+    return (
+      <div class="dashboard__state onboarding owner-setup" data-owner-setup="wait">
+        <p class="state-lead">This Internet Identity has no access.</p>
+        {failed && (
+          <>
+            <p>The app could not ask the backend if it has an owner.</p>
+            <button type="button" class="button" onClick={() => setAttempt((n) => n + 1)}>
+              Retry
+            </button>
+          </>
+        )}
+      </div>
+    );
+  }
+  if (!hasOwner) return <FirstOwner {...props} />;
+  return (
+    <div class="dashboard__state onboarding owner-setup" data-owner-setup="invite">
+      <p class="state-lead">This Internet Identity has no access.</p>
+      <p>
+        Ask an owner of this dashboard for an invite link. Open the link in this browser, and accept the invite with
+        this Internet Identity.
+      </p>
+      <p class="owner-note">An owner makes the link in Settings, under Invites. A link works one time.</p>
+      <CheckAgain onRetry={onRetry} checking={checking} still="This identity still has no access." />
     </div>
   );
 }

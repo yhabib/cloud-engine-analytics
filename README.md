@@ -66,9 +66,34 @@ To check the download, get `SHA256SUMS` from the same release on the [releases p
 
 Open the dashboard URL (the "Open" button of the app in the engine console works too). Sign in with Internet Identity.
 
-A new install has no owners. The dashboard says you are not an owner, and shows your principal and the command to run. Only a controller of the backend canister (or an owner, when there is one) can run it.
+A new install has no owner. The dashboard says so, and asks for the **setup code**. The person who enters the code becomes the first owner.
 
-After an install with the CLI, run it once from the `analytics` folder (the repo folder for the source build), with the identity that deployed (a controller). It works there because the folder has `icp.yaml` and the ID mapping:
+1. In the engine console, open the app "Analytics", then the canister "Backend", then its "Logs" tab. After an install with the CLI, `icp canister logs analytics -e ic` shows the same log.
+2. Copy the line that starts with `Setup code:`.
+3. Paste it in the dashboard and click "Become the owner".
+
+The code works one time. After that it does not work, and an upgrade does not make a new one.
+
+Who can read the code: each member of your engine can read the log in the engine console, not only a controller of the canister. So each member of the engine can become the first owner, until an owner exists. A person outside your engine cannot read the log. If this is not acceptable for your engine, add the first owner with the CLI (see below) at once after the install: the code then stops.
+
+If the log has no line with a setup code (the log keeps only its newest 4,096 bytes), open "The log has no setup code" in the dashboard and click "Write the code again". The canister writes the same code to the log again, one time in a minute at most.
+
+#### Give access to other people
+
+In `/settings/`, under Invites, an owner clicks "Invite a person" and picks a role: owner, or viewer of one site. The dashboard shows a link one time. Send the link to the person in a private message. The person opens it, signs in with Internet Identity and clicks "Accept the invite". Nobody copies a principal.
+
+- A link works one time, for the first person who accepts it, and it ends after 7 days.
+- The list under Invites shows the open links with their end date. "Revoke" ends a link at once.
+- The canister keeps only a hash of the secret of a link. The secret is in the part of the link after `#`, which a browser does not send to a server.
+- When an owner is removed, the open links that this owner made stop. A removed owner can have made a link for themselves.
+- A link never lowers access: an owner who opens a viewer link stays an owner.
+- 20 links can be open at one time.
+
+#### Backup: the `icp` CLI
+
+`add_owner`, `set_owners` and `add_viewer` still work. A controller of the backend canister can add an owner at any time, for example when all owners lost their access. The dashboard shows this command under "Use the icp CLI" while there is no owner.
+
+After an install with the CLI, run it from the `analytics` folder (the repo folder for the source build), with the identity that deployed (a controller). It works there because the folder has `icp.yaml` and the ID mapping:
 
 ```sh
 icp canister call -e ic analytics add_owner '(principal "<your-principal>")'
@@ -82,9 +107,9 @@ icp canister call -n ic <backend-id> add_owner '(principal "<your-principal>")'
 
 For this you need the `icp` CLI with your console identity. The console installs the bundle from your browser with the identity of your console sign-in. Link the CLI to the same sign-in one time, so that the CLI has the same principal: `icp identity link web <name> --app <engine-console-host>`, then `icp identity default <name>`. After an upload, the one controller of both canisters is your console identity, and the linked CLI identity is the same principal. So this call works with it. If the call answers "not an owner", the CLI uses another identity: compare `icp identity principal` with the controller of the Backend canister in the engine console.
 
-The command prints `(variant { ok })`.
+The command prints `(variant { ok })`. If a controller removes all owners with `set_owners`, the canister makes a new setup code and writes it to the log.
 
-Then add a site and its allowed origins.
+When you are an owner, add a site and its allowed origins.
 
 ### Add the script tag
 
@@ -150,8 +175,8 @@ bash scripts/install.sh <subnet-id>
 Installed Cloud Engine Analytics.
 Dashboard: https://<app-id>.icp.net
 Backend: https://<analytics-id>.icp.net
-Next step: open the dashboard, sign in with Internet Identity, and run this once with the principal it shows:
-  icp canister call -e ic analytics add_owner '(principal "<your-principal>")'
+Next step: open the dashboard and sign in with Internet Identity. Then enter the setup code to become the owner. This command shows it:
+  icp canister logs analytics -e ic
 ```
 
 If the app is already installed, the script stops and points to the upgrade command (`icp deploy -e ic`).
@@ -436,9 +461,9 @@ For this count only, the canister keeps the visitor hashes of the last minutes, 
 
 ## Sites
 
-An owner adds a site with an ID and its allowed origins using `add_site`. Calling it again with an existing ID replaces the origins of that site. `list_sites` lists the sites and `remove_site` removes one, together with its public flag, its path patterns, its goals, its viewers and all its stored data. `add_owner(p)` and `remove_owner(p)` change the owner list. An owner or a controller can call them; anyone else gets `err` with "not an owner". `add_owner` rejects the anonymous principal (`err` "invalid owner") and does nothing if the principal is already an owner. `remove_owner` does nothing if the principal is not an owner, and the last owner cannot be removed (`err` "cannot remove the last owner"). An owner may remove themself. Only a controller can replace the whole list with `set_owners`; anyone else gets `err` with "only a controller can set owners". `add_site` returns `err` for an invalid ID or origin, and `list_sites`, `remove_site`, `set_site_public` ("unknown site" for a missing site) and `delete_site_data` return `err` with "not an owner" for a caller that is not an owner.
+An owner adds a site with an ID and its allowed origins using `add_site`. Calling it again with an existing ID replaces the origins of that site. `list_sites` lists the sites and `remove_site` removes one, together with its public flag, its path patterns, its goals, its viewers and all its stored data. `add_owner(p)` and `remove_owner(p)` change the owner list (the dashboard uses the setup code and invite links for this, see [Access](#access)). An owner or a controller can call them; anyone else gets `err` with "not an owner". `add_owner` rejects the anonymous principal (`err` "invalid owner") and does nothing if the principal is already an owner. `remove_owner` does nothing if the principal is not an owner, and the last owner cannot be removed (`err` "cannot remove the last owner"). An owner may remove themself. Only a controller can replace the whole list with `set_owners`; anyone else gets `err` with "only a controller can set owners". `add_site` returns `err` for an invalid ID or origin, and `list_sites`, `remove_site`, `set_site_public` ("unknown site" for a missing site) and `delete_site_data` return `err` with "not an owner" for a caller that is not an owner.
 
-`system func inspect` rejects the admin update calls (`add_owner`, `remove_owner`, `set_owners`, `add_site`, `remove_site`, `set_site_public`, `set_path_patterns`, `set_goals`, `set_funnels`, `set_site_time_zone`, `delete_site_data`, `add_viewer` and `remove_viewer`) with "not an owner" before they run when the caller is neither an owner nor a controller. The beacon endpoint (`http_request_update`, with its beacon check) and the queries stay open.
+`system func inspect` rejects the admin update calls (`add_owner`, `remove_owner`, `set_owners`, `add_site`, `remove_site`, `set_site_public`, `set_path_patterns`, `set_goals`, `set_funnels`, `set_site_time_zone`, `delete_site_data`, `add_viewer`, `remove_viewer`, `create_invite` and `revoke_invite`) with "not an owner" before they run when the caller is neither an owner nor a controller. It also rejects `claim_owner` and `print_setup_code` when the canister has an owner, `accept_invite` when no invite is open, and each of the three for the anonymous caller or for an argument of more than 128 bytes. The beacon endpoint (`http_request_update`, with its beacon check) and the queries stay open.
 
 The public query `version()` returns the release version, the `version` of `tracker/package.json` (for example `0.1.0`, without a leading `v`). The file `canister/src/Version.mo` carries it into the canister.
 
@@ -467,6 +492,19 @@ From the change on, the canister cuts the days of the site in its zone, at the l
 A zone change resets the site (see "What the canister stores"). The day of the site never goes back. If the new local day is lower than the current day, the site keeps its current day until the new zone passes it. The stored aggregates of days before `since` stay UTC days, but `filtered_stats` with `recut` true regroups the raw hits of the last 90 days by the days of the current zone (see "Filtered stats" under "Stats").
 
 `site_time_zone` returns the field `since`: the first day cut in the current zone, or null for a site with no zone.
+
+## Access
+
+The first owner uses the setup code, and other people use invite links. [Add your site](#add-your-site) has the steps. These are the canister methods:
+
+- `has_owner : () -> (bool) query` is true when the canister has an owner. Each caller can read it. It tells nothing more about the owners.
+- `claim_owner(code)` makes the caller the first owner. It works only while the canister has no owner, and never for the anonymous caller. Each failure returns `err` "invalid setup code", also for a code that is almost correct.
+- `print_setup_code()` writes the setup code to the canister log again. It answers with no part of the code. With an owner it returns `err` "invalid setup code".
+- `create_invite(role)` takes `variant { owner; viewer : text }` and returns `record { id; secret; expiresAt }`. Owners only. The secret has 128 random bits from `raw_rand`, like the setup code. It returns `err` "unknown site" for a viewer invite of a missing site, and "too many open invites" when 20 are open.
+- `list_invites()` returns the open invites (`id`, `role`, `createdBy`, `createdAt`, `expiresAt`, in nanoseconds) without their secrets. `revoke_invite(id)` ends one. Owners only.
+- `accept_invite(secret)` gives the caller the role and ends the invite. Each failure (a wrong, used, ended or revoked secret, or the anonymous caller) returns `err` "invalid invite". A caller who has the access already keeps it, and the invite ends also then. Only the owner who made an invite can open it and keep it open: the answer then has `used = false`.
+
+The canister writes the setup code to its log, and nothing else that is secret: an invite secret is never in the log.
 
 ## Viewers
 
@@ -612,7 +650,7 @@ The build writes `app/dist/_redirects`, which rewrites `/sites`, `/sites/` and `
 
 Routes:
 
-- `/` is a grid of site cards. A search field (press `/` to focus it) filters by site ID, and a menu sorts by Most visitors or Name. Owners get an Add site button that opens the add-site form of `/settings/`. With two sites or more, an All sites card comes first. Each card shows the visitors of the last 24 hours, a sparkline and the change against the 24 hours before; the whole page loads with one `overview` call. A signed-out visitor sees the public sites and a Sign in button. A signed-in viewer sees the sites they may read and the public sites, with no Add site button and no Canister box; only a signed-in user who can read no site sees their principal and the `add_owner` command. With no site, an owner still sees the form to create the first one, and a signed-out visitor a note that there are none. Owners see the backend memory below the grid, the cycles as `Included in your engine` on an engine (see [Cycles](#cycles)).
+- `/` is a grid of site cards. A search field (press `/` to focus it) filters by site ID, and a menu sorts by Most visitors or Name. Owners get an Add site button that opens the add-site form of `/settings/`. With two sites or more, an All sites card comes first. Each card shows the visitors of the last 24 hours, a sparkline and the change against the 24 hours before; the whole page loads with one `overview` call. A signed-out visitor sees the public sites and a Sign in button. A signed-in viewer sees the sites they may read and the public sites, with no Add site button and no Canister box; a signed-in user who can read no site is asked for the setup code (while there is no owner) or told to ask an owner for an invite link. With no site, an owner still sees the form to create the first one, and a signed-out visitor a note that there are none. Owners see the backend memory below the grid, the cycles as `Included in your engine` on an engine (see [Cycles](#cycles)).
 - `/site/?id=<site-id>&range=<realtime|today|yesterday|7d|30d|mtd|12m>&metric=<visitors|views|sessions|views-per-session|bounce-rate|visit-duration>` shows one site. `range` defaults to `30d` and `metric` to `visitors`; a value that is not valid falls back to the default. `range=custom&from=<YYYY-MM-DD>&to=<YYYY-MM-DD>` shows a custom range of days: both are needed and `from` must not be after `to`, otherwise the range falls back to the default. `tz=utc` labels the hours of Today and Yesterday in UTC; the default is the time zone of the site, and any other value means the site zone. Changing the site, range or metric updates the address too. Filters add the parameters `f.<dimension>` (see below).
 - `/settings/` is where owners manage sites and their viewers.
 - The dashboard opens the grid at `/` for `/sites` and `/sites/`, and opens `/site/?id=<site-id>` for `/sites/<site-id>`. An `id` or `site` query parameter on a legacy grid link can also open a site. The dashboard keeps the other query parameters.
@@ -646,17 +684,17 @@ The Goals panel sits below Events and lists each goal of the site in stored orde
 
 The Funnels panel sits below Goals. A Funnel menu picks one funnel of the site (in stored order), and the choice is kept in the address as `funnel=<name>`, after the other parameters, for example `/site/?id=<site-id>&funnel=Checkout`. The first funnel shows when the parameter is missing or names no funnel. The panel shows one bar per step with the visitors, the percent of step 1 and, from step 2 on, the drop-off from the step before, then the conversion rate (visitors of the last step over visitors of the first step, one decimal, `n/a` when step 1 has 0 visitors). It reads `funnel` with the range and the filters of the page, and counts the raw hits of the last 90 days: the start date ("From YYYY-MM-DD") and the 90-day notice show when the first stored day is missing or later than the range start, or on Last 12 months, plus the partial notice if a day reached the row cap, and the "range too large" message shows when the filters hold too many hits. A funnel counts the steps of one day and does not cross midnight: a visitor who does step 1 before midnight and step 2 after reaches only step 1. When a site has no funnels, owners see "No funnels yet." with a link to add one in `/settings/#funnels-<site-id>`, while anyone else sees only "This site has no funnels yet.". The panel is hidden in Realtime.
 
-Owners sign in with Internet Identity. The identity must be in the canister's owner list; if it is not, the dashboard says so and shows the principal to add. Public sites open without signing in.
+Owners sign in with Internet Identity. The identity must be in the canister's owner list; if it is not, the dashboard says how to get access (see [Add your site](#add-your-site)). Public sites open without signing in.
 
 A viewer signs in with Internet Identity and opens the sites they may read from `/`, or `/site/?id=<site-id>` directly. To get added, the viewer sends their principal to an owner; the dashboard shows it. A viewer does not see the script tag for a site without data.
 
-A signed-in user who is not an owner and cannot read any site sees their principal and the `add_owner` command to run. A site that has never received data shows the script tag with its site ID; the dashboard opens by itself when the first page view arrives (it checks every 5 seconds).
+A signed-in user who is not an owner and cannot read any site sees the setup code step while the canister has no owner, and after that a text to ask an owner for an invite link. A site that has never received data shows the script tag with its site ID; the dashboard opens by itself when the first page view arrives (it checks every 5 seconds).
 
 The Countries panel (map and list) has two sources: the countries from the IP (the `countries` list of `stats` and `filtered_stats`, from the gateway header, see [Countries from IP](#countries-from-ip)), and the approximate countries from the browser time zone (the table of `app/src/lib/countries.ts`). The panel uses the IP countries when the range has at least one row other than "(none)", and falls back to the time zones otherwise; the two sources are never mixed in one range. The "(none)" row is not in the list and has no place on the map. With the IP source, when some visitors have no country, the panel says "Countries are known for X of Y visitors." under the list. The Details dialog keeps the "(none)" row as "Unknown". The panel has no note on the source of the countries.
 
 ## Settings
 
-Open `/settings/` on the app (the dashboard header links to it). Only owners can use it: sign in with Internet Identity, and if the identity is not an owner the page shows the principal to add.
+Open `/settings/` on the app (the dashboard header links to it). Only owners can use it: sign in with Internet Identity, and if the identity is not an owner the page says how to get access.
 
 It manages the canister's sites and their allowed origins, whether a site is public or private, deleting the stored data of a site, and the list of owners. The path patterns of a site are edited there too, in a textarea with one pattern per line.
 
@@ -670,7 +708,7 @@ The Canister section shows the memory used (with its share of the limit), the me
 
 ### Signing in on the app's origin
 
-Internet Identity gives a different principal on each origin. The principal on the app's origin is not the one you had on the landing page's origin (`https://<landing-canister-id>.icp.net`), so an existing owner is not an owner there yet. The app shows the new principal and the `add_owner` command. An owner, or a controller of the analytics canister, runs it once:
+Internet Identity gives a different principal on each origin. The principal on the app's origin is not the one you had on the landing page's origin (`https://<landing-canister-id>.icp.net`), so an existing owner is not an owner there yet. An owner makes an invite link for the new principal in Settings. A controller of the analytics canister can also run this once (the settings page shows the principal at its top):
 
 ```sh
 icp canister call -n ic <backend-id> add_owner '(principal "<principal shown by the app>")'

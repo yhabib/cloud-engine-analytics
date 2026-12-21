@@ -11,16 +11,17 @@ import { Notice } from "../components/Notice.tsx";
 import { PaletteHost, usePalette } from "../components/PaletteHost.tsx";
 import { signedInHint, useAuth } from "../components/useAuth.ts";
 import { useClient } from "../components/useClient.ts";
-import { ownerCheck } from "../lib/owner-check.ts";
+import { noAccessHint, ownerCheck, setNoAccessHint } from "../lib/owner-check.ts";
 import { pageCanisterId } from "../lib/canister-id.ts";
 import { docsUrl } from "../lib/docs-url.ts";
+import { takeInvite } from "../lib/invite.ts";
 import { addSiteLink, canisterParam } from "../lib/links.ts";
 import { readShape, writeShape } from "../lib/shape.ts";
-import { settingsPath } from "../lib/shared.ts";
 import { DEFAULT_SORT, filterSites, hourLabel, siteSummary, SORTS, type SortId, sortSites } from "../lib/overview.ts";
 import { shortcutOf } from "../lib/shortcuts.ts";
 import { CanisterStatus } from "./CanisterStatus.tsx";
 import { CreateSite } from "./CreateSite.tsx";
+import { InviteAccept } from "./InviteAccept.tsx";
 import { SiteRow, SitesLoading } from "./SiteRow.tsx";
 import { useOverview } from "./useOverview.ts";
 
@@ -32,32 +33,13 @@ const ADD_ROW_MAX = 3;
 
 // A signed-in user who is not an owner sees only the sites that they may read. The note says so,
 // and it does not say how many other sites there are.
-function ViewerNote({ principal, canister }: { principal: string; canister?: string }) {
-  const [copyLabel, setCopyLabel] = useState("Copy");
+function ViewerNote() {
   return (
     <div class="sites-viewer" data-viewer-note>
       <p>
         <b>You are signed in as a viewer.</b> Owners see all sites.
       </p>
-      <p class="sites-viewer__id">
-        <span>Your principal:</span>
-        <code data-principal>{principal}</code>
-        <button
-          class="button button--sm"
-          type="button"
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(principal);
-              setCopyLabel("Copied");
-            } catch {
-              setCopyLabel("Retry");
-            }
-          }}
-        >
-          {copyLabel}
-        </button>
-        <a href={settingsPath(canister)}>See the add_owner command in Settings</a>
-      </p>
+      <p class="sites-viewer__id">To see another site, ask an owner for an invite link.</p>
     </div>
   );
 }
@@ -68,6 +50,8 @@ export function SitesPage() {
   const canisterId = pageCanisterId();
   const canister = canisterParam(window.location.search) ?? undefined;
   const { state, retry } = useOverview(client, auth.signedIn);
+  // The secret of an invite link that this tab opened, until the invite is accepted or closed.
+  const [invite, setInvite] = useState(takeInvite);
 
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SortId>(DEFAULT_SORT);
@@ -173,17 +157,38 @@ export function SitesPage() {
   const [hint] = useState(signedInHint);
   const mayOwn = auth.ready ? auth.signedIn : hint;
   // A load that ends in another answer than "not an owner" ends the owner check.
-  if (state.status !== "loading" && state.status !== "not-owner") ownerCheck.asked = false;
+  if (state.status !== "loading" && state.status !== "not-owner") {
+    ownerCheck.asked = false;
+    setNoAccessHint(null);
+  }
   // "Check again" is at work: the owner block stays, and its button says so.
   const checking = state.status === "loading" && ownerCheck.asked && auth.signedIn;
+  // The last load of this tab ended in the owner block: it shows again at once, in the same place.
+  const [noAccess] = useState(noAccessHint);
+  const again = state.status === "loading" && mayOwn && noAccess !== null && !ownerCheck.asked;
   const list =
     !!canisterId &&
+    !invite &&
     !checking &&
+    !again &&
     (state.status === "loading" || state.status === "loading-overview" || state.status === "ready");
 
   let body: ComponentChildren = null;
   if (!canisterId) {
     body = <Notice text={NO_CANISTER} action={{ label: "Read the docs", href: docsUrl() }} />;
+  } else if (invite) {
+    body = (
+      <InviteAccept
+        secret={invite}
+        auth={auth}
+        client={client}
+        canister={canister}
+        onDone={() => {
+          setInvite(null);
+          retry();
+        }}
+      />
+    );
   } else if (list) {
     const label = state.status === "ready" && hour !== null ? hourLabel(state.toHour, hour) : null;
     const searching = query.trim() !== "";
@@ -238,9 +243,7 @@ export function SitesPage() {
           )}
         </div>
         {/* Under the list, so that the list keeps its place when the note comes. */}
-        {state.status === "ready" && !state.owner && auth.signedIn && auth.principal && (
-          <ViewerNote principal={auth.principal} canister={canister} />
-        )}
+        {state.status === "ready" && !state.owner && auth.signedIn && <ViewerNote />}
         {state.status === "ready" && state.resources && <CanisterStatus resources={state.resources} />}
         {state.status === "loading-overview" && state.owner && <CanisterStatus resources={null} />}
       </div>
@@ -249,8 +252,16 @@ export function SitesPage() {
     body = <CreateSite client={client} canister={canister} />;
   } else if (state.status === "empty-guest") {
     body = <Notice text="Sign in to see your sites." />;
-  } else if (state.status === "not-owner" || checking) {
-    body = <OwnerSetup canisterId={canisterId} principal={auth.principal} onRetry={retry} checking={checking} />;
+  } else if (state.status === "not-owner" || checking || again) {
+    body = (
+      <OwnerSetup
+        client={client}
+        canisterId={canisterId}
+        principal={auth.principal}
+        onRetry={retry}
+        checking={checking}
+      />
+    );
   } else if (state.status === "error") {
     body = (
       <div class="dashboard__state dashboard__state--error" role="alert">
@@ -276,7 +287,8 @@ export function SitesPage() {
               signedIn={auth.signedIn}
               site={null}
               canister={canister}
-              overview={state}
+              // The owner block is on screen: the switcher keeps no room for a count of sites that does not come.
+              overview={again || checking ? undefined : state}
               handle={switcher}
             />
           }
