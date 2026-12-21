@@ -103,6 +103,16 @@ test("the first two sections of main are #zero and #receipt, and id receipt appe
   assert.equal(tags.filter((t) => t.attrs.id === "receipt").length, 1);
 });
 
+test("zero section: the cookies item names the ic_env cookie of the platform", () => {
+  const [cookies] = elements(labelledSection("zero-title").content, "li");
+  const fine = elements(cookies.content, "p").filter(({ attrs }) => classes(attrs).includes("land-fine"));
+  assert.equal(fine.length, 1);
+  assert.equal(
+    elementText(fine[0]).replaceAll(" ,", ","),
+    "The asset canister of the platform adds one technical cookie, ic_env, to the HTML pages of the dashboard and of this page. It holds the public key of the network and canister IDs, the same for each visitor. The script and the beacon set no cookie, so your own pages get none from the analytics.",
+  );
+});
+
 test("zero section: heading, six items", () => {
   const { content } = labelledSection("zero-title");
   const [h2] = elements(content, "h2");
@@ -242,28 +252,45 @@ const DEPLOY_LINES = (url: string): string[] => [
 ];
 
 test("install section: eyebrow, heading, four steps, needs line and guide link", () => {
+  // The path with no terminal leads. The icp CLI path is second, in a closed details element.
   const install = installSection();
   const tags = startTags(install.content);
   assert.equal(tags.filter((t) => t.name === "ol").length, 1);
   assert.ok(tags.some((t) => t.name === "ol" && classes(t.attrs).includes("land-steps")));
   const h3s = elements(install.content, "h3").map(elementText);
   assert.deepEqual(h3s, [
-    "Deploy the release to your engine",
-    "Make yourself an owner",
-    "Add your site",
-    "Add the script tag",
+    "Download the bundle",
+    "Drop it on your engine",
+    "Become the owner",
+    "Add your site and the script tag",
   ]);
   const text = elementText(install);
   for (const s of [
     "06 Install",
-    "One download. One command. No build.",
-    "The command creates two canisters, the backend and the dashboard.",
-    "Open the dashboard and sign in. Enter the setup code from the log of the backend. No command is needed.",
-    "In the dashboard, add a site and the origins that can send data.",
-    "Put one tag in the head of your pages. It counts the first load and each route change.",
-    "You need the icp CLI and an engine admin account. You do not need git, Node.js or a compiler.",
+    "One file. No terminal. No build.",
+    "One file holds the two canisters, the backend and the dashboard.",
+    'In your engine console, click "Upload a bundle" and drop the file. The console creates the two canisters.',
+    "Open the dashboard and sign in. Enter the setup code from the log of the backend.",
+    "In the dashboard, add a site and the origins that can send data. Then put one tag in the head of your pages.",
+    "You need an engine and its console. You do not need a terminal, git, Node.js or a compiler.",
+    "An upgrade uses the icp CLI. Do not upload the bundle a second time: a second upload makes new canisters.",
   ])
     assert.ok(text.includes(s), s);
+  assert.ok(!text.includes("One command"));
+  const download = startTags(install.content).filter(
+    (t) => t.name === "a" && String(t.attrs.href).endsWith("/releases/latest/download/cloud-engine-analytics.icp"),
+  );
+  assert.equal(download.length, 1);
+  assert.equal(download[0].attrs.href, "%GITHUB_URL%/releases/latest/download/cloud-engine-analytics.icp");
+  assert.ok(classes(download[0].attrs).includes("dash-pill"));
+  assert.ok(links(install.content).some(([href, label]) => href === "/docs/#upgrade" && label === "How to upgrade"));
+  const cli = elements(install.content, "details");
+  assert.equal(cli.length, 1);
+  assert.equal(cli[0].attrs.open, undefined);
+  assert.deepEqual(elements(cli[0].content, "summary").map(elementText), ["Use the icp CLI"]);
+  assert.ok(elementText(cli[0]).includes("You need the icp CLI and an engine admin account."));
+  assert.ok(cli[0].content.includes('id="install-deploy"'));
+  assert.ok(!cli[0].content.includes('id="install-snippet"'));
   assert.ok(
     links(install.content).some(
       ([href, label]) => href === "/docs/#install-title" && label === "Read the install guide",
@@ -283,9 +310,9 @@ test("install section: Copy buttons point to existing code ids", () => {
   const buttons = elements(install.content, "button");
   assert.deepEqual(
     buttons.map(({ attrs }) => attrs["data-copy"]),
-    ["install-deploy", "install-snippet"],
+    ["install-snippet", "install-deploy"],
   );
-  assert.deepEqual(buttons.map(elementText), ["Copy commands", "Copy tag"]);
+  assert.deepEqual(buttons.map(elementText), ["Copy tag", "Copy commands"]);
   for (const b of buttons) {
     assert.ok(ids.has(b.attrs["data-copy"] as string));
     assert.equal(b.attrs.type, "button");
@@ -321,10 +348,12 @@ test("built install terminal matches the docs page and the deploy copy source", 
   }
 });
 
-test("landing.css: the terminal scrolls inside itself and draws the prompt outside the copy text", () => {
+test("landing.css: the terminal wraps a long line and draws the prompt outside the copy text", () => {
   const rules = cssRules(readStyle("landing"));
   const decls = (sel: string) => rules.filter((r) => r.selectors.includes(sel)).map((r) => r.decls);
   const has = (sel: string, prop: string, value: string) => decls(sel).some((d) => d[prop] === value);
+  assert.ok(has(".land .land-term pre", "white-space", "pre-wrap"));
+  assert.ok(has(".land .land-term pre", "overflow-wrap", "anywhere"));
   assert.ok(has(".land .land-term pre", "overflow-x", "auto"));
   assert.ok(has(".land .land-term-p::before", "content", '"$ "'));
   assert.ok(has(".land .land-term-p::before", "user-select", "none"));

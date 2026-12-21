@@ -476,8 +476,71 @@ html {
   padding: 20px 22px;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
-  white-space: pre;
+  /* A long line wraps, so no part of a command is hidden. The copied text keeps its own lines. */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   font: 13.5px / 1.75 var(--font-mono);
+}
+
+.land .land-steps .land-steps-act {
+  margin-top: 14px;
+}
+
+.land .land-install-side {
+  display: grid;
+  gap: 20px;
+}
+
+.land .land-cli {
+  min-width: 0;
+  border-top: 1px solid var(--dash-ink);
+  border-bottom: 1px solid var(--dash-rule);
+}
+
+.land .land-cli summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 20px;
+  padding: 16px 0;
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  cursor: pointer;
+  list-style: none;
+}
+
+.land .land-cli summary::-webkit-details-marker {
+  display: none;
+}
+
+.land .land-cli summary::after {
+  content: "+";
+  flex: none;
+  font: 400 20px var(--font-mono, monospace);
+  color: var(--dash-ink-2);
+}
+
+.land .land-cli[open] summary::after {
+  content: "\2212";
+}
+
+.land .land-cli summary:focus-visible {
+  outline: 2px solid var(--dash-ink);
+  outline-offset: 4px;
+}
+
+.land .land-cli .land-note {
+  margin: 0 0 16px;
+  max-width: none;
+}
+
+.land .land-cli .land-term {
+  margin-bottom: 20px;
+}
+
+.land .land-zero-list .land-fine {
+  font-size: 14px;
 }
 
 .land .land-term-c,
