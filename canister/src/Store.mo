@@ -4,6 +4,7 @@ import Nat "mo:core/Nat";
 import Text "mo:core/Text";
 import PureMap "mo:core/pure/Map";
 import PureSet "mo:core/pure/Set";
+import SiteKeys "SiteKeys";
 import Types "Types";
 import Visitor "Visitor";
 
@@ -104,7 +105,6 @@ module {
   /// The per-site reset: removes the session state of `site` and its days older than
   /// `oldestDay(today)`; the site goes when no day is left. Other sites and `day` stay.
   public func resetSite(s : State, site : Text, today : Nat) : State {
-    let prefix = site # "\n";
     let oldest = oldestDay(today);
     let sites = switch (PureMap.get(s.sites, Text.compare, site)) {
       case null s.sites;
@@ -116,23 +116,22 @@ module {
     {
       s with
       sites;
-      last = PureMap.filter<Text, Int>(s.last, Text.compare, func(k, _) = not Text.startsWith(k, #text prefix));
-      lastPath = PureMap.filter<Text, Text>(s.lastPath, Text.compare, func(k, _) = not Text.startsWith(k, #text prefix));
-      seen = PureSet.filter<Text>(s.seen, Text.compare, func(k) = not Text.startsWith(k, #text prefix));
-      bouncing = PureSet.filter<Text>(s.bouncing, Text.compare, func(k) = not Text.startsWith(k, #text prefix));
+      last = SiteKeys.dropMap(s.last, site);
+      lastPath = SiteKeys.dropMap(s.lastPath, site);
+      seen = SiteKeys.dropSet(s.seen, site);
+      bouncing = SiteKeys.dropSet(s.bouncing, site);
     };
   };
 
   /// Removes all days of `site` and its session state.
   public func deleteSite(s : State, site : Text) : State {
-    let prefix = site # "\n";
     {
       s with
       sites = PureMap.remove(s.sites, Text.compare, site);
-      last = PureMap.filter<Text, Int>(s.last, Text.compare, func(k, _) = not Text.startsWith(k, #text prefix));
-      lastPath = PureMap.filter<Text, Text>(s.lastPath, Text.compare, func(k, _) = not Text.startsWith(k, #text prefix));
-      seen = PureSet.filter<Text>(s.seen, Text.compare, func(k) = not Text.startsWith(k, #text prefix));
-      bouncing = PureSet.filter<Text>(s.bouncing, Text.compare, func(k) = not Text.startsWith(k, #text prefix));
+      last = SiteKeys.dropMap(s.last, site);
+      lastPath = SiteKeys.dropMap(s.lastPath, site);
+      seen = SiteKeys.dropSet(s.seen, site);
+      bouncing = SiteKeys.dropSet(s.bouncing, site);
     };
   };
 

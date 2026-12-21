@@ -114,6 +114,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ### Fixed
 
+- Analytics canister: the midnight reset of a site (also `delete_site_data` and `remove_site`) no longer builds the session maps of all sites again. For the session state of 20000 visitors of one day, `canister/bench/site-reset.bench.mo` measured about 20 billion instructions before and about 1.2 billion after.
 - Dashboard app: the `Content-Security-Policy` allows `https://icp-api.io`. The sign-in client calls Internet Identity through that host, so without it a signed-in owner showed as signed out.
 - Dashboard app: it sends its `Content-Security-Policy`, `X-Content-Type-Options` and `Referrer-Policy` again, from `app/public/_headers`; the `@dfinity/static-site` recipe does not read `.ic-assets.json5`. The browser caches the hashed files in `/assets/` for a year and the fonts of the app and the landing page for a week, so a page load no longer revalidates them.
 - Dashboard app: the tiles keep the totals of the period and their changes while the pointer reads a day in the chart. The tip carries the day.
