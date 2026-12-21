@@ -630,3 +630,45 @@ test("a reload of the sites page shows one waiting row for each site of the last
   await expect(page.locator(".s-row.is-placeholder:not([data-site-placeholder])")).toHaveCount(count);
   await expect(page.locator(".s-list:not([aria-busy]) .s-row").first()).toBeVisible();
 });
+
+// The stored shape of a panel, for the address that has `part` in it.
+const storedPanel = (page: Page, part: string, name: string) =>
+  page.evaluate(
+    ({ part, name }) => {
+      const key = Object.keys(sessionStorage).find(
+        (k) => k.startsWith("shape:") && (part ? k.includes(part) : !k.includes("range=")),
+      );
+      return key ? JSON.parse(sessionStorage.getItem(key) ?? "{}").d?.[name] : undefined;
+    },
+    { part, name },
+  );
+
+test("the shape memory keeps the natural height of a panel, not the room of a longer list before", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript((many) => localStorage.setItem("e2e-referrers", many), MANY);
+  await page.goto("/site/?id=landing");
+  const sources = page.locator(".ledger-section--sources");
+  await expect.poll(() => storedPanel(page, "", "sources")).toBeTruthy();
+  // The Referrers tab has 8 rows: the two panels of the row keep its room.
+  await sources.getByRole("tab", { name: "Referrers" }).click();
+  await sources.getByRole("tab", { name: "Channels" }).click();
+  const natural = (await storedPanel(page, "", "sources")).h;
+  await page.keyboard.press("w");
+  await expect(page).toHaveURL(/range=7d/);
+  await expect.poll(() => storedPanel(page, "range=7d", "sources")).toBeTruthy();
+  expect((await storedPanel(page, "range=7d", "sources")).h).toBeLessThanOrEqual(natural);
+});
+
+test("the shape memory does not keep a Conversions tab that the visitor chose", async ({ page }) => {
+  await page.goto("/site/?id=landing");
+  const conversions = page.locator(".ledger-section--conversions");
+  await expect.poll(() => storedPanel(page, "", "conversions")).toBeTruthy();
+  const before = await storedPanel(page, "", "conversions");
+  await conversions.getByRole("tab", { name: "Notes" }).click();
+  // A new range renders the report again, with Notes still shown.
+  await page.keyboard.press("w");
+  await expect(page).toHaveURL(/range=7d/);
+  await expect.poll(() => storedPanel(page, "range=7d", "sources")).toBeTruthy();
+  expect(await storedPanel(page, "range=7d", "conversions")).toBeUndefined();
+  expect(await storedPanel(page, "", "conversions")).toEqual(before);
+});

@@ -14,7 +14,7 @@ import { NO_SITE, NOT_PUBLIC } from "../lib/errors.ts";
 import { FILTER_RANGE_TOO_LARGE } from "../lib/filters.ts";
 import { canisterParam } from "../lib/links.ts";
 import { kindOf } from "../lib/series.ts";
-import { readShape, shapeState, writeShape } from "../lib/shape.ts";
+import { readShape, shapeState } from "../lib/shape.ts";
 import { siteToday } from "../lib/site-zone.ts";
 import { reportStatus } from "../lib/status.ts";
 import {
@@ -27,7 +27,7 @@ import {
   sitePath,
 } from "../lib/shared.ts";
 import { readSingleKeys, shortcutOf, writeSingleKeys } from "../lib/shortcuts.ts";
-import { ActiveFilters, type FrameTab, PanelFrame, type PanelShape, panelShape } from "./BarList.tsx";
+import { ActiveFilters, type FrameTab, PanelFrame, panelShape } from "./BarList.tsx";
 import { ChartPanel, OverviewFrame } from "./ChartPanel.tsx";
 import { CompareMenu } from "./CompareMenu.tsx";
 import { ControlBar } from "./ControlBar.tsx";
@@ -475,26 +475,8 @@ function useShapeRecord(root: { current: HTMLDivElement | null }, complete: bool
     // A sign-out while the timer waits: the report of the old state must not be kept under the new one.
     const state = shapeState();
     const timer = setTimeout(() => {
-      const panels = { ...(readShape(false) as Record<string, PanelShape> | null) };
-      for (const el of root.current?.parentElement?.querySelectorAll<HTMLElement>(".panel.ledger-section") ?? []) {
-        const name = /ledger-section--(\S+)/.exec(el.className)?.[1];
-        const body = el.querySelector<HTMLElement>(".panel-body");
-        const tabs = [...el.querySelectorAll(".panel-head .ledger-tab")];
-        const sel = Math.max(
-          0,
-          tabs.findIndex((tab) => tab.getAttribute("aria-selected") === "true"),
-        );
-        // A reload shows the first tab again. Only Conversions picks its tab from the data.
-        if (!name || !body || (sel > 0 && name !== "conversions")) continue;
-        // The natural height, without the room that useKeptRoom keeps.
-        const kept = body.style.minHeight;
-        body.style.minHeight = "";
-        const h = Number.parseFloat(getComputedStyle(body).height) || 0;
-        body.style.minHeight = kept;
-        const n = [...body.querySelectorAll<HTMLElement>(".ledger-row")].filter((row) => row.offsetParent).length;
-        panels[name] = { h, n, tabs: tabs.map((tab) => tab.textContent ?? ""), sel };
-      }
-      writeShape(panels, state);
+      // The chunk of the Conversions panel: it is on the page by now.
+      void import("./ledger.ts").then((m) => m.recordShape(root.current?.parentElement, state));
     }, 300);
     return () => clearTimeout(timer);
   });
