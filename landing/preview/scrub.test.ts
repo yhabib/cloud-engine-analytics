@@ -1,42 +1,29 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { html } from "@cloud-engine-analytics/shared/ui/html.ts";
 import { mountScrub } from "./scrub.ts";
 import type { ScrubOptions } from "./scrub.ts";
 
 type Handlers = {
   pointermove(e: { clientX: number }): void;
+  pointerdown(e: { clientX: number }): void;
   keydown(e: { key: string; preventDefault(): void }): void;
   pointerleave(): void;
   blur(): void;
 };
 
 function setup() {
-  const mk = () => {
-    const s = new Set<string>();
-    return {
-      classList: {
-        toggle: (c: string, on?: boolean) => (on ? s.add(c) : s.delete(c)),
-        has: (c: string) => s.has(c),
-      },
-    };
-  };
   const handlers = {} as Handlers;
   const chart = {
-    ...mk(),
     addEventListener: (<K extends keyof Handlers>(t: K, f: Handlers[K]) => {
       handlers[t] = f;
     }) as ScrubOptions["chart"]["addEventListener"],
   };
-  const bars = Array.from({ length: 30 }, mk);
-  const sentence = { innerHTML: "" };
+  const shown: [number | null, boolean][] = [];
   const api = mountScrub({
     chart,
-    bars,
-    sentence,
+    count: 30,
     rect: () => ({ left: 10, width: 300 }),
-    rangeSentence: () => html`This page had <b>465 visitors</b> in the last 30 days.`,
-    daySentence: (i) => html`This page had <b>${i + 1} visitors</b> on day ${i}.`,
+    show: (i, byKey) => shown.push([i, byKey]),
   });
   const key = (k: string) => {
     const e = {
@@ -49,29 +36,33 @@ function setup() {
     handlers.keydown(e);
     return e;
   };
-  return { api, chart, bars, sentence, handlers, key };
+  return { api, shown, handlers, key };
 }
 
-test("pointer picks the bar under it and leave clears", () => {
+test("the pointer picks the day under it, a tap too, and leave clears", () => {
   const t = setup();
-  t.handlers.pointermove({ clientX: 10 + 305 * 0 + 155 });
+  t.handlers.pointermove({ clientX: 10 + 155 });
   assert.equal(t.api.index(), 15);
-  assert.ok(t.bars[15].classList.has("land-panel-bar--on"));
-  assert.ok(t.chart.classList.has("land-panel-chart--scrub"));
-  assert.match(t.sentence.innerHTML, /<b>16 visitors<\/b> on day 15/);
+  // The same day again shows nothing new.
+  t.handlers.pointermove({ clientX: 10 + 156 });
   t.handlers.pointermove({ clientX: 500 });
   assert.equal(t.api.index(), null);
-  t.handlers.pointermove({ clientX: 12 });
+  t.handlers.pointerdown({ clientX: 12 });
+  assert.equal(t.api.index(), 0);
   t.handlers.pointerleave();
   assert.equal(t.api.index(), null);
-  assert.equal(t.sentence.innerHTML, "This page had <b>465 visitors</b> in the last 30 days.");
+  assert.deepEqual(t.shown, [
+    [15, false],
+    [null, false],
+    [0, false],
+    [null, false],
+  ]);
 });
 
 test("keys: left from nothing goes to last, right to first, escape clears", () => {
   const t = setup();
   assert.equal(t.key("ArrowLeft").prevented, true);
   assert.equal(t.api.index(), 29);
-  assert.match(t.sentence.innerHTML, /<b>30 visitors<\/b> on day 29\./);
   t.key("ArrowLeft");
   assert.equal(t.api.index(), 28);
   t.key("Escape");
@@ -80,6 +71,13 @@ test("keys: left from nothing goes to last, right to first, escape clears", () =
   assert.equal(t.api.index(), 0);
   t.handlers.blur();
   assert.equal(t.api.index(), null);
+  assert.deepEqual(t.shown, [
+    [29, true],
+    [28, true],
+    [null, false],
+    [0, true],
+    [null, false],
+  ]);
 });
 
 test("other keys are left alone", () => {

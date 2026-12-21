@@ -12,6 +12,12 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 - `add_owner`, `set_owners` and `add_viewer` still work with the `icp` CLI. A controller can use them if all owners lose their access.
 - New canister methods: `has_owner`, `claim_owner`, `print_setup_code`, `create_invite`, `list_invites`, `revoke_invite` and `accept_invite`.
 
+### Landing page
+
+- The live panel at the top of the landing page is now a small copy of the dashboard: five tiles and a blue line chart of the days, with the value of a day on hover or with the arrow keys. A link under it opens the live dashboard.
+- The panel shows its frame at once, and the numbers move nothing when they arrive. The page loads 7 kB of script for it, not 93 kB, and makes one call, not two.
+- The cards "Now" and "What changed" show what the dashboard shows: the online pill with the page views of the last 30 minutes, and the rows that moved most.
+
 ### Speed
 
 - The site page and the sites page send their first queries at the same time, so the numbers show sooner.

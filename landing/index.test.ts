@@ -6,7 +6,7 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { stylesDir, uiDir } from "@cloud-engine-analytics/shared/paths.mjs";
 import { RANGES } from "@cloud-engine-analytics/shared/range.ts";
-import { build, trackerFile } from "./build.ts";
+import { build, renderPreviewFrame, trackerFile } from "./build.ts";
 import { GITHUB_URL } from "@cloud-engine-analytics/shared/shell.mjs";
 import { readStyle, tokenNames, usedVars, hasRawColor, cssRules } from "./css-helpers.ts";
 import { startTags as rawStartTags, visibleText } from "./html-helpers.mjs";
@@ -408,6 +408,20 @@ test("features: the dashboard grid of seven cells", () => {
     RANGES.map((r) => r.key),
   );
   assert.ok(!content.includes("land-soon"));
+  // The cards draw what the dashboard draws: an online pill with blue minute bars, and the strip of movers.
+  const now = cells[1].content;
+  assert.match(now, /<span class="land-online"><i><\/i>12 online<\/span>/);
+  assert.equal(elements(now, "i").filter(({ attrs }) => attrs.style !== undefined).length, 30);
+  assert.ok(now.includes("<span>-30 min</span><span>Now</span>"));
+  const changed = cells[5].content;
+  assert.deepEqual(
+    elements(changed, "span")
+      .filter(({ attrs }) => classes(attrs).includes("land-mover"))
+      .map((m) => visibleText(m.content).replace(/\s+/g, " ").trim()),
+    ["▲ +270 Page /", "▲ +184 Referrer t.co", "▼ −216 Browser Chrome", "▲ +96 Country Switzerland"],
+  );
+  assert.doesNotMatch(content, /spike/i);
+  assert.ok(!content.includes("land-bars-12") && !content.includes("land-bars-18"));
   assert.ok(
     content.includes("<p>Top pages, entry pages, exit pages, bounce rate. Path patterns keep IDs out of the data.</p>"),
   );
@@ -775,8 +789,34 @@ test("the traffic mount is in the sky and #install exists", () => {
   assert.ok(classes(attrs).includes("land-panel"));
   assert.equal(attrs["data-canister"], "%ANALYTICS_ID%");
   assert.equal(attrs["data-site"], "landing");
-  assert.notEqual(attrs.hidden, undefined);
+  // The panel shows at once: the build fills its frame.
+  assert.equal(attrs.hidden, undefined);
+  assert.match(html, /<div class="land-panel" id="preview"[^>]*><!-- land:preview --><\/div>/);
   assert.equal(tags.filter(({ attrs }) => attrs.id === "install").length, 1);
+});
+
+test("the built hero panel has its frame, and one quiet link to the live dashboard under it", async () => {
+  const built = await builtIndex();
+  assert.ok(!built.includes("land:preview"));
+  const panel = elements(built, "div").find(({ attrs }) => attrs.id === "preview");
+  assert.ok(panel, "Panel");
+  assert.equal(panel.content, renderPreviewFrame());
+  assert.ok(panel.content.includes("Live. The real numbers of this page."));
+  assert.deepEqual(elements(panel.content, "button").map(elementText), [
+    "7 days",
+    "30 days",
+    "Visitors –",
+    "Page views –",
+    "Sessions –",
+    "Views per session –",
+    "Bounce rate –",
+  ]);
+  assert.doesNotMatch(panel.content, /This page had/);
+  const more = elements(built, "p").find(({ attrs }) => classes(attrs).includes("land-panel-more"));
+  assert.ok(more, "Link under the panel");
+  assert.deepEqual(links(more.content), [["https://ccccc-cc.icp.net/site/?id=landing", "Open the live dashboard"]]);
+  assert.ok(built.indexOf('id="preview"') < built.indexOf("land-panel-more"));
+  assert.ok(built.indexOf("land-panel-more") < built.indexOf('<section id="zero"'));
 });
 
 test("built end band has its headline, install actions and footer", async () => {
@@ -815,7 +855,7 @@ test("built links go to the app and carry no canister", async () => {
       .filter((t) => t.name === "a")
       .map((t) => t.attrs.href);
     const hrefCount = (h: string): number => hrefs.filter((x) => x === h).length;
-    assert.equal(hrefCount(dashboardUrl), 3);
+    assert.equal(hrefCount(dashboardUrl), 4);
     assert.ok(!built.includes("?canister="));
     assert.ok(hrefs.includes("/index.html"));
     assert.equal(hrefCount("/docs/index.html"), 2);
