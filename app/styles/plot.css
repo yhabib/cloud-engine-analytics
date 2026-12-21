@@ -390,7 +390,8 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1) var(--space-6);
-  min-height: 44px;
+  /* The height with the info button, so the foot is the same with and without it. */
+  min-height: 45px;
   padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
   border-top: 1px solid var(--dash-rule);
   color: var(--dash-ink-2);

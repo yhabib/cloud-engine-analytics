@@ -131,8 +131,8 @@
   min-width: 0;
 }
 
-/* Before the first answer a panel keeps room for 6 rows. A panel with data keeps room for 3 rows at least, has the
-   height of the list that it shows, and then only grows (SitePage.tsx keeps the largest height). */
+/* A panel keeps room for 3 rows at least, also before the first answer. A panel with data has the height of the list
+   that it shows, and then only grows (SitePage.tsx keeps the largest height). */
 .dash .ledger-grid--fit {
   --ledger-rows: 3;
 }
@@ -141,10 +141,6 @@
 .dash .ledger-grid .panel-body {
   box-sizing: content-box;
   min-height: calc(var(--ledger-rows) * var(--ledger-row-h) + 30px + 12px + var(--t-13) * 1.45);
-}
-
-.dash .ledger-grid .ledger-rows--frame {
-  min-height: calc(var(--ledger-rows) * var(--ledger-row-h) + 30px);
 }
 
 .dash .ledger-tabs .ledger-tab {
@@ -182,7 +178,7 @@
   }
 }
 
-.dash .ledger-tab[aria-selected="true"] {
+.dash .ledger-tab:is([aria-selected="true"], .is-selected) {
   color: var(--dash-ink);
   font-weight: 500;
   background: var(--dash-wash-2);
@@ -279,12 +275,39 @@
   pointer-events: none;
 }
 
-/* First load: each empty row shows a still block where the bar comes. */
+/* A row that waits: a block where the bar comes, shorter in each row, and a block where the number comes. */
 .dash .ledger-rows--frame .ledger-row::before {
-  inset: 4px 0;
+  inset: 4px auto 4px 0;
+  width: calc((100% - 144px) * var(--wait-bar, 1));
+  border-radius: 6px;
   opacity: 1;
-  /* A fast answer comes before the blocks show. */
-  animation: dash-notice-in 200ms var(--ease-out) 250ms backwards;
+  transition: none;
+}
+
+.dash .ledger-rows--frame .ledger-row::after {
+  content: "";
+  position: absolute;
+  top: calc(50% - 5px);
+  right: 64px;
+  width: 28px;
+  height: 10px;
+}
+
+.dash .ledger-rows--frame .ledger-row:nth-child(2) {
+  --wait-bar: 0.62;
+}
+
+.dash .ledger-rows--frame .ledger-row:nth-child(3) {
+  --wait-bar: 0.38;
+}
+
+.dash .ledger-rows--frame .ledger-row:nth-child(n + 4) {
+  --wait-bar: 0.22;
+}
+
+/* The tabs of a frame are text: they do not act yet. */
+.dash span:is(.ledger-tab, .ledger-tabbtn) {
+  cursor: default;
 }
 
 /* The rows of a list come in once, with no movement. */
@@ -293,8 +316,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dash .ledger-rows,
-  .dash .ledger-rows--frame .ledger-row::before {
+  .dash .ledger-rows {
     animation: none;
   }
 }
@@ -619,15 +641,6 @@
   .dash .ledger-grid {
     grid-template-columns: minmax(0, 1fr);
     gap: 16px;
-  }
-
-  /* A narrow screen shows 6 rows at most; the frame keeps room for 5. */
-  .dash .ledger-grid:not(.ledger-grid--fit) {
-    --ledger-rows: 5;
-  }
-
-  .dash .ledger-grid .ledger-rows--frame .ledger-row:nth-child(n + 6) {
-    display: none;
   }
 
   .dash .ledger-slot--conversions {

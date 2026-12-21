@@ -359,23 +359,15 @@
   font-size: var(--t-12);
 }
 
-.s-row.is-placeholder .s-spark,
-.s-row.is-placeholder .s-cell {
-  background: var(--dash-wash);
-  border-radius: var(--radius-sm);
-  /* A fast answer comes before the blocks show. */
-  animation: dash-notice-in 200ms var(--ease-out) 250ms backwards;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .s-row.is-placeholder :is(.s-spark, .s-cell) {
-    animation: none;
-  }
-}
 .s-row.is-placeholder .s-cell {
   justify-self: end;
   width: var(--space-8);
   height: var(--space-3);
+}
+
+/* The block of the large number keeps the line of that number, so a row with one line of text has its height. */
+.s-row.is-placeholder .s-cell.big {
+  margin-block: calc((1lh - var(--space-3)) / 2);
 }
 
 @media (prefers-reduced-motion: reduce) {

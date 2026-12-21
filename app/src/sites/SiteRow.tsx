@@ -118,14 +118,15 @@ export function SiteRow({
 }
 
 // The rows before the numbers come. Without the IDs (null) one row holds the place of the list.
-export function SitesLoading({ ids }: { ids: string[] | null }) {
+// `hosts`: the rows of an owner have a second line, the host of the site.
+export function SitesLoading({ ids, hosts }: { ids: string[] | null; hosts: boolean }) {
   return (
     <ul class="s-list" aria-busy="true">
       {(ids ?? [""]).map((id) => (
         <li class="s-row is-placeholder" data-site-placeholder={ids ? id : undefined} key={id}>
           <span class="s-name">
             <b>{id || "\u00a0"}</b>
-            <span>{"\u00a0"}</span>
+            {hosts && <span>{"\u00a0"}</span>}
           </span>
           <span class="s-spark" />
           <span class="s-cell big" />

@@ -35,7 +35,7 @@ export function MetricRow({
   onPick: (id: string) => void;
 }) {
   const canPickDuration = durationSelectable ?? selectable;
-  const tiles = METRICS.map(({ id, unit }) => {
+  const tiles = METRICS.map(({ id, unit }, n) => {
     const isDuration = id === "visit-duration";
     const tileSelectable = isDuration ? selectable && canPickDuration : selectable;
     const describeVisitors = multiDay && id === "visitors";
@@ -54,13 +54,15 @@ export function MetricRow({
         {/* The line keeps its room when it is empty, so the tiles have one height. */}
         <span
           class={change ? `metric-change metric-change--${tone}` : "metric-change"}
-          aria-hidden={!change || undefined}
+          aria-hidden={(!change && (selectable || n > 0)) || undefined}
         >
           {change && (
             <span role="img" aria-label={change.label} title={`from ${change.previous}`}>
               {change.text}
             </span>
           )}
+          {/* Realtime has no comparison: the line of the first tile says which day the tiles count. */}
+          {!selectable && n === 0 && <span class="metric-window">Today ({zoneName})</span>}
         </span>
       </>
     );
@@ -83,15 +85,12 @@ export function MetricRow({
     );
   });
   return (
-    <>
-      {!selectable && <p class="metric-window">Today ({zoneName})</p>}
-      <fieldset
-        id="metrics"
-        class={`metric-row${selectable ? "" : " metric-row--plain"}${stale ? " is-stale" : ""}`}
-        aria-label="Metrics"
-      >
-        {tiles}
-      </fieldset>
-    </>
+    <fieldset
+      id="metrics"
+      class={`metric-row${selectable ? "" : " metric-row--plain"}${stale ? " is-stale" : ""}`}
+      aria-label="Metrics"
+    >
+      {tiles}
+    </fieldset>
   );
 }

@@ -12,13 +12,11 @@
   display: none;
 }
 
+/* Realtime: the line under the first number names the day and the time zone of the tiles. */
 .dash .metric-window {
-  margin: 0;
-  padding: var(--space-3) var(--space-4) 0;
-  font-family: var(--font-dash);
-  font-size: var(--t-13);
-  font-weight: 500;
-  color: var(--dash-ink-3);
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .dash :is(.metric-btn, .metric-tile) {
   position: relative;
@@ -103,10 +101,6 @@
 }
 .dash .metric-change--bad > span {
   background: var(--dash-down-wash);
-}
-/* Realtime has no comparison: the tiles are a label and a number. */
-.dash .metric-row--plain .metric-change {
-  display: none;
 }
 .dash .metric-change--good {
   color: var(--dash-up);

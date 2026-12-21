@@ -3,7 +3,8 @@ import { expect, test } from "./helpers.ts";
 
 // The answers of the canister and the code chunks arrive late and one by one. Nothing on the page may move for that.
 const SLOW_MS = 300;
-const LIMIT = 0.01;
+// No shift at all: a value above the noise of the measure fails.
+const LIMIT = 0.0001;
 
 type Shift = { value: number; time: number; input: boolean; moved: string[] };
 declare global {
@@ -62,10 +63,10 @@ async function quiet(page: Page) {
   await page.waitForFunction((ms) => performance.now() - window.__lastChange > ms, SLOW_MS * 4);
 }
 
-async function expectNoShift(page: Page) {
+async function expectNoShift(page: Page, limit = LIMIT) {
   const shifts = await page.evaluate(() => window.__shifts.filter((s) => !s.input));
   const total = shifts.reduce((sum, s) => sum + s.value, 0);
-  expect(total, JSON.stringify(shifts, null, 1)).toBeLessThanOrEqual(LIMIT);
+  expect(total, JSON.stringify(shifts, null, 1)).toBeLessThanOrEqual(limit);
 }
 
 const VIEWPORTS = [
@@ -80,7 +81,8 @@ const BACK = { "signed-in": "1" };
 // Eight hosts: the Sources list has more rows than a panel keeps room for.
 const MANY = JSON.stringify(Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`site${i}.example`, 80 - i * 5])));
 
-const LOADS: { name: string; url: string; ready: string; seed: Record<string, string> }[] = [
+// limit: a small shift that stays, with its reason.
+const LOADS: { name: string; url: string; ready: string; seed: Record<string, string>; limit?: number }[] = [
   { name: "site page", url: "/site/?id=landing", ready: ".ledger-row .ledger-key", seed: BACK },
   { name: "site page, 7 days", url: "/site/?id=landing&range=7d", ready: ".ledger-row .ledger-key", seed: BACK },
   {
@@ -131,13 +133,21 @@ const LOADS: { name: string; url: string; ready: string; seed: Record<string, st
     ready: ".ledger-row .ledger-key",
     seed: { ...BACK, "e2e-referrers": MANY },
   },
-  { name: "site page, by hour", url: "/site/?id=landing&view=hours", ready: ".heat-grid", seed: BACK },
+  // The scale of the heat map comes with its code, at the right of the foot.
+  { name: "site page, by hour", url: "/site/?id=landing&view=hours", ready: ".heat-grid", seed: BACK, limit: 0.001 },
   { name: "site page, no data yet", url: "/site/?id=beta", ready: "main", seed: { ...BACK, "e2e-ledger-sites": "1" } },
   { name: "site page, unknown site", url: "/site/?id=nope", ready: "main", seed: BACK },
   { name: "site page, private and signed out", url: "/site/?id=shop", ready: "main", seed: { "e2e-signed-out": "1" } },
   { name: "site page, an error", url: "/site/?id=landing", ready: "main", seed: { ...BACK, "e2e-fail-stats": "1" } },
   { name: "sites page", url: "/", ready: "[data-site-card]", seed: BACK },
-  { name: "sites page, 4 sites", url: "/", ready: "[data-site-card]", seed: { ...BACK, "e2e-ledger-sites": "1" } },
+  // The row of a site with no page view yet holds the snippet. It is higher than the row that waits, so the footer moves.
+  {
+    name: "sites page, 4 sites",
+    url: "/",
+    ready: "[data-site-card]",
+    seed: { ...BACK, "e2e-ledger-sites": "1" },
+    limit: 0.005,
+  },
   {
     name: "sites page, low memory",
     url: "/",
@@ -166,7 +176,124 @@ for (const viewport of VIEWPORTS) {
         await page.goto(load.url);
         await expect(page.locator(load.ready).first()).toBeVisible();
         await quiet(page);
-        await expectNoShift(page);
+        await expectNoShift(page, load.limit);
+      });
+    }
+  });
+}
+
+// The first load, block by block. The layout-shift entries see only the first view, and a new element in the place of
+// an old one is no shift for them. So the test reads the place and the size of each block on each frame, from the frame
+// to the report.
+// The two panels of the first view. The tabs of Pages are not in the list: its Engagement tab comes with the data, and
+// the tabs before it move.
+const TOP_PANELS = ":is(.ledger-section--sources, .ledger-section--pages)";
+const FIRST_VIEW = [
+  ".bar-in > *",
+  ".overview",
+  ".metric-row > *",
+  ".overview-view",
+  ".overview-view > *",
+  ".plot-chart",
+  ".heat",
+  ".plot-axis",
+  ".overview-foot",
+  ".movers-slot",
+  ".movers-title",
+  TOP_PANELS,
+  `${TOP_PANELS} .panel-head`,
+  `${TOP_PANELS} .panel-title`,
+  ".ledger-section--sources :is(.ledger-tab, .ledger-tabbtn)",
+  `${TOP_PANELS} .ledger-colhead`,
+];
+const UNDER = [".ledger-grid > *", ".ledger-slot--conversions", ".shell-footer"];
+
+declare global {
+  interface Window {
+    __first: string[];
+    __under: string[];
+  }
+}
+
+async function watchLoad(page: Page) {
+  await page.addInitScript(
+    ({ first, under }) => {
+      window.__first = [];
+      window.__under = [];
+      // One line for each block that shows: the rule that finds it, and its place. A block with text has its text in
+      // the line. A block with no text has its size: the width of a text can change with a link that comes beside it.
+      const read = (selectors: string[]) =>
+        selectors
+          .flatMap((selector) =>
+            [...document.querySelectorAll<HTMLElement>(selector)]
+              .filter((el) => el.offsetParent !== null)
+              .map((el) => {
+                const box = el.getBoundingClientRect();
+                const text = el.children.length === 0 && el.textContent;
+                const end = text ? `"${text}"` : `${Math.round(box.width)}x${Math.round(box.height)}`;
+                return `${selector} ${Math.round(box.left)},${Math.round(box.top + scrollY)} ${end}`;
+              }),
+          )
+          .join("\n");
+      const tick = () => {
+        // The frame and the report both have the panels. Before them, the page has no layout to keep.
+        if (document.querySelector(".ledger-grid")) {
+          const a = read(first);
+          if (window.__first.at(-1) !== a) window.__first.push(a);
+          const b = read(under);
+          if (window.__under.at(-1) !== b) window.__under.push(b);
+        }
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    },
+    { first: FIRST_VIEW, under: UNDER },
+  );
+}
+
+const FRAMES: { name: string; url: string; ready: string }[] = [
+  { name: "30 days", url: "/site/?id=landing", ready: "#plot" },
+  { name: "7 days", url: "/site/?id=landing&range=7d", ready: "#plot" },
+  { name: "Today", url: "/site/?id=landing&range=today", ready: "#plot" },
+  { name: "Realtime", url: "/site/?id=landing&range=realtime", ready: "#plot" },
+  { name: "by hour", url: "/site/?id=landing&view=hours", ready: ".heat-grid" },
+  { name: "another site", url: "/site/?id=shop", ready: "#plot" },
+];
+
+for (const viewport of VIEWPORTS) {
+  test.describe(`${viewport.width} px`, () => {
+    test.use({ viewport });
+
+    for (const frame of FRAMES) {
+      test(`the frame of ${frame.name} has the shape of the report`, async ({ page }) => {
+        await slowPage(page, BACK);
+        await watchLoad(page);
+        await page.goto(frame.url);
+        // The frame is on screen first, with the real heads.
+        await expect(page.locator(".ledger-rows--frame").first()).toBeVisible();
+        await expect(page.locator(".dash-frame .metric-label").first()).toHaveText(/^visitors$/i);
+        await expect(page.locator(".ledger-grid .panel-title")).toHaveText([
+          "Sources",
+          "Pages",
+          "Locations",
+          "Devices",
+        ]);
+        await expect(page.locator(".ledger-row .ledger-key").first()).toBeVisible();
+        await expect(page.locator(frame.ready)).toBeVisible();
+        await quiet(page);
+        const { first, under } = await page.evaluate(() => ({ first: window.__first, under: window.__under }));
+        // The tiles, the chart, the strip, the first two panels and each panel head: one layout from the frame on.
+        const frameLines = first[0].split("\n");
+        const moved = first.slice(1).map((layout) => {
+          const lines = layout.split("\n");
+          return [
+            ...frameLines.filter((line) => !lines.includes(line)).map((line) => `- ${line}`),
+            ...lines.filter((line) => !frameLines.includes(line)).map((line) => `+ ${line}`),
+          ].join("\n");
+        });
+        expect(moved.join("\n\n"), "the blocks of the first view that differ from the frame").toBe("");
+        // A panel with a longer list grows, in one step with the answer.
+        expect(under.length, under.join("\n\n")).toBeLessThanOrEqual(2);
       });
     }
   });
@@ -215,14 +342,16 @@ async function openSite(page: Page, url = "/site/?id=landing") {
   await page.evaluate((slow) => localStorage.setItem("e2e-slow", String(slow)), SLOW_MS);
 }
 
-// oneMove: the "What changed" strip leaves with this change (Today and no comparison have none), so the blocks move one time, at the key.
+// oneMove: the "What changed" strip leaves or comes with this change (Today, Realtime and no comparison have none), so
+// the blocks move one time. atClick: they move with the key, before the answer, and not again when the answer arrives.
 // A tab with a longer list, or the map, makes its panel grow one time, at the click.
-const CHANGES: { name: string; act: (page: Page) => Promise<unknown>; oneMove?: boolean }[] = [
+const CHANGES: { name: string; act: (page: Page) => Promise<unknown>; oneMove?: boolean; atClick?: boolean }[] = [
   { name: "the range, to 7 days", act: (page) => page.keyboard.press("w") },
   { name: "the range, to 12 months", act: (page) => page.keyboard.press("y") },
-  { name: "the range, to Today", act: (page) => page.keyboard.press("d"), oneMove: true },
+  { name: "the range, to Today", act: (page) => page.keyboard.press("d"), oneMove: true, atClick: true },
+  { name: "the range, to Realtime", act: (page) => page.keyboard.press("r"), oneMove: true, atClick: true },
   { name: "the metric", act: (page) => page.locator('[data-metric="views"]').click() },
-  { name: "the comparison", act: (page) => page.keyboard.press("x"), oneMove: true },
+  { name: "the comparison", act: (page) => page.keyboard.press("x"), oneMove: true, atClick: true },
   { name: "the chart view", act: (page) => page.getByRole("button", { name: "By hour" }).click() },
   { name: "a tab, to a list", act: (page) => page.getByRole("tab", { name: "Languages" }).click(), oneMove: true },
   { name: "a tab, to the map", act: (page) => page.getByRole("tab", { name: "Map" }).click(), oneMove: true },
@@ -237,12 +366,38 @@ for (const viewport of VIEWPORTS) {
         await openSite(page);
         await watchBlocks(page);
         await change.act(page);
+        // The answer is not here yet, and the blocks have their last place already.
+        const early = change.atClick
+          ? await page.evaluate(
+              () =>
+                new Promise<string | undefined>((done) =>
+                  requestAnimationFrame(() => requestAnimationFrame(() => done(window.__layouts.at(-1)))),
+                ),
+            )
+          : undefined;
+        if (change.atClick) await expect(page.locator(".is-stale").first()).toBeVisible();
         await quiet(page);
         const layouts = await page.evaluate(() => window.__layouts);
+        if (change.atClick) expect(layouts.at(-1), "the layout right after the key").toBe(early);
         if (change.oneMove) expect(layouts.length, "one move at most").toBeLessThanOrEqual(2);
         else expect(layouts.slice(1), "the layouts after the first one").toEqual([]);
       });
     }
+
+    test("from Today to 30 days: the strip takes its room at the key, before the answer", async ({ page }) => {
+      await openSite(page, "/site/?id=landing&range=today");
+      await expect(page.locator(".movers-slot")).toHaveCount(0);
+      await watchBlocks(page);
+      await page.keyboard.press("t");
+      await expect(page.locator(".movers-slot .movers-title")).toBeVisible();
+      await expect(page.locator(".is-stale").first()).toBeVisible();
+      const early = await page.evaluate(() => window.__layouts.at(-1));
+      await expect(page.locator("button.mover").first()).toBeVisible();
+      await quiet(page);
+      const layouts = await page.evaluate(() => window.__layouts);
+      expect(layouts.length, "one move").toBe(2);
+      expect(layouts.at(-1)).toBe(early);
+    });
 
     test("a filter: the blocks move one time, at the click", async ({ page }) => {
       await openSite(page);

@@ -329,17 +329,16 @@ test("Realtime labels the time windows and its tiles are plain", async ({ page }
   await page.goto(`${SITE}&range=realtime&metric=visitors`);
   const title = page.getByText("Page views per minute, last 30 minutes", { exact: true });
   await expect(title).toBeVisible();
-  // One label, in the panel above the tiles. The foot says that the lists show today too.
+  // One label, under the first number, in the line that holds the change in each other range. The foot says that the
+  // lists show today too.
   const label = page.getByText("Today (UTC)", { exact: true });
   await expect(label).toHaveCount(1);
   const metrics = page.locator("#metrics");
-  const metricsBox = await metrics.boundingBox();
-  const first = await label.boundingBox();
-  expect(first && metricsBox && first.y + first.height <= metricsBox.y + 1).toBe(true);
+  await expect(metrics.locator(".metric-change").first()).toHaveText("Today (UTC)");
+  await expect(metrics.locator(".metric-change").nth(1)).toHaveText("");
   await expect(page.locator("#change")).toHaveText(
     "The chart shows page views per minute. The tiles and the lists show today so far.",
   );
-  await expect(metrics.locator(".metric-change").first()).toBeHidden();
   await expect(page.getByText("whatever metric is chosen above")).toHaveCount(0);
   await expect(page.getByText("not only the last 30 minutes")).toHaveCount(0);
   await expect(metrics.locator("button")).toHaveCount(0);

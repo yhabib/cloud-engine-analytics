@@ -228,3 +228,20 @@
   font-size: var(--t-13);
   font-weight: 400;
 }
+
+/* The strip while its data loads: a block for each mover. */
+.dash .movers-list--frame .wait-block {
+  width: 11em;
+  max-width: 100%;
+  height: 0.75em;
+  align-self: center;
+}
+
+/* The link has the line of the title, so the title has one place with and without the link. */
+.dash .movers .ledger-more {
+  line-height: 1.2;
+}
+
+.dash .movers .ledger-more.is-waiting {
+  visibility: hidden;
+}
