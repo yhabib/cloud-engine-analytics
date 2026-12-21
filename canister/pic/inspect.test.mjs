@@ -48,6 +48,8 @@ const guarded = {
   delete_site_data: { call: (a) => a.delete_site_data(SITE) },
   add_viewer: { call: (a) => a.add_viewer(SITE, viewer), controllerErr: true },
   remove_viewer: { call: (a) => a.remove_viewer(SITE, viewer), controllerErr: true },
+  create_invite: { call: (a) => a.create_invite({ viewer: SITE }), controllerErr: true },
+  revoke_invite: { call: (a) => a.revoke_invite(1n), controllerErr: true },
 };
 
 async function snapshot() {
@@ -56,6 +58,7 @@ async function snapshot() {
     owners: okOf(await a.get_owners()).map(String),
     sites: okOf(await a.list_sites()),
     viewers: okOf(await a.list_viewers(SITE)).map(String),
+    invites: okOf(await a.list_invites()).map((i) => i.id),
   };
 }
 

@@ -2,7 +2,7 @@ import { after, before, test } from "node:test";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { PocketIc, PocketIcServer, SubnetStateType } from "@dfinity/pic";
-import { headWasm, identities, installCanister, beacon, okOf } from "./setup.mjs";
+import { headWasm, identities, installCanister, beacon, okOf, errOf } from "./setup.mjs";
 
 const BEACONS = 100;
 
@@ -74,4 +74,47 @@ test("one page view costs about the number of million cycles in the README", asy
     Math.abs(stated - millions) <= 0.3 * millions,
     `README says ${stated} million cycles, measured ${millions.toFixed(2)} million`,
   );
+});
+
+// Each caller can send claim_owner and accept_invite, so a wrong call must stay cheap: less than a quarter of one page view.
+test("a wrong setup code and a wrong invite secret cost less than a quarter of one page view", async () => {
+  const { controller, owner, stranger } = identities();
+  const { actor, canisterId } = await installCanister(pic, await headWasm());
+  for (let i = 0; i < 4; i++) await pic.tick();
+  actor.setIdentity(stranger);
+  const measure = async (call, text) => {
+    assert.equal(errOf(await call()), text); // warm-up
+    const before = await pic.getCyclesBalance(canisterId);
+    for (let i = 0; i < 20; i++) assert.equal(errOf(await call()), text);
+    return Number(before - (await pic.getCyclesBalance(canisterId))) / 20;
+  };
+  const claim = await measure(() => actor.claim_owner("0000-0000-0000-0000-0000-0000-0000-0000"), "invalid setup code");
+
+  actor.setIdentity(controller);
+  okOf(await actor.add_owner(owner.getPrincipal()));
+  actor.setIdentity(owner);
+  okOf(await actor.add_site("demo", ["https://demo.example"]));
+  // the most work for a wrong secret: the full list of open invites
+  for (let i = 0; i < 20; i++) okOf(await actor.create_invite({ viewer: "demo" }));
+  actor.setIdentity(stranger);
+  const accept = await measure(() => actor.accept_invite("0".repeat(32)), "invalid invite");
+
+  actor.setIdentity(owner);
+  const send = (ip) =>
+    beacon(actor, {
+      site: "demo",
+      origin: "https://demo.example",
+      ip,
+      userAgent: USER_AGENT,
+      body: "n=pageview&p=%2F",
+    });
+  assert.equal(await send("203.0.113.250"), 204);
+  const before = await pic.getCyclesBalance(canisterId);
+  for (let i = 0; i < 20; i++) assert.equal(await send(`203.0.113.${i}`), 204);
+  const view = Number(before - (await pic.getCyclesBalance(canisterId))) / 20;
+
+  console.log(`Measured cost: wrong claim_owner ${claim}, wrong accept_invite ${accept}, page view ${view} cycles`);
+  assert.ok(claim > 0 && accept > 0, "the subnet must charge cycles");
+  assert.ok(claim < view / 4, `a wrong claim_owner costs ${claim} cycles, a page view ${view}`);
+  assert.ok(accept < view / 4, `a wrong accept_invite costs ${accept} cycles, a page view ${view}`);
 });

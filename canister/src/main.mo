@@ -17,6 +17,7 @@ import HitProps "HitProps";
 import HitRevenue "HitRevenue";
 import Hits "Hits";
 import Hourly "Hourly";
+import Invites "Invites";
 import Http "Http";
 import Live "Live";
 import Minutes "Minutes";
@@ -32,6 +33,7 @@ import Durations "Durations";
 import Engagement "Engagement";
 import Rejects "Rejects";
 import Rollup "Rollup";
+import SetupCode "SetupCode";
 import Runtime "mo:core/Runtime";
 import SiteDays "SiteDays";
 import SiteReset "SiteReset";
@@ -127,6 +129,15 @@ persistent actor Analytics {
   // unchanged. It replaces `salt`, which stays null.
   var siteSalts : PureMap.Map<Text, Visitor.Salt> = PureMap.empty();
 
+  // The code that makes the first owner. It exists only while `owners` is empty: `ownersChanged`
+  // clears it. Added after the first deploy: it starts null on the upgrade that adds it; the other
+  // vars are unchanged.
+  var setupCode : ?Text = null;
+
+  // The open invite links. Added after the first deploy: it starts empty on the upgrade that adds
+  // it; the other vars are unchanged.
+  var invites : Invites.State = Invites.empty();
+
   func patternsOf(site : Text) : [Text] {
     Option.get(PureMap.get(pathPatterns, Text.compare, site), []);
   };
@@ -199,6 +210,7 @@ persistent actor Analytics {
     visitorWindow := RateLimit.roll(visitorWindow, minute);
     siteWindow := RateLimit.roll(siteWindow, minute);
     for (site in sites.vals()) { ignore stepSite(site.id, now) };
+    invites := Invites.prune(invites, now);
     engagement := Engagement.prune(engagement, lowestDay(now));
   };
 
@@ -218,6 +230,63 @@ persistent actor Analytics {
   };
 
   armMidnight<system>();
+
+  transient var setupTimer : ?Timer.TimerId = null;
+  transient var lastSetupPrint : Int = 0;
+  transient let setupPrintGapNs : Int = 60_000_000_000;
+
+  // Writes the setup code to the canister log, one time in a minute at most. The log is the only
+  // place that shows the code. Never write an invite secret there: each member of the engine can read the log.
+  func printSetupCode(code : Text) {
+    let now = Time.now();
+    if (lastSetupPrint != 0 and now - lastSetupPrint < setupPrintGapNs) return;
+    lastSetupPrint := now;
+    Debug.print(SetupCode.logLine(code));
+  };
+
+  // While there is no owner: makes the setup code if there is none, and writes it to the log.
+  // With an owner it writes nothing.
+  func ensureSetupCode() : async* () {
+    if (owners.size() > 0) {
+      setupCode := null;
+      return;
+    };
+    switch (setupCode) {
+      case (?code) return printSetupCode(code);
+      case null {};
+    };
+    let random = await Random.blob();
+    // During the await, an owner can come, or another call can make the code.
+    if (owners.size() > 0) return;
+    switch (setupCode) {
+      case (?code) return printSetupCode(code);
+      case null {};
+    };
+    let ?code = SetupCode.fromRandom(random) else return;
+    setupCode := ?code;
+    // A new code is always written, also a short time after the line of an older code.
+    lastSetupPrint := 0;
+    printSetupCode(code);
+  };
+
+  // `raw_rand` does not work during the install or the upgrade, so a timer makes the code after it.
+  func armSetup<system>() {
+    switch (setupTimer) {
+      case (?id) Timer.cancelTimer(id);
+      case null {};
+    };
+    setupTimer := ?Timer.setTimer<system>(#seconds 0, func() : async () { await* ensureSetupCode() });
+  };
+
+  // Call this after each change of `owners`. The invites of a person who is no longer an owner stop,
+  // because that person can have made a link for themselves. The setup code stops with the first owner.
+  // If no owner is left, a new code is made.
+  func ownersChanged<system>() {
+    invites := Invites.keepCreators(invites, func(p) { Owners.isOwner(owners, p) });
+    if (owners.size() > 0) { setupCode := null } else { armSetup<system>() };
+  };
+
+  armSetup<system>();
 
   system func postupgrade() {
     geoVersion := "";
@@ -260,6 +329,8 @@ persistent actor Analytics {
     salt := null;
     resetNow();
     armMidnight<system>();
+    if (owners.size() > 0) { setupCode := null };
+    armSetup<system>();
   };
 
   transient let visitorLimitPerMinute : Nat = Beacon.visitorLimitPerMinute;
@@ -277,21 +348,28 @@ persistent actor Analytics {
     bytes;
   };
 
+  // The Candid argument of `claim_owner` and `accept_invite` is one text of 64 characters at most.
+  transient let maxSecretArgBytes : Nat = 128;
+
   // Refuses abusive direct ingress calls before they are executed (and paid for). It does not
   // run for calls from other canisters, so `http_request_update` keeps every check.
   system func inspect({
-    arg = _ : Blob;
+    arg : Blob;
     caller : Principal;
     msg : {
+      #accept_invite : () -> (secret : Text);
       #add_owner : () -> (p : Principal);
       #add_site : () -> (id : Text, origins : [Text]);
       #add_viewer : () -> (site : Text, p : Principal);
+      #claim_owner : () -> (code : Text);
       #conversions : () -> (site : Text, from : Nat, to : Nat, filters : [Types.Filter]);
+      #create_invite : () -> (role : Types.InviteRole);
       #delete_site_data : () -> (site : Text);
       #event_props : () -> (site : Text, from : Nat, to : Nat, event : Text, filters : [Types.Filter]);
       #get_owners : () -> ();
       #funnel : () -> (site : Text, name : Text, from : Nat, to : Nat, filters : [Types.Filter]);
       #get_api_doc : () -> ();
+      #has_owner : () -> ();
       #filtered_stats : () -> (site : Text, from : Nat, to : Nat, filters : [Types.Filter], recut : ?Bool);
       #health : () -> ();
       #hourly : () -> (site : Text, fromHour : Nat, toHour : Nat);
@@ -299,17 +377,20 @@ persistent actor Analytics {
       #http_request_update : () -> (req : Http.HttpUpdateRequest);
       #list_funnels : () -> (site : Text);
       #list_goals : () -> (site : Text);
+      #list_invites : () -> ();
       #list_public_sites : () -> ();
       #list_sites : () -> ();
       #list_viewers : () -> (site : Text);
       #live : () -> (site : Text);
       #overview : () -> (fromHour : Nat, toHour : Nat);
+      #print_setup_code : () -> ();
       #raw_hit_days : () -> (site : Text);
       #realtime : () -> (site : Text);
       #remove_owner : () -> (p : Principal);
       #remove_site : () -> (id : Text);
       #remove_viewer : () -> (site : Text, p : Principal);
       #resources : () -> ();
+      #revoke_invite : () -> (id : Nat);
       #set_funnels : () -> (site : Text, funnels : [Types.Funnel]);
       #set_goals : () -> (site : Text, goals : [Types.Goal]);
       #set_owners : () -> (list : [Principal]);
@@ -323,8 +404,17 @@ persistent actor Analytics {
   }) : Bool {
     switch (msg) {
       case (#http_request_update f) Beacon.admits(sites, siteWindow, RateLimit.minuteOf(Time.now()), siteLimitPerMinute, f());
-      case (#add_owner _ or #remove_owner _ or #set_owners _ or #add_site _ or #remove_site _ or #set_site_public _ or #set_path_patterns _ or #set_goals _ or #set_funnels _ or #set_site_time_zone _ or #delete_site_data _ or #add_viewer _ or #remove_viewer _) {
+      case (#add_owner _ or #remove_owner _ or #set_owners _ or #add_site _ or #remove_site _ or #set_site_public _ or #set_path_patterns _ or #set_goals _ or #set_funnels _ or #set_site_time_zone _ or #delete_site_data _ or #add_viewer _ or #remove_viewer _ or #create_invite _ or #revoke_invite _) {
         if (not Owners.isOwner(owners, caller) and not Principal.isController(caller)) Runtime.trap(Errors.notAnOwner);
+        true;
+      };
+      // Each caller can send these, so a call that cannot be correct is refused here, before it is paid for.
+      case (#claim_owner _ or #print_setup_code _) {
+        if (Principal.isAnonymous(caller) or owners.size() > 0 or arg.size() > maxSecretArgBytes) Runtime.trap(Errors.invalidSetupCode);
+        true;
+      };
+      case (#accept_invite _) {
+        if (Principal.isAnonymous(caller) or invites.open.size() == 0 or arg.size() > maxSecretArgBytes) Runtime.trap(Errors.invalidInvite);
         true;
       };
       case _ true;
@@ -464,6 +554,7 @@ persistent actor Analytics {
   public shared ({ caller }) func set_owners(list : [Principal]) : async Types.UnitResult {
     if (not Principal.isController(caller)) return #err(Errors.onlyController);
     owners := Owners.normalize(list);
+    ownersChanged<system>();
     #ok;
   };
 
@@ -471,7 +562,7 @@ persistent actor Analytics {
     if (not (Principal.isController(caller) or Owners.isOwner(owners, caller))) return #err(Errors.notAnOwner);
     switch (Owners.add(owners, p)) {
       case (#err msg) #err msg;
-      case (#ok list) { owners := list; #ok };
+      case (#ok list) { owners := list; ownersChanged<system>(); #ok };
     };
   };
 
@@ -479,8 +570,98 @@ persistent actor Analytics {
     if (not (Principal.isController(caller) or Owners.isOwner(owners, caller))) return #err(Errors.notAnOwner);
     switch (Owners.remove(owners, p)) {
       case (#err msg) #err msg;
-      case (#ok list) { owners := list; #ok };
+      case (#ok list) { owners := list; ownersChanged<system>(); #ok };
     };
+  };
+
+  // True when the canister has an owner. The dashboard uses it to show the setup code step or the
+  // "ask for an invite" text. It tells nothing more about the owners.
+  public query func has_owner() : async Bool {
+    owners.size() > 0;
+  };
+
+  // The caller becomes the first owner. Each failure gives the same text.
+  public shared ({ caller }) func claim_owner(code : Text) : async Types.UnitResult {
+    if (Principal.isAnonymous(caller) or owners.size() > 0) return #err(Errors.invalidSetupCode);
+    let ?stored = setupCode else return #err(Errors.invalidSetupCode);
+    if (not SetupCode.matches(stored, code)) return #err(Errors.invalidSetupCode);
+    owners := [caller];
+    ownersChanged<system>();
+    #ok;
+  };
+
+  // Writes the setup code to the canister log again (and makes it, if the canister has none), for a
+  // person who cannot find the line. It answers the caller with no part of the code.
+  public shared ({ caller }) func print_setup_code() : async Types.UnitResult {
+    if (Principal.isAnonymous(caller) or owners.size() > 0) return #err(Errors.invalidSetupCode);
+    await* ensureSetupCode();
+    #ok;
+  };
+
+  func inviteSiteExists(role : Types.InviteRole) : Bool {
+    switch (role) {
+      case (#owner) true;
+      case (#viewer site) Sites.find(sites, site) != null;
+    };
+  };
+
+  // Makes an invite link for one role. The answer holds the secret of the link. The canister keeps only its hash.
+  public shared ({ caller }) func create_invite(role : Types.InviteRole) : async Types.NewInviteResult {
+    if (not Owners.isOwner(owners, caller)) return #err(Errors.notAnOwner);
+    if (not inviteSiteExists(role)) return #err(Errors.unknownSite);
+    if (Invites.prune(invites, Time.now()).open.size() >= Invites.maxOpen) return #err(Errors.tooManyInvites);
+    let random = await Random.blob();
+    // During the await, the caller can lose the owner role, the site can go, and other invites can come.
+    if (not Owners.isOwner(owners, caller)) return #err(Errors.notAnOwner);
+    if (not inviteSiteExists(role)) return #err(Errors.unknownSite);
+    let ?secret = SetupCode.fromRandom(random) else return #err(Errors.invalidInvite);
+    let now = Time.now();
+    switch (Invites.add(Invites.prune(invites, now), Invites.hashOf(secret), role, caller, now)) {
+      case (#err msg) #err msg;
+      case (#ok(next, invite)) {
+        invites := next;
+        #ok { id = invite.id; secret; expiresAt = invite.expiresAt };
+      };
+    };
+  };
+
+  public shared query ({ caller }) func list_invites() : async Types.InvitesResult {
+    if (not Owners.isOwner(owners, caller)) return #err(Errors.notAnOwner);
+    #ok(Invites.infos(invites, Time.now()));
+  };
+
+  public shared ({ caller }) func revoke_invite(id : Nat) : async Types.UnitResult {
+    if (not Owners.isOwner(owners, caller)) return #err(Errors.notAnOwner);
+    invites := Invites.remove(Invites.prune(invites, Time.now()), id);
+    #ok;
+  };
+
+  // Gives the caller the role of the invite, and ends the invite. It has no await, so two calls
+  // with one secret cannot both use it. A caller who has that access already keeps it (an owner
+  // stays an owner), and the invite stays open. Each failure gives the same text.
+  public shared ({ caller }) func accept_invite(secret : Text) : async Types.AcceptedInviteResult {
+    if (Principal.isAnonymous(caller) or invites.open.size() == 0) return #err(Errors.invalidInvite);
+    let ?canonical = SetupCode.normalize(secret) else return #err(Errors.invalidInvite);
+    let ?invite = Invites.find(invites, Invites.hashOf(canonical), Time.now()) else return #err(Errors.invalidInvite);
+    if (not Owners.isOwner(owners, invite.createdBy)) return #err(Errors.invalidInvite);
+    let isOwner = Owners.isOwner(owners, caller);
+    switch (invite.role) {
+      case (#owner) {
+        if (isOwner) return #ok { role = invite.role; used = false };
+        owners := Array.concat(owners, [caller]);
+        ownersChanged<system>();
+      };
+      case (#viewer site) {
+        if (isOwner or Viewers.isViewer(siteViewers, site, caller)) return #ok { role = invite.role; used = false };
+        if (Sites.find(sites, site) == null) return #err(Errors.invalidInvite);
+        switch (Viewers.add(siteViewers, site, caller)) {
+          case (#err _) return #err(Errors.invalidInvite);
+          case (#ok s) { siteViewers := s };
+        };
+      };
+    };
+    invites := Invites.remove(invites, invite.id);
+    #ok { role = invite.role; used = true };
   };
 
   public shared ({ caller }) func add_viewer(site : Text, p : Principal) : async Types.UnitResult {
@@ -573,6 +754,7 @@ persistent actor Analytics {
     publicSites := Sites.setPublic(publicSites, id, false);
     deleteData(id);
     siteViewers := Viewers.deleteSite(siteViewers, id);
+    invites := Invites.deleteSite(invites, id);
     pathPatterns := PureMap.remove(pathPatterns, Text.compare, id);
     siteTimeZones := PureMap.remove(siteTimeZones, Text.compare, id);
     siteDays := SiteDays.remove(siteDays, id);

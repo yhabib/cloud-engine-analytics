@@ -177,8 +177,25 @@ const buildIdl = (IDL, withRecut, withOp = false) => {
     ),
   });
   const FunnelStats = IDL.Record({ firstDay: IDL.Opt(IDL.Nat), partial: IDL.Bool, visitors: IDL.Vec(IDL.Nat) });
+  const InviteRole = IDL.Variant({ owner: IDL.Null, viewer: IDL.Text });
+  const InviteInfo = IDL.Record({
+    id: IDL.Nat,
+    role: InviteRole,
+    createdBy: IDL.Principal,
+    createdAt: IDL.Int,
+    expiresAt: IDL.Int,
+  });
+  const NewInvite = IDL.Record({ id: IDL.Nat, secret: IDL.Text, expiresAt: IDL.Int });
+  const AcceptedInvite = IDL.Record({ role: InviteRole, used: IDL.Bool });
   const Result = (T) => IDL.Variant({ ok: T, err: IDL.Text });
   return IDL.Service({
+    has_owner: IDL.Func([], [IDL.Bool], ["query"]),
+    claim_owner: IDL.Func([IDL.Text], [Result(IDL.Null)], []),
+    print_setup_code: IDL.Func([], [Result(IDL.Null)], []),
+    create_invite: IDL.Func([InviteRole], [Result(NewInvite)], []),
+    list_invites: IDL.Func([], [Result(IDL.Vec(InviteInfo))], ["query"]),
+    revoke_invite: IDL.Func([IDL.Nat], [Result(IDL.Null)], []),
+    accept_invite: IDL.Func([IDL.Text], [Result(AcceptedInvite)], []),
     add_owner: IDL.Func([IDL.Principal], [Result(IDL.Null)], []),
     add_viewer: IDL.Func([IDL.Text, IDL.Principal], [Result(IDL.Null)], []),
     add_site: IDL.Func([IDL.Text, IDL.Vec(IDL.Text)], [Result(IDL.Null)], []),
@@ -328,6 +345,22 @@ export async function upgradeCanister(pic, canisterId, wasmPath) {
       wasm_memory_persistence: [{ keep: null }],
     },
   });
+}
+
+/** Runs the timers that are due (the timer that makes the setup code needs two rounds). */
+export async function runTimers(pic) {
+  for (let i = 0; i < 4; i++) await pic.tick();
+}
+
+/** The setup codes in the canister log, oldest first, as the controller reads them. */
+export async function setupCodes(pic, canisterId) {
+  const records = await pic.fetchCanisterLogs({ canisterId, sender: identities().controller.getPrincipal() });
+  const codes = [];
+  for (const r of records) {
+    const m = new TextDecoder().decode(r.content).match(/^Setup code: ([0-9a-f-]+) /);
+    if (m) codes.push(m[1]);
+  }
+  return codes;
 }
 
 /** Sends one beacon to /e?site=<site>; returns the HTTP status code. */

@@ -139,6 +139,17 @@ type PageRow =
    sessions: nat;
    views: nat;
  };
+type NewInviteResult = 
+ variant {
+   err: text;
+   ok: NewInvite;
+ };
+type NewInvite = 
+ record {
+   expiresAt: int;
+   id: nat;
+   secret: text;
+ };
 type NatResult = 
  variant {
    err: text;
@@ -149,6 +160,24 @@ type MinuteRow =
    minute: nat;
    views: nat;
    visitors: nat;
+ };
+type InvitesResult = 
+ variant {
+   err: text;
+   ok: vec InviteInfo;
+ };
+type InviteRole = 
+ variant {
+   owner;
+   viewer: text;
+ };
+type InviteInfo = 
+ record {
+   createdAt: int;
+   createdBy: principal;
+   expiresAt: int;
+   id: nat;
+   role: InviteRole;
  };
 type HttpUpdateRequest = 
  record {
@@ -348,12 +377,25 @@ type Conversions =
    partial: bool;
    visitors: nat;
  };
+type AcceptedInviteResult = 
+ variant {
+   err: text;
+   ok: AcceptedInvite;
+ };
+type AcceptedInvite = 
+ record {
+   role: InviteRole;
+   used: bool;
+ };
 service : {
+  accept_invite: (secret: text) -> (AcceptedInviteResult);
   add_owner: (p: principal) -> (UnitResult);
   add_site: (id: text, origins: vec text) -> (UnitResult);
   add_viewer: (site: text, p: principal) -> (UnitResult);
+  claim_owner: (code: text) -> (UnitResult);
   conversions: (site: text, from: nat, to: nat, filters: vec Filter) ->
    (ConversionsResult) query;
+  create_invite: (role: InviteRole) -> (NewInviteResult);
   delete_site_data: (site: text) -> (UnitResult);
   event_props: (site: text, from: nat, to: nat, event: text, filters:
    vec Filter) -> (EventPropsResult) query;
@@ -363,23 +405,27 @@ service : {
    vec Filter) -> (FunnelResult) query;
   get_api_doc: () -> (text) query;
   get_owners: () -> (PrincipalsResult) query;
+  has_owner: () -> (bool) query;
   health: () -> (text) query;
   hourly: (site: text, fromHour: nat, toHour: nat) -> (HourRowsResult) query;
   http_request: (req: HttpRequest) -> (HttpResponse) query;
   http_request_update: (req: HttpUpdateRequest) -> (HttpResponse);
   list_funnels: (site: text) -> (FunnelsResult) query;
   list_goals: (site: text) -> (GoalsResult) query;
+  list_invites: () -> (InvitesResult) query;
   list_public_sites: () -> (vec text) query;
   list_sites: () -> (SiteInfosResult) query;
   list_viewers: (site: text) -> (PrincipalsResult) query;
   live: (site: text) -> (NatResult) query;
   overview: (fromHour: nat, toHour: nat) -> (SiteHoursResult) query;
+  print_setup_code: () -> (UnitResult);
   raw_hit_days: (site: text) -> (RawHitDaysResult) query;
   realtime: (site: text) -> (RealtimeResult) query;
   remove_owner: (p: principal) -> (UnitResult);
   remove_site: (id: text) -> (UnitResult);
   remove_viewer: (site: text, p: principal) -> (UnitResult);
   resources: () -> (ResourcesResult) query;
+  revoke_invite: (id: nat) -> (UnitResult);
   set_funnels: (site: text, funnels: vec Funnel) -> (UnitResult);
   set_goals: (site: text, goals: vec Goal) -> (UnitResult);
   set_owners: (list: vec principal) -> (UnitResult);

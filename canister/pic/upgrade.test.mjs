@@ -14,6 +14,8 @@ import {
   upgradeCanister,
   beacon,
   okOf,
+  runTimers,
+  setupCodes,
 } from "./setup.mjs";
 import { baseVersions, baseWasm } from "./base.mjs";
 
@@ -23,7 +25,7 @@ import { baseVersions, baseWasm } from "./base.mjs";
 process.env.TMPDIR = mkdtempSync(join(tmpdir(), "cea-upgrade-"));
 
 // Keep shared record fields for comparisons and decode each baseline's return types.
-function reducedIdl({ withBounces, withResults, hasDurations }) {
+function reducedIdl({ withBounces, withResults, hasDurations, hasViewers = false, viewerResults = false }) {
   return ({ IDL }) => {
     const result = (type) => [IDL.Variant({ ok: type, err: IDL.Text })];
     const update = withResults ? result(IDL.Null) : [];
@@ -72,6 +74,17 @@ function reducedIdl({ withBounces, withResults, hasDurations }) {
     });
     return IDL.Service({
       add_owner: IDL.Func([IDL.Principal], update, []),
+      ...(hasViewers
+        ? {
+            // The viewer methods got their Result later than the other methods.
+            add_viewer: IDL.Func([IDL.Text, IDL.Principal], viewerResults ? result(IDL.Null) : [], []),
+            list_viewers: IDL.Func(
+              [IDL.Text],
+              viewerResults ? result(IDL.Vec(IDL.Principal)) : [IDL.Vec(IDL.Principal)],
+              ["query"],
+            ),
+          }
+        : {}),
       add_site: IDL.Func([IDL.Text, IDL.Vec(IDL.Text)], update, []),
       set_site_public: IDL.Func([IDL.Text, IDL.Bool], update, []),
       get_owners: IDL.Func([], query(IDL.Vec(IDL.Principal)), ["query"]),
@@ -127,9 +140,12 @@ for (const version of versions) {
     const hasBounces = /\bbounces\b/.test(did);
     const hasDurations = /\bdurations\b/.test(did);
     const withResults = /\bget_owners\s*:\s*\(\)\s*->\s*\(\w*Result(?:_\d+)?\)/.test(did);
+    const hasViewers = /\badd_viewer\b/.test(did);
+    const viewerResults = /\blist_viewers\s*:\s*\([^)]*\)\s*->\s*\(\w*Result(?:_\d+)?\)/.test(did);
+    const readViewers = viewerResults ? okOf : (value) => value;
     const readBase = withResults ? okOf : (value) => value;
     const head = await headWasm();
-    const { controller, owner } = identities();
+    const { controller, owner, stranger } = identities();
     const pic = await startPic();
     try {
       await pic.setTime(START);
@@ -138,7 +154,7 @@ for (const version of versions) {
       const { actor: old, canisterId } = await installCanister(
         pic,
         wasm,
-        reducedIdl({ withBounces: false, withResults, hasDurations }),
+        reducedIdl({ withBounces: false, withResults, hasDurations, hasViewers, viewerResults }),
       );
       const oldB = pic.createActor({
         idlFactory: reducedIdl({ withBounces: true, withResults, hasDurations }),
@@ -152,6 +168,7 @@ for (const version of versions) {
       readBase(await old.add_site("alpha", [origin("alpha")]));
       readBase(await old.add_site("beta", [origin("beta")]));
       readBase(await old.set_site_public("beta", true));
+      if (hasViewers) readViewers(await old.add_viewer("alpha", stranger.getPrincipal()));
 
       const send = async (site, ip, ua, o) =>
         assert.equal(await beacon(old, { site, origin: origin(site), ip, userAgent: ua, body: form(o) }), 204);
@@ -193,6 +210,7 @@ for (const version of versions) {
         owners: readBase(await old.get_owners()),
         sites: readBase(await old.list_sites()),
         pub: await old.list_public_sites(),
+        viewers: hasViewers ? readViewers(await old.list_viewers("alpha")) : [],
       };
       const statsBefore = (await read(old)).stats;
       const statsBeforeB = hasBounces ? (await read(oldB)).stats : null;
@@ -297,6 +315,15 @@ for (const version of versions) {
       assert.deepEqual(okOf(await actor.get_owners()), before.owners);
       assert.deepEqual(okOf(await actor.list_sites()), expectedSites);
       assert.deepEqual(await actor.list_public_sites(), before.pub);
+      if (hasViewers) assert.equal(before.viewers.length, 1);
+      assert.deepEqual(okOf(await actor.list_viewers("alpha")), before.viewers);
+      // The canister has an owner: the upgrade makes no setup code and writes no log line, and no invite exists.
+      await runTimers(pic);
+      assert.deepEqual(await setupCodes(pic, canisterId), []);
+      const access = pic.createActor({ idlFactory: picIdlFactory, canisterId });
+      access.setIdentity(owner);
+      assert.equal(await access.has_owner(), true);
+      assert.deepEqual(okOf(await access.list_invites()), []);
       await check(actor, "after upgrade");
 
       // The shared API factory decodes durations. Use the PocketIC factory to send HTTP beacons.
@@ -334,6 +361,9 @@ for (const version of versions) {
       assert.deepEqual(sb.days, okOf(await actor.stats("beta", BigInt(DAY1), BigInt(DAY2))).days);
       assert.deepEqual(okOf(await again.list_sites()), expectedSites);
       assert.deepEqual(okOf(await again.get_owners()), before.owners);
+      assert.deepEqual(okOf(await again.list_viewers("alpha")), before.viewers);
+      await runTimers(pic);
+      assert.deepEqual(await setupCodes(pic, canisterId), []);
       const aprilAgain = await readApril(again);
       assert.equal(aprilAgain.total.views, aprilAfter.total.views);
       assert.deepEqual(aprilAgain.durations, aprilAfter.durations);
