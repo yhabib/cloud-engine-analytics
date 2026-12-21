@@ -2,12 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, extname, join } from "node:path";
+import { basename, extname, join, sep } from "node:path";
 import type { Plugin, PluginBuild } from "esbuild";
 import { startTags as rawStartTags, visibleText } from "./html-helpers.mjs";
 import { uiDir } from "@cloud-engine-analytics/shared/paths.mjs";
 import { GITHUB_URL } from "@cloud-engine-analytics/shared/shell.mjs";
-import { build, renderHtml, renderLandFooter, renderLandHeader } from "./build.ts";
+import { build, cachedAssets, renderHtml, renderLandFooter, renderLandHeader } from "./build.ts";
+import { createHash } from "node:crypto";
 
 // startTags comes from an untyped .mjs file, so its attrs are inferred as {}; give them their real shape.
 type Tag = { name: string; attrs: Record<string, string | true | undefined> };
@@ -80,9 +81,17 @@ test("build writes docs/index.html with both URLs filled", async () => {
     await build(dir, { ANALYTICS_CANISTER_ID: A, LANDING_CANISTER_ID: L });
     const out = readFileSync(join(dir, "docs", "index.html"), "utf8");
     const tags = startTags(out);
-    const tracker = tags.find((t) => t.name === "script" && t.attrs.src === "/tracker.js");
+    const tracker = tags.find((t) => t.name === "script" && String(t.attrs.src).startsWith("/tracker.js?v="));
     assert.equal(tracker?.attrs["data-canister-url"], `https://${A}.icp.net`);
-    assert.ok(!out.includes(`https://${L}.icp.net`));
+    // The landing host is only in the head: the canonical link and the share tags.
+    assert.ok(!out.slice(out.indexOf("</head>")).includes(`https://${L}.icp.net`));
+    assert.equal(
+      tags.find((t) => t.name === "link" && t.attrs.rel === "canonical")?.attrs.href,
+      `https://${L}.icp.net/docs/`,
+    );
+    const og = (p: string) => tags.find((t) => t.name === "meta" && t.attrs.property === p)?.attrs.content;
+    assert.equal(og("og:url"), `https://${L}.icp.net/docs/`);
+    assert.equal(og("og:image"), `https://${L}.icp.net/og.png`);
     assert.doesNotMatch(out, /%[A-Z_]+%/);
     const hrefs = tags.filter((t) => t.name === "a").map((t) => t.attrs.href);
     assert.ok(hrefs.includes("/index.html"));
@@ -97,7 +106,7 @@ test("with an empty env the docs tracker tag has an empty canister url", async (
   try {
     await build(dir, {});
     const out = readFileSync(join(dir, "docs", "index.html"), "utf8");
-    const tracker = startTags(out).find((t) => t.name === "script" && t.attrs.src === "/tracker.js");
+    const tracker = startTags(out).find((t) => t.name === "script" && String(t.attrs.src).startsWith("/tracker.js?v="));
     assert.equal(tracker?.attrs["data-canister-url"], "");
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -132,6 +141,7 @@ test("build copies fonts, icon and _headers and emits Switzer @font-face rules",
     }
     assert.deepEqual(readFileSync(join(dir, "icon.svg")), readFileSync(new URL("../design/icon.svg", import.meta.url)));
     assert.match(readFileSync(join(dir, "_headers"), "utf8"), /^\/fonts\/\*\n  Cache-Control: public, max-age=\d+$/m);
+    assert.deepEqual(readFileSync(join(dir, "_headers")), readFileSync(new URL("./_headers", import.meta.url)));
     const css = readFileSync(join(dir, "styles.css"), "utf8");
     const fontFaces = css.match(/@font-face\s*{[^}]*}/g);
     assert.ok(fontFaces);
@@ -426,6 +436,8 @@ test("renderHtml drops canonical and og URL/image tags without a valid LANDING_C
     '<meta property="og:image:width" content="1200">',
     '<meta property="og:image:height" content="630">',
     '<meta property="og:image:alt" content="Alt">',
+    '<meta name="twitter:image" content="%LANDING_URL%/og.png">',
+    '<meta name="twitter:image:alt" content="Alt">',
     '<meta name="twitter:card" content="summary_large_image">',
   ].join("\n");
 
@@ -449,4 +461,143 @@ test("renderHtml drops canonical and og URL/image tags without a valid LANDING_C
   assert.ok(withId.includes('<meta property="og:image:width" content="1200">'));
   assert.ok(withId.includes('<meta property="og:image:height" content="630">'));
   assert.ok(withId.includes('<meta property="og:image:alt" content="Alt">'));
+  assert.ok(withId.includes(`<meta name="twitter:image" content="https://${L}.icp.net/og.png">`));
+  assert.ok(withId.includes('<meta name="twitter:image:alt" content="Alt">'));
+});
+
+test("build writes robots.txt and sitemap.xml with the host of the canonical address", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "landing-build-"));
+  try {
+    await build(dir, { ANALYTICS_CANISTER_ID: A, LANDING_CANISTER_ID: L });
+    const canonical = startTags(readFileSync(join(dir, "index.html"), "utf8")).find(
+      (t) => t.name === "link" && t.attrs.rel === "canonical",
+    )?.attrs.href;
+    assert.equal(canonical, `https://${L}.icp.net/`);
+    assert.equal(
+      readFileSync(join(dir, "robots.txt"), "utf8"),
+      `User-agent: *\nAllow: /\n\nSitemap: ${canonical}sitemap.xml\n`,
+    );
+    const sitemap = readFileSync(join(dir, "sitemap.xml"), "utf8");
+    assert.ok(
+      sitemap.startsWith(
+        '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+      ),
+    );
+    assert.deepEqual(
+      [...sitemap.matchAll(/<loc>([^<]*)<\/loc>/g)].map((m) => m[1]),
+      [canonical, `${canonical}docs/`],
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("with no landing host the build allows all crawlers and writes no sitemap", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "landing-build-"));
+  try {
+    await build(dir, { LANDING_CANISTER_ID: "not an id" });
+    assert.equal(readFileSync(join(dir, "robots.txt"), "utf8"), "User-agent: *\nAllow: /\n");
+    assert.ok(!existsSync(join(dir, "sitemap.xml")));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("the built landing page has one JSON-LD block that describes the software", async () => {
+  for (const env of [{ LANDING_CANISTER_ID: L }, {}]) {
+    const dir = mkdtempSync(join(tmpdir(), "landing-build-"));
+    try {
+      await build(dir, env);
+      const out = readFileSync(join(dir, "index.html"), "utf8");
+      const blocks = [...out.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)];
+      assert.equal(blocks.length, 1);
+      assert.ok(!blocks[0][1].includes("<"));
+      const data = JSON.parse(blocks[0][1]);
+      assert.equal(data["@context"], "https://schema.org");
+      assert.equal(data["@type"], "SoftwareApplication");
+      assert.equal(data.name, "Cloud Engine Analytics");
+      assert.equal(
+        data.description,
+        startTags(out).find((t) => t.name === "meta" && t.attrs.name === "description")?.attrs.content,
+      );
+      assert.equal(data.applicationCategory, "BusinessApplication");
+      assert.deepEqual(data.offers, { "@type": "Offer", price: "0", priceCurrency: "USD" });
+      assert.equal(data.license, "https://www.apache.org/licenses/LICENSE-2.0");
+      assert.equal(data.sameAs, "https://github.com/yhabib/cloud-engine-analytics");
+      assert.equal(data.downloadUrl, `${data.sameAs}/releases/latest/download/cloud-engine-analytics.icp`);
+      assert.equal(data.url, "LANDING_CANISTER_ID" in env ? `https://${L}.icp.net/` : undefined);
+      assert.ok(!readFileSync(join(dir, "docs", "index.html"), "utf8").includes("application/ld+json"));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+});
+
+test("_headers: one day of cache for the files with no hash, no-cache for HTML, one Cache-Control for each file", async () => {
+  // The canister matches the asset key. "*" matches any text, "/" included. All matching blocks apply.
+  const blocks = readFileSync(new URL("./_headers", import.meta.url), "utf8")
+    .split(/\n(?=\S)/)
+    .filter((b) => b.startsWith("/"))
+    .map((b) => {
+      const [pattern, ...lines] = b.split("\n");
+      const source = pattern
+        .trim()
+        .split("*")
+        .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&"));
+      const values = lines.flatMap((l) => l.match(/^\s+Cache-Control:\s*(.+?)\s*$/i)?.[1] ?? []);
+      return { match: new RegExp(`^${source.join(".*")}$`), values };
+    });
+  const headersFor = (key: string): { "cache-control"?: string } => {
+    const values = blocks.filter((b) => b.match.test(key)).flatMap((b) => b.values);
+    return values.length ? { "cache-control": values.join(", ") } : {};
+  };
+  const dir = mkdtempSync(join(tmpdir(), "landing-build-"));
+  try {
+    await build(dir, { LANDING_CANISTER_ID: L });
+    const day = "public, max-age=86400, stale-while-revalidate=604800";
+    const cache = (key: string): string | undefined => headersFor(key)["cache-control"];
+    for (const f of ["styles.css", "preview.js", "receipt.js", "redirect.js", "icon.svg", "og.png", "tracker.js"]) {
+      assert.ok(existsSync(join(dir, f)), f);
+      assert.equal(cache(`/${f}`), day, f);
+    }
+    // A cached script or style has a hash of the file in each address, so new HTML never loads an old file.
+    const hashOf = (f: string): string =>
+      createHash("sha256")
+        .update(readFileSync(join(dir, f)))
+        .digest("hex")
+        .slice(0, 12);
+    let versioned = 0;
+    for (const page of ["index.html", "docs/index.html", "dashboard.html", "settings.html"]) {
+      for (const t of startTags(readFileSync(join(dir, page), "utf8"))) {
+        const ref =
+          t.name === "script"
+            ? t.attrs.src
+            : t.name === "link" && t.attrs.rel === "stylesheet"
+              ? t.attrs.href
+              : undefined;
+        if (typeof ref !== "string") continue;
+        const [path, query] = ref.split("?");
+        const value = cache(path);
+        if (value === undefined) assert.equal(query, undefined, ref);
+        else {
+          assert.equal(value, day, ref);
+          assert.equal(query, `v=${hashOf(path.slice(1))}`, `${page}: ${ref}`);
+          versioned += 1;
+        }
+      }
+    }
+    assert.equal(versioned, 10);
+    for (const f of cachedAssets) assert.equal(cache(`/${f}`), day, f);
+    for (const f of ["ui/copy.js", "tracker.auto.js"]) assert.equal(cache(`/${f}`), undefined, f);
+    for (const f of ["index.html", "docs/index.html", "dashboard.html", "settings.html"])
+      assert.equal(cache(`/${f}`), "no-cache", f);
+    assert.equal(cache("/fonts/switzer-400.woff2"), "public, max-age=604800");
+    // Values of the same header join with a comma, so two matching blocks give a wrong value.
+    for (const f of readdirSync(dir, { recursive: true }) as string[]) {
+      const value = cache(`/${f.split(sep).join("/")}`);
+      if (value !== undefined) assert.ok(["no-cache", day, "public, max-age=604800"].includes(value), `${f}: ${value}`);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

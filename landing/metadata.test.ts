@@ -64,17 +64,54 @@ test("landing/index.html has the title, description, Open Graph and Twitter card
   assert.equal(metaProp("og:image:height"), "630");
   assert.equal(metaProp("og:image:alt"), "Cloud Engine Analytics: analytics that never leaves your engine.");
   assert.equal(metaName("twitter:card"), "summary_large_image");
+  assert.equal(metaName("twitter:title"), metaProp("og:title"));
+  assert.equal(metaName("twitter:description"), description);
+  assert.equal(metaName("twitter:image"), "%LANDING_URL%/og.png");
+  assert.equal(metaName("twitter:image"), metaProp("og:image"));
+  assert.equal(metaName("twitter:image:alt"), metaProp("og:image:alt"));
+  assert.equal(tags.find((t) => t.name === "link" && t.attrs.rel === "canonical")?.attrs.href, "%LANDING_URL%/");
+  assert.equal(metaProp("og:url"), "%LANDING_URL%/");
+  // The build writes the JSON-LD block here, with the host that it knows.
+  assert.equal(html.match(/<!-- land:jsonld -->/g)?.length, 1);
+  assert.ok(html.indexOf("<!-- land:jsonld -->") < html.indexOf("</head>"));
 
   assert.doesNotMatch(title, otherProducts);
   assert.doesNotMatch(description, otherProducts);
   for (const tag of tags) {
-    if (tag.name === "meta" && typeof tag.attrs.property === "string" && tag.attrs.property.startsWith("og:")) {
-      assert.doesNotMatch(String(tag.attrs.content ?? ""), otherProducts, tag.attrs.property);
+    const key = tag.name === "meta" ? (tag.attrs.property ?? tag.attrs.name) : undefined;
+    if (typeof key === "string" && /^(?:og|twitter):/.test(key)) {
+      assert.doesNotMatch(String(tag.attrs.content ?? ""), otherProducts, key);
     }
   }
 });
 
-test("landing/docs/index.html has the Docs title", () => {
+test("landing/docs/index.html has the Docs title, a canonical link, Open Graph and Twitter card metadata", () => {
   const html = read("./docs/index.html");
-  assert.equal(titleOf(html), "Docs: Cloud Engine Analytics");
+  const tags = startTags(html);
+  const metaName = (name: string) => tags.find((t) => t.name === "meta" && t.attrs.name === name)?.attrs.content;
+  const metaProp = (prop: string) => tags.find((t) => t.name === "meta" && t.attrs.property === prop)?.attrs.content;
+  const title = titleOf(html);
+  const description = metaName("description");
+
+  assert.equal(title, "Docs: Cloud Engine Analytics");
+  assert.ok(typeof description === "string" && description.length > 50);
+  assert.equal(tags.find((t) => t.name === "link" && t.attrs.rel === "canonical")?.attrs.href, "%LANDING_URL%/docs/");
+  assert.equal(metaProp("og:type"), "article");
+  assert.equal(metaProp("og:site_name"), "Cloud Engine Analytics");
+  assert.equal(metaProp("og:title"), title);
+  assert.equal(metaProp("og:description"), description);
+  assert.equal(metaProp("og:url"), "%LANDING_URL%/docs/");
+  assert.equal(metaProp("og:image"), "%LANDING_URL%/og.png");
+  assert.equal(metaProp("og:image:width"), "1200");
+  assert.equal(metaProp("og:image:height"), "630");
+  assert.equal(metaName("twitter:card"), "summary_large_image");
+  assert.equal(metaName("twitter:title"), title);
+  assert.equal(metaName("twitter:description"), description);
+  assert.equal(metaName("twitter:image"), "%LANDING_URL%/og.png");
+  for (const page of ["./index.html", "./docs/index.html"]) {
+    const names = startTags(read(page))
+      .filter((t) => t.name === "meta")
+      .map((t) => t.attrs.property ?? t.attrs.name);
+    assert.equal(new Set(names).size, names.length, page);
+  }
 });

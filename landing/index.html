@@ -17,6 +17,11 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Cloud Engine Analytics: analytics that never leaves your engine.">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Analytics that never leaves your engine.">
+<meta name="twitter:description" content="Privacy-first web analytics that runs on your own ICP cloud engine. No cookies, no consent banner, no third party. The data stays in a canister that you own.">
+<meta name="twitter:image" content="%LANDING_URL%/og.png">
+<meta name="twitter:image:alt" content="Cloud Engine Analytics: analytics that never leaves your engine.">
+<!-- land:jsonld -->
 <!-- shell:theme -->
 <link rel="stylesheet" href="/styles.css">
 <script defer src="/tracker.js" data-site-id="landing" data-canister-url="%ANALYTICS_URL%"></script>
@@ -44,7 +49,7 @@
 <div class="land-zero">
 <p class="land-zero-big" aria-hidden="true">0<span class="land-zero-dot"></span></p>
 <ul class="land-zero-list">
-<li><h3><span class="land-sr">0 </span>cookies</h3><p>The script sets no cookie and writes nothing to the browser, so it needs no cookie banner. Check the rules of your country for the rest of your site.</p></li>
+<li><h3><span class="land-sr">0 </span>cookies</h3><p>The script sets no cookie and writes nothing to the browser, so it needs no cookie banner. Check the rules of your country for the rest of your site.</p><p class="land-fine">The asset canister of the platform adds one technical cookie, <code>ic_env</code>, to the HTML pages of the dashboard and of this page. It holds the public key of the network and canister IDs, the same for each visitor. The script and the beacon set no cookie, so your own pages get none from the analytics.</p></li>
 <li><h3><span class="land-sr">0 </span>third parties</h3><p>No other company receives a page view. Your own canister serves the script, and your own canister stores the numbers.</p></li>
 <li><h3><span class="land-sr">0 </span>IP addresses stored</h3><p>The canister uses the IP in memory to make a hash for the day. It never stores the IP.</p></li>
 <li><h3><span class="land-sr">0 </span>servers to run</h3><p>No virtual machine, no database, no backup job. Your engine runs two canisters like your other apps.</p></li>
@@ -226,31 +231,48 @@
 
 <section id="install" aria-labelledby="install-title">
 <p class="land-eyebrow"><b>06</b> Install</p>
-<h2 class="land-h2" id="install-title">One download. One command. No build.</h2>
+<h2 class="land-h2" id="install-title">One file. No terminal. No build.</h2>
 <div class="land-two">
 <div>
 <ol class="land-steps">
 <li>
-<h3>Deploy the release to your engine</h3>
-<p>The command creates two canisters, the backend and the dashboard.</p>
+<h3>Download the bundle</h3>
+<p>One file holds the two canisters, the backend and the dashboard.</p>
+<p class="land-steps-act"><a class="dash-pill" href="%GITHUB_URL%/releases/latest/download/cloud-engine-analytics.icp" target="_blank" rel="noopener">Download the bundle</a></p>
 </li>
 <li>
-<h3>Make yourself an owner</h3>
-<p>Open the dashboard and sign in. Enter the setup code from the log of the backend. No command is needed.</p>
+<h3>Drop it on your engine</h3>
+<p>In your engine console, click "Upload a bundle" and drop the file. The console creates the two canisters.</p>
 </li>
 <li>
-<h3>Add your site</h3>
-<p>In the dashboard, add a site and the origins that can send data.</p>
+<h3>Become the owner</h3>
+<p>Open the dashboard and sign in. Enter the setup code from the log of the backend.</p>
 </li>
 <li>
-<h3>Add the script tag</h3>
-<p>Put one tag in the head of your pages. It counts the first load and each route change.</p>
+<h3>Add your site and the script tag</h3>
+<p>In the dashboard, add a site and the origins that can send data. Then put one tag in the head of your pages.</p>
 </li>
 </ol>
-<p class="land-note">You need the <code>icp</code> CLI and an engine admin account. You do not need git, Node.js or a compiler.</p>
-<p class="land-note">Or use no terminal for the install: drop the file <code>cloud-engine-analytics.icp</code> on "Upload a bundle" in your engine console.</p>
+<p class="land-note">You need an engine and its console. You do not need a terminal, git, Node.js or a compiler.</p>
+<p class="land-note">An upgrade uses the <code>icp</code> CLI. Do not upload the bundle a second time: a second upload makes new canisters. <a href="/docs/#upgrade">How to upgrade</a></p>
 <p class="land-note"><a href="/docs/#install-title">Read the install guide</a></p>
 </div>
+<div class="land-install-side">
+<div class="land-term">
+<div class="land-term-bar">
+<i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i>
+<span>in the head of your pages</span>
+<button type="button" class="land-term-copy" data-copy="install-snippet" aria-live="polite">Copy tag</button>
+</div>
+<pre><code id="install-snippet">&lt;script defer
+  src="https://<em>&lt;your-dashboard-id&gt;</em>.icp.net/tracker.js"
+  data-site-id="<em>&lt;your-site-id&gt;</em>"
+  data-canister-url="https://<em>&lt;your-backend-id&gt;</em>.icp.net"&gt;
+&lt;/script&gt;</code></pre>
+</div>
+<details class="land-cli">
+<summary>Use the icp CLI</summary>
+<p class="land-note">The same bundle, from your terminal. You need the <code>icp</code> CLI and an engine admin account.</p>
 <div class="land-term">
 <div class="land-term-bar">
 <i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i>
@@ -262,17 +284,9 @@
   %GITHUB_URL%/releases/latest/download/cloud-engine-analytics.icp</span>
 <span class="land-term-p">mkdir analytics &amp;&amp; tar -xzf cloud-engine-analytics.icp -C analytics</span>
 <span class="land-term-p">cd analytics</span>
-<span class="land-term-p">icp deploy -e ic --engine <em>&lt;your-engine&gt;</em></span></code>
-
-<span class="land-term-c"># in the head of your pages</span>
-<code id="install-snippet">&lt;script defer
-  src="https://<em>&lt;your-dashboard-id&gt;</em>.icp.net/tracker.js"
-  data-site-id="<em>&lt;your-site-id&gt;</em>"
-  data-canister-url="https://<em>&lt;your-backend-id&gt;</em>.icp.net"&gt;
-&lt;/script&gt;</code></pre>
-<div class="land-term-foot">
-<button type="button" class="land-term-copy" data-copy="install-snippet" aria-live="polite">Copy tag</button>
+<span class="land-term-p">icp deploy -e ic --engine <em>&lt;your-engine&gt;</em></span></code></pre>
 </div>
+</details>
 </div>
 </div>
 </section>
