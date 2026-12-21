@@ -268,7 +268,7 @@ The body of a beacon is UTF-8 text in `application/x-www-form-urlencoded` form, 
 
 Device class, browser and OS come from the `User-Agent` header.
 
-A session ends after 30 minutes without a page view. Daily visitors are summed over a range, so a visitor seen on three days counts three times.
+A session ends after 30 minutes without a page view. Daily visitors are summed over a range, so a visitor seen on three days counts three times. A visitor is the hash of the IP, the User-Agent and the site, so a browser whose IP changes between two page views (a mobile network, a VPN, or a relay service that changes the address) counts as a new visitor with a new session, and each such session has one page view (a bounce). A redirect that a router makes with `history.replaceState` is not a page view.
 
 The canister stores the sum of session durations in seconds for each site and day of the site. The reset drops sums outside the 396-day retention window. Both `delete_site_data` and `remove_site` delete the site's sums. Counting starts with the upgrade that adds visit duration. Earlier days and days without page views have no duration row. On the upgrade day only page views recorded after the upgrade add to the sum.
 
