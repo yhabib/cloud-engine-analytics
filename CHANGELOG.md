@@ -34,6 +34,8 @@ The first release. Cloud Engine Analytics is privacy-first web analytics for sit
 - A time zone for each site: days start at the local midnight of the site.
 - Owners sign in with Internet Identity. An owner can add read-only viewers to a site, or make a site public.
 - Share a view as a link, a sentence or a picture. Export lists as CSV. Add dated notes to the chart (they stay in your browser).
+- A reload shows a frame with the shape of the last report, so the page does not move when the data arrives. For this the app keeps only the shape of the last view (no number of a report) in `sessionStorage`, and sign-out removes it.
+- Before the first owner exists, the dashboard shows the steps to become the owner and the whole `add_owner` command, with a Copy button.
 - A command palette (Ctrl+K or Cmd+K), keyboard shortcuts, light and dark themes, and a layout for phones.
 
 ### Privacy

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "preact/hooks";
 import { isSessionExpired } from "../lib/session.ts";
+import { shapeOwner } from "../lib/shape.ts";
 import { type Auth, createAuth, type Identity } from "../lib/shared.ts";
 
 export type AuthState = {
@@ -39,6 +40,7 @@ function update(auth: Auth): Snapshot {
   const snap = take(auth);
   signedInNow = snap.signedIn;
   writeHint(snap.signedIn);
+  shapeOwner(snap.principal);
   return snap;
 }
 
@@ -80,6 +82,7 @@ export async function checkSession(error?: unknown): Promise<void> {
   if (auth.isAuthenticated() && !isSessionExpired(error)) return;
   signedInNow = false;
   writeHint(false);
+  shapeOwner(null);
   try {
     await auth.logout();
   } catch {
@@ -105,7 +108,10 @@ export function useAuth(): AuthState {
     pageAuth().then(
       (auth) => live && setSnap(update(auth)),
       // Internet Identity is unreachable: the page stays signed out.
-      () => live && setSnap(SIGNED_OUT),
+      () => {
+        shapeOwner(null);
+        if (live) setSnap(SIGNED_OUT);
+      },
     );
     return () => {
       live = false;

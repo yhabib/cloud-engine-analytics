@@ -125,6 +125,8 @@ for (const width of [360, 1280]) {
     await page.setViewportSize({ width, height: 740 });
     await page.goto(SITE);
     const view = page.viewportSize()!;
+    // The report, not the frame before it.
+    await expect(page.locator(".ledger-row .ledger-key").first()).toBeVisible();
     for (const selector of [
       ".ledger-section--sources",
       ".ledger-section--pages",
@@ -370,4 +372,18 @@ test("a bar that ends behind the first letters has a straight end", async ({ pag
   await expect(bars.last()).toHaveClass(/ledger-bar--short/);
   expect(await bars.last().evaluate((el) => getComputedStyle(el).borderTopRightRadius)).toBe("0px");
   expect((await bars.last().boundingBox())!.width).toBeGreaterThanOrEqual(4);
+});
+
+test("a site with no data: the whole script tag shows, and Copy gives it", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => localStorage.setItem("e2e-no-data", "1"));
+  await page.goto(SITE);
+  const waiting = page.locator("[data-waiting]");
+  const snippet = waiting.locator("[data-snippet]");
+  await expect(snippet).toHaveText(/^<script defer src=.*><\/script>$/);
+  expect(await waiting.locator("pre").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  await waiting.getByRole("button", { name: "Copy" }).click();
+  await expect(waiting.getByRole("button")).toHaveText("Copied");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(await snippet.innerText());
 });

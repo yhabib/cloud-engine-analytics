@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
+import { CopyButton } from "../components/CopyButton.tsx";
 import { Tabs } from "../components/Tabs.tsx";
 import { FILTER_DAYS_NOTICE, FILTER_PARTIAL_NOTICE } from "../lib/filters.ts";
 import { Sparkline } from "../components/Sparkline.tsx";
@@ -19,32 +20,6 @@ function TrendIcon() {
 }
 
 const TRACK_SNIPPET = 'window.cea?.track("signup")';
-const COPY_RESET_MS = 2000;
-
-function CopyButton({ text }: { text: string }) {
-  const [label, setLabel] = useState("Copy");
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
-  return (
-    <button
-      type="button"
-      class="button button--secondary button--sm"
-      onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(text);
-          setLabel("Copied");
-        } catch {
-          setLabel("Copy failed");
-        }
-        clearTimeout(timer.current);
-        timer.current = setTimeout(() => setLabel("Copy"), COPY_RESET_MS);
-      }}
-    >
-      {label}
-    </button>
-  );
-}
-
 // The events, with an optional per-day trend and the rejected note below.
 export function Events(props: {
   state: SiteState;
