@@ -154,26 +154,54 @@ test("only an owner creates, lists and revokes invites", async () => {
   assert.equal(errOf(await as(ids.owner).create_invite({ viewer: "no-such-site" })), "unknown site");
 });
 
-test("an invite does not lower access, and a person who has the access does not use the link", async () => {
+test("an invite does not lower access, and only the owner who made a link opens it without using it", async () => {
   const { as, invite, open, reads } = await setup();
   const viewerLink = await invite({ viewer: "a" });
   const ownerLink = await invite({ owner: null });
-  // an owner opens a viewer link and an owner link
+  // the owner who made the links opens them: nothing changes, and the links stay open
   assert.deepEqual(okOf(await as(ids.owner).accept_invite(viewerLink.secret)), { role: { viewer: "a" }, used: false });
   assert.deepEqual(okOf(await as(ids.owner).accept_invite(ownerLink.secret)), { role: { owner: null }, used: false });
   assert.deepEqual(okOf(await as(ids.owner).get_owners()).map(String), [text(ids.owner)]);
   assert.deepEqual(okOf(await as(ids.owner).list_viewers("a")), []);
   assert.equal((await open()).length, 2);
-  // a viewer of the site opens the link of the same site again
-  okOf(await as(guest).accept_invite(viewerLink.secret));
-  const again = await invite({ viewer: "a" });
-  assert.deepEqual(okOf(await as(guest).accept_invite(again.secret)), { role: { viewer: "a" }, used: false });
   // a viewer becomes an owner with an owner link, and reads each site
+  okOf(await as(guest).accept_invite(viewerLink.secret));
   assert.deepEqual(okOf(await as(guest).accept_invite(ownerLink.secret)), { role: { owner: null }, used: true });
   assert.equal(await reads(guest, "b"), true);
+  // another owner opens a viewer link: that owner stays an owner, is not a viewer, and the link ends
+  const forB = await invite({ viewer: "b" });
+  const keep = await invite({ viewer: "a" });
+  assert.deepEqual(okOf(await as(guest).accept_invite(forB.secret)), { role: { viewer: "b" }, used: true });
+  assert.deepEqual(okOf(await as(ids.owner).list_viewers("b")), []);
+  assert.equal(okOf(await as(ids.owner).get_owners()).length, 2);
   assert.deepEqual(
     (await open()).map((i) => i.id),
-    [again.id],
+    [keep.id],
+  );
+});
+
+test("a person who has the access uses the link up, so the link does not bring the access back later", async () => {
+  const { as, invite, open, reads } = await setup();
+  const first = await invite({ viewer: "a" });
+  const second = await invite({ viewer: "a" });
+  const ownerLink = await invite({ owner: null });
+  const ownerLink2 = await invite({ owner: null });
+  const keep = await invite({ viewer: "b" }); // stays open, so inspect lets the calls in
+  okOf(await as(guest).accept_invite(first.secret));
+  // open, remove, open again: a viewer
+  assert.deepEqual(okOf(await as(guest).accept_invite(second.secret)), { role: { viewer: "a" }, used: true });
+  okOf(await as(ids.owner).remove_viewer("a", guest.getPrincipal()));
+  assert.equal(errOf(await as(guest).accept_invite(second.secret)), INVALID);
+  assert.equal(await reads(guest, "a"), false);
+  // open, remove, open again: an owner
+  okOf(await as(guest2).accept_invite(ownerLink.secret));
+  assert.deepEqual(okOf(await as(guest2).accept_invite(ownerLink2.secret)), { role: { owner: null }, used: true });
+  okOf(await as(ids.owner).remove_owner(guest2.getPrincipal()));
+  assert.equal(errOf(await as(guest2).accept_invite(ownerLink2.secret)), INVALID);
+  assert.deepEqual(okOf(await as(ids.owner).get_owners()).map(String), [text(ids.owner)]);
+  assert.deepEqual(
+    (await open()).map((i) => i.id),
+    [keep.id],
   );
 });
 

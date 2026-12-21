@@ -638,21 +638,29 @@ persistent actor Analytics {
 
   // Gives the caller the role of the invite, and ends the invite. It has no await, so two calls
   // with one secret cannot both use it. A caller who has that access already keeps it (an owner
-  // stays an owner), and the invite stays open. Each failure gives the same text.
+  // stays an owner), and the invite ends also then: if it stayed open, a person could use it again
+  // after an owner removed them. Only the owner who made the invite can open it and keep it open
+  // (`used = false`): the invites of that owner stop when that owner is removed. Each failure gives
+  // the same text.
   public shared ({ caller }) func accept_invite(secret : Text) : async Types.AcceptedInviteResult {
     if (Principal.isAnonymous(caller) or invites.open.size() == 0) return #err(Errors.invalidInvite);
     let ?canonical = SetupCode.normalize(secret) else return #err(Errors.invalidInvite);
     let ?invite = Invites.find(invites, Invites.hashOf(canonical), Time.now()) else return #err(Errors.invalidInvite);
     if (not Owners.isOwner(owners, invite.createdBy)) return #err(Errors.invalidInvite);
+    if (caller == invite.createdBy) return #ok { role = invite.role; used = false };
     let isOwner = Owners.isOwner(owners, caller);
     switch (invite.role) {
       case (#owner) {
-        if (isOwner) return #ok { role = invite.role; used = false };
-        owners := Array.concat(owners, [caller]);
-        ownersChanged<system>();
+        if (not isOwner) {
+          owners := Array.concat(owners, [caller]);
+          ownersChanged<system>();
+        };
       };
       case (#viewer site) {
-        if (isOwner or Viewers.isViewer(siteViewers, site, caller)) return #ok { role = invite.role; used = false };
+        if (isOwner or Viewers.isViewer(siteViewers, site, caller)) {
+          invites := Invites.remove(invites, invite.id);
+          return #ok { role = invite.role; used = true };
+        };
         if (Sites.find(sites, site) == null) return #err(Errors.invalidInvite);
         switch (Viewers.add(siteViewers, site, caller)) {
           case (#err _) return #err(Errors.invalidInvite);

@@ -121,7 +121,7 @@ module {
   public type InviteInfo = { id : Nat; role : InviteRole; createdBy : Principal; createdAt : Int; expiresAt : Int };
   // The answer to `create_invite`. It is the only time that the canister gives the secret.
   public type NewInvite = { id : Nat; secret : Text; expiresAt : Int };
-  // The answer to `accept_invite`. `used` is false when the caller had this access already: the link then stays open.
+  // The answer to `accept_invite`. `used` is false only when the owner who made the invite opens it: the link then stays open.
   public type AcceptedInvite = { role : InviteRole; used : Bool };
 
   // One named type for each Result shape of the Candid service (moc would name a generic Result
