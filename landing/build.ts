@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { fontsDir, stylesDir as sharedStylesDir, uiDir } from "@cloud-engine-analytics/shared/paths.mjs";
 import { rewriteTsImports } from "@cloud-engine-analytics/shared/esbuild-ts-imports.mjs";
 import { applyShell, GITHUB_URL } from "@cloud-engine-analytics/shared/shell.mjs";
+import { renderPanel } from "./preview/render.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const trackerFile = resolve(here, "../tracker/dist/tracker.js");
@@ -56,10 +57,17 @@ export function renderLandFooter(): string {
 </footer>`;
 }
 
+/** The frame of the hero panel, so that the first paint has it and the numbers move nothing. */
+export function renderPreviewFrame(): string {
+  return String(renderPanel(null, { range: "7d", metric: "visitors", status: "loading" }));
+}
+
 function applyLand(html: string): string {
-  return html.replace(/<!--\s*land:(header|footer)(?:\s+(\S+))?\s*-->/g, (_m, kind: string, page?: string) =>
-    kind === "footer" ? renderLandFooter() : renderLandHeader(page as LandPage),
-  );
+  return html
+    .replace(/<!--\s*land:preview\s*-->/g, renderPreviewFrame)
+    .replace(/<!--\s*land:(header|footer)(?:\s+(\S+))?\s*-->/g, (_m, kind: string, page?: string) =>
+      kind === "footer" ? renderLandFooter() : renderLandHeader(page as LandPage),
+    );
 }
 
 const attrPattern = /([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;

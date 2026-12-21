@@ -6,29 +6,27 @@ import { join } from "node:path";
 import { isHtml } from "@cloud-engine-analytics/shared/ui/html.ts";
 
 import {
-  barPercents,
+  firstDataIndex,
+  lineShape,
+  niceMax,
+  panelAxisLabels,
   panelDays,
+  panelDayText,
+  panelPoints,
+  panelSeries,
   panelTotal,
   panelValues,
   renderPanel,
   renderPanelAxis,
-  renderPanelBars,
-  renderPanelDaySentence,
+  renderPanelHover,
   renderPanelRange,
-  renderPanelSentence,
   renderPanelTiles,
+  scaleTop,
   showYouLabel,
-  type PanelMetric,
-  type PanelRange,
   type PanelStats,
 } from "./render.ts";
 import { readStyle, tokenNames, usedVars, hasRawColor } from "../css-helpers.ts";
 import { build, trackerFile } from "../build.ts";
-
-test("bar heights are relative to the max", () => {
-  assert.deepEqual(barPercents([4, 0, 8]), [50, 0, 100]);
-  assert.deepEqual(barPercents([0, 0]), [0, 0]);
-});
 
 test("preview.css uses only tokens and no raw colour", () => {
   const css = readStyle("preview");
@@ -86,59 +84,66 @@ test("panel totals come from the month answer or the daily rows for the week", (
   assert.deepEqual(panelTotal(undefined, "7d"), zeroCounts);
 });
 
-test("panel values compute each day's metric and use zero when bounce rate is missing", () => {
+test("panel values compute the metric of each day, and null when the bounce rate has no sessions", () => {
   const week = panelDays(panelStats, "7d");
   assert.deepEqual(panelValues(week, "visitors"), [0, 0, 16, 0, 0, 0, 14]);
   assert.deepEqual(panelValues(week, "views-per-session"), [0, 0, 30 / 17, 0, 0, 0, 20 / 8]);
-  assert.deepEqual(panelValues(week, "bounce-rate"), [0, 0, 8 / 17, 0, 0, 0, 4 / 8]);
+  assert.deepEqual(panelValues(week, "bounce-rate"), [null, null, 8 / 17, null, null, null, 4 / 8]);
 });
 
-test("panel sentences show all five metrics over both ranges", () => {
-  const chips: Record<PanelRange, Record<PanelMetric, string>> = {
-    "7d": {
-      visitors: "<b>30 visitors</b>",
-      views: "<b>50 page views</b>",
-      sessions: "<b>25 sessions</b>",
-      "views-per-session": "<b>2.0 views per session</b>",
-      "bounce-rate": "a bounce rate of <b>48%</b>",
-    },
-    "30d": {
-      visitors: "<b>70 visitors</b>",
-      views: "<b>250 page views</b>",
-      sessions: "<b>100 sessions</b>",
-      "views-per-session": "<b>2.5 views per session</b>",
-      "bounce-rate": "a bounce rate of <b>80%</b>",
-    },
-  };
-  for (const range of ["7d", "30d"] as const) {
-    const total = panelTotal(panelStats, range);
-    for (const [metric, chip] of Object.entries(chips[range])) {
-      assert.equal(
-        String(renderPanelSentence(total, metric as PanelMetric, range)),
-        `This page had ${chip} in the <b>last ${range === "7d" ? 7 : 30} days</b>.`,
-      );
-    }
-  }
+test("a day before the first stored day is a gap, and a day with no data after it is a zero", () => {
+  const young = { ...panelStats, days: panelStats.days.slice(0, 2) };
+  assert.equal(firstDataIndex(panelDays(young, "30d")), 25);
+  assert.equal(firstDataIndex(panelDays({ from: today - 29, to: today, days: [] }, "30d")), -1);
+  const week = panelSeries(young, "7d", "visitors");
+  assert.equal(week.lead, 2);
+  assert.deepEqual(week.values, [null, null, 16, 0, 0, 0, 14]);
+  const month = panelSeries(young, "30d", "visitors");
+  assert.equal(month.lead, 25);
+  assert.deepEqual(month.values.slice(24), [null, 16, 0, 0, 0, 14]);
+  // The first stored day is before the week: the week has no gap.
+  assert.deepEqual(panelSeries(panelStats, "7d", "visitors").values, [0, 0, 16, 0, 0, 0, 14]);
+  const none = panelSeries({ from: today - 29, to: today, days: [] }, "7d", "visitors");
+  assert.equal(none.lead, 7);
+  assert.deepEqual(none.values, Array(7).fill(null));
 });
 
-test("panel sentences use singular units", () => {
-  const one = { views: 1, sessions: 1, visitors: 1, bounces: 0 };
-  assert.match(String(renderPanelSentence(one, "visitors", "7d")), /<b>1 visitor<\/b>/);
-  assert.match(String(renderPanelSentence(one, "views", "7d")), /<b>1 page view<\/b>/);
-  assert.match(String(renderPanelSentence(one, "sessions", "7d")), /<b>1 session<\/b>/);
-  assert.equal(
-    String(renderPanelSentence(zeroCounts, "bounce-rate", "7d")),
-    "This page had <b>no bounce rate</b> in the <b>last 7 days</b>.",
+test("the scale top is a round number with a round half", () => {
+  assert.deepEqual(
+    [0, 1, 2, 3, 4, 7, 15, 16, 73, 400, 1225].map((max) => niceMax(max, true)),
+    [2, 2, 2, 4, 4, 8, 16, 16, 80, 400, 1600],
   );
+  assert.equal(niceMax(2.5, false), 3);
+  assert.equal(scaleTop([null, 3, 1], "visitors"), 4);
+  assert.equal(scaleTop([], "visitors"), 2);
+  assert.equal(scaleTop([0.47, 0.9], "bounce-rate"), 1);
+  assert.equal(scaleTop([0.2], "bounce-rate"), 0.2);
+  assert.equal(scaleTop([1.4, 2.5], "views-per-session"), 3);
 });
 
-test("panel day sentences use the selected metric and the UTC date", () => {
-  const day = panelStats.days[1];
-  assert.equal(String(renderPanelDaySentence(day, "visitors")), "This page had <b>16 visitors</b> on Thursday, Dec 3.");
-  assert.equal(
-    String(renderPanelDaySentence(day, "bounce-rate")),
-    "This page had a bounce rate of <b>47%</b> on Thursday, Dec 3.",
-  );
+test("points sit in the middle of each day, in percent of the plot", () => {
+  assert.deepEqual(panelPoints([null, 4, 0, 2], 4), [null, { x: 37.5, y: 0 }, { x: 62.5, y: 100 }, { x: 87.5, y: 50 }]);
+  assert.deepEqual(panelPoints([9], 4), [{ x: 50, y: 0 }]);
+  assert.deepEqual(panelPoints([1], 0), [{ x: 50, y: 100 }]);
+});
+
+test("the line has a dotted last segment, an area for each run, and dots for few points", () => {
+  const shape = lineShape(panelPoints([null, 4, 0, 2], 4));
+  assert.equal(shape.line, "M375 0L625 100");
+  assert.equal(shape.dotted, "M625 100L875 50");
+  assert.equal(shape.area, "M375 100L375 0L625 100L875 50L875 100Z");
+  assert.deepEqual(shape.dots, [1, 2, 3]);
+  const many = lineShape(panelPoints([1, 2, 3, 4, 5, 6, 7], 8));
+  assert.deepEqual(many.dots, []);
+  assert.equal(many.line.split("L").length, 6);
+  assert.match(many.dotted, /^M[\d.]+ [\d.]+L[\d.]+ [\d.]+$/);
+  // One point only: a dot, no line and no area.
+  assert.deepEqual(lineShape(panelPoints([null, null, 3], 4)), { line: "", dotted: "", area: "", dots: [2] });
+  // A first day that stands before today: the dotted segment shows it, and it gets a dot.
+  const two = lineShape(panelPoints([null, 2, 1], 2));
+  assert.equal(two.line, "");
+  assert.deepEqual(two.dots, [1, 2]);
+  assert.deepEqual(lineShape([]), { line: "", dotted: "", area: "", dots: [] });
 });
 
 test("panel tiles show the five totals in order and only press the selected metric", () => {
@@ -158,6 +163,7 @@ test("panel tiles show the five totals in order and only press the selected metr
     ],
   );
   assert.match(String(renderPanelTiles(zeroCounts, "bounce-rate")), /<span>Bounce rate<\/span><strong>–<\/strong>/);
+  assert.equal(String(renderPanelTiles(null, "visitors")).match(/<strong>–<\/strong>/g)?.length, 5);
 });
 
 test("panel range buttons show their pressed state", () => {
@@ -168,20 +174,50 @@ test("panel range buttons show their pressed state", () => {
   }
 });
 
-test("panel bars round heights and mark only the last bar as today", () => {
-  const values = [0, 3, 1];
-  const bars = [
-    '<div class="land-panel-bar" style="height:0%"></div>',
-    '<div class="land-panel-bar" style="height:100%"></div>',
-    '<div class="land-panel-bar land-panel-bar--today" style="height:33.33%">',
-  ].join("");
-  assert.equal(String(renderPanelBars(values, false)), `${bars}</div>`);
-  const you = '<span class="land-panel-you">you<span class="land-panel-you-rest"> are in this bar</span></span>';
-  assert.equal(String(renderPanelBars(values, true)), `${bars}${you}</div>`);
-  assert.equal(String(renderPanelBars([], true)), "");
+test("the axis has the labels of the dashboard", () => {
+  const week = panelDays(panelStats, "7d");
+  assert.deepEqual(panelAxisLabels(week, "7d"), ["Tue", "Wed", "Thu", "Fri", "Sat", "Sun", "Today"]);
+  const month = panelAxisLabels(panelDays(panelStats, "30d"), "30d");
+  assert.deepEqual(
+    month.flatMap((label, i) => (label ? [[i, label]] : [])),
+    [
+      [0, "Nov 8"],
+      [7, "Nov 15"],
+      [14, "Nov 22"],
+      [21, "Nov 29"],
+      [29, "Today"],
+    ],
+  );
+  const axis = String(renderPanelAxis(week, "7d"));
+  assert.match(axis, /^<span class="land-panel-axis-label" style="left:0%">Tue<\/span>/);
+  assert.match(axis, /<span class="land-panel-axis-label" style="left:14\.29%">Wed<\/span>/);
+  assert.match(axis, /<span class="land-panel-axis-label land-panel-axis-label--end">Today<\/span>$/);
+  assert.equal(String(renderPanelAxis([], "7d")), "");
 });
 
-test("the full panel shows the selected range and chart with a UTC axis", () => {
+test("the hover layer shows the guide, the point and the tip of one day", () => {
+  const { days, values } = panelSeries(panelStats, "7d", "visitors");
+  const mid = String(renderPanelHover(days, values, "visitors", 2));
+  assert.match(mid, /<i class="land-panel-guide" style="left:35\.71%"><\/i>/);
+  assert.match(mid, /<i class="land-panel-dot land-panel-dot--on" style="left:35\.71%;top:0%"><\/i>/);
+  assert.match(mid, /<div class="land-panel-tip" style="left:35\.71%">/);
+  assert.match(mid, /<span class="land-panel-tip-date">Thursday, Dec 3<\/span>/);
+  assert.match(mid, /<b>16<\/b> <span>visitors<\/span>/);
+  assert.doesNotMatch(mid, /Today so far/);
+  const last = String(renderPanelHover(days, values, "visitors", 6));
+  assert.match(last, /class="land-panel-tip land-panel-tip--left"/);
+  assert.match(last, /<span class="land-panel-tip-note">Today so far<\/span>/);
+  const none = String(renderPanelHover(days, panelValues(days, "bounce-rate"), "bounce-rate", 0));
+  assert.match(none, /<span>No data<\/span>/);
+  assert.doesNotMatch(none, /land-panel-dot/);
+  assert.equal(String(renderPanelHover(days, values, "visitors", 9)), "");
+  assert.equal(panelDayText(days[2], 16, "visitors"), "Thursday, Dec 3: 16 visitors.");
+  assert.equal(panelDayText(days[2], 1, "views"), "Thursday, Dec 3: 1 page view.");
+  assert.equal(panelDayText(days[2], 8 / 17, "bounce-rate"), "Thursday, Dec 3: 47% bounce rate.");
+  assert.equal(panelDayText(days[0], null, "bounce-rate"), "Tuesday, Dec 1: no data.");
+});
+
+test("the full panel shows the tiles, the line chart and the axis of the range", () => {
   const rendered = renderPanel(panelStats, { range: "7d", metric: "views", you: true });
   assert.ok(isHtml(rendered));
   const markup = String(rendered);
@@ -190,28 +226,72 @@ test("the full panel shows the selected range and chart with a UTC axis", () => 
     /<span class="land-panel-live"><i class="land-live-dot" aria-hidden="true"><\/i>Live\. The real numbers of this page\.<\/span>/,
   );
   assert.match(markup, /class="land-panel-range" role="group" aria-label="Range"/);
-  assert.match(markup, /class="land-panel-sentence" aria-live="polite">This page had <b>50 page views<\/b>/);
+  assert.doesNotMatch(markup, /land-panel-sentence|This page had/);
+  assert.match(markup, /data-metric="views" aria-pressed="true"><span>Page views<\/span><strong>50<\/strong>/);
   assert.match(
     markup,
-    /class="land-panel-chart" tabindex="0" role="img" aria-label="Page views of this page for each day\. Use the arrow keys to read a day\."/,
+    /class="land-panel-chart" tabindex="0" role="group" aria-label="Page views of this page for each day\. Use the arrow keys to read a day\."/,
   );
-  assert.match(markup, /class="land-panel-bars"/);
-  assert.equal(markup.match(/class="land-panel-bar\b/g)?.length, 7);
-  assert.match(
-    markup,
-    /class="land-panel-bar land-panel-bar--today" style="height:66\.67%"><span class="land-panel-you">/,
+  assert.deepEqual(
+    [
+      ...markup.matchAll(
+        /class="land-panel-grid land-panel-grid--(\w+)"><span class="land-panel-grid-label">([^<]*)<\/span>/g,
+      ),
+    ].map(([, at, label]) => [at, label]),
+    [
+      ["top", "30"],
+      ["half", "15"],
+      ["zero", "0"],
+    ],
   );
-  assert.equal(String(renderPanelAxis(today - 6)), "<span>Dec 1</span><span>Today</span>");
-  assert.match(markup, /class="land-panel-axis"><span>Dec 1<\/span><span>Today<\/span>/);
+  assert.match(markup, /<path class="land-panel-area" d="M71\.4 100L/);
+  assert.match(markup, /<path class="land-panel-line" d="M71\.4 100L214\.3 100L357\.1 0L/);
+  assert.match(markup, /<path class="land-panel-line land-panel-line--partial" d="M785\.7 100L928\.6 33\.33"/);
+  assert.match(markup, /<span class="land-panel-you" style="top:33\.33%">you<span class="land-panel-you-rest">/);
+  assert.match(markup, /<div class="land-panel-hover"><\/div>/);
+  assert.match(markup, /land-panel-axis-label--end">Today<\/span>/);
+  assert.match(markup, /<p class="land-sr land-panel-say" aria-live="polite"><\/p>/);
+  assert.doesNotMatch(markup, /land-panel-note/);
 
-  const month = String(renderPanel(panelStats, { range: "30d", metric: "visitors", you: false }));
-  assert.equal(month.match(/class="land-panel-bar\b/g)?.length, 30);
-  assert.match(month, /class="land-panel-axis"><span>Nov 8<\/span><span>Today<\/span>/);
+  const month = String(renderPanel(panelStats, { range: "30d", metric: "visitors" }));
+  assert.match(month, /style="left:0%">Nov 8<\/span>/);
   assert.doesNotMatch(month, /class="land-panel-you"/);
-  assert.match(
-    String(renderPanel(undefined, { range: "7d", metric: "visitors", you: false })),
-    /<span><\/span><span>Today<\/span>/,
+  assert.match(month, /<strong>70<\/strong>/);
+});
+
+test("the panel says why a part of the plot has no line", () => {
+  const young = { ...panelStats, days: panelStats.days.slice(0, 2) };
+  const month = String(renderPanel(young, { range: "30d", metric: "visitors" }));
+  assert.match(month, /<span class="land-panel-note land-panel-note--wide">No data before Dec 3<\/span>/);
+  const week = String(renderPanel(young, { range: "7d", metric: "visitors" }));
+  assert.match(week, /<span class="land-panel-note land-panel-note--lead">No data before Dec 3<\/span>/);
+  // One day before the first stored day has no room for the note.
+  const late = { ...panelStats, days: [{ day: today - 5, views: 1, sessions: 1, visitors: 1, bounces: 1 }] };
+  assert.doesNotMatch(String(renderPanel(late, { range: "7d", metric: "visitors" })), /land-panel-note/);
+});
+
+test("the panel is complete with no data, before the numbers arrive, and when they do not arrive", () => {
+  const parts = ["land-panel-top", "land-panel-tiles", "land-panel-chart", "land-panel-plot", "land-panel-axis-track"];
+  const empty = String(
+    renderPanel({ from: today - 29, to: today, total: zeroCounts, days: [] }, { range: "7d", metric: "visitors" }),
   );
+  const loading = String(renderPanel(null, { range: "7d", metric: "visitors", status: "loading" }));
+  const failed = String(renderPanel(null, { range: "7d", metric: "visitors", status: "failed" }));
+  for (const markup of [empty, loading, failed]) {
+    for (const part of parts) assert.ok(markup.includes(`class="${part}"`), part);
+    assert.equal(markup.match(/class="land-panel-tile"/g)?.length, 5);
+    assert.equal(markup.match(/class="land-panel-grid /g)?.length, 3);
+    assert.doesNotMatch(markup, /<path|land-panel-you|NaN|undefined/);
+  }
+  assert.match(empty, /<span>Visitors<\/span><strong>0<\/strong>/);
+  assert.match(empty, /<span class="land-panel-note">No data yet\.<\/span>/);
+  assert.match(empty, /--end">Today<\/span>/);
+  assert.match(loading, /<span>Visitors<\/span><strong>–<\/strong>/);
+  assert.doesNotMatch(loading, /land-panel-note|Today/);
+  // build.ts puts the frame in the page: it has no inline style, and no "%" that looks like a placeholder.
+  assert.doesNotMatch(loading, /style=|%/);
+  assert.match(failed, /<span class="land-panel-note">The numbers are not available now\.<\/span>/);
+  assert.match(failed, /<strong>–<\/strong>/);
 });
 
 test("the you label only shows for an eligible visitor on a public host", () => {

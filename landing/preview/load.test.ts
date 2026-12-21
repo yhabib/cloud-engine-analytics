@@ -13,14 +13,7 @@ const stats = (visitors: number) => ({
 });
 
 function setup(canister: string, site: string, impl: () => Promise<PanelStats>) {
-  const el: PreviewElement & { hidden: boolean } = {
-    dataset: { canister, site },
-    hidden: true,
-    innerHTML: "",
-    removeAttribute(a: string) {
-      if (a === "hidden") this.hidden = false;
-    },
-  };
+  const el: PreviewElement = { dataset: { canister, site }, innerHTML: "<p>frame</p>" };
   const calls: { create: { canisterId: string }[]; stats: [string, number, number][] } = { create: [], stats: [] };
   const createClient: PreviewDeps["createClient"] = (o) => (
     calls.create.push(o), { stats: async (...a) => (calls.stats.push(a), impl()) }
@@ -29,25 +22,28 @@ function setup(canister: string, site: string, impl: () => Promise<PanelStats>) 
   return { el, calls, deps };
 }
 
-test("loads the last 30 days and unhides on success", async () => {
+test("loads the last 30 days and shows the week", async () => {
   const t = setup(ID, "landing", async () => stats(1225));
   await loadPreview(t.el, t.deps);
   assert.deepEqual(t.calls.create, [{ canisterId: ID }]);
   assert.deepEqual(t.calls.stats, [["landing", 71, 100]]);
-  assert.equal(t.el.hidden, false);
-  assert.match(t.el.innerHTML, /<b>1,225 visitors<\/b> in the <b>last 7 days<\/b>/);
+  assert.match(t.el.innerHTML, /<span>Visitors<\/span><strong>1,225<\/strong>/);
+  assert.match(t.el.innerHTML, /<path class="land-panel-line|class="land-panel-dot/);
   assert.match(t.el.innerHTML, /data-range="7d" aria-pressed="true"/);
   assert.match(t.el.innerHTML, /data-metric="visitors" aria-pressed="true"/);
 });
 
-test("calls onReady with the stats on success only", async () => {
+test("calls onReady with the stats and the you state on success only", async () => {
   const ok = setup(ID, "landing", async () => stats(3));
-  const seen: unknown[] = [];
-  await loadPreview(ok.el, { ...ok.deps, onReady: (s) => seen.push(s) });
+  const seen: [PanelStats, boolean][] = [];
+  await loadPreview(ok.el, { ...ok.deps, hostname: "analytics.example.com", onReady: (s, you) => seen.push([s, you]) });
   assert.equal(seen.length, 1);
-  assert.equal((seen[0] as PanelStats).total?.visitors, 3);
-  const bad = setup(ID, "landing", async () => stats(0));
-  await loadPreview(bad.el, { ...bad.deps, onReady: (s) => seen.push(s) });
+  assert.equal(seen[0][0].total?.visitors, 3);
+  assert.equal(seen[0][1], true);
+  const bad = setup(ID, "landing", async () => {
+    throw new Error("x");
+  });
+  await loadPreview(bad.el, { ...bad.deps, onReady: (s, you) => seen.push([s, you]) });
   assert.equal(seen.length, 1);
 });
 
@@ -79,24 +75,33 @@ test("no you label when today has no visitors", async () => {
     days: [{ day: 99, views: 1, sessions: 1, visitors: 4, bounces: 0 }],
   }));
   await loadPreview(t.el, { ...t.deps, hostname: "analytics.example.com" });
-  assert.equal(t.el.hidden, false);
+  assert.match(t.el.innerHTML, /<strong>4<\/strong>/);
   assert.ok(!t.el.innerHTML.includes("land-panel-you"));
 });
 
-test("stays hidden and empty when stats rejects", async () => {
+const failed = /<span class="land-panel-note">The numbers are not available now\.<\/span>/;
+
+test("shows the frame with a note when stats rejects", async () => {
   const t = setup(ID, "landing", async () => {
     throw new Error("x");
   });
   await loadPreview(t.el, t.deps);
-  assert.equal(t.el.hidden, true);
-  assert.equal(t.el.innerHTML, "");
+  assert.match(t.el.innerHTML, failed);
+  assert.match(t.el.innerHTML, /<span>Visitors<\/span><strong>–<\/strong>/);
 });
 
-test("stays hidden and empty with zero visitors", async () => {
-  const t = setup(ID, "landing", async () => stats(0));
-  await loadPreview(t.el, t.deps);
-  assert.equal(t.el.hidden, true);
-  assert.equal(t.el.innerHTML, "");
+test("shows zeros and a note with zero visitors", async () => {
+  const seen: PanelStats[] = [];
+  const t = setup(ID, "landing", async () => ({
+    from: 71,
+    to: 100,
+    total: { views: 0, sessions: 0, visitors: 0, bounces: 0 },
+    days: [],
+  }));
+  await loadPreview(t.el, { ...t.deps, onReady: (s) => seen.push(s) });
+  assert.match(t.el.innerHTML, /<span>Visitors<\/span><strong>0<\/strong>/);
+  assert.match(t.el.innerHTML, /<span class="land-panel-note">No data yet\.<\/span>/);
+  assert.equal(seen.length, 1);
 });
 
 for (const [canister, site] of [
@@ -107,7 +112,6 @@ for (const [canister, site] of [
     const t = setup(canister, site, async () => stats(5));
     await loadPreview(t.el, t.deps);
     assert.equal(t.calls.create.length + t.calls.stats.length, 0);
-    assert.equal(t.el.hidden, true);
-    assert.equal(t.el.innerHTML, "");
+    assert.match(t.el.innerHTML, failed);
   });
 }
