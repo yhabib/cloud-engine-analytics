@@ -24,15 +24,18 @@ const durationDateFormat = new Intl.DateTimeFormat("en-US", {
   year: "numeric",
 });
 
+// The plot code loads with the page, while the data is on its way.
+const chartCode = import("./Chart.tsx");
+chartCode.catch(() => {});
+
 export function ChartPanel({ state, actions }: { state: SiteState; actions: SiteActions }) {
   const mode = state.compare.mode;
   const [chart, setChart] = useState<typeof import("./Chart.tsx")>();
   const { Chart, ChartAxis } = chart ?? {};
   const [heat, setHeat] = useState<typeof import("./Heatmap.tsx")>();
-  // Fetch the plot code while the dashboard loads the report.
   useEffect(() => {
     let active = true;
-    import("./Chart.tsx").then(
+    chartCode.then(
       (module) => {
         if (active) setChart(module);
       },

@@ -12,6 +12,11 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 - `add_owner`, `set_owners` and `add_viewer` still work with the `icp` CLI. A controller can use them if all owners lose their access.
 - New canister methods: `has_owner`, `claim_owner`, `print_setup_code`, `create_invite`, `list_invites`, `revoke_invite` and `accept_invite`.
 
+### Speed
+
+- The site page and the sites page send their first queries at the same time, so the numbers show sooner.
+- A browser now keeps `tracker.js` and `tracker.auto.js` for one day, so a page view does not ask for the script again. A new tracker version reaches a returning visitor up to one day later.
+
 ## 0.1.0
 
 The first release. Cloud Engine Analytics is privacy-first web analytics for sites on the Internet Computer. It runs on your own cloud engine as two canisters: the analytics canister (it receives and stores the data) and the dashboard app. The README has the full guide.

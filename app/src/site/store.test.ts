@@ -859,6 +859,220 @@ describe("createSiteStore", () => {
   });
 });
 
+describe("first wave of the start", () => {
+  function deferred<T>() {
+    let resolve!: (value: T) => void;
+    let reject!: (error: unknown) => void;
+    const promise = new Promise<T>((res, rej) => {
+      resolve = res;
+      reject = rej;
+    });
+    return { promise, resolve, reject };
+  }
+  const UTC = { zone: "UTC", offsets: [{ from: 0, minutes: 0 }], setAt: null, since: null };
+  const BERLIN = { zone: "Europe/Berlin", offsets: [{ from: 0, minutes: 120 }], setAt: null, since: null };
+  const LISTED = [{ id: "landing", origins: ["https://example.com"], isPublic: true }];
+
+  // The zone and the site list answer only when the test says so. `views()` gives the views of each stats answer.
+  function open(
+    search: string,
+    { signedIn = true, overrides = {} as Partial<FullClient>, views = (): number => 10 } = {},
+  ) {
+    const zone = deferred<SiteTimeZone>();
+    const sites = deferred<typeof LISTED>();
+    const client = makeClient({
+      siteTimeZone: vi.fn(() => zone.promise),
+      listSites: vi.fn(() => sites.promise),
+      stats: vi.fn(async (site: string, from: number, to: number) => makeStats(site, from, to, views())),
+      ...overrides,
+    });
+    const store = createSiteStore({
+      client,
+      site: "landing",
+      canister: null,
+      signedIn,
+      search,
+      now: () => NOW_MS,
+      setTimer: () => 0,
+      clearTimer: () => {},
+    });
+    const seen: (number | null)[] = [];
+    store.subscribe(() => seen.push(store.getState().stats?.total.views ?? null));
+    return { client, store, zone, sites, seen };
+  }
+  const statsCalls = (client: FullClient) => vi.mocked(client.stats).mock.calls.map(([, from, to]) => `${from}-${to}`);
+  const MAIN = `${TODAY - 6}-${TODAY}`;
+  const BEFORE = `${TODAY - 13}-${TODAY - 7}`;
+  const BASELINE = `${TODAY - (RETENTION_DAYS - 1)}-${TODAY}`;
+
+  it("sends the queries of the first view before the zone and the site list answer", async () => {
+    const funnels = [{ name: "Signup", steps: [] }] as unknown as Awaited<ReturnType<FullClient["listFunnels"]>>;
+    const { client, store, zone, sites, seen } = open("?id=landing&range=7d", {
+      overrides: { listFunnels: vi.fn(async () => funnels) },
+    });
+    const done = store.start();
+    // The funnel query waits for the list of funnels and for the lazy funnel helpers.
+    await vi.waitFor(() => expect(client.funnel).toHaveBeenCalled());
+
+    expect(statsCalls(client).sort()).toEqual([MAIN, BEFORE, BASELINE].sort());
+    expect(client.conversions).toHaveBeenCalledWith("landing", TODAY - 6, TODAY, []);
+    expect(client.live).toHaveBeenCalledTimes(1);
+    expect(client.listFunnels).toHaveBeenCalledTimes(1);
+    expect(client.funnel).toHaveBeenCalledWith("landing", "Signup", TODAY - 6, TODAY, []);
+    // No guessed number shows while the zone is not known.
+    expect(store.getState().status).toBe("loading");
+    expect(seen.every((views) => views === null)).toBe(true);
+
+    sites.resolve(LISTED);
+    zone.resolve(UTC);
+    await done;
+    await flush();
+
+    const s = store.getState();
+    expect(s.status).toBe("ready");
+    expect(s.stats?.total.views).toBe(10);
+    expect(s.previous?.total?.views).toBe(10);
+    expect(s.baseline).toHaveLength(1);
+    expect(s.live).toBe(7);
+    expect(s.goals.status).toBe("ready");
+    expect(s.funnels).toMatchObject({ selected: "Signup", status: "ready" });
+    // The zone is UTC: the store uses the answers, and asks no query a second time.
+    expect(statsCalls(client)).toHaveLength(3);
+    expect(client.conversions).toHaveBeenCalledTimes(1);
+    expect(client.funnel).toHaveBeenCalledTimes(1);
+    expect(client.live).toHaveBeenCalledTimes(1);
+    store.dispose();
+  });
+
+  it("sends the hour queries of today in the first wave", async () => {
+    const { client, store, zone, sites } = open("?id=landing&range=today", { signedIn: false });
+    const done = store.start();
+    await flush();
+    const shown = dayHours(UTC.offsets, TODAY);
+    const before = dayHours(UTC.offsets, TODAY - 1);
+    expect(client.hourly).toHaveBeenCalledWith("landing", shown.fromHour, shown.toHour);
+    expect(client.hourly).toHaveBeenCalledWith("landing", before.fromHour, before.toHour);
+    sites.resolve(LISTED);
+    zone.resolve(UTC);
+    await done;
+    await flush();
+    expect(store.getState().status).toBe("ready");
+    expect(client.hourly).toHaveBeenCalledTimes(2);
+    expect(statsCalls(client)).toEqual([`${TODAY}-${TODAY}`]);
+    store.dispose();
+  });
+
+  it("drops the answers of the UTC guess when the site has another zone", async () => {
+    let zoneKnown = false;
+    const { client, store, zone, sites, seen } = open("?id=landing&range=7d", { views: () => (zoneKnown ? 10 : 99) });
+    const done = store.start();
+    await flush();
+    expect(statsCalls(client)).toHaveLength(3);
+
+    zoneKnown = true;
+    sites.resolve(LISTED);
+    zone.resolve(BERLIN);
+    await done;
+    await flush();
+
+    const s = store.getState();
+    expect(s.status).toBe("ready");
+    expect(s.siteZone).toEqual(BERLIN);
+    expect(s.stats?.total.views).toBe(10);
+    expect(s.previous?.total?.views).toBe(10);
+    expect(s.baseline?.[0].views).toBe(10);
+    expect(seen).not.toContain(99);
+    // Each query went out again with the zone of the site.
+    expect(statsCalls(client)).toHaveLength(6);
+    expect(client.conversions).toHaveBeenCalledTimes(2);
+    expect(client.live).toHaveBeenCalledTimes(2);
+    store.dispose();
+  });
+
+  it("shows not-found and no guessed data when the owner does not have the site", async () => {
+    const { client, store, zone, sites, seen } = open("?id=landing&range=7d");
+    const done = store.start();
+    await flush();
+    sites.resolve([{ id: "blog", origins: [], isPublic: false }]);
+    zone.resolve(UTC);
+    await done;
+    await flush();
+    expect(store.getState()).toMatchObject({ status: "not-found", stats: null, live: null, baseline: null });
+    expect(seen.every((views) => views === null)).toBe(true);
+    expect(statsCalls(client)).toHaveLength(3);
+    store.dispose();
+  });
+
+  it("gives the error of a warm query to the first load", async () => {
+    const { store, zone } = open("?id=landing&range=7d", {
+      signedIn: false,
+      overrides: {
+        stats: vi.fn(async () => {
+          throw new Error("unknown site");
+        }),
+      },
+    });
+    const done = store.start();
+    await flush();
+    zone.resolve(UTC);
+    await done;
+    await flush();
+    expect(store.getState().status).toBe("not-found");
+    store.dispose();
+  });
+
+  it("drops the warm answers when the page goes to another site during the start", async () => {
+    const { store, zone, sites, seen } = open("?id=landing&range=7d");
+    const done = store.start();
+    await flush();
+    store.subscribe(() => seen.push(store.getState().stats?.total.views ?? null));
+    store.dispose();
+    sites.resolve(LISTED);
+    zone.resolve(UTC);
+    await done;
+    await flush();
+    expect(store.getState().stats).toBeNull();
+    expect(store.getState().live).toBeNull();
+  });
+
+  it("asks again when the range changes during the start", async () => {
+    let late = false;
+    const { client, store, zone, sites } = open("?id=landing&range=7d", { views: () => (late ? 10 : 99) });
+    const done = store.start();
+    await flush();
+    late = true;
+    store.selectRange("30d");
+    sites.resolve(LISTED);
+    zone.resolve(UTC);
+    await done;
+    await flush();
+    const s = store.getState();
+    expect(s.status).toBe("ready");
+    expect(s.from).toBe(TODAY - 29);
+    expect(s.stats?.total.views).toBe(10);
+    expect(statsCalls(client)).toContain(`${TODAY - 29}-${TODAY}`);
+    // The baseline has the same days in each range, but the store does not keep the warm answer for later.
+    expect(s.baseline?.[0].views).toBe(10);
+    store.dispose();
+  });
+
+  it("uses a warm answer one time only", async () => {
+    const { client, store, zone, sites } = open("?id=landing&range=7d");
+    const done = store.start();
+    sites.resolve(LISTED);
+    zone.resolve(UTC);
+    await done;
+    await flush();
+    expect(statsCalls(client)).toHaveLength(3);
+    store.selectRange("30d");
+    await flush();
+    store.selectRange("7d");
+    await flush();
+    expect(statsCalls(client).filter((call) => call === MAIN)).toHaveLength(2);
+    store.dispose();
+  });
+});
+
 describe("change sentence periods", () => {
   async function load(search: string, nowMs: number, client = makeClient()) {
     const timers = makeFakeTimers();
@@ -1911,7 +2125,10 @@ describe("recut", () => {
   it("uses recut without a filter for a range before since", async () => {
     const { client, store } = await open("?id=landing&range=7d");
     expect(client.filteredStats).toHaveBeenCalledWith("landing", TODAY - 6, TODAY, [], true);
-    expect(client.stats).not.toHaveBeenCalledWith("landing", TODAY - 6, TODAY);
+    // The UTC guess of the start asks for the aggregates one time. The zone is not UTC, so that answer is dropped.
+    expect(
+      vi.mocked(client.stats).mock.calls.filter(([, from, to]) => from === TODAY - 6 && to === TODAY),
+    ).toHaveLength(1);
     const s = store.getState();
     expect(s.recut).toBe(true);
     expect(s.filterInfo).toBeNull();
@@ -1922,7 +2139,10 @@ describe("recut", () => {
   it("uses recut with a filter", async () => {
     const { client, store } = await open("?id=landing&range=7d&f.path=/docs/");
     expect(client.filteredStats).toHaveBeenCalledWith("landing", TODAY - 6, TODAY, [PATH], true);
-    expect(client.filteredStats).not.toHaveBeenCalledWith("landing", TODAY - 6, TODAY, [PATH]);
+    // The UTC guess of the start asks without recut one time. The zone is not UTC, so that answer is dropped.
+    expect(
+      vi.mocked(client.filteredStats).mock.calls.filter((call) => call[0] === "landing" && call.length === 4),
+    ).toHaveLength(1);
     expect(store.getState().recut).toBe(true);
     expect(store.getState().filterInfo).not.toBeNull();
     store.dispose();

@@ -63,14 +63,16 @@ test("each header comes from one block only, so no value joins with a comma", ()
   }
 });
 
-test("hashed assets are immutable, fonts are cached and HTML revalidates", () => {
+test("hashed assets are immutable, fonts and the tracker are cached and HTML revalidates", () => {
   const rules = parseHeaders(readFileSync(configFile, "utf8"));
   const cache = (key) => headersFor(rules, key)["cache-control"];
   assert.equal(cache("/assets/index-x.js"), "public, max-age=31536000, immutable");
   assert.match(cache("/fonts/switzer-400.woff2"), /^public, max-age=\d+$/);
   assert.equal(cache("/index.html"), "no-cache");
   assert.equal(cache("/site/index.html"), "no-cache");
-  assert.equal(cache("/tracker.js"), undefined);
+  for (const key of ["/tracker.js", "/tracker.auto.js"]) {
+    assert.equal(cache(key), "public, max-age=86400, stale-while-revalidate=604800");
+  }
 });
 
 // A source of connect-src allows an origin: 'self', an exact origin, or a wildcard for the sub domains.
