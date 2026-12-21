@@ -8,7 +8,7 @@ import { Notices } from "../components/Notices.tsx";
 import { PaletteHost, usePalette } from "../components/PaletteHost.tsx";
 import { signedInHint, useAuth } from "../components/useAuth.ts";
 import { useClient } from "../components/useClient.ts";
-import { ownerCheck } from "../lib/owner-check.ts";
+import { ownerCheck, setNoAccessHint } from "../lib/owner-check.ts";
 import { pageCanisterId } from "../lib/canister-id.ts";
 import { docsUrl } from "../lib/docs-url.ts";
 import { NO_SITE, NOT_PUBLIC } from "../lib/errors.ts";
@@ -201,6 +201,8 @@ function SiteView({ site }: { site: string }) {
   const status = state.status;
   // A load that ends in another answer than "not an owner" ends the owner check.
   if (status !== "loading" && !(status === "error" && state.error === NOT_PUBLIC)) ownerCheck.asked = false;
+  // The identity is an owner: the sites page must not show the owner block of an older load.
+  if (state.owner) setNoAccessHint(null);
   // "Check again" is at work: the owner block stays in its place, and its button says so.
   const checking = ownerCheck.asked && !stats && status === "loading" && auth.signedIn;
   const firstLoad = Boolean(canisterId) && !stats && status === "loading" && !checking;

@@ -571,6 +571,11 @@ export function createClient(
     acceptInvite: async (secret: string) => {
       const invite = readInvites().find((i) => i.secret === secret);
       if (!signedIn || !invite) throw new Error("invalid invite");
+      // "e2e-lose-only": the call does not reach the canister at all.
+      if (localStorage.getItem("e2e-lose-only") === "1") {
+        localStorage.removeItem("e2e-lose-only");
+        loseReply();
+      }
       const viewer = viewerSites();
       if (viewer === null) return { role: invite.role, used: false };
       writeInvites(readInvites().filter((i) => i.id !== invite.id));

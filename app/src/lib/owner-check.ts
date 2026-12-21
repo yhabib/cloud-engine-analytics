@@ -18,7 +18,11 @@ export function noAccessHint(): boolean | null {
   }
 }
 
+// The last value that this page wrote, so a page can call this at each draw.
+let written: boolean | null | undefined;
 export function setNoAccessHint(hasOwner: boolean | null): void {
+  if (written === hasOwner) return;
+  written = hasOwner;
   try {
     if (hasOwner === null) sessionStorage.removeItem(KEY);
     else sessionStorage.setItem(KEY, hasOwner ? "invite" : "code");
@@ -40,15 +44,14 @@ export function setHasOwner(hasOwner: boolean | null): void {
 }
 
 // Asks the canister if it has an owner. A page calls this before it shows the owner block, so the block comes in one
-// step. A failed call leaves null: the block then asks again.
+// step. A failed call keeps the last answer (null before the first one: the block then asks again), so a network
+// error does not take the block off the screen.
 export async function loadHasOwner(client: Pick<FullClient, "hasOwner">): Promise<void> {
-  let answer: boolean | null = null;
   try {
-    answer = await client.hasOwner();
+    setHasOwner(await client.hasOwner());
   } catch {
-    // null: not known.
+    // Not known: the last answer stays.
   }
-  setHasOwner(answer);
 }
 
 // True if the caller is an owner now. After a call with an unknown result (a lost reply), this says if it worked.

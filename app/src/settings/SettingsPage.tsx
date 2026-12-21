@@ -8,7 +8,7 @@ import { OwnerSetup } from "../components/OwnerSetup.tsx";
 import { PaletteHost, usePalette } from "../components/PaletteHost.tsx";
 import { signedInHint, useAuth } from "../components/useAuth.ts";
 import { useClient } from "../components/useClient.ts";
-import { loadHasOwner, ownerCheck } from "../lib/owner-check.ts";
+import { loadHasOwner, ownerCheck, setNoAccessHint } from "../lib/owner-check.ts";
 import { pageCanisterId } from "../lib/canister-id.ts";
 import { canisterParam } from "../lib/links.ts";
 import type { SiteInfo } from "../lib/shared.ts";
@@ -125,6 +125,8 @@ export function SettingsPage() {
 
   // A load that ends in another answer than "not an owner" ends the owner check.
   if (load.status !== "loading" && load.status !== "not-owner") ownerCheck.asked = false;
+  // The identity is an owner: the sites page must not show the owner block of an older load.
+  if (load.status === "ready") setNoAccessHint(null);
   let gate = null;
   if (!canister) gate = <p>{NO_CANISTER}</p>;
   else if (auth.ready && !auth.signedIn) gate = <Notice text={SIGN_IN} />;
