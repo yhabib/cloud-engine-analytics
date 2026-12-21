@@ -45,6 +45,20 @@ export function useOverview(client: FullClient | null, signedIn: boolean): { sta
       let ids: string[];
       let owner = false;
       const hosts = new Map<string, string>();
+      // The overview and the resources need no answer of the list: all go out at the same time.
+      const { fromHour, toHour } = overviewRange(Date.now());
+      const overviewPromise = Promise.resolve().then(() => client.overview(fromHour, toHour));
+      overviewPromise.catch(() => {});
+      // Only an owner gets the resources; a failed call just drops the block.
+      const resourcesPromise: Promise<CanisterResources | null> =
+        signedIn && typeof client.resources === "function"
+          ? Promise.resolve()
+              .then(() => client.resources())
+              .then(
+                (r) => r ?? null,
+                () => null,
+              )
+          : Promise.resolve(null);
       try {
         if (signedIn) {
           const listed = await client.listSites();
@@ -65,9 +79,8 @@ export function useOverview(client: FullClient | null, signedIn: boolean): { sta
         if (signedIn && /not an owner/i.test(raw)) {
           // A viewer is not an owner, but the overview lists the sites the caller may read.
           try {
-            const { fromHour, toHour } = overviewRange(Date.now());
             // The owner block and the viewer note need to know if an owner exists, so they come in one step.
-            const [entries] = await Promise.all([client.overview(fromHour, toHour), loadHasOwner(client)]);
+            const [entries] = await Promise.all([overviewPromise, loadHasOwner(client)]);
             if (cancelled) return;
             if (entries.length === 0) {
               setNoAccessHint(ownerCheck.hasOwner);
@@ -102,18 +115,7 @@ export function useOverview(client: FullClient | null, signedIn: boolean): { sta
       setState({ status: "loading-overview", ids, owner });
 
       try {
-        const { fromHour, toHour } = overviewRange(Date.now());
-        // Only an owner reaches this path signed in; a failed resources call just drops the block.
-        const resourcesPromise: Promise<CanisterResources | null> =
-          owner && typeof client.resources === "function"
-            ? Promise.resolve()
-                .then(() => client.resources())
-                .then(
-                  (r) => r ?? null,
-                  () => null,
-                )
-            : Promise.resolve(null);
-        const [entries, resources] = await Promise.all([client.overview(fromHour, toHour), resourcesPromise]);
+        const [entries, resources] = await Promise.all([overviewPromise, resourcesPromise]);
         if (cancelled) return;
         const summary = summarize(entries, toHour);
         const sites = summary.sites.map((site) => ({ ...site, host: hosts.get(site.site) }));
