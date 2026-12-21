@@ -86,20 +86,20 @@
   white-space: nowrap;
 }
 /* The change is a small chip in the colour of its direction. */
-.dash .metric-change > span {
+.dash .metric-change > [role="img"] {
   display: inline-block;
   padding: 0 6px;
   border-radius: 6px;
   background: var(--dash-wash-2);
   color: var(--dash-ink-2);
 }
-.dash :is(.metric-change--good, .metric-change--bad) > span {
+.dash :is(.metric-change--good, .metric-change--bad) > [role="img"] {
   color: inherit;
 }
-.dash .metric-change--good > span {
+.dash .metric-change--good > [role="img"] {
   background: var(--dash-up-wash);
 }
-.dash .metric-change--bad > span {
+.dash .metric-change--bad > [role="img"] {
   background: var(--dash-down-wash);
 }
 .dash .metric-change--good {
