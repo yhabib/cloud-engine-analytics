@@ -74,6 +74,15 @@ export function AccessSection(props: {
   const all = ids.length <= ALL_VIEWERS_MAX;
   const shown = all ? ids : ids.filter((id) => picked.includes(id));
   const key = all ? ids.join("\n") : "";
+  // remove_site deletes the viewers of the site. A site that comes back with the same ID loads its viewers again.
+  const known = ids.join("\n");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: known holds the sites
+  useEffect(() => {
+    const live = new Set(known ? known.split("\n") : []);
+    for (const id of asked.current) if (!live.has(id)) asked.current.delete(id);
+    setViewers((old) => Object.fromEntries(Object.entries(old).filter(([id]) => live.has(id))));
+    setPicked((old) => old.filter((id) => live.has(id)));
+  }, [known]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: key holds the sites
   useEffect(() => {
     for (const id of key ? key.split("\n") : []) if (!asked.current.has(id)) void loadViewers(id);
@@ -118,8 +127,6 @@ export function AccessSection(props: {
       restart();
       return;
     }
-    // The button that had the focus is gone.
-    people.current?.focus();
     if (site === null) {
       await loadOwners();
       // The open invites of the removed owner stopped.
@@ -129,6 +136,8 @@ export function AccessSection(props: {
       await loadViewers(site);
       notify("Viewer removed.");
     }
+    // The button that had the focus is gone. The dialog is closed after the next frame.
+    requestAnimationFrame(() => people.current?.focus());
   }
 
   const rows: Person[] = [

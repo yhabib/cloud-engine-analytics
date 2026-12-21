@@ -433,6 +433,7 @@ export function createClient(
     removeSite: async (id: string) => {
       data.sites = data.sites.filter((s) => s.id !== id);
       delete timeZones[id];
+      delete (data.viewers as Record<string, string[]>)[id];
       const all = readGoals();
       if (id in all) {
         delete all[id];

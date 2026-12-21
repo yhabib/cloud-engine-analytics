@@ -38,6 +38,8 @@ test("Access: remove a viewer, add an owner by principal, and the last owner sta
     await dialog.getByRole("button", { name: "Confirm remove" }).click();
     await expect(page.locator("#message")).toHaveText("Viewer removed.");
     await expect(people(page)).toHaveCount(2);
+    // The focus stays in the list.
+    await expect(access(page).locator(".table-wrap:has(.people)")).toBeFocused();
   });
   await step(page, "add an owner by principal with the keyboard", async () => {
     await box.getByText("Add by principal").focus();
@@ -114,4 +116,21 @@ test("Access: with more than 10 sites, the viewers of a site load when you pick 
   await box.getByLabel("Show the viewers of a site").selectOption("landing");
   await expect(people(page)).toHaveCount(3);
   await expect(people(page).nth(2)).toContainText("Viewer of landing");
+});
+
+test("Access: a site that is removed and added again shows no old viewer", async ({ page }) => {
+  await page.goto("/settings/");
+  await expect(people(page)).toHaveCount(3);
+  await page.getByRole("button", { name: "Actions for landing" }).click();
+  await page.getByRole("menuitem", { name: "Remove site" }).click();
+  const dialog = page.getByRole("dialog", { name: "Remove site landing?" });
+  await dialog.getByLabel("Type landing to confirm").fill("landing");
+  await dialog.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(people(page)).toHaveCount(2);
+  await page.getByRole("button", { name: "Add a site", exact: true }).click();
+  await page.getByLabel("Site ID").fill("landing");
+  await page.locator("#site-origins-input").fill("https://landing.example");
+  await page.getByRole("button", { name: "Create site" }).click();
+  await expect(page.locator("#sites-section").getByRole("cell", { name: "landing", exact: true })).toBeVisible();
+  await expect(people(page)).toHaveCount(2);
 });
