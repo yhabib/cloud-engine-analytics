@@ -15,6 +15,8 @@ export type {
   GoalConversions,
   HourRow,
   Identity,
+  Invite,
+  InviteRole,
   MinuteRow,
   Realtime,
   Row,

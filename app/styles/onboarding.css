@@ -93,3 +93,69 @@
     align-self: flex-end;
   }
 }
+
+/* The setup code: the field and its button in one row, and the error under them. */
+.owner-code {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.owner-code__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.owner-code__row .input {
+  flex: 1 1 22rem;
+  min-width: 0;
+  font-family: var(--font-mono, ui-monospace, monospace);
+}
+
+.dash .dashboard__state .owner-code__row .button {
+  flex: none;
+  margin-top: 0;
+}
+
+.owner-code .button[aria-disabled="true"],
+.invite .button[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+/* The error keeps its line, so the text under it does not move when an error comes. */
+.owner-error {
+  min-height: 1.5em;
+  margin: 0;
+  color: var(--dash-alert, var(--color-danger));
+}
+
+.owner-more summary {
+  cursor: pointer;
+  color: var(--dash-ink, inherit);
+}
+
+.owner-more[open] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.owner-more a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* A new invite link: it shows one time. */
+.invite-new {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-block: var(--space-4);
+}
+
+.invite-new p {
+  margin: 0;
+}

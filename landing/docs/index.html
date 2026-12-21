@@ -72,8 +72,27 @@ icp deploy -e ic --engine <em>&lt;your-engine&gt;</em></code></pre>
 <p>On a cloud engine the app costs no cycles. The engine includes computation and storage, the canisters hold 0 cycles, and there is nothing to top up.</p>
 <h3>Add your site</h3>
 <p>Open the dashboard (the "Open" button of the app in the engine console works too) and sign in with Internet Identity.</p>
-<p>A new install has no owners. If the dashboard says "not an owner", it shows your principal and the command to run. Only a controller of the backend canister (or an owner, when there is one) can run it.</p>
-<p>After an install with the CLI, run it once from the <code>analytics</code> folder (the repo folder for the source build), with the identity that deployed. It works there because the folder has <code>icp.yaml</code> and the ID mapping, and because that identity is a controller.</p>
+<p>A new install has no owner. The dashboard says so, and asks for the <b>setup code</b>. The person who enters the code becomes the first owner.</p>
+<ol>
+<li>In the engine console, open the app "Analytics", then the canister "Backend", then its "Logs" tab. After an install with the CLI, <code>icp canister logs analytics -e ic</code> shows the same log.</li>
+<li>Copy the line that starts with <code>Setup code:</code>.</li>
+<li>Paste it in the dashboard and click "Become the owner".</li>
+</ol>
+<p>The code works one time. After that it does not work, and an upgrade does not make a new one.</p>
+<p>Who can read the code: each member of your engine can read the log in the engine console, not only a controller of the canister. So each member of the engine can become the first owner, until an owner exists. A person outside your engine cannot read the log. If this is not acceptable for your engine, add the first owner with the CLI (see below) at once after the install: the code then stops.</p>
+<p>If the log has no line with a setup code (the log keeps only its newest 4,096 bytes), open "The log has no setup code" in the dashboard and click "Write the code again".</p>
+<h3 id="access-title">Give access to other people</h3>
+<p>In <code>/settings/</code>, under Invites, an owner clicks "Invite a person" and picks a role: owner, or viewer of one site. The dashboard shows a link one time. Send the link to the person in a private message. The person opens it, signs in with Internet Identity and clicks "Accept the invite". Nobody copies a principal.</p>
+<ul>
+<li>A link works one time, for the first person who accepts it, and it ends after 7 days.</li>
+<li>The list under Invites shows the open links with their end date. "Revoke" ends a link at once.</li>
+<li>The canister keeps only a hash of the secret of a link. The secret is in the part of the link after <code>#</code>, which a browser does not send to a server.</li>
+<li>When an owner is removed, the open links that this owner made stop.</li>
+<li>A link never lowers access: an owner who opens a viewer link stays an owner.</li>
+</ul>
+<h3>Backup: the icp CLI</h3>
+<p><code>add_owner</code>, <code>set_owners</code> and <code>add_viewer</code> still work. A controller of the backend canister can add an owner at any time, for example when all owners lost their access. The dashboard shows this command under "Use the icp CLI" while there is no owner.</p>
+<p>After an install with the CLI, run it from the <code>analytics</code> folder (the repo folder for the source build), with the identity that deployed. It works there because the folder has <code>icp.yaml</code> and the ID mapping, and because that identity is a controller.</p>
 <div class="land-code">
 <pre class="land-pre"><code id="docs-owner">icp canister call -e ic analytics add_owner '(principal "<em>&lt;your-principal&gt;</em>")'</code></pre>
 <button type="button" class="land-copy" data-copy="docs-owner" aria-live="polite">Copy</button>
@@ -84,7 +103,7 @@ icp deploy -e ic --engine <em>&lt;your-engine&gt;</em></code></pre>
 <button type="button" class="land-copy" data-copy="docs-owner-upload" aria-live="polite">Copy</button>
 </div>
 <p>For this you need the <code>icp</code> CLI with your console identity. The console installs the bundle from your browser with the identity of your console sign-in. Link the CLI to the same sign-in one time, so that the CLI has the same principal: <code>icp identity link web &lt;name&gt; --app &lt;engine-console-host&gt;</code>, then <code>icp identity default &lt;name&gt;</code>. After an upload, the one controller of both canisters is your console identity, and the linked CLI identity is the same principal. So this call works with it. If the call answers "not an owner", the CLI uses another identity: compare <code>icp identity principal</code> with the controller of the Backend canister in the engine console.</p>
-<p>Click "Check again", then add a site with its allowed origins.</p>
+<p>When you are an owner, add a site with its allowed origins.</p>
 <p>The dashboard has <code>/</code> for all sites you can see, <code>/site/?id=&lt;site-id&gt;</code> for one site, and <code>/settings/</code> for settings. Owners can add dated notes to a site's chart. Notes stay in that browser.</p>
 <p>The Pages panel has an Engagement tab with the time on page and the scroll depth of each page. Time on page is the average engaged time of a page view, for example <code>1m 32s</code>. Scroll depth is the average share of the page those views scrolled, in percent, at most 100. A page with no engagement data shows no value. The tab shows only when the range has engagement data, and it is hidden while a filter is set. The tracker does not send the engagement beacon yet, so the tab stays hidden for a site that uses only the script tag.</p>
 <p>The site page's sixth tile, Visit duration, shows the average time from the first to the last page view of a session, for example <code>1m 32s</code>. The average uses sessions from days with a duration sum. The tile shows a dash if the range has no duration data, and a note gives the first counted date if some days with sessions lack a sum. On daily and monthly charts, select the tile to chart the average or use <code>metric=visit-duration</code> in the address. When the tile compares periods, a longer visit is shown as a positive change. On hourly and minute charts the tile shows the average for the range and stays read-only, with no comparison.</p>
@@ -146,8 +165,8 @@ bash scripts/install.sh <em>&lt;subnet-id&gt;</em></code></pre>
 <pre class="land-pre"><code>Installed Cloud Engine Analytics.
 Dashboard: https://<em>&lt;your-dashboard-id&gt;</em>.icp.net
 Backend: https://<em>&lt;your-backend-id&gt;</em>.icp.net
-Next step: open the dashboard, sign in with Internet Identity, and run this once with the principal it shows:
-  icp canister call -e ic analytics add_owner '(principal "<em>&lt;your-principal&gt;</em>")'</code></pre>
+Next step: open the dashboard and sign in with Internet Identity. Then enter the setup code to become the owner. This command shows it:
+  icp canister logs analytics -e ic</code></pre>
 </div>
 </section>
 
@@ -274,7 +293,7 @@ Next step: open the dashboard, sign in with Internet Identity, and run this once
 </div>
 <p><code>data-canister-url</code> stays the backend canister URL on every domain.</p>
 <p>A site ID is 1 to 64 characters of <code>a-z</code>, <code>0-9</code> and <code>-</code>.</p>
-<p>An owner can grant read-only access with <code>add_viewer(site, principal)</code> or in the Viewers section of <code>/settings/</code>. Only owners can call <code>add_viewer</code>, <code>remove_viewer(site, principal)</code> or <code>list_viewers(site)</code>. These calls return <code>ok</code> or <code>err</code>. After signing in, a viewer opens <code>/site/?id=&lt;site-id&gt;</code>.</p>
+<p>An owner can grant read-only access with an invite link (the Invites section of <code>/settings/</code>), with <code>add_viewer(site, principal)</code>, or in the Viewers section of <code>/settings/</code>. Only owners can call <code>add_viewer</code>, <code>remove_viewer(site, principal)</code> or <code>list_viewers(site)</code>. These calls return <code>ok</code> or <code>err</code>. After signing in, a viewer opens <code>/site/?id=&lt;site-id&gt;</code>.</p>
 <p>An owner can make a site's stats readable without sign-in with <code>set_site_public(id, isPublic)</code> or the Public switch in <code>/settings/</code>.</p>
 </section>
 

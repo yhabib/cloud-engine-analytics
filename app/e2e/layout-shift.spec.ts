@@ -14,11 +14,12 @@ declare global {
   }
 }
 
-async function slowPage(page: Page, seed: Record<string, string> = {}) {
+async function slowPage(page: Page, seed: Record<string, string> = {}, session: Record<string, string> = {}) {
   await page.addInitScript(
-    ({ slow, seed }) => {
+    ({ slow, seed, session }) => {
       localStorage.setItem("e2e-slow", String(slow));
       for (const [key, value] of Object.entries(seed)) localStorage.setItem(key, value);
+      for (const [key, value] of Object.entries(session)) sessionStorage.setItem(key, value);
       window.__shifts = [];
       window.__lastChange = performance.now();
       const name = (node: Node | null): string => {
@@ -49,7 +50,7 @@ async function slowPage(page: Page, seed: Record<string, string> = {}) {
         window.__lastChange = performance.now();
       }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
     },
-    { slow: SLOW_MS, seed },
+    { slow: SLOW_MS, seed, session },
   );
   // Each script arrives late, so a lazy chunk comes well after the page that asks for it.
   await page.route("**/assets/*.js", async (route) => {
@@ -82,7 +83,15 @@ const BACK = { "signed-in": "1" };
 const MANY = JSON.stringify(Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`site${i}.example`, 80 - i * 5])));
 
 // limit: a small shift that stays, with its reason.
-const LOADS: { name: string; url: string; ready: string; seed: Record<string, string>; limit?: number }[] = [
+// session: what the tab keeps from its last load (sessionStorage).
+const LOADS: {
+  name: string;
+  url: string;
+  ready: string;
+  seed: Record<string, string>;
+  session?: Record<string, string>;
+  limit?: number;
+}[] = [
   { name: "site page", url: "/site/?id=landing", ready: ".ledger-row .ledger-key", seed: BACK },
   { name: "site page, 7 days", url: "/site/?id=landing&range=7d", ready: ".ledger-row .ledger-key", seed: BACK },
   {
@@ -156,6 +165,32 @@ const LOADS: { name: string; url: string; ready: string; seed: Record<string, st
   },
   { name: "sites page, signed out", url: "/", ready: "[data-site-card]", seed: { "e2e-signed-out": "1" } },
   { name: "sites page, viewer", url: "/", ready: "[data-site-card]", seed: { ...BACK, "e2e-viewer": "landing" } },
+  {
+    name: "sites page, no owner yet, a reload",
+    url: "/",
+    ready: '[data-owner-setup="code"]',
+    seed: { ...BACK, "e2e-no-owner": "1", "e2e-no-public-sites": "1" },
+    session: { "no-access": "code" },
+  },
+  {
+    name: "sites page, no access, a reload",
+    url: "/",
+    ready: '[data-owner-setup="invite"]',
+    seed: { ...BACK, "e2e-viewer": "", "e2e-no-public-sites": "1" },
+    session: { "no-access": "invite" },
+  },
+  {
+    name: "sites page, an invite",
+    url: "/#invite=00000000000000000000000000000001",
+    ready: "[data-invite] .button--primary:not([aria-disabled])",
+    seed: BACK,
+  },
+  {
+    name: "settings page, no owner yet",
+    url: "/settings/",
+    ready: '[data-owner-setup="code"]',
+    seed: { ...BACK, "e2e-no-owner": "1", "e2e-no-public-sites": "1" },
+  },
   { name: "settings page", url: "/settings/", ready: "#owners-section", seed: BACK },
   {
     name: "settings page, 4 sites",
@@ -172,7 +207,7 @@ for (const viewport of VIEWPORTS) {
 
     for (const load of LOADS) {
       test(`${load.name}: nothing moves while it loads`, async ({ page }) => {
-        await slowPage(page, load.seed);
+        await slowPage(page, load.seed, load.session);
         await page.goto(load.url);
         await expect(page.locator(load.ready).first()).toBeVisible();
         await quiet(page);

@@ -143,8 +143,24 @@ export type Auth = {
 export type ZoneOffset = { from: number; minutes: number }; // from: Unix seconds
 export type SiteTimeZone = { zone: string; offsets: ZoneOffset[]; setAt: number | null; since: number | null }; // setAt: Unix milliseconds, since: day number, null if absent
 
+/** The role that an invite link gives: owner, or viewer of one site. */
+export type InviteRole = "owner" | { viewer: string };
+/** An open invite. Times are Unix milliseconds. */
+export type Invite = { id: number; role: InviteRole; createdBy: string; createdAt: number; expiresAt: number };
+/** A new invite. `secret` is the secret of the link: the canister gives it this one time. */
+export type NewInvite = { id: number; secret: string; expiresAt: number };
+/** `used` is false only when the owner who made the link opens it: the link then stays open. */
+export type AcceptedInvite = { role: InviteRole; used: boolean };
+
 /** The client of the dashboard plus the methods only the settings page uses. */
 export type FullClient = Client & {
+  hasOwner(): Promise<boolean>;
+  claimOwner(code: string): Promise<void>;
+  printSetupCode(): Promise<void>;
+  createInvite(role: InviteRole): Promise<NewInvite>;
+  listInvites(): Promise<Invite[]>;
+  revokeInvite(id: number): Promise<void>;
+  acceptInvite(secret: string): Promise<AcceptedInvite>;
   resources(): Promise<{
     cycles: number;
     stableMemoryBytes: number;

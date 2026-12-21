@@ -8,7 +8,7 @@ import { OwnerSetup } from "../components/OwnerSetup.tsx";
 import { PaletteHost, usePalette } from "../components/PaletteHost.tsx";
 import { signedInHint, useAuth } from "../components/useAuth.ts";
 import { useClient } from "../components/useClient.ts";
-import { ownerCheck } from "../lib/owner-check.ts";
+import { loadHasOwner, ownerCheck } from "../lib/owner-check.ts";
 import { pageCanisterId } from "../lib/canister-id.ts";
 import { canisterParam } from "../lib/links.ts";
 import type { SiteInfo } from "../lib/shared.ts";
@@ -16,6 +16,7 @@ import { errorText } from "../lib/errors.ts";
 import { CanisterSection } from "./CanisterSection.tsx";
 import { FunnelsSection } from "./FunnelsSection.tsx";
 import { GoalsSection } from "./GoalsSection.tsx";
+import { InvitesSection } from "./InvitesSection.tsx";
 import { OwnersSection } from "./OwnersSection.tsx";
 import { SitesSection, type Site } from "./SitesSection.tsx";
 import { ViewersSection } from "./ViewersSection.tsx";
@@ -78,6 +79,7 @@ export function SettingsPage() {
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
   const palette = usePalette();
   const [hint] = useState(signedInHint);
+  const [ownersVersion, setOwnersVersion] = useState(0);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new sign-in state clears the old message
   useEffect(() => setMessage(""), [auth.signedIn]);
@@ -93,10 +95,13 @@ export function SettingsPage() {
     setLoad({ status: "loading" });
     client.listSites().then(
       (sites) => live && setLoad({ status: "ready", sites }),
-      (error) => {
-        if (!live) return;
+      async (error) => {
         const text = errorText(error);
-        setLoad(/not an owner/i.test(text) ? { status: "not-owner" } : { status: "error", error: text });
+        const notOwner = /not an owner/i.test(text);
+        // The owner block needs the answer, so it comes in one step.
+        if (notOwner) await loadHasOwner(client);
+        if (!live) return;
+        setLoad(notOwner ? { status: "not-owner" } : { status: "error", error: text });
       },
     );
     return () => {
@@ -135,6 +140,7 @@ export function SettingsPage() {
   else if (load.status === "not-owner" || (load.status === "loading" && ownerCheck.asked))
     gate = (
       <OwnerSetup
+        client={client}
         canisterId={canister}
         principal={auth.principal}
         onRetry={retry}
@@ -178,8 +184,20 @@ export function SettingsPage() {
             />
             <GoalsSection client={client} sites={load.sites} />
             <FunnelsSection client={client} sites={load.sites} />
+            <InvitesSection
+              client={client}
+              sites={load.sites}
+              canister={canisterParam(location.search)}
+              version={ownersVersion}
+            />
             <ViewersSection client={client} sites={load.sites} />
-            <OwnersSection client={client} principal={auth.principal} notify={setMessage} restart={retry} />
+            <OwnersSection
+              client={client}
+              principal={auth.principal}
+              notify={setMessage}
+              restart={retry}
+              onChange={() => setOwnersVersion((n) => n + 1)}
+            />
             <CanisterSection client={client} />
           </>
         )}
