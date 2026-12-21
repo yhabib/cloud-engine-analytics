@@ -16,7 +16,15 @@ import { canisterParam } from "../lib/links.ts";
 import { kindOf } from "../lib/series.ts";
 import { siteToday } from "../lib/site-zone.ts";
 import { reportStatus } from "../lib/status.ts";
-import { type Bucket, DEFAULT_RANGE, type FilterDimension, parseRoute, RANGES, sitePath } from "../lib/shared.ts";
+import {
+  type Bucket,
+  DEFAULT_RANGE,
+  type FilterDimension,
+  NOTE_RANGE,
+  parseRoute,
+  RANGES,
+  sitePath,
+} from "../lib/shared.ts";
 import { readSingleKeys, shortcutOf, writeSingleKeys } from "../lib/shortcuts.ts";
 import { ActiveFilters, type FrameTab, PanelFrame } from "./BarList.tsx";
 import { ChartPanel, OverviewFrame } from "./ChartPanel.tsx";
@@ -407,9 +415,10 @@ const LazyRangeDialog = lazy(() => import("./RangeDialog.tsx").then((m) => m.Ran
 const LazyFilterMenu = lazy(() => import("./FilterMenu.tsx").then((m) => m.FilterMenu));
 const LazyMemoryWarning = lazy(() => import("../components/MemoryWarning.tsx").then((m) => m.MemoryWarning));
 
-// The "What changed" strip needs day rows of the period before. "today" compares hours.
+// The "What changed" strip needs day rows of the period before. "today" compares hours, and the days around a note
+// have no period before.
 const moversAsked = (state: SiteState) =>
-  state.range !== "realtime" && state.range !== "today" && state.compare.mode !== "off";
+  state.range !== "realtime" && state.range !== "today" && state.range !== NOTE_RANGE && state.compare.mode !== "off";
 const hasMovers = (state: SiteState) =>
   state.previousRows?.kind === "days" && Number(state.previous?.total?.visitors) > 0;
 // "off": no strip. "frame": the room of the strip, while its data loads. "on": the strip.
