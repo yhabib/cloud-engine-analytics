@@ -1,6 +1,18 @@
 // Version: 1.0.0
+type Block__903326126 =
+  {
+    active : [var Nat8];
+    chunks : [Blob];
+    count : Nat;
+    full : Bool;
+    nextVisitor : Nat;
+    start : Nat;
+    tables : Tables__241879986;
+    version : Nat
+  };
 type Count__826525258 =
   {bounces : Nat; sessions : Nat; views : Nat; visitors : Nat};
+type Counts__230002976 = Map__546314096<Text, KeyCount__124351686>;
 type Counts__880163560 = {views : Nat; visitors : Nat};
 type Day__991709551 =
   {
@@ -20,6 +32,14 @@ type Day__991709551 =
     utmSource : Map__546314096<Text, KeyCount__124351686>
   };
 type Days__425707340 = Map__546314096<Nat, Day__991709551>;
+type Days__590613957 = Map__546314096<Nat, Block__903326126>;
+type Days__700378483 = Map__546314096<Nat, Counts__230002976>;
+type Entry__496480665 = {day : Nat; local : Int; since : Nat; start : Int};
+type FunnelStep__231161919 = {#event : Text; #path : Text};
+type Funnel__298951809 = {name : Text; steps : [FunnelStep__231161919]};
+type GoalKind__1010126151 = {#event : Text; #path : Text};
+type Goal__207130492 =
+  {currency : ?Text; kind : GoalKind__1010126151; name : Text};
 type Hours__428534920 = Map__546314096<Nat, Count__826525258>;
 type KeyCount__124351686 = {sessions : Nat; views : Nat; visitors : Nat};
 type Map__368546590<K, V> =
@@ -33,7 +53,11 @@ type Salt__590035360 = {bytes : Blob; day : Nat};
 type Set__188022854<T> = Set__306007645<T>;
 type Set__306007645<T> = {root : Tree__420310358<T>; size : Nat__93962160};
 type Set__664526086<T> = Set__188022854<T>;
+type Side__55055883 = {active : [var Nat8]; chunks : [Blob]; count : Nat};
+type Side__740071280 = {active : [var Nat8]; chunks : [Blob]; count : Nat};
 type Site__515025380 = {id : Text; origins : [Text]};
+type Sums__252450640 = {count : Nat; depth : Nat; seconds : Nat};
+type Tables__241879986 = Map__546314096<Nat, Map__546314096<Text, Nat>>;
 type Tree__106835754<K, V> =
   {
     #black : (Tree__106835754<K, V>, K, V, Tree__106835754<K, V>);
@@ -46,6 +70,7 @@ type Tree__420310358<T> =
     #leaf;
     #red : (Tree__420310358<T>, T, Tree__420310358<T>)
   };
+type ZoneOffset__408375388 = {from : Int; minutes : Int};
 actor {
   stable var dayStateV5 :
     {
@@ -55,6 +80,38 @@ actor {
       lastPath : Map__546314096<Text, Text>;
       seen : Set__664526086<Text>;
       sites : Map__546314096<Text, Days__425707340>
+    };
+  stable var durations :
+    {
+      root : Tree__106835754<Text, Map__546314096<Nat, Nat>>;
+      size : Nat__93962160
+    };
+  stable var engagement :
+    {
+      root :
+        Tree__106835754<Text,
+                         Map__546314096<Nat,
+                                         Map__546314096<Text, Sums__252450640>>>;
+      size : Nat__93962160
+    };
+  stable var geoV4 : Blob;
+  stable var geoV6 : Blob;
+  stable var geoVersion : Text;
+  stable var hitProps :
+    {
+      root : Tree__106835754<Text, Map__546314096<Nat, Side__740071280>>;
+      size : Nat__93962160
+    };
+  stable var hitRevenue :
+    {
+      root : Tree__106835754<Text, Map__546314096<Nat, Side__55055883>>;
+      size : Nat__93962160
+    };
+  stable var hits :
+    {
+      day : Nat;
+      sites : Map__546314096<Text, Days__590613957>;
+      visitors : Map__546314096<Text, (Nat, Nat)>
     };
   stable var hourlyState :
     {root : Tree__106835754<Text, Hours__428534920>; size : Nat__93962160};
@@ -80,6 +137,27 @@ actor {
       size : Nat__93962160
     };
   stable var salt : ?Salt__590035360;
+  stable var siteCountries :
+    {root : Tree__106835754<Text, Days__700378483>; size : Nat__93962160};
+  stable var siteDays :
+    {root : Tree__106835754<Text, Entry__496480665>; size : Nat__93962160};
+  stable var siteFunnels :
+    {root : Tree__106835754<Text, [Funnel__298951809]>; size : Nat__93962160};
+  stable var siteGoals :
+    {root : Tree__106835754<Text, [Goal__207130492]>; size : Nat__93962160};
+  stable var siteSalts :
+    {root : Tree__106835754<Text, Salt__590035360>; size : Nat__93962160};
+  stable var siteTimeZones :
+    {
+      root :
+        Tree__106835754<Text,
+                         {
+                           offsets : [ZoneOffset__408375388];
+                           setAt : Int;
+                           zone : Text
+                         }>;
+      size : Nat__93962160
+    };
   stable var siteViewers : [(Text, [Principal])];
   stable var siteWindow : {counts : Map__546314096<Text, Nat>; minute : Nat};
   stable var sites : [Site__515025380];

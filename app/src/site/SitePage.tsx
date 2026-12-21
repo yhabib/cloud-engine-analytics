@@ -8,6 +8,7 @@ import { Notices } from "../components/Notices.tsx";
 import { PaletteHost, usePalette } from "../components/PaletteHost.tsx";
 import { signedInHint, useAuth } from "../components/useAuth.ts";
 import { useClient } from "../components/useClient.ts";
+import { ownerCheck } from "../lib/owner-check.ts";
 import { pageCanisterId } from "../lib/canister-id.ts";
 import { docsUrl } from "../lib/docs-url.ts";
 import { NO_SITE, NOT_PUBLIC } from "../lib/errors.ts";
@@ -42,7 +43,7 @@ import { Share } from "./Share.tsx";
 import { Sources } from "./Sources.tsx";
 import type { SiteActions, SiteState } from "./types.ts";
 import { useSite } from "./useSite.ts";
-import { NotOwner, Waiting } from "./Waiting.tsx";
+import { Waiting } from "./Waiting.tsx";
 
 const NO_CANISTER =
   "This app does not know its analytics canister. Build it with ANALYTICS_CANISTER_ID, deploy it with icp deploy next to the analytics canister, or add ?canister=<canister-id> to the address for development.";
@@ -198,7 +199,11 @@ function SiteView({ site }: { site: string }) {
   const { stats } = view;
   const compared = picker === "compare" ? view.compared : null;
   const status = state.status;
-  const firstLoad = Boolean(canisterId) && !stats && status === "loading";
+  // A load that ends in another answer than "not an owner" ends the owner check.
+  if (status !== "loading" && !(status === "error" && state.error === NOT_PUBLIC)) ownerCheck.asked = false;
+  // "Check again" is at work: the owner block stays in its place, and its button says so.
+  const checking = ownerCheck.asked && !stats && status === "loading" && auth.signedIn;
+  const firstLoad = Boolean(canisterId) && !stats && status === "loading" && !checking;
   const text = state.failed
     ? ""
     : stale || (!stats && status === "loading")
@@ -208,11 +213,13 @@ function SiteView({ site }: { site: string }) {
         : "";
 
   // A message takes the place of the report. It is a new block that fades in, not the old block in a new place.
-  const shape = stats || firstLoad ? "report" : status;
+  const shape = stats || firstLoad ? "report" : checking ? "error" : status;
 
   let body: ComponentChildren = null;
   if (!canisterId) {
     body = <Notice text={NO_CANISTER} action={{ label: "Read the docs", href: docsUrl() }} />;
+  } else if (checking) {
+    body = <LazyOwnerSetup canisterId={canisterId} principal={auth.principal} onRetry={actions.retry} checking />;
   } else if (stats && panels) {
     body = (
       <Report
@@ -237,7 +244,7 @@ function SiteView({ site }: { site: string }) {
       err === FILTER_RANGE_TOO_LARGE || (notPublic && !auth.signedIn) ? (
         <Notice text={err} />
       ) : notPublic && !state.owner ? (
-        <NotOwner canisterId={canisterId} principal={auth.principal} onRetry={actions.retry} />
+        <LazyOwnerSetup canisterId={canisterId} principal={auth.principal} onRetry={actions.retry} />
       ) : (
         <div class="dashboard__state dashboard__state--error" role="alert">
           <p class="state-lead">The data did not load.</p>
@@ -419,6 +426,8 @@ function lazy<P extends object>(fetch: () => Promise<ComponentType<P>>) {
 const LazyPlaces = lazy(() => import("./Places.tsx").then((m) => m.Places));
 const LazyMovers = lazy(() => import("./Movers.tsx").then((m) => m.Movers));
 const LazyConversions = lazy(() => import("./ledger.ts").then((m) => m.Conversions));
+// A rare screen on this page: its code is not in the start chunk.
+const LazyOwnerSetup = lazy(() => import("../components/OwnerSetup.tsx").then((m) => m.OwnerSetup));
 const LazyRangeDialog = lazy(() => import("./RangeDialog.tsx").then((m) => m.RangeDialog));
 const LazyFilterMenu = lazy(() => import("./FilterMenu.tsx").then((m) => m.FilterMenu));
 const LazyMemoryWarning = lazy(() => import("../components/MemoryWarning.tsx").then((m) => m.MemoryWarning));

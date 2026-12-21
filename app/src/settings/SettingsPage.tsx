@@ -4,9 +4,11 @@ import { MemoryWarning } from "../components/MemoryWarning.tsx";
 import { Notices } from "../components/Notices.tsx";
 import { Footer } from "../components/Footer.tsx";
 import { Notice } from "../components/Notice.tsx";
+import { OwnerSetup } from "../components/OwnerSetup.tsx";
 import { PaletteHost, usePalette } from "../components/PaletteHost.tsx";
 import { signedInHint, useAuth } from "../components/useAuth.ts";
 import { useClient } from "../components/useClient.ts";
+import { ownerCheck } from "../lib/owner-check.ts";
 import { pageCanisterId } from "../lib/canister-id.ts";
 import { canisterParam } from "../lib/links.ts";
 import type { SiteInfo } from "../lib/shared.ts";
@@ -116,6 +118,8 @@ export function SettingsPage() {
     return next;
   }, [client]);
 
+  // A load that ends in another answer than "not an owner" ends the owner check.
+  if (load.status !== "loading" && load.status !== "not-owner") ownerCheck.asked = false;
   let gate = null;
   if (!canister) gate = <p>{NO_CANISTER}</p>;
   else if (auth.ready && !auth.signedIn) gate = <Notice text={SIGN_IN} />;
@@ -128,21 +132,14 @@ export function SettingsPage() {
         </button>
       </>
     );
-  else if (load.status === "not-owner")
+  else if (load.status === "not-owner" || (load.status === "loading" && ownerCheck.asked))
     gate = (
-      <div class="dashboard__state onboarding">
-        <p>This Internet Identity is not an owner yet.</p>
-        <p>
-          Your principal: <code data-principal>{auth.principal}</code>
-        </p>
-        <p>An owner or a controller of the canister can add it with this command:</p>
-        <pre class="snippet">
-          <code data-command>{`icp canister call -n ic ${canister} add_owner '(principal "${auth.principal}")'`}</code>
-        </pre>
-        <button type="button" class="button" onClick={retry}>
-          Check again
-        </button>
-      </div>
+      <OwnerSetup
+        canisterId={canister}
+        principal={auth.principal}
+        onRetry={retry}
+        checking={load.status === "loading"}
+      />
     );
 
   // The sites are not here yet. A visitor who was signed in at the last visit gets the frame of the first section.

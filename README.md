@@ -80,7 +80,7 @@ After an install by upload there is no such folder. Use the ID of the Backend ca
 icp canister call -n ic <backend-id> add_owner '(principal "<your-principal>")'
 ```
 
-For this you need the `icp` CLI with your console identity. The console installs the bundle from your browser with the identity of your console sign-in. Link the CLI to the same sign-in one time, so that the CLI has the same principal: `icp identity link web <name> --app <engine-console-host>`, then `icp identity default <name>`. The console docs do not say who controls the canisters after an upload. If the call answers "not an owner", look at the controllers of the Backend canister in the engine console and use one of them.
+For this you need the `icp` CLI with your console identity. The console installs the bundle from your browser with the identity of your console sign-in. Link the CLI to the same sign-in one time, so that the CLI has the same principal: `icp identity link web <name> --app <engine-console-host>`, then `icp identity default <name>`. After an upload, the one controller of both canisters is your console identity, and the linked CLI identity is the same principal. So this call works with it. If the call answers "not an owner", the CLI uses another identity: compare `icp identity principal` with the controller of the Backend canister in the engine console.
 
 The command prints `(variant { ok })`.
 
@@ -504,7 +504,7 @@ The tracker groups the path with these patterns before it sends the beacon, so t
 
 The tag must be a classic script (`<script defer ...>`), not `type="module"`, because `document.currentScript` is null in a module script and the tracker then does nothing.
 
-The script sends one page view when the page is shown (a prerendered page waits until it is shown; a page never shown is not counted), one on `pushState`, back/forward or a hash route change to a new path, and one on a restore from the back/forward cache. `replaceState` never counts a page view: for example, a client redirect from `/` to `/en` counts one view, of `/`. A change that keeps the path sends nothing. It does nothing on localhost unless you set `data-allow-localhost="true"` (see Test on localhost below). The tracker starts once per site ID and canister URL, so two tags, or the tag plus `init()`, do not count twice.
+The script sends one page view when the page is shown (a prerendered page waits until it is shown; a page never shown is not counted), one on `pushState`, back/forward or a hash route change to a new path, and one on a restore from the back/forward cache. `replaceState` never counts a page view: for example, a client redirect from `/` to `/en` counts one view, of `/`. A change that keeps the path sends nothing. It does nothing on localhost unless you set `data-allow-localhost="true"` (see Test on localhost below). The tracker starts once per site ID and canister URL, so two tags do not count twice.
 
 A hash change to a route hash (`#/...`) sends a page view whose path is the pathname joined with the route, without the `#` and without any query or second `#` in the fragment: `/#/about` is recorded as `/about`, and `/app/#/about?token=x` as `/app/about`. A plain anchor like `#section` sends nothing. Custom events use the same path. To turn this off, add `data-hash-routes="false"` to the script tag: the script then ignores the hash and records only the pathname. Known limit: a hash route `/#/about` and a real page `/about` on the same site are recorded as the same path.
 
@@ -579,19 +579,6 @@ The tracker then sends nothing and logs one line (`cea: ignored (cea_ignore)`) t
 ### Test on localhost
 
 Add `data-allow-localhost="true"` to the script tag to send from `localhost`, `*.localhost`, `127.*`, `0.0.0.0` and `::1` while you test. The localhost origin, with its port (for example `http://localhost:5173`), must be in the allowed origins of the site (add it with `add_site`, or use a separate test site), or the canister refuses the beacons. A `file://` page still sends nothing, so serve the page with a local HTTP server. Remove the attribute, or the origin, for production.
-
-### With the package
-
-The package exports only `init`. `init({ siteId, canisterUrl })` starts the same tracker and returns an object with `track(name, value?)`:
-
-```js
-const tracker = init({ siteId, canisterUrl });
-tracker.track("signup");
-```
-
-Pass `hashRoutes: false` to turn off hash route page views, like `data-hash-routes="false"`. Pass `allowLocalhost: true` to send from localhost while you test, like `data-allow-localhost="true"`. The `cea_ignore` opt-out applies to `init` too. Pass `pathPatterns: ["/proposal/:id"]` for the same list as `data-path-patterns`. Pass `autoEvents: ["outbound", "downloads"]` for the automatic outbound link and download events, like `data-auto-events` (off by default; the package has no size limit).
-
-The returned tracker accepts the same object form, such as `tracker.track("purchase", { value: "pro", props: { plan: "pro" }, revenue: { amount: 19.99, currency: "USD" } })`. It sets no cookie and writes no `localStorage` or `sessionStorage`. It only reads the `cea_ignore` opt-out flag that you set by hand.
 
 ### Recipes for dapps
 

@@ -5,17 +5,18 @@ import { AppHeader } from "../components/AppHeader.tsx";
 import { SiteSwitcher, type SiteSwitcherHandle } from "../components/SiteSwitcher.tsx";
 import { MemoryWarning } from "../components/MemoryWarning.tsx";
 import { Notices } from "../components/Notices.tsx";
+import { OwnerSetup } from "../components/OwnerSetup.tsx";
 import { Footer } from "../components/Footer.tsx";
 import { Notice } from "../components/Notice.tsx";
 import { PaletteHost, usePalette } from "../components/PaletteHost.tsx";
 import { signedInHint, useAuth } from "../components/useAuth.ts";
 import { useClient } from "../components/useClient.ts";
+import { ownerCheck } from "../lib/owner-check.ts";
 import { pageCanisterId } from "../lib/canister-id.ts";
 import { docsUrl } from "../lib/docs-url.ts";
 import { addSiteLink, canisterParam } from "../lib/links.ts";
 import { readShape, writeShape } from "../lib/shape.ts";
 import { settingsPath } from "../lib/shared.ts";
-import { ownerCommand } from "../lib/onboarding.ts";
 import { DEFAULT_SORT, filterSites, hourLabel, siteSummary, SORTS, type SortId, sortSites } from "../lib/overview.ts";
 import { shortcutOf } from "../lib/shortcuts.ts";
 import { CanisterStatus } from "./CanisterStatus.tsx";
@@ -171,8 +172,14 @@ export function SitesPage() {
   // The owner is known after the first answer. Until then a signed-in visitor counts as one.
   const [hint] = useState(signedInHint);
   const mayOwn = auth.ready ? auth.signedIn : hint;
+  // A load that ends in another answer than "not an owner" ends the owner check.
+  if (state.status !== "loading" && state.status !== "not-owner") ownerCheck.asked = false;
+  // "Check again" is at work: the owner block stays, and its button says so.
+  const checking = state.status === "loading" && ownerCheck.asked && auth.signedIn;
   const list =
-    !!canisterId && (state.status === "loading" || state.status === "loading-overview" || state.status === "ready");
+    !!canisterId &&
+    !checking &&
+    (state.status === "loading" || state.status === "loading-overview" || state.status === "ready");
 
   let body: ComponentChildren = null;
   if (!canisterId) {
@@ -242,22 +249,8 @@ export function SitesPage() {
     body = <CreateSite client={client} canister={canister} />;
   } else if (state.status === "empty-guest") {
     body = <Notice text="Sign in to see your sites." />;
-  } else if (state.status === "not-owner") {
-    body = (
-      <div class="dashboard__state onboarding">
-        <p>This Internet Identity is not an owner yet.</p>
-        <p>
-          Your principal: <code data-principal>{auth.principal}</code>
-        </p>
-        <p>An owner or a controller of the canister can add it with this command:</p>
-        <pre class="snippet">
-          <code data-command>{ownerCommand(canisterId, auth.principal)}</code>
-        </pre>
-        <button type="button" class="button" onClick={retry}>
-          Check again
-        </button>
-      </div>
-    );
+  } else if (state.status === "not-owner" || checking) {
+    body = <OwnerSetup canisterId={canisterId} principal={auth.principal} onRetry={retry} checking={checking} />;
   } else if (state.status === "error") {
     body = (
       <div class="dashboard__state dashboard__state--error" role="alert">

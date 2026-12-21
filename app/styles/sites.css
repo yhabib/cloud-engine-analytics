@@ -28,7 +28,7 @@
   padding-block-start: var(--space-6);
 }
 
-.sites-top ~ #report > .dashboard__state {
+.sites-top ~ #report > :is(.dashboard__state, .card) {
   margin-top: var(--space-4);
 }
 

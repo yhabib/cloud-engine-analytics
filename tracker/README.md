@@ -4,9 +4,7 @@ Privacy-friendly web analytics for sites on the Internet Computer. This package 
 
 ## Install
 
-```sh
-npm install cloud-engine-analytics
-```
+This package is not on npm. To use the tracker on a site, add the script tag that the [main README](../README.md#add-the-script-tag) describes. To use this package, build it from the source: run `npm ci` in the root of the repository, then `npm run build:lib -w tracker`.
 
 ## Use
 

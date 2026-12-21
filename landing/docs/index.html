@@ -24,7 +24,6 @@
 <ul>
 <li><a href="#install-title">Install the app</a></li>
 <li><a href="#script-title">Install with the script tag</a></li>
-<li><a href="#package-title">Install with the npm package</a></li>
 <li><a href="#recipes-title">Recipes for dapps</a></li>
 <li><a href="#goals-title">Goals</a></li>
 <li><a href="#funnels-title">Funnels</a></li>
@@ -84,7 +83,7 @@ icp deploy -e ic --engine <em>&lt;your-engine&gt;</em></code></pre>
 <pre class="land-pre"><code id="docs-owner-upload">icp canister call -n ic <em>&lt;backend-id&gt;</em> add_owner '(principal "<em>&lt;your-principal&gt;</em>")'</code></pre>
 <button type="button" class="land-copy" data-copy="docs-owner-upload" aria-live="polite">Copy</button>
 </div>
-<p>For this you need the <code>icp</code> CLI with your console identity. The console installs the bundle from your browser with the identity of your console sign-in. Link the CLI to the same sign-in one time, so that the CLI has the same principal: <code>icp identity link web &lt;name&gt; --app &lt;engine-console-host&gt;</code>, then <code>icp identity default &lt;name&gt;</code>. The console docs do not say who controls the canisters after an upload. If the call answers "not an owner", look at the controllers of the Backend canister in the engine console and use one of them.</p>
+<p>For this you need the <code>icp</code> CLI with your console identity. The console installs the bundle from your browser with the identity of your console sign-in. Link the CLI to the same sign-in one time, so that the CLI has the same principal: <code>icp identity link web &lt;name&gt; --app &lt;engine-console-host&gt;</code>, then <code>icp identity default &lt;name&gt;</code>. After an upload, the one controller of both canisters is your console identity, and the linked CLI identity is the same principal. So this call works with it. If the call answers "not an owner", the CLI uses another identity: compare <code>icp identity principal</code> with the controller of the Backend canister in the engine console.</p>
 <p>Click "Check again", then add a site with its allowed origins.</p>
 <p>The dashboard has <code>/</code> for all sites you can see, <code>/site/?id=&lt;site-id&gt;</code> for one site, and <code>/settings/</code> for settings. Owners can add dated notes to a site's chart. Notes stay in that browser.</p>
 <p>The Pages panel has an Engagement tab with the time on page and the scroll depth of each page. Time on page is the average engaged time of a page view, for example <code>1m 32s</code>. Scroll depth is the average share of the page those views scrolled, in percent, at most 100. A page with no engagement data shows no value. The tab shows only when the range has engagement data, and it is hidden while a filter is set. The tracker does not send the engagement beacon yet, so the tab stays hidden for a site that uses only the script tag.</p>
@@ -156,7 +155,7 @@ Next step: open the dashboard, sign in with Internet Identity, and run this once
 <h2 class="land-h2" id="script-title">Install with the script tag</h2>
 <p>Add the <a href="#docs-snippet">script tag</a> to every page. It must be a classic script (<code>&lt;script defer ...&gt;</code>), not <code>type="module"</code>, because <code>document.currentScript</code> is null in a module script and the tracker then does nothing.</p>
 <p><code>data-site-id</code> is the site ID you added with <code>add_site</code>. <code>data-canister-url</code> is the URL of your backend canister. The script posts to that URL plus <code>/e?site=</code> followed by the site ID.</p>
-<p>It sends one page view when the page is shown (a prerendered page waits until it is shown; a page never shown is not counted), one on <code>pushState</code>, back/forward or a hash route change to a new path, and one on a restore from the back/forward cache. <code>replaceState</code> never counts a page view: for example, a client redirect from <code>/</code> to <code>/en</code> counts one view, of <code>/</code>. It does nothing on localhost unless you add <code>data-allow-localhost="true"</code> (see <a href="#docs-localhost">Test on localhost</a>). The tracker starts once per site ID and canister URL, so two tags, or the tag plus <code>init()</code>, do not count twice.</p>
+<p>It sends one page view when the page is shown (a prerendered page waits until it is shown; a page never shown is not counted), one on <code>pushState</code>, back/forward or a hash route change to a new path, and one on a restore from the back/forward cache. <code>replaceState</code> never counts a page view: for example, a client redirect from <code>/</code> to <code>/en</code> counts one view, of <code>/</code>. It does nothing on localhost unless you add <code>data-allow-localhost="true"</code> (see <a href="#docs-localhost">Test on localhost</a>). The tracker starts once per site ID and canister URL, so two tags do not count twice.</p>
 <p>Route hashes count as part of the path. For example, <code>/#/about</code> and <code>/about</code> both report <code>/about</code>. A query or second <code>#</code> in the route hash is dropped. Plain anchors such as <code>#section</code> do not affect the path. To turn off hash route tracking, add <code>data-hash-routes="false"</code>.</p>
 <p>Use <code>data-path-patterns="/proposal/:id /user/:principal"</code> to group paths in the browser. Separate patterns with spaces or commas. A pattern starts with <code>/</code>, has no trailing slash and needs a <code>:name</code> that matches one nonempty segment. The tracker ignores invalid patterns and ignores a path's trailing slash when matching. The first match wins, so <code>/proposal/123</code> is sent as <code>/proposal/:id</code> and the matched ID stays in the browser.</p>
 <p>An owner can also call <code>set_path_patterns(site, patterns)</code> or use "Edit path patterns" in <code>/settings/</code>. The canister accepts up to 50 distinct patterns and returns an <code>err</code> if any pattern is invalid. With server-side patterns alone, the raw path reaches the canister. For a matching beacon it stores only the grouped path.</p>
@@ -213,24 +212,7 @@ Next step: open the dashboard, sign in with Internet Identity, and run this once
 </div>
 <p>The tracker then sends nothing and logs one line (<code>cea: ignored (cea_ignore)</code>) to the console. To undo it, run <code>localStorage.removeItem("cea_ignore")</code>. The tracker only reads the flag; you set it by hand. The opt-out also applies to the npm package.</p>
 <h3 id="docs-localhost">Test on localhost</h3>
-<p>Add <code>data-allow-localhost="true"</code> to the script tag (or pass <code>allowLocalhost: true</code> to <code>init</code>) to send from <code>localhost</code>, <code>*.localhost</code>, <code>127.*</code>, <code>0.0.0.0</code> and <code>::1</code> while you test. The localhost origin, with its port (for example <code>http://localhost:5173</code>), must be in the allowed origins of the site (add it with <code>add_site</code>, or use a separate test site), or the canister refuses the beacons. A <code>file://</code> page still sends nothing, so serve the page with a local HTTP server. Remove the attribute, or the origin, for production.</p>
-</section>
-
-<section aria-labelledby="package-title">
-<h2 class="land-h2" id="package-title">Install with the npm package</h2>
-<div class="land-code">
-<pre class="land-pre"><code id="docs-npm-install">npm install cloud-engine-analytics</code></pre>
-<button type="button" class="land-copy" data-copy="docs-npm-install" aria-live="polite">Copy</button>
-</div>
-<div class="land-code">
-<pre class="land-pre"><code id="docs-npm-init">import { init } from "cloud-engine-analytics";
-
-const tracker = init({ siteId, canisterUrl, hashRoutes, pathPatterns, allowLocalhost, autoEvents });
-tracker.track(name, value);</code></pre>
-<button type="button" class="land-copy" data-copy="docs-npm-init" aria-live="polite">Copy</button>
-</div>
-<p>The package exports only <code>init</code>, which returns an object with <code>track(name, value?)</code>. <code>siteId</code> and <code>canisterUrl</code> are the values you would use for <code>data-site-id</code> and <code>data-canister-url</code>. Pass the same browser-side patterns as a list, for example <code>pathPatterns: ["/proposal/:id"]</code>. Set <code>hashRoutes: false</code> to turn off hash route page views. Pass <code>autoEvents: ["outbound", "downloads"]</code> for the automatic outbound link and download events, like <code>data-auto-events</code> (off by default).</p>
-<p>The custom events in the recipes below also work with the <code>track</code> of the object that <code>init</code> returns.</p>
+<p>Add <code>data-allow-localhost="true"</code> to the script tag to send from <code>localhost</code>, <code>*.localhost</code>, <code>127.*</code>, <code>0.0.0.0</code> and <code>::1</code> while you test. The localhost origin, with its port (for example <code>http://localhost:5173</code>), must be in the allowed origins of the site (add it with <code>add_site</code>, or use a separate test site), or the canister refuses the beacons. A <code>file://</code> page still sends nothing, so serve the page with a local HTTP server. Remove the attribute, or the origin, for production.</p>
 </section>
 
 <section aria-labelledby="recipes-title">
