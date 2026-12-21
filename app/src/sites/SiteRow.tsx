@@ -78,11 +78,11 @@ export function SiteRow({
                   ) : change === null ? (
                     <span title="No visitors in the 24 hours before">New</span>
                   ) : (
-                    <>
+                    <span class="s-chip">
                       {change !== 0 && <span aria-hidden="true">{change > 0 ? "▲ " : "▼ "}</span>}
                       <span class="visually-hidden">{change > 0 ? "Up " : change < 0 ? "Down " : ""}</span>
                       {formatChange(change)}
-                    </>
+                    </span>
                   ))}
               </span>
               <span class="s-cell">

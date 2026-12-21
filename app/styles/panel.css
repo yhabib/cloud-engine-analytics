@@ -4,8 +4,9 @@
   flex-direction: column;
   min-width: 0;
   background: var(--dash-surface);
-  border: 1px solid var(--dash-rule);
+  border: 1px solid var(--dash-panel-edge);
   border-radius: 12px;
+  box-shadow: var(--dash-panel-shadow);
   font-family: var(--font-dash);
   color: var(--dash-ink);
 }

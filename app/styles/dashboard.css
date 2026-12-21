@@ -22,8 +22,8 @@ html:has(.dash) {
 }
 
 .dash ::selection {
-  background: var(--dash-accent);
-  color: var(--dash-on-accent);
+  background: var(--dash-data-wash-2);
+  color: var(--dash-ink);
 }
 
 .dash :focus-visible {

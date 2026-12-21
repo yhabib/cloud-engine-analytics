@@ -64,6 +64,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ### Changed
 
+- Dashboard app: a visual polish round. The line of the period before is dashed, a change shows as a small tinted chip, the selected tile has a soft tint, the panels have a quiet shadow, the chart has a dashed grid and a halo on the hover point, and the dark theme has bluer bars. A focused field has an ink ring (red means only an error), and a switch that is on is ink.
 - Landing page: the dashboard section shows the numbers with their change in place of the sentence that the dashboard no longer has. Its title is "One page. Each number that you need.".
 - Site page: the Back button of the browser undoes the last change of period, comparison or filter. Before, Back left the dashboard. A change of metric or chart view adds no step.
 - Site page: each panel keeps its place and its height when the range, the metric, the comparison, the chart view, a tab or the site changes. The old data stays and dims after a short delay. The page keeps the room of the scroll bar.

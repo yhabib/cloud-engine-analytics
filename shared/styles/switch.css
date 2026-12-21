@@ -29,12 +29,12 @@
 }
 
 .switch:checked {
-  background: var(--dash-accent);
-  border-color: var(--dash-accent);
+  background: var(--dash-pill);
+  border-color: var(--dash-pill);
 }
 
 .switch:checked::before {
-  background: var(--dash-on-accent);
+  background: var(--dash-pill-ink);
   transform: translateX(calc(1.25em - 2px));
 }
 

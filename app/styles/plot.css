@@ -26,12 +26,12 @@
   position: absolute;
   left: var(--plot-inset);
   right: 0;
-  border-top: 1px solid var(--dash-rule);
+  border-top: 1px dashed color-mix(in srgb, var(--dash-ink) 11%, transparent);
   pointer-events: none;
 }
 
 .dash .plot-grid--zero {
-  border-top-color: color-mix(in srgb, var(--dash-ink) 30%, transparent);
+  border-top: 1px solid color-mix(in srgb, var(--dash-ink) 30%, transparent);
 }
 
 /* In the gutter, centred on its line. */
@@ -79,10 +79,11 @@
   stroke-linejoin: round;
 }
 
-/* The compared period: thin and quiet, with no area. */
+/* The compared period: thin, dashed and quiet, with no area. */
 .dash .plot-line--prev {
   stroke: var(--dash-data-prev);
   stroke-width: 1.5;
+  stroke-dasharray: 4 4;
 }
 
 /* The way to the bucket that still fills. */
@@ -97,7 +98,7 @@
 
 .dash .plot-area-top {
   stop-color: var(--dash-data);
-  stop-opacity: 0.2;
+  stop-opacity: var(--dash-area-top);
 }
 
 .dash .plot-area-end {
@@ -125,6 +126,13 @@
   stroke-width: 2;
 }
 
+/* A soft ring around the point under the pointer. */
+.dash .plot-halo {
+  fill: var(--dash-data);
+  fill-opacity: 0.16;
+  pointer-events: none;
+}
+
 /* The line fades in only after a period change by pointer. */
 .dash .plot-chart--grow .plot-series {
   animation: plot-fade 180ms var(--ease-out) backwards;
@@ -140,7 +148,8 @@
   fill: none;
   stroke: var(--dash-ink-3);
   stroke-width: 1;
-  stroke-opacity: 0.5;
+  stroke-opacity: 0.6;
+  stroke-dasharray: 3 3;
   pointer-events: none;
 }
 
@@ -157,7 +166,8 @@
   z-index: 1;
   min-width: 208px;
   padding: 12px 14px;
-  border-radius: 12px;
+  border: 1px solid var(--dash-rule);
+  border-radius: 10px;
   background: var(--dash-menu);
   box-shadow: var(--dash-menu-shadow);
   color: var(--dash-ink);
@@ -208,17 +218,17 @@
   overflow: hidden;
   color: var(--dash-ink);
   font-weight: 500;
+  font-variant-numeric: tabular-nums;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .dash .plot-tip-key {
   display: inline-block;
-  width: 10px;
-  height: 8px;
+  width: 12px;
   margin-right: 7px;
-  border-radius: 2px 2px 0 0;
-  background: var(--dash-data-prev);
+  border-top: 1.5px dashed var(--dash-data-prev);
+  vertical-align: middle;
 }
 
 .dash .plot-tip hr {
@@ -321,7 +331,7 @@
   padding: 10px 0 var(--space-3) var(--plot-inset);
   font-family: var(--font-dash);
   font-size: var(--t-12);
-  color: var(--dash-ink-2);
+  color: var(--dash-ink-3);
   font-variant-numeric: tabular-nums;
 }
 
@@ -517,7 +527,7 @@
 }
 
 .dash .plot-legend-item .plot-legend--prev {
-  border-top: 1.5px solid var(--dash-data-prev);
+  border-top: 1.5px dashed var(--dash-data-prev);
 }
 
 .dash .plot-legend-item .plot-legend--partial {

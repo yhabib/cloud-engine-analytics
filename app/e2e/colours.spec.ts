@@ -101,9 +101,9 @@ const DATA_TOKENS = {
   dark: {
     "--dash-surface": "rgb(29, 27, 24)",
     "--dash-data": "rgb(142, 164, 255)",
-    "--dash-data-prev": "rgb(80, 89, 128)",
-    "--dash-data-wash": "rgb(56, 60, 79)",
-    "--dash-data-wash-2": "rgb(69, 75, 105)",
+    "--dash-data-prev": "rgb(102, 114, 173)",
+    "--dash-data-wash": "rgb(47, 53, 88)",
+    "--dash-data-wash-2": "rgb(61, 69, 117)",
   },
 } as const;
 
