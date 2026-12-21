@@ -168,3 +168,38 @@ test("the client throws on an HTTP error, a rejected query and an err reply", as
   await assert.rejects(stats(deps(200, replied(ERR))), /not authorized/);
   await assert.rejects(stats(deps(200, bytes("01"))), /query rejected/);
 });
+
+test("a refused query is sent one more time with the time of the server", async () => {
+  const expiries: unknown[] = [];
+  const answers = [
+    new Response("expired", { status: 400, headers: { Date: "Mon, 21 Dec 2026 12:00:00 GMT" } }),
+    new Response(replied(OK) as BodyInit, { status: 200 }),
+  ];
+  const fetch = (async (_url: string, init: RequestInit) => {
+    const { content } = decodeCbor(init.body as Uint8Array) as { content: Record<string, unknown> };
+    expiries.push(content.ingress_expiry);
+    return answers.shift() as Response;
+  }) as typeof globalThis.fetch;
+  // The clock of the visitor is one day slow.
+  const serverMs = Date.UTC(2026, 11, 21, 12);
+  const client = createClient({ canisterId: "aaaaa-aa" }, { fetch, now: () => serverMs - 86400000 });
+  assert.deepEqual(await client.stats("landing", 20779, 20808), want);
+  assert.deepEqual(expiries, [(serverMs - 86400000 + 240000) * 1e6, (serverMs + 240000) * 1e6]);
+
+  // No Date header: one call only. A second refusal: no third call.
+  let calls = 0;
+  const refuse = (headers: HeadersInit) =>
+    (async () => {
+      calls++;
+      return new Response("", { status: 400, headers });
+    }) as unknown as typeof globalThis.fetch;
+  await assert.rejects(createClient({ canisterId: "aaaaa-aa" }, { fetch: refuse({}), now: () => 0 }).stats("x", 1, 2));
+  assert.equal(calls, 1);
+  calls = 0;
+  const dated = refuse({ Date: "Mon, 21 Dec 2026 12:00:00 GMT" });
+  await assert.rejects(
+    createClient({ canisterId: "aaaaa-aa" }, { fetch: dated, now: () => 0 }).stats("x", 1, 2),
+    /400/,
+  );
+  assert.equal(calls, 2);
+});

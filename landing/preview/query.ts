@@ -360,17 +360,23 @@ export function createClient(
 ): { stats(site: string, from: number, to: number): Promise<PanelStats> } {
   return {
     async stats(site, from, to) {
-      const body = encodeQuery(
-        principalBytes(canisterId),
-        "stats",
-        encodeArgs(site, from, to),
-        deps.now() + 4 * 60 * 1000,
-      );
-      const response = await deps.fetch(`${deps.host ?? ""}/api/v3/canister/${canisterId}/query`, {
-        method: "POST",
-        headers: { "Content-Type": "application/cbor" },
-        body: body as BodyInit,
-      });
+      const ask = (nowMs: number) =>
+        deps.fetch(`${deps.host ?? ""}/api/v3/canister/${canisterId}/query`, {
+          method: "POST",
+          headers: { "Content-Type": "application/cbor" },
+          body: encodeQuery(
+            principalBytes(canisterId),
+            "stats",
+            encodeArgs(site, from, to),
+            nowMs + 4 * 60 * 1000,
+          ) as BodyInit,
+        });
+      let response = await ask(deps.now());
+      if (!response.ok) {
+        // A wrong clock of the visitor gives an expiry that the network refuses. One more try with the time of the server.
+        const serverMs = Date.parse(response.headers.get("Date") ?? "");
+        if (Number.isFinite(serverMs)) response = await ask(serverMs);
+      }
       if (!response.ok) throw new Error(`query failed: ${response.status}`);
       const answer = decodeCbor(new Uint8Array(await response.arrayBuffer()));
       const reply = isMap(answer) && answer.status === "replied" && isMap(answer.reply) ? answer.reply.arg : null;
