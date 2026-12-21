@@ -5,7 +5,7 @@ import { Notices } from "../components/Notices.tsx";
 import { Footer } from "../components/Footer.tsx";
 import { Notice } from "../components/Notice.tsx";
 import { PaletteHost, usePalette } from "../components/PaletteHost.tsx";
-import { useAuth } from "../components/useAuth.ts";
+import { signedInHint, useAuth } from "../components/useAuth.ts";
 import { useClient } from "../components/useClient.ts";
 import { pageCanisterId } from "../lib/canister-id.ts";
 import { canisterParam } from "../lib/links.ts";
@@ -27,6 +27,45 @@ type Load =
   | { status: "error"; error: string }
   | { status: "ready"; sites: Site[] };
 
+// The first section before the list of sites arrives: the real heading, hint and column heads, and one row that waits.
+function SitesFrame() {
+  return (
+    <section class="settings__section settings__section--frame" aria-hidden="true">
+      <h2 class="settings__heading">Sites</h2>
+      <div class="card">
+        <div class="card__body">
+          <p class="field__hint">Anyone with the link can read the stats.</p>
+          <div class="table-wrap">
+            <table class="table">
+              <thead>
+                <tr>
+                  {["ID", "Origins", "Path patterns", "Time zone", "Public"].map((head) => (
+                    <th key={head}>{head}</th>
+                  ))}
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  {[0, 1, 2, 3, 4].map((i) => (
+                    <td key={i}>
+                      <span class="wait-block" />
+                    </td>
+                  ))}
+                  {/* The buttons of a row give it its height. */}
+                  <td>
+                    <span class="button button--secondary button--sm is-waiting">Edit</span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export function SettingsPage() {
   const auth = useAuth();
   const client = useClient(auth);
@@ -36,6 +75,7 @@ export function SettingsPage() {
   const [attempt, setAttempt] = useState(0);
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
   const palette = usePalette();
+  const [hint] = useState(signedInHint);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new sign-in state clears the old message
   useEffect(() => setMessage(""), [auth.signedIn]);
@@ -105,6 +145,9 @@ export function SettingsPage() {
       </div>
     );
 
+  // The sites are not here yet. A visitor who was signed in at the last visit gets the frame of the first section.
+  const waiting = !!canister && !gate && load.status !== "ready" && (auth.ready ? auth.signedIn : hint);
+
   return (
     <>
       <div class="dash-wrap">
@@ -126,6 +169,7 @@ export function SettingsPage() {
         <div id="gate" aria-live="polite">
           {gate}
         </div>
+        {waiting && <SitesFrame />}
         {client && load.status === "ready" && (
           <>
             <SitesSection

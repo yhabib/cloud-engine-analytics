@@ -58,8 +58,15 @@ export function SiteSwitcher(props: {
           wasOpen.current = false;
         }}
       >
-        <i class="dash-mono" aria-hidden="true">
-          {site ? site.charAt(0).toUpperCase() : overview?.status === "ready" ? overview.sites.length : ""}
+        {/* The count keeps its room while the list loads, so the row does not move when it comes. */}
+        <i class={!site && overview?.status === "loading" ? "dash-mono is-waiting" : "dash-mono"} aria-hidden="true">
+          {site
+            ? site.charAt(0).toUpperCase()
+            : overview?.status === "ready"
+              ? overview.sites.length
+              : overview?.status === "loading-overview"
+                ? overview.ids.length
+                : ""}
         </i>
         <span>{site ?? "All sites"}</span>
         <svg viewBox="0 0 12 12" width="14" height="14" aria-hidden="true" focusable="false">

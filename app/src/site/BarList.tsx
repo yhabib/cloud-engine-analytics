@@ -1,6 +1,7 @@
 import { type ComponentChildren, createContext } from "preact";
 import { useContext } from "preact/hooks";
 import type { Filter, FilterDimension } from "../lib/shared.ts";
+import { Chevron } from "../components/Menu.tsx";
 import { barWidth, grouped, shares } from "../lib/ledger.ts";
 
 export type BarItem = {
@@ -45,8 +46,8 @@ export const NARROW_ROWS = 6;
 // Below this percent of the name column a bar ends behind the first letters of its label.
 const SHORT_BAR = 12;
 
-// The rows that a panel keeps room for before the first answer.
-export const FRAME_ROWS = 6;
+// The rows that a panel shows before the first answer: the least height of a panel with data, so a panel only grows.
+export const FRAME_ROWS = 3;
 
 export function Empty() {
   const { filters, onClear } = useContext(ActiveFilters);
@@ -62,6 +63,7 @@ export function Empty() {
   );
 }
 
+// The rows of a list that waits for its data: a block where the bar comes, and one where the number comes.
 export function RuledRows({ count }: { count: number }) {
   return (
     <ul class="ledger-rows ledger-rows--frame" aria-hidden="true">
@@ -69,6 +71,47 @@ export function RuledRows({ count }: { count: number }) {
         <li class="ledger-row" key={i} />
       ))}
     </ul>
+  );
+}
+
+// `name` and `value` are the column heads of the first tab. With no name, the tab has no column heads.
+export type FrameTab = { id: string; title: string; short?: string; name?: string; value?: string };
+
+// A panel before the first answer: the real title, tabs and column heads, and rows that wait.
+export function PanelFrame(props: { title: string; name: string; tabs: FrameTab[]; wide?: boolean }) {
+  const [first] = props.tabs;
+  const many = props.tabs.length > 3;
+  return (
+    <section class={`panel ledger-section ledger-section--${props.name}`}>
+      <div class="panel-head ledger-head">
+        <h2 class="panel-title ledger-title">{props.title}</h2>
+        <div class={many ? `ledger-tabs ledger-tabs--many${props.wide ? " ledger-tabs--wide" : ""}` : "ledger-tabs"}>
+          {props.tabs.map((tab, i) => (
+            <span key={tab.id} class={i === 0 ? "ledger-tab is-selected" : "ledger-tab"}>
+              {tab.short ?? tab.title}
+            </span>
+          ))}
+        </div>
+        {many && (
+          <span class={props.wide ? "ledger-tabpick ledger-tabpick--wide" : "ledger-tabpick"}>
+            <span class="ledger-tabbtn">
+              {first.title}
+              <Chevron />
+            </span>
+          </span>
+        )}
+      </div>
+      <div class="panel-body">
+        {first.name && (
+          <div class="ledger-colhead">
+            <span>{first.name}</span>
+            <span>{first.value ?? "Visitors"}</span>
+            <span>Share</span>
+          </div>
+        )}
+        <RuledRows count={FRAME_ROWS} />
+      </div>
+    </section>
   );
 }
 

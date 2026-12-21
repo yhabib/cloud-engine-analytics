@@ -91,7 +91,22 @@ export function OwnersSection(props: {
                 </button>
               </>
             ) : owners === null ? (
-              <p>Loading owners...</p>
+              // The signed-in owner is in the list: one row waits in its place.
+              <div class="table-wrap" role="status" aria-label="Loading owners">
+                <table class="table">
+                  <tbody>
+                    <tr>
+                      <td>
+                        <code>{principal}</code>
+                        {principal ? " (you)" : ""}
+                      </td>
+                      <td>
+                        <span class="button button--danger button--sm is-waiting">Remove</span>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
             ) : (
               <div class="table-wrap">
                 <table class="table">

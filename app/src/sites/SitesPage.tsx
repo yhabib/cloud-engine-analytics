@@ -211,7 +211,10 @@ export function SitesPage() {
             </>
           ) : (
             <>
-              <SitesLoading ids={state.status === "loading-overview" ? state.ids : null} />
+              <SitesLoading
+                ids={state.status === "loading-overview" ? state.ids : null}
+                hosts={state.status === "loading-overview" ? state.owner : mayOwn}
+              />
               {state.status === "loading-overview" && state.owner && state.ids.length <= ADD_ROW_MAX && (
                 <span class="s-add is-waiting" aria-hidden="true">
                   + Add a site

@@ -99,7 +99,16 @@ test("the first load keeps the room of the strip", async ({ page }) => {
   await page.evaluate(() => localStorage.setItem("e2e-hold-stats", "1"));
   await page.reload();
   await expect(page.locator(".movers-slot .movers-title")).toBeVisible();
-  await expect(page.locator(".mover")).toHaveCount(0);
+  await expect(page.locator("button.mover")).toHaveCount(0);
   const frame = await page.locator(".movers-slot").boundingBox();
   expect(frame?.height).toBe(strip?.height);
+});
+
+test("a site with no data in the period before keeps the strip, which says so", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("e2e-first-day", "5"));
+  await page.goto("/site/?id=landing");
+  await expect(page.locator(".ledger-row .ledger-key").first()).toBeVisible();
+  await expect(page.locator(".movers .movers-none")).toHaveText("No data in the period before.");
+  await expect(page.locator(".mover")).toHaveCount(0);
+  await expect(page.locator(".movers .ledger-more")).toHaveCount(0);
 });
