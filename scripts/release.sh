@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds the release files of a tag: the analytics and app WASMs, the bundle
-# cloud-engine-analytics.tar.gz (icp project bundle: icp.yaml, the WASMs and the
-# built dashboard), SHA256SUMS and notes.md (the CHANGELOG.md section of the
+# cloud-engine-analytics.icp (icp project bundle: icp.yaml, icp_appmanifest.yaml,
+# the WASMs and the built dashboard), SHA256SUMS and notes.md (the CHANGELOG.md section of the
 # version).
 #
 # Usage: bash scripts/release.sh <tag> <out-dir>
@@ -120,13 +120,13 @@ stage_wasm() {
 }
 
 # check_bundle <archive>: fails unless the archive is a usable bundle: it has
-# icp.yaml and both WASMs, the dashboard files, and an icp.yaml with no canister
+# icp.yaml, the app manifest and both WASMs, the dashboard files, and an icp.yaml with no canister
 # id (neither a variable nor a literal id of a deployed canister).
 check_bundle() {
   local archive="$1" listing yaml entry match
   listing="$(tar -tzf "$archive" 2>/dev/null)" || fail "cannot read the bundle $archive."
   listing="$(printf '%s\n' "$listing" | sed 's|^\./||')"
-  for entry in icp.yaml canisters/analytics.wasm canisters/app.wasm; do
+  for entry in icp.yaml icp_appmanifest.yaml canisters/analytics.wasm canisters/app.wasm; do
     printf '%s\n' "$listing" | grep -Fxq -- "$entry" || fail "the bundle $archive has no $entry."
   done
   local line found
@@ -181,9 +181,9 @@ main() {
   for f in analytics app; do
     files+=("$(stage_wasm "$f" "$out")")
   done
-  icp project bundle --output "$out/cloud-engine-analytics.tar.gz" >&2
-  check_bundle "$out/cloud-engine-analytics.tar.gz"
-  files+=(cloud-engine-analytics.tar.gz)
+  icp project bundle --output "$out/cloud-engine-analytics.icp" >&2
+  check_bundle "$out/cloud-engine-analytics.icp"
+  files+=(cloud-engine-analytics.icp)
   (cd "$out" && sha256sum "${files[@]}" > SHA256SUMS)
   printf '%s\n' "$RELEASE_NOTES" > "$out/notes.md"
   (cd "$out" && sha256sum -c SHA256SUMS >&2)

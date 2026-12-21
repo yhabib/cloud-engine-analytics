@@ -235,8 +235,8 @@ const installSection = (): ClosedElement => {
   return install;
 };
 const DEPLOY_LINES = (url: string): string[] => [
-  `curl -fsSLO ${url}/releases/latest/download/cloud-engine-analytics.tar.gz`,
-  "mkdir analytics && tar -xzf cloud-engine-analytics.tar.gz -C analytics",
+  `curl -fsSLO ${url}/releases/latest/download/cloud-engine-analytics.icp`,
+  "mkdir analytics && tar -xzf cloud-engine-analytics.icp -C analytics",
   "cd analytics",
   "icp deploy -e ic --engine <your-engine>",
 ];
@@ -314,7 +314,7 @@ test("built install terminal matches the docs page and the deploy copy source", 
     const copied = decode(codeText(built, "install-deploy").replace(/<[^>]+>/g, ""));
     assert.ok(copied.startsWith(`curl -fsSLO \\\n  ${GITHUB_URL}/`), copied);
     assert.equal(joinLines(copied), DEPLOY_LINES(GITHUB_URL).join("\n"));
-    assert.ok(built.includes(`${GITHUB_URL}/releases/latest/download/cloud-engine-analytics.tar.gz`));
+    assert.ok(built.includes(`${GITHUB_URL}/releases/latest/download/cloud-engine-analytics.icp`));
     assert.ok(!built.includes("%"));
   } finally {
     rmSync(out, { recursive: true, force: true });

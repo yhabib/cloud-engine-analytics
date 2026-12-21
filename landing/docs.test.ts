@@ -245,7 +245,7 @@ test("no style element and no style attribute", () => {
 const CHECKOUT = `git checkout "$(git tag --list 'v*' --sort=-v:refname | head -n 1)"`;
 
 const BUNDLE_URL =
-  "https://github.com/yhabib/cloud-engine-analytics/releases/latest/download/cloud-engine-analytics.tar.gz";
+  "https://github.com/yhabib/cloud-engine-analytics/releases/latest/download/cloud-engine-analytics.icp";
 const readme = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "README.md"), "utf8");
 const readmeBlocks = [...readme.matchAll(/```sh\n([\s\S]*?)\n```/g)].map((m) => m[1]);
 const decode = (t: string): string =>
@@ -274,7 +274,7 @@ test("the install section has the steps, commands and copy buttons", () => {
     assert.ok(sec.includes(h), h);
   for (const t of [
     `curl -fsSLO ${BUNDLE_URL}`,
-    "mkdir analytics && tar -xzf cloud-engine-analytics.tar.gz -C analytics",
+    "mkdir analytics && tar -xzf cloud-engine-analytics.icp -C analytics",
     "icp deploy -e ic --engine <your-engine>",
     "git clone %GITHUB_URL%",
     "cd cloud-engine-analytics",
@@ -321,13 +321,12 @@ test("the install section has the steps, commands and copy buttons", () => {
 
 test("the README bundle blocks equal the docs bundle blocks", () => {
   const install = readmeBlocks.filter(
-    (b) =>
-      b.includes("releases/latest/download/cloud-engine-analytics.tar.gz") && b.includes("icp deploy -e ic --engine"),
+    (b) => b.includes("releases/latest/download/cloud-engine-analytics.icp") && b.includes("icp deploy -e ic --engine"),
   );
   assert.equal(install.length, 1);
   assert.equal(install[0], blockText("docs-bundle"));
   const upgrade = readmeBlocks.filter(
-    (b) => b.includes("releases/latest/download/cloud-engine-analytics.tar.gz") && !b.includes("--engine"),
+    (b) => b.includes("releases/latest/download/cloud-engine-analytics.icp") && !b.includes("--engine"),
   );
   assert.equal(upgrade.length, 1);
   assert.equal(upgrade[0], blockText("docs-upgrade"));

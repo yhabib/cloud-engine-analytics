@@ -1,0 +1,5 @@
+# Read by the engine console when a person installs the bundle by upload
+# ("Upload a bundle"). `icp project bundle` copies this file into the bundle.
+name: Analytics
+description: Privacy-first web analytics. The data stays on your engine.
+main_canister: app

@@ -153,18 +153,19 @@ pack_bundle() { # <name> <icp.yaml> [paths to leave out]
   rm -rf "$bundle_dir"
   mkdir -p "$bundle_dir/canisters" "$bundle_dir/plugins/app/0/dirs/dist"
   cp "$yaml" "$bundle_dir/icp.yaml"
+  cp "$root/icp_appmanifest.yaml" "$bundle_dir/icp_appmanifest.yaml"
   for p in canisters/analytics.wasm canisters/app.wasm plugins/app/0/dirs/dist/index.html \
     plugins/app/0/dirs/dist/tracker.js plugins/app/0/dirs/dist/tracker.auto.js; do
     echo placeholder > "$bundle_dir/$p"
   done
   for skip in "$@"; do rm "$bundle_dir/$skip"; done
   # shellcheck disable=SC2046
-  (cd "$bundle_dir" && tar -czf "$tmp/$name.tar.gz" $(ls))
+  (cd "$bundle_dir" && tar -czf "$tmp/$name.icp" $(ls))
 }
 
 good_yaml="$root/scripts/release-fixtures/bundle/icp.yaml"
 pack_bundle good-bundle "$good_yaml"
-if (check_bundle "$tmp/good-bundle.tar.gz") >/dev/null 2>&1; then ok "good bundle passes"; else bad "good bundle failed"; fi
+if (check_bundle "$tmp/good-bundle.icp") >/dev/null 2>&1; then ok "good bundle passes"; else bad "good bundle failed"; fi
 
 # expect_bundle_error <name> <archive>
 expect_bundle_error() {
@@ -181,19 +182,21 @@ expect_bundle_error() {
 expect_bundle() { ( expect_bundle_error "$@" ) ; }
 
 pack_bundle no-yaml "$good_yaml" icp.yaml
-expect_bundle "bundle without icp.yaml" "$tmp/no-yaml.tar.gz"
+expect_bundle "bundle without icp.yaml" "$tmp/no-yaml.icp"
 sed 's/__META_NAME: Backend/__META_NAME: rrkah-fqaaa-aaaaa-aaaaq-cai/' "$good_yaml" > "$tmp/id.yaml"
 pack_bundle with-id "$tmp/id.yaml"
-expect_bundle "bundle with a canister id" "$tmp/with-id.tar.gz"
+expect_bundle "bundle with a canister id" "$tmp/with-id.icp"
 sed 's/__META_NAME: Backend/ANALYTICS_CANISTER_ID: x/' "$good_yaml" > "$tmp/var.yaml"
 pack_bundle with-var "$tmp/var.yaml"
-expect_bundle "bundle with ANALYTICS_CANISTER_ID" "$tmp/with-var.tar.gz"
+expect_bundle "bundle with ANALYTICS_CANISTER_ID" "$tmp/with-var.icp"
+pack_bundle no-manifest "$good_yaml" icp_appmanifest.yaml
+expect_bundle "bundle without icp_appmanifest.yaml" "$tmp/no-manifest.icp"
 pack_bundle no-app "$good_yaml" canisters/app.wasm
-expect_bundle "bundle without app.wasm" "$tmp/no-app.tar.gz"
+expect_bundle "bundle without app.wasm" "$tmp/no-app.icp"
 pack_bundle no-auto "$good_yaml" plugins/app/0/dirs/dist/tracker.auto.js
-expect_bundle "bundle without tracker.auto.js" "$tmp/no-auto.tar.gz"
-echo junk > "$tmp/junk.tar.gz"
-expect_bundle "unreadable bundle" "$tmp/junk.tar.gz"
+expect_bundle "bundle without tracker.auto.js" "$tmp/no-auto.icp"
+echo junk > "$tmp/junk.icp"
+expect_bundle "unreadable bundle" "$tmp/junk.icp"
 
 if [ "$failures" -gt 0 ]; then echo "$failures test(s) failed" >&2; exit 1; fi
 echo "all release tests passed"

@@ -72,6 +72,23 @@
   letter-spacing: -0.015em;
 }
 
+.land .docs-body h4 {
+  margin: 24px 0 0;
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.land .docs-body ol {
+  max-width: 70ch;
+  margin: 12px 0 0;
+  padding: 0 0 0 22px;
+}
+
+.land .docs-body ol li {
+  padding: 4px 0;
+  border-bottom: 0;
+}
+
 .land .docs-body p,
 .land .docs-body li {
   max-width: 70ch;
@@ -83,7 +100,8 @@
   margin: 14px 0 0;
 }
 
-.land .docs-body p a {
+.land .docs-body p a,
+.land .docs-body li a {
   font-weight: 500;
   color: var(--dash-ink);
   text-decoration: underline;
@@ -92,7 +110,8 @@
   transition: text-decoration-color 150ms var(--ease-out);
 }
 
-.land .docs-body p a:hover {
+.land .docs-body p a:hover,
+.land .docs-body li a:hover {
   text-decoration-color: var(--dash-ink);
 }
 
