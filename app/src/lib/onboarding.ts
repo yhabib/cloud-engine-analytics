@@ -7,7 +7,7 @@ export const POLL_MS = 5000;
 export type PageLocation = { protocol?: string; host?: string } | null | undefined;
 
 export function ownerCommand(canisterId: string | null | undefined, principal: string | null): string {
-  return `icp canister call -e ic ${canisterId} add_owner '(principal "${principal}")'`;
+  return `icp canister call -n ic ${canisterId} add_owner '(principal "${principal}")'`;
 }
 
 // The analytics canister's URL for the tracker's beacons. When the dashboard is
