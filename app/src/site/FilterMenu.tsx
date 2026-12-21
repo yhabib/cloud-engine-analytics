@@ -1,7 +1,7 @@
 import type { FilterOp } from "@cloud-engine-analytics/shared/api-types.ts";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { placeMenu } from "../components/Menu.tsx";
-import { countryPlaces } from "../lib/countries.ts";
+import { countryPlaces, filterSource } from "../lib/countries.ts";
 import {
   DIMENSION_LABELS,
   type FilterValue,
@@ -63,7 +63,8 @@ export function FilterMenu(props: {
   const closing = useRef(props.onClose);
   closing.current = props.onClose;
 
-  const country: FilterDimension = stats && countryPlaces(stats).source === "ip" ? "country" : "timeZone";
+  const country: FilterDimension =
+    stats && countryPlaces(stats, filterSource(filters)).source === "ip" ? "country" : "timeZone";
   const entries = useMemo(() => {
     const list: [FilterDimension, string][] = MENU_DIMS.map((d) => [
       d === "country" ? country : d,

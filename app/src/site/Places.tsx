@@ -1,10 +1,11 @@
 import type { ComponentChildren } from "preact";
+import { useContext } from "preact/hooks";
 import { Tabs } from "../components/Tabs.tsx";
-import { type CountryRow, countryPlaces, flagOf } from "../lib/countries.ts";
+import { type CountryRow, countryPlaces, filterSource, flagOf } from "../lib/countries.ts";
 import { languageName } from "../lib/languages.ts";
 import { grouped, sortBy, visitorsOf } from "../lib/ledger.ts";
 import type { Filter } from "../lib/shared.ts";
-import { BarList, Empty, NARROW_ROWS, PANEL_ROWS } from "./BarList.tsx";
+import { ActiveFilters, BarList, Empty, NARROW_ROWS, PANEL_ROWS } from "./BarList.tsx";
 import { Details } from "./Details.tsx";
 import { LazyWorldMap } from "./LazyWorldMap.tsx";
 import { countryFilter, keyFilter } from "./row-filters.ts";
@@ -25,7 +26,7 @@ function label(c: CountryRow) {
 
 export function Places(props: { stats: SiteStats; note?: ComponentChildren; onFilter?: (filter: Filter) => void }) {
   const { site, from, to, timeZones, languages } = props.stats;
-  const { source, places } = countryPlaces(props.stats);
+  const { source, places } = countryPlaces(props.stats, filterSource(useContext(ActiveFilters).filters));
   const countryRows = sortBy<CountryRow>(places, visitorsOf).map((c) => ({
     ...c,
     value: visitorsOf(c),

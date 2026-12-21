@@ -316,6 +316,13 @@ export function countryPlaces(
   return { source, places: source === "ip" ? ip : countries(stats.timeZones) };
 }
 
+// The source of an active country filter. The list and the filter menu keep it, so they show the filter that is on:
+// a filter can change the share of the visitors with an IP country.
+export function filterSource(filters: readonly { dimension: string }[]): "ip" | "timeZone" | undefined {
+  if (filters.some((f) => f.dimension === "country")) return "ip";
+  return filters.some((f) => f.dimension === "timeZone") ? "timeZone" : undefined;
+}
+
 export function topZones(
   zones: readonly string[],
   timeZoneRows: readonly Row[] | null | undefined,
