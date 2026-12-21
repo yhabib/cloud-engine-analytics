@@ -10,3 +10,86 @@
   overflow-x: auto;
   white-space: pre;
 }
+
+/* A command to copy: the whole text shows at any width, and the Copy button stays at its top right. */
+.command {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  width: 100%;
+  margin-top: var(--space-2);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  box-sizing: border-box;
+  background: var(--dash-code, var(--color-surface-2));
+  color: var(--dash-code-ink, inherit);
+  border-radius: var(--radius-md);
+}
+
+.command .snippet {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-2) 0;
+  overflow-x: visible;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: none;
+  color: inherit;
+}
+
+.command .button {
+  flex: none;
+  margin-top: 0;
+}
+
+.owner-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.owner-steps li {
+  min-width: 0;
+  padding-left: var(--space-1);
+}
+
+.owner-check {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.owner-check .button {
+  margin-top: 0;
+}
+
+.owner-check .button[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.owner-steps a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* A phone: the text takes the whole width, and Copy stands under it. */
+@media (max-width: 599.98px) {
+  .command {
+    flex-direction: column;
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .command .snippet {
+    width: 100%;
+  }
+
+  .command .button {
+    align-self: flex-end;
+  }
+}

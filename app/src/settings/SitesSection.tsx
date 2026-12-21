@@ -1,5 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useId, useRef, useState } from "preact/hooks";
+import { CopyButton } from "../components/CopyButton.tsx";
 import { Dialog } from "../components/Dialog.tsx";
 import { errorText } from "../lib/errors.ts";
 import { opensAddSite, shareLink } from "../lib/links.ts";
@@ -32,33 +33,6 @@ function zoneText(z: SiteTimeZone): string {
   } catch {
     return z.zone;
   }
-}
-
-const COPY_RESET_MS = 1600;
-
-function CopyButton({ text, describedBy }: { text: string; describedBy: string }) {
-  const [label, setLabel] = useState("Copy");
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
-  return (
-    <button
-      type="button"
-      class="button button--ghost button--sm"
-      aria-describedby={describedBy}
-      onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(text);
-          setLabel("Copied");
-        } catch {
-          setLabel("Copy failed");
-        }
-        clearTimeout(timer.current);
-        timer.current = setTimeout(() => setLabel("Copy"), COPY_RESET_MS);
-      }}
-    >
-      {label}
-    </button>
-  );
 }
 
 // An actions menu on the Popover API: the browser handles open, close, Escape and a click outside.
@@ -564,6 +538,7 @@ export function SitesSection({ client, sites, canister, refreshSites, notify }: 
                                   {shareLink(s.id, { origin, canister })}
                                 </code>
                                 <CopyButton
+                                  class="button--ghost"
                                   text={shareLink(s.id, { origin, canister })}
                                   describedBy={`share-link-${s.id}`}
                                 />

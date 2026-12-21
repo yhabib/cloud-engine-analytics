@@ -74,6 +74,7 @@ const noPublicSites = () => localStorage.getItem("e2e-no-public-sites") === "1";
 const lowMemory = () => localStorage.getItem("e2e-low-memory") === "1";
 const zeroCycles = () => localStorage.getItem("e2e-zero-cycles") === "1";
 const emptyStats = () => localStorage.getItem("e2e-empty-stats") === "1";
+const noData = () => localStorage.getItem("e2e-no-data") === "1";
 // "e2e-referrers" replaces the referrer rows: a JSON object of host to visitors.
 const e2eReferrers = (): Row[] | null => {
   const raw = localStorage.getItem("e2e-referrers");
@@ -136,8 +137,9 @@ function stats(site: string, from: number, to: number) {
     site,
     from,
     to,
-    total: sum(days),
-    days,
+    // "e2e-no-data": a site that has never had a page view.
+    total: sum(noData() ? [] : days),
+    days: noData() ? [] : days,
     paths: rows([...src.paths, ...more.map((key) => ({ key, views: 3, sessions: 2, visitors: 2 }))]),
     // The first referrer is new: it has no visitors in an older period.
     referrers: rows(e2eReferrers() ?? src.referrers, 0),
@@ -151,7 +153,7 @@ function stats(site: string, from: number, to: number) {
     languages: rows(src.languages),
     timeZones: rows(src.timeZones),
     countries: rows(e2eCountries(site) ?? (src as { countries?: Row[] }).countries ?? []),
-    events: emptyStats() ? [] : src.events,
+    events: emptyStats() || noData() ? [] : src.events,
     eventDays: src.eventDays
       .map(({ daysAgo, ...e }) => ({ day: today() - daysAgo, ...e }))
       .filter((e) => e.day >= from && e.day <= to),
