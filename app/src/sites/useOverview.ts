@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "preact/hooks";
 import type { CanisterResources } from "../lib/canister-status.ts";
 import { errorMessage } from "../lib/errors.ts";
 import { type AllSummary, overviewRange, type SiteSummary, summarize } from "../lib/overview.ts";
-import { loadHasOwner } from "../lib/owner-check.ts";
+import { loadHasOwner, ownerCheck, setNoAccessHint } from "../lib/owner-check.ts";
 import type { FullClient } from "../lib/shared.ts";
 
 export type OverviewState =
@@ -66,12 +66,11 @@ export function useOverview(client: FullClient | null, signedIn: boolean): { sta
           // A viewer is not an owner, but the overview lists the sites the caller may read.
           try {
             const { fromHour, toHour } = overviewRange(Date.now());
-            const entries = await client.overview(fromHour, toHour);
+            // The owner block and the viewer note need to know if an owner exists, so they come in one step.
+            const [entries] = await Promise.all([client.overview(fromHour, toHour), loadHasOwner(client)]);
             if (cancelled) return;
             if (entries.length === 0) {
-              // The owner block needs the answer, so it comes in one step.
-              await loadHasOwner(client);
-              if (cancelled) return;
+              setNoAccessHint(ownerCheck.hasOwner);
               setState({ status: "not-owner" });
             } else {
               const summary = summarize(entries, toHour);

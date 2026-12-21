@@ -14,10 +14,11 @@ import { useClient } from "../components/useClient.ts";
 import { noAccessHint, ownerCheck, setNoAccessHint } from "../lib/owner-check.ts";
 import { pageCanisterId } from "../lib/canister-id.ts";
 import { docsUrl } from "../lib/docs-url.ts";
-import { takeInvite } from "../lib/invite.ts";
+import { secretOfHash, takeInvite } from "../lib/invite.ts";
 import { addSiteLink, canisterParam } from "../lib/links.ts";
 import { readShape, writeShape } from "../lib/shape.ts";
 import { DEFAULT_SORT, filterSites, hourLabel, siteSummary, SORTS, type SortId, sortSites } from "../lib/overview.ts";
+import { settingsPath } from "../lib/shared.ts";
 import { shortcutOf } from "../lib/shortcuts.ts";
 import { CanisterStatus } from "./CanisterStatus.tsx";
 import { CreateSite } from "./CreateSite.tsx";
@@ -33,6 +34,20 @@ const ADD_ROW_MAX = 3;
 
 // A signed-in user who is not an owner sees only the sites that they may read. The note says so,
 // and it does not say how many other sites there are.
+// A signed-in person who reads only public sites, on a canister with no owner: the setup code step is in Settings.
+function NoOwnerNote(props: { canister?: string }) {
+  return (
+    <div class="sites-viewer" data-viewer-note="no-owner">
+      <p class="sites-viewer__lead">
+        <b>This dashboard has no owner yet.</b> You see its public sites.
+      </p>
+      <p class="sites-viewer__id">
+        <a href={settingsPath(props.canister)}>Become the owner in Settings</a> with the setup code.
+      </p>
+    </div>
+  );
+}
+
 function ViewerNote() {
   return (
     <div class="sites-viewer" data-viewer-note>
@@ -52,6 +67,14 @@ export function SitesPage() {
   const { state, retry } = useOverview(client, auth.signedIn);
   // The secret of an invite link that this tab opened, until the invite is accepted or closed.
   const [invite, setInvite] = useState(takeInvite);
+  // An invite link that is pasted in the address of this open page changes only the fragment.
+  useEffect(() => {
+    const onHash = () => {
+      if (secretOfHash(window.location.hash)) setInvite(takeInvite());
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
 
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SortId>(DEFAULT_SORT);
@@ -164,8 +187,11 @@ export function SitesPage() {
   // "Check again" is at work: the owner block stays, and its button says so.
   const checking = state.status === "loading" && ownerCheck.asked && auth.signedIn;
   // The last load of this tab ended in the owner block: it shows again at once, in the same place.
+  // Only for the first load of the page: after it, the page knows more than the hint.
   const [noAccess] = useState(noAccessHint);
-  const again = state.status === "loading" && mayOwn && noAccess !== null && !ownerCheck.asked;
+  const first = useRef(true);
+  if (state.status !== "loading") first.current = false;
+  const again = first.current && state.status === "loading" && mayOwn && noAccess !== null && !ownerCheck.asked;
   const list =
     !!canisterId &&
     !invite &&
@@ -243,7 +269,10 @@ export function SitesPage() {
           )}
         </div>
         {/* Under the list, so that the list keeps its place when the note comes. */}
-        {state.status === "ready" && !state.owner && auth.signedIn && <ViewerNote />}
+        {state.status === "ready" &&
+          !state.owner &&
+          auth.signedIn &&
+          (ownerCheck.hasOwner === false ? <NoOwnerNote canister={canister} /> : <ViewerNote />)}
         {state.status === "ready" && state.resources && <CanisterStatus resources={state.resources} />}
         {state.status === "loading-overview" && state.owner && <CanisterStatus resources={null} />}
       </div>

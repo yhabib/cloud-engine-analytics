@@ -98,3 +98,55 @@ test("no owner yet, signed out: the page asks for the sign-in, not for a code", 
   await expect(page.locator("main").getByText("Sign in to see your sites.")).toBeVisible();
   await expect(page.locator(".owner-setup")).toHaveCount(0);
 });
+
+test("no owner yet: another person became the owner first, so the block changes to the invite text", async ({
+  page,
+}) => {
+  await noOwner(page);
+  await page.goto("/");
+  const block = page.locator('[data-owner-setup="code"]');
+  await expect(block).toBeVisible();
+  await page.evaluate(() => {
+    localStorage.removeItem("e2e-no-owner");
+    localStorage.setItem("e2e-viewer", "");
+  });
+  await block.getByLabel("Paste the code here.").fill(CODE);
+  await block.getByRole("button", { name: "Become the owner" }).click();
+  await expect(page.locator('[data-owner-setup="invite"]')).toContainText("Ask an owner of this dashboard");
+  await expect(page.locator("#setup-code")).toHaveCount(0);
+});
+
+test("no owner yet, site page: Check again sees that another person is the owner now", async ({ page }) => {
+  await noOwner(page);
+  await page.goto("/site/?id=shop");
+  const block = page.locator('[data-owner-setup="code"]');
+  await block.getByText("Use the icp CLI").click();
+  await page.evaluate(() => {
+    localStorage.removeItem("e2e-no-owner");
+    localStorage.setItem("e2e-viewer", "");
+  });
+  await block.getByRole("button", { name: "Check again" }).click();
+  await expect(page.locator('[data-owner-setup="invite"]')).toContainText("Ask an owner of this dashboard");
+});
+
+test("no owner yet: a claim whose reply is lost still opens the sites", async ({ page }) => {
+  await noOwner(page);
+  await page.goto("/");
+  await page.evaluate(() => localStorage.setItem("e2e-lose-reply", "1"));
+  const block = page.locator('[data-owner-setup="code"]');
+  await block.getByLabel("Paste the code here.").fill(CODE);
+  await block.getByRole("button", { name: "Become the owner" }).click();
+  await expect(page.locator('[data-site-card="shop"]')).toBeVisible();
+  await expect(page.locator(".owner-setup")).toHaveCount(0);
+});
+
+test("no owner yet, with a public site: the note points to the setup code step in Settings", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("e2e-no-owner", "1"));
+  await page.goto("/");
+  await expect(page.locator('[data-site-card="landing"]')).toBeVisible();
+  const note = page.locator('[data-viewer-note="no-owner"]');
+  await expect(note).toContainText("This dashboard has no owner yet.");
+  await expect(note).not.toContainText("invite");
+  await note.getByRole("link", { name: "Become the owner in Settings" }).click();
+  await expect(page.locator('[data-owner-setup="code"]').getByLabel("Paste the code here.")).toBeVisible();
+});

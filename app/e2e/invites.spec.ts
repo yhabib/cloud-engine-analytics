@@ -145,3 +145,31 @@ test("the owner who made a link opens it: the link is not used", async ({ page }
   await page.goto("/settings/");
   await expect(section(page).locator("[data-invites] tbody tr")).toHaveCount(1);
 });
+
+test("an invite link that is pasted in the open page works, and the address is clean", async ({ page }) => {
+  const link = await makeInvite(page, "owner");
+  await asGuest(page);
+  await page.goto("/");
+  await expect(page.locator('[data-owner-setup="invite"]')).toBeVisible();
+  // Only the fragment changes: the page does not load again.
+  await page.evaluate((hash) => {
+    location.hash = hash;
+  }, new URL(link).hash);
+  await expect(page.locator("[data-invite]")).toContainText("You have an invite to this dashboard.");
+  expect(page.url()).not.toContain("invite");
+  await page.getByRole("button", { name: "Accept the invite" }).click();
+  await expect(page.locator("[data-add-site]")).toBeVisible();
+});
+
+test("an accept whose reply is lost: the second try sees the access and opens the sites", async ({ page }) => {
+  const link = await makeInvite(page, "viewer", "shop");
+  await asGuest(page);
+  await page.goto(link);
+  await page.evaluate(() => localStorage.setItem("e2e-lose-reply", "1"));
+  const block = page.locator("[data-invite]");
+  await block.getByRole("button", { name: "Accept the invite" }).click();
+  await expect(block.getByRole("alert")).toContainText("The invite was not accepted");
+  await block.getByRole("button", { name: "Accept the invite" }).click();
+  await expect(page.locator('[data-site-card="shop"]')).toBeVisible();
+  await expect(page.locator("[data-invite]")).toHaveCount(0);
+});

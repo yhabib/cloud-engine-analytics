@@ -1,8 +1,24 @@
-import { useState } from "preact/hooks";
+import { useRef, useState } from "preact/hooks";
 import { type AuthState, signedInHint } from "../components/useAuth.ts";
 import { errorText } from "../lib/errors.ts";
 import { dropInvite, INVITE_DAYS } from "../lib/invite.ts";
+import { setNoAccessHint } from "../lib/owner-check.ts";
 import { type FullClient, type InviteRole, sitePath } from "../lib/shared.ts";
+
+async function hasAccess(client: FullClient): Promise<boolean> {
+  try {
+    await client.listSites();
+    return true;
+  } catch {
+    // Not an owner: a viewer can read a site.
+  }
+  try {
+    const hour = Math.floor(Date.now() / 3600000);
+    return (await client.overview(hour - 1, hour)).length > 0;
+  } catch {
+    return false;
+  }
+}
 
 type Step =
   | { name: "ask" | "busy" | "dead" }
@@ -22,6 +38,8 @@ export function InviteAccept(props: {
   const { secret, auth, client, canister, onDone } = props;
   const [step, setStep] = useState<Step>({ name: "ask" });
   const [hint] = useState(signedInHint);
+  // A call failed with no answer of the canister (a lost reply): the invite can be used already.
+  const unsure = useRef(false);
 
   function close() {
     dropInvite();
@@ -36,12 +54,20 @@ export function InviteAccept(props: {
       result = await client.acceptInvite(secret);
     } catch (e) {
       const text = errorText(e);
-      if (/invalid invite/i.test(text)) {
-        dropInvite();
-        setStep({ name: "dead" });
-      } else setStep({ name: "error", error: text });
+      if (!/invalid invite/i.test(text)) {
+        unsure.current = true;
+        setStep({ name: "error", error: text });
+        return;
+      }
+      dropInvite();
+      // The call before can have used the invite for this identity. Then the identity has access now.
+      if (unsure.current && (await hasAccess(client))) {
+        setNoAccessHint(null);
+        onDone();
+      } else setStep({ name: "dead" });
       return;
     }
+    setNoAccessHint(null);
     if (!result.used) {
       dropInvite();
       setStep({ name: "kept", role: result.role });

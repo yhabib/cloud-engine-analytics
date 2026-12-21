@@ -84,6 +84,12 @@ type StubInvite = {
 const readInvites = (): StubInvite[] =>
   (JSON.parse(localStorage.getItem("e2e-invites") ?? "[]") as StubInvite[]).filter((i) => i.expiresAt > nowMs());
 const writeInvites = (list: StubInvite[]) => localStorage.setItem("e2e-invites", JSON.stringify(list));
+// "e2e-lose-reply": the next claim or accept works, but its reply does not arrive.
+const loseReply = () => {
+  if (localStorage.getItem("e2e-lose-reply") !== "1") return;
+  localStorage.removeItem("e2e-lose-reply");
+  throw new Error("The request timed out.");
+};
 const noPublicSites = () => localStorage.getItem("e2e-no-public-sites") === "1";
 const lowMemory = () => localStorage.getItem("e2e-low-memory") === "1";
 const zeroCycles = () => localStorage.getItem("e2e-zero-cycles") === "1";
@@ -535,6 +541,7 @@ export function createClient(
       if (!signedIn || !noOwner() || code !== SETUP_CODE) throw new Error("invalid setup code");
       localStorage.removeItem("e2e-no-owner");
       localStorage.removeItem("e2e-viewer");
+      loseReply();
     },
     printSetupCode: async () => {
       if (!signedIn || !noOwner()) throw new Error("invalid setup code");
@@ -569,6 +576,7 @@ export function createClient(
       writeInvites(readInvites().filter((i) => i.id !== invite.id));
       if (invite.role === "owner") localStorage.removeItem("e2e-viewer");
       else localStorage.setItem("e2e-viewer", [...new Set([...viewer, invite.role.viewer])].join(","));
+      loseReply();
       return { role: invite.role, used: true };
     },
   });

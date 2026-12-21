@@ -27,13 +27,36 @@ export function setNoAccessHint(hasOwner: boolean | null): void {
   }
 }
 
+// The owner blocks on screen: each draws again when a new answer comes.
+const watchers = new Set<() => void>();
+export function watchOwnerCheck(fn: () => void): () => void {
+  watchers.add(fn);
+  return () => void watchers.delete(fn);
+}
+
+export function setHasOwner(hasOwner: boolean | null): void {
+  ownerCheck.hasOwner = hasOwner;
+  for (const fn of watchers) fn();
+}
+
 // Asks the canister if it has an owner. A page calls this before it shows the owner block, so the block comes in one
 // step. A failed call leaves null: the block then asks again.
 export async function loadHasOwner(client: Pick<FullClient, "hasOwner">): Promise<void> {
+  let answer: boolean | null = null;
   try {
-    ownerCheck.hasOwner = await client.hasOwner();
+    answer = await client.hasOwner();
   } catch {
-    ownerCheck.hasOwner = null;
+    // null: not known.
   }
-  setNoAccessHint(ownerCheck.hasOwner);
+  setHasOwner(answer);
+}
+
+// True if the caller is an owner now. After a call with an unknown result (a lost reply), this says if it worked.
+export async function isOwnerNow(client: Pick<FullClient, "listSites">): Promise<boolean> {
+  try {
+    await client.listSites();
+    return true;
+  } catch {
+    return false;
+  }
 }

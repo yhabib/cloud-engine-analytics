@@ -1,7 +1,15 @@
 import { useEffect, useState } from "preact/hooks";
 import { errorText } from "../lib/errors.ts";
 import { cleanCode, isCode } from "../lib/invite.ts";
-import { loadHasOwner, noAccessHint, ownerCheck, setNoAccessHint } from "../lib/owner-check.ts";
+import {
+  isOwnerNow,
+  loadHasOwner,
+  noAccessHint,
+  ownerCheck,
+  setHasOwner,
+  setNoAccessHint,
+  watchOwnerCheck,
+} from "../lib/owner-check.ts";
 import { ownerCommand } from "../lib/onboarding.ts";
 import type { FullClient } from "../lib/shared.ts";
 import { CommandBlock } from "./CopyButton.tsx";
@@ -9,8 +17,8 @@ import { CommandBlock } from "./CopyButton.tsx";
 const CLI_URL = "https://cli.internetcomputer.org/";
 const WRONG_CODE = "This code is not correct. Copy the newest line that starts with “Setup code:” and try again.";
 
-function CheckAgain(props: { onRetry: () => void; checking?: boolean; still: string }) {
-  const { onRetry, checking, still } = props;
+function CheckAgain(props: { client: FullClient | null; onRetry: () => void; checking?: boolean; still: string }) {
+  const { client, onRetry, checking, still } = props;
   return (
     <div class="owner-check">
       <button
@@ -20,6 +28,8 @@ function CheckAgain(props: { onRetry: () => void; checking?: boolean; still: str
         onClick={() => {
           if (checking) return;
           ownerCheck.asked = true;
+          // Another person can be the owner now. Not each page asks this in its own load.
+          if (client) void loadHasOwner(client);
           onRetry();
         }}
       >
@@ -58,15 +68,18 @@ function FirstOwner(props: {
     setError("");
     try {
       await client.claimOwner(clean);
-      setNoAccessHint(null);
     } catch (e) {
-      // The canister gives one text for each failure. Another person can be the owner now.
+      // The canister gives one text for each failure. Another person can be the owner now, and then the parent shows
+      // the other block. A call whose reply was lost can also have made this identity the owner.
       await loadHasOwner(client);
-      setBusy(false);
-      setError(/invalid setup code/i.test(errorText(e)) ? WRONG_CODE : errorText(e));
-      return;
+      if (!ownerCheck.hasOwner || !(await isOwnerNow(client))) {
+        setBusy(false);
+        setError(/invalid setup code/i.test(errorText(e)) ? WRONG_CODE : errorText(e));
+        return;
+      }
     }
-    ownerCheck.hasOwner = true;
+    setNoAccessHint(null);
+    setHasOwner(true);
     onRetry();
   }
 
@@ -153,6 +166,7 @@ function FirstOwner(props: {
         </p>
         <CommandBlock name="command" text={ownerCommand(canisterId, principal)} />
         <CheckAgain
+          client={client}
           onRetry={onRetry}
           checking={checking}
           still="This identity is still not an owner. Run the command, then check again."
@@ -175,18 +189,18 @@ export function OwnerSetup(props: {
   const { client, onRetry, checking } = props;
   const [attempt, setAttempt] = useState(0);
   const [failed, setFailed] = useState(false);
+  const [, draw] = useState(0);
+  useEffect(() => watchOwnerCheck(() => draw((n) => n + 1)), []);
   // The answer of the canister, or before it what this tab saw at the last load.
   const hasOwner = ownerCheck.hasOwner ?? noAccessHint();
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: attempt asks again, and it draws the block again with the answer
+  // biome-ignore lint/correctness/useExhaustiveDependencies: attempt asks again
   useEffect(() => {
     if (ownerCheck.hasOwner !== null || !client) return;
     let live = true;
     setFailed(false);
     loadHasOwner(client).then(() => {
-      if (!live) return;
-      setFailed(ownerCheck.hasOwner === null);
-      setAttempt((n) => (ownerCheck.hasOwner === null ? n : n + 1));
+      if (live) setFailed(ownerCheck.hasOwner === null);
     });
     return () => {
       live = false;
@@ -217,7 +231,7 @@ export function OwnerSetup(props: {
         this Internet Identity.
       </p>
       <p class="owner-note">An owner makes the link in Settings, under Invites. A link works one time.</p>
-      <CheckAgain onRetry={onRetry} checking={checking} still="This identity still has no access." />
+      <CheckAgain client={client} onRetry={onRetry} checking={checking} still="This identity still has no access." />
     </div>
   );
 }
