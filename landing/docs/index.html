@@ -97,10 +97,10 @@ icp deploy -e ic --engine <em>&lt;your-engine&gt;</em></code></pre>
 <p>Who can read the code: each member of your engine can read the log in the engine console, not only a controller of the canister. So each member of the engine can become the first owner, until an owner exists. A person outside your engine cannot read the log. If this is not acceptable for your engine, add the first owner with the CLI (see below) at once after the install: the code then stops.</p>
 <p>If the log has no line with a setup code (the log keeps only its newest 4,096 bytes), open "The log has no setup code" in the dashboard and click "Write the code again".</p>
 <h3 id="access-title">Give access to other people</h3>
-<p>In <code>/settings/</code>, under Invites, an owner clicks "Invite a person" and picks a role: owner, or viewer of one site. The dashboard shows a link one time. Send the link to the person in a private message. The person opens it, signs in with Internet Identity and clicks "Accept the invite". Nobody copies a principal.</p>
+<p>In <code>/settings/</code>, under Access, an owner clicks "Invite a person" and picks a role: owner, or viewer of one site. The dashboard shows a link one time. Send the link to the person in a private message. The person opens it, signs in with Internet Identity and clicks "Accept the invite". Nobody copies a principal.</p>
 <ul>
 <li>A link works one time, for the first person who accepts it, and it ends after 7 days.</li>
-<li>The list under Invites shows the open links with their end date. "Revoke" ends a link at once.</li>
+<li>The list "Open invites" shows the open links with their end date. "Revoke" ends a link at once.</li>
 <li>The canister keeps only a hash of the secret of a link. The secret is in the part of the link after <code>#</code>, which a browser does not send to a server.</li>
 <li>When an owner is removed, the open links that this owner made stop.</li>
 <li>A link never lowers access: an owner who opens a viewer link stays an owner.</li>
@@ -308,7 +308,7 @@ Next step: open the dashboard and sign in with Internet Identity. Then enter the
 </div>
 <p><code>data-canister-url</code> stays the backend canister URL on every domain.</p>
 <p>A site ID is 1 to 64 characters of <code>a-z</code>, <code>0-9</code> and <code>-</code>.</p>
-<p>An owner can grant read-only access with an invite link (the Invites section of <code>/settings/</code>), with <code>add_viewer(site, principal)</code>, or in the Viewers section of <code>/settings/</code>. Only owners can call <code>add_viewer</code>, <code>remove_viewer(site, principal)</code> or <code>list_viewers(site)</code>. These calls return <code>ok</code> or <code>err</code>. After signing in, a viewer opens <code>/site/?id=&lt;site-id&gt;</code>.</p>
+<p>An owner can grant read-only access with an invite link (the Access section of <code>/settings/</code>), with <code>add_viewer(site, principal)</code>, or with "Add by principal" in the Access section. Only owners can call <code>add_viewer</code>, <code>remove_viewer(site, principal)</code> or <code>list_viewers(site)</code>. These calls return <code>ok</code> or <code>err</code>. After signing in, a viewer opens <code>/site/?id=&lt;site-id&gt;</code>.</p>
 <p>An owner can make a site's stats readable without sign-in with <code>set_site_public(id, isPublic)</code> or the Public switch in <code>/settings/</code>.</p>
 </section>
 

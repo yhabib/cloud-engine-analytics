@@ -89,7 +89,7 @@ for (const width of [1440, 390]) {
     await viewerOf(page, "", true);
     await page.goto("/");
     const block = page.locator('[data-owner-setup="invite"]');
-    await expect(block).toContainText("An owner makes the link in Settings, under Invites.");
+    await expect(block).toContainText("An owner makes the link in Settings, under Access.");
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 
     // Check again says that it checks, and then that the identity still has no access.

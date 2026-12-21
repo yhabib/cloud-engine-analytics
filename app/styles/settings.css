@@ -101,11 +101,6 @@
   margin-top: 0;
 }
 
-.dash .settings-main #owners-section > div {
-  display: grid;
-  gap: var(--space-4);
-}
-
 .dash .settings-main .card__body > .settings__form:not(:first-child) {
   margin-top: var(--space-6);
 }
@@ -597,5 +592,90 @@
 @media (prefers-reduced-motion: reduce) {
   .dash .settings-main .add-form > :not(button) {
     transition: none;
+  }
+}
+
+/* The Access panel: the invites, then one list of the people. */
+.dash .settings-main .access__head {
+  margin: var(--space-6) 0 var(--space-2);
+  font-family: var(--font-dash);
+  font-size: var(--t-14);
+  font-weight: 600;
+  color: var(--dash-ink);
+}
+
+.dash .settings-main .access__note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  margin-block: var(--space-3);
+}
+
+.dash .settings-main .card__body > .settings__error:not(:empty) {
+  margin-block: var(--space-3);
+}
+
+.dash .settings-main .people td:first-child {
+  width: 100%;
+}
+
+.dash .settings-main .people td {
+  white-space: nowrap;
+}
+
+.dash .settings-main .people .button--ghost {
+  margin-inline-start: var(--space-1);
+}
+
+.dash .settings-main .people__you {
+  color: var(--dash-ink-2);
+}
+
+.dash .settings-main .access__pick {
+  margin-top: var(--space-4);
+}
+
+.dash .settings-main .access__more {
+  margin-top: var(--space-6);
+}
+
+.dash .settings-main .access__more .field__hint {
+  margin: 0;
+}
+
+.dash .settings-main .access__more .add-form {
+  margin-top: var(--space-3);
+}
+
+/* A phone: a person is two lines, the principal and then the role. The button is beside them. */
+@media (width < 640px) {
+  .dash .settings-main .people,
+  .dash .settings-main .people tbody {
+    display: block;
+  }
+
+  .dash .settings-main .people tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    padding: var(--space-2) var(--space-4);
+    border-bottom: 1px solid var(--dash-rule);
+  }
+
+  .dash .settings-main .people :is(td, td:first-child, td:last-child) {
+    width: auto;
+    padding: 0;
+    border: 0;
+  }
+
+  .dash .settings-main .people td:nth-child(2) {
+    grid-area: 2 / 1;
+    color: var(--dash-ink-2);
+    font-size: var(--t-12);
+  }
+
+  .dash .settings-main .people td:last-child {
+    grid-area: 1 / 2 / 3 / 3;
   }
 }

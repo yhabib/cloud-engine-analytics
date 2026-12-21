@@ -8,6 +8,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 - The first owner needs no CLI. After the install, the backend writes a one-time setup code to its log. Open the Logs tab of the Backend canister in the engine console, copy the code, and enter it in the dashboard. Each member of the engine can read this log, so the code works only while there is no owner.
 - Owners give access with invite links. In Settings, "Invite a person" makes a link for an owner or for a viewer of one site. The link works one time and ends after 7 days. Settings lists the open links, and "Revoke" ends one.
+- Settings has one "Access" panel in place of "Invites", "Viewers" and "Owners", and it comes after "Sites". "Invite a person" is its main action. "People" is one list of the owners and the viewers of each site, with the role of each person. "Add by principal" holds the forms for a person who sent a principal. The older links to `#owners-section`, `#viewers-section` and `#invites-section` open the new panel.
 - A signed-in person with no access now sees how to get it: the setup code step while there is no owner, and "ask an owner for an invite link" after that.
 - `add_owner`, `set_owners` and `add_viewer` still work with the `icp` CLI. A controller can use them if all owners lose their access.
 - New canister methods: `has_owner`, `claim_owner`, `print_setup_code`, `create_invite`, `list_invites`, `revoke_invite` and `accept_invite`.

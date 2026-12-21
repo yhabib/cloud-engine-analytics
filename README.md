@@ -80,10 +80,10 @@ If the log has no line with a setup code (the log keeps only its newest 4,096 by
 
 #### Give access to other people
 
-In `/settings/`, under Invites, an owner clicks "Invite a person" and picks a role: owner, or viewer of one site. The dashboard shows a link one time. Send the link to the person in a private message. The person opens it, signs in with Internet Identity and clicks "Accept the invite". Nobody copies a principal.
+In `/settings/`, under Access, an owner clicks "Invite a person" and picks a role: owner, or viewer of one site. The dashboard shows a link one time. Send the link to the person in a private message. The person opens it, signs in with Internet Identity and clicks "Accept the invite". Nobody copies a principal.
 
 - A link works one time, for the first person who accepts it, and it ends after 7 days.
-- The list under Invites shows the open links with their end date. "Revoke" ends a link at once.
+- The list "Open invites" shows the open links with their end date. "Revoke" ends a link at once.
 - The canister keeps only a hash of the secret of a link. The secret is in the part of the link after `#`, which a browser does not send to a server.
 - When an owner is removed, the open links that this owner made stop. A removed owner can have made a link for themselves.
 - A link never lowers access: an owner who opens a viewer link stays an owner.
@@ -704,7 +704,7 @@ The Goals section lists the goals of a site and lets an owner add or remove them
 
 The Funnels section lists the funnels of a site and lets an owner add or remove them. Pick a site to see its funnels in stored order, each with its steps. The form takes a name and 2 to 8 steps; each step is a Custom event (an event name) or a Page path (a path ending in `*` matches every page starting with the text before it, such as `/docs/*`, and `*` matches every page). The buttons add, remove and reorder the steps, and Remove deletes a funnel. Before sending, the browser checks the 10-funnel limit per site, that the name has 1 to 64 characters and is not already used on the site (case-sensitive), that there are 2 to 8 steps, that no step is empty, and that a path starts with `/` or is `*`. A failed call shows the error text of the canister. Opening `/settings/#funnels-<site-id>` selects that site and scrolls the section into view.
 
-The Viewers section lists the viewers of a site. Pick a site, see its viewers, and add or remove a principal. A viewer cannot use `/settings/`.
+The Access section gives access and shows who has it. "Invite a person" makes an invite link, and "Open invites" lists the open links. "People" lists the owners and the viewers of each site, each with "Remove". With more than 10 sites, pick a site to see its viewers. "Add by principal" adds an owner or a viewer for a person who sent a principal. A viewer cannot use `/settings/`.
 
 The Canister section shows the memory used (with its share of the limit), the memory limit and the backend version. See [Memory](#memory).
 

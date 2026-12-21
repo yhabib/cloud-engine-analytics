@@ -9,6 +9,8 @@ export function AddForm(props: {
   children: ComponentChildren;
   id?: string;
   disabled?: boolean;
+  // The main action of its panel.
+  primary?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const was = useRef(props.open);
@@ -27,7 +29,7 @@ export function AddForm(props: {
       ) : (
         <button
           type="button"
-          class="button button--secondary"
+          class={`button button--${props.primary ? "primary" : "secondary"}`}
           aria-expanded="false"
           disabled={props.disabled}
           onClick={props.onOpen}

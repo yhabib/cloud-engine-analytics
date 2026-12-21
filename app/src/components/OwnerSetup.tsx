@@ -232,7 +232,7 @@ export function OwnerSetup(props: {
         Ask an owner of this dashboard for an invite link. Open the link in this browser, and accept the invite with
         this Internet Identity.
       </p>
-      <p class="owner-note">An owner makes the link in Settings, under Invites. A link works one time.</p>
+      <p class="owner-note">An owner makes the link in Settings, under Access. A link works one time.</p>
       <CheckAgain client={client} onRetry={onRetry} checking={checking} still="This identity still has no access." />
     </div>
   );
