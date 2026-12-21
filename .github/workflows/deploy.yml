@@ -62,6 +62,9 @@ jobs:
         run: npm install --global --no-audit --no-fund "@icp-sdk/icp-cli@$ICP_CLI_VERSION" "@icp-sdk/ic-wasm@$IC_WASM_VERSION" ic-mops
 
       - name: Run the checks
+        env:
+          # icp network start asks the GitHub API for the launcher version: without a token the runner hits the rate limit.
+          ICP_CLI_GITHUB_TOKEN: ${{ github.token }}
         run: bash scripts/ci.sh
 
       - name: Load the deploy identity

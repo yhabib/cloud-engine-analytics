@@ -52,6 +52,9 @@ jobs:
           exit 1
 
       - name: Run the checks
+        env:
+          # icp network start asks the GitHub API for the launcher version: without a token the runner hits the rate limit.
+          ICP_CLI_GITHUB_TOKEN: ${{ github.token }}
         run: |
           if [ ! -f scripts/ci.sh ]; then
             echo "No scripts/ci.sh yet. Nothing to check."
