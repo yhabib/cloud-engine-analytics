@@ -131,15 +131,10 @@
   min-width: 0;
 }
 
-/* Before the first answer a panel keeps room for 6 rows. The first answer sets the room: the longest list of the
-   tabs of the two panels of one grid row, 9 rows at most. So each tab gives the panel one height, and a site
-   with few rows shows no large empty box. */
-.dash .ledger-grid > :nth-child(-n + 2) {
-  --ledger-rows: max(var(--ledger-need-1, 6), var(--ledger-need-2, 6));
-}
-
-.dash .ledger-grid > :nth-child(n + 3) {
-  --ledger-rows: max(var(--ledger-need-3, 6), var(--ledger-need-4, 6));
+/* Before the first answer a panel keeps room for 6 rows. A panel with data keeps room for 3 rows at least, has the
+   height of the list that it shows, and then only grows (SitePage.tsx keeps the largest height). */
+.dash .ledger-grid--fit {
+  --ledger-rows: 3;
 }
 
 /* The body keeps the room of these rows and of the "All" link. A short list leaves room for a note under it. */
@@ -250,7 +245,7 @@
 /* A bar that ends behind the first letters has a straight end, so it reads as the start of a bar. */
 .dash .ledger-bar--short {
   min-width: 4px;
-  border-radius: 6px 0 0 6px;
+  border-radius: 3px 0 0 3px;
 }
 
 .dash .ledger-row::before {
@@ -626,21 +621,9 @@
     gap: 16px;
   }
 
-  /* One column: each panel has its own room. A narrow screen shows 6 rows at most; the frame keeps room for 5. */
-  .dash .ledger-grid > :nth-child(1) {
-    --ledger-rows: min(var(--ledger-need-1, 5), 6);
-  }
-
-  .dash .ledger-grid > :nth-child(2) {
-    --ledger-rows: min(var(--ledger-need-2, 5), 6);
-  }
-
-  .dash .ledger-grid > :nth-child(3) {
-    --ledger-rows: min(var(--ledger-need-3, 5), 6);
-  }
-
-  .dash .ledger-grid > :nth-child(4) {
-    --ledger-rows: min(var(--ledger-need-4, 5), 6);
+  /* A narrow screen shows 6 rows at most; the frame keeps room for 5. */
+  .dash .ledger-grid:not(.ledger-grid--fit) {
+    --ledger-rows: 5;
   }
 
   .dash .ledger-grid .ledger-rows--frame .ledger-row:nth-child(n + 6) {
@@ -724,4 +707,18 @@
 /* A floor for the Conversions tabs, so that a change of tab moves the page less. */
 .dash .ledger-section--conversions .panel-body > [role="tabpanel"]:not([hidden]) {
   min-height: 168px;
+}
+
+/* A viewer of a site with no events: the panel has the height of one row. */
+.dash .ledger-events--quiet {
+  margin: 0;
+  height: var(--ledger-row-h, 36px);
+  line-height: var(--ledger-row-h, 36px);
+  font-size: var(--t-14);
+  color: var(--dash-ink-2);
+}
+
+.dash .ledger-slot--conversions:has(.ledger-events--quiet),
+.dash .ledger-section--conversions .panel-body > [role="tabpanel"]:has(.ledger-events--quiet) {
+  min-height: 0;
 }
