@@ -204,7 +204,7 @@ test("links to the script snippet and deletion instructions without repeating th
 
 test("the stores section and the README name the ic_env cookie", () => {
   const sentence =
-    "The asset canister of the platform adds one technical cookie, ic_env, to the HTML pages of the dashboard and of the landing page. It holds the public key of the network and canister IDs, the same for each visitor. The analytics does not read it. The script and the beacon set no cookie, so your own pages get none from the analytics.";
+    "The asset canister of the platform adds one technical cookie, ic_env, to the HTML pages of the dashboard and of the landing page. It holds the public key of the network and canister IDs, the same for each visitor. The dashboard reads it to find its backend canister. The script and the beacon set no cookie and read none, so your own pages get none from the analytics.";
   // visibleText puts a space after an inline element.
   assert.ok(visibleText(sectionOf("stores-title")).replaceAll(" ,", ",").includes(sentence));
   assert.ok(readme.replaceAll("`", "").includes(sentence));
