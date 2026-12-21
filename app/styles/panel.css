@@ -179,8 +179,15 @@
 @media (max-width: 899.98px) {
   /* The room of the title line and two movers. */
   .dash .movers-slot {
-    min-height: 141px;
+    min-height: var(--strip-room, 141px);
     margin-top: 16px;
+  }
+
+  /* The frame has the height of the strip in the last report. */
+  .dash .movers-slot[style] .movers--frame {
+    height: var(--strip-room);
+    min-height: 0;
+    overflow: hidden;
   }
 
   .dash .movers {

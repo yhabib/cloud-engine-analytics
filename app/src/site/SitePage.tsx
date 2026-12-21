@@ -557,16 +557,13 @@ function Report({
   );
 }
 
-// The room of the strip in the last report of this address.
-const stripRoom = () => (room.strip ? { minHeight: `${room.strip}px` } : undefined);
+// The height of the strip in the last report of this address. The style uses it on a narrow screen only, where the
+// strip has rows: a wide screen has one height.
+const stripRoom = () => (room.strip ? { "--strip-room": `${room.strip}px` } : undefined);
 
 function MoversFrame() {
   return (
-    <section
-      class="panel movers"
-      aria-hidden="true"
-      style={room.strip ? { height: `${room.strip}px`, minHeight: 0, overflow: "hidden" } : undefined}
-    >
+    <section class="panel movers movers--frame" aria-hidden="true">
       <h2 class="movers-title">What changed</h2>
       <ul class="movers-list movers-list--frame">
         {[0, 1, 2].map((i) => (
