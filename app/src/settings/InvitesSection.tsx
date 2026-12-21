@@ -23,7 +23,7 @@ export function InvitesSection(props: {
   const [role, setRole] = useState(OWNER);
   const [site, setSite] = useState("");
   const [formError, setFormError] = useState("");
-  const [link, setLink] = useState<{ url: string; text: string } | null>(null);
+  const [link, setLink] = useState<{ id: number; url: string; text: string } | null>(null);
 
   const load = useCallback(async () => {
     setError("");
@@ -50,6 +50,7 @@ export function InvitesSection(props: {
       const wanted = role === OWNER ? ("owner" as const) : { viewer: viewerSite };
       const made = await client.createInvite(wanted);
       setLink({
+        id: made.id,
         url: inviteLink(location.origin, made.secret, canister),
         text: `${roleText(wanted)}. It ends on ${endText(made.expiresAt)}.`,
       });
@@ -68,6 +69,8 @@ export function InvitesSection(props: {
     setFormError("");
     try {
       await client.revokeInvite(id);
+      // The link that is still on screen does not work now.
+      setLink((l) => (l?.id === id ? null : l));
       await load();
     } catch (e) {
       setFormError(errorText(e));

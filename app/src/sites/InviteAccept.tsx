@@ -13,8 +13,10 @@ async function hasAccess(client: FullClient): Promise<boolean> {
     // Not an owner: a viewer can read a site.
   }
   try {
+    // Each signed-in person reads the public sites: only another site shows a role.
     const hour = Math.floor(Date.now() / 3600000);
-    return (await client.overview(hour - 1, hour)).length > 0;
+    const [sites, open] = await Promise.all([client.overview(hour - 1, hour), client.listPublicSites()]);
+    return sites.some((s) => !open.includes(s.site));
   } catch {
     return false;
   }

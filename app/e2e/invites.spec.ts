@@ -173,3 +173,49 @@ test("an accept whose reply is lost: the second try sees the access and opens th
   await expect(page.locator('[data-site-card="shop"]')).toBeVisible();
   await expect(page.locator("[data-invite]")).toHaveCount(0);
 });
+
+test("Settings: a revoke of the new invite removes its link from the page", async ({ page }) => {
+  await makeInvite(page, "owner");
+  const box = section(page);
+  await expect(box.locator("[data-invite-new]")).toBeVisible();
+  await box.getByRole("button", { name: /^Revoke the invite: Owner/ }).click();
+  await expect(box.locator("[data-invites-none]")).toBeVisible();
+  await expect(box.locator("[data-invite-new]")).toHaveCount(0);
+});
+
+test("a new link that is pasted on a dead link starts a new accept step", async ({ page }) => {
+  const used = await makeInvite(page, "owner");
+  const fresh = await makeInvite(page, "viewer", "shop");
+  await page.evaluate(() => {
+    const list = JSON.parse(localStorage.getItem("e2e-invites") ?? "[]");
+    localStorage.setItem("e2e-invites", JSON.stringify(list.slice(1)));
+  });
+  await asGuest(page);
+  await page.goto(used);
+  await page.getByRole("button", { name: "Accept the invite" }).click();
+  await expect(page.locator('[data-invite="dead"]')).toBeVisible();
+  await page.evaluate((hash) => {
+    location.hash = hash;
+  }, new URL(fresh).hash);
+  await expect(page.locator('[data-invite="ask"]')).toBeVisible();
+  await page.getByRole("button", { name: "Accept the invite" }).click();
+  await expect(page).toHaveURL(/\/site\/\?id=shop$/);
+});
+
+test("a dead link after a lost reply does not look accepted when the dashboard has a public site", async ({ page }) => {
+  const link = await makeInvite(page, "viewer", "shop");
+  // A guest who reads the public site only.
+  await page.evaluate(() => localStorage.setItem("e2e-viewer", ""));
+  await page.goto(link);
+  await page.evaluate(() => {
+    localStorage.setItem("e2e-lose-reply", "1");
+    localStorage.setItem("e2e-lose-only", "1");
+  });
+  const block = page.locator("[data-invite]");
+  await block.getByRole("button", { name: "Accept the invite" }).click();
+  await expect(block.getByRole("alert")).toContainText("The invite was not accepted");
+  // An owner revoked the link in the meantime.
+  await page.evaluate(() => localStorage.setItem("e2e-invites", "[]"));
+  await block.getByRole("button", { name: "Accept the invite" }).click();
+  await expect(page.locator('[data-invite="dead"]')).toBeVisible();
+});

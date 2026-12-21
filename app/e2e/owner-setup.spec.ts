@@ -150,3 +150,20 @@ test("no owner yet, with a public site: the note points to the setup code step i
   await note.getByRole("link", { name: "Become the owner in Settings" }).click();
   await expect(page.locator('[data-owner-setup="code"]').getByLabel("Paste the code here.")).toBeVisible();
 });
+
+test('no owner yet: Check again and then a correct code opens the sites with no "no access" text between', async ({
+  page,
+}) => {
+  await noOwner(page);
+  await page.goto("/");
+  const block = page.locator('[data-owner-setup="code"]');
+  await block.getByText("Use the icp CLI").click();
+  await block.getByRole("button", { name: "Check again" }).click();
+  await expect(block.locator("[data-owner-status]")).toHaveText(/still not an owner/);
+  await page.evaluate(() => localStorage.setItem("e2e-slow", "600"));
+  await block.getByLabel("Paste the code here.").fill(CODE);
+  await block.getByRole("button", { name: "Become the owner" }).click();
+  await expect(page.locator(".s-list[aria-busy]")).toBeVisible();
+  await expect(page.locator(".owner-setup")).toHaveCount(0);
+  await expect(page.locator('[data-site-card="shop"]')).toBeVisible();
+});

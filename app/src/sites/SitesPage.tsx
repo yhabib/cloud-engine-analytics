@@ -205,12 +205,15 @@ export function SitesPage() {
   } else if (invite) {
     body = (
       <InviteAccept
+        // A new secret (a second link pasted in this page) starts a new accept step.
+        key={invite}
         secret={invite}
         auth={auth}
         client={client}
         canister={canister}
         onDone={() => {
           setInvite(null);
+          ownerCheck.asked = false;
           retry();
         }}
       />
