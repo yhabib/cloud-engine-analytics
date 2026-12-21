@@ -21,13 +21,13 @@ module {
     {
       title = "notAnOwner";
       text = "not an owner";
-      methods = "add_owner,remove_owner,add_site,list_sites,remove_site,set_site_public,delete_site_data,set_owners,set_path_patterns,add_viewer,remove_viewer,list_viewers,resources,set_site_time_zone,set_goals,set_funnels";
+      methods = "add_owner,remove_owner,create_invite,revoke_invite,list_invites,add_site,list_sites,remove_site,set_site_public,delete_site_data,set_owners,set_path_patterns,add_viewer,remove_viewer,list_viewers,resources,set_site_time_zone,set_goals,set_funnels";
       message = "not an owner";
     },
     {
       title = "unknownSite";
       text = "unknown site";
-      methods = "set_site_public,add_viewer,set_path_patterns,set_site_time_zone,set_goals,set_funnels";
+      methods = "set_site_public,add_viewer,create_invite,set_path_patterns,set_site_time_zone,set_goals,set_funnels";
       message = "There is no site with this ID.";
     },
     {
@@ -83,6 +83,24 @@ module {
       text = "unknown funnel";
       methods = "funnel";
       message = "unknown funnel";
+    },
+    {
+      title = "invalidSetupCode";
+      text = "invalid setup code";
+      methods = "claim_owner,print_setup_code";
+      message = "invalid setup code";
+    },
+    {
+      title = "invalidInvite";
+      text = "invalid invite";
+      methods = "accept_invite";
+      message = "invalid invite";
+    },
+    {
+      title = "tooManyInvites";
+      text = "too many open invites";
+      methods = "create_invite";
+      message = "too many open invites";
     },
   ];
 };

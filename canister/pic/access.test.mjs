@@ -53,6 +53,8 @@ const GUARDED = new Set([
   "delete_site_data",
   "add_viewer",
   "remove_viewer",
+  "create_invite",
+  "revoke_invite",
 ]);
 
 const PRIVATE = "private-site";
@@ -83,6 +85,7 @@ const siteRead = {
   anonymous: readRule.other,
 };
 const all = { controller: OK, owner: OK, stranger: OK, anonymous: OK };
+const denyAll = (msg) => ({ controller: msg, owner: msg, stranger: msg, anonymous: msg });
 const ownerOnly = (msg) => ({ controller: msg, owner: OK, stranger: msg, anonymous: msg });
 const ownerOrController = (msg) => ({ controller: OK, owner: OK, stranger: msg, anonymous: msg });
 
@@ -167,6 +170,38 @@ const rules = {
     // extra is an owner before every call, so a missing guard would remove it
     prepare: async () => okOf(await asCaller("controller").add_owner(extra)),
     restore: () => asCaller("controller").remove_owner(extra),
+  },
+  has_owner: { rule: all, call: (a) => a.has_owner(), check: (r) => assert.equal(r, true) },
+  // The canister has an owner, so inspect refuses each caller: the setup code flow is closed.
+  claim_owner: {
+    result: true,
+    rejects: true,
+    rule: denyAll(trapText("invalidSetupCode")),
+    call: (a) => a.claim_owner("0000-0000-0000-0000-0000-0000-0000-0000"),
+  },
+  print_setup_code: {
+    result: true,
+    rejects: true,
+    rule: denyAll(trapText("invalidSetupCode")),
+    call: (a) => a.print_setup_code(),
+  },
+  create_invite: {
+    result: true,
+    rule: ownerOnly(trapText("notAnOwner")),
+    call: (a) => a.create_invite({ owner: null }),
+    restore: async () => {
+      const a = asCaller("owner");
+      for (const i of okOf(await a.list_invites())) okOf(await a.revoke_invite(i.id));
+    },
+  },
+  list_invites: { result: true, rule: ownerOnly(trapText("notAnOwner")), call: (a) => a.list_invites() },
+  revoke_invite: { result: true, rule: ownerOnly(trapText("notAnOwner")), call: (a) => a.revoke_invite(1n) },
+  // No invite is open, so inspect refuses each caller.
+  accept_invite: {
+    result: true,
+    rejects: true,
+    rule: denyAll(trapText("invalidInvite")),
+    call: (a) => a.accept_invite("00000000000000000000000000000000"),
   },
   raw_hit_days: { result: true, rule: ownerOnly(trapText("notAnOwner")), call: (a) => a.raw_hit_days(PRIVATE) },
   add_site: {
@@ -332,8 +367,9 @@ function addCase(name, method, who, site, expected, def) {
       } else {
         const before = await snapshot();
         // a Result method answers with err, unless inspect rejects the call (guarded method, caller
-        // that is neither an owner nor a controller)
-        const rejected = !def.result || (GUARDED.has(method) && (who === "stranger" || who === "anonymous"));
+        // that is neither an owner nor a controller; or a method with `rejects`)
+        const rejected =
+          def.rejects || !def.result || (GUARDED.has(method) && (who === "stranger" || who === "anonymous"));
         if (GUARDED.has(method) && (who === "stranger" || who === "anonymous")) {
           assert.equal(expected, trapText("notAnOwner"), `${method} as ${who} must expect the notAnOwner text`);
         }

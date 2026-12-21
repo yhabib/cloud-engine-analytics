@@ -16,6 +16,9 @@ let constants : [(Text, Text)] = [
   ("invalidTimeZone", Errors.invalidTimeZone),
   ("invalidOffsets", Errors.invalidOffsets),
   ("unknownFunnel", Errors.unknownFunnel),
+  ("invalidSetupCode", Errors.invalidSetupCode),
+  ("invalidInvite", Errors.invalidInvite),
+  ("tooManyInvites", Errors.tooManyInvites),
 ];
 
 assert Fixtures.examples.size() == constants.size();

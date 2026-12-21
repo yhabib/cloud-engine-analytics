@@ -14,4 +14,8 @@ module {
   public let invalidTimeZone : Text = "invalid time zone";
   public let invalidOffsets : Text = "invalid offsets";
   public let unknownFunnel : Text = "unknown funnel";
+  // One text for each reason, so that an answer does not say how near a code or a secret was.
+  public let invalidSetupCode : Text = "invalid setup code";
+  public let invalidInvite : Text = "invalid invite";
+  public let tooManyInvites : Text = "too many open invites";
 };

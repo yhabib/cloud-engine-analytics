@@ -37,7 +37,7 @@ suite("ApiDoc", func() {
   });
 
   test("it names the calls that change data", func() {
-    for (name in ["remove_site", "delete_site_data", "add_site", "set_site_public", "set_site_time_zone", "set_path_patterns", "set_goals", "set_funnels", "add_owner", "remove_owner", "set_owners", "add_viewer", "remove_viewer", "http_request_update"].vals()) {
+    for (name in ["remove_site", "delete_site_data", "add_site", "set_site_public", "set_site_time_zone", "set_path_patterns", "set_goals", "set_funnels", "add_owner", "remove_owner", "set_owners", "add_viewer", "remove_viewer", "claim_owner", "print_setup_code", "create_invite", "revoke_invite", "accept_invite", "http_request_update"].vals()) {
       assert has("`" # name # "`");
     };
   });
