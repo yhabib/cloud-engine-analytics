@@ -112,3 +112,10 @@ test("a site with no data in the period before keeps the strip, which says so", 
   await expect(page.locator(".mover")).toHaveCount(0);
   await expect(page.locator(".movers .ledger-more")).toHaveCount(0);
 });
+
+test("the days around a note have no strip: they have no period before", async ({ page }) => {
+  const day = Math.floor(Date.now() / 86400000) - 5;
+  await page.goto(`/site/?id=landing&range=note&day=${day}`);
+  await expect(page.locator(".ledger-row .ledger-key").first()).toBeVisible();
+  await expect(page.locator(".movers-slot")).toHaveCount(0);
+});
