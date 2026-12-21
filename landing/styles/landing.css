@@ -684,33 +684,128 @@ html {
   color: var(--dash-ink);
 }
 
+/* The "Now" card: the online pill and the page views of the last 30 minutes, as the dashboard draws them. */
+.land .land-now {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+  font-size: 13px;
+  color: var(--dash-ink-2);
+}
+
+.land .land-online {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 11px 5px 9px;
+  border-radius: 999px;
+  background: var(--dash-surface);
+  box-shadow: inset 0 0 0 1px var(--dash-rule);
+  font-weight: 500;
+  color: var(--dash-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.land .land-online i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--dash-live-dot);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--dash-live-dot) 22%, transparent);
+}
+
 .land .land-bars {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
   align-items: end;
   gap: 3px;
-  height: 70px;
-  border-bottom: 1px solid var(--dash-ink);
-}
-
-.land .land-bars-12 {
-  height: 84px;
-  margin-bottom: 10px;
+  height: 64px;
+  border-bottom: 1px solid var(--dash-rule);
 }
 
 .land .land-bars i {
   height: calc(var(--h) * 1%);
-  background: var(--dash-bar);
-  border-radius: 2px 2px 0 0;
+  background: var(--dash-data);
+  border-radius: 1.5px 1.5px 0 0;
 }
 
-.land .land-bars-18 i:last-child {
-  background: var(--dash-live-dot);
+/* The minute that still fills. */
+.land .land-bars i:last-child {
+  opacity: 0.55;
 }
 
-.land .land-bars-12 i:nth-child(8) {
-  background: var(--dash-accent);
+.land .land-bars-axis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--dash-ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.land .land-bars-axis span:last-child {
+  font-weight: 500;
+  color: var(--dash-ink);
+}
+
+/* The "What changed" card: the strip of the rows that moved most. */
+.land .land-movers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 18px;
+  padding: 10px 16px;
+  border: 1px solid var(--dash-rule);
+  border-radius: 12px;
+  background: var(--dash-surface);
+  font-size: 14px;
+}
+
+.land .land-movers-title {
+  grid-column: 1 / -1;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--dash-ink-2);
+}
+
+.land .land-mover {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  min-width: 0;
+  line-height: 32px;
+  white-space: nowrap;
+}
+
+.land .land-mover b {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.land .land-mover-arrow {
+  font-size: 0.7em;
+}
+
+.land .land-mover-up {
+  color: var(--dash-up);
+}
+
+.land .land-mover-down {
+  color: var(--dash-down);
+}
+
+.land .land-mover small {
+  font-size: inherit;
+  color: var(--dash-ink-3);
+}
+
+.land .land-mover > :last-child {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
 }
 
 .land .land-row {
@@ -750,13 +845,24 @@ html {
   color: var(--dash-ink-2);
 }
 
+/* A row with a share: the bar is a wash behind the label, as in the panels of the dashboard. */
+.land .land-row[class*="land-w-"] {
+  z-index: 0;
+  margin-top: 4px;
+  padding: 7px 0 7px 9px;
+  border-bottom: 0;
+}
+
 .land .land-row[class*="land-w-"]::after {
   content: "";
   position: absolute;
-  left: 0;
-  bottom: -1px;
-  height: 2px;
-  background: var(--dash-ink);
+  inset: 0 auto 0 0;
+  z-index: -1;
+  border-radius: 6px;
+  background: var(--dash-data-wash);
+  /* The number at the right stays clear of the widest bar. */
+  transform: scaleX(0.8);
+  transform-origin: left;
 }
 
 .land .land-w-100::after {
@@ -767,9 +873,6 @@ html {
 }
 .land .land-w-47::after {
   width: 47%;
-}
-.land .land-w-38::after {
-  width: 38%;
 }
 .land .land-w-33::after {
   width: 33%;
@@ -1100,6 +1203,10 @@ html {
   }
 
   .land .land-bento {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .land .land-movers {
     grid-template-columns: minmax(0, 1fr);
   }
 

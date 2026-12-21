@@ -40,7 +40,8 @@
 <a class="dash-pill land-pill-big" href="#install">Install it</a>
 </div>
 </div>
-<div class="land-panel" id="preview" data-canister="%ANALYTICS_ID%" data-site="landing" hidden></div>
+<div class="land-panel" id="preview" data-canister="%ANALYTICS_ID%" data-site="landing"><!-- land:preview --></div>
+<p class="land-panel-more"><a href="%APP_URL%/site/?id=landing" target="_blank" rel="noopener">Open the live dashboard</a></p>
 </div></div>
 <div class="dash-wrap">
 <main class="land-main">
@@ -105,13 +106,17 @@
 <p>Each number shows its change. Click a number to see it in the chart. Or use one key for each range.</p>
 <div class="land-ui" aria-hidden="true">
 <div class="land-nums"><div><span>Visitors</span><b>4,218</b><small class="land-up">▲ 19&#37;</small></div><div><span>Page views</span><b>9,014</b><small class="land-up">▲ 20&#37;</small></div><div><span>Bounce rate</span><b>31&#37;</b><small class="land-up">▼ 4&#37;</small></div></div>
-<div class="land-keys"><span><kbd>R</kbd> Realtime</span><span><kbd>D</kbd> Today</span><span><kbd>E</kbd> Yesterday</span><span><kbd>W</kbd> 7 days</span><span><kbd>T</kbd> 30 days</span><span><kbd>M</kbd> Month</span><span><kbd>L</kbd> 12 months</span></div>
+<div class="land-keys"><span><kbd>R</kbd> Realtime</span><span><kbd>D</kbd> Today</span><span><kbd>E</kbd> Yesterday</span><span><kbd>W</kbd> 7 days</span><span><kbd>T</kbd> 30 days</span><span><kbd>M</kbd> This month</span><span><kbd>L</kbd> 12 months</span></div>
 </div>
 </div>
 <div class="land-cell">
 <h3>Now</h3>
 <p>The current visitors, and the page views of the last 30 minutes.</p>
-<div class="land-ui" aria-hidden="true"><div class="land-bars land-bars-18"><i style="--h:20"></i><i style="--h:35"></i><i style="--h:28"></i><i style="--h:50"></i><i style="--h:42"></i><i style="--h:30"></i><i style="--h:64"></i><i style="--h:58"></i><i style="--h:40"></i><i style="--h:72"></i><i style="--h:66"></i><i style="--h:48"></i><i style="--h:80"></i><i style="--h:62"></i><i style="--h:55"></i><i style="--h:90"></i><i style="--h:70"></i><i style="--h:100"></i></div></div>
+<div class="land-ui" aria-hidden="true">
+<div class="land-now"><span class="land-online"><i></i>12 online</span><span>Realtime</span></div>
+<div class="land-bars land-bars-30"><i style="--h:12"></i><i style="--h:20"></i><i style="--h:16"></i><i style="--h:28"></i><i style="--h:22"></i><i style="--h:18"></i><i style="--h:34"></i><i style="--h:30"></i><i style="--h:24"></i><i style="--h:40"></i><i style="--h:36"></i><i style="--h:26"></i><i style="--h:44"></i><i style="--h:38"></i><i style="--h:30"></i><i style="--h:52"></i><i style="--h:46"></i><i style="--h:34"></i><i style="--h:60"></i><i style="--h:50"></i><i style="--h:42"></i><i style="--h:68"></i><i style="--h:58"></i><i style="--h:48"></i><i style="--h:80"></i><i style="--h:64"></i><i style="--h:56"></i><i style="--h:90"></i><i style="--h:72"></i><i style="--h:100"></i></div>
+<div class="land-bars-axis"><span>-30 min</span><span>Now</span></div>
+</div>
 </div>
 <div class="land-cell">
 <h3>Where they come from</h3>
@@ -136,15 +141,20 @@
 <p>One line sends an event. You see the count, the visitors and the conversion rate.</p>
 <div class="land-ui" aria-hidden="true">
 <div class="land-snip">cea.track(<em>"wallet_connect"</em>, <em>"plug"</em>)</div>
-<div class="land-row land-w-38"><span>wallet_connect <small>plug</small></span><span>412 <small>9.8&#37;</small></span></div>
+<div class="land-row"><span>wallet_connect <small>plug</small></span><span>412 <small>9.8&#37;</small></span></div>
 </div>
 </div>
 <div class="land-cell land-cell-w3">
 <h3>What changed</h3>
-<p>Each number shows its change against the previous period. The chart marks a spike and names its top source and page.</p>
+<p>Each number shows its change against the previous period. One line names the pages, the sources and the browsers that moved most.</p>
 <div class="land-ui" aria-hidden="true">
-<div class="land-bars land-bars-12"><i style="--h:30"></i><i style="--h:34"></i><i style="--h:28"></i><i style="--h:22"></i><i style="--h:36"></i><i style="--h:33"></i><i style="--h:38"></i><i style="--h:100"></i><i style="--h:60"></i><i style="--h:44"></i><i style="--h:40"></i><i style="--h:36"></i></div>
-<div class="land-row"><span>Spike on Thursday: <b>t.co</b> → <code>/proposal/:id</code></span><span>+184&#37;</span></div>
+<div class="land-movers">
+<span class="land-movers-title">What changed</span>
+<span class="land-mover"><b class="land-mover-up"><span class="land-mover-arrow">▲</span> +270</b><small>Page</small><code>/</code></span>
+<span class="land-mover"><b class="land-mover-up"><span class="land-mover-arrow">▲</span> +184</b><small>Referrer</small><span>t.co</span></span>
+<span class="land-mover"><b class="land-mover-down"><span class="land-mover-arrow">▼</span> −216</b><small>Browser</small><span>Chrome</span></span>
+<span class="land-mover"><b class="land-mover-up"><span class="land-mover-arrow">▲</span> +96</b><small>Country</small><span>Switzerland</span></span>
+</div>
 </div>
 </div>
 <div class="land-cell land-cell-w3">

@@ -1,12 +1,14 @@
-/* The live dashboard panel in the hero: a sentence, five metric tiles and daily bars that stand on a line. */
+/* The live panel in the hero: a small copy of the overview panel of the dashboard.
+   The tiles, a line chart of the days and the axis. The page holds the frame before the numbers arrive,
+   and each part has a fixed height, so the numbers move nothing. */
 .land-panel {
   margin: clamp(36px, 5vw, 72px) 0 0;
-  border: 1px solid var(--dash-ink);
-  border-radius: 22px;
-  background: var(--dash-paper);
+  border: 1px solid var(--dash-panel-edge);
+  border-radius: 12px;
+  background: var(--dash-surface);
+  box-shadow: var(--dash-panel-shadow);
   color: var(--dash-ink);
   font-family: var(--font-dash);
-  overflow: hidden;
 }
 
 .land-panel-top {
@@ -14,12 +16,12 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px 16px;
-  padding: 14px 22px;
+  gap: 8px 16px;
+  min-height: 56px;
+  padding: 8px 16px;
   border-bottom: 1px solid var(--dash-rule);
-  font-family: var(--font-mono);
-  font-size: 12px;
-  color: var(--dash-ink-3);
+  font-size: var(--t-13);
+  color: var(--dash-ink-2);
 }
 
 .land-panel-live {
@@ -40,165 +42,330 @@
 .land-panel-range {
   display: inline-flex;
   padding: 3px;
-  border-radius: var(--radius-full);
-  background: var(--dash-chip);
-  box-shadow: inset 0 0 0 1px var(--dash-rule);
+  border-radius: 10px;
+  background: var(--dash-wash-2);
 }
 
 .land-panel-range-btn {
   height: 30px;
-  padding: 0 14px;
+  padding: 0 var(--space-3);
   border: 0;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-md);
   background: none;
-  font: 500 13px var(--font-dash);
+  font: 500 var(--t-14) var(--font-dash);
   color: var(--dash-ink-2);
+  white-space: nowrap;
   cursor: pointer;
-  transition:
-    background 0.15s,
-    opacity 0.15s;
 }
 
 .land-panel-range-btn[aria-pressed="true"] {
-  background: var(--dash-ink);
-  color: var(--dash-paper);
-}
-
-.land-panel-body {
-  padding: clamp(22px, 3vw, 40px) clamp(18px, 3vw, 40px) 0;
-}
-
-.land-panel-sentence {
-  margin: 0;
-  min-height: 2.2em;
-  font-size: clamp(26px, 4.4vw, 60px);
-  line-height: 1.08;
-  font-weight: 500;
-  letter-spacing: -0.04em;
-  text-wrap: balance;
-  overflow-wrap: anywhere;
-}
-
-.land-panel-sentence b {
-  font-weight: 500;
-  white-space: nowrap;
-  padding: 0 0.2em 0.04em;
-  border-radius: 0.22em;
-  background: var(--dash-chip);
-  box-shadow: inset 0 0 0 1px var(--dash-rule);
+  background: var(--dash-menu);
+  color: var(--dash-ink);
+  box-shadow: 0 0 0 1px var(--dash-rule);
 }
 
 .land-panel-tiles {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 0 22px;
-  margin-top: 30px;
+  border-bottom: 1px solid var(--dash-rule);
 }
 
 .land-panel-tile {
+  position: relative;
+  min-width: 0;
   margin: 0;
-  padding: 12px 0 0;
+  padding: var(--space-4);
   border: 0;
-  border-top: 1px solid var(--dash-rule);
+  border-left: 1px solid var(--dash-rule);
   background: none;
-  color: inherit;
+  color: var(--dash-ink-2);
   font: inherit;
   text-align: left;
   cursor: pointer;
+  transition: background-color 120ms ease;
 }
 
+.land-panel-tile:first-child {
+  border-left: 0;
+}
+
+/* The selected tile: the data line on its top edge, and a soft tint that fades down from it. */
 .land-panel-tile[aria-pressed="true"] {
-  border-top: 2px solid var(--dash-ink);
-  padding-top: 11px;
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--dash-data) 8%, transparent), transparent 80%);
+  box-shadow: inset 0 2px 0 var(--dash-data);
 }
 
 .land-panel-tile span {
   display: block;
-  font-size: 13px;
-  color: var(--dash-ink-2);
+  overflow: hidden;
+  font-size: var(--t-13);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.land-panel-tile[aria-pressed="true"] span {
+  color: var(--dash-ink);
 }
 
 .land-panel-tile strong {
   display: block;
-  margin-top: 2px;
-  font-size: clamp(22px, 2.4vw, 32px);
+  font-size: var(--t-28);
+  line-height: 2.125rem;
   font-weight: 500;
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
+  color: var(--dash-ink);
+  white-space: nowrap;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .land-panel-tile:hover {
+    background-color: var(--dash-wash);
+  }
+
+  .land-panel-tile:hover span {
+    color: var(--dash-ink);
+  }
 }
 
 .land-panel-chart {
   position: relative;
-  height: clamp(150px, 20vw, 240px);
-  margin-top: 30px;
-  border-bottom: 1px solid var(--dash-ink);
+  height: 220px;
+  margin: 28px var(--space-4) 0;
+  outline-offset: 6px;
   touch-action: pan-y;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
-.land-panel-bars {
+.land-panel-grid {
+  position: absolute;
+  left: 40px;
+  right: 0;
+  border-top: 1px dashed color-mix(in srgb, var(--dash-ink) 11%, transparent);
+  pointer-events: none;
+}
+
+.land-panel-grid--half {
+  top: 50%;
+}
+
+.land-panel-grid--zero {
+  top: 100%;
+  border-top: 1px solid color-mix(in srgb, var(--dash-ink) 30%, transparent);
+}
+
+/* In the gutter of 40px at the left, centred on its line. */
+.land-panel-grid-label {
+  position: absolute;
+  top: 0;
+  right: 100%;
+  margin-right: var(--space-2);
+  transform: translateY(-50%);
+  font-size: var(--t-12);
+  line-height: 1;
+  color: var(--dash-ink-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.land-panel-plot {
+  position: absolute;
+  inset: 0 0 0 40px;
+}
+
+.land-panel-svg {
   position: absolute;
   inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.land-panel-line {
+  fill: none;
+  stroke: var(--dash-data);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+/* The way to today: the day that still fills. */
+.land-panel-line--partial {
+  stroke-dasharray: 0.1 4.5;
+}
+
+.land-panel-area {
+  stroke: none;
+}
+
+.land-panel-fill-top {
+  stop-color: var(--dash-data);
+  stop-opacity: var(--dash-area-top);
+}
+
+.land-panel-fill-end {
+  stop-color: var(--dash-data);
+  stop-opacity: 0;
+}
+
+.land-panel-dot {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  margin: -4.5px 0 0 -4.5px;
+  border: 1.5px solid var(--dash-surface);
+  border-radius: 50%;
+  background: var(--dash-data);
+  pointer-events: none;
+}
+
+.land-panel-dot--partial {
+  border-color: var(--dash-data);
+  background: var(--dash-surface);
+}
+
+/* The point under the pointer, with a soft ring. */
+.land-panel-dot--on {
+  width: 9px;
+  height: 9px;
+  margin: -6.5px 0 0 -6.5px;
+  border-width: 2px;
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--dash-data) 16%, transparent);
+}
+
+.land-panel-guide {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 1px dashed color-mix(in srgb, var(--dash-ink-3) 60%, transparent);
+  pointer-events: none;
+}
+
+.land-panel-tip {
+  position: absolute;
+  top: -6px;
+  z-index: 1;
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  align-items: end;
-  gap: clamp(2px, 0.6vw, 8px);
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--dash-rule);
+  border-radius: 10px;
+  background: var(--dash-menu);
+  box-shadow: var(--dash-menu-shadow);
+  font-size: var(--t-13);
+  color: var(--dash-ink-2);
+  white-space: nowrap;
+  transform: translateX(14px);
+  pointer-events: none;
 }
 
-.land-panel-bar {
-  position: relative;
-  min-height: 2px;
-  border-radius: 5px 5px 0 0;
-  background: var(--dash-ink);
-  transition:
-    opacity 0.15s,
-    background 0.1s;
+.land-panel-tip--left {
+  transform: translateX(calc(-100% - 14px));
 }
 
-.land-panel-chart--scrub .land-panel-bar {
-  opacity: 0.2;
+.land-panel-tip-date {
+  font-weight: 500;
 }
 
-.land-panel-chart--scrub .land-panel-bar--on {
-  opacity: 1;
+.land-panel-tip-val b {
+  font-size: var(--t-20);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--dash-ink);
+  font-variant-numeric: tabular-nums;
 }
 
-.land-panel-bar--today {
-  background: var(--dash-accent);
+/* A quiet line on the zero line: why the plot, or a part of it, has no line. */
+.land-panel-note {
+  position: absolute;
+  bottom: 6px;
+  left: 48px;
+  font-size: var(--t-12);
+  line-height: 1;
+  color: var(--dash-ink-3);
+  white-space: nowrap;
+  pointer-events: none;
 }
 
 .land-panel-you {
   position: absolute;
   right: 0;
-  bottom: calc(100% + 10px);
-  max-width: calc(100vw - 48px);
-  padding: 5px 10px;
+  margin-top: -14px;
+  padding: 4px 9px;
   border-radius: var(--radius-full);
-  background: var(--dash-accent);
-  color: var(--dash-paper);
-  font: 500 12px var(--font-dash);
+  background: var(--dash-data);
+  color: var(--dash-surface);
+  font-size: var(--t-12);
+  font-weight: 500;
+  line-height: 1.2;
   white-space: nowrap;
+  transform: translateY(-100%);
+  pointer-events: none;
+}
+
+.land-panel-chart--scrub .land-panel-you {
+  display: none;
 }
 
 .land-panel-axis {
-  display: flex;
-  justify-content: space-between;
-  padding: 10px 0 22px;
-  font-family: var(--font-mono);
-  font-size: 12px;
+  padding: 10px var(--space-4) var(--space-4) 56px;
+  font-size: var(--t-12);
   color: var(--dash-ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.land-panel-axis-track {
+  position: relative;
+  height: 1lh;
+}
+
+.land-panel-axis-label {
+  position: absolute;
+  white-space: nowrap;
+}
+
+.land-panel-axis-label--end {
+  right: 0;
+  color: var(--dash-ink);
+  font-weight: 500;
+}
+
+/* The quiet link under the panel. */
+.land-panel-more {
+  margin: 14px 0 22px;
+  font-family: var(--font-dash);
+  font-size: var(--t-14);
+  text-align: right;
+}
+
+.land-panel-more a {
+  color: var(--dash-ink-2);
+  text-decoration: underline;
+  text-decoration-color: var(--dash-rule);
+  text-underline-offset: 3px;
+}
+
+.land-panel-more a:hover {
+  color: var(--dash-ink);
 }
 
 .land-panel-range-btn:focus-visible,
 .land-panel-tile:focus-visible,
-.land-panel-chart:focus-visible {
+.land-panel-chart:focus-visible,
+.land-panel-more a:focus-visible {
   outline: 2px solid var(--dash-ink);
   outline-offset: 3px;
 }
 
+.land-panel-tile:focus-visible {
+  outline-offset: -2px;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .land-panel-range-btn,
-  .land-panel-bar {
+  .land-panel-tile {
     transition: none;
   }
 }
@@ -208,15 +375,55 @@
     display: none;
   }
 
-  .land-panel-top {
-    padding: 12px 16px;
+  .land-panel-chart {
+    height: 180px;
   }
 
+  .land-panel-tile {
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .land-panel-tile strong {
+    font-size: var(--t-20);
+    line-height: 1.75rem;
+  }
+}
+
+/* A phone: two columns of tiles. The fifth tile would stand alone, so it does not show. */
+@media (max-width: 699px) {
   .land-panel-tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .land-panel-tile:nth-child(5) {
+    display: none;
+  }
+
+  .land-panel-tile:nth-child(odd) {
+    border-left: 0;
+  }
+
+  .land-panel-tile:nth-child(n + 3) {
+    border-top: 1px solid var(--dash-rule);
+  }
+}
+
+@media (max-width: 540px) {
+  .land-panel-axis-track {
+    display: flex;
+    justify-content: space-between;
+    gap: 2px;
+  }
+
+  .land-panel-axis-label {
+    position: static;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* The days before the first stored day are too narrow for the note. */
+  .land-panel-note--lead {
     display: none;
   }
 }

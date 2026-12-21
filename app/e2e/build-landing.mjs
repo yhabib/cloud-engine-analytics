@@ -4,9 +4,12 @@ import { build } from "../../landing/build.ts";
 const stubApi = {
   name: "stub-api",
   setup(build) {
-    build.onResolve({ filter: /^@cloud-engine-analytics\/shared\/api\.(js|ts)$/ }, () => ({
-      path: fileURLToPath(new URL("./stub-api.ts", import.meta.url)),
-    }));
+    const stub = () => ({ path: fileURLToPath(new URL("./stub-api.ts", import.meta.url)) });
+    build.onResolve({ filter: /^@cloud-engine-analytics\/shared\/api\.(js|ts)$/ }, stub);
+    // The hero panel of the landing page has its own small client.
+    build.onResolve({ filter: /^\.\/query\.ts$/ }, (args) =>
+      /[\\/]landing[\\/]preview$/.test(args.resolveDir) ? stub() : null,
+    );
   },
 };
 
