@@ -29,6 +29,8 @@ export function Tabs(props: {
   onSelect?: (id: string) => void;
   // A panel of the full width: its tabs stay in a row down to a phone.
   wide?: boolean;
+  // The panel shows a choice of the user (a tab, an opened row), not what a new load shows.
+  picked?: boolean;
 }) {
   const [own, setOwn] = useState(props.tabs[0]?.id);
   const selected = props.selected ?? own;
@@ -58,7 +60,10 @@ export function Tabs(props: {
     </>
   );
   return (
-    <section class={framed(`ledger-section ledger-section--${props.name}`, "panel")}>
+    <section
+      class={framed(`ledger-section ledger-section--${props.name}`, "panel")}
+      data-picked={props.picked || undefined}
+    >
       <div class={framed("ledger-head", "panel-head")}>
         <h2 class={framed("ledger-title", "panel-title")}>{props.title}</h2>
         <div

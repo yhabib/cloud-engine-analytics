@@ -65,6 +65,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ### Changed
 
+- Dashboard app: a reload, or a way back to a page in the same tab, shows a loading frame with the size and the tabs of the last report, so nothing moves when the data arrives. For this the app keeps the shape of the last view (panel heights, row counts, tab names, the count of sites) in `sessionStorage`. It keeps no number of a report, and sign-out removes it.
 - Site page: the Locations panel has no note on the source of the countries. The line "Countries are known for X of Y visitors." stays. The landing page says that the country comes from the IP address at the gateway and that the IP address is not stored.
 - Dashboard app: a visual polish round. The line of the period before is dashed, a change shows as a small tinted chip, the selected tile has a soft tint, the panels have a quiet shadow, the chart has a dashed grid and a halo on the hover point, and the dark theme has bluer bars. A focused field has an ink ring (red means only an error), and a switch that is on is ink.
 - Landing page: the dashboard section shows the numbers with their change in place of the sentence that the dashboard no longer has. Its title is "One page. Each number that you need.".

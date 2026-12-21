@@ -491,3 +491,227 @@ test("a failed load after the first one keeps the report and offers Retry", asyn
   await expect(page.locator(".is-stale")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "7 days", exact: true })).toHaveAttribute("aria-pressed", "true");
 });
+
+// The shape memory (lib/shape.ts): the page keeps the sizes and the tab names of the last report, never a number.
+const shapes = (page: Page) =>
+  page.evaluate(() =>
+    Object.keys(sessionStorage)
+      .filter((key) => key.startsWith("shape:"))
+      .map((key) => `${key} ${JSON.parse(sessionStorage.getItem(key) ?? "{}").p ? "private" : "public"}`),
+  );
+const WHOLE = [...FIRST_VIEW, ".ledger-section--pages .ledger-tab", ...UNDER];
+
+for (const viewport of VIEWPORTS) {
+  test(`${viewport.width} px: a reload shows a frame with the exact shape of the last report`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    // Each list is longer than the 3 rows of the default frame.
+    await slowPage(page, { ...BACK, "e2e-more-pages": "12", "e2e-referrers": MANY });
+    await page.addInitScript((whole) => {
+      const read = () =>
+        whole
+          .flatMap((selector) =>
+            [...document.querySelectorAll<HTMLElement>(selector)]
+              .filter((el) => el.offsetParent !== null)
+              .map((el) => {
+                const box = el.getBoundingClientRect();
+                const text = el.children.length === 0 && el.textContent;
+                const end = text ? `"${text}"` : `${Math.round(box.width)}x${Math.round(box.height)}`;
+                return `${selector} ${Math.round(box.left)},${Math.round(box.top + scrollY)} ${end}`;
+              }),
+          )
+          .join("\n");
+      window.__under = [];
+      const tick = () => {
+        if (document.querySelector(".ledger-grid")) {
+          const now = read();
+          if (window.__under.at(-1) !== now) window.__under.push(now);
+        }
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    }, WHOLE);
+    await page.goto("/site/?id=landing");
+    await expect(page.locator(".ledger-row .ledger-key").first()).toBeVisible();
+    await expect.poll(() => shapes(page)).toEqual(["shape:/site/?id=landing private"]);
+    // The memory holds sizes, counts and tab names. No number of the report is in it.
+    const stored = await page.evaluate(() => sessionStorage.getItem("shape:/site/?id=landing") ?? "");
+    expect(Object.keys(JSON.parse(stored).d).sort()).toEqual([
+      "conversions",
+      "devices",
+      "locations",
+      "pages",
+      "sources",
+    ]);
+    expect(stored).not.toMatch(/more-|example|\/pricing/);
+
+    await page.reload();
+    await expect(page.locator(".ledger-rows--frame").first()).toBeVisible();
+    await expect(page.locator(".ledger-row .ledger-key").first()).toBeVisible();
+    await quiet(page);
+    const layouts = await page.evaluate(() => window.__under);
+    const [frame, ...later] = layouts.map((layout) => layout.split("\n"));
+    const moved = later.map((lines) =>
+      [
+        ...frame.filter((line) => !lines.includes(line)).map((line) => `- ${line}`),
+        ...lines.filter((line) => !frame.includes(line)).map((line) => `+ ${line}`),
+      ].join("\n"),
+    );
+    expect(moved.join("\n\n"), "the blocks that differ from the frame").toBe("");
+    await expectNoShift(page);
+  });
+}
+
+test("the shape memory of a private site ends at sign-out", async ({ page }) => {
+  await page.goto("/site/?id=shop");
+  await expect(page.locator(".ledger-row .ledger-key").first()).toBeVisible();
+  await expect.poll(() => shapes(page)).toEqual(["shape:/site/?id=shop private"]);
+  await page
+    .locator("header.dash-top")
+    .getByRole("button", { name: /^Account:/ })
+    .click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  await expect(page.locator("header.dash-top").getByRole("button", { name: "Sign in", exact: true })).toHaveCount(1);
+  expect(await shapes(page)).toEqual([]);
+  // The report that leaves the screen writes nothing after the sign-out.
+  await page.waitForTimeout(800);
+  expect(await shapes(page)).toEqual([]);
+});
+
+const TALL = { h: 900, n: 9, tabs: ["Secret"], sel: 0 };
+const entry = (p: string) => JSON.stringify({ w: 1440, p, d: { sources: TALL, pages: TALL } });
+
+for (const who of ["a signed-out visitor", "another identity"]) {
+  test(`${who} gets no shape that a signed-in visitor left in the tab`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const signedOut = who === "a signed-out visitor";
+    await page.addInitScript(
+      ({ value, signedOut }) => {
+        // The flag of the last visit says "signed in" in both cases: the page learns the truth from the sign-in code.
+        localStorage.setItem("signed-in", "1");
+        if (signedOut) localStorage.setItem("e2e-signed-out", "1");
+        localStorage.setItem("e2e-hold-stats", "1");
+        if (!sessionStorage.getItem("seeded")) sessionStorage.setItem("shape:/site/?id=landing", value);
+        sessionStorage.setItem("seeded", "1");
+      },
+      { value: entry("other-principal"), signedOut },
+    );
+    await page.goto("/site/?id=landing");
+    // The frame has its default shape: the real tabs and 3 rows.
+    const sources = page.locator(".ledger-section--sources");
+    await expect(sources.locator(".ledger-rows--frame .ledger-row")).toHaveCount(3);
+    await expect(sources.locator(".ledger-tab").first()).toHaveText("Channels");
+    expect(await shapes(page)).toEqual([]);
+  });
+}
+
+test("a shape from another version of the app does not break the frame", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("e2e-hold-stats", "1");
+    sessionStorage.setItem(
+      "shape:/site/?id=landing",
+      JSON.stringify({ w: innerWidth, p: "", d: { sources: { h: "x", tabs: 4 }, pages: null, devices: [1] } }),
+    );
+    localStorage.setItem("e2e-signed-out", "1");
+  });
+  await page.goto("/site/?id=landing");
+  await expect(page.locator(".ledger-section--sources .ledger-rows--frame .ledger-row")).toHaveCount(3);
+  await expect(page.locator(".ledger-section--devices .ledger-tab").first()).toHaveText("Browsers");
+});
+
+test("a reload of the sites page shows one waiting row for each site of the last visit", async ({ page }) => {
+  await slowPage(page, BACK);
+  await page.goto("/");
+  await expect(page.locator(".s-list:not([aria-busy]) .s-row").first()).toBeVisible();
+  const count = await page.locator(".s-list .s-row:not(.s-row--add)").count();
+  expect(count).toBeGreaterThan(1);
+  await expect.poll(() => shapes(page)).toEqual(["shape:/ private"]);
+  await page.reload();
+  // Before the list of IDs arrives, the rows have no name.
+  await expect(page.locator(".s-row.is-placeholder:not([data-site-placeholder])")).toHaveCount(count);
+  await expect(page.locator(".s-list:not([aria-busy]) .s-row").first()).toBeVisible();
+});
+
+// The stored shape of a panel, for the address that has `part` in it.
+const storedPanel = (page: Page, part: string, name: string) =>
+  page.evaluate(
+    ({ part, name }) => {
+      const key = Object.keys(sessionStorage).find(
+        (k) => k.startsWith("shape:") && (part ? k.includes(part) : !k.includes("range=")),
+      );
+      return key ? JSON.parse(sessionStorage.getItem(key) ?? "{}").d?.[name] : undefined;
+    },
+    { part, name },
+  );
+
+test("the shape memory keeps the natural height of a panel, not the room of a longer list before", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript((many) => localStorage.setItem("e2e-referrers", many), MANY);
+  await page.goto("/site/?id=landing");
+  const sources = page.locator(".ledger-section--sources");
+  await expect.poll(() => storedPanel(page, "", "sources")).toBeTruthy();
+  // The Referrers tab has 8 rows: the two panels of the row keep its room.
+  await sources.getByRole("tab", { name: "Referrers" }).click();
+  await sources.getByRole("tab", { name: "Channels" }).click();
+  const natural = (await storedPanel(page, "", "sources")).h;
+  await page.keyboard.press("w");
+  await expect(page).toHaveURL(/range=7d/);
+  await expect.poll(() => storedPanel(page, "range=7d", "sources")).toBeTruthy();
+  expect((await storedPanel(page, "range=7d", "sources")).h).toBeLessThanOrEqual(natural);
+});
+
+test("the shape memory does not keep a Conversions tab that the visitor chose", async ({ page }) => {
+  await page.goto("/site/?id=landing");
+  const conversions = page.locator(".ledger-section--conversions");
+  await expect.poll(() => storedPanel(page, "", "conversions")).toBeTruthy();
+  const before = await storedPanel(page, "", "conversions");
+  await conversions.getByRole("tab", { name: "Notes" }).click();
+  // A new range renders the report again, with Notes still shown.
+  await page.keyboard.press("w");
+  await expect(page).toHaveURL(/range=7d/);
+  await expect.poll(() => storedPanel(page, "range=7d", "sources")).toBeTruthy();
+  expect(await storedPanel(page, "range=7d", "conversions")).toBeUndefined();
+  expect(await storedPanel(page, "", "conversions")).toEqual(before);
+});
+
+test("the measure for the shape memory does not move a page that is scrolled to its end", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript((many) => localStorage.setItem("e2e-referrers", many), MANY);
+  await page.goto("/site/?id=landing");
+  const sources = page.locator(".ledger-section--sources");
+  await expect.poll(() => storedPanel(page, "", "sources")).toBeTruthy();
+  // The two panels of the first row keep the room of the 8 referrers.
+  await sources.getByRole("tab", { name: "Referrers" }).click();
+  await sources.getByRole("tab", { name: "Channels" }).click();
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  const end = await page.evaluate(() => scrollY);
+  expect(end).toBeGreaterThan(0);
+  await page.keyboard.press("w");
+  await expect.poll(() => storedPanel(page, "range=7d", "sources")).toBeTruthy();
+  expect(await page.evaluate(() => scrollY)).toBe(end);
+});
+
+test("the shape memory keeps no panel of the grid while a chosen tab can stretch it", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/site/?id=landing");
+  await expect.poll(() => storedPanel(page, "", "devices")).toBeTruthy();
+  const before = await storedPanel(page, "", "devices");
+  // The map is higher than the list of Devices beside it.
+  await page.locator(".ledger-section--locations").getByRole("tab", { name: "Map" }).click();
+  await page.keyboard.press("w");
+  await expect.poll(() => storedPanel(page, "range=7d", "conversions")).toBeTruthy();
+  expect(await storedPanel(page, "range=7d", "devices")).toBeUndefined();
+  expect(await storedPanel(page, "", "devices")).toEqual(before);
+});
+
+test("the shape memory does not keep Conversions while an event is open", async ({ page }) => {
+  await page.goto("/site/?id=landing");
+  await expect.poll(() => storedPanel(page, "", "conversions")).toBeTruthy();
+  const before = await storedPanel(page, "", "conversions");
+  const events = page.locator(".ledger-section--conversions");
+  await events.getByRole("tab", { name: "Events" }).click();
+  await events.getByRole("button", { name: "Select signup", exact: true }).click();
+  await expect(page.locator(".ledger-section--event-props")).toBeVisible();
+  // The report renders again for the open event. The shape of the address stays as it was.
+  await page.waitForTimeout(800);
+  expect(await storedPanel(page, "", "conversions")).toEqual(before);
+});

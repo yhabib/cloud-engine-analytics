@@ -13,6 +13,7 @@ import { useClient } from "../components/useClient.ts";
 import { pageCanisterId } from "../lib/canister-id.ts";
 import { docsUrl } from "../lib/docs-url.ts";
 import { addSiteLink, canisterParam } from "../lib/links.ts";
+import { readShape, writeShape } from "../lib/shape.ts";
 import { settingsPath } from "../lib/shared.ts";
 import { ownerCommand } from "../lib/onboarding.ts";
 import { DEFAULT_SORT, filterSites, hourLabel, siteSummary, SORTS, type SortId, sortSites } from "../lib/overview.ts";
@@ -94,6 +95,11 @@ export function SitesPage() {
   }, []);
 
   const ready = state.status === "ready";
+  // The count of rows is kept for the next load in this tab, so the list waits at its full height.
+  const rows = state.status === "ready" ? state.sites.length : 0;
+  useEffect(() => {
+    if (rows > 0) writeShape(rows);
+  }, [rows]);
   useEffect(() => {
     if (ready) prefetchSitePage();
   }, [ready]);
@@ -213,6 +219,7 @@ export function SitesPage() {
             <>
               <SitesLoading
                 ids={state.status === "loading-overview" ? state.ids : null}
+                count={Math.min(Math.max(Math.floor(Number(readShape(mayOwn))) || 1, 1), 100)}
                 hosts={state.status === "loading-overview" ? state.owner : mayOwn}
               />
               {state.status === "loading-overview" && state.owner && state.ids.length <= ADD_ROW_MAX && (

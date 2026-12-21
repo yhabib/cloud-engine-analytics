@@ -6,7 +6,7 @@ import { SiteSwitcher, type SiteSwitcherHandle } from "../components/SiteSwitche
 import { Notice } from "../components/Notice.tsx";
 import { Notices } from "../components/Notices.tsx";
 import { PaletteHost, usePalette } from "../components/PaletteHost.tsx";
-import { useAuth } from "../components/useAuth.ts";
+import { signedInHint, useAuth } from "../components/useAuth.ts";
 import { useClient } from "../components/useClient.ts";
 import { pageCanisterId } from "../lib/canister-id.ts";
 import { docsUrl } from "../lib/docs-url.ts";
@@ -14,6 +14,7 @@ import { NO_SITE, NOT_PUBLIC } from "../lib/errors.ts";
 import { FILTER_RANGE_TOO_LARGE } from "../lib/filters.ts";
 import { canisterParam } from "../lib/links.ts";
 import { kindOf } from "../lib/series.ts";
+import { readShape, shapeState } from "../lib/shape.ts";
 import { siteToday } from "../lib/site-zone.ts";
 import { reportStatus } from "../lib/status.ts";
 import {
@@ -26,7 +27,7 @@ import {
   sitePath,
 } from "../lib/shared.ts";
 import { readSingleKeys, shortcutOf, writeSingleKeys } from "../lib/shortcuts.ts";
-import { ActiveFilters, type FrameTab, PanelFrame } from "./BarList.tsx";
+import { ActiveFilters, type FrameTab, PanelFrame, panelShape } from "./BarList.tsx";
 import { ChartPanel, OverviewFrame } from "./ChartPanel.tsx";
 import { CompareMenu } from "./CompareMenu.tsx";
 import { ControlBar } from "./ControlBar.tsx";
@@ -214,7 +215,14 @@ function SiteView({ site }: { site: string }) {
     body = <Notice text={NO_CANISTER} action={{ label: "Read the docs", href: docsUrl() }} />;
   } else if (stats && panels) {
     body = (
-      <Report state={view} stats={stats} actions={actions} noteRequest={noteRequest} movers={moversDue(state, view)} />
+      <Report
+        state={view}
+        stats={stats}
+        actions={actions}
+        noteRequest={noteRequest}
+        movers={moversDue(state, view)}
+        complete={!state.loading && !state.failed}
+      />
     );
   } else if (stats) {
     body = <ReportFrame state={state} movers={moversDue(state, view) !== "off"} />;
@@ -460,21 +468,38 @@ function useKeptRoom() {
   return grid;
 }
 
+// Reads the shape of each panel from the page, a moment after the report is complete, and keeps it for the next load.
+function useShapeRecord(root: { current: HTMLDivElement | null }, complete: boolean) {
+  useEffect(() => {
+    if (!complete) return;
+    // A sign-out while the timer waits: the report of the old state must not be kept under the new one.
+    const state = shapeState();
+    const timer = setTimeout(() => {
+      // The chunk of the Conversions panel: it is on the page by now.
+      void import("./ledger.ts").then((m) => m.recordShape(root.current?.parentElement, state));
+    }, 300);
+    return () => clearTimeout(timer);
+  });
+}
+
 function Report({
   state,
   stats,
   actions,
   noteRequest,
   movers,
+  complete,
 }: {
   state: SiteState;
   stats: NonNullable<SiteState["stats"]>;
   actions: SiteActions;
   noteRequest: NoteRequest | null;
   movers: "off" | "frame" | "on";
+  complete: boolean;
 }) {
   const onFilter = state.range === "realtime" ? undefined : actions.setFilter;
   const grid = useKeptRoom();
+  useShapeRecord(grid, complete);
   return (
     <div class="ledger-parts">
       <ActiveFilters.Provider
@@ -542,11 +567,15 @@ const DEVICES = tabs("Browsers,Systems,Screens");
 // The report before the first answer: each panel with its real head, and rows that wait.
 function ReportFrame({ state, movers }: { state: SiteState; movers: boolean }) {
   const realtime = state.range === "realtime";
-  // The tabs of an owner. A viewer has fewer.
-  const conversions: FrameTab[] = (realtime ? ["Events"] : ["Goals", "Events", "Funnels"]).map((title) => ({
-    id: title,
-    title,
-  }));
+  // With no shape, a guess: a signed-in visitor is most often an owner, who has each tab. A guest has Events.
+  const conversions: FrameTab[] = (realtime || !signedInHint() ? ["Events"] : ["Goals", "Events", "Funnels"]).map(
+    (title) => ({
+      id: title,
+      title,
+    }),
+  );
+  // The shape of the last view of this address, if the browser has it.
+  const shape = readShape(signedInHint()) as Record<string, unknown> | null;
   return (
     <div class="ledger-parts" aria-busy="true">
       <div class="ledger" aria-hidden="true">
@@ -556,15 +585,21 @@ function ReportFrame({ state, movers }: { state: SiteState; movers: boolean }) {
           </div>
         )}
         <div class="ledger-grid ledger-grid--fit">
-          <PanelFrame title="Sources" name="sources" tabs={SOURCES} />
-          <PanelFrame title="Pages" name="pages" tabs={PAGES} />
+          <PanelFrame title="Sources" name="sources" shape={panelShape(shape?.sources)} tabs={SOURCES} />
+          <PanelFrame title="Pages" name="pages" shape={panelShape(shape?.pages)} tabs={PAGES} />
           <div class="ledger-slot">
-            <PanelFrame title="Locations" name="locations" tabs={PLACES} />
+            <PanelFrame title="Locations" name="locations" shape={panelShape(shape?.locations)} tabs={PLACES} />
           </div>
-          <PanelFrame title="Devices" name="devices" tabs={DEVICES} />
+          <PanelFrame title="Devices" name="devices" shape={panelShape(shape?.devices)} tabs={DEVICES} />
         </div>
         <div class="ledger-slot ledger-slot--conversions">
-          <PanelFrame title="Conversions" name="conversions" tabs={conversions} wide />
+          <PanelFrame
+            title="Conversions"
+            name="conversions"
+            shape={panelShape(shape?.conversions)}
+            tabs={conversions}
+            wide
+          />
         </div>
       </div>
     </div>

@@ -70,5 +70,15 @@ export function Conversions(props: {
     });
   }
 
-  return <Tabs title="Conversions" name="conversions" tabs={tabs} selected={selected} onSelect={setPicked} wide />;
+  return (
+    <Tabs
+      title="Conversions"
+      name="conversions"
+      tabs={tabs}
+      selected={selected}
+      onSelect={setPicked}
+      picked={selected !== first || state.eventProps.event !== null}
+      wide
+    />
+  );
 }
