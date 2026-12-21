@@ -520,7 +520,8 @@ test("documents the Engagement tab of the Pages panel", () => {
   assert.ok(text.includes("Engagement tab"));
   assert.ok(lower.includes("time on page"));
   assert.ok(lower.includes("scroll depth"));
-  assert.ok(html.includes('data-auto-events="engagement"'));
+  assert.ok(!html.includes('data-auto-events="engagement"'));
+  assert.ok(text.includes("The tracker does not send the engagement beacon yet"));
 });
 
 test("has a countries-from-ip section that names the gateway header", () => {
