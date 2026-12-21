@@ -95,13 +95,12 @@ test("has the tracker tag for the landing site", () => {
   assert.equal(tag.attrs["data-canister-url"], "%ANALYTICS_URL%");
 });
 
-test("has the twelve sections in order", () => {
+test("has the eleven sections in order", () => {
   assert.deepEqual(
     tags.filter((t) => t.name === "section").map((t) => t.attrs["aria-labelledby"]),
     [
       "install-title",
       "script-title",
-      "package-title",
       "recipes-title",
       "goals-title",
       "funnels-title",
@@ -158,22 +157,6 @@ test("snippets and key terms are present", () => {
   ]) {
     assert.ok(text.includes(t), t);
   }
-});
-
-test("the package section explains installation and tracking", () => {
-  const section = visibleText(sectionOf("package-title"));
-  for (const term of [
-    "Install with the npm package",
-    "npm install cloud-engine-analytics",
-    'import { init } from "cloud-engine-analytics"',
-    "canisterUrl",
-    "pathPatterns",
-    "hashRoutes",
-    "tracker.track(",
-  ]) {
-    assert.ok(section.includes(term), term);
-  }
-  assert.doesNotMatch(visibleText(sectionOf("recipes-title")), /package|cloud-engine-analytics/i);
 });
 
 test("no bare cea.track calls and script section documents stub, classic script and replaceState", () => {
@@ -421,13 +404,12 @@ test("the page uses the landing look: no old classes, land-h2, table of contents
   for (const old of ["card", "card__body", "snippet", "copy__button", "page__heading"])
     assert.ok(!tags.some((t) => classes(t).includes(old)), old);
   const h2s = tags.filter((t) => t.name === "h2");
-  assert.equal(h2s.length, 12);
+  assert.equal(h2s.length, 11);
   for (const t of h2s) assert.ok(classes(t).includes("land-h2"));
   const ids = h2s.map((t) => t.attrs.id);
   assert.deepEqual(ids, [
     "install-title",
     "script-title",
-    "package-title",
     "recipes-title",
     "goals-title",
     "funnels-title",
@@ -507,7 +489,6 @@ test("documents the cea_ignore opt-out and the localhost test mode", () => {
 test("documents the automatic outbound link and download events", () => {
   assert.ok(html.includes('data-auto-events="outbound,downloads"'));
   assert.ok(text.includes("https://<your-dashboard-id>.icp.net/tracker.auto.js"));
-  assert.ok(text.includes("autoEvents"));
   assert.ok(tags.some((t) => t.name === "h3" && t.attrs.id === "docs-auto-events"));
   const ids = new Set(tags.map((t) => t.attrs.id));
   const copies = tags.filter((t) => typeof t.attrs["data-copy"] === "string");
