@@ -108,6 +108,9 @@ export function useOverview(client: FullClient | null, signedIn: boolean): { sta
       }
 
       if (ids.length === 0) {
+        // No site shows: the page says if the dashboard is new. A page that shows public sites does not ask.
+        if (!signedIn) await loadHasOwner(client);
+        if (cancelled) return;
         setState(signedIn ? { status: "empty-owner" } : { status: "empty-guest" });
         return;
       }

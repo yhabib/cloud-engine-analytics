@@ -73,7 +73,7 @@ test("segmented sort keeps new sites last and shows silent trackers", async ({ p
   await expect(sort.getByRole("button", { name: "Name", pressed: true })).toBeFocused();
   await expect(rows).toHaveText(["landing", "retired", "shop", "beta"]);
   const newSite = page.locator(".s-list li").last();
-  await expect(newSite.getByText("Waiting for the first page view.")).toBeVisible();
+  await expect(newSite.getByText("Waiting for the first visit.")).toBeVisible();
   await newSite.getByRole("button", { name: "Copy" }).click();
   await expect(newSite.getByRole("button", { name: "Copied" })).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('data-site-id="beta"');

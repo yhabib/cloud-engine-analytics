@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { docsUrl } from "./docs-url.ts";
+import { docsPart, docsUrl } from "./docs-url.ts";
 
 const README = "https://github.com/yhabib/cloud-engine-analytics#readme";
 const fake = (content: string | null) =>
@@ -32,5 +32,14 @@ describe("docsUrl", () => {
     const root = join(import.meta.dirname, "..");
     const bad = sources(root).filter((f) => readFileSync(f, "utf8").includes("/docs/index.html"));
     expect(bad).toEqual([]);
+  });
+});
+
+describe("docsPart", () => {
+  it("adds the part to a link with no fragment", () => {
+    expect(docsPart("csp-title", "https://abc.icp.net/docs/")).toBe("https://abc.icp.net/docs/#csp-title");
+  });
+  it("replaces the fragment of the fallback", () => {
+    expect(docsPart("csp-title", README)).toBe("https://github.com/yhabib/cloud-engine-analytics#csp-title");
   });
 });

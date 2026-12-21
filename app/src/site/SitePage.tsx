@@ -252,7 +252,7 @@ function SiteView({ site }: { site: string }) {
   } else if (status === "not-found") {
     body = allSites(NO_SITE, canister ?? undefined);
   } else if (status === "waiting") {
-    body = <Waiting site={site} canisterId={canisterId} />;
+    body = <Waiting site={site} canisterId={canisterId} client={client} />;
   } else if (status === "error") {
     const err = state.error;
     const notPublic = err === NOT_PUBLIC;
@@ -317,6 +317,8 @@ function SiteView({ site }: { site: string }) {
           <Header state={view} />
         </div>
         {!closed && (
+        {/* A site with no data: the controls keep their room and show when the first visit comes. */}
+        <div class={status === "waiting" ? "bar-slot is-waiting" : "bar-slot"}>
           <ControlBar
             state={bar}
             actions={actions}
@@ -332,6 +334,7 @@ function SiteView({ site }: { site: string }) {
             }
             share={<Share state={view} />}
           />
+        </div>
         )}
         {/* The skip link of the header leads here: the tiles are the first content. */}
         <div class="dash-wrap" id="content" tabIndex={-1}>
