@@ -147,8 +147,12 @@ function sitesWith(sites: readonly string[], site: string): string[] {
   return site && !sites.includes(site) ? [...sites, site] : [...sites];
 }
 
+// The first view asks for these before the site zone is known.
+const WARM_METHODS = ["stats", "filteredStats", "hourly", "realtime", "conversions", "funnel", "live"] as const;
+type AnyQuery = (...args: unknown[]) => unknown;
+
 export function createSiteStore({
-  client,
+  client: source,
   site,
   canister,
   signedIn,
@@ -194,6 +198,30 @@ export function createSiteStore({
       eventProps: IDLE_EVENT_PROPS,
       funnels: NO_FUNNELS,
     };
+  };
+
+  // The queries that `start()` sends with the guess that the site zone is UTC, by method and arguments.
+  // `null` after the first load, and when the guess is wrong.
+  let warm: Map<string, Promise<unknown>> | null = null;
+  const warmKey = (method: string, args: unknown[]) => JSON.stringify([method, args]);
+  // The same client, but a query that `start()` sent before gives that answer, one time.
+  const client: FullClient | null = source && Object.create(source);
+  for (const method of WARM_METHODS) {
+    if (!source || !client) break;
+    (client as unknown as Record<string, AnyQuery>)[method] = (...args) => {
+      const key = warmKey(method, args);
+      const sent = warm?.get(key);
+      if (!sent) return (source[method] as AnyQuery)(...args);
+      warm?.delete(key);
+      return sent;
+    };
+  }
+  const ask = (method: (typeof WARM_METHODS)[number], ...args: unknown[]) => {
+    if (!source || !warm) return;
+    const answer = Promise.resolve().then(() => (source[method] as AnyQuery)(...args));
+    // A reader of the answer gets the error. An answer that no one reads must not be an unhandled error.
+    answer.catch(() => {});
+    warm.set(warmKey(method, args), answer);
   };
 
   let custom: { from: number | null; to: number | null } = { from: null, to: null };
@@ -502,40 +530,94 @@ export function createSiteStore({
     );
   }
 
-  async function load(): Promise<void> {
+  // The days of the report, in the site zone of the state.
+  function period() {
+    const { range, compare } = state;
+    const offsets = state.siteZone.offsets;
+    const today = currentToday();
+    const { from, to } =
+      range === NOTE_RANGE
+        ? noteDays(state.day as number)
+        : rangeDays(
+            range,
+            today,
+            custom.from !== null && custom.to !== null ? { from: custom.from, to: custom.to } : null,
+          );
+    const kind = seriesKind(range, { from, to, today });
+    const prevPeriod = previousPeriod({
+      rangeId: range,
+      from,
+      to,
+      today,
+      nowMs: now(),
+      oldestDay: today - (RETENTION_DAYS - 1),
+      compare,
+      offsets,
+    });
+    return { offsets, today, from, to, kind, prevPeriod };
+  }
+
+  // Sends the queries of the first `load()` while the start queries are on their way. The state has the UTC zone
+  // then, and a new site is in UTC. Each call here has the arguments of its call in `load()`.
+  function warmFirstView(): void {
+    warm = new Map();
+    try {
+      const { range, filters } = state;
+      const { offsets, today, from, to, kind, prevPeriod } = period();
+      ask("live", site);
+      if (range === "realtime") {
+        ask("stats", site, from, to);
+        ask("realtime", site);
+        return;
+      }
+      ask("conversions", site, from, to, filters);
+      const recut = (f: number) => wantsRecut(state.siteZone, f, today);
+      if (filters.length > 0) {
+        if (!recut(from)) ask("filteredStats", site, from, to, filters);
+        if (kind === "day") ask("stats", site, today - (RETENTION_DAYS - 1), today);
+        return;
+      }
+      if (!recut(from)) ask("stats", site, from, to);
+      if (kind === "hour") {
+        const shown = dayHours(offsets, from);
+        ask("hourly", site, shown.fromHour, shown.toHour);
+      }
+      if (prevPeriod?.kind === "days" && !recut(prevPeriod.from)) ask("stats", site, prevPeriod.from, prevPeriod.to);
+      if (prevPeriod?.kind === "hours") {
+        const before = dayHours(offsets, prevPeriod.prevDay);
+        ask("hourly", site, before.fromHour, before.toHour);
+      }
+      if (kind === "day" || kind === "month") ask("stats", site, today - (RETENTION_DAYS - 1), today);
+    } catch {
+      // `load()` then sends the queries itself.
+    }
+  }
+
+  function warmFunnel(selected: string | null, mine: typeof warm): void {
+    if (warm !== mine || !selected || state.range === "realtime") return;
+    try {
+      const { from, to } = period();
+      ask("funnel", site, selected, from, to, state.filters);
+    } catch {
+      // `loadFunnel()` then sends the query itself.
+    }
+  }
+
+  async function load(first = false): Promise<void> {
     if (!client) return;
+    if (!first) warm = null;
     stopPoll();
     stopRealtime();
     const id = ++seq;
     const { range, compare } = state;
     try {
-      const offsets = state.siteZone.offsets;
-      const today = currentToday();
-      const { from, to } =
-        range === NOTE_RANGE
-          ? noteDays(state.day as number)
-          : rangeDays(
-              range,
-              today,
-              custom.from !== null && custom.to !== null ? { from: custom.from, to: custom.to } : null,
-            );
-      const kind = seriesKind(range, { from, to, today });
+      const { offsets, today, from, to, kind, prevPeriod } = period();
       const goals = range === "realtime" ? IDLE_GOALS : LOADING_GOALS;
       if (state.stats !== null) {
         emit({ from, to, loading: true, failed: "", ...NO_COMPARISON, goals });
       } else {
         emit({ from, to, status: "loading", error: "", loading: false, failed: "", goals });
       }
-      const prevPeriod = previousPeriod({
-        rangeId: range,
-        from,
-        to,
-        today,
-        nowMs: now(),
-        oldestDay: today - (RETENTION_DAYS - 1),
-        compare,
-        offsets,
-      });
       const filters = state.filters;
       if (range !== "realtime") loadGoals(client, id, from, to, filters);
       loadEventProps(state.eventProps.event);
@@ -650,51 +732,67 @@ export function createSiteStore({
     isOwner = false;
 
     emit(makeInitialState(readSearch()));
+    warmFirstView();
+    const warmed = warm;
 
     try {
       const zonePromise = settled(() => client.siteTimeZone(site), UTC_SITE_ZONE);
-      let ids: string[] = [];
-      let isPublic: boolean | null = null;
-      try {
-        if (signedIn) {
-          const listed = await client.listSites();
-          if (started !== session) return;
-          ids = listed.map((s) => s.id);
-          isPublic = listed.find((s) => s.id === site)?.isPublic ?? null;
-          isOwner = true;
-        } else {
-          ids = await client.listPublicSites();
-          if (started !== session) return;
-          if (ids.includes(site)) isPublic = true;
-        }
-      } catch {
-        if (started !== session) return;
-      }
-
-      if (started !== session) return;
-      if (signedIn && isOwner && !ids.includes(site)) {
-        retryLoad = false;
-        emit({ sites: ids, owner: true, status: "not-found", error: NO_SITE, loading: false });
-        return;
-      }
-
+      const sitesPromise = settled(
+        async () => ({
+          listed: signedIn ? await client.listSites() : null,
+          open: signedIn ? [] : await client.listPublicSites(),
+        }),
+        null,
+      );
       const funnelsPromise = (async () => client.listFunnels(site))().then(
         (list) => ({ ...NO_FUNNELS, list }),
         (error) => ({ ...NO_FUNNELS, listError: formatError(error) }),
       );
-      const [resolvedZone, listedNotes, listedFunnels, lib] = await Promise.all([
+      const libPromise = import("../lib/funnels.ts");
+      const selectedPromise = Promise.all([funnelsPromise, libPromise]).then(([listed, lib]) => {
+        const wanted = lib.readFunnelParam(readSearch());
+        const list = listed.list ?? [];
+        const selected = (list.find((f) => f.name === wanted) ?? list[0])?.name ?? null;
+        if (started === session) warmFunnel(selected, warmed);
+        return selected;
+      });
+      // A start that ends early reads none of these.
+      selectedPromise.catch(() => {});
+      const notesPromise = settled(() => noteStore.list(site), [] as Note[]);
+      let ids: string[] = [];
+      let isPublic: boolean | null = null;
+      const sites = await sitesPromise;
+      if (started !== session) return;
+      if (sites?.listed) {
+        ids = sites.listed.map((s) => s.id);
+        isPublic = sites.listed.find((s) => s.id === site)?.isPublic ?? null;
+        isOwner = true;
+      } else if (sites) {
+        ids = sites.open;
+        if (ids.includes(site)) isPublic = true;
+      }
+
+      if (signedIn && isOwner && !ids.includes(site)) {
+        retryLoad = false;
+        warm = null;
+        emit({ sites: ids, owner: true, status: "not-found", error: NO_SITE, loading: false });
+        return;
+      }
+
+      const [resolvedZone, listedNotes, listedFunnels, lib, selected] = await Promise.all([
         zonePromise,
-        settled(() => noteStore.list(site), [] as Note[]),
+        notesPromise,
         funnelsPromise,
-        import("../lib/funnels.ts"),
+        libPromise,
+        selectedPromise,
       ]);
+      if (started !== session) return;
       funnelLib = lib;
       wantedFunnel = lib.readFunnelParam(readSearch());
-      if (started !== session) return;
 
       const siteZone = resolvedZone ?? UTC_SITE_ZONE;
-      const list = listedFunnels.list ?? [];
-      const selected = (list.find((f) => f.name === wantedFunnel) ?? list[0])?.name ?? null;
+      // The warm queries have the days of UTC. Another zone has other days: `load()` asks again.
+      if (siteZone.offsets.some((o) => o.minutes !== 0) || warm !== warmed) warm = null;
       emit({
         sites: sitesWith(ids, site),
         notes: Array.isArray(listedNotes) ? listedNotes : [],
@@ -705,11 +803,12 @@ export function createSiteStore({
       });
       retryLoad = true;
       startLive(true);
-      if (id === seq) await load();
+      if (id === seq) await load(true);
     } catch (error) {
       if (id !== seq) return;
       emit({ status: "error", error: errorMessage(error), loading: false });
     } finally {
+      if (warm === warmed) warm = null;
       if (started === session && isOwner && !state.owner) emit({ owner: true });
     }
   }
@@ -843,6 +942,7 @@ export function createSiteStore({
       stopRefresh();
       seq++;
       session++;
+      warm = null;
       listeners.clear();
     },
     refreshLive() {

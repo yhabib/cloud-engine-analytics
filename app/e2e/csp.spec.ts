@@ -28,6 +28,14 @@ test("the response of / carries the security headers", async ({ page }) => {
   expect(headers["cache-control"]).toBe("no-cache");
 });
 
+test("the tracker files carry one cache rule of one day", async ({ request }) => {
+  for (const file of ["/tracker.js", "/tracker.auto.js"]) {
+    const response = await request.get(file);
+    expect(response.status()).toBe(200);
+    expect(response.headers()["cache-control"]).toBe("public, max-age=86400, stale-while-revalidate=604800");
+  }
+});
+
 test("sign-in, dashboard, site page with map and settings run under the CSP", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("e2e-signed-out", "1"));
   await step(page, "sites dashboard", async () => {
