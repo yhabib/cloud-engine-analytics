@@ -77,17 +77,41 @@ export function RuledRows({ count }: { count: number }) {
 // `name` and `value` are the column heads of the first tab. With no name, the tab has no column heads.
 export type FrameTab = { id: string; title: string; short?: string; name?: string; value?: string };
 
+// What a panel keeps of its last view: the height of its body, its rows, the texts of its tabs and the shown tab.
+export type PanelShape = { h: number; n: number; tabs: string[]; sel: number };
+
+// Checks a stored shape: another version of the app can have written it.
+export function panelShape(raw: unknown): PanelShape | undefined {
+  const s = raw as Partial<PanelShape> | null | undefined;
+  if (!s || !Array.isArray(s.tabs) || !s.tabs.every((t) => typeof t === "string")) return undefined;
+  const [h, n, sel] = [Number(s.h), Number(s.n), Number(s.sel)];
+  if (!(h >= 0 && h < 4000 && n >= 0 && sel >= 0 && sel < Math.max(1, s.tabs.length))) return undefined;
+  return { h, n: Math.min(Math.floor(n), 40), tabs: s.tabs.slice(0, 12), sel: Math.floor(sel) };
+}
+
 // A panel before the first answer: the real title, tabs and column heads, and rows that wait.
-export function PanelFrame(props: { title: string; name: string; tabs: FrameTab[]; wide?: boolean }) {
-  const [first] = props.tabs;
-  const many = props.tabs.length > 3;
+// With a `shape`, the panel has the size and the tabs of its last view.
+export function PanelFrame(props: {
+  title: string;
+  name: string;
+  tabs: FrameTab[];
+  wide?: boolean;
+  shape?: PanelShape;
+}) {
+  const { shape } = props;
+  const tabs = shape?.tabs.length
+    ? shape.tabs.map((text) => props.tabs.find((t) => (t.short ?? t.title) === text) ?? { id: text, title: text })
+    : props.tabs;
+  const sel = shape?.sel ?? 0;
+  const first: FrameTab = tabs[sel] ?? tabs[0];
+  const many = tabs.length > 3;
   return (
     <section class={`panel ledger-section ledger-section--${props.name}`}>
       <div class="panel-head ledger-head">
         <h2 class="panel-title ledger-title">{props.title}</h2>
         <div class={many ? `ledger-tabs ledger-tabs--many${props.wide ? " ledger-tabs--wide" : ""}` : "ledger-tabs"}>
-          {props.tabs.map((tab, i) => (
-            <span key={tab.id} class={i === 0 ? "ledger-tab is-selected" : "ledger-tab"}>
+          {tabs.map((tab, i) => (
+            <span key={tab.id} class={i === sel ? "ledger-tab is-selected" : "ledger-tab"}>
               {tab.short ?? tab.title}
             </span>
           ))}
@@ -101,7 +125,7 @@ export function PanelFrame(props: { title: string; name: string; tabs: FrameTab[
           </span>
         )}
       </div>
-      <div class="panel-body">
+      <div class="panel-body" style={shape && { minHeight: `${shape.h}px` }}>
         {first.name && (
           <div class="ledger-colhead">
             <span>{first.name}</span>
@@ -109,7 +133,7 @@ export function PanelFrame(props: { title: string; name: string; tabs: FrameTab[
             <span>Share</span>
           </div>
         )}
-        <RuledRows count={FRAME_ROWS} />
+        <RuledRows count={shape ? shape.n : FRAME_ROWS} />
       </div>
     </section>
   );

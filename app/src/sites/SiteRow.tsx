@@ -117,13 +117,14 @@ export function SiteRow({
   );
 }
 
-// The rows before the numbers come. Without the IDs (null) one row holds the place of the list.
+// The rows before the numbers come. Without the IDs (null) the list has `count` rows with no name: the count of the
+// last visit, else one row.
 // `hosts`: the rows of an owner have a second line, the host of the site.
-export function SitesLoading({ ids, hosts }: { ids: string[] | null; hosts: boolean }) {
+export function SitesLoading({ ids, hosts, count = 1 }: { ids: string[] | null; hosts: boolean; count?: number }) {
   return (
     <ul class="s-list" aria-busy="true">
-      {(ids ?? [""]).map((id) => (
-        <li class="s-row is-placeholder" data-site-placeholder={ids ? id : undefined} key={id}>
+      {(ids ?? Array.from({ length: count }, () => "")).map((id, i) => (
+        <li class="s-row is-placeholder" data-site-placeholder={ids ? id : undefined} key={id || i}>
           <span class="s-name">
             <b>{id || "\u00a0"}</b>
             {hosts && <span>{"\u00a0"}</span>}
