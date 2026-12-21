@@ -6,6 +6,21 @@
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <title>Docs: Cloud Engine Analytics</title>
 <meta name="description" content="How to install the app on your engine, add the tracker, set a Content Security Policy, list allowed origins and custom domains, and what the analytics canister stores.">
+<link rel="canonical" href="%LANDING_URL%/docs/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Cloud Engine Analytics">
+<meta property="og:title" content="Docs: Cloud Engine Analytics">
+<meta property="og:description" content="How to install the app on your engine, add the tracker, set a Content Security Policy, list allowed origins and custom domains, and what the analytics canister stores.">
+<meta property="og:url" content="%LANDING_URL%/docs/">
+<meta property="og:image" content="%LANDING_URL%/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Cloud Engine Analytics: analytics that never leaves your engine.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Docs: Cloud Engine Analytics">
+<meta name="twitter:description" content="How to install the app on your engine, add the tracker, set a Content Security Policy, list allowed origins and custom domains, and what the analytics canister stores.">
+<meta name="twitter:image" content="%LANDING_URL%/og.png">
+<meta name="twitter:image:alt" content="Cloud Engine Analytics: analytics that never leaves your engine.">
 <!-- shell:theme -->
 <link rel="stylesheet" href="/styles.css">
 <script type="module" src="/ui/copy.js"></script>
@@ -315,6 +330,7 @@ Next step: open the dashboard and sign in with Internet Identity. Then enter the
 <li>Visitor hashes of past days. The visitor hash is SHA-256 of the IP, User-Agent, site ID and a salt that changes at the local midnight of the site, and only the current salt of a site is kept. A salt lives one local day at most. At the local midnight of a site, the canister drops its salt, visitor hashes, session state, live visitors and raw-hit visitor numbers, even when no beacon arrives; the reset does not touch other sites. A timer runs at the earliest next local midnight of all sites and is armed again after each upgrade.</li>
 </ul>
 <p>The tracker sets no cookie and writes no localStorage or sessionStorage. It only reads the <code>cea_ignore</code> opt-out flag that the owner sets by hand.</p>
+<p id="ic-env">The asset canister of the platform adds one technical cookie, <code>ic_env</code>, to the HTML pages of the dashboard and of the landing page. It holds the public key of the network and canister IDs, the same for each visitor. The analytics does not read it. The script and the beacon set no cookie, so your own pages get none from the analytics.</p>
 <p>The canister stores the 2-letter country from the IP, as the gateway sends it in <code>X-Country-Code</code>. The IP is used in memory for the hash and is never stored. The dashboard shows these countries when the range has them and falls back to the approximate country from the time zone otherwise; see <a href="#countries-from-ip">Countries from IP</a>.</p>
 </section>
 

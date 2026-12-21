@@ -202,6 +202,20 @@ test("links to the script snippet and deletion instructions without repeating th
   assert.doesNotMatch(text, /older events keep their count|the month of the upgrade has partial event visitors/);
 });
 
+test("the stores section and the README name the ic_env cookie", () => {
+  const sentence =
+    "The asset canister of the platform adds one technical cookie, ic_env, to the HTML pages of the dashboard and of the landing page. It holds the public key of the network and canister IDs, the same for each visitor. The analytics does not read it. The script and the beacon set no cookie, so your own pages get none from the analytics.";
+  // visibleText puts a space after an inline element.
+  assert.ok(visibleText(sectionOf("stores-title")).replaceAll(" ,", ",").includes(sentence));
+  assert.ok(readme.replaceAll("`", "").includes(sentence));
+});
+
+test("docs.css wraps a long line of a code block", () => {
+  const pre = cssRules(readStyle("docs")).find((r) => r.media === null && r.selectors.includes(".land .land-pre"));
+  assert.equal(pre?.decls["white-space"], "pre-wrap");
+  assert.equal(pre?.decls["overflow-wrap"], "anywhere");
+});
+
 test("the stores section names the country and says the IP is never stored", () => {
   const section = visibleText(sectionOf("stores-title"));
   assert.match(section, /country/);
@@ -354,8 +368,8 @@ test("the docs say a wrong Origin is 503 through the production gateway", () => 
   assert.ok(text.includes("backend_response_verification"));
 });
 
-test("the page has no %LANDING_URL% and uses the dashboard tracker URL", () => {
-  assert.ok(!html.includes("%LANDING_URL%"));
+test("the page has %LANDING_URL% only in the head and uses the dashboard tracker URL", () => {
+  assert.ok(!html.slice(html.indexOf("</head>")).includes("%LANDING_URL%"));
   // The restore command for ic.ids.json and the dashboard URL after the deploy are the only places with these placeholders.
   assert.doesNotMatch(
     text.replace(/printf [^\n]*ic\.ids\.json/, "").replace("https://<app-id>.icp.net", ""),

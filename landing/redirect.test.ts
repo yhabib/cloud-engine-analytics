@@ -34,7 +34,7 @@ test("built redirect pages carry the app URL and load /redirect.js", async () =>
     ]) {
       const html = readFileSync(join(dir, page), "utf8");
       assert.ok(html.includes(`<meta name="app-url" content="https://${A}.icp.net">`), page);
-      assert.ok(html.includes('src="/redirect.js"'), page);
+      assert.ok(html.includes('src="/redirect.js?v='), page);
       assert.ok(html.includes(`href="https://${A}.icp.net${path}"`), page);
     }
     assert.ok(existsSync(join(dir, "redirect.js")));

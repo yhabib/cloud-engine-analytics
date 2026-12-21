@@ -18,6 +18,13 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 - The site page and the sites page send their first queries at the same time, so the numbers show sooner.
 - A browser now keeps `tracker.js` and `tracker.auto.js` for one day, so a page view does not ask for the script again. A new tracker version reaches a returning visitor up to one day later.
 
+### Landing page and docs
+
+- The install section of the landing page leads with the path with no terminal: download the bundle, drop it on the engine console, enter the setup code, add the tag. The `icp` CLI path is second, under "Use the icp CLI".
+- A long command wraps in each code block of the landing page and the docs. No part of a line is hidden.
+- The landing page and the docs name the `ic_env` cookie that the asset canister of the platform adds to the HTML pages. The script and the beacon set no cookie.
+- The landing site has `robots.txt`, `sitemap.xml`, share tags on the docs page and a `Cache-Control` header for its styles, scripts and images.
+
 ## 0.1.0
 
 The first release. Cloud Engine Analytics is privacy-first web analytics for sites on the Internet Computer. It runs on your own cloud engine as two canisters: the analytics canister (it receives and stores the data) and the dashboard app. The README has the full guide.

@@ -1,4 +1,5 @@
 import { build as bundle, type Plugin } from "esbuild";
+import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -56,15 +57,51 @@ export function renderLandFooter(): string {
 </footer>`;
 }
 
-function applyLand(html: string): string {
-  return html.replace(/<!--\s*land:(header|footer)(?:\s+(\S+))?\s*-->/g, (_m, kind: string, page?: string) =>
-    kind === "footer" ? renderLandFooter() : renderLandHeader(page as LandPage),
-  );
+const BUNDLE_PATH = "/releases/latest/download/cloud-engine-analytics.icp";
+
+/** The schema.org block of the landing page. `landingUrl` is "" when the build does not know the host. */
+export function renderJsonLd(landingUrl: string): string {
+  const data = {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "Cloud Engine Analytics",
+    description:
+      "Privacy-first web analytics that runs on your own ICP cloud engine. No cookies, no consent banner, no third party. The data stays in a canister that you own.",
+    applicationCategory: "BusinessApplication",
+    operatingSystem: "Web",
+    ...(landingUrl ? { url: `${landingUrl}/`, image: `${landingUrl}/og.png` } : {}),
+    downloadUrl: `${GITHUB_URL}${BUNDLE_PATH}`,
+    sameAs: GITHUB_URL,
+    license: "https://www.apache.org/licenses/LICENSE-2.0",
+    isAccessibleForFree: true,
+    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+  };
+  // "<" is escaped, so no value can end the script element.
+  return `<script type="application/ld+json">${JSON.stringify(data).replaceAll("<", "\\u003c")}</script>`;
+}
+
+/** robots.txt allows each crawler. It names the sitemap only when the build knows the host. */
+export function renderRobots(landingUrl: string): string {
+  return `User-agent: *\nAllow: /\n${landingUrl ? `\nSitemap: ${landingUrl}/sitemap.xml\n` : ""}`;
+}
+
+export function renderSitemap(landingUrl: string): string {
+  const urls = ["/", "/docs/"].map((path) => `  <url><loc>${landingUrl}${path}</loc></url>`);
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>\n`;
+}
+
+function applyLand(html: string, landingUrl: string): string {
+  return html
+    .replace(/<!--\s*land:(header|footer)(?:\s+(\S+))?\s*-->/g, (_m, kind: string, page?: string) =>
+      kind === "footer" ? renderLandFooter() : renderLandHeader(page as LandPage),
+    )
+    .replace(/<!--\s*land:jsonld\s*-->/g, () => renderJsonLd(landingUrl));
 }
 
 const attrPattern = /([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
 
 const landingUrlOgProperties = new Set(["og:url", "og:image", "og:image:width", "og:image:height", "og:image:alt"]);
+const landingUrlTwitterNames = new Set(["twitter:image", "twitter:image:alt"]);
 
 export function stripLandingUrlTags(html: string): string {
   return html.replace(
@@ -76,8 +113,30 @@ export function stripLandingUrlTags(html: string): string {
         const value = (m[2] ?? m[3] ?? m[4] ?? "").trim().toLowerCase();
         if (tag === "link" && key === "rel" && value.split(/\s+/).includes("canonical")) return "";
         if (tag === "meta" && key === "property" && landingUrlOgProperties.has(value)) return "";
+        if (tag === "meta" && key === "name" && landingUrlTwitterNames.has(value)) return "";
       }
       return match;
+    },
+  );
+}
+
+/** The files that `_headers` lets a browser keep for one day. Their names have no hash. */
+export const cachedAssets = ["styles.css", "preview.js", "receipt.js", "redirect.js", "tracker.js"];
+
+/**
+ * Adds `?v=<hash of the file>` to each reference to a cached file. The HTML is `no-cache`, so a page
+ * after a deploy asks for the new address, and never gets new markup with old styles or scripts.
+ * The canister ignores the query.
+ */
+export function versionAssets(html: string, outDir: string): string {
+  return html.replace(
+    new RegExp(`(\\s(?:src|href)=")/(${cachedAssets.map((f) => f.replace(".", "\\.")).join("|")})(")`, "g"),
+    (_m, before: string, file: string, after: string) => {
+      const hash = createHash("sha256")
+        .update(readFileSync(join(outDir, file)))
+        .digest("hex")
+        .slice(0, 12);
+      return `${before}/${file}?v=${hash}${after}`;
     },
   );
 }
@@ -91,7 +150,7 @@ export function renderHtml(html: string, env: NodeJS.ProcessEnv = process.env): 
     docs: "/docs/index.html",
     dashboard: "%APP_URL%/site/?id=landing",
   };
-  const rendered = applyShell(applyLand(html), links)
+  const rendered = applyShell(applyLand(html, landing), links)
     .replaceAll("%APP_URL%", () => canisterUrl(env.APP_CANISTER_ID))
     .replaceAll("%ANALYTICS_ID%", () => analyticsId)
     .replaceAll("%ANALYTICS_URL%", () => analytics)
@@ -114,9 +173,6 @@ export async function build(
   }
   rmSync(outDir, { recursive: true, force: true });
   mkdirSync(join(outDir, "docs"), { recursive: true });
-  for (const page of ["index.html", "docs/index.html", "dashboard.html", "settings.html"]) {
-    writeFileSync(join(outDir, page), renderHtml(readFileSync(join(here, page), "utf8"), env));
-  }
   cpSync(trackerFile, join(outDir, "tracker.js"));
   cpSync(autoTrackerFile, join(outDir, "tracker.auto.js"));
 
@@ -152,6 +208,15 @@ export async function build(
   cpSync(resolve(here, "../design/icon.svg"), join(outDir, "icon.svg"));
   cpSync(resolve(here, "../design/og.png"), join(outDir, "og.png"));
   cpSync(join(here, "_headers"), join(outDir, "_headers"));
+
+  for (const page of ["index.html", "docs/index.html", "dashboard.html", "settings.html"]) {
+    writeFileSync(join(outDir, page), versionAssets(renderHtml(readFileSync(join(here, page), "utf8"), env), outDir));
+  }
+
+  // The same source as the canonical address: with no LANDING_CANISTER_ID there is no host, so no sitemap.
+  const landingUrl = canisterUrl(env.LANDING_CANISTER_ID);
+  writeFileSync(join(outDir, "robots.txt"), renderRobots(landingUrl));
+  if (landingUrl) writeFileSync(join(outDir, "sitemap.xml"), renderSitemap(landingUrl));
 
   if (existsSync(uiDir)) {
     const entryPoints = readdirSync(uiDir)

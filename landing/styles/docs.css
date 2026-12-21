@@ -158,7 +158,9 @@
   max-width: 100%;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
-  white-space: pre;
+  /* A long line wraps, so no part of a command is hidden. The copied text keeps its own lines. */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   font: 14px / 1.65 var(--font-mono);
 }
 

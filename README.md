@@ -312,6 +312,8 @@ For the dashboard, the canister also keeps a total for each UTC hour of the last
 
 A page view over the visitor cap counts as a view only. Custom events are not counted. An hour `h` is kept while `h + 192` is greater than the current hour; older hours are dropped by the next page view of the site and are never returned. The hourly totals start empty after the upgrade that adds them: they are not rebuilt from the daily data.
 
+The asset canister of the platform adds one technical cookie, `ic_env`, to the HTML pages of the dashboard and of the landing page. It holds the public key of the network and canister IDs, the same for each visitor. The analytics does not read it. The script and the beacon set no cookie, so your own pages get none from the analytics.
+
 ## Countries from IP
 
 Each beacon takes the country from the `X-Country-Code` header. The ICP gateway (`ic-gateway` v0.7.7 and later) sets this header from its own GeoIP lookup of the client IP, and removes a value that the client sends. The canister uses the header only when it is 2 letters in A to Z and not "ZZ". Otherwise the key is "(none)". The canister never stores, logs or puts the IP in an error text.
