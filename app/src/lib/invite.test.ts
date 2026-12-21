@@ -69,6 +69,12 @@ describe("setup code input", () => {
     expect(
       cleanCode(`Setup code: ${grouped} (enter it in the dashboard to become the first owner; it works one time)`),
     ).toBe(SECRET);
+    // A line as `icp canister logs` and the engine console show it.
+    expect(
+      cleanCode(
+        `[0. 2026-12-21T16:29:45.817690761Z]: Setup code: ${grouped} (enter it in the dashboard to become the first owner; it works one time)`,
+      ),
+    ).toBe(SECRET);
     expect(isCode(cleanCode(grouped))).toBe(true);
     expect(isCode(cleanCode("0001-0aff"))).toBe(false);
     expect(isCode(cleanCode(""))).toBe(false);
