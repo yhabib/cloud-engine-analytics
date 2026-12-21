@@ -7,7 +7,8 @@ import type { Plugin, PluginBuild } from "esbuild";
 import { startTags as rawStartTags, visibleText } from "./html-helpers.mjs";
 import { uiDir } from "@cloud-engine-analytics/shared/paths.mjs";
 import { GITHUB_URL } from "@cloud-engine-analytics/shared/shell.mjs";
-import { build, renderHtml, renderLandFooter, renderLandHeader } from "./build.ts";
+import { build, cachedAssets, renderHtml, renderLandFooter, renderLandHeader } from "./build.ts";
+import { createHash } from "node:crypto";
 
 // startTags comes from an untyped .mjs file, so its attrs are inferred as {}; give them their real shape.
 type Tag = { name: string; attrs: Record<string, string | true | undefined> };
@@ -80,7 +81,7 @@ test("build writes docs/index.html with both URLs filled", async () => {
     await build(dir, { ANALYTICS_CANISTER_ID: A, LANDING_CANISTER_ID: L });
     const out = readFileSync(join(dir, "docs", "index.html"), "utf8");
     const tags = startTags(out);
-    const tracker = tags.find((t) => t.name === "script" && t.attrs.src === "/tracker.js");
+    const tracker = tags.find((t) => t.name === "script" && String(t.attrs.src).startsWith("/tracker.js?v="));
     assert.equal(tracker?.attrs["data-canister-url"], `https://${A}.icp.net`);
     // The landing host is only in the head: the canonical link and the share tags.
     assert.ok(!out.slice(out.indexOf("</head>")).includes(`https://${L}.icp.net`));
@@ -105,7 +106,7 @@ test("with an empty env the docs tracker tag has an empty canister url", async (
   try {
     await build(dir, {});
     const out = readFileSync(join(dir, "docs", "index.html"), "utf8");
-    const tracker = startTags(out).find((t) => t.name === "script" && t.attrs.src === "/tracker.js");
+    const tracker = startTags(out).find((t) => t.name === "script" && String(t.attrs.src).startsWith("/tracker.js?v="));
     assert.equal(tracker?.attrs["data-canister-url"], "");
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -555,20 +556,39 @@ test("_headers: one day of cache for the files with no hash, no-cache for HTML, 
     await build(dir, { LANDING_CANISTER_ID: L });
     const day = "public, max-age=86400, stale-while-revalidate=604800";
     const cache = (key: string): string | undefined => headersFor(key)["cache-control"];
-    for (const f of [
-      "styles.css",
-      "preview.js",
-      "receipt.js",
-      "redirect.js",
-      "icon.svg",
-      "og.png",
-      "tracker.js",
-      "tracker.auto.js",
-      "ui/copy.js",
-    ]) {
+    for (const f of ["styles.css", "preview.js", "receipt.js", "redirect.js", "icon.svg", "og.png", "tracker.js"]) {
       assert.ok(existsSync(join(dir, f)), f);
       assert.equal(cache(`/${f}`), day, f);
     }
+    // A cached script or style has a hash of the file in each address, so new HTML never loads an old file.
+    const hashOf = (f: string): string =>
+      createHash("sha256")
+        .update(readFileSync(join(dir, f)))
+        .digest("hex")
+        .slice(0, 12);
+    let versioned = 0;
+    for (const page of ["index.html", "docs/index.html", "dashboard.html", "settings.html"]) {
+      for (const t of startTags(readFileSync(join(dir, page), "utf8"))) {
+        const ref =
+          t.name === "script"
+            ? t.attrs.src
+            : t.name === "link" && t.attrs.rel === "stylesheet"
+              ? t.attrs.href
+              : undefined;
+        if (typeof ref !== "string") continue;
+        const [path, query] = ref.split("?");
+        const value = cache(path);
+        if (value === undefined) assert.equal(query, undefined, ref);
+        else {
+          assert.equal(value, day, ref);
+          assert.equal(query, `v=${hashOf(path.slice(1))}`, `${page}: ${ref}`);
+          versioned += 1;
+        }
+      }
+    }
+    assert.equal(versioned, 10);
+    for (const f of cachedAssets) assert.equal(cache(`/${f}`), day, f);
+    for (const f of ["ui/copy.js", "tracker.auto.js"]) assert.equal(cache(`/${f}`), undefined, f);
     for (const f of ["index.html", "docs/index.html", "dashboard.html", "settings.html"])
       assert.equal(cache(`/${f}`), "no-cache", f);
     assert.equal(cache("/fonts/switzer-400.woff2"), "public, max-age=604800");

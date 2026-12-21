@@ -10,6 +10,8 @@
   Cache-Control: public, max-age=604800
 
 # These files have no hash in the name: one day of cache, and one week of use while the browser gets the new file.
+# The build adds ?v=<hash of the file> to each reference in the HTML (cachedAssets in build.ts), so a page
+# after a deploy never gets an old file. /ui/* has no such reference and no Cache-Control.
 /styles.css
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 
@@ -22,18 +24,12 @@
 /redirect.js
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 
-/ui/*
-  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
-
 /icon.svg
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 
 /og.png
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 
-# The tracker files here serve only the pages of this site.
+# The tracker file here serves only the pages of this site.
 /tracker.js
-  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
-
-/tracker.auto.js
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800

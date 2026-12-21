@@ -1,4 +1,5 @@
 import { build as bundle, type Plugin } from "esbuild";
+import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -119,6 +120,27 @@ export function stripLandingUrlTags(html: string): string {
   );
 }
 
+/** The files that `_headers` lets a browser keep for one day. Their names have no hash. */
+export const cachedAssets = ["styles.css", "preview.js", "receipt.js", "redirect.js", "tracker.js"];
+
+/**
+ * Adds `?v=<hash of the file>` to each reference to a cached file. The HTML is `no-cache`, so a page
+ * after a deploy asks for the new address, and never gets new markup with old styles or scripts.
+ * The canister ignores the query.
+ */
+export function versionAssets(html: string, outDir: string): string {
+  return html.replace(
+    new RegExp(`(\\s(?:src|href)=")/(${cachedAssets.map((f) => f.replace(".", "\\.")).join("|")})(")`, "g"),
+    (_m, before: string, file: string, after: string) => {
+      const hash = createHash("sha256")
+        .update(readFileSync(join(outDir, file)))
+        .digest("hex")
+        .slice(0, 12);
+      return `${before}/${file}?v=${hash}${after}`;
+    },
+  );
+}
+
 export function renderHtml(html: string, env: NodeJS.ProcessEnv = process.env): string {
   const analytics = canisterUrl(env.ANALYTICS_CANISTER_ID);
   const analyticsId = canisterId(env.ANALYTICS_CANISTER_ID);
@@ -151,9 +173,6 @@ export async function build(
   }
   rmSync(outDir, { recursive: true, force: true });
   mkdirSync(join(outDir, "docs"), { recursive: true });
-  for (const page of ["index.html", "docs/index.html", "dashboard.html", "settings.html"]) {
-    writeFileSync(join(outDir, page), renderHtml(readFileSync(join(here, page), "utf8"), env));
-  }
   cpSync(trackerFile, join(outDir, "tracker.js"));
   cpSync(autoTrackerFile, join(outDir, "tracker.auto.js"));
 
@@ -189,6 +208,10 @@ export async function build(
   cpSync(resolve(here, "../design/icon.svg"), join(outDir, "icon.svg"));
   cpSync(resolve(here, "../design/og.png"), join(outDir, "og.png"));
   cpSync(join(here, "_headers"), join(outDir, "_headers"));
+
+  for (const page of ["index.html", "docs/index.html", "dashboard.html", "settings.html"]) {
+    writeFileSync(join(outDir, page), versionAssets(renderHtml(readFileSync(join(here, page), "utf8"), env), outDir));
+  }
 
   // The same source as the canonical address: with no LANDING_CANISTER_ID there is no host, so no sitemap.
   const landingUrl = canisterUrl(env.LANDING_CANISTER_ID);
