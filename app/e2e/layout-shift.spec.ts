@@ -672,3 +672,20 @@ test("the shape memory does not keep a Conversions tab that the visitor chose", 
   expect(await storedPanel(page, "range=7d", "conversions")).toBeUndefined();
   expect(await storedPanel(page, "", "conversions")).toEqual(before);
 });
+
+test("the measure for the shape memory does not move a page that is scrolled to its end", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript((many) => localStorage.setItem("e2e-referrers", many), MANY);
+  await page.goto("/site/?id=landing");
+  const sources = page.locator(".ledger-section--sources");
+  await expect.poll(() => storedPanel(page, "", "sources")).toBeTruthy();
+  // The two panels of the first row keep the room of the 8 referrers.
+  await sources.getByRole("tab", { name: "Referrers" }).click();
+  await sources.getByRole("tab", { name: "Channels" }).click();
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  const end = await page.evaluate(() => scrollY);
+  expect(end).toBeGreaterThan(0);
+  await page.keyboard.press("w");
+  await expect.poll(() => storedPanel(page, "range=7d", "sources")).toBeTruthy();
+  expect(await page.evaluate(() => scrollY)).toBe(end);
+});

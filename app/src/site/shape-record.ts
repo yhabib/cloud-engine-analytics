@@ -9,6 +9,8 @@ export function recordShape(ledger: Element | null | undefined, state: ReturnTyp
   const bodies = sections.map((el) => el.querySelector<HTMLElement>(".panel-body"));
   // The natural heights, without the room that useKeptRoom keeps. All at once: a panel takes the height of the
   // panel beside it.
+  // The page is shorter for a moment: the scroll position comes back after the measure.
+  const top = scrollY;
   const kept = bodies.map((body) => body?.style.minHeight ?? "");
   for (const body of bodies) if (body) body.style.minHeight = "";
   sections.forEach((el, i) => {
@@ -29,5 +31,6 @@ export function recordShape(ledger: Element | null | undefined, state: ReturnTyp
   bodies.forEach((body, i) => {
     if (body) body.style.minHeight = kept[i];
   });
+  if (scrollY !== top) scrollTo(scrollX, top);
   writeShape(panels, state);
 }
