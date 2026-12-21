@@ -248,6 +248,7 @@
 </li>
 </ol>
 <p class="land-note">You need the <code>icp</code> CLI and an engine admin account. You do not need git, Node.js or a compiler.</p>
+<p class="land-note">Or use no terminal for the install: drop the file <code>cloud-engine-analytics.icp</code> on "Upload a bundle" in your engine console.</p>
 <p class="land-note"><a href="/docs/#install-title">Read the install guide</a></p>
 </div>
 <div class="land-term">
@@ -258,8 +259,8 @@
 </div>
 <pre><span class="land-term-c"># download and deploy the release</span>
 <code id="install-deploy"><span class="land-term-p">curl -fsSLO \
-  %GITHUB_URL%/releases/latest/download/cloud-engine-analytics.tar.gz</span>
-<span class="land-term-p">mkdir analytics &amp;&amp; tar -xzf cloud-engine-analytics.tar.gz -C analytics</span>
+  %GITHUB_URL%/releases/latest/download/cloud-engine-analytics.icp</span>
+<span class="land-term-p">mkdir analytics &amp;&amp; tar -xzf cloud-engine-analytics.icp -C analytics</span>
 <span class="land-term-p">cd analytics</span>
 <span class="land-term-p">icp deploy -e ic --engine <em>&lt;your-engine&gt;</em></span></code>
 

@@ -14,7 +14,7 @@ describe("constants", () => {
 describe("ownerCommand", () => {
   it("returns the exact command", () => {
     expect(ownerCommand("abc-cai", "aaaaa-aa")).toBe(
-      `icp canister call -e ic abc-cai add_owner '(principal "aaaaa-aa")'`,
+      `icp canister call -n ic abc-cai add_owner '(principal "aaaaa-aa")'`,
     );
   });
 });

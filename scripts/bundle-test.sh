@@ -26,7 +26,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-bundle="$tmp/build/cloud-engine-analytics.tar.gz"
+bundle="$tmp/build/cloud-engine-analytics.icp"
 mkdir "$tmp/build" "$deploy_dir"
 icp project bundle --output "$bundle"
 

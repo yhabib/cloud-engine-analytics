@@ -137,7 +137,7 @@ export function SettingsPage() {
         </p>
         <p>An owner or a controller of the canister can add it with this command:</p>
         <pre class="snippet">
-          <code data-command>{`icp canister call -e ic ${canister} add_owner '(principal "${auth.principal}")'`}</code>
+          <code data-command>{`icp canister call -n ic ${canister} add_owner '(principal "${auth.principal}")'`}</code>
         </pre>
         <button type="button" class="button" onClick={retry}>
           Check again

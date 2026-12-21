@@ -21,11 +21,26 @@ The canister takes the country of each page view from the `X-Country-Code` heade
 
 ## Install on your engine
 
-The app is installed as two canisters: the backend (`analytics`) and the dashboard (`app`). The engine console shows them as one app, "Analytics". Each release carries a ready-to-deploy bundle, so the main path needs only the `icp` CLI and an engine admin account. No git, Node.js build, mops or ic-wasm.
+The app is installed as two canisters: the backend (`analytics`) and the dashboard (`app`). The engine console shows them as one app, "Analytics". Each release carries a ready-to-deploy bundle, `cloud-engine-analytics.icp`. No git, Node.js build, mops or ic-wasm.
 
 ### Install the app on your engine
 
-You need the `icp` CLI (`npm install --global @icp-sdk/icp-cli@1.8.0`, or another way from [cli.internetcomputer.org](https://cli.internetcomputer.org/)) and an engine admin account, because only an engine admin can create canisters.
+There are two paths. Both install the same bundle.
+
+#### Path 1: drag and drop in the engine console
+
+1. Download `cloud-engine-analytics.icp` from the [latest release](https://github.com/yhabib/cloud-engine-analytics/releases/latest).
+2. Open the page "Your apps and services" of your engine and click "Upload a bundle".
+3. Drop the file on the dialog. The dialog shows the name "Analytics" and the canister that the app opens at.
+4. Click "Install" and keep the tab open until the dialog says that the application is live.
+
+The console creates the two canisters. Their IDs are in the engine console (app "Analytics": Backend and Dashboard).
+
+The console docs describe an install by upload. They do not say that a second upload upgrades an installed app, and a second upload creates new canisters. Do not upload a new release to upgrade: use the `icp` CLI (see [Upgrade](#upgrade)).
+
+#### Path 2: the `icp` CLI
+
+You need the `icp` CLI (`npm install --global @icp-sdk/icp-cli@1.8.0`, or another way from [cli.internetcomputer.org](https://cli.internetcomputer.org/)) and an engine admin account, because only an engine admin can create canisters. The `.icp` file is a gzipped tar archive, so `tar` unpacks it.
 
 ```sh
 # one time: link your engine admin identity
@@ -33,8 +48,8 @@ icp identity link web <name> --app <engine-console-host>
 icp identity default <name>
 
 # download and unpack the release
-curl -fsSLO https://github.com/yhabib/cloud-engine-analytics/releases/latest/download/cloud-engine-analytics.tar.gz
-mkdir analytics && tar -xzf cloud-engine-analytics.tar.gz -C analytics
+curl -fsSLO https://github.com/yhabib/cloud-engine-analytics/releases/latest/download/cloud-engine-analytics.icp
+mkdir analytics && tar -xzf cloud-engine-analytics.icp -C analytics
 cd analytics
 
 # deploy to your engine
@@ -51,13 +66,23 @@ To check the download, get `SHA256SUMS` from the same release on the [releases p
 
 Open the dashboard URL (the "Open" button of the app in the engine console works too). Sign in with Internet Identity.
 
-A new install has no owners. The dashboard says you are not an owner and shows your principal. Run this command once from the `analytics` folder (the repo folder for the source build), with the identity that deployed (a controller). It works there because the folder has `icp.yaml` and the ID mapping:
+A new install has no owners. The dashboard says you are not an owner, and shows your principal and the command to run. Only a controller of the backend canister (or an owner, when there is one) can run it.
+
+After an install with the CLI, run it once from the `analytics` folder (the repo folder for the source build), with the identity that deployed (a controller). It works there because the folder has `icp.yaml` and the ID mapping:
 
 ```sh
 icp canister call -e ic analytics add_owner '(principal "<your-principal>")'
 ```
 
-It prints `(variant { ok })`.
+After an install by upload there is no such folder. Use the ID of the Backend canister from the engine console and `-n ic`. This form works in any folder, and it is the command that the dashboard shows:
+
+```sh
+icp canister call -n ic <backend-id> add_owner '(principal "<your-principal>")'
+```
+
+For this you need the `icp` CLI with your console identity. The console installs the bundle from your browser with the identity of your console sign-in. Link the CLI to the same sign-in one time, so that the CLI has the same principal: `icp identity link web <name> --app <engine-console-host>`, then `icp identity default <name>`. The console docs do not say who controls the canisters after an upload. If the call answers "not an owner", look at the controllers of the Backend canister in the engine console and use one of them.
+
+The command prints `(variant { ok })`.
 
 Then add a site and its allowed origins.
 
@@ -76,11 +101,13 @@ The tracker comes from your own dashboard canister. It posts to your own backend
 
 ### Upgrade
 
-Before you upgrade, read the changelog ([CHANGELOG.md](CHANGELOG.md)) or the releases page for the releases between yours and the new one. Then download the new archive, unpack it over the same folder and deploy there:
+Before you upgrade, read the changelog ([CHANGELOG.md](CHANGELOG.md)) or the releases page for the releases between yours and the new one. Upgrade with the `icp` CLI, also when you installed by upload. Do not upload the new bundle in the console: an upload creates new canisters, and the new backend has no data. After an install by upload, make the folder first (see below).
+
+Download the new bundle, unpack it over the same folder and deploy there:
 
 ```sh
-curl -fsSLO https://github.com/yhabib/cloud-engine-analytics/releases/latest/download/cloud-engine-analytics.tar.gz
-tar -xzf cloud-engine-analytics.tar.gz -C analytics
+curl -fsSLO https://github.com/yhabib/cloud-engine-analytics/releases/latest/download/cloud-engine-analytics.icp
+tar -xzf cloud-engine-analytics.icp -C analytics
 cd analytics
 icp deploy -e ic
 ```
@@ -89,7 +116,7 @@ The folder keeps `.icp/`, so the deploy upgrades the two canisters and keeps the
 
 Never use reinstall. It deletes all data.
 
-The IDs of the installed canisters live only in the folder that installed them, in `.icp/data/mappings/ic.ids.json` (`.icp/` is git-ignored in a clone). In a new folder or a new clone without that file, `icp deploy -e ic` does not upgrade the existing canisters. Restore the file before the upgrade, with the IDs from the engine console (in the app "Analytics", Backend is `analytics` and Dashboard is `app`):
+The IDs of the installed canisters live only in the folder that installed them, in `.icp/data/mappings/ic.ids.json` (`.icp/` is git-ignored in a clone). In a new folder or a new clone without that file, `icp deploy -e ic` does not upgrade the existing canisters. This is also the case after an install by upload, where no folder exists: make the `analytics` folder (`mkdir analytics`), link the CLI to your console sign-in (see [Add your site](#add-your-site)), and unpack the bundle there. Write the file before the upgrade, with the IDs from the engine console (in the app "Analytics", Backend is `analytics` and Dashboard is `app`):
 
 ```sh
 mkdir -p .icp/data/mappings
@@ -131,7 +158,7 @@ If the app is already installed, the script stops and points to the upgrade comm
 
 ### Engines with the operator app record
 
-On newer engines the engine operator holds the app record, so after the deploy you register the app with `setApp`, as shown in [Newer engines](#newer-engines) below. This applies to both paths, the release bundle and the source build.
+On newer engines the engine operator holds the app record, so after the deploy you register the app with `setApp`, as shown in [Newer engines](#newer-engines) below. This applies to an install with the CLI (the release bundle and the source build). An install by upload records the app in the console.
 
 ## Cost
 
@@ -659,7 +686,7 @@ The Canister section shows the memory used (with its share of the limit), the me
 Internet Identity gives a different principal on each origin. The principal on the app's origin is not the one you had on the landing page's origin (`https://<landing-canister-id>.icp.net`), so an existing owner is not an owner there yet. The app shows the new principal and the `add_owner` command. An owner, or a controller of the analytics canister, runs it once:
 
 ```sh
-icp canister call -e ic analytics add_owner '(principal "<principal shown by the app>")'
+icp canister call -n ic <backend-id> add_owner '(principal "<principal shown by the app>")'
 ```
 
 ## Layout
@@ -782,7 +809,7 @@ What to do:
 
 Each release is a git tag `vX.Y.Z`. Its version is the version of `tracker/package.json`, and `CHANGELOG.md` has a section `## X.Y.Z` for it. On each such tag the workflow `.github/workflows/release.yml` runs `scripts/release.sh`. The script builds the analytics and app WASMs and a bundle, and attaches them to the [GitHub release](https://github.com/yhabib/cloud-engine-analytics/releases), with a `SHA256SUMS` file and the changelog section as the notes.
 
-The third file, `cloud-engine-analytics.tar.gz` (about 2 MB), is a ready-to-deploy bundle made by `icp project bundle`. It holds an `icp.yaml` with pre-built steps and their SHA-256 hashes, the two WASMs and the built dashboard (with `tracker.js` and `tracker.auto.js`). `scripts/release.sh` builds it without the production canister IDs, so the dashboard finds its backend through the asset canister (see "Dashboard"). To install from it you need only the `icp` CLI: no clone, Node.js, npm, mops or ic-wasm, and no build. The steps are in [Install the app on your engine](#install-the-app-on-your-engine), with the optional check of the download against `SHA256SUMS`.
+The third file, `cloud-engine-analytics.icp` (about 2 MB), is a ready-to-deploy bundle made by `icp project bundle` (a gzipped tar archive). It holds an `icp.yaml` with pre-built steps and their SHA-256 hashes, the two WASMs and the built dashboard (with `tracker.js` and `tracker.auto.js`). `scripts/release.sh` builds it without the production canister IDs, so the dashboard finds its backend through the asset canister (see "Dashboard"). It also holds `icp_appmanifest.yaml`, which gives the engine console the name of the app and its main canister. To install from it you need only the engine console (drag and drop) or the `icp` CLI: no clone, Node.js, npm, mops or ic-wasm, and no build. The steps are in [Install the app on your engine](#install-the-app-on-your-engine), with the optional check of the download against `SHA256SUMS`.
 
 To make a release, a maintainer:
 
