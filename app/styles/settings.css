@@ -624,6 +624,13 @@
   white-space: nowrap;
 }
 
+/* A long site ID is cut. The full role is in the title. */
+.dash .settings-main .people td:nth-child(2) {
+  max-width: 24rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .dash .settings-main .people .button--ghost {
   margin-inline-start: var(--space-1);
 }
@@ -673,6 +680,8 @@
     grid-area: 2 / 1;
     color: var(--dash-ink-2);
     font-size: var(--t-12);
+    min-width: 0;
+    max-width: none;
   }
 
   .dash .settings-main .people td:last-child {
