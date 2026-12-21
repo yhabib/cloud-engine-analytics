@@ -312,7 +312,7 @@ For the dashboard, the canister also keeps a total for each UTC hour of the last
 
 A page view over the visitor cap counts as a view only. Custom events are not counted. An hour `h` is kept while `h + 192` is greater than the current hour; older hours are dropped by the next page view of the site and are never returned. The hourly totals start empty after the upgrade that adds them: they are not rebuilt from the daily data.
 
-The asset canister of the platform adds one technical cookie, `ic_env`, to the HTML pages of the dashboard and of the landing page. It holds the public key of the network and canister IDs, the same for each visitor. The analytics does not read it. The script and the beacon set no cookie, so your own pages get none from the analytics.
+The asset canister of the platform adds one technical cookie, `ic_env`, to the HTML pages of the dashboard and of the landing page. It holds the public key of the network and canister IDs, the same for each visitor. The dashboard reads it to find its backend canister. The script and the beacon set no cookie and read none, so your own pages get none from the analytics.
 
 ## Countries from IP
 
