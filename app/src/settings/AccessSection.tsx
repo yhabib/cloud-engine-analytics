@@ -79,11 +79,15 @@ export function AccessSection(props: {
     for (const id of key ? key.split("\n") : []) if (!asked.current.has(id)) void loadViewers(id);
   }, [key, loadViewers]);
 
-  const ready = invitesSettled && (owners !== null || ownersError !== "") && shown.every((id) => viewers[id]);
+  // The first load of each list ended. A later load (a new site, a picked site) does not hide the lists again.
+  const [ready, setReady] = useState(false);
+  const loaded = invitesSettled && (owners !== null || ownersError !== "") && shown.every((id) => viewers[id]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: onReady only reports
   useEffect(() => {
-    if (ready) onReady();
-  }, [ready]);
+    if (!loaded || ready) return;
+    setReady(true);
+    onReady();
+  }, [loaded]);
 
   function ask(person: Person) {
     setError("");
