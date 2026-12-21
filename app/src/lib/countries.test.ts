@@ -102,7 +102,22 @@ describe("countryPlaces", () => {
     }
   });
 
-  it("uses the IP rows when one has a country, with an Unknown row", () => {
+  it("uses the time zones when the IP rows cover less than half of the visitors", () => {
+    const under = { countries: [r("FR", 4)], timeZones: zones, total: { visitors: 9 } };
+    expect(countryPlaces(under).source).toBe("timeZone");
+    expect(countryPlaces(under).places.map((p) => p.key)).toEqual(["FR"]);
+    // The (none) row of the gateway counts as visitors without a country.
+    expect(countryPlaces({ countries: [r("FR", 4), r("(none)", 5)], timeZones: zones }).source).toBe("timeZone");
+    expect(countryPlaces(under, "ip").source).toBe("ip");
+  });
+
+  it("uses the IP rows from half of the visitors on", () => {
+    expect(countryPlaces({ countries: [r("FR", 4)], timeZones: zones, total: { visitors: 8 } }).source).toBe("ip");
+    expect(countryPlaces({ countries: [r("FR", 4)], timeZones: zones, total: { visitors: 4n } }).source).toBe("ip");
+    expect(countryPlaces({ countries: [r("FR", 4)], timeZones: zones, total: null }).source).toBe("ip");
+  });
+
+  it("uses the IP rows when they cover most visitors, with an Unknown row", () => {
     const out = countryPlaces({
       countries: [r("(none)", 2), r("FR", 7), r("DE", 3)],
       timeZones: zones,

@@ -331,12 +331,12 @@ Next step: open the dashboard and sign in with Internet Identity. Then enter the
 </ul>
 <p>The tracker sets no cookie and writes no localStorage or sessionStorage. It only reads the <code>cea_ignore</code> opt-out flag that the owner sets by hand.</p>
 <p id="ic-env">The asset canister of the platform adds one technical cookie, <code>ic_env</code>, to the HTML pages of the dashboard and of the landing page. It holds the public key of the network and canister IDs, the same for each visitor. The dashboard reads it to find its backend canister. The script and the beacon set no cookie and read none, so your own pages get none from the analytics.</p>
-<p>The canister stores the 2-letter country from the IP, as the gateway sends it in <code>X-Country-Code</code>. The IP is used in memory for the hash and is never stored. The dashboard shows these countries when the range has them and falls back to the approximate country from the time zone otherwise; see <a href="#countries-from-ip">Countries from IP</a>.</p>
+<p>The canister stores the 2-letter country from the IP, as the gateway sends it in <code>X-Country-Code</code>. The IP is used in memory for the hash and is never stored. The dashboard shows these countries when they cover half of the visitors of the range or more, and falls back to the approximate country from the time zone otherwise; see <a href="#countries-from-ip">Countries from IP</a>.</p>
 </section>
 
 <section aria-labelledby="countries-from-ip">
 <h2 class="land-h2" id="countries-from-ip">Countries from IP</h2>
-<p>The Countries panel (map and list) has two sources: the countries from the IP, and the approximate countries from the browser time zone. The panel uses the IP countries when the range has at least one row other than "(none)", and falls back to the time zones otherwise. The two sources are never mixed in one range. The "(none)" row shows as "Unknown" and has no place on the map.</p>
+<p>The Countries panel (map and list) has two sources: the countries from the IP, and the approximate countries from the browser time zone. The panel uses the IP countries when they give the country of half of the visitors of the range or more, and falls back to the time zones otherwise. The two sources are never mixed in one range. The "(none)" row shows as "Unknown" and has no place on the map.</p>
 <p>With the IP source, clicking a country adds <code>f.country=&lt;code&gt;</code> with its 2-letter code, as in <code>/site/?id=&lt;site-id&gt;&amp;f.country=FR</code>. With the time zone source, clicking a country adds a <code>f.timeZone</code> filter.</p>
 <p>The ICP gateway (<code>ic-gateway</code> v0.7.7 and later) finds the country of each request from its IP and sends it to the canister in <code>X-Country-Code</code>. It removes a value that the client sends. The canister uses this header when it is 2 letters in A to Z and not "ZZ". Otherwise the country is "(none)".</p>
 </section>

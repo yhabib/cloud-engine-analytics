@@ -67,7 +67,8 @@ export function Places(props: { stats: SiteStats; note?: ComponentChildren; onFi
       to={to}
     />
   );
-  // The gateway gives the country only for new hits, so older days have none.
+  // The gateway gives the country only for new hits, so older days have none. The line shows with the IP source,
+  // which covers half of the visitors or more.
   const known = countryRows.reduce((sum, c) => sum + (c.key ? c.value : 0), 0);
   const visitors = Number(props.stats.total?.visitors) || 0;
   const partial = source === "ip" && known < visitors && (

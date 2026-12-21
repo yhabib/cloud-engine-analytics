@@ -11,11 +11,15 @@ import { siteToday } from "../lib/site-zone.ts";
 import { olderDaysNote, zoneNote } from "../lib/zone.ts";
 import { useDayTop } from "./ChartTip.tsx";
 import { MetricRow, VISITORS_NOTE } from "./MetricRow.tsx";
+import { frameLine } from "./room.ts";
 import { ChartContext } from "./scrub.ts";
 import type { ChartView, SiteActions, SiteState, SiteStats } from "./types.ts";
 
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const DAY_MS = 86400000;
+const DURATION_RULE =
+  "Visit duration: the time from the first to the last page view of a visit. A visit with one page view counts as 0 seconds.";
+const BOUNCE_RULE = "Bounce rate: the share of visits with one page view.";
 const MINUTES_TITLE = "Page views per minute, last 30 minutes";
 const durationDateFormat = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC",
@@ -232,6 +236,10 @@ export function ChartPanel({ state, actions }: { state: SiteState; actions: Site
                   {durationNote && <span data-duration-note>{durationNote}</span>}
                 </p>
               )}
+              <p class="chart-foot" data-metric-notes>
+                <span>{DURATION_RULE}</span>
+                <span>{BOUNCE_RULE}</span>
+              </p>
               <div id="zone" class="dash-zone">
                 <p class="dash-zone-note" id="zone-note">
                   {zoneNote({ kind, zone }, siteZone)}
@@ -327,6 +335,7 @@ function AxisFrame() {
 export function OverviewFrame({ state }: { state: SiteState }) {
   const realtime = state.range === "realtime";
   const byHour = !realtime && state.view === "hours" && state.filters.length === 0;
+  const lined = frameLine(realtime || state.compare.mode !== "off");
   return (
     <div class="panel overview dash-frame" aria-hidden="true">
       <div class="metric-row">
@@ -336,7 +345,7 @@ export function OverviewFrame({ state }: { state: SiteState }) {
             <b class="metric-num">
               <span class="wait-block" />
             </b>
-            <span class="metric-change" />
+            {lined && <span class="metric-change" />}
           </div>
         ))}
       </div>
