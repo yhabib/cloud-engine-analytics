@@ -301,7 +301,7 @@ tracker.track(name, value);</code></pre>
 <section aria-labelledby="countries-from-ip">
 <h2 class="land-h2" id="countries-from-ip">Countries from IP</h2>
 <p>The Countries panel (map and list) has two sources: the countries from the IP, and the approximate countries from the browser time zone. The panel uses the IP countries when the range has at least one row other than "(none)", and falls back to the time zones otherwise. The two sources are never mixed in one range. The "(none)" row shows as "Unknown" and has no place on the map.</p>
-<p>Below the panel, the note reads "Countries come from the IP address. The IP address is not stored." with the IP source, and "Approximate, from the time zone." with the time zone source. With the IP source, clicking a country adds <code>f.country=&lt;code&gt;</code> with its 2-letter code, as in <code>/site/?id=&lt;site-id&gt;&amp;f.country=FR</code>. With the time zone source, clicking a country adds a <code>f.timeZone</code> filter.</p>
+<p>With the IP source, clicking a country adds <code>f.country=&lt;code&gt;</code> with its 2-letter code, as in <code>/site/?id=&lt;site-id&gt;&amp;f.country=FR</code>. With the time zone source, clicking a country adds a <code>f.timeZone</code> filter.</p>
 <p>The ICP gateway (<code>ic-gateway</code> v0.7.7 and later) finds the country of each request from its IP and sends it to the canister in <code>X-Country-Code</code>. It removes a value that the client sends. The canister uses this header when it is 2 letters in A to Z and not "ZZ". Otherwise the country is "(none)".</p>
 </section>
 

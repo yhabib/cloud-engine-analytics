@@ -1,7 +1,6 @@
 import { expect, test } from "./helpers.ts";
 
 const SITE = "/site/?id=landing";
-const IP_NOTE = "Countries come from the IP address. The IP address is not stored.";
 const row = (key: string, views: number) => ({
   key,
   views,
@@ -19,8 +18,7 @@ test("with IP countries in the range the countries come from the IP", async ({ p
   await page.goto(SITE);
 
   const countries = page.getByRole("tabpanel", { name: "Countries", exact: true });
-  // The visitors with no country are not a row. One line counts the known ones, in place of the source note.
-  await expect(countries.getByText(IP_NOTE)).toHaveCount(0);
+  // The visitors with no country are not a row. One line counts the known ones.
   await expect(countries.locator("[data-countries-known]")).toHaveText(
     "Countries are known for 500 of 1,773 visitors.",
   );
@@ -41,12 +39,9 @@ test("with IP countries in the range the countries come from the IP", async ({ p
 
 test("without IP countries in the range the countries come from the time zone", async ({ page }) => {
   await page.goto(SITE);
-  await expect(
-    page.getByRole("tabpanel", { name: "Countries", exact: true }).getByText("Approximate, from the time zone."),
-  ).toBeVisible();
-
-  await page.getByRole("tab", { name: "Countries", exact: true }).click();
   const panel = page.getByRole("tabpanel", { name: "Countries", exact: true });
+  // The panel has no note on the source of the countries.
+  await expect(panel.locator(".ledger-note")).toHaveCount(0);
   await panel.getByRole("button", { name: "Switzerland", exact: true }).click();
   await expect(page).toHaveURL(/f\.timeZone=/);
   await expect(page).not.toHaveURL(/f\.country=/);

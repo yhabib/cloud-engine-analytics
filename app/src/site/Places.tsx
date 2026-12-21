@@ -10,9 +10,6 @@ import { LazyWorldMap } from "./LazyWorldMap.tsx";
 import { countryFilter, keyFilter } from "./row-filters.ts";
 import type { SiteStats } from "./types.ts";
 
-const NOTE_TIME_ZONE = "Approximate, from the time zone.";
-const NOTE_IP = "Countries come from the IP address. The IP address is not stored.";
-
 function label(c: CountryRow) {
   return (
     <>
@@ -55,7 +52,6 @@ export function Places(props: { stats: SiteStats; note?: ComponentChildren; onFi
     filter: keyFilter("language", r.key),
     name: r.name,
   }));
-  const note = <p class="ledger-note">{source === "ip" ? NOTE_IP : NOTE_TIME_ZONE}</p>;
   const countryDetails = (
     <Details
       shown={NARROW_ROWS}
@@ -95,7 +91,7 @@ export function Places(props: { stats: SiteStats; note?: ComponentChildren; onFi
                 onFilter={props.onFilter}
                 columns={{ name: "Country", value: "Visitors" }}
               />
-              {partial || (countryRows.length > 0 && note)}
+              {partial}
             </>
           ),
           action: countryDetails,
@@ -107,16 +103,13 @@ export function Places(props: { stats: SiteStats; note?: ComponentChildren; onFi
             countryRows.length === 0 ? (
               <Empty />
             ) : (
-              <>
-                <div class="ledger-map">
-                  <LazyWorldMap
-                    places={places}
-                    onFilter={props.onFilter}
-                    filterOf={(code) => countryFilter(code, timeZones, source)}
-                  />
-                </div>
-                {note}
-              </>
+              <div class="ledger-map">
+                <LazyWorldMap
+                  places={places}
+                  onFilter={props.onFilter}
+                  filterOf={(code) => countryFilter(code, timeZones, source)}
+                />
+              </div>
             ),
         },
         {

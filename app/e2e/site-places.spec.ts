@@ -77,7 +77,6 @@ test("Locations has the tabs Countries, Map and Languages", async ({ page }) => 
   await expect(panel).toBeVisible();
   await expect(panel.locator(".ledger-row .ledger-key").first()).toHaveText(/Switzerland/);
   await expect(panel.locator(".ledger-row", { hasText: "Japan" }).locator(".ledger-value")).toHaveText("120");
-  await expect(panel.getByText("Approximate, from the time zone.")).toBeVisible();
   // The time zone gives a country for each visitor, so no count of known countries shows.
   await expect(page.locator("[data-countries-known]")).toHaveCount(0);
   await tablist.getByRole("tab", { name: "Languages" }).click();
