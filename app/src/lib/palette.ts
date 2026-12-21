@@ -34,10 +34,9 @@ export type PaletteContext = {
 
 const SETTINGS: readonly (readonly [string, string])[] = [
   ["sites-section", "Sites"],
+  ["access-section", "Access"],
   ["goals-section", "Goals"],
   ["funnels-section", "Funnels"],
-  ["viewers-section", "Viewers"],
-  ["owners-section", "Owners"],
   ["canister-section", "Engine"],
 ];
 

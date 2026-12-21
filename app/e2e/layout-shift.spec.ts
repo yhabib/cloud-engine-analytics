@@ -191,11 +191,11 @@ const LOADS: {
     ready: '[data-owner-setup="code"]',
     seed: { ...BACK, "e2e-no-owner": "1", "e2e-no-public-sites": "1" },
   },
-  { name: "settings page", url: "/settings/", ready: "#owners-section", seed: BACK },
+  { name: "settings page", url: "/settings/", ready: "#canister-section", seed: BACK },
   {
     name: "settings page, 4 sites",
     url: "/settings/",
-    ready: "#owners-section",
+    ready: "#canister-section",
     seed: { ...BACK, "e2e-ledger-sites": "1" },
   },
   { name: "settings page, signed out", url: "/settings/", ready: "#gate p", seed: { "e2e-signed-out": "1" } },

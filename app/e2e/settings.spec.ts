@@ -7,8 +7,9 @@ test("settings: sites, add a site, confirm and cancel", async ({ page }) => {
     const sites = page.locator("#sites-section");
     await expect(sites.getByRole("cell", { name: "landing", exact: true })).toBeVisible();
     await expect(sites.getByRole("cell", { name: "shop", exact: true })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Viewers" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Owners" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Access", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "People", exact: true })).toBeVisible();
+    await expect(page.locator("main h2")).toHaveText(["Sites", "Access", "Goals", "Funnels", "Canister"]);
   });
 
   await step(page, "open the add-site form through #add-site", async () => {
@@ -64,14 +65,17 @@ test("settings: nothing overflows at 360 px", async ({ page }) => {
 
 test("settings: adding the anonymous principal as a viewer shows the canister's error", async ({ page }) => {
   await page.goto("/settings/");
-  const viewers = page.locator("#viewers-section");
-  await viewers.getByLabel("Site", { exact: true }).selectOption("shop");
-  await expect(viewers.getByText("No viewers yet.")).toBeVisible();
-  await viewers.getByLabel("Principal").fill("2vxsx-fae");
-  await viewers.getByRole("button", { name: "Add" }).click();
-  await expect(viewers.getByRole("alert")).toHaveText("invalid viewer");
-  await expect(viewers.getByText("No viewers yet.")).toBeVisible();
-  await expect(viewers.getByRole("button", { name: /Remove viewer/ })).toHaveCount(0);
+  const access = page.locator("#access-section");
+  await access.getByText("Add by principal").click();
+  await access.getByRole("button", { name: "Add a viewer" }).click();
+  const form = access.locator('[data-form="add-viewer"]');
+  await expect(form.getByLabel("Site of the new viewer")).toBeFocused();
+  await form.getByLabel("Site of the new viewer").selectOption("shop");
+  await form.getByLabel("Principal of the new viewer").fill("2vxsx-fae");
+  await form.getByRole("button", { name: "Add viewer" }).click();
+  await expect(form.getByRole("alert")).toHaveText("invalid viewer");
+  await expect(access.locator('[data-person="viewer:shop"]')).toHaveCount(0);
+  await expect(access.getByRole("button", { name: /Remove viewer .* of shop/ })).toHaveCount(0);
 });
 
 test("settings: saving an invalid path pattern shows an error and saves nothing", async ({ page }) => {

@@ -13,13 +13,11 @@ import { pageCanisterId } from "../lib/canister-id.ts";
 import { canisterParam } from "../lib/links.ts";
 import type { SiteInfo } from "../lib/shared.ts";
 import { errorText } from "../lib/errors.ts";
+import { AccessSection } from "./AccessSection.tsx";
 import { CanisterSection } from "./CanisterSection.tsx";
 import { FunnelsSection } from "./FunnelsSection.tsx";
 import { GoalsSection } from "./GoalsSection.tsx";
-import { InvitesSection } from "./InvitesSection.tsx";
-import { OwnersSection } from "./OwnersSection.tsx";
 import { SitesSection, type Site } from "./SitesSection.tsx";
-import { ViewersSection } from "./ViewersSection.tsx";
 
 const NO_CANISTER =
   "This app does not know its analytics canister. Build it with ANALYTICS_CANISTER_ID, deploy it with icp deploy next to the analytics canister, or add ?canister=<canister-id> to the address for development.";
@@ -79,7 +77,9 @@ export function SettingsPage() {
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
   const palette = usePalette();
   const [hint] = useState(signedInHint);
-  const [ownersVersion, setOwnersVersion] = useState(0);
+  // The Access panel loads its lists after the sites. The panels below it wait, so that they do not move.
+  const [accessReady, setAccessReady] = useState(false);
+  const showRest = useCallback(() => setAccessReady(true), []);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new sign-in state clears the old message
   useEffect(() => setMessage(""), [auth.signedIn]);
@@ -93,6 +93,7 @@ export function SettingsPage() {
     }
     let live = true;
     setLoad({ status: "loading" });
+    setAccessReady(false);
     client.listSites().then(
       (sites) => live && setLoad({ status: "ready", sites }),
       async (error) => {
@@ -110,10 +111,12 @@ export function SettingsPage() {
   }, [client, auth.signedIn, attempt]);
 
   // A link to a section (/settings/#goals-section) arrives before the sections exist: go there when they do.
-  const ready = load.status === "ready";
+  // The older links to the Invites, Viewers and Owners panels go to Access.
+  const ready = load.status === "ready" && accessReady;
   useEffect(() => {
-    if (ready && /^#[a-z]+-section$/.test(location.hash))
-      document.getElementById(location.hash.slice(1))?.scrollIntoView();
+    if (!ready || !/^#[a-z]+-section$/.test(location.hash)) return;
+    const id = location.hash.slice(1);
+    document.getElementById(/^(invites|viewers|owners)-/.test(id) ? "access-section" : id)?.scrollIntoView();
   }, [ready]);
 
   const refreshSites = useCallback(async (): Promise<SiteInfo[]> => {
@@ -184,27 +187,26 @@ export function SettingsPage() {
               refreshSites={refreshSites}
               notify={setMessage}
             />
-            <GoalsSection client={client} sites={load.sites} />
-            <FunnelsSection client={client} sites={load.sites} />
-            <InvitesSection
+            <AccessSection
               client={client}
               sites={load.sites}
               canister={canisterParam(location.search)}
-              version={ownersVersion}
-            />
-            <ViewersSection client={client} sites={load.sites} />
-            <OwnersSection
-              client={client}
               principal={auth.principal}
               notify={setMessage}
               restart={retry}
-              onChange={() => setOwnersVersion((n) => n + 1)}
+              onReady={showRest}
             />
-            <CanisterSection client={client} />
+            {accessReady && (
+              <>
+                <GoalsSection client={client} sites={load.sites} />
+                <FunnelsSection client={client} sites={load.sites} />
+                <CanisterSection client={client} />
+              </>
+            )}
           </>
         )}
       </main>
-      <Footer client={client} waiting={!!canister && !gate && load.status !== "ready"} />
+      <Footer client={client} waiting={!!canister && !gate && !ready} />
       <PaletteHost
         open={palette.open}
         onClose={palette.hide}
