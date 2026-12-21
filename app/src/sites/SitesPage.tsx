@@ -172,6 +172,8 @@ export function SitesPage() {
   // The owner is known after the first answer. Until then a signed-in visitor counts as one.
   const [hint] = useState(signedInHint);
   const mayOwn = auth.ready ? auth.signedIn : hint;
+  // A load that ends in another answer than "not an owner" ends the owner check.
+  if (state.status !== "loading" && state.status !== "not-owner") ownerCheck.asked = false;
   // "Check again" is at work: the owner block stays, and its button says so.
   const checking = state.status === "loading" && ownerCheck.asked && auth.signedIn;
   const list =

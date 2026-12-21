@@ -140,3 +140,44 @@ test("not an owner yet: Settings shows the same block", async ({ page }) => {
   await block.getByRole("button", { name: "Check again" }).click();
   await expect(block.locator("[data-owner-status]")).toHaveText(/still not an owner/);
 });
+
+test("not an owner yet, site page: the block and the focus stay during Check again", async ({ page }) => {
+  await viewerOf(page, "", true);
+  await page.goto("/site/?id=shop");
+  const block = page.locator(".owner-setup");
+  await expect(block.locator("[data-command]")).toHaveText(/add_owner/);
+  await page.evaluate(() => localStorage.setItem("e2e-slow", "600"));
+  await block.getByRole("button", { name: "Check again" }).click();
+  const checking = block.getByRole("button", { name: "Checking…" });
+  await expect(checking).toBeFocused();
+  await expect(page.locator(".dash-frame")).toHaveCount(0);
+  await expect(block.locator("[data-owner-status]")).toHaveText(/still not an owner/);
+  await expect(block.getByRole("button", { name: "Check again" })).toBeFocused();
+});
+
+test("not an owner yet: after the command, Check again opens the sites, and the block does not come back", async ({
+  page,
+}) => {
+  await viewerOf(page, "", true);
+  await page.goto("/");
+  const block = page.locator(".owner-setup");
+  await expect(block).toBeVisible();
+  // The command ran: the identity is an owner now.
+  await page.evaluate(() => {
+    localStorage.removeItem("e2e-viewer");
+    localStorage.setItem("e2e-slow", "400");
+  });
+  await block.getByRole("button", { name: "Check again" }).click();
+  await expect(page.locator('[data-site-card="landing"]')).toBeVisible();
+  await expect(block).toHaveCount(0);
+  // A later load shows the waiting rows of the list, not the owner block.
+  await page
+    .locator("header.dash-top")
+    .getByRole("button", { name: /^Account:/ })
+    .click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  await expect(page.locator("header.dash-top").getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
+  await page.locator("header.dash-top").getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.locator(".s-list[aria-busy]")).toBeVisible();
+  await expect(block).toHaveCount(0);
+});

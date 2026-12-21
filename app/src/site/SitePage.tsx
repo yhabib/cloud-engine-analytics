@@ -199,7 +199,11 @@ function SiteView({ site }: { site: string }) {
   const { stats } = view;
   const compared = picker === "compare" ? view.compared : null;
   const status = state.status;
-  const firstLoad = Boolean(canisterId) && !stats && status === "loading";
+  // A load that ends in another answer than "not an owner" ends the owner check.
+  if (status !== "loading" && !(status === "error" && state.error === NOT_PUBLIC)) ownerCheck.asked = false;
+  // "Check again" is at work: the owner block stays in its place, and its button says so.
+  const checking = ownerCheck.asked && !stats && status === "loading" && auth.signedIn;
+  const firstLoad = Boolean(canisterId) && !stats && status === "loading" && !checking;
   const text = state.failed
     ? ""
     : stale || (!stats && status === "loading")
@@ -209,13 +213,12 @@ function SiteView({ site }: { site: string }) {
         : "";
 
   // A message takes the place of the report. It is a new block that fades in, not the old block in a new place.
-  const shape = stats || firstLoad ? "report" : status;
+  const shape = stats || firstLoad ? "report" : checking ? "error" : status;
 
   let body: ComponentChildren = null;
   if (!canisterId) {
     body = <Notice text={NO_CANISTER} action={{ label: "Read the docs", href: docsUrl() }} />;
-  } else if (ownerCheck.asked && !stats && status === "loading" && auth.signedIn) {
-    // "Check again" is at work: the block stays, and its button says so.
+  } else if (checking) {
     body = <LazyOwnerSetup canisterId={canisterId} principal={auth.principal} onRetry={actions.retry} checking />;
   } else if (stats && panels) {
     body = (

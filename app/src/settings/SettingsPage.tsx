@@ -118,6 +118,8 @@ export function SettingsPage() {
     return next;
   }, [client]);
 
+  // A load that ends in another answer than "not an owner" ends the owner check.
+  if (load.status !== "loading" && load.status !== "not-owner") ownerCheck.asked = false;
   let gate = null;
   if (!canister) gate = <p>{NO_CANISTER}</p>;
   else if (auth.ready && !auth.signedIn) gate = <Notice text={SIGN_IN} />;
