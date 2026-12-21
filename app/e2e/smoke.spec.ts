@@ -55,8 +55,11 @@ test("first load shows the frame instead of Loading text", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("e2e-hold-stats", "1"));
   await page.goto("/site/?id=landing");
   await expect(page.locator(".metric-tile")).toHaveCount(6);
-  await expect(page.locator(".plot-grid")).toHaveCount(2);
+  await expect(page.locator(".plot-grid")).toHaveCount(3);
   await expect(page.locator(".ledger-rows--frame")).toHaveCount(5);
+  // The heads are real: the titles, the tabs and the column heads.
+  await expect(page.locator(".ledger-section--devices .ledger-tab")).toHaveText(["Browsers", "Systems", "Screens"]);
+  await expect(page.locator(".ledger-section--devices .ledger-colhead span").first()).toHaveText("Browser");
   await expect(page.getByText("Loading…")).toHaveCount(0);
 });
 

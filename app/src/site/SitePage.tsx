@@ -18,7 +18,7 @@ import { siteToday } from "../lib/site-zone.ts";
 import { reportStatus } from "../lib/status.ts";
 import { type Bucket, DEFAULT_RANGE, type FilterDimension, parseRoute, RANGES, sitePath } from "../lib/shared.ts";
 import { readSingleKeys, shortcutOf, writeSingleKeys } from "../lib/shortcuts.ts";
-import { ActiveFilters, FRAME_ROWS, RuledRows } from "./BarList.tsx";
+import { ActiveFilters, type FrameTab, PanelFrame } from "./BarList.tsx";
 import { ChartPanel, OverviewFrame } from "./ChartPanel.tsx";
 import { CompareMenu } from "./CompareMenu.tsx";
 import { ControlBar } from "./ControlBar.tsx";
@@ -180,6 +180,12 @@ function SiteView({ site }: { site: string }) {
     }
   };
 
+  // The report waits for the code of its lazy panels, so it comes in one step.
+  const [panels, setPanels] = useState(false);
+  useEffect(() => {
+    Promise.allSettled([LazyPlaces.load(), LazyConversions.load(), LazyMovers.load()]).then(() => setPanels(true));
+  }, []);
+
   const { stats } = view;
   const compared = picker === "compare" ? view.compared : null;
   const status = state.status;
@@ -198,8 +204,12 @@ function SiteView({ site }: { site: string }) {
   let body: ComponentChildren = null;
   if (!canisterId) {
     body = <Notice text={NO_CANISTER} action={{ label: "Read the docs", href: docsUrl() }} />;
+  } else if (stats && panels) {
+    body = (
+      <Report state={view} stats={stats} actions={actions} noteRequest={noteRequest} movers={moversDue(state, view)} />
+    );
   } else if (stats) {
-    body = <Report state={view} stats={stats} actions={actions} noteRequest={noteRequest} />;
+    body = <ReportFrame state={state} movers={moversDue(state, view) !== "off"} />;
   } else if (status === "not-found") {
     body = allSites(NO_SITE, canister ?? undefined);
   } else if (status === "waiting") {
@@ -225,7 +235,7 @@ function SiteView({ site }: { site: string }) {
         </div>
       );
   } else {
-    body = <ReportFrame movers={moversDue(view)} />;
+    body = <ReportFrame state={state} movers={moversDue(state, view) !== "off"} />;
   }
 
   return (
@@ -285,7 +295,7 @@ function SiteView({ site }: { site: string }) {
         {/* The skip link of the header leads here: the tiles are the first content. */}
         <div class="dash-wrap" id="content" tabIndex={-1}>
           <ChartPanel state={overview} actions={actions} />
-          {firstLoad && <OverviewFrame />}
+          {firstLoad && <OverviewFrame state={state} />}
         </div>
         <main class="dash-wrap dash-main" key={shape}>
           <p id="report-status" class="visually-hidden" role="status">
@@ -355,25 +365,26 @@ function SiteView({ site }: { site: string }) {
   );
 }
 
-function lazy<P extends object>(load: () => Promise<ComponentType<P>>) {
+function lazy<P extends object>(fetch: () => Promise<ComponentType<P>>) {
   let loaded: ComponentType<P> | null = null;
   let pending: Promise<ComponentType<P>> | null = null;
-  return function Lazy(props: P) {
+  const load = () =>
+    (pending ??= fetch().then(
+      (c) => {
+        loaded = c;
+        return c;
+      },
+      (err) => {
+        pending = null;
+        throw err;
+      },
+    ));
+  function Lazy(props: P) {
     const [Comp, setComp] = useState<ComponentType<P> | null>(() => loaded);
     useEffect(() => {
       if (loaded) return;
       let live = true;
-      pending ??= load().then(
-        (c) => {
-          loaded = c;
-          return c;
-        },
-        (err) => {
-          pending = null;
-          throw err;
-        },
-      );
-      pending.then(
+      load().then(
         (c) => {
           if (live) setComp(() => c);
         },
@@ -384,7 +395,9 @@ function lazy<P extends object>(load: () => Promise<ComponentType<P>>) {
       };
     }, []);
     return Comp ? <Comp {...props} /> : null;
-  };
+  }
+  Lazy.load = load;
+  return Lazy;
 }
 
 const LazyPlaces = lazy(() => import("./Places.tsx").then((m) => m.Places));
@@ -397,14 +410,17 @@ const LazyMemoryWarning = lazy(() => import("../components/MemoryWarning.tsx").t
 // The "What changed" strip needs day rows of the period before. "today" compares hours.
 const moversAsked = (state: SiteState) =>
   state.range !== "realtime" && state.range !== "today" && state.compare.mode !== "off";
-let moversShown = false;
-// True when the page keeps the room of the strip. During a load, the last answer stays, so the page does not jump.
-function moversDue(state: SiteState) {
-  if (!moversAsked(state)) moversShown = false;
-  else if (!state.stats) moversShown = true;
-  else if (!state.loading)
-    moversShown = state.previousRows?.kind === "days" && Number(state.previous?.total?.visitors) > 0;
-  return moversShown;
+const hasMovers = (state: SiteState) =>
+  state.previousRows?.kind === "days" && Number(state.previous?.total?.visitors) > 0;
+// "off": no strip. "frame": the room of the strip, while its data loads. "on": the strip.
+// The newest choice of the visitor decides, so the strip comes and goes at the click, not when the answer arrives.
+function moversDue(state: SiteState, view: SiteState): "off" | "frame" | "on" {
+  // After a failed load the report on screen stays, and its strip with it.
+  if (!moversAsked(state.failed ? view : state)) return "off";
+  if (!view.stats) return "frame";
+  if (moversAsked(view) && hasMovers(view)) return "on";
+  // The period before has no visitors: the strip says so, and keeps its room.
+  return state.loading && !moversAsked(view) ? "frame" : "on";
 }
 
 // A panel with data has the height of the list that it shows. After that the panel only grows: a shorter list from a
@@ -440,11 +456,13 @@ function Report({
   stats,
   actions,
   noteRequest,
+  movers,
 }: {
   state: SiteState;
   stats: NonNullable<SiteState["stats"]>;
   actions: SiteActions;
   noteRequest: NoteRequest | null;
+  movers: "off" | "frame" | "on";
 }) {
   const onFilter = state.range === "realtime" ? undefined : actions.setFilter;
   const grid = useKeptRoom();
@@ -454,9 +472,9 @@ function Report({
         value={{ filters: state.filters, onRemove: actions.removeFilter, onClear: actions.clearFilters }}
       >
         <div class="ledger">
-          {moversDue(state) && (
+          {movers !== "off" && (
             <div class="movers-slot">
-              <LazyMovers state={state} stats={stats} onFilter={onFilter} />
+              {movers === "frame" ? <MoversFrame /> : <LazyMovers state={state} stats={stats} onFilter={onFilter} />}
             </div>
           )}
           <div class="ledger-grid ledger-grid--fit" ref={grid}>
@@ -483,38 +501,66 @@ function Report({
   );
 }
 
-function ReportFrame({ movers }: { movers: boolean }) {
+function MoversFrame() {
+  return (
+    <section class="panel movers" aria-hidden="true">
+      <h2 class="movers-title">What changed</h2>
+      <ul class="movers-list movers-list--frame">
+        {[0, 1, 2].map((i) => (
+          <li key={i}>
+            <span class="mover">
+              <span class="wait-block" />
+            </span>
+          </li>
+        ))}
+      </ul>
+      {/* The room of the "All" link. */}
+      <span class="ledger-more is-waiting">
+        All <span>→</span>
+      </span>
+    </section>
+  );
+}
+
+const tabs = (list: string): FrameTab[] =>
+  list.split(",").map((text, i) => {
+    const [title, short] = text.split("|");
+    return { id: title, title, short, name: i === 0 ? title.replace(/s$/, "").replace(/ie$/, "y") : undefined };
+  });
+// The tabs of each panel, as the panel shows them. The first one gives the name column.
+const SOURCES = tabs("Channels,Referrers,Source,Medium,Campaign,Ref");
+const PAGES = tabs("Top pages|Top,Entry pages|Entry,Exit pages|Exit,Bounce rate|Bounce").map((t, i) =>
+  i ? t : { ...t, name: "Page" },
+);
+const PLACES = tabs("Countries,Map,Languages");
+const DEVICES = tabs("Browsers,Systems,Screens");
+
+// The report before the first answer: each panel with its real head, and rows that wait.
+function ReportFrame({ state, movers }: { state: SiteState; movers: boolean }) {
+  const realtime = state.range === "realtime";
+  // The tabs of an owner. A viewer has fewer.
+  const conversions: FrameTab[] = (realtime ? ["Events"] : ["Goals", "Events", "Funnels"]).map((title) => ({
+    id: title,
+    title,
+  }));
   return (
     <div class="ledger-parts" aria-busy="true">
-      <div class="ledger">
+      <div class="ledger" aria-hidden="true">
         {movers && (
           <div class="movers-slot">
-            <section class="panel movers">
-              <h2 class="movers-title">What changed</h2>
-            </section>
+            <MoversFrame />
           </div>
         )}
-        <div class="ledger-grid">
-          {["Sources", "Pages", "Locations", "Devices"].map((title) => (
-            <section class="panel ledger-section" key={title}>
-              <div class="panel-head ledger-head">
-                <h2 class="panel-title ledger-title">{title}</h2>
-              </div>
-              <div class="panel-body">
-                <RuledRows count={FRAME_ROWS} />
-              </div>
-            </section>
-          ))}
+        <div class="ledger-grid ledger-grid--fit">
+          <PanelFrame title="Sources" name="sources" tabs={SOURCES} />
+          <PanelFrame title="Pages" name="pages" tabs={PAGES} />
+          <div class="ledger-slot">
+            <PanelFrame title="Locations" name="locations" tabs={PLACES} />
+          </div>
+          <PanelFrame title="Devices" name="devices" tabs={DEVICES} />
         </div>
         <div class="ledger-slot ledger-slot--conversions">
-          <section class="panel ledger-section">
-            <div class="panel-head ledger-head">
-              <h2 class="panel-title ledger-title">Conversions</h2>
-            </div>
-            <div class="panel-body">
-              <RuledRows count={3} />
-            </div>
-          </section>
+          <PanelFrame title="Conversions" name="conversions" tabs={conversions} wide />
         </div>
       </div>
     </div>

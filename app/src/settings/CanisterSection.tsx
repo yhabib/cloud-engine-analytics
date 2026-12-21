@@ -8,7 +8,8 @@ import type { FullClient } from "../lib/shared.ts";
 export function CanisterSection({ client }: { client: FullClient }) {
   const [r, setR] = useState<MemoryResources | null>(null);
   const [error, setError] = useState("");
-  const [version, setVersion] = useState("");
+  // null: not read yet.
+  const [version, setVersion] = useState<string | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -34,25 +35,26 @@ export function CanisterSection({ client }: { client: FullClient }) {
         Canister
       </h2>
       {error && <p class="settings__error">Could not read the canister memory: {error}</p>}
-      {r && (
-        <dl class="canister-info">
+      {/* The list has its place before the answer. Only the values wait. */}
+      {!error && (
+        <dl class="canister-info" aria-busy={r ? undefined : "true"}>
           <div class="canister-info__item">
             <dt>Memory used</dt>
             <dd>
-              {formatBytes(r.memoryBytes)}
+              {r ? formatBytes(r.memoryBytes) : <span class="wait-block" />}
               {share !== null ? ` (${Math.round(share * 100)} %)` : ""}
             </dd>
           </div>
-          {r.memoryLimitBytes !== null && (
+          {(!r || r.memoryLimitBytes !== null) && (
             <div class="canister-info__item">
               <dt>Memory limit</dt>
-              <dd>{formatBytes(r.memoryLimitBytes)}</dd>
+              <dd>{r?.memoryLimitBytes != null ? formatBytes(r.memoryLimitBytes) : <span class="wait-block" />}</dd>
             </div>
           )}
-          {version && (
+          {version !== "" && (
             <div class="canister-info__item">
               <dt>Backend version</dt>
-              <dd>{version}</dd>
+              <dd>{version ?? <span class="wait-block" />}</dd>
             </div>
           )}
         </dl>

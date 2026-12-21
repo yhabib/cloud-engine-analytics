@@ -16,6 +16,7 @@ import type { ChartView, SiteActions, SiteState, SiteStats } from "./types.ts";
 
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const DAY_MS = 86400000;
+const MINUTES_TITLE = "Page views per minute, last 30 minutes";
 const durationDateFormat = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC",
   month: "short",
@@ -185,7 +186,8 @@ export function ChartPanel({ state, actions }: { state: SiteState; actions: Site
           </p>
         )}
         <div class="overview-aside">
-          {byHour && heat && <heat.HeatScale />}
+          {/* The empty scale keeps the info button at its place on a phone. */}
+          {byHour && (heat ? <heat.HeatScale /> : <p class="heat-scale" />)}
           {!byHour && (
             <ChartLegend
               period={range === "custom" ? "This period" : (RANGES.find(({ id }) => id === range)?.label ?? "")}
@@ -317,26 +319,53 @@ function AxisFrame() {
   );
 }
 
-// The overview panel before the first report: the same blocks with the same sizes, and no data.
-export function OverviewFrame() {
+// The overview panel before the first report: the same blocks with the same sizes. The labels, the view switch and
+// the grid are real. The numbers wait.
+export function OverviewFrame({ state }: { state: SiteState }) {
+  const realtime = state.range === "realtime";
+  const byHour = !realtime && state.view === "hours" && state.filters.length === 0;
   return (
     <div class="panel overview dash-frame" aria-hidden="true">
       <div class="metric-row">
         {METRICS.map(({ id, unit }) => (
           <div key={id} class="metric-tile">
             <span class="metric-label">{unit}</span>
-            <b class="metric-num">–</b>
+            <b class="metric-num">
+              <span class="wait-block" />
+            </b>
             <span class="metric-change" />
           </div>
         ))}
       </div>
-      <div class="overview-view" />
-      <div class="plot-chart">
-        <div class="plot-grid" />
-        <div class="plot-grid" />
+      <div class="overview-view">
+        {realtime ? (
+          <h2 class="dash-chart-title">{MINUTES_TITLE}</h2>
+        ) : (
+          <div class="seg view-seg">
+            <button type="button" aria-pressed={!byHour} disabled>
+              Over time
+            </button>
+            <button type="button" aria-pressed={byHour} disabled>
+              By hour
+            </button>
+          </div>
+        )}
       </div>
-      <AxisFrame />
-      <div class="overview-foot" />
+      {byHour ? (
+        <div class="heat" />
+      ) : (
+        <>
+          <div class="plot-chart">
+            <div class="plot-grid" />
+            <div class="plot-grid" />
+            <div class="plot-grid plot-grid--zero" />
+          </div>
+          <AxisFrame />
+        </>
+      )}
+      <div class="overview-foot">
+        <span class="wait-block" />
+      </div>
     </div>
   );
 }
@@ -452,7 +481,7 @@ function ReportChart({
       <div class="overview-view">
         {kind === "minute" && (
           <h2 id="chart-title" class="dash-chart-title">
-            Page views per minute, last 30 minutes
+            {MINUTES_TITLE}
           </h2>
         )}
         {since && !heat && (
