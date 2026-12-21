@@ -5,25 +5,28 @@ import { dropInvite, INVITE_DAYS } from "../lib/invite.ts";
 import { setNoAccessHint } from "../lib/owner-check.ts";
 import { type FullClient, type InviteRole, sitePath } from "../lib/shared.ts";
 
-async function hasAccess(client: FullClient): Promise<boolean> {
+// After a call with a lost reply: does the identity have a role now? "unknown": only public sites are readable, and
+// the invite can be for one of them, or the check failed.
+async function hasAccess(client: FullClient): Promise<"yes" | "no" | "unknown"> {
   try {
     await client.listSites();
-    return true;
+    return "yes";
   } catch {
     // Not an owner: a viewer can read a site.
   }
   try {
-    // Each signed-in person reads the public sites: only another site shows a role.
+    // Each signed-in person reads the public sites: only another site proves a role.
     const hour = Math.floor(Date.now() / 3600000);
     const [sites, open] = await Promise.all([client.overview(hour - 1, hour), client.listPublicSites()]);
-    return sites.some((s) => !open.includes(s.site));
+    return sites.some((s) => !open.includes(s.site)) ? "yes" : sites.length > 0 ? "unknown" : "no";
   } catch {
-    return false;
+    return "unknown";
   }
 }
 
 type Step =
-  | { name: "ask" | "busy" | "dead" }
+  // "maybe": a reply was lost, and the app cannot tell if the invite was used for this identity.
+  | { name: "ask" | "busy" | "dead" | "maybe" }
   | { name: "error"; error: string }
   // The owner who made the link opened it: the link is not used.
   | { name: "kept"; role: InviteRole };
@@ -63,10 +66,11 @@ export function InviteAccept(props: {
       }
       dropInvite();
       // The call before can have used the invite for this identity. Then the identity has access now.
-      if (unsure.current && (await hasAccess(client))) {
+      const access = unsure.current ? await hasAccess(client) : "no";
+      if (access === "yes") {
         setNoAccessHint(null);
         onDone();
-      } else setStep({ name: "dead" });
+      } else setStep({ name: access === "unknown" ? "maybe" : "dead" });
       return;
     }
     setNoAccessHint(null);
@@ -80,6 +84,22 @@ export function InviteAccept(props: {
     else window.location.assign(sitePath(result.role.viewer, { canister }));
   }
 
+  if (step.name === "maybe") {
+    return (
+      <div class="dashboard__state onboarding invite" data-invite="maybe" role="status">
+        <p class="state-lead">The invite can be used already.</p>
+        <p>
+          The answer to the first try did not arrive, and the link does not work now. Look at the sites. If the site is
+          not there, ask an owner for a new link.
+        </p>
+        <div class="owner-check">
+          <button type="button" class="button button--primary" onClick={close}>
+            Go to the sites
+          </button>
+        </div>
+      </div>
+    );
+  }
   if (step.name === "dead") {
     return (
       <div class="dashboard__state onboarding invite" data-invite="dead" role="alert">
