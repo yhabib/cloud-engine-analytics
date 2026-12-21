@@ -436,6 +436,8 @@ function lazy<P extends object>(fetch: () => Promise<ComponentType<P>>) {
 const LazyPlaces = lazy(() => import("./Places.tsx").then((m) => m.Places));
 const LazyMovers = lazy(() => import("./Movers.tsx").then((m) => m.Movers));
 const LazyConversions = lazy(() => import("./ledger.ts").then((m) => m.Conversions));
+// The panels of the first view: their code loads with the page, while the data is on its way.
+for (const panel of [LazyPlaces, LazyMovers, LazyConversions]) panel.load().catch(() => {});
 // A rare screen on this page: its code is not in the start chunk.
 const LazyOwnerSetup = lazy(() => import("../components/OwnerSetup.tsx").then((m) => m.OwnerSetup));
 const LazyRangeDialog = lazy(() => import("./RangeDialog.tsx").then((m) => m.RangeDialog));

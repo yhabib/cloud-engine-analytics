@@ -18,6 +18,14 @@
 /*.html
   Cache-Control: no-cache
 
+# The tracker files have no hash in the name: a tracked site names them in its HTML. A browser keeps them for one
+# day, and for one more week it shows the old file while it gets the new one.
+/tracker.js
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/tracker.auto.js
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
 # The architecture manifest has no file extension. The file exists only in a build with AGENT_MANIFEST=on.
 /.well-known/ic-architecture
   Content-Type: application/json
