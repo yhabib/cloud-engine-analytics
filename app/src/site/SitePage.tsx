@@ -44,7 +44,6 @@ import { Share } from "./Share.tsx";
 import { Sources } from "./Sources.tsx";
 import type { SiteActions, SiteState } from "./types.ts";
 import { useSite } from "./useSite.ts";
-import { Waiting } from "./Waiting.tsx";
 
 const NO_CANISTER =
   "This app does not know its analytics canister. Build it with ANALYTICS_CANISTER_ID, deploy it with icp deploy next to the analytics canister, or add ?canister=<canister-id> to the address for development.";
@@ -252,7 +251,7 @@ function SiteView({ site }: { site: string }) {
   } else if (status === "not-found") {
     body = allSites(NO_SITE, canister ?? undefined);
   } else if (status === "waiting") {
-    body = <Waiting site={site} canisterId={canisterId} client={client} />;
+    body = <LazyWaiting site={site} canisterId={canisterId} client={client} />;
   } else if (status === "error") {
     const err = state.error;
     const notPublic = err === NOT_PUBLIC;
@@ -451,6 +450,7 @@ const LazyConversions = lazy(() => import("./ledger.ts").then((m) => m.Conversio
 for (const panel of [LazyPlaces, LazyMovers, LazyConversions]) panel.load().catch(() => {});
 // A rare screen on this page: its code is not in the start chunk.
 const LazyOwnerSetup = lazy(() => import("../components/OwnerSetup.tsx").then((m) => m.OwnerSetup));
+const LazyWaiting = lazy(() => import("./Waiting.tsx").then((m) => m.Waiting));
 const LazyRangeDialog = lazy(() => import("./RangeDialog.tsx").then((m) => m.RangeDialog));
 const LazyFilterMenu = lazy(() => import("./FilterMenu.tsx").then((m) => m.FilterMenu));
 const LazyMemoryWarning = lazy(() => import("../components/MemoryWarning.tsx").then((m) => m.MemoryWarning));
