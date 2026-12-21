@@ -13,7 +13,7 @@ Privacy-first web analytics for apps on an ICP cloud engine. The data stays on t
 1. The app adds one script tag.
 2. The script sends a plain HTTP POST for each page view.
 3. The gateway turns the POST into an update call on a Motoko analytics canister.
-4. The canister stores daily aggregates only.
+4. The canister stores daily aggregates. For the filters, it also keeps one small row for each page view and custom event of the last 90 days, with no visitor hash, IP or User-Agent.
 
 The gateway forwards all request headers and adds `X-Real-IP` and `X-Country-Code`. The canister hashes the IP with a salt that changes at the local midnight of the site, for unique visitors and rate limits. The analytics data never stores the IP.
 
@@ -198,7 +198,7 @@ The canister stops these beacons:
 - A site ID that does not exist, or an `Origin` that is not allowed for the site: the canister answers 403 (through the production gateway the client sees 503 with the header `x-ic-error-cause: backend_response_verification`). Either way nothing is counted and no update call runs.
 - No `X-Real-IP`, or an empty one: 400.
 - A body that does not parse, or is over 2048 bytes: 400.
-- More than 30 beacons per minute from one IP (only when the IP is real): 429.
+- More than 30 beacons per minute from one visitor (the hash of the IP, the User-Agent and the site; only when the IP is real): 429.
 - More than 3000 beacons per minute for one site: 429.
 
 It stores no IPs, no visitor hashes of past days and no User-Agent in its rows, so forged beacons cannot leak data of real visitors.
@@ -268,7 +268,7 @@ The body of a beacon is UTF-8 text in `application/x-www-form-urlencoded` form, 
 
 Device class, browser and OS come from the `User-Agent` header.
 
-A session ends after 30 minutes without a page view. Daily visitors are summed over a range, so a visitor seen on three days counts three times.
+A session ends after 30 minutes without a page view. Daily visitors are summed over a range, so a visitor seen on three days counts three times. A visitor is the hash of the IP, the User-Agent and the site, so a browser whose IP changes between two page views (a mobile network, a VPN, or a relay service that changes the address) counts as a new visitor with a new session, and each such session has one page view (a bounce). A redirect that a router makes with `history.replaceState` is not a page view.
 
 The canister stores the sum of session durations in seconds for each site and day of the site. The reset drops sums outside the 396-day retention window. Both `delete_site_data` and `remove_site` delete the site's sums. Counting starts with the upgrade that adds visit duration. Earlier days and days without page views have no duration row. On the upgrade day only page views recorded after the upgrade add to the sum.
 
@@ -438,7 +438,7 @@ For this count only, the canister keeps the visitor hashes of the last minutes, 
 
 An owner adds a site with an ID and its allowed origins using `add_site`. Calling it again with an existing ID replaces the origins of that site. `list_sites` lists the sites and `remove_site` removes one, together with its public flag, its path patterns, its goals, its viewers and all its stored data. `add_owner(p)` and `remove_owner(p)` change the owner list. An owner or a controller can call them; anyone else gets `err` with "not an owner". `add_owner` rejects the anonymous principal (`err` "invalid owner") and does nothing if the principal is already an owner. `remove_owner` does nothing if the principal is not an owner, and the last owner cannot be removed (`err` "cannot remove the last owner"). An owner may remove themself. Only a controller can replace the whole list with `set_owners`; anyone else gets `err` with "only a controller can set owners". `add_site` returns `err` for an invalid ID or origin, and `list_sites`, `remove_site`, `set_site_public` ("unknown site" for a missing site) and `delete_site_data` return `err` with "not an owner" for a caller that is not an owner.
 
-`system func inspect` rejects the admin update calls (`add_owner`, `remove_owner`, `set_owners`, `add_site`, `remove_site`, `set_site_public`, `set_path_patterns`, `set_goals`, `delete_site_data`, `add_viewer` and `remove_viewer`) with "not an owner" before they run when the caller is neither an owner nor a controller. The beacon endpoint (`http_request_update`, with its beacon check) and the queries stay open.
+`system func inspect` rejects the admin update calls (`add_owner`, `remove_owner`, `set_owners`, `add_site`, `remove_site`, `set_site_public`, `set_path_patterns`, `set_goals`, `set_funnels`, `set_site_time_zone`, `delete_site_data`, `add_viewer` and `remove_viewer`) with "not an owner" before they run when the caller is neither an owner nor a controller. The beacon endpoint (`http_request_update`, with its beacon check) and the queries stay open.
 
 The public query `version()` returns the release version, the `version` of `tracker/package.json` (for example `0.1.0`, without a leading `v`). The file `canister/src/Version.mo` carries it into the canister.
 
@@ -470,7 +470,7 @@ A zone change resets the site (see "What the canister stores"). The day of the s
 
 ## Viewers
 
-An owner can add viewers to a site. A viewer is an Internet Identity principal that may read that site only: `stats`, `hourly`, `live`, `realtime`, and that site in `overview`. A viewer cannot call `list_sites` or change anything; those calls return `err` with "not an owner". For any other site, a viewer is treated like any other caller.
+An owner can add viewers to a site. A viewer is an Internet Identity principal that may read that site only: `stats`, `filtered_stats`, `hourly`, `live`, `realtime`, `conversions`, `funnel`, `event_props`, `list_goals`, `list_funnels`, `site_time_zone`, and that site in `overview`. A viewer cannot call `list_sites` or change anything; those calls return `err` with "not an owner". For any other site, a viewer is treated like any other caller.
 
 - `add_viewer(site, p)` adds `p` as a viewer of `site` and returns `variant { ok; err: text }`. The checks run in this order: `err` "not an owner" for a caller that is not an owner, "unknown site" if the site does not exist, and "invalid viewer" if `p` is the anonymous principal. It returns `ok` and does nothing if `p` is already a viewer.
 - `remove_viewer(site, p)` removes `p` and returns `variant { ok; err: text }`: `err` "not an owner" for a caller that is not an owner, otherwise `ok`, also if `p` is not a viewer.
@@ -539,7 +539,7 @@ The queue accepts the object form as well as the string form. When `tracker.js` 
 
 ### Outbound links and downloads
 
-There are two scripts. `tracker.js` is the default (about 1.5 kB gzipped, unchanged) and ignores `data-auto-events`. `tracker.auto.js` is the same tracker plus automatic events (limit 2 kB gzipped). The dashboard serves both, at `https://<your-dashboard-id>.icp.net/tracker.js` and `https://<your-dashboard-id>.icp.net/tracker.auto.js`.
+There are two scripts. `tracker.js` is the default (about 1.6 kB gzipped, unchanged) and ignores `data-auto-events`. `tracker.auto.js` is the same tracker plus automatic events (about 2.1 kB gzipped). The dashboard serves both, at `https://<your-dashboard-id>.icp.net/tracker.js` and `https://<your-dashboard-id>.icp.net/tracker.auto.js`.
 
 Automatic events are off by default. To turn them on, swap the `src` to `tracker.auto.js` and add `data-auto-events="outbound,downloads"`:
 
@@ -619,7 +619,7 @@ The Countries panel shows a world map (default tab) and the list, and the Device
 
 On the Engagement tab, time on page is the average engaged time of a page view on that page: the engaged seconds sent by the engagement beacon, summed, divided by the number of page views that sent a beacon (`seconds / count` of the `engagement` list of `stats`), shown like `1m 32s`. Scroll depth is the average of how far down the page those page views scrolled, in percent (`depth / count`), at most 100%. A page with no beacon page view in the range (`count` 0) shows no value. Pages are listed by views.
 
-The tab shows only when the range has engagement data, so only for sites whose tag turns the option on: `data-auto-events="engagement"` with `tracker.auto.js` (see [Outbound links and downloads](#outbound-links-and-downloads) for `data-auto-events`). The option costs about one more update call for each page view. Owners see a hint below the Pages panel while there is no data; viewers do not. With a filter set the tab is hidden (`filtered_stats` has no engagement data) and the panel shows Top pages. In Realtime it shows today, like the other lists. The Details dialog and its CSV have both values: the columns `Page`, `Time on page` and `Scroll depth (%)`, and in the CSV `Page,Time on page (s),Scroll depth (%)` with whole seconds, a whole number, and empty cells for a page with `count` 0.
+The tab shows only when the range has engagement data. The tracker does not send the engagement beacon yet (see [ROADMAP.md](ROADMAP.md)), so the tab shows only for a site whose pages send that beacon with their own code (see the engagement beacon in [Beacons](#beacons)). Each engagement beacon is one more update call. With a filter set the tab is hidden (`filtered_stats` has no engagement data) and the panel shows Top pages. In Realtime it shows today, like the other lists. The Details dialog and its CSV have both values: the columns `Page`, `Time on page` and `Scroll depth (%)`, and in the CSV `Page,Time on page (s),Scroll depth (%)` with whole seconds, a whole number, and empty cells for a page with `count` 0.
 
 The build writes `app/dist/_redirects`, which rewrites `/sites`, `/sites/` and `/sites/*` to `index.html` with status 200. The URL stays the same until the dashboard opens the corresponding route below. The build also writes `app/dist/404.html`, which the canister shows for an unknown path.
 
@@ -695,7 +695,7 @@ icp canister call -n ic <backend-id> add_owner '(principal "<principal shown by 
 - `canister/pic/`: the PocketIC tests of the whole canister, run in CI by `scripts/ci/pocketic.sh` with `npm ci && npm test` in that folder.
 - `app/`: the dashboard (`/` and `/site/`), the settings (`/settings/`), the 404 page and the tracker (`/tracker.js`). It is Preact + Vite + TypeScript (strict): `src/<page>/` for the pages, `src/components/` for what several pages share, `src/lib/` for pure logic with a Vitest test next to each file. Its checks are `tsc --noEmit`, Biome, the Vitest unit tests, the Playwright e2e specs (`scripts/ci/app-e2e.sh`) and the size check (`scripts/ci/app-size.sh`).
 - `landing/`: the product site, only `/` and `/docs`. Its old `/dashboard.html` and `/settings.html` redirect to the app.
-- `tracker/`: the tracking script (under 1.5 kB, gzipped).
+- `tracker/`: the tracking script (about 1.6 kB gzipped).
 - `shared/`: code, styles and fonts that the app and the landing both use.
 - `package.json`: the root of the npm workspaces (`shared`, `tracker`, `app`, `landing`), with one `package-lock.json`.
 - `scripts/`: `ci.sh` runs every `scripts/ci/*.sh`, the checks for all parts, on each pull request. `scripts/ci/shell.sh` runs `shellcheck -x` on every `scripts/**/*.sh`, so each new shell script must pass it. `deploy.sh` is our production deploy of all three canisters. `install.sh` is the one-command install of the app on an engine, and `install-test.sh` its tests. `scripts/ci/node.sh` runs `npm ci` and `npm run check` once in the repo root; run `npm run coverage` in `landing/` to see test coverage locally.

@@ -488,12 +488,7 @@ function Report({
           )}
           <div class="ledger-grid ledger-grid--fit" ref={grid}>
             <Sources stats={stats} onFilter={onFilter} />
-            <Pages
-              stats={stats}
-              owner={state.owner}
-              filtered={state.filters.length > 0 || state.recut}
-              onFilter={onFilter}
-            />
+            <Pages stats={stats} filtered={state.filters.length > 0 || state.recut} onFilter={onFilter} />
             {/* The slot keeps the place of the panel while its code loads. */}
             <div class="ledger-slot">
               <LazyPlaces stats={stats} onFilter={onFilter} />

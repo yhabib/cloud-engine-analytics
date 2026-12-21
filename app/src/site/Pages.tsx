@@ -1,5 +1,4 @@
 import { Tabs, type TabSpec } from "../components/Tabs.tsx";
-import { docsUrl } from "../lib/docs-url.ts";
 import { durationText, engagementRows, hasEngagement } from "../lib/engagement.ts";
 import { bounceRows, entryRows, exitRows, sortBy, visitorsOf } from "../lib/ledger.ts";
 import type { Filter } from "../lib/shared.ts";
@@ -10,12 +9,7 @@ import type { SiteStats } from "./types.ts";
 
 const depthText = (depth: number | null) => (depth === null ? "" : `${depth}%`);
 
-export function Pages(props: {
-  stats: SiteStats;
-  owner: boolean;
-  filtered: boolean;
-  onFilter?: (filter: Filter) => void;
-}) {
+export function Pages(props: { stats: SiteStats; filtered: boolean; onFilter?: (filter: Filter) => void }) {
   const s = props.stats;
   const top = sortBy<SiteStats["paths"][number]>(s.paths, visitorsOf).map((r) => ({
     key: r.key,
@@ -133,10 +127,5 @@ export function Pages(props: {
       ),
     });
   }
-  const hint = props.owner && !props.filtered && !showEngagement && (
-    <p class="ledger-note" data-engagement-hint>
-      Time on page is off. <a href={docsUrl()}>Read the docs</a>
-    </p>
-  );
-  return <Tabs title="Pages" name="pages" tabs={tabs} after={hint} />;
+  return <Tabs title="Pages" name="pages" tabs={tabs} />;
 }

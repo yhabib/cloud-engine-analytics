@@ -4,8 +4,7 @@ Features that are not in the product yet. The order inside a part is the planned
 
 ## Next
 
-- Revenue on goals: a custom event carries an amount and a currency, and the Goals panel shows the revenue of each goal.
-- Funnels: the owner defines the steps, and the dashboard shows how many visitors reach each step.
+- Time on page and scroll depth from the tracker: `tracker.auto.js` sends the engagement beacon. The canister and the Engagement tab of the dashboard already accept and show it.
 
 ## Later
 

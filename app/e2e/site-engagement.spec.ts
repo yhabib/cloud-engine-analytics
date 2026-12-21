@@ -43,16 +43,7 @@ test("Engagement shows time on page and scroll depth, with searchable CSV detail
   );
 });
 
-test("an owner sees the setup hint when the site has no engagement data", async ({ page }) => {
-  await page.goto("/site/?id=shop");
-  const hint = page.locator("[data-engagement-hint]");
-  await expect(hint).toHaveText("Time on page is off. Read the docs");
-  await expect(hint.getByRole("link", { name: "Read the docs" })).toHaveAttribute("href", /.+/);
-  await expect(page.getByRole("tab", { name: "Engagement" })).toHaveCount(0);
-});
-
-test("a viewer sees no engagement setup hint", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("e2e-viewer", "shop"));
+test("a site with no engagement data has no Engagement tab and no hint", async ({ page }) => {
   await page.goto("/site/?id=shop");
   await expect(page.getByRole("tab", { name: "Top pages" })).toBeVisible();
   await expect(page.getByRole("tab", { name: "Engagement" })).toHaveCount(0);
