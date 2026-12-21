@@ -708,7 +708,7 @@ The Canister section shows the memory used (with its share of the limit), the me
 
 ### Signing in on the app's origin
 
-Internet Identity gives a different principal on each origin. The principal on the app's origin is not the one you had on the landing page's origin (`https://<landing-canister-id>.icp.net`), so an existing owner is not an owner there yet. An owner makes an invite link for the new principal in Settings. A controller of the analytics canister can also run this once (the settings page shows the principal at its top):
+Internet Identity gives a different principal on each origin. The principal on the app's origin is not the one you had on the landing page's origin (`https://<landing-canister-id>.icp.net`), so an existing owner is not an owner there yet. An owner makes an invite link in Settings, and you accept it on the app's origin. A controller of the analytics canister can also run this once (the account menu of the app shows the principal):
 
 ```sh
 icp canister call -n ic <backend-id> add_owner '(principal "<principal shown by the app>")'
