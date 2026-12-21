@@ -64,6 +64,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ### Changed
 
+- Site page: the Locations panel has no note on the source of the countries. The line "Countries are known for X of Y visitors." stays. The landing page says that the country comes from the IP address at the gateway and that the IP address is not stored.
 - Landing page: the dashboard section shows the numbers with their change in place of the sentence that the dashboard no longer has. Its title is "One page. Each number that you need.".
 - Site page: the Back button of the browser undoes the last change of period, comparison or filter. Before, Back left the dashboard. A change of metric or chart view adds no step.
 - Site page: each panel keeps its place and its height when the range, the metric, the comparison, the chart view, a tab or the site changes. The old data stays and dims after a short delay. The page keeps the room of the scroll bar.
