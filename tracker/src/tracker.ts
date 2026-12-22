@@ -1,5 +1,9 @@
 import { encodeBody, post, type PropValue, type Revenue } from "./beacon";
+import { startEngagement } from "./engagement";
 import { groupPath, parsePatterns } from "./paths";
+
+// Set by the build: true in tracker.auto.js only, so tracker.js does not hold this code.
+declare const ENGAGEMENT: boolean;
 
 export type TrackProps = Record<string, PropValue>;
 export type TrackOptions = { value?: string; props?: TrackProps; revenue?: Revenue };
@@ -92,6 +96,7 @@ export function start(win: Win, script: Script): Tracker {
   let pending: [string, TrackValue | undefined][] | null = doc.prerendering ? [] : null;
   const view = () => {
     last = path();
+    if (ENGAGEMENT) startEngagement(win as unknown as Window, endpoint, groupPath(patterns, last));
     emit("");
   };
   const check = () => {

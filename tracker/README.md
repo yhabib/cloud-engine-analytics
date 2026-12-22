@@ -88,6 +88,8 @@ With `autoEvents` enabled, primary and middle clicks on HTTP or HTTPS links can 
 - `outbound` sends an `outbound` event when the destination host differs from the page host. The value is the destination host, including its port if present.
 - `downloads` sends a `download` event for links with recognized file extensions, such as PDF or ZIP. The value is the last path segment, decoded when possible and cut to 64 characters. Downloads on any host count.
 
+This package does not measure the time on page and the scroll depth. Use the script `tracker.auto.js` for that.
+
 When both options are enabled, a download link records only the `download` event.
 
 ## Server-rendered apps

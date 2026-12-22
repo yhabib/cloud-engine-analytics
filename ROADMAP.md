@@ -2,10 +2,6 @@
 
 Features that are not in the product yet. The order is the planned order: the first item comes first. Nothing here has a date. [CHANGELOG.md](CHANGELOG.md) lists what is released.
 
-## Next
-
-- Time on page and scroll depth from the tracker: `tracker.auto.js` sends the engagement beacon. The canister and the Engagement tab of the dashboard already accept and show it.
-
 ## Later
 
 1. Tracker: 404 page tracking.

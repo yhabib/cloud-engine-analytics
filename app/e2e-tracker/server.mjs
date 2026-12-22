@@ -104,6 +104,22 @@ function renderAutoEventsHtml(site) {
 </html>`;
 }
 
+// A page of 4 windows with a route button. `script` is the tracker file under test.
+function renderEngagementHtml(site, script) {
+  return `<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Engagement</title>
+<script defer src="/tracker/${script}" data-site-id="${site}"
+  data-canister-url="http://localhost:${CANISTER_PORT}" data-allow-localhost="true"></script>
+</head>
+<body style="margin:0">
+<div style="height:400vh"><button onclick="history.pushState({}, '', '/engagement/next')">Next</button></div>
+</body>
+</html>`;
+}
+
 const probeServer = createServer((req, res) => {
   const url = new URL(req.url ?? "/", `http://127.0.0.1:${PROBE_PORT}`);
 
@@ -116,6 +132,19 @@ const probeServer = createServer((req, res) => {
     }
     res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
     res.end(renderAutoEventsHtml(site));
+    return;
+  }
+
+  if (req.method === "GET" && url.pathname === "/engagement") {
+    const site = url.searchParams.get("id") ?? "";
+    const script = url.searchParams.get("script") ?? "";
+    if (!/^[a-z0-9-]+$/.test(site) || !["tracker.js", "tracker.auto.js"].includes(script)) {
+      res.writeHead(400, { "content-type": "text/plain; charset=utf-8" });
+      res.end("invalid query parameters");
+      return;
+    }
+    res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+    res.end(renderEngagementHtml(site, script));
     return;
   }
 
