@@ -13,7 +13,7 @@ const REPO = "https://github.com/yhabib/cloud-engine-analytics";
 // The merge commit of the one-time migration (it dropped the legacy stable vars) on main. This build
 // is the production layout after the migration and still has `with migration`, so HEAD must upgrade from it.
 // Builds from before it still have the legacy vars and cannot upgrade without the migration.
-const MIGRATION = "7585f3fbe528deb8625824a57a5997327272743f";
+export const MIGRATION = "7585f3fbe528deb8625824a57a5997327272743f";
 
 const semver = (tag) =>
   tag
@@ -54,7 +54,10 @@ export async function baseVersions() {
 
 const builds = new Map();
 
-/** Downloads, extracts and builds a version once; returns the wasm path. */
+/**
+ * Downloads, extracts and builds a version once; returns the wasm path. Only one test file may call
+ * it: two processes would write the same folder.
+ */
 export function baseWasm(version) {
   const key = version.name;
   if (!builds.has(key)) builds.set(key, build(version));

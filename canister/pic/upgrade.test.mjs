@@ -17,7 +17,7 @@ import {
   runTimers,
   setupCodes,
 } from "./setup.mjs";
-import { baseVersions, baseWasm } from "./base.mjs";
+import { baseVersions, baseWasm, MIGRATION } from "./base.mjs";
 
 // @dfinity/pic names the port file of its server after the parent pid, which all test files
 // run by `node --test` share, so two files starting a server at once read each other's port.
@@ -384,6 +384,25 @@ for (const version of versions) {
     }
   });
 }
+
+test("an old build without an owner gets a code on the upgrade", { timeout: 900_000 }, async () => {
+  const old = await baseWasm({ name: "migration", ref: MIGRATION });
+  const pic = await startPic();
+  try {
+    const { actor, canisterId } = await installCanister(pic, old);
+    await runTimers(pic);
+    assert.deepEqual(await setupCodes(pic, canisterId), []);
+    await upgradeCanister(pic, canisterId, await headWasm());
+    await runTimers(pic);
+    const codes = await setupCodes(pic, canisterId);
+    assert.equal(codes.length, 1);
+    actor.setIdentity(identities().stranger);
+    okOf(await actor.claim_owner(codes[0]));
+    assert.equal(await actor.has_owner(), true);
+  } finally {
+    await pic.tearDown();
+  }
+});
 
 test("upgrade from HEAD to HEAD keeps the raw hit rows and keeps adding rows", { timeout: 300_000 }, async () => {
   const head = await headWasm();

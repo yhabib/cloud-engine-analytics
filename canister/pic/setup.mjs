@@ -13,6 +13,11 @@ const here = dirname(fileURLToPath(import.meta.url));
 const canisterDir = resolve(here, "..");
 const distDir = join(here, "dist");
 
+// @dfinity/pic names the port file of its server after process.ppid. All test files of one
+// `node --test` have the same parent, so two files that start a server at the same time would
+// read each other's port. With its own pid, each file has its own port file.
+Object.defineProperty(process, "ppid", { value: process.pid, writable: true, enumerable: true, configurable: true });
+
 /** The Candid IDL factory of canister/analytics.did, with `filtered_stats` as an old caller sees it (4 arguments). */
 export const idlFactory = ({ IDL }) => buildIdl(IDL, false);
 
@@ -290,9 +295,14 @@ export async function buildWasm(canisterDir, outFile) {
 }
 
 let head;
-/** Builds canister/ of this checkout once per process to canister/pic/dist/head.wasm. */
+/**
+ * The wasm of canister/ of this checkout: the file that CEA_HEAD_WASM names (scripts/ci/pocketic.sh
+ * builds it once for all test files), or a new build to canister/pic/dist/head.wasm, once per process.
+ */
 export function headWasm() {
-  head ??= buildWasm(canisterDir, join(distDir, "head.wasm"));
+  head ??= process.env.CEA_HEAD_WASM
+    ? Promise.resolve(process.env.CEA_HEAD_WASM)
+    : buildWasm(canisterDir, join(distDir, "head.wasm"));
   return head;
 }
 
