@@ -17,6 +17,9 @@ on:
 
 permissions:
   contents: read
+  # To read the pull request of the commit and its `ci` check.
+  pull-requests: read
+  checks: read
 
 # One deploy at a time. A newer push never cancels a deploy that runs, and
 # it replaces an older waiting run, so the newest commit deploys.
@@ -61,11 +64,42 @@ jobs:
       - name: Install icp-cli, ic-wasm and mops
         run: npm install --global --no-audit --no-fund "@icp-sdk/icp-cli@$ICP_CLI_VERSION" "@icp-sdk/ic-wasm@$IC_WASM_VERSION" ic-mops
 
+      # The ruleset of main merges a pull request only when it is up to date
+      # with main and `ci` passed. Then the squash commit has the same tree as
+      # the head of the pull request, and `ci` tested that tree. This also holds
+      # for a manual run of such a commit. For a tree that `ci` did not test (a
+      # bypass, a branch that was not up to date, a direct push) the checks run
+      # here.
+      - name: Find out if ci passed on this tree
+        id: tested
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tree_of() { gh api "repos/$GITHUB_REPOSITORY/git/commits/$1" --jq .tree.sha; }
+          tested=false
+          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" \
+            --jq '[.[] | select(.merge_commit_sha == env.GITHUB_SHA)][0].head.sha // empty' || true)
+          if [ -n "$head" ] && head_tree=$(tree_of "$head") && sha_tree=$(tree_of "$GITHUB_SHA") && [ -n "$head_tree" ] && [ "$head_tree" = "$sha_tree" ]; then
+            passed=$(gh api "repos/$GITHUB_REPOSITORY/commits/$head/check-runs?check_name=ci&filter=latest" \
+              --jq '[.check_runs[] | select(.app.slug == "github-actions")] | length > 0 and all(.conclusion == "success")' || true)
+            if [ "$passed" = true ]; then
+              tested=true
+            fi
+          fi
+          echo "ci passed on the tree of $GITHUB_SHA: $tested"
+          echo "tested=$tested" >> "$GITHUB_OUTPUT"
+
       - name: Run the checks
+        if: steps.tested.outputs.tested != 'true'
         env:
           # icp network start asks the GitHub API for the launcher version: without a token the runner hits the rate limit.
           ICP_CLI_GITHUB_TOKEN: ${{ github.token }}
         run: bash scripts/ci.sh
+
+      # The checks install the Motoko packages and the compiler. Without the checks, this step does it.
+      - name: Install the canister packages
+        if: steps.tested.outputs.tested == 'true'
+        run: cd canister && mops install
 
       - name: Load the deploy identity
         env:

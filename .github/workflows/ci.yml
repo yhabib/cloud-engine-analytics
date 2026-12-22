@@ -17,10 +17,25 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  ci:
-    name: ci
+  # One job for each slow check, and one for all the others. A check that an
+  # agent adds to `scripts/ci/` runs in `rest` with no change here.
+  checks:
+    name: checks (${{ matrix.name }})
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: app-e2e
+            args: --only app-e2e
+          - name: canister
+            args: --only canister
+          - name: pocketic
+            args: --only pocketic
+          - name: rest
+            args: --except app-e2e,canister,pocketic
+            browser-libs: true
     env:
       ICP_CLI_VERSION: 1.8.0
       IC_WASM_VERSION: 0.11.1
@@ -40,6 +55,7 @@ jobs:
       # can stall this download for many minutes, so it runs here with a time
       # limit and one retry, before the checks. The checks install the rest.
       - name: Install the system libraries of the browsers
+        if: matrix.browser-libs
         timeout-minutes: 12
         run: |
           version=$(node -p "require('./package-lock.json').packages['node_modules/playwright'].version")
@@ -55,9 +71,26 @@ jobs:
         env:
           # icp network start asks the GitHub API for the launcher version: without a token the runner hits the rate limit.
           ICP_CLI_GITHUB_TOKEN: ${{ github.token }}
+          ARGS: ${{ matrix.args }}
         run: |
-          if [ ! -f scripts/ci.sh ]; then
-            echo "No scripts/ci.sh yet. Nothing to check."
-            exit 0
+          # shellcheck disable=SC2086
+          bash scripts/ci.sh $ARGS
+
+  # The required status check. It passes only when each `checks` job passed.
+  # `always()` runs it also after a failed or cancelled `checks` job: a skipped
+  # job would count as passed for the ruleset.
+  ci:
+    name: ci
+    needs: checks
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check the result of the checks
+        env:
+          RESULT: ${{ needs.checks.result }}
+        run: |
+          if [ "$RESULT" != success ]; then
+            echo "::error::The checks ended with the result: $RESULT"
+            exit 1
           fi
-          bash scripts/ci.sh
