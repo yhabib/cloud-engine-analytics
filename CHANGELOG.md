@@ -4,6 +4,8 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ## Unreleased
 
+- The feature cards of the landing page show the current dashboard: Realtime as a line, the change chips, the lists with the visitors and the share, and the same switch as in Settings. The text names channels, countries, time on page, scroll depth, outbound links, downloads, goals, funnels and invite links.
+
 ## 0.2.0
 
 Install with no terminal: drop the bundle on the engine console, enter the setup code from the log, and invite your team with a link. `tracker.auto.js` now measures the time on page and the scroll depth.
