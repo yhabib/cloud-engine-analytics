@@ -26,7 +26,9 @@ function label(c: CountryRow) {
 
 export function Places(props: { stats: SiteStats; note?: ComponentChildren; onFilter?: (filter: Filter) => void }) {
   const { site, from, to, timeZones, languages } = props.stats;
-  const { source, places } = countryPlaces(props.stats, filterSource(useContext(ActiveFilters).filters));
+  const { filters } = useContext(ActiveFilters);
+  // Realtime has no filter (and no click on a row): its rows decide the source.
+  const { source, places } = countryPlaces(props.stats, filterSource(props.onFilter ? filters : []));
   const countryRows = sortBy<CountryRow>(places, visitorsOf).map((c) => ({
     ...c,
     value: visitorsOf(c),

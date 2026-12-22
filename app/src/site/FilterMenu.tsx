@@ -63,11 +63,14 @@ export function FilterMenu(props: {
   const closing = useRef(props.onClose);
   closing.current = props.onClose;
 
-  // The source of the countries when the menu opens. It stays while the menu is open: a tick changes the filters at
-  // once and the report later, and the entry of the countries must not change between the two.
-  const [country] = useState<FilterDimension>(() =>
-    stats && countryPlaces(stats, filterSource(state.filters)).source === "ip" ? "country" : "timeZone",
-  );
+  // The source of the countries at the first report that the menu sees. It stays while the menu is open: a tick
+  // changes the filters at once and the report later, and the entry of the countries must not change between the two.
+  const source = useRef<FilterDimension | null>(null);
+  // Each country filter shows in its own entry, also a filter on "Unknown" alone.
+  const forced = state.filters.some((f) => f.dimension === "country") ? "ip" : filterSource(state.filters);
+  if (!source.current && stats) source.current = countryPlaces(stats, forced).source === "ip" ? "country" : "timeZone";
+  // Before the first report, an active country filter names its source.
+  const country = source.current ?? (forced === "ip" ? "country" : "timeZone");
   const entries = useMemo(() => {
     const list: [FilterDimension, string][] = MENU_DIMS.map((d) => [
       d === "country" ? country : d,
@@ -84,7 +87,9 @@ export function FilterMenu(props: {
   const [dim, setDim] = useState<FilterDimension>(first);
   const [op, setOp] = useState<FilterOp>(initial?.op ?? "is");
   const [text, setText] = useState(initial?.op === "contains" ? (initial.keys[0] ?? "") : "");
-  const [curDim, curLabel] = entries.find((e) => e[0] === dim) ?? entries[0];
+  // The picked entry of the countries follows the source, which the first report can change.
+  const at = dim === "timeZone" || dim === "country" ? country : dim;
+  const [curDim, curLabel] = entries.find((e) => e[0] === at) ?? entries[0];
   const noun = curDim.startsWith("prop:") ? curLabel : curLabel.toLowerCase();
   const own = filters.find((f) => f.dimension === curDim);
   const sameOp = own !== undefined && (own.op ?? "is") === op;

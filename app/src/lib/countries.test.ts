@@ -137,6 +137,9 @@ describe("filterSource", () => {
     expect(filterSource([{ dimension: "device" }])).toBeUndefined();
     expect(filterSource([{ dimension: "timeZone" }])).toBe("timeZone");
     expect(filterSource([{ dimension: "device" }, { dimension: "country" }])).toBe("ip");
+    expect(filterSource([{ dimension: "country", keys: ["FR", "(none)"] }])).toBe("ip");
+    // Only the visitors with no IP country stay: the time zone list shows them.
+    expect(filterSource([{ dimension: "country", keys: ["(none)"] }])).toBeUndefined();
   });
 
   it("keeps the time zone list when the filtered rows have IP countries for each visitor", () => {
