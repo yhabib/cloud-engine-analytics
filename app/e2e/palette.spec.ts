@@ -102,6 +102,27 @@ test("palette: the arrow keys move, Escape closes, and the single keys stay off 
     await page.keyboard.press("Control+k");
     await expect(palette(page)).toBeHidden();
   });
+
+  await step(page, "Ctrl+K opens it again also before the close event of the dialog", async () => {
+    // requestClose() runs the same steps as Escape.
+    for (const how of ["escape", "button"]) {
+      await page.keyboard.press("Control+k");
+      await expect(field(page)).toBeFocused();
+      await field(page).fill("zzzz");
+      await palette(page).evaluate(async (el: HTMLDialogElement, how) => {
+        const closed = new Promise((done) => el.addEventListener("close", done, { once: true }));
+        if (how === "escape") el.requestClose();
+        else el.querySelector<HTMLButtonElement>(".palette-close")?.click();
+        await Promise.resolve();
+        document.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true }));
+        await closed;
+      }, how);
+      await expect(field(page), how).toHaveValue("");
+      await expect(field(page), how).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(palette(page)).toBeHidden();
+    }
+  });
 });
 
 test("palette: the sites page and the settings page have it, with no period", async ({ page }) => {

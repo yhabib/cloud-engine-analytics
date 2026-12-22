@@ -94,13 +94,20 @@ export function Palette(props: PaletteProps) {
     list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
   }, [at, shown]);
 
+  // The browser sends the `close` event later than it closes the dialog, and a Ctrl+K can come between them.
+  // So the page gets the closed state at once. The element closes first: that gives the focus back.
+  const close = () => {
+    dialog.current?.close();
+    onClose();
+  };
+
   const run = (command: PaletteCommand, newTab: boolean) => {
     const { id, href } = command;
     if (href && newTab) {
       window.open(href, "_blank", "noopener");
       return;
     }
-    dialog.current?.close();
+    close();
     if (id.startsWith("site:") && onSite) onSite(id.slice(5));
     else if (id === "docs") window.open(href, "_blank", "noopener");
     else if (href) location.assign(href);
@@ -137,9 +144,14 @@ export function Palette(props: PaletteProps) {
       ref={dialog}
       class="palette"
       aria-label="Jump to"
-      onClose={onClose}
+      onCancel={(e) => {
+        e.preventDefault();
+        close();
+      }}
+      // The late event of a palette that is gone must not close the next one.
+      onClose={() => dialog.current && onClose()}
       onClick={(e) => {
-        if (e.target === dialog.current) dialog.current?.close();
+        if (e.target === dialog.current) close();
       }}
     >
       <div class="pick-search palette-search">
@@ -167,7 +179,7 @@ export function Palette(props: PaletteProps) {
           }}
           onKeyDown={onKey}
         />
-        <button type="button" class="palette-close" onClick={() => dialog.current?.close()}>
+        <button type="button" class="palette-close" onClick={close}>
           Close
         </button>
       </div>
