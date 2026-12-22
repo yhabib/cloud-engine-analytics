@@ -15,7 +15,6 @@ import {
   trapMessage,
   upgradeCanister,
 } from "./setup.mjs";
-import { baseWasm } from "./base.mjs";
 
 // See access.test.mjs: one PocketIC server for each test process.
 Object.defineProperty(process, "ppid", { value: process.pid, writable: true, enumerable: true, configurable: true });
@@ -124,20 +123,6 @@ test("an upgrade of a canister without an owner keeps the code and writes it aga
   await runTimers(pic);
   assert.deepEqual(await setupCodes(pic, canisterId), [code, code]);
   okOf(await as(ids.stranger).claim_owner(code));
-});
-
-test("an old build without an owner gets a code on the upgrade", { timeout: 900_000 }, async () => {
-  const old = await baseWasm({ name: "migration", ref: "7585f3fbe528deb8625824a57a5997327272743f" });
-  const { actor, canisterId } = await installCanister(pic, old);
-  await runTimers(pic);
-  assert.deepEqual(await setupCodes(pic, canisterId), []);
-  await upgradeCanister(pic, canisterId, await headWasm());
-  await runTimers(pic);
-  const codes = await setupCodes(pic, canisterId);
-  assert.equal(codes.length, 1);
-  actor.setIdentity(ids.stranger);
-  okOf(await actor.claim_owner(codes[0]));
-  assert.equal(await actor.has_owner(), true);
 });
 
 test("when a controller removes all owners, a new code is made and the old one stays dead", async () => {

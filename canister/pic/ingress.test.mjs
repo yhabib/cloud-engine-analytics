@@ -71,13 +71,15 @@ test("a body of 2048 bytes passes inspect", async () => {
 });
 
 test("a full site window is rejected until the next minute", async () => {
+  // Every accepted beacon counts in the site window. The canister does the least work for an
+  // engagement beacon with a short user agent, so 3000 of them fill the window fast.
   const send = (i) =>
     beacon(actor, {
       site: SITE,
       origin: ORIGIN,
       ip: `10.0.${Math.floor(i / 150)}.${i % 150}`,
-      userAgent: USER_AGENT,
-      body: BODY,
+      userAgent: "x",
+      body: "n=engagement&p=%2F&e=1&d=1",
     });
   // beacons of earlier tests already count, so send until inspect refuses one
   let accepted = 0;
