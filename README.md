@@ -336,7 +336,7 @@ Earlier builds had their own IP-to-country table (`geo_begin`, `geo_chunk`, `geo
 
 The bounce count is correct from the first full day of the site after the canister was upgraded to the version that counts bounces. Days before that give 0 bounces. The day of that upgrade gives too few, because sessions that began before the upgrade are not counted as bounces.
 
-`rejected` is the number of beacons for the site that received HTTP 429 on the days of the site in the requested range, within the retention window. Days before the upgrade that starts counting 429 answers contribute 0.
+`rejected` is the number of beacons for the site that received HTTP 429 because of the visitor limit, on the days of the site in the requested range, within the retention window. It does not include the beacons over the site limit: the query call refuses them, and a query cannot store a count. Days before the upgrade that starts counting 429 answers contribute 0.
 
 `engagement` has one row `{ key; seconds; depth; count }` for each row of `pages` that has engagement data in the range, in the order of `pages`; a page without data has no row. Average time on page is `seconds` divided by `count`, and average scroll depth is `depth` divided by `count`, in percent. Only `tracker.auto.js` sends the engagement beacon, so the list is empty for a site that uses `tracker.js`. `filtered_stats` does not return it.
 
