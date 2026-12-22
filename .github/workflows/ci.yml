@@ -77,12 +77,12 @@ jobs:
           bash scripts/ci.sh $ARGS
 
   # The required status check. It passes only when each `checks` job passed.
-  # Without `if`, a failed `checks` job skips this job, and the ruleset counts
-  # a skipped check as passed.
+  # `always()` runs it also after a failed or cancelled `checks` job: a skipped
+  # job would count as passed for the ruleset.
   ci:
     name: ci
     needs: checks
-    if: ${{ !cancelled() }}
+    if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
