@@ -3,9 +3,9 @@ import { CopyButton } from "../components/CopyButton.tsx";
 import { Dialog } from "../components/Dialog.tsx";
 import { errorText } from "../lib/errors.ts";
 import type { FullClient } from "../lib/shared.ts";
-import { Invites } from "./InvitesSection.tsx";
-import { AddOwner } from "./OwnersSection.tsx";
-import { AddViewer } from "./ViewersSection.tsx";
+import { AddOwner } from "./AddOwner.tsx";
+import { AddViewer } from "./AddViewer.tsx";
+import { Invites } from "./Invites.tsx";
 
 // list_viewers takes one site. Up to this number of sites, the panel asks for the viewers of each site at once.
 export const ALL_VIEWERS_MAX = 10;
