@@ -1,10 +1,12 @@
 import ApiDoc "ApiDoc";
 import Array "mo:core/Array";
+import CertifiedData "mo:core/CertifiedData";
 import Cycles "mo:core/Cycles";
 import Debug "mo:core/Debug";
 import Int "mo:core/Int";
 import Prim "mo:⛔";
 import Beacon "Beacon";
+import Certification "Certification";
 import Countries "Countries";
 import Errors "Errors";
 import Event "Event";
@@ -449,8 +451,14 @@ persistent actor Analytics {
     };
   };
 
+  // The body of the actor also runs on an upgrade, so the certified data is always that of this version.
+  transient let errorsTree = Certification.treeOf(Beacon.queryErrors());
+  transient let errorsProof = Certification.proof(errorsTree);
+  CertifiedData.set(Certification.rootHash(errorsTree));
+
   public query func http_request(req : Http.HttpRequest) : async Http.HttpResponse {
-    Beacon.queryResponse(sites, req.method, req.url, req.headers);
+    let response = Beacon.queryResponse(sites, siteWindow, RateLimit.minuteOf(Time.now()), siteLimitPerMinute, req);
+    Certification.certify(response, CertifiedData.getCertificate(), errorsProof);
   };
 
   public func http_request_update(req : Http.HttpUpdateRequest) : async Http.HttpResponse {

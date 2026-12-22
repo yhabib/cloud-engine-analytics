@@ -21,6 +21,15 @@ let noContent = 204 : Nat16;
 let tooMany = 429 : Nat16;
 let e = RateLimit.empty();
 
+/// The query answer in minute 5, with a site limit of 1.
+func ask(method : Text, requestUrl : Text, headers : [(Text, Text)], size : Nat, window : RateLimit.Window) : Http.HttpResponse {
+  let body = Array.toBlob(Array.repeat<Nat8>(0, size));
+  let response = Beacon.queryResponse(sites, window, 5, 1, { method; url = requestUrl; headers; body });
+  // the gateway shows an error that is not in this list as 503
+  assert response.upgrade == ?true or Array.any<Http.HttpResponse>(Beacon.queryErrors(), func r = r == response);
+  response;
+};
+
 let ksalt = Blob.fromArray([1, 2, 3, 4]);
 func keysOf(h : [(Text, Text)]) : ?Beacon.Keys = Beacon.keys(ksalt, h, "shop");
 func get(h : [(Text, Text)]) : Beacon.Keys = switch (keysOf(h)) {
@@ -54,7 +63,7 @@ suite("Beacon", func() {
 
   test("the query upgrades event posts from allowed origins", func() {
     for (headers in [[("Origin", "https://example.com")], [("origin", "HTTPS://Example.com/")]].vals()) {
-      let response = Beacon.queryResponse(sites, "POST", url, headers);
+      let response = ask("POST", url, headers, 0, e);
       assert response.status_code == 200;
       assert response.upgrade == ?true;
     };
@@ -68,7 +77,7 @@ suite("Beacon", func() {
       (url, [("Origin", "https://evil.com")]),
       (url, []),
     ].vals()) {
-      let response = Beacon.queryResponse(sites, "POST", requestUrl, headers);
+      let response = ask("POST", requestUrl, headers, 0, e);
       assert response.status_code == 403;
       assert response.upgrade == null;
     };
@@ -76,10 +85,20 @@ suite("Beacon", func() {
 
   test("the query returns not found for other methods and paths", func() {
     for ((method, requestUrl) in [("GET", url), ("POST", "/other")].vals()) {
-      let response = Beacon.queryResponse(sites, method, requestUrl, [("Origin", "https://example.com")]);
+      let response = ask(method, requestUrl, [("Origin", "https://example.com")], 0, e);
       assert response.status_code == 404;
       assert response.upgrade == null;
     };
+  });
+
+  test("the query rejects a body that is too large and a full site window", func() {
+    let allowed = [("Origin", "https://example.com")];
+    assert ask("POST", url, allowed, Event.maxBody, e).upgrade == ?true;
+    assert ask("POST", url, allowed, Event.maxBody + 1, e).status_code == 400;
+    let full = RateLimit.increment(RateLimit.roll(e, 5), "shop");
+    assert ask("POST", url, allowed, 0, full).status_code == tooMany;
+    // the window of an earlier minute does not count
+    assert ask("POST", url, allowed, 0, RateLimit.increment(RateLimit.roll(e, 4), "shop")).upgrade == ?true;
   });
 
   test("the visitor limit rejects a beacon, does not count it, and resets next minute", func() {
