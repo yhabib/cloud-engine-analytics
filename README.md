@@ -197,7 +197,7 @@ This product is not made for a normal application subnet. If you deploy there, e
 
 A page view costs about 71 million cycles.
 
-1 million page views cost about 71 trillion cycles (1 trillion cycles is 1 XDR). This was measured with PocketIC by `canister/pic/cost.test.mjs`. A subnet with more nodes costs more. The canisters then need a cycle balance.
+1 million page views cost about 71 trillion cycles (1 trillion cycles is 1 XDR). This was measured with PocketIC by `canister/pic/cost.test.mjs`. `tracker.auto.js` sends one more beacon for a page view. An engagement beacon costs about 39 million cycles. A subnet with more nodes costs more. The canisters then need a cycle balance.
 
 ## Beacons
 
@@ -207,7 +207,7 @@ The tracker sends the body as `text/plain` and encodes it with `URLSearchParams`
 
 After URL decoding and trimming leading and trailing spaces, the canister parses `a` and `q` for custom events as follows: `a` must be 1 to 10 decimal digits, optionally followed by `.` and 1 to 3 decimal digits, with nothing else (no sign, exponent, comma or inner spaces), giving a value in thousandths (`19.99` -> 19990, `5` -> 5000, `0.5` -> 500) at most `1_000_000_000_000` (1 billion units); `q` must be 3 ASCII letters (`a-z` or `A-Z`) and is stored upper case (`usd` -> `USD`). Revenue is stored only when both `a` and `q` are valid and the beacon is a custom event; otherwise the event is stored as usual with no revenue, and a bad `a` or `q` never returns 400.
 
-The canister also accepts an engagement beacon: the same request, with `n=engagement` in the body. The name `engagement` is reserved, so such a beacon is never a page view, a custom event or a raw hit row. The tracker does not send it yet. Keys:
+The canister also accepts an engagement beacon: the same request, with `n=engagement` in the body. The name `engagement` is reserved, so such a beacon is never a page view, a custom event or a raw hit row. `tracker.auto.js` sends one at most for each page view, with `i=1` (see [Time on page and scroll depth](#time-on-page-and-scroll-depth)). `tracker.js` sends none. Keys:
 
 - `p`: the path of the page view, normalized like the path of a page view (query and hash cut, `/index.html` folded, the path patterns of the site applied).
 - `e`: the engaged seconds since the last engagement beacon of that page view, decimal digits only (no sign, space or decimal point), 0 to 3600.
@@ -338,7 +338,7 @@ The bounce count is correct from the first full day of the site after the canist
 
 `rejected` is the number of beacons for the site that received HTTP 429 on the days of the site in the requested range, within the retention window. Days before the upgrade that starts counting 429 answers contribute 0.
 
-`engagement` has one row `{ key; seconds; depth; count }` for each row of `pages` that has engagement data in the range, in the order of `pages`; a page without data has no row. Average time on page is `seconds` divided by `count`, and average scroll depth is `depth` divided by `count`, in percent. The tracker does not send the engagement beacon yet, so the list is empty until it does. `filtered_stats` does not return it.
+`engagement` has one row `{ key; seconds; depth; count }` for each row of `pages` that has engagement data in the range, in the order of `pages`; a page without data has no row. Average time on page is `seconds` divided by `count`, and average scroll depth is `depth` divided by `count`, in percent. Only `tracker.auto.js` sends the engagement beacon, so the list is empty for a site that uses `tracker.js`. `filtered_stats` does not return it.
 
 `events` has one row per event name, the 100 with the most events: `name`, `count` (the number of times the event happened) and `visitors` (the distinct visitors of the event per day, summed over the range like the other visitor numbers).
 
@@ -579,7 +579,7 @@ The queue accepts the object form as well as the string form. When `tracker.js` 
 
 ### Outbound links and downloads
 
-There are two scripts. `tracker.js` is the default (about 1.6 kB gzipped, unchanged) and ignores `data-auto-events`. `tracker.auto.js` is the same tracker plus automatic events (about 2.1 kB gzipped). The dashboard serves both, at `https://<your-dashboard-id>.icp.net/tracker.js` and `https://<your-dashboard-id>.icp.net/tracker.auto.js`.
+There are two scripts. `tracker.js` is the default (about 1.6 kB gzipped) and ignores `data-auto-events`. `tracker.auto.js` is the same tracker plus automatic events and [time on page and scroll depth](#time-on-page-and-scroll-depth) (about 2.5 kB gzipped). The dashboard serves both, at `https://<your-dashboard-id>.icp.net/tracker.js` and `https://<your-dashboard-id>.icp.net/tracker.auto.js`.
 
 Automatic events are off by default. To turn them on, swap the `src` to `tracker.auto.js` and add `data-auto-events="outbound,downloads"`:
 
@@ -605,6 +605,19 @@ What counts:
 The events are stored as `outbound:docs.example.org` and `download:report.pdf`, and show with the other custom events in the dashboard.
 
 The feature sets no cookie and writes no `localStorage` or `sessionStorage`. The path and query of an outbound link are never sent. Nothing is sent where the tracker sends nothing (localhost without `data-allow-localhost`, and `cea_ignore`).
+
+### Time on page and scroll depth
+
+`tracker.auto.js` measures how long a visitor reads a page and how far down the visitor scrolls. It needs no attribute: use `tracker.auto.js` as the `src` of the script tag. `tracker.js` does not measure it. The numbers show on the Engagement tab of the Pages panel.
+
+- Time on page is the time with the page visible and in focus. Time in another tab or another window does not count. The most for one page view is one hour.
+- Scroll depth is the lowest point of the page that was in the window, in percent of the page height. A page that fits in the window has 100%.
+- The script sends one beacon at most for each page view. It sends it when the visitor leaves the page, changes to another tab or goes to the next route. After that, more time on the same page view does not count. A page that was never in view sends nothing.
+- The beacon holds only the path, the seconds and the depth. It has no ID and does not link two page views.
+- Each beacon counts for the rate limit of 30 beacons per minute of a visitor. So a visitor has 15 page views per minute, not 30.
+- A page that scrolls inside an element, not in the window, always has 100%.
+
+The script sets no cookie and writes no `localStorage` or `sessionStorage` for this. It sends nothing where the tracker sends nothing.
 
 ### Keep your own visits out
 
@@ -646,7 +659,7 @@ The Countries panel shows a world map (default tab) and the list, and the Device
 
 On the Engagement tab, time on page is the average engaged time of a page view on that page: the engaged seconds sent by the engagement beacon, summed, divided by the number of page views that sent a beacon (`seconds / count` of the `engagement` list of `stats`), shown like `1m 32s`. Scroll depth is the average of how far down the page those page views scrolled, in percent (`depth / count`), at most 100%. A page with no beacon page view in the range (`count` 0) shows no value. Pages are listed by views.
 
-The tab shows only when the range has engagement data. The tracker does not send the engagement beacon yet (see [ROADMAP.md](ROADMAP.md)), so the tab shows only for a site whose pages send that beacon with their own code (see the engagement beacon in [Beacons](#beacons)). Each engagement beacon is one more update call. With a filter set the tab is hidden (`filtered_stats` has no engagement data) and the panel shows Top pages. In Realtime it shows today, like the other lists. The Details dialog and its CSV have both values: the columns `Page`, `Time on page` and `Scroll depth (%)`, and in the CSV `Page,Time on page (s),Scroll depth (%)` with whole seconds, a whole number, and empty cells for a page with `count` 0.
+The tab shows only when the range has engagement data. `tracker.auto.js` sends that data (see [Time on page and scroll depth](#time-on-page-and-scroll-depth)), so the tab does not show for a site that uses `tracker.js`. Each engagement beacon is one more update call. With a filter set the tab is hidden (`filtered_stats` has no engagement data) and the panel shows Top pages. In Realtime it shows today, like the other lists. The Details dialog and its CSV have both values: the columns `Page`, `Time on page` and `Scroll depth (%)`, and in the CSV `Page,Time on page (s),Scroll depth (%)` with whole seconds, a whole number, and empty cells for a page with `count` 0.
 
 The build writes `app/dist/_redirects`, which rewrites `/sites`, `/sites/` and `/sites/*` to `index.html` with status 200. The URL stays the same until the dashboard opens the corresponding route below. The build also writes `app/dist/404.html`, which the canister shows for an unknown path.
 

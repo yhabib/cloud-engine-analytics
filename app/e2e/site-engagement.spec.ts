@@ -12,6 +12,12 @@ test("Engagement shows time on page and scroll depth, with searchable CSV detail
   await expect(rows.locator(".ledger-key")).toHaveText(["/", "/docs/", "/pricing"]);
   await expect(rows.locator(".ledger-value")).toHaveText(["1m 32s", "45s", ""]);
   await expect(rows.locator(".ledger-share")).toHaveText(["64%", "75%", ""]);
+  const heads = panel.locator(".ledger-colhead > span");
+  await expect(heads).toHaveText(["Page", "Time on page", "Scroll"]);
+  // Each head ends where its column ends.
+  const right = async (l: typeof heads) => ((b) => Math.round((b?.x ?? 0) + (b?.width ?? 0)))(await l.boundingBox());
+  expect(await right(heads.nth(1))).toBe(await right(rows.first().locator(".ledger-value")));
+  expect(await right(heads.nth(2))).toBe(await right(rows.first().locator(".ledger-share")));
   await expect(rows.first().getByLabel("Scroll depth 64%")).toBeVisible();
   await expect(rows.last().locator(".ledger-bar")).toHaveCount(0);
 

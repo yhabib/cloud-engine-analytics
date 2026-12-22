@@ -162,7 +162,7 @@ export function BarList(props: {
     <>
       {columns && (
         <div
-          class={`ledger-colhead${shared ? "" : " ledger-colhead--plain"}${columns.second ? " ledger-colhead--second" : ""}`}
+          class={`ledger-colhead${shared ? "" : " ledger-colhead--plain"}${columns.second ? " ledger-colhead--second" : ""}${rates ? " ledger-colhead--rates" : ""}`}
           aria-hidden="true"
         >
           {[columns.name, columns.value, shared && "Share", columns.rate, columns.second].map(

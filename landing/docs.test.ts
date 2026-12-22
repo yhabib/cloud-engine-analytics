@@ -516,7 +516,9 @@ test("documents the Engagement tab of the Pages panel", () => {
   assert.ok(lower.includes("time on page"));
   assert.ok(lower.includes("scroll depth"));
   assert.ok(!html.includes('data-auto-events="engagement"'));
-  assert.ok(text.includes("The tracker does not send the engagement beacon yet"));
+  assert.ok(text.includes("Only tracker.auto.js sends this data"));
+  assert.ok(tags.some((t) => t.name === "h3" && t.attrs.id === "docs-engagement"));
+  assert.ok(text.includes("The script sends one beacon at most for each page view."));
 });
 
 test("has a countries-from-ip section that names the gateway header", () => {

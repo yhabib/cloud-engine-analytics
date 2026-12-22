@@ -77,6 +77,18 @@ test("engagement beacons add up for a path with a page view and change no count"
   );
 });
 
+test("each page view with its one beacon counts one time, and index.html is the folder", async () => {
+  const row = async () => (await stats()).engagement.find((r) => r.key === "/docs/");
+  // What tracker.auto.js sends for two page views of one page.
+  assert.equal(await send("n=&p=%2Fdocs%2F"), 204);
+  assert.equal(await send("n=engagement&p=%2Fdocs%2F&e=30&d=80&i=1"), 204);
+  assert.equal(await send("n=&p=%2Fdocs%2Findex.html"), 204);
+  assert.equal(await send("n=engagement&p=%2Fdocs%2Findex.html&e=10&d=40&i=1"), 204);
+  const r = await row();
+  assert.deepEqual([r.seconds, r.depth, r.count].map(Number), [40, 120, 2]);
+  assert.equal(Number((await stats()).paths.find((p) => p.key === "/docs/").views), 2);
+});
+
 test("delete_site_data removes the engagement", async () => {
   okOf(await asCaller("owner").delete_site_data(SITE));
   assert.deepEqual((await stats()).engagement, []);

@@ -400,6 +400,11 @@
   grid-template-columns: minmax(0, 1fr) 64px 56px 84px;
 }
 
+.dash .ledger-rows:not(.ledger-rows--rates) .ledger-row--second,
+.dash .ledger-colhead--second:not(.ledger-colhead--rates) {
+  grid-template-columns: minmax(0, 1fr) 80px 48px;
+}
+
 .dash .ledger-rows--rates .ledger-second {
   color: var(--dash-ink-2);
   font-weight: 400;

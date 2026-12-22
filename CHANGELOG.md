@@ -46,9 +46,11 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 ### Tracker
 
 - `/` and `/index.html` are one page in each case, and so are `/docs/` and `/docs/index.html`. The canister did this before for a plain path. Now it is also true for a hash route (`/index.html#/about` counts as `/about`), for a path pattern, and for a route change between the two paths. A goal or a funnel step with `/docs/index.html` is saved as `/docs/`. Days stored by an older canister version keep their paths.
+- `tracker.auto.js` measures the time on page and the scroll depth, and the Engagement tab of the Pages panel shows them. It sends one more beacon at most for each page view, with no cookie, no browser storage and no ID. The script is now about 2.5 kB gzipped. `tracker.js` does not change.
 
 ### Pages
 
+- The Engagement tab has a head for the scroll depth, and "Time on page" is above its own column.
 - On a short page the footer sits at the bottom of the window. The sites page, the site page and the "page not found" page now do this like Settings.
 - A private site says "This site is private. Sign in to see it." to a visitor who is not signed in. A viewer can also see the site, so the text does not name the owner.
 - A site that you cannot see, or that does not exist, shows no range bar, no "Filter" and no "Share".

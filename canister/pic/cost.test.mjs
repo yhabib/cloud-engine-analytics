@@ -76,6 +76,42 @@ test("one page view costs about the number of million cycles in the README", asy
   );
 });
 
+// tracker.auto.js sends one engagement beacon for a page view, so it must cost less than the page view.
+test("an engagement beacon costs about the number of million cycles in the README", async () => {
+  const { controller, owner } = identities();
+  const { actor, canisterId } = await installCanister(pic, await headWasm());
+  actor.setIdentity(controller);
+  okOf(await actor.add_owner(owner.getPrincipal()));
+  actor.setIdentity(owner);
+  okOf(await actor.add_site("demo", ["https://demo.example"]));
+  const cost = async (body) => {
+    const send = async (ip) =>
+      assert.equal(
+        await beacon(actor, { site: "demo", origin: "https://demo.example", ip, userAgent: USER_AGENT, body }),
+        204,
+      );
+    await send("203.0.113.250"); // warm-up
+    const before = await pic.getCyclesBalance(canisterId);
+    for (let i = 0; i < 20; i++) await send(`203.0.113.${i}`);
+    return Number(before - (await pic.getCyclesBalance(canisterId))) / 20;
+  };
+  const view = await cost("n=&p=%2F");
+  const engagement = await cost("n=engagement&p=%2F&e=12&d=40&i=1");
+  const today = BigInt(Math.floor((await pic.getTime()) / 86_400_000));
+  assert.equal(Number(okOf(await actor.stats("demo", today, today)).engagement[0].count), 21);
+
+  const millions = engagement / 1e6;
+  console.log(`Measured cost of one engagement beacon: ${millions.toFixed(2)} million cycles, page view ${view / 1e6}`);
+  assert.ok(
+    engagement > 0 && engagement < view,
+    `an engagement beacon costs ${engagement} cycles, a page view ${view}`,
+  );
+  const readme = readFileSync(new URL("../../README.md", import.meta.url), "utf8");
+  const matches = [...readme.matchAll(/An engagement beacon costs about (\d+(?:\.\d)?) million cycles\./g)];
+  assert.equal(matches.length, 1, "README.md must state the cost exactly once");
+  assert.ok(Math.abs(Number(matches[0][1]) - millions) <= 0.3 * millions, `measured ${millions.toFixed(2)} million`);
+});
+
 // Each caller can send claim_owner and accept_invite, so a wrong call must stay cheap: less than a quarter of one page view.
 test("a wrong setup code and a wrong invite secret cost less than a quarter of one page view", async () => {
   const { controller, owner, stranger } = identities();
