@@ -217,6 +217,9 @@ function SiteView({ site }: { site: string }) {
         ? reportStatus({ kind: "report", site, rangeId: view.range })
         : "";
 
+  // A site that the visitor cannot see, or that does not exist, has no report: the page has no controls for one.
+  const closed = !stats && (status === "not-found" || checking || (status === "error" && state.error === NOT_PUBLIC));
+
   // A message takes the place of the report. It is a new block that fades in, not the old block in a new place.
   const shape = stats || firstLoad ? "report" : checking ? "error" : status;
 
@@ -313,21 +316,23 @@ function SiteView({ site }: { site: string }) {
           </Notices>
           <Header state={view} />
         </div>
-        <ControlBar
-          state={bar}
-          actions={actions}
-          onCustom={() => setPicker("range")}
-          onFilter={openFilter}
-          compare={<CompareMenu state={bar} actions={actions} onCustom={() => setPicker("compare")} />}
-          live={
-            <Live
-              count={view.range === "realtime" ? (view.realtime?.live ?? view.live) : view.live}
-              pressed={bar.range === "realtime"}
-              onToggle={() => actions.selectRange(bar.range === "realtime" ? DEFAULT_RANGE : "realtime")}
-            />
-          }
-          share={<Share state={view} />}
-        />
+        {!closed && (
+          <ControlBar
+            state={bar}
+            actions={actions}
+            onCustom={() => setPicker("range")}
+            onFilter={openFilter}
+            compare={<CompareMenu state={bar} actions={actions} onCustom={() => setPicker("compare")} />}
+            live={
+              <Live
+                count={view.range === "realtime" ? (view.realtime?.live ?? view.live) : view.live}
+                pressed={bar.range === "realtime"}
+                onToggle={() => actions.selectRange(bar.range === "realtime" ? DEFAULT_RANGE : "realtime")}
+              />
+            }
+            share={<Share state={view} />}
+          />
+        )}
         {/* The skip link of the header leads here: the tiles are the first content. */}
         <div class="dash-wrap" id="content" tabIndex={-1}>
           <ChartPanel state={overview} actions={actions} />

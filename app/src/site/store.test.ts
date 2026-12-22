@@ -777,7 +777,7 @@ describe("createSiteStore", () => {
     await errStore.start();
     await flush();
     expect(errStore.getState().status).toBe("error");
-    expect(errStore.getState().error).toBe("This site is not public. Sign in as an owner to see it.");
+    expect(errStore.getState().error).toBe("This site is private. Sign in to see it.");
 
     errStore.retry();
     await flush();

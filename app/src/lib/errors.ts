@@ -1,4 +1,4 @@
-export const NOT_PUBLIC = "This site is not public. Sign in as an owner to see it.";
+export const NOT_PUBLIC = "This site is private. Sign in to see it.";
 export const NO_SITE = "There is no site with this ID.";
 
 // Settings shows the original error from a failed operation.

@@ -134,3 +134,28 @@ test("Access: a site that is removed and added again shows no old viewer", async
   await expect(page.locator("#sites-section").getByRole("cell", { name: "landing", exact: true })).toBeVisible();
   await expect(people(page)).toHaveCount(2);
 });
+
+for (const width of [1440, 390]) {
+  test(`Access, ${width} px: a long site ID does not run under Remove`, async ({ page }) => {
+    const site = "customer-portal-production-europe-west-with-a-very-long-name-64";
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/settings/");
+    await page.getByRole("button", { name: "Add a site", exact: true }).click();
+    await page.getByLabel("Site ID").fill(site);
+    await page.locator("#site-origins-input").fill("https://long.example");
+    await page.getByRole("button", { name: "Create site" }).click();
+    const box = access(page);
+    await box.getByText("Add by principal").click();
+    await box.getByRole("button", { name: "Add a viewer" }).click();
+    await box.getByLabel("Site of the new viewer").selectOption(site);
+    await box.getByLabel("Principal of the new viewer").fill("ryjl3-tyaaa-aaaaa-aaaba-cai");
+    await box.getByRole("button", { name: "Add viewer" }).click();
+    const row = box.locator(`[data-person="viewer:${site}"]`);
+    await expect(row.locator("td").nth(1)).toHaveAttribute("title", `Viewer of ${site}`);
+    const role = await row.locator("td").nth(1).boundingBox();
+    const remove = await row.getByRole("button", { name: /^Remove viewer/ }).boundingBox();
+    expect((role?.x ?? 0) + (role?.width ?? 0)).toBeLessThanOrEqual(remove?.x ?? 0);
+    expect((await row.boundingBox())?.height).toBeLessThanOrEqual(70);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  });
+}
