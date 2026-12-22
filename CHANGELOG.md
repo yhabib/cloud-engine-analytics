@@ -25,6 +25,12 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 - A new dashboard says so before the sign-in: "This dashboard is new." After the setup code, the page goes to "Add your first site" and says "You are the owner."
 - A site with no data shows a guide with three steps: copy the tag, put it in the `<head>` of each page, and open the site. Under "No visit shows", the page lists the usual reasons, each with a link to the docs. The period and filter controls show when the first visit comes.
 
+### Sites page and memory
+
+- The sites page has no Engine panel. Settings shows the memory of the backend, and it shows cycles only when the balance is above 0. The warning for low memory stays on each page.
+- Settings says "Memory reserved" in place of "Memory used", because the number includes free space.
+- With three sites or fewer, the sites page has no search and no sort. The second "Add a site" link is gone.
+
 ### Speed
 
 - The site page and the sites page send their first queries at the same time, so the numbers show sooner.

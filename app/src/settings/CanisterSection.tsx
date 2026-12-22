@@ -1,12 +1,12 @@
 import { useEffect, useState } from "preact/hooks";
 import { MemoryText } from "../components/MemoryWarning.tsx";
-import { formatBytes } from "../lib/canister-status.ts";
+import { formatBytes, formatCycles } from "../lib/canister-status.ts";
 import { errorText } from "../lib/errors.ts";
-import { memoryShare, memoryWarning, type MemoryResources } from "../lib/memory.ts";
+import { memoryShare, memoryWarning } from "../lib/memory.ts";
 import type { FullClient } from "../lib/shared.ts";
 
 export function CanisterSection({ client }: { client: FullClient }) {
-  const [r, setR] = useState<MemoryResources | null>(null);
+  const [r, setR] = useState<Awaited<ReturnType<FullClient["resources"]>> | null>(null);
   const [error, setError] = useState("");
   // null: not read yet.
   const [version, setVersion] = useState<string | null>(null);
@@ -39,7 +39,7 @@ export function CanisterSection({ client }: { client: FullClient }) {
       {!error && (
         <dl class="canister-info" aria-busy={r ? undefined : "true"}>
           <div class="canister-info__item">
-            <dt>Memory used</dt>
+            <dt>Memory reserved</dt>
             <dd>
               {r ? formatBytes(r.memoryBytes) : <span class="wait-block" />}
               {share !== null ? ` (${Math.round(share * 100)} %)` : ""}
@@ -57,7 +57,19 @@ export function CanisterSection({ client }: { client: FullClient }) {
               <dd>{version ?? <span class="wait-block" />}</dd>
             </div>
           )}
+          {/* A cloud engine holds 0 cycles by design: only a balance is worth a line. */}
+          {r && r.cycles > 0 && (
+            <div class="canister-info__item">
+              <dt>Cycles</dt>
+              <dd>{formatCycles(r.cycles)}</dd>
+            </div>
+          )}
         </dl>
+      )}
+      {!error && (
+        <p class="canister-info__note">
+          The backend reserves memory in large steps. This number includes free space, and it never goes down.
+        </p>
       )}
       {r && memoryWarning(r) && (
         <p class="canister-info__warning">

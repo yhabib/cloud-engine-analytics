@@ -11,12 +11,20 @@ test.describe("normal state", () => {
     });
   }
 
-  test("the settings Canister section shows memory and version, not cycles", async ({ page }) => {
+  test("the settings Canister section shows memory, version and a cycle balance", async ({ page }) => {
+    await page.goto("/settings/");
+    const section = page.locator("[data-canister-section]");
+    await expect(section).toContainText("Memory reserved4.0 MiB");
+    await expect(section).toContainText("3.0 GiB");
+    await expect(section).toContainText("0.1.0");
+    await expect(section).toContainText("5.00 T cycles");
+  });
+
+  test("0 cycles, as on an engine: the Canister section shows no cycles", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("e2e-zero-cycles", "1"));
     await page.goto("/settings/");
     const section = page.locator("[data-canister-section]");
     await expect(section).toContainText("4.0 MiB");
-    await expect(section).toContainText("3.0 GiB");
-    await expect(section).toContainText("0.1.0");
     await expect(section).not.toContainText(/cycles/i);
   });
 });

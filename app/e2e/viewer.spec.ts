@@ -19,7 +19,6 @@ test("a viewer of shop sees the cards and opens the private site", async ({ page
     await expect(page.locator('[data-site-card="shop"]')).toBeVisible();
     await expect(page.locator("[data-add-site]")).toHaveCount(0);
     await expect(page.locator(".owner-setup")).toHaveCount(0);
-    await expect(page.locator("[data-canister-status]")).toHaveCount(0);
   });
   await step(page, "open the shop site", async () => {
     await page.locator('[data-site-card="shop"]').click();

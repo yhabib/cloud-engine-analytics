@@ -2,7 +2,7 @@ import { expect, step, test } from "./helpers.ts";
 
 const CANISTER = "ryjl3-tyaaa-aaaaa-aaaba-cai";
 
-test("sites list shows fixture sites, totals, canister status and search", async ({ page }) => {
+test("sites list shows fixture sites and totals", async ({ page }) => {
   await step(page, "open the sites list", async () => {
     await page.goto("/");
     const landing = page.locator('[data-site-card="landing"]');
@@ -20,12 +20,13 @@ test("sites list shows fixture sites, totals, canister status and search", async
     await expect(summary.locator('[data-change="down"]')).toHaveCSS("color", "rgb(192, 48, 31)");
     await expect(page.locator(".dash-sky, .say-h1")).toHaveCount(0);
     await expect(landing.locator("[data-change]")).toHaveText("▼ Down 3%");
-    const status = page.locator("[data-canister-status]");
-    await expect(status).toContainText("5.00 T cycles");
-    await expect(status).toContainText("4.0 MiB");
-    await expect(status).toContainText("1.0 MiB");
   });
+});
 
+test("four sites: / focuses the search, and it filters the list", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("e2e-ledger-sites", "1"));
+  await page.goto("/");
+  await expect(page.locator("[data-site-card]")).toHaveCount(4);
   await step(page, "focus search with / and filter sites", async () => {
     await page.keyboard.press("/");
     const search = page.getByLabel("Search sites");
@@ -38,19 +39,20 @@ test("sites list shows fixture sites, totals, canister status and search", async
     await expect(page.locator("[data-site-none]")).toHaveText("No site matches your search.");
 
     await search.fill("");
-    await expect(page.locator("[data-site-card]")).toHaveCount(2);
+    await expect(page.locator("[data-site-card]")).toHaveCount(4);
   });
 });
 
-test("the canister box shows Included in your engine for 0 cycles", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("e2e-zero-cycles", "1"));
+test("a search text does not filter the short list that shows after a sign-out", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("e2e-ledger-sites", "1"));
   await page.goto("/");
-  const status = page.locator("[data-canister-status]");
-  await expect(status).toContainText("Cycles");
-  await expect(status).toContainText("Included in your engine");
-  await expect(status).not.toContainText("T cycles");
-  await expect(status).toContainText("4.0 MiB");
-  await expect(status).toContainText("1.0 MiB");
+  await page.getByLabel("Search sites").fill("shop");
+  await expect(page.locator("[data-site-card]")).toHaveCount(1);
+  await page.getByRole("button", { name: /^Account:/ }).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  await expect(page.getByLabel("Search sites")).toHaveCount(0);
+  await expect(page.locator('[data-site-card="landing"]')).toBeVisible();
+  await expect(page.locator("[data-site-none]")).toHaveCount(0);
 });
 
 test("segmented sort keeps new sites last and shows silent trackers", async ({ page, context }) => {
@@ -106,37 +108,30 @@ test("hovering a bar shows the same UTC hour across all rows", async ({ page }) 
   await expect(page.locator(".s-head .hour")).toHaveCount(0);
 });
 
-test("a visitor sees a single public site without its host, and no Add a site row", async ({ page }) => {
+test("a visitor sees a single public site without its host, and no Add site button", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("e2e-signed-out", "1"));
   await page.goto("/");
   await expect(page.locator("[data-sites-summary]")).toContainText("1 site, 142 visitors in the last 24 hours.");
   await expect(page.locator("[data-site-card] .s-name")).toHaveText("landing");
-  await expect(page.locator("[data-add-row]")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Add site" })).toHaveCount(0);
 });
 
-test("the list is a panel, and an owner with few sites gets an Add a site row", async ({ page }) => {
+test("few sites: the list is a panel with one Add site link, no search and no sort", async ({ page }) => {
   await page.goto(`/?canister=${CANISTER}`);
   const panel = page.locator(".sites-panel");
   await expect(panel.locator("[data-site-card]")).toHaveCount(2);
   await expect(panel).toHaveCSS("border-top-left-radius", "12px");
   await expect(panel).toHaveCSS("border-top-width", "1px");
-  const add = panel.locator("[data-add-row]");
-  await expect(add).toHaveText("+ Add a site");
-  await expect(add).toHaveCSS("border-top-style", "dashed");
-  await expect(add).toHaveAttribute("href", `/settings/?canister=${CANISTER}#add-site`);
-  await expect(page.locator("[data-canister-status].panel")).toBeVisible();
-
-  // The row is not a search result.
-  await page.getByLabel("Search sites").fill("shop");
-  await expect(add).toHaveCount(0);
+  await expect(page.locator("main").getByRole("link", { name: /^add (a )?site$/i })).toHaveCount(1);
+  await expect(page.getByLabel("Search sites")).toHaveCount(0);
+  await expect(page.getByRole("group", { name: "Sort sites" })).toHaveCount(0);
+  await expect(page.locator("main")).not.toContainText(/cycles|memory/i);
 });
 
-test("the hour bars use the data colour, and the Add a site row leaves with four sites", async ({ page }) => {
+test("the hour bars use the data colour", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("e2e-ledger-sites", "1"));
   await page.goto("/");
   await expect(page.locator("[data-site-card]")).toHaveCount(4);
-  await expect(page.locator("[data-add-row]")).toHaveCount(0);
   const data = await page.evaluate(() => {
     const probe = document.createElement("i");
     probe.style.color = "var(--dash-data)";
