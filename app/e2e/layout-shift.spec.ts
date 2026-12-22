@@ -217,6 +217,46 @@ for (const viewport of VIEWPORTS) {
   });
 }
 
+// A site with no data in the period before has no "What changed" strip and no change in its tiles. The frame of the
+// first load cannot know: the tiles keep the room of the change line, and the lists move up one time, in one step
+// with the answer. The next load knows the shape of the report, and nothing moves.
+for (const viewport of VIEWPORTS) {
+  test.describe(`${viewport.width} px`, () => {
+    test.use({ viewport });
+
+    test("a young site: the lists move one time at the first load, and nothing at the next one", async ({ page }) => {
+      await slowPage(page, { "e2e-signed-out": "1", "e2e-first-day": "5" });
+      await watchLoad(page);
+      await page.goto("/site/?id=landing");
+      await expect(page.locator(".ledger-row .ledger-key").first()).toBeVisible();
+      await quiet(page);
+      const first = await page.evaluate(() => ({
+        shifts: window.__shifts.filter((s) => !s.input),
+        under: window.__under,
+        overview: window.__first.map((layout) =>
+          layout
+            .split("\n")
+            .filter((line) => /^\.(overview|overview-view|overview-foot|plot-chart|metric-row > \*) \d/.test(line))
+            .join("\n"),
+        ),
+      }));
+      expect(first.shifts.length, JSON.stringify(first.shifts, null, 1)).toBeLessThanOrEqual(1);
+      expect(first.under.length, first.under.join("\n\n")).toBeLessThanOrEqual(2);
+      expect([...new Set(first.overview)].slice(1), "the overview keeps its layout").toEqual([]);
+      await expect(page.getByText("No data in the period before")).toHaveCount(1);
+      await expect
+        .poll(() => page.evaluate(() => Object.values(sessionStorage).some((v) => JSON.parse(v).d?.movers === 0)))
+        .toBe(true);
+      await page.reload();
+      await expect(page.locator(".ledger-row .ledger-key").first()).toBeVisible();
+      await quiet(page);
+      await expectNoShift(page);
+      await expect(page.locator(".movers-slot")).toHaveCount(0);
+      await expect(page.locator("#metrics")).toHaveClass(/metric-row--bare/);
+    });
+  });
+}
+
 // The first load, block by block. The layout-shift entries see only the first view, and a new element in the place of
 // an old one is no shift for them. So the test reads the place and the size of each block on each frame, from the frame
 // to the report.
@@ -574,6 +614,7 @@ for (const viewport of VIEWPORTS) {
       "conversions",
       "devices",
       "locations",
+      "movers",
       "pages",
       "sources",
     ]);

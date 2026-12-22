@@ -17,7 +17,7 @@ Privacy-first web analytics for apps on an ICP cloud engine. The data stays on t
 
 The gateway forwards all request headers and adds `X-Real-IP` and `X-Country-Code`. The canister hashes the IP with a salt that changes at the local midnight of the site, for unique visitors and rate limits. The analytics data never stores the IP.
 
-The canister takes the country of each page view from the `X-Country-Code` header of the gateway (see "Countries from IP"). It keeps only the 2-letter code. The dashboard shows these countries when the range has any (other than "(none)"), and falls back to the approximate country from the browser time zone otherwise.
+The canister takes the country of each page view from the `X-Country-Code` header of the gateway (see "Countries from IP"). It keeps only the 2-letter code. The dashboard shows these countries when they cover half of the visitors of the range or more, and falls back to the approximate country from the browser time zone otherwise.
 
 ## Install on your engine
 
@@ -692,7 +692,7 @@ A viewer signs in with Internet Identity and opens the sites they may read from 
 
 A signed-in user who is not an owner and cannot read any site sees the setup code step while the canister has no owner, and after that a text to ask an owner for an invite link. A site that has never received data shows the script tag with its site ID; the dashboard opens by itself when the first page view arrives (it checks every 5 seconds).
 
-The Countries panel (map and list) has two sources: the countries from the IP (the `countries` list of `stats` and `filtered_stats`, from the gateway header, see [Countries from IP](#countries-from-ip)), and the approximate countries from the browser time zone (the table of `app/src/lib/countries.ts`). The panel uses the IP countries when the range has at least one row other than "(none)", and falls back to the time zones otherwise; the two sources are never mixed in one range. The "(none)" row is not in the list and has no place on the map. With the IP source, when some visitors have no country, the panel says "Countries are known for X of Y visitors." under the list. The Details dialog keeps the "(none)" row as "Unknown". The panel has no note on the source of the countries.
+The Countries panel (map and list) has two sources: the countries from the IP (the `countries` list of `stats` and `filtered_stats`, from the gateway header, see [Countries from IP](#countries-from-ip)), and the approximate countries from the browser time zone (the table of `app/src/lib/countries.ts`). The panel uses the IP countries when they give the country of half of the visitors of the range or more, and falls back to the time zones otherwise; the two sources are never mixed in one range. The "(none)" row is not in the list and has no place on the map. With the IP source, when some visitors have no country, the panel says "Countries are known for X of Y visitors." under the list. The Details dialog keeps the "(none)" row as "Unknown". The panel has no note on the source of the countries.
 
 ## Settings
 

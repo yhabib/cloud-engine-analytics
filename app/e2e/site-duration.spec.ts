@@ -24,6 +24,11 @@ test("visit duration tile is sixth, selects the chart metric, and shows the coun
   await expect(note).toBeHidden();
   await page.getByRole("button", { name: "About these numbers" }).click();
   await expect(note).toBeVisible();
+  // The rule of the two numbers that a new owner asks about.
+  await expect(page.locator("#chart-info [data-metric-notes] span")).toHaveText([
+    "Visit duration: the time from the first to the last page view of a visit. A visit with one page view counts as 0 seconds.",
+    "Bounce rate: the share of visits with one page view.",
+  ]);
   await page.keyboard.press("Escape");
   const noteText = "Visit duration is counted from Nov 23, 2026.";
   await expect(note).toHaveText(noteText);

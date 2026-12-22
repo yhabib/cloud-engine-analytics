@@ -173,8 +173,8 @@ test("the comparison menu shows dates, updates the legend, and supports X", asyn
   await expect(trigger).toHaveText("No comparison");
   await expect(bars).toHaveCount(0);
   await expect(legend).not.toContainText(/Last year|Period before/);
-  // With the comparison off, each line keeps its room and is empty.
-  await expect(page.locator(".metric-change")).toHaveCount(6);
+  // With the comparison off, the tiles have no line for the change.
+  await expect(page.locator(".metric-change")).toHaveCount(0);
   await expect(page.locator(".metric-change [role=img]")).toHaveCount(0);
   await expect(page.locator("#change")).toHaveText(/^The best day was/);
 
@@ -540,11 +540,11 @@ test("the tiles and the chart are one panel, and the selected tile has a line in
   });
   expect(line).toEqual({ height: "2px", same: true });
 
-  // The height of the tiles is the same with and without the comparison.
-  const with_ = (await page.locator("#metrics").boundingBox())?.height;
+  // Without the comparison the tiles have label and number only.
+  const with_ = (await page.locator("#metrics").boundingBox())?.height ?? 0;
   await page.keyboard.press("x");
   await expect(page).toHaveURL(/compare=off/);
-  expect((await page.locator("#metrics").boundingBox())?.height).toBe(with_);
+  expect((await page.locator("#metrics").boundingBox())?.height).toBeLessThan(with_ - 20);
 });
 
 test("the fine print of the chart shows only after a press on the info button", async ({ page }) => {
@@ -606,6 +606,46 @@ test("with no data in the period before, the foot says it one time and the tiles
   await expect(page.locator("#change")).toHaveText("No data in the period before.");
   await expect(page.locator("#metrics .metric-num").first()).not.toHaveText("–");
   await expect(page.locator("#metrics .metric-change [role=img]")).toHaveCount(0);
+});
+
+test("tiles with no change have label and number only, from the load on", async ({ page }) => {
+  const heights = () =>
+    page.locator("#metrics > *").evaluateAll((tiles) => tiles.map((el) => el.getBoundingClientRect().height));
+  await page.goto(SITE);
+  await expect(page.locator("#metrics .metric-change [role=img]").first()).toBeVisible();
+  const lined = (await heights())[0];
+  // The comparison is off at the load: the frame and the tiles have no line for the change.
+  await page.goto(`${SITE}&compare=off`);
+  await expect(page.locator("#metrics.metric-row--bare .metric-num").first()).toBeVisible();
+  await expect(page.locator("#metrics .metric-change")).toHaveCount(0);
+  const bare = await heights();
+  expect(new Set(bare).size).toBe(1);
+  expect(bare[0]).toBeLessThan(lined - 20);
+  // A site with no data in the period before: the first load keeps the room of the frame, the next load has none.
+  await page.evaluate(() => localStorage.setItem("e2e-first-day", "5"));
+  await page.goto(SITE);
+  await expect(page.locator("#change")).toHaveText(/^No data in the period before\./);
+  await expect(page.locator("#metrics .metric-change [role=img]")).toHaveCount(0);
+  expect((await heights())[0]).toBe(lined);
+  await expect
+    .poll(() => page.evaluate(() => Object.values(sessionStorage).some((v) => JSON.parse(v).d?.bare === true)))
+    .toBe(true);
+  await page.reload();
+  await expect(page.locator("#change")).toHaveText(/^No data in the period before\./);
+  await expect(page.locator("#metrics")).toHaveClass(/metric-row--bare/);
+  expect((await heights())[0]).toBe(bare[0]);
+});
+
+test("the comparison gives and takes the line of the tiles at the click", async ({ page }) => {
+  await page.goto(SITE);
+  await expect(page.locator("#metrics .metric-change [role=img]").first()).toBeVisible();
+  await page.evaluate(() => localStorage.setItem("e2e-slow", "400"));
+  await page.keyboard.press("x");
+  await expect(page.locator("#metrics.is-stale.metric-row--bare")).toHaveCount(1);
+  await expect(page.locator("#metrics:not(.is-stale).metric-row--bare")).toHaveCount(1);
+  await page.keyboard.press("x");
+  await expect(page.locator("#metrics.is-stale:not(.metric-row--bare)")).toHaveCount(1);
+  await expect(page.locator("#metrics .metric-change [role=img]").first()).toBeVisible();
 });
 
 test("12 months: a month before the first stored day is a gap, and one month is one dot", async ({ page }) => {

@@ -298,13 +298,21 @@ export function countries(rows: readonly Row[] | null | undefined): CountryRow[]
   return [...byKey.values()].sort((a, b) => b.views - a.views || a.name.localeCompare(b.name, "en"));
 }
 
-// The IP rows when one has a country, else the time zone rows. Never a mix. `force` picks a source (the previous period).
+// The IP rows when they give the country of half of the visitors or more, else the time zone rows: a list of a few
+// visitors says less than the approximate list of all. Never a mix. `force` picks a source (the previous period).
 export function countryPlaces(
-  stats: { countries?: readonly Row[] | null; timeZones?: readonly Row[] | null },
+  stats: {
+    countries?: readonly Row[] | null;
+    timeZones?: readonly Row[] | null;
+    total?: { visitors?: unknown } | null;
+  },
   force?: "ip" | "timeZone",
 ): CountryPlaces {
   const ip = countries(stats.countries);
-  const source = force ?? (ip.some((p) => p.key) ? "ip" : "timeZone");
+  const known = ip.reduce((sum, p) => sum + (p.key ? p.visitors : 0), 0);
+  // Without a total, the IP rows are all the visitors.
+  const visitors = Number(stats.total?.visitors) || ip.reduce((sum, p) => sum + p.visitors, 0);
+  const source = force ?? (known > 0 && known * 2 >= visitors ? "ip" : "timeZone");
   return { source, places: source === "ip" ? ip : countries(stats.timeZones) };
 }
 
