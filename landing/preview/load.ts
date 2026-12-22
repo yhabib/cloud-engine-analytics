@@ -28,7 +28,7 @@ export async function loadPreview(
   el: PreviewElement,
   { createClient, todayDay, onReady, webdriver, readIgnore, hostname }: PreviewDeps,
 ): Promise<void> {
-  const view = { range: "7d", metric: "visitors" } as const;
+  const view = { range: "30d", metric: "visitors" } as const;
   let stats: PanelStats;
   try {
     // build.ts writes a valid canister ID or an empty string.

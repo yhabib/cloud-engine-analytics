@@ -57,7 +57,8 @@ test("index.html scripts: one inline theme script, one deferred classic tracker,
   const scripts = tags.filter((t) => t.name === "script");
   const classic = scripts.filter((t) => t.attrs.type === undefined || t.attrs.type === "text/javascript");
   assert.equal(classic.length, 1);
-  assert.equal(classic[0].attrs.src, "/tracker.js");
+  assert.equal(classic[0].attrs.src, "/tracker.auto.js");
+  assert.equal(classic[0].attrs["data-auto-events"], "outbound,downloads");
   assert.notEqual(classic[0].attrs.defer, undefined);
   assert.equal(classic[0].attrs["data-site-id"], "landing");
   assert.equal(classic[0].attrs["data-canister-url"], "%ANALYTICS_URL%");
@@ -146,7 +147,7 @@ test("receipt section: heading, paragraphs and slip", () => {
   const texts = elements(content, "p").map(elementText);
   assert.ok(
     texts.includes(
-      "These values are real. Your browser read them just now, and a page view sends only these. The canister stores them as one row, with no name, no IP and no ID that lasts past the day.",
+      "These values are real. Your browser read them just now, and a page view sends only these. When you leave, one more beacon sends the time on the page and how far you scrolled. The canister stores them as one row, with no name, no IP and no ID that lasts past the day.",
     ),
   );
   assert.ok(
@@ -611,7 +612,7 @@ test("build fills the canister URLs", async () => {
     );
     assert.ok(!built.includes("%"));
     const hrefs = tags.filter((t) => t.name === "a").map((t) => t.attrs.href);
-    assert.ok(hrefs.includes("/index.html") && !built.includes("/dashboard.html"));
+    assert.ok(hrefs.includes("/") && !built.includes("/dashboard.html"));
   } finally {
     rmSync(out, { recursive: true, force: true });
   }
@@ -741,7 +742,7 @@ test("built index.html has one header, one footer, the nav and the theme button"
     ["#features", "Features"],
     ["#compare", "Compare"],
     ["#install", "Install"],
-    ["/docs/index.html", "Docs"],
+    ["/docs/", "Docs"],
     [GITHUB_URL, "GitHub"],
   ]);
   for (const id of ["zero", "compare", "features", "install"]) {
@@ -857,8 +858,8 @@ test("built links go to the app and carry no canister", async () => {
     const hrefCount = (h: string): number => hrefs.filter((x) => x === h).length;
     assert.equal(hrefCount(dashboardUrl), 4);
     assert.ok(!built.includes("?canister="));
-    assert.ok(hrefs.includes("/index.html"));
-    assert.equal(hrefCount("/docs/index.html"), 2);
+    assert.ok(hrefs.includes("/"));
+    assert.equal(hrefCount("/docs/"), 2);
     assert.equal(hrefCount("/docs/#csp-title"), 1);
     assert.equal(hrefCount(GITHUB_URL), 2);
     assert.ok(!built.includes("git clone"));

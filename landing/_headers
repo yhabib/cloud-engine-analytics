@@ -30,6 +30,15 @@
 /og.png
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 
+/favicon.ico
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/apple-touch-icon.png
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
 # The tracker file here serves only the pages of this site.
 /tracker.js
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/tracker.auto.js
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800

@@ -51,7 +51,7 @@ test("landing/index.html has the title, description, Open Graph and Twitter card
   const metaProp = (prop: string) => tags.find((t) => t.name === "meta" && t.attrs.property === prop)?.attrs.content;
 
   const description =
-    "Privacy-first web analytics that runs on your own ICP cloud engine. No cookies, no consent banner, no third party. The data stays in a canister that you own.";
+    "Privacy-first web analytics that runs on your own ICP cloud engine. One file, no terminal. No cookies, no third party, no extra bill.";
   const title = titleOf(html);
 
   assert.equal(title, "Cloud Engine Analytics: web analytics that never leaves your engine");

@@ -36,6 +36,10 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 - A long command wraps in each code block of the landing page and the docs. No part of a line is hidden.
 - The landing page and the docs name the `ic_env` cookie that the asset canister of the platform adds to the HTML pages. The script and the beacon set no cookie.
 - The landing site has `robots.txt`, `sitemap.xml`, share tags on the docs page and a `Cache-Control` header for its styles, scripts and images.
+- The share image shows the current hero and the live panel. The description tags say "One file, no terminal". The site has `favicon.ico` and `apple-touch-icon.png`.
+- The landing page and the docs use `tracker.auto.js` with outbound links and downloads, so the live dashboard shows time on page, scroll depth and the clicks on GitHub. The receipt says that one more beacon sends these values when you leave.
+- The live panel opens on 30 days. The menu links go to `/` and `/docs/`.
+- The docs no longer name an npm package. There is none.
 
 ### Site page
 

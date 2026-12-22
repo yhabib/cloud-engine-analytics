@@ -81,7 +81,7 @@ test("build writes docs/index.html with both URLs filled", async () => {
     await build(dir, { ANALYTICS_CANISTER_ID: A, LANDING_CANISTER_ID: L });
     const out = readFileSync(join(dir, "docs", "index.html"), "utf8");
     const tags = startTags(out);
-    const tracker = tags.find((t) => t.name === "script" && String(t.attrs.src).startsWith("/tracker.js?v="));
+    const tracker = tags.find((t) => t.name === "script" && String(t.attrs.src).startsWith("/tracker.auto.js?v="));
     assert.equal(tracker?.attrs["data-canister-url"], `https://${A}.icp.net`);
     // The landing host is only in the head: the canonical link and the share tags.
     assert.ok(!out.slice(out.indexOf("</head>")).includes(`https://${L}.icp.net`));
@@ -94,8 +94,8 @@ test("build writes docs/index.html with both URLs filled", async () => {
     assert.equal(og("og:image"), `https://${L}.icp.net/og.png`);
     assert.doesNotMatch(out, /%[A-Z_]+%/);
     const hrefs = tags.filter((t) => t.name === "a").map((t) => t.attrs.href);
-    assert.ok(hrefs.includes("/index.html"));
-    assert.ok(hrefs.includes("/docs/index.html"));
+    assert.ok(hrefs.includes("/"));
+    assert.ok(hrefs.includes("/docs/"));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -106,7 +106,9 @@ test("with an empty env the docs tracker tag has an empty canister url", async (
   try {
     await build(dir, {});
     const out = readFileSync(join(dir, "docs", "index.html"), "utf8");
-    const tracker = startTags(out).find((t) => t.name === "script" && String(t.attrs.src).startsWith("/tracker.js?v="));
+    const tracker = startTags(out).find(
+      (t) => t.name === "script" && String(t.attrs.src).startsWith("/tracker.auto.js?v="),
+    );
     assert.equal(tracker?.attrs["data-canister-url"], "");
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -244,12 +246,12 @@ test("renderLandHeader(landing) has the shared header without aria-current", () 
   assert.equal(tags.filter((t) => t.name === "header" && t.attrs.class === "dash-top").length, 1);
   const hrefs = tags.filter((t) => t.name === "a").map((t) => t.attrs.href);
   assert.deepEqual(hrefs, [
-    "/index.html",
+    "/",
     "#zero",
     "#features",
     "#compare",
     "#install",
-    "/docs/index.html",
+    "/docs/",
     "%GITHUB_URL%",
     "%APP_URL%/site/?id=landing",
   ]);
@@ -265,20 +267,11 @@ test("renderLandHeader(docs) links to the landing sections and marks Docs curren
   const links = tags.filter((t) => t.name === "a");
   assert.deepEqual(
     links.map((t) => t.attrs.href),
-    [
-      "/index.html",
-      "/index.html#zero",
-      "/index.html#features",
-      "/index.html#compare",
-      "/index.html#install",
-      "/docs/index.html",
-      "%GITHUB_URL%",
-      "%APP_URL%/site/?id=landing",
-    ],
+    ["/", "/#zero", "/#features", "/#compare", "/#install", "/docs/", "%GITHUB_URL%", "%APP_URL%/site/?id=landing"],
   );
   const current = tags.filter((t) => t.attrs["aria-current"] !== undefined);
   assert.equal(current.length, 1);
-  assert.equal(current[0].attrs.href, "/docs/index.html");
+  assert.equal(current[0].attrs.href, "/docs/");
   assert.equal(current[0].attrs["aria-current"], "page");
   assert.ok(out.includes('<button type="button" class="keys-btn" data-theme-toggle></button>'));
   const pill = links.find((t) => t.attrs.class === "dash-pill");
@@ -296,7 +289,7 @@ test("renderLandFooter has the shared footer", () => {
   assert.equal(tags.filter((t) => t.name === "footer" && t.attrs.class === "land-footer").length, 1);
   assert.deepEqual(
     tags.filter((t) => t.name === "a").map((t) => t.attrs.href),
-    ["/docs/index.html", "%APP_URL%/site/?id=landing", "%GITHUB_URL%", boardUrl, openCloudUrl],
+    ["/docs/", "%APP_URL%/site/?id=landing", "%GITHUB_URL%", boardUrl, openCloudUrl],
   );
   const text = visibleText(out);
   assert.ok(text.includes("Cloud Engine Analytics"));
@@ -556,7 +549,18 @@ test("_headers: one day of cache for the files with no hash, no-cache for HTML, 
     await build(dir, { LANDING_CANISTER_ID: L });
     const day = "public, max-age=86400, stale-while-revalidate=604800";
     const cache = (key: string): string | undefined => headersFor(key)["cache-control"];
-    for (const f of ["styles.css", "preview.js", "receipt.js", "redirect.js", "icon.svg", "og.png", "tracker.js"]) {
+    for (const f of [
+      "styles.css",
+      "preview.js",
+      "receipt.js",
+      "redirect.js",
+      "icon.svg",
+      "og.png",
+      "favicon.ico",
+      "apple-touch-icon.png",
+      "tracker.js",
+      "tracker.auto.js",
+    ]) {
       assert.ok(existsSync(join(dir, f)), f);
       assert.equal(cache(`/${f}`), day, f);
     }
@@ -588,7 +592,7 @@ test("_headers: one day of cache for the files with no hash, no-cache for HTML, 
     }
     assert.equal(versioned, 10);
     for (const f of cachedAssets) assert.equal(cache(`/${f}`), day, f);
-    for (const f of ["ui/copy.js", "tracker.auto.js"]) assert.equal(cache(`/${f}`), undefined, f);
+    for (const f of ["ui/copy.js"]) assert.equal(cache(`/${f}`), undefined, f);
     for (const f of ["index.html", "docs/index.html", "dashboard.html", "settings.html"])
       assert.equal(cache(`/${f}`), "no-cache", f);
     assert.equal(cache("/fonts/switzer-400.woff2"), "public, max-age=604800");
