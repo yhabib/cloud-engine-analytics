@@ -41,6 +41,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 - A site with no data in the period before has no "What changed" panel: the chart foot says it one time. Its tiles have no empty line under the numbers, and the same is true with the comparison off. The page takes this shape from the second load of the address in a tab. On the first load the tiles keep the line, and the lists move up one time when the data arrives.
 - Locations uses the countries from the IP when they cover half of the visitors of the range or more. Below that, the list and the map use the approximate countries from the time zone, which cover each visitor.
+- With a filter on an unknown country and a filter on a country, each filter chip opens its own filter.
 - The "About these numbers" button of the chart foot says how visit duration and bounce rate are counted.
 
 ### Tracker

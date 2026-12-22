@@ -29,7 +29,9 @@ export const ActiveFilters = createContext<{
   onClear?: () => void;
 }>({ filters: [] });
 
-const sameKeys = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((k) => b.includes(k));
+// The order of the keys does not count: the time zones of a country come with the busiest first.
+export const sameKeys = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && a.every((k) => b.includes(k));
 
 const CHECK = (
   <svg class="ledger-check" viewBox="0 0 16 16" aria-hidden="true">
