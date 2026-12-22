@@ -19,6 +19,11 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 - The panel shows its frame at once, and the numbers move nothing when they arrive. The page loads 7 kB of script for it, not 93 kB, and makes one call, not two.
 - The cards "Now" and "What changed" show what the dashboard shows: the online pill with the page views of the last 30 minutes, and the rows that moved most.
 
+### First steps
+
+- A new dashboard says so before the sign-in: "This dashboard is new." After the setup code, the page goes to "Add your first site" and says "You are the owner."
+- A site with no data shows a guide with three steps: copy the tag, put it in the `<head>` of each page, and open the site. Under "No visit shows", the page lists the usual reasons, each with a link to the docs. The period and filter controls show when the first visit comes.
+
 ### Speed
 
 - The site page and the sites page send their first queries at the same time, so the numbers show sooner.

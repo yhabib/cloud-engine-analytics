@@ -81,6 +81,7 @@ function FirstOwner(props: {
     setNoAccessHint(null);
     // The owner block must not stay during the load of the sites.
     ownerCheck.asked = false;
+    ownerCheck.claimed = true;
     setHasOwner(true);
     onRetry();
   }

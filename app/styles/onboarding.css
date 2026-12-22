@@ -159,3 +159,91 @@
 .invite-new p {
   margin: 0;
 }
+
+/* The first site of a dashboard: one panel with a short form, in the place of the list. */
+.first-site {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+.first-site__done {
+  margin: 0;
+  color: var(--dash-ink);
+  font-weight: 600;
+}
+
+.dash .first-site__panel {
+  gap: var(--space-4);
+  padding: 24px;
+}
+
+.first-site .settings__form {
+  max-width: 30rem;
+}
+
+.first-site .field__label {
+  color: var(--dash-ink);
+}
+
+.first-site .field__hint {
+  color: var(--dash-ink-2);
+}
+
+.first-site .input {
+  background-color: var(--dash-surface);
+  color: var(--dash-ink);
+  border-color: color-mix(in srgb, var(--dash-ink) 20%, transparent);
+  font-family: var(--font-dash);
+}
+
+.first-site .settings__error {
+  color: var(--dash-alert);
+}
+
+.first-site .settings__error:empty {
+  display: none;
+}
+
+.first-site .button {
+  justify-self: start;
+}
+
+/* A site with no data: the control row keeps its room, so the page does not move when the first visit comes. */
+.bar-slot {
+  display: contents;
+}
+
+.bar-slot.is-waiting .bar {
+  visibility: hidden;
+}
+
+.waiting-status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.waiting-mark {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--dash-ink-3);
+  animation: dash-wait 2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .waiting-mark {
+    animation: none;
+  }
+}
+
+.waiting-reasons {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding-left: 1.25rem;
+}

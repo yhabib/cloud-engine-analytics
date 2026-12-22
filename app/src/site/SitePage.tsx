@@ -44,7 +44,6 @@ import { Share } from "./Share.tsx";
 import { Sources } from "./Sources.tsx";
 import type { SiteActions, SiteState } from "./types.ts";
 import { useSite } from "./useSite.ts";
-import { Waiting } from "./Waiting.tsx";
 
 const NO_CANISTER =
   "This app does not know its analytics canister. Build it with ANALYTICS_CANISTER_ID, deploy it with icp deploy next to the analytics canister, or add ?canister=<canister-id> to the address for development.";
@@ -252,7 +251,7 @@ function SiteView({ site }: { site: string }) {
   } else if (status === "not-found") {
     body = allSites(NO_SITE, canister ?? undefined);
   } else if (status === "waiting") {
-    body = <Waiting site={site} canisterId={canisterId} />;
+    body = <LazyWaiting site={site} canisterId={canisterId} client={client} />;
   } else if (status === "error") {
     const err = state.error;
     const notPublic = err === NOT_PUBLIC;
@@ -316,22 +315,25 @@ function SiteView({ site }: { site: string }) {
           </Notices>
           <Header state={view} />
         </div>
+        {/* A site with no data: the controls keep their room and show when the first visit comes. */}
         {!closed && (
-          <ControlBar
-            state={bar}
-            actions={actions}
-            onCustom={() => setPicker("range")}
-            onFilter={openFilter}
-            compare={<CompareMenu state={bar} actions={actions} onCustom={() => setPicker("compare")} />}
-            live={
-              <Live
-                count={view.range === "realtime" ? (view.realtime?.live ?? view.live) : view.live}
-                pressed={bar.range === "realtime"}
-                onToggle={() => actions.selectRange(bar.range === "realtime" ? DEFAULT_RANGE : "realtime")}
-              />
-            }
-            share={<Share state={view} />}
-          />
+          <div class={status === "waiting" ? "bar-slot is-waiting" : "bar-slot"}>
+            <ControlBar
+              state={bar}
+              actions={actions}
+              onCustom={() => setPicker("range")}
+              onFilter={openFilter}
+              compare={<CompareMenu state={bar} actions={actions} onCustom={() => setPicker("compare")} />}
+              live={
+                <Live
+                  count={view.range === "realtime" ? (view.realtime?.live ?? view.live) : view.live}
+                  pressed={bar.range === "realtime"}
+                  onToggle={() => actions.selectRange(bar.range === "realtime" ? DEFAULT_RANGE : "realtime")}
+                />
+              }
+              share={<Share state={view} />}
+            />
+          </div>
         )}
         {/* The skip link of the header leads here: the tiles are the first content. */}
         <div class="dash-wrap" id="content" tabIndex={-1}>
@@ -406,6 +408,8 @@ function SiteView({ site }: { site: string }) {
   );
 }
 
+const LAZY_RETRY_MS = 3000;
+
 function lazy<P extends object>(fetch: () => Promise<ComponentType<P>>) {
   let loaded: ComponentType<P> | null = null;
   let pending: Promise<ComponentType<P>> | null = null;
@@ -425,14 +429,21 @@ function lazy<P extends object>(fetch: () => Promise<ComponentType<P>>) {
     useEffect(() => {
       if (loaded) return;
       let live = true;
-      load().then(
-        (c) => {
-          if (live) setComp(() => c);
-        },
-        () => {},
-      );
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      // A failed request for the code must not leave the place empty: the block asks again.
+      const ask = () =>
+        load().then(
+          (c) => {
+            if (live) setComp(() => c);
+          },
+          () => {
+            if (live) timer = setTimeout(ask, LAZY_RETRY_MS);
+          },
+        );
+      ask();
       return () => {
         live = false;
+        clearTimeout(timer);
       };
     }, []);
     return Comp ? <Comp {...props} /> : null;
@@ -448,6 +459,7 @@ const LazyConversions = lazy(() => import("./ledger.ts").then((m) => m.Conversio
 for (const panel of [LazyPlaces, LazyMovers, LazyConversions]) panel.load().catch(() => {});
 // A rare screen on this page: its code is not in the start chunk.
 const LazyOwnerSetup = lazy(() => import("../components/OwnerSetup.tsx").then((m) => m.OwnerSetup));
+const LazyWaiting = lazy(() => import("./Waiting.tsx").then((m) => m.Waiting));
 const LazyRangeDialog = lazy(() => import("./RangeDialog.tsx").then((m) => m.RangeDialog));
 const LazyFilterMenu = lazy(() => import("./FilterMenu.tsx").then((m) => m.FilterMenu));
 const LazyMemoryWarning = lazy(() => import("../components/MemoryWarning.tsx").then((m) => m.MemoryWarning));
