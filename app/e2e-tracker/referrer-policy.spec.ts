@@ -17,7 +17,7 @@ const CANISTER_ORIGIN = "http://localhost:4181";
 const POLICIES: Policy[] = ["no-referrer", "same-origin", "none"];
 const KINDS: Kind[] = ["beacon", "fetch"];
 
-// Observed in Playwright 1.65.2 (Chromium 159.0.8154.6, Firefox 159.0, WebKit 27.2).
+// Observed in Playwright 1.66.0 (Chromium 160.0.8195.19, Firefox 162.0, WebKit 27.2).
 // Proves that navigator.sendBeacon (no-cors POST with a string body) sends `Origin: null`
 // under `no-referrer` and cross-origin `same-origin` in Firefox and WebKit, whereas
 // `fetch` with `mode: "cors"` always sends the real page origin with no OPTIONS preflight.
