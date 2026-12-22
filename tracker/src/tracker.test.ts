@@ -153,6 +153,13 @@ describe("tracker", () => {
     expect(sent).toHaveLength(2);
   });
 
+  it("sends nothing on pushState between a folder and its index.html", () => {
+    const { sent, history } = setup({ pathname: "/docs/" });
+    history.pushState({}, "", "/docs/index.html");
+    history.pushState({}, "", "/docs/");
+    expect(sent).toHaveLength(1);
+  });
+
   it("calls the original history methods", () => {
     const { win, origPush, origReplace } = setup();
     win.history.pushState(null, "", "/b");
@@ -644,10 +651,27 @@ describe("tracker inputs", () => {
     ["/", "#/a#b", "/a"],
     ["/", "#/", "/"],
     ["/app/", "#/", "/app/"],
+    ["/index.html", "#/about", "/about"],
+    ["/app/index.html", "#/", "/app/"],
     ["/a", "#section", "/a"],
     ["", "", "/"],
   ])("hash routes: %j + %j -> %j", (pathname, hash, path) => {
     expect(run(base, { pathname, hash }).sent[0][1].get("p")).toBe(path);
+  });
+
+  it.each([
+    ["/index.html", "/"],
+    ["/docs/index.html", "/docs/"],
+    ["/docs/index.html", "/docs/", "#section"],
+    ["/myindex.html", "/myindex.html"],
+    ["/index.html/x", "/index.html/x"],
+  ])("counts the folder path for index.html: %j -> %j", (pathname, path, hash = "") => {
+    expect(run(base, { pathname, hash }).sent[0][1].get("p")).toBe(path);
+  });
+
+  it("does not match index.html with a path pattern", () => {
+    const { sent } = run({ ...base, "data-path-patterns": "/docs/:page" }, { pathname: "/docs/index.html" });
+    expect(sent[0][1].get("p")).toBe("/docs/");
   });
 
   it("treats a missing hash as empty", () => {

@@ -74,6 +74,9 @@ export function validateCreate(
   return { id, origins };
 }
 
+// The stored paths have no trailing "index.html", so a typed one would match no page view.
+const pagePath = (path: string) => path.replace(/\/index\.html$/, "/");
+
 export function checkGoal(
   input: { name: string; kind: "event" | "path"; value: string; currency: string },
   existing: Goal[],
@@ -86,7 +89,7 @@ export function checkGoal(
   if (existing.some((g) => g.name === name)) return { error: "A goal with this name exists." };
   if (value === "") return { error: input.kind === "event" ? "Enter an event name." : "Enter a path." };
   if (input.kind === "path" && value !== "*" && !value.startsWith("/")) return { error: "A path starts with /." };
-  const kind = input.kind === "event" ? { event: value } : { path: value };
+  const kind = input.kind === "event" ? { event: value } : { path: pagePath(value) };
   let currency: string | null = null;
   if (input.kind === "event") {
     const code = input.currency.trim().toUpperCase();
@@ -116,7 +119,7 @@ export function checkFunnel(
       return { error: step.kind === "event" ? `Step ${n}: enter an event name.` : `Step ${n}: enter a path.` };
     if (step.kind === "path" && value !== "*" && !value.startsWith("/"))
       return { error: `Step ${n}: a path starts with / or is *.` };
-    steps.push(step.kind === "event" ? { event: value } : { path: value });
+    steps.push(step.kind === "event" ? { event: value } : { path: pagePath(value) });
   }
   return { funnel: { name, steps } };
 }
