@@ -7,21 +7,27 @@ function setup() {
   let now = 1000;
   let focused = true;
   let resized = () => {};
+  let live = false;
+  const observed: unknown[] = [];
   vi.stubGlobal(
     "ResizeObserver",
     class {
       constructor(fn: () => void) {
         resized = fn;
       }
-      observe() {}
+      observe(target: unknown) {
+        observed.push(target);
+        if (live) resized();
+      }
     },
   );
   vi.stubGlobal("performance", { now: () => now });
   vi.stubGlobal("navigator", { sendBeacon: (url: string, body: string) => sent.push([url, body]) > 0 });
   const doc = {
-    visibilityState: "visible" as DocumentVisibilityState,
+    hidden: false,
     hasFocus: () => focused,
     documentElement: { scrollHeight: 2000 },
+    body: {},
     addEventListener: (type: string, fn: () => void) => (on[type] = fn),
   };
   const win = {
@@ -39,7 +45,7 @@ function setup() {
       on[value ? "focus" : "blur"]();
     },
     show(value: boolean) {
-      doc.visibilityState = value ? "visible" : "hidden";
+      doc.hidden = !value;
       on.visibilitychange();
     },
     scrollTo(y: number) {
@@ -48,6 +54,13 @@ function setup() {
     },
     grow: (height: number) => (doc.documentElement.scrollHeight = height),
     resized: () => resized(),
+    // Runs the callback on `observe`, as the browser does.
+    measureOnObserve: () => (live = true),
+    observed,
+    resizeWindow(height: number) {
+      win.innerHeight = height;
+      on.resize();
+    },
     leave: () => on.pagehide(),
   };
 }
@@ -94,7 +107,7 @@ describe("engagement", () => {
 
   it("sends nothing for a page that was never in view, and counts from the first view", () => {
     const t = setup();
-    t.win.document.visibilityState = "hidden";
+    t.win.document.hidden = true;
     watchEngagement(t.win, "e")("/");
     t.wait(50);
     t.leave();
@@ -136,6 +149,39 @@ describe("engagement", () => {
       "n=engagement&p=%2Flong&e=5&d=25&i=1",
       "n=engagement&p=%2Fshort&e=1&d=100&i=1",
     ]);
+  });
+
+  it("measures the next page again, also when the router replaces the body", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    const t = setup();
+    const start = watchEngagement(t.win, "e");
+    start("/long");
+    t.measureOnObserve();
+    vi.runAllTimers();
+    t.wait(2);
+    start("/short");
+    t.win.document.body = {};
+    t.grow(500);
+    vi.runAllTimers();
+    t.wait(2);
+    expect(t.observed[t.observed.length - 1]).toBe(t.win.document.body);
+    start("/next");
+    vi.useRealTimers();
+    expect(t.sent.map(([, body]) => body)).toEqual([
+      "n=engagement&p=%2Flong&e=2&d=25&i=1",
+      "n=engagement&p=%2Fshort&e=2&d=100&i=1",
+    ]);
+  });
+
+  it("uses the new window size when the window grows with no scroll", () => {
+    const t = setup();
+    const start = watchEngagement(t.win, "e");
+    start("/a");
+    t.resized();
+    t.wait(1);
+    t.resizeWindow(1500);
+    start("/b");
+    expect(t.sent[0][1]).toBe("n=engagement&p=%2Fa&e=1&d=75&i=1");
   });
 
   it("keeps the values in the range that the canister accepts", () => {
