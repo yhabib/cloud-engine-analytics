@@ -52,13 +52,13 @@ test("the built docs page has the shared header and footer", async () => {
     const body = built.find((t) => t.name === "body");
     assert.ok(body && hasClass(body, "dash") && hasClass(body, "land"));
     const hrefs = built.filter((t) => t.name === "a").map((t) => t.attrs.href);
-    assert.ok(hrefs.includes("/index.html"));
-    assert.ok(hrefs.includes("/index.html#install"));
+    assert.ok(hrefs.includes("/"));
+    assert.ok(hrefs.includes("/#install"));
     assert.ok(hrefs.includes("https://rrkah-fqaaa-aaaaa-aaaaq-cai.icp.net/site/?id=landing"));
     const current = built.filter((t) => t.attrs["aria-current"] === "page");
     assert.equal(current.length, 1);
     assert.equal(current[0].name, "a");
-    assert.equal(current[0].attrs.href, "/docs/index.html");
+    assert.equal(current[0].attrs.href, "/docs/");
     assert.ok(visibleText(out).includes("Docs"));
     assert.ok(!built.some((t) => t.attrs.id === "auth-button"));
     assert.ok(!out.includes("shell:") && !out.includes("land:"));
@@ -88,7 +88,7 @@ test("the built docs page links to Open Cloud before the table of contents", asy
 });
 
 test("has the tracker tag for the landing site", () => {
-  const tag = tags.find((t) => t.name === "script" && t.attrs.src === "/tracker.js");
+  const tag = tags.find((t) => t.name === "script" && t.attrs.src === "/tracker.auto.js");
   assert.ok(tag);
   assert.ok("defer" in tag.attrs);
   assert.equal(tag.attrs["data-site-id"], "landing");

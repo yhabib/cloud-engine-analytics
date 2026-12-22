@@ -22,14 +22,14 @@ function setup(canister: string, site: string, impl: () => Promise<PanelStats>) 
   return { el, calls, deps };
 }
 
-test("loads the last 30 days and shows the week", async () => {
+test("loads the last 30 days and shows them", async () => {
   const t = setup(ID, "landing", async () => stats(1225));
   await loadPreview(t.el, t.deps);
   assert.deepEqual(t.calls.create, [{ canisterId: ID }]);
   assert.deepEqual(t.calls.stats, [["landing", 71, 100]]);
   assert.match(t.el.innerHTML, /<span>Visitors<\/span><strong>1,225<\/strong>/);
   assert.match(t.el.innerHTML, /<path class="land-panel-line|class="land-panel-dot/);
-  assert.match(t.el.innerHTML, /data-range="7d" aria-pressed="true"/);
+  assert.match(t.el.innerHTML, /data-range="30d" aria-pressed="true"/);
   assert.match(t.el.innerHTML, /data-metric="visitors" aria-pressed="true"/);
 });
 
