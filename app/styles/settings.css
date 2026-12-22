@@ -79,10 +79,6 @@
   display: none;
 }
 
-.dash .settings-main {
-  flex: 1 0 auto;
-}
-
 .dash .settings-main #gate:empty {
   display: none;
 }

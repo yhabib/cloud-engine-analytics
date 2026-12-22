@@ -399,6 +399,12 @@ html:has(.dash) {
   animation: dash-notice-in 150ms var(--ease-out);
 }
 
+/* The body is a column with the height of the window (shell.css). The main part takes the spare room, so the footer
+   of a short page sits at the bottom of the window. */
+.dash :is(.dash-main, .dash-page) {
+  flex: 1 0 auto;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .dash .dash-main {
     animation: none;

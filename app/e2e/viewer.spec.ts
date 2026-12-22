@@ -110,6 +110,25 @@ test("no access: Settings shows the same block", async ({ page }) => {
   await expect(block.locator("[data-owner-status]")).toHaveText(/still has no access/);
 });
 
+test("a private site, signed out: one line says to sign in, and the page has no controls of a report", async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem("e2e-signed-out", "1"));
+  await page.goto("/site/?id=shop");
+  await expect(page.locator("#report")).toHaveText("This site is private. Sign in to see it.");
+  await expect(page.locator(".bar")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^(Filter|Share)$/ })).toHaveCount(0);
+  await expect(page.locator("[data-owner-setup]")).toHaveCount(0);
+  // The header keeps the way in.
+  await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+});
+
+test("an unknown site has no controls of a report", async ({ page }) => {
+  await page.goto("/site/?id=nope");
+  await expect(page.locator("#report")).toContainText("There is no site with this ID.");
+  await expect(page.locator(".bar")).toHaveCount(0);
+});
+
 test("no access, site page: the block and the focus stay during Check again", async ({ page }) => {
   await viewerOf(page, "", true);
   await page.goto("/site/?id=shop");
@@ -120,6 +139,7 @@ test("no access, site page: the block and the focus stay during Check again", as
   const checking = page.locator(".owner-setup").getByRole("button", { name: "Checking…" });
   await expect(checking).toBeFocused();
   await expect(page.locator(".dash-frame")).toHaveCount(0);
+  await expect(page.locator(".bar")).toHaveCount(0);
   await expect(block.locator("[data-owner-status]")).toHaveText(/still has no access/);
   await expect(block.getByRole("button", { name: "Check again" })).toBeFocused();
 });

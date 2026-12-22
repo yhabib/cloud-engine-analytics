@@ -10,17 +10,20 @@ import { useClient } from "../components/useClient.ts";
 function NotFoundPage() {
   const auth = useAuth();
   const client = useClient(auth);
+  // The same blocks as the other pages: the main part takes the spare room, so the footer sits at the bottom.
   return (
-    <div class="dash-wrap">
-      <AppHeader page="dashboard" auth={auth} />
-      <Notices>
-        <MemoryWarning client={client} signedIn={auth.signedIn} />
-      </Notices>
-      <main class="dash-main" id="content" tabIndex={-1}>
+    <>
+      <div class="dash-wrap">
+        <AppHeader page="dashboard" auth={auth} />
+        <Notices>
+          <MemoryWarning client={client} signedIn={auth.signedIn} />
+        </Notices>
+      </div>
+      <main class="dash-wrap dash-main" id="content" tabIndex={-1}>
         <Notice text="This page does not exist." action={{ label: "Show all sites", href: "/" }} />
       </main>
       <Footer client={client} />
-    </div>
+    </>
   );
 }
 

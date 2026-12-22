@@ -10,7 +10,7 @@ module {
       title = "notAuthorized";
       text = "not authorized";
       methods = "get_owners,stats,hourly,realtime,live,filtered_stats,conversions,site_time_zone,list_goals,list_funnels,funnel";
-      message = "This site is not public. Sign in as an owner to see it.";
+      message = "This site is private. Sign in to see it.";
     },
     {
       title = "onlyController";

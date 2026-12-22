@@ -37,6 +37,12 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 - Locations uses the countries from the IP when they cover half of the visitors of the range or more. Below that, the list and the map use the approximate countries from the time zone, which cover each visitor.
 - The "About these numbers" button of the chart foot says how visit duration and bounce rate are counted.
 
+### Pages
+
+- On a short page the footer sits at the bottom of the window. The sites page, the site page and the "page not found" page now do this like Settings.
+- A private site says "This site is private. Sign in to see it." to a visitor who is not signed in. A viewer can also see the site, so the text does not name the owner.
+- A site that you cannot see, or that does not exist, shows no range bar, no "Filter" and no "Share".
+
 ## 0.1.0
 
 The first release. Cloud Engine Analytics is privacy-first web analytics for sites on the Internet Computer. It runs on your own cloud engine as two canisters: the analytics canister (it receives and stores the data) and the dashboard app. The README has the full guide.
