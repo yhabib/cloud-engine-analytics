@@ -11,8 +11,8 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: 0,
-  // The GitHub runner has 4 cores and does nothing else during the tests. Another machine keeps the default, half of its cores.
-  workers: process.env.GITHUB_ACTIONS ? 3 : undefined,
+  // The GitHub runner does nothing else during the tests. Another machine keeps the default, half of its cores.
+  workers: process.env.GITHUB_ACTIONS ? "100%" : undefined,
   use: {
     baseURL: `http://127.0.0.1:${port}`,
     // A trace takes about 40% of the CPU time of a test, and the ci workflow does not upload it.
