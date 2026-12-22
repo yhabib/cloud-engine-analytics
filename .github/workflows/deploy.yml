@@ -66,9 +66,10 @@ jobs:
 
       # The ruleset of main merges a pull request only when it is up to date
       # with main and `ci` passed. Then the squash commit has the same tree as
-      # the head of the pull request, and `ci` tested that tree. In each other
-      # case (a manual run, a bypass, a branch that was not up to date) the
-      # checks run here.
+      # the head of the pull request, and `ci` tested that tree. This also holds
+      # for a manual run of such a commit. For a tree that `ci` did not test (a
+      # bypass, a branch that was not up to date, a direct push) the checks run
+      # here.
       - name: Find out if ci passed on this tree
         id: tested
         env:
