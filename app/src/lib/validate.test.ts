@@ -144,6 +144,16 @@ describe("checkGoal", () => {
     });
   });
 
+  test("saves the folder path for a path with index.html, and keeps an event name", () => {
+    const kind = (kind: "event" | "path", value: string) => {
+      const r = checkGoal({ name: "G", kind, value, currency: "" }, []);
+      return "goal" in r ? r.goal.kind : r;
+    };
+    expect(kind("path", "/docs/index.html")).toEqual({ path: "/docs/" });
+    expect(kind("path", "/index.html")).toEqual({ path: "/" });
+    expect(kind("event", "/index.html")).toEqual({ event: "/index.html" });
+  });
+
   test("checks the currency of an event goal", () => {
     const run = (kind: "event" | "path", value: string, currency: string) =>
       checkGoal({ name: "G", kind, value, currency }, []);
@@ -224,6 +234,11 @@ describe("checkFunnel", () => {
   test("trims and keeps the order of the steps", () => {
     expect(checkFunnel({ name: " Checkout ", steps: [ev(" add "), pa(" /checkout/* "), ev("buy")] }, [])).toEqual({
       funnel: { name: "Checkout", steps: [{ event: "add" }, { path: "/checkout/*" }, { event: "buy" }] },
+    });
+  });
+  test("saves the folder path for a step with index.html", () => {
+    expect(checkFunnel({ name: "f", steps: [pa("/docs/index.html"), ev("b")] }, [])).toEqual({
+      funnel: { name: "f", steps: [{ path: "/docs/" }, { event: "b" }] },
     });
   });
   test("accepts * and /docs/* paths", () => {

@@ -42,6 +42,10 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 - Locations uses the countries from the IP when they cover half of the visitors of the range or more. Below that, the list and the map use the approximate countries from the time zone, which cover each visitor.
 - The "About these numbers" button of the chart foot says how visit duration and bounce rate are counted.
 
+### Tracker
+
+- `/` and `/index.html` are one page in each case, and so are `/docs/` and `/docs/index.html`. The canister did this before for a plain path. Now it is also true for a hash route (`/index.html#/about` counts as `/about`), for a path pattern, and for a route change between the two paths. A goal or a funnel step with `/docs/index.html` is saved as `/docs/`. Days stored by an older canister version keep their paths.
+
 ### Pages
 
 - On a short page the footer sits at the bottom of the window. The sites page, the site page and the "page not found" page now do this like Settings.

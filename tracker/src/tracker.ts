@@ -52,9 +52,9 @@ export function start(win: Win, script: Script): Tracker {
   const hashRoutes = a("hash-routes") !== "false";
   const patterns = parsePatterns(script?.getAttribute("data-path-patterns"));
   const path = () => {
-    const p = location.pathname || "/";
-    const h = location.hash || "";
-    return hashRoutes && h.startsWith("#/") ? p.replace(/\/$/, "") + h.slice(1).split(/[?#]/)[0] : p;
+    const p = (location.pathname || "/").replace(/\/index\.html$/, "/");
+    const route = hashRoutes && /^#(\/[^?#]*)/.exec(location.hash!);
+    return route ? p.replace(/\/$/, "") + route[1] : p;
   };
   const tryGet = (f: () => string) => {
     try {
