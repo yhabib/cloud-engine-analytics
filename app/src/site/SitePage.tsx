@@ -315,25 +315,25 @@ function SiteView({ site }: { site: string }) {
           </Notices>
           <Header state={view} />
         </div>
-        {!closed && (
         {/* A site with no data: the controls keep their room and show when the first visit comes. */}
-        <div class={status === "waiting" ? "bar-slot is-waiting" : "bar-slot"}>
-          <ControlBar
-            state={bar}
-            actions={actions}
-            onCustom={() => setPicker("range")}
-            onFilter={openFilter}
-            compare={<CompareMenu state={bar} actions={actions} onCustom={() => setPicker("compare")} />}
-            live={
-              <Live
-                count={view.range === "realtime" ? (view.realtime?.live ?? view.live) : view.live}
-                pressed={bar.range === "realtime"}
-                onToggle={() => actions.selectRange(bar.range === "realtime" ? DEFAULT_RANGE : "realtime")}
-              />
-            }
-            share={<Share state={view} />}
-          />
-        </div>
+        {!closed && (
+          <div class={status === "waiting" ? "bar-slot is-waiting" : "bar-slot"}>
+            <ControlBar
+              state={bar}
+              actions={actions}
+              onCustom={() => setPicker("range")}
+              onFilter={openFilter}
+              compare={<CompareMenu state={bar} actions={actions} onCustom={() => setPicker("compare")} />}
+              live={
+                <Live
+                  count={view.range === "realtime" ? (view.realtime?.live ?? view.live) : view.live}
+                  pressed={bar.range === "realtime"}
+                  onToggle={() => actions.selectRange(bar.range === "realtime" ? DEFAULT_RANGE : "realtime")}
+                />
+              }
+              share={<Share state={view} />}
+            />
+          </div>
         )}
         {/* The skip link of the header leads here: the tiles are the first content. */}
         <div class="dash-wrap" id="content" tabIndex={-1}>
