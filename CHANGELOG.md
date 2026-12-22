@@ -50,6 +50,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ### Pages
 
+- The Engagement tab has a head for the scroll depth, and "Time on page" is above its own column.
 - On a short page the footer sits at the bottom of the window. The sites page, the site page and the "page not found" page now do this like Settings.
 - A private site says "This site is private. Sign in to see it." to a visitor who is not signed in. A viewer can also see the site, so the text does not name the owner.
 - A site that you cannot see, or that does not exist, shows no range bar, no "Filter" and no "Share".

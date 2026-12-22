@@ -93,7 +93,7 @@ export function Pages(props: { stats: SiteStats; filtered: boolean; onFilter?: (
           limit={PANEL_ROWS}
           shared={false}
           onFilter={props.onFilter}
-          columns={{ name: "Page", value: "Time on page" }}
+          columns={{ name: "Page", value: "Time on page", second: "Scroll" }}
         />
       ),
       action: (
