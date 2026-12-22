@@ -67,3 +67,53 @@ test("without IP countries in the range the countries come from the time zone", 
   await expect(page).toHaveURL(/f\.timeZone=/);
   await expect(page).not.toHaveURL(/f\.country=/);
 });
+
+test("with a filter on Unknown and a click on a country row, each chip opens its own filter", async ({ page }) => {
+  // Most visitors have no IP country, so the rows come from the time zone.
+  await page.addInitScript(
+    (rows) => {
+      localStorage.setItem("e2e-countries", JSON.stringify(rows));
+    },
+    [row("FR", 300), row("(none)", 900)],
+  );
+  await page.goto(`${SITE}&f.country=(none)`);
+  const panel = page.getByRole("tabpanel", { name: "Countries", exact: true });
+  await panel.getByRole("button", { name: "Switzerland", exact: true }).click();
+  await expect(page).toHaveURL(/f\.timeZone=/);
+
+  const menu = page.getByRole("dialog", { name: "Filter" });
+  await page.getByRole("button", { name: "Country is Switzerland", exact: true }).click();
+  await expect(menu.getByRole("tab", { name: "Country", selected: true })).toBeVisible();
+  await expect(menu.getByRole("button", { name: "Remove Switzerland", exact: true })).toBeVisible();
+  await expect(menu.getByRole("button", { name: "Remove Unknown", exact: true })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+
+  await page.getByRole("button", { name: "Country is Unknown", exact: true }).click();
+  await expect(menu.getByRole("button", { name: "Remove Unknown", exact: true })).toBeVisible();
+  await expect(menu.getByRole("button", { name: "Remove Switzerland", exact: true })).toHaveCount(0);
+
+  // The menu of one chip removes only its own filter.
+  await menu.getByRole("button", { name: "Remove the country filter", exact: true }).click();
+  await expect(page).not.toHaveURL(/f\.country=/);
+  await expect(page).toHaveURL(/f\.timeZone=/);
+});
+
+test("the map shows a country filter as on, whatever the order of its time zones", async ({ page }) => {
+  await page.goto(SITE);
+  await page
+    .getByRole("tabpanel", { name: "Countries", exact: true })
+    .getByRole("button", { name: "United States", exact: true })
+    .click();
+  await expect(page).toHaveURL(/f\.timeZone=/);
+  const zones = new URL(page.url()).searchParams.getAll("f.timeZone");
+  expect(zones.length).toBeGreaterThan(1);
+  const params = new URLSearchParams(zones.reverse().map((zone) => ["f.timeZone", zone]));
+  await page.goto(`${SITE}&${params}`);
+  await page.getByRole("tab", { name: "Map", exact: true }).click();
+  const country = page.locator('.map .map-country[data-code="US"]');
+  await expect(country).toHaveClass(/map-country--pressed/);
+  await country.focus();
+  await page.keyboard.press("Enter");
+  await expect(page).not.toHaveURL(/f\.timeZone=/);
+});

@@ -2,7 +2,7 @@ import { useContext, useRef, useState } from "preact/hooks";
 import type { CountryRow } from "../lib/countries.ts";
 import { fillShare, readoutText } from "../lib/map.ts";
 import { SHAPES, VIEWBOX } from "../lib/world.ts";
-import { ActiveFilters } from "./BarList.tsx";
+import { ActiveFilters, sameKeys } from "./BarList.tsx";
 import type { Filter } from "../lib/shared.ts";
 import type { WorldMapProps } from "./LazyWorldMap.tsx";
 
@@ -37,7 +37,7 @@ export function WorldMap(props: WorldMapProps) {
   const max = Math.max(0, ...counts);
   const min = Math.min(...counts);
   const total = counts.reduce((a, v) => a + v, 0);
-  const same = (g: Filter) => (f: Filter) => f.dimension === g.dimension && f.keys.join() === g.keys.join();
+  const same = (g: Filter) => (f: Filter) => f.dimension === g.dimension && sameKeys(f.keys, g.keys);
 
   // At the pointer (12 px right, above it) or, with no pointer, at the country's box. Clamped inside the map.
   const place = (name: string, visitors: number, at: { x: number; y: number }) => {
