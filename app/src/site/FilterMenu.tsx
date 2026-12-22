@@ -66,10 +66,11 @@ export function FilterMenu(props: {
   // The source of the countries at the first report that the menu sees. It stays while the menu is open: a tick
   // changes the filters at once and the report later, and the entry of the countries must not change between the two.
   const source = useRef<FilterDimension | null>(null);
-  if (!source.current && stats)
-    source.current = countryPlaces(stats, filterSource(state.filters)).source === "ip" ? "country" : "timeZone";
+  // Each country filter shows in its own entry, also a filter on "Unknown" alone.
+  const forced = state.filters.some((f) => f.dimension === "country") ? "ip" : filterSource(state.filters);
+  if (!source.current && stats) source.current = countryPlaces(stats, forced).source === "ip" ? "country" : "timeZone";
   // Before the first report, an active country filter names its source.
-  const country = source.current ?? (filterSource(state.filters) === "ip" ? "country" : "timeZone");
+  const country = source.current ?? (forced === "ip" ? "country" : "timeZone");
   const entries = useMemo(() => {
     const list: [FilterDimension, string][] = MENU_DIMS.map((d) => [
       d === "country" ? country : d,
