@@ -1,5 +1,6 @@
 // The rows that explain a change: for each key of each list, the visitors now minus the visitors before.
 import type { ChangeStats } from "./changes.ts";
+import { countryPlaces } from "./countries.ts";
 import { deviceName, isDirect, referrerName } from "./ledger.ts";
 import type { FilterDimension, Row } from "./shared.ts";
 
@@ -18,10 +19,8 @@ export type Mover = {
   previous: number;
 };
 
-type MoverLists = Pick<
-  ChangeStats,
-  "referrers" | "paths" | "utmSources" | "countries" | "devices" | "browsers" | "oses"
->;
+type Lists = Pick<ChangeStats, "referrers" | "paths" | "utmSources" | "countries" | "devices" | "browsers" | "oses">;
+type MoverLists = Lists & { total?: { visitors?: unknown } | null };
 
 let regions: Intl.DisplayNames | undefined;
 function countryName(code: string): string {
@@ -36,7 +35,7 @@ function countryName(code: string): string {
 const same = (key: string) => key;
 
 // The order breaks a tie: a source explains more than a browser.
-const LISTS: readonly [MoverDimension, keyof MoverLists, string, (key: string) => string][] = [
+const LISTS: readonly [MoverDimension, keyof Lists, string, (key: string) => string][] = [
   ["referrer", "referrers", "Referrer", referrerName],
   ["path", "paths", "Page", same],
   ["utmSource", "utmSources", "Source", same],
@@ -64,7 +63,12 @@ const visitors = (rows: readonly Row[] | null | undefined): Map<string, number> 
 // Ties keep the order of the lists, then the order of the rows (current rows first).
 export function movers(current: MoverLists, previous: MoverLists, limit = Number.POSITIVE_INFINITY): Mover[] {
   const out: Mover[] = [];
+  // The country rows come from the IP. They count as movers only when the IP gives the country of half of the
+  // visitors or more in both periods: with less, a change is a change of the coverage, and Locations shows the
+  // time zone countries.
+  const countries = countryPlaces(current).source === "ip" && countryPlaces(previous).source === "ip";
   for (const [dimension, list, , labelOf] of LISTS) {
+    if (dimension === "country" && !countries) continue;
     const now = visitors(current[list]);
     const before = visitors(previous[list]);
     for (const key of new Set([...now.keys(), ...before.keys()])) {

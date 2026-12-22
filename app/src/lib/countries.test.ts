@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countries, countryOf, countryPlaces, flagOf, topZones, zonesOfCountry } from "./countries.ts";
+import { countries, countryOf, countryPlaces, filterSource, flagOf, topZones, zonesOfCountry } from "./countries.ts";
 
 describe("countries", () => {
   it("countryOf resolves canonical zones", () => {
@@ -128,5 +128,21 @@ describe("countryPlaces", () => {
       ["DE", "Germany", 3],
       ["", "Unknown", 2],
     ]);
+  });
+});
+
+describe("filterSource", () => {
+  it("is the source of the active country filter, or none", () => {
+    expect(filterSource([])).toBeUndefined();
+    expect(filterSource([{ dimension: "device" }])).toBeUndefined();
+    expect(filterSource([{ dimension: "timeZone" }])).toBe("timeZone");
+    expect(filterSource([{ dimension: "device" }, { dimension: "country" }])).toBe("ip");
+  });
+
+  it("keeps the time zone list when the filtered rows have IP countries for each visitor", () => {
+    const row = (key: string) => ({ key, views: 5, sessions: 5, visitors: 5 });
+    const stats = { countries: [row("DE")], timeZones: [row("Europe/Berlin")], total: { visitors: 5 } };
+    expect(countryPlaces(stats).source).toBe("ip");
+    expect(countryPlaces(stats, filterSource([{ dimension: "timeZone" }])).source).toBe("timeZone");
   });
 });
