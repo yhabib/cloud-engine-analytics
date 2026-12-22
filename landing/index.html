@@ -114,34 +114,37 @@
 <p>The current visitors, and the page views of the last 30 minutes.</p>
 <div class="land-ui" aria-hidden="true">
 <div class="land-now"><span class="land-online"><i></i>12 online</span><span>Realtime</span></div>
-<div class="land-bars land-bars-30"><i style="--h:12"></i><i style="--h:20"></i><i style="--h:16"></i><i style="--h:28"></i><i style="--h:22"></i><i style="--h:18"></i><i style="--h:34"></i><i style="--h:30"></i><i style="--h:24"></i><i style="--h:40"></i><i style="--h:36"></i><i style="--h:26"></i><i style="--h:44"></i><i style="--h:38"></i><i style="--h:30"></i><i style="--h:52"></i><i style="--h:46"></i><i style="--h:34"></i><i style="--h:60"></i><i style="--h:50"></i><i style="--h:42"></i><i style="--h:68"></i><i style="--h:58"></i><i style="--h:48"></i><i style="--h:80"></i><i style="--h:64"></i><i style="--h:56"></i><i style="--h:90"></i><i style="--h:72"></i><i style="--h:100"></i></div>
-<div class="land-bars-axis"><span>-30 min</span><span>Now</span></div>
+<div class="land-minutes"><svg class="land-panel-svg" aria-hidden="true" viewBox="0 0 300 100" preserveAspectRatio="none"><defs><linearGradient id="land-now-fill" x2="0" y2="1"><stop class="land-panel-fill-top" /><stop class="land-panel-fill-end" offset="1" /></linearGradient></defs><path class="land-panel-area" d="M5 100L5 88L15 80L25 84L35 72L45 78L55 82L65 66L75 70L85 76L95 60L105 64L115 74L125 56L135 62L145 70L155 48L165 54L175 66L185 40L195 50L205 58L215 32L225 42L235 52L245 20L255 36L265 44L275 10L285 28L295 0L295 100Z" fill="url(#land-now-fill)" /><path class="land-panel-line" d="M5 88L15 80L25 84L35 72L45 78L55 82L65 66L75 70L85 76L95 60L105 64L115 74L125 56L135 62L145 70L155 48L165 54L175 66L185 40L195 50L205 58L215 32L225 42L235 52L245 20L255 36L265 44L275 10L285 28L295 0" /></svg></div>
+<div class="land-minutes-axis"><span>-30 min</span><span>-20 min</span><span>-10 min</span><span>Now</span></div>
 </div>
 </div>
 <div class="land-cell">
 <h3>Where they come from</h3>
-<p>Referrers, UTM source, medium and campaign, and <code>ref</code>.</p>
+<p>Channels, referrers, UTM source, medium and campaign, and <code>ref</code>. Also countries and languages.</p>
 <div class="land-ui" aria-hidden="true">
-<div class="land-row land-w-100"><span>Direct</span><span>1,902</span></div>
-<div class="land-row land-w-58"><span>t.co</span><span>1,104</span></div>
-<div class="land-row land-w-33"><span>forum.dfinity.org</span><span>631</span></div>
+<div class="land-row-head"><span>Channel</span><span>Visitors</span><span>Share</span></div>
+<div class="land-row land-w-100"><span>Direct</span><b>1,902</b><small>45&#37;</small></div>
+<div class="land-row land-w-58"><span>Social</span><b>1,104</b><small>26&#37;</small></div>
+<div class="land-row land-w-33"><span>Referral</span><b>631</b><small>15&#37;</small></div>
 </div>
 </div>
 <div class="land-cell">
 <h3>What they read</h3>
-<p>Top pages, entry pages, exit pages, bounce rate. Path patterns keep IDs out of the data.</p>
+<p>Top, entry and exit pages, and bounce rate. The auto script adds time on page and scroll depth. Path patterns keep IDs out of the data.</p>
 <div class="land-ui" aria-hidden="true">
-<div class="land-row land-w-100"><code>/</code><span>5,120</span></div>
-<div class="land-row land-w-47"><code>/proposal/:id</code><span>2,406</span></div>
-<div class="land-row land-w-29"><code>/docs/</code><span>1,488</span></div>
+<div class="land-row-head"><span>Page</span><span>Visitors</span><span>Share</span></div>
+<div class="land-row land-w-100"><code>/</code><b>2,610</b><small>49&#37;</small></div>
+<div class="land-row land-w-49"><code>/proposal/:id</code><b>1,284</b><small>24&#37;</small></div>
+<div class="land-row land-w-31"><code>/docs/</code><b>806</b><small>15&#37;</small></div>
 </div>
 </div>
 <div class="land-cell">
 <h3>What they do</h3>
-<p>One line sends an event. You see the count, the visitors and the conversion rate.</p>
+<p>One line sends an event. The auto script can send outbound links and downloads. Goals and funnels show the conversions.</p>
 <div class="land-ui" aria-hidden="true">
 <div class="land-snip">cea.track(<em>"wallet_connect"</em>, <em>"plug"</em>)</div>
-<div class="land-row"><span>wallet_connect <small>plug</small></span><span>412 <small>9.8&#37;</small></span></div>
+<div class="land-row-head"><span>Event</span><span>Visitors</span><span>Rate</span></div>
+<div class="land-row land-w-100"><span>wallet_connect:plug</span><b>412</b><small>10&#37;</small></div>
 </div>
 </div>
 <div class="land-cell land-cell-w3">
@@ -159,9 +162,10 @@
 </div>
 <div class="land-cell land-cell-w3">
 <h3>Who can see it</h3>
-<p>Only the owners. Add a team member as a read-only viewer of one site. Or make a dashboard public with one switch.</p>
-<div class="land-ui" aria-hidden="true">
-<div class="land-row"><span>my-app <small>public dashboard</small></span><span class="land-switch"></span></div>
+<p>Only the owners. Invite a person with a link, as an owner or as a read-only viewer of one site. Or make a dashboard public with one switch.</p>
+<div class="land-ui" aria-hidden="true" inert>
+<div class="land-row"><span>my-app <small>public dashboard</small></span><input type="checkbox" class="switch" checked></div>
+<div class="land-row"><span>Invite link <small>viewer of my-app</small></span><span>one use, 7 days</span></div>
 <div class="land-row"><span>2 owners, 3 viewers</span><span>Internet Identity</span></div>
 </div>
 </div>

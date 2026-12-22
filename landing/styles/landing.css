@@ -643,6 +643,7 @@ html {
 }
 
 .land .land-nums > div:first-child {
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--dash-data) 8%, transparent), transparent 80%);
   box-shadow: inset 0 2px 0 var(--dash-data);
   border-top-left-radius: 12px;
 }
@@ -661,7 +662,13 @@ html {
 }
 
 .land .land-nums .land-up {
+  justify-self: start;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--dash-up-wash);
   font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
   color: var(--dash-up);
 }
 
@@ -703,8 +710,7 @@ html {
   gap: 7px;
   padding: 5px 11px 5px 9px;
   border-radius: 999px;
-  background: var(--dash-surface);
-  box-shadow: inset 0 0 0 1px var(--dash-rule);
+  background: var(--dash-wash-2);
   font-weight: 500;
   color: var(--dash-ink);
   font-variant-numeric: tabular-nums;
@@ -715,31 +721,17 @@ html {
   height: 8px;
   border-radius: 50%;
   background: var(--dash-live-dot);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--dash-live-dot) 22%, transparent);
 }
 
-.land .land-bars {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  align-items: end;
-  gap: 3px;
-  height: 64px;
-  border-bottom: 1px solid var(--dash-rule);
+/* The line and the area have the style of the live panel. */
+.land .land-minutes {
+  position: relative;
+  height: 72px;
+  border-top: 1px dashed color-mix(in srgb, var(--dash-ink) 11%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--dash-ink) 30%, transparent);
 }
 
-.land .land-bars i {
-  height: calc(var(--h) * 1%);
-  background: var(--dash-data);
-  border-radius: 1.5px 1.5px 0 0;
-}
-
-/* The minute that still fills. */
-.land .land-bars i:last-child {
-  opacity: 0.55;
-}
-
-.land .land-bars-axis {
+.land .land-minutes-axis {
   display: flex;
   justify-content: space-between;
   margin-top: 8px;
@@ -748,7 +740,7 @@ html {
   font-variant-numeric: tabular-nums;
 }
 
-.land .land-bars-axis span:last-child {
+.land .land-minutes-axis span:last-child {
   font-weight: 500;
   color: var(--dash-ink);
 }
@@ -848,23 +840,57 @@ html {
 }
 
 /* A row with a share: the bar is a wash behind the label, as in the panels of the dashboard. */
+.land :is(.land-row-head, .land-row[class*="land-w-"]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 40px;
+  align-items: center;
+  column-gap: 8px;
+}
+
+.land .land-row-head {
+  padding: 0 0 4px 8px;
+  font-size: 12px;
+  color: var(--dash-ink-3);
+}
+
+.land .land-row-head > :not(:first-child) {
+  text-align: right;
+}
+
 .land .land-row[class*="land-w-"] {
   z-index: 0;
-  margin-top: 4px;
-  padding: 7px 0 7px 9px;
+  height: 36px;
+  padding: 0;
   border-bottom: 0;
+}
+
+.land .land-row[class*="land-w-"] > :first-child {
+  grid-area: 1 / 1;
+  padding: 0 8px;
+  font-weight: 500;
+}
+
+.land .land-row[class*="land-w-"] > code {
+  font-weight: 400;
+}
+
+.land .land-row b {
+  font-weight: 500;
+}
+
+.land .land-row[class*="land-w-"] > small {
+  margin: 0;
+  color: var(--dash-ink-3);
+  text-align: right;
 }
 
 .land .land-row[class*="land-w-"]::after {
   content: "";
-  position: absolute;
-  inset: 0 auto 0 0;
+  grid-area: 1 / 1;
   z-index: -1;
+  height: 28px;
   border-radius: 6px;
   background: var(--dash-data-wash);
-  /* The number at the right stays clear of the widest bar. */
-  transform: scaleX(0.8);
-  transform-origin: left;
 }
 
 .land .land-w-100::after {
@@ -873,14 +899,14 @@ html {
 .land .land-w-58::after {
   width: 58%;
 }
-.land .land-w-47::after {
-  width: 47%;
+.land .land-w-49::after {
+  width: 49%;
 }
 .land .land-w-33::after {
   width: 33%;
 }
-.land .land-w-29::after {
-  width: 29%;
+.land .land-w-31::after {
+  width: 31%;
 }
 
 .land .land-snip {
@@ -898,26 +924,6 @@ html {
 .land .land-snip em {
   font-style: normal;
   color: var(--dash-code-em);
-}
-
-.land .land-switch {
-  position: relative;
-  display: inline-block;
-  width: 40px;
-  height: 24px;
-  border-radius: 999px;
-  background: var(--dash-live-dot);
-}
-
-.land .land-switch::after {
-  content: "";
-  position: absolute;
-  top: 3px;
-  right: 3px;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: var(--dash-on-accent);
 }
 
 .land .land-limits {

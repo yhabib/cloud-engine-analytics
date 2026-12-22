@@ -412,11 +412,12 @@ test("features: the dashboard grid of seven cells", () => {
     RANGES.map((r) => r.key),
   );
   assert.ok(!content.includes("land-soon"));
-  // The cards draw what the dashboard draws: an online pill with blue minute bars, and the strip of movers.
+  // The cards draw what the dashboard draws: an online pill with a line of the minutes, and the strip of movers.
   const now = cells[1].content;
   assert.match(now, /<span class="land-online"><i><\/i>12 online<\/span>/);
-  assert.equal(elements(now, "i").filter(({ attrs }) => attrs.style !== undefined).length, 30);
-  assert.ok(now.includes("<span>-30 min</span><span>Now</span>"));
+  const line = /class="land-panel-line" d="([^"]+)"/.exec(now)?.[1] ?? "";
+  assert.equal(line.match(/[ML]/g)?.length, 30);
+  assert.ok(now.includes("<span>-30 min</span><span>-20 min</span><span>-10 min</span><span>Now</span>"));
   const changed = cells[5].content;
   assert.deepEqual(
     elements(changed, "span")
@@ -425,9 +426,12 @@ test("features: the dashboard grid of seven cells", () => {
     ["▲ +270 Page /", "▲ +184 Referrer t.co", "▼ −216 Browser Chrome", "▲ +96 Country Switzerland"],
   );
   assert.doesNotMatch(content, /spike/i);
-  assert.ok(!content.includes("land-bars-12") && !content.includes("land-bars-18"));
+  assert.ok(!content.includes("land-bars"));
+  assert.match(cells[6].content, /Invite a person with a link/);
   assert.ok(
-    content.includes("<p>Top pages, entry pages, exit pages, bounce rate. Path patterns keep IDs out of the data.</p>"),
+    content.includes(
+      "<p>Top, entry and exit pages, and bounce rate. The auto script adds time on page and scroll depth. Path patterns keep IDs out of the data.</p>",
+    ),
   );
   const rules = cssRules(readStyle("landing"));
   const bento = rules.find((r) => r.media === null && r.selectors.includes(".land .land-bento"))?.decls;
@@ -924,11 +928,12 @@ test("build keeps the dashboard tracker URL in the snippet", async () => {
   assert.ok(!built.includes("https://bbbbb-bb.icp.net/tracker.js"));
 });
 
-test("index.html has no inline style but the bar heights", () => {
+test("index.html has no inline style", () => {
   assert.ok(!/<style/i.test(html));
-  const styles = tags.flatMap((t) => (t.attrs.style === undefined ? [] : [t.attrs.style]));
-  assert.ok(styles.length > 0);
-  for (const style of styles) assert.match(String(style), /^--h:\d+$/);
+  assert.deepEqual(
+    tags.filter((t) => t.attrs.style !== undefined),
+    [],
+  );
 });
 
 test("landing.css hides the receipt lines only when motion is allowed", () => {

@@ -5,6 +5,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 ## Unreleased
 
 - The README and the docs have a direct download link for `cloud-engine-analytics.icp`. It always gives the newest release. The landing page also links to the release page, which has the notes and `SHA256SUMS`.
+- The feature cards of the landing page show the current dashboard: Realtime as a line, the change chips, the lists with the visitors and the share, and the same switch as in Settings. The text names channels, countries, time on page, scroll depth, outbound links, downloads, goals, funnels and invite links.
 
 ## 0.2.0
 
