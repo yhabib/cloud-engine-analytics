@@ -38,6 +38,7 @@ import { Help } from "./Help.tsx";
 import { Live } from "./Live.tsx";
 import type { NoteRequest } from "./Notes.tsx";
 import { Pages } from "./Pages.tsx";
+import { frameSlot, noDataBefore, room } from "./room.ts";
 import { ChartContext, type ChartLink } from "./scrub.ts";
 import { Share } from "./Share.tsx";
 import { Sources } from "./Sources.tsx";
@@ -197,6 +198,8 @@ function SiteView({ site }: { site: string }) {
   }, []);
 
   const { stats } = view;
+  // A change of the comparison gives or takes the room of the change line at the click, not when the answer arrives.
+  if (state.range !== "realtime" && state.compare.mode !== view.compare.mode) room.line = state.compare.mode !== "off";
   const compared = picker === "compare" ? view.compared : null;
   const status = state.status;
   // A load that ends in another answer than "not an owner" ends the owner check.
@@ -521,14 +524,17 @@ function Report({
   const onFilter = state.range === "realtime" ? undefined : actions.setFilter;
   const grid = useKeptRoom();
   useShapeRecord(grid, complete);
+  // No data in the period before: the report has no strip, and the chart foot says it. The lists move up one time,
+  // in one step with the answer. The frame of the next load has no slot (shape-record.ts).
+  const none = movers === "on" && noDataBefore(state);
   return (
     <div class="ledger-parts">
       <ActiveFilters.Provider
         value={{ filters: state.filters, onRemove: actions.removeFilter, onClear: actions.clearFilters }}
       >
-        <div class="ledger">
-          {movers !== "off" && (
-            <div class="movers-slot">
+        <div class="ledger" data-movers={none ? "none" : undefined}>
+          {movers !== "off" && !none && (
+            <div class="movers-slot" style={stripRoom()}>
               {movers === "frame" ? <MoversFrame /> : <LazyMovers state={state} stats={stats} onFilter={onFilter} />}
             </div>
           )}
@@ -551,9 +557,13 @@ function Report({
   );
 }
 
+// The height of the strip in the last report of this address. The style uses it on a narrow screen only, where the
+// strip has rows: a wide screen has one height.
+const stripRoom = () => (room.strip ? { "--strip-room": `${room.strip}px` } : undefined);
+
 function MoversFrame() {
   return (
-    <section class="panel movers" aria-hidden="true">
+    <section class="panel movers movers--frame" aria-hidden="true">
       <h2 class="movers-title">What changed</h2>
       <ul class="movers-list movers-list--frame">
         {[0, 1, 2].map((i) => (
@@ -600,8 +610,8 @@ function ReportFrame({ state, movers }: { state: SiteState; movers: boolean }) {
   return (
     <div class="ledger-parts" aria-busy="true">
       <div class="ledger" aria-hidden="true">
-        {movers && (
-          <div class="movers-slot">
+        {frameSlot(movers) && (
+          <div class="movers-slot" style={stripRoom()}>
             <MoversFrame />
           </div>
         )}

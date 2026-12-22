@@ -31,6 +31,12 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 - The landing page and the docs name the `ic_env` cookie that the asset canister of the platform adds to the HTML pages. The script and the beacon set no cookie.
 - The landing site has `robots.txt`, `sitemap.xml`, share tags on the docs page and a `Cache-Control` header for its styles, scripts and images.
 
+### Site page
+
+- A site with no data in the period before has no "What changed" panel: the chart foot says it one time. Its tiles have no empty line under the numbers, and the same is true with the comparison off. The page takes this shape from the second load of the address in a tab. On the first load the tiles keep the line, and the lists move up one time when the data arrives.
+- Locations uses the countries from the IP when they cover half of the visitors of the range or more. Below that, the list and the map use the approximate countries from the time zone, which cover each visitor.
+- The "About these numbers" button of the chart foot says how visit duration and bounce rate are counted.
+
 ## 0.1.0
 
 The first release. Cloud Engine Analytics is privacy-first web analytics for sites on the Internet Computer. It runs on your own cloud engine as two canisters: the analytics canister (it receives and stores the data) and the dashboard app. The README has the full guide.

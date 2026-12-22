@@ -363,7 +363,8 @@ test("a bar that ends behind the first letters has a straight end", async ({ pag
   const row = (key: string, n: number) => ({ key, views: n, sessions: n, visitors: n });
   await page.addInitScript(
     (rows) => localStorage.setItem("e2e-countries", JSON.stringify(rows)),
-    [row("FR", 300), row("DE", 6)],
+    // The IP rows cover most of the visitors, so the list shows them.
+    [row("FR", 1500), row("DE", 30)],
   );
   await page.goto(SITE);
   const bars = page.getByRole("tabpanel", { name: "Countries", exact: true }).locator(".ledger-bar");

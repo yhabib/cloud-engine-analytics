@@ -1,6 +1,7 @@
 import { type Mover, MOVER_DIMENSIONS, movers, signed } from "../lib/movers.ts";
 import type { Filter } from "../lib/shared.ts";
 import { Details } from "./Details.tsx";
+import { noDataBefore } from "./room.ts";
 import { keyFilter } from "./row-filters.ts";
 import type { SiteState, SiteStats } from "./types.ts";
 
@@ -12,12 +13,11 @@ export function Movers(props: { state: SiteState; stats: SiteStats; onFilter?: (
   const { state, stats, onFilter } = props;
   const { previous } = state;
   if (state.range === "realtime" || state.compare.mode === "off") return null;
-  // Hour ranges have only totals for the period before, and a period with no visitors explains nothing.
-  // The strip stays and says so: the page under it keeps its place.
+  // A period before with no visitors explains nothing, and the chart foot says it: no strip.
+  if (noDataBefore(state)) return null;
+  // Hour ranges have only totals for the period before. The strip stays and says so.
   const known = state.previousRows?.kind === "days" && !!previous && Number(previous.total?.visitors) > 0;
   const all = known && previous ? movers(stats, previous) : [];
-  // The period before was read by day, and it has no visitors. A failed read or a comparison by hour is not "no data".
-  const empty = state.previousRows?.kind === "days" && !state.previousUnread && !known;
 
   const title = (m: Mover) =>
     `${MOVER_DIMENSIONS[m.dimension]} ${m.label}: ${m.current.toLocaleString("en-US")} visitors, ${m.previous.toLocaleString("en-US")} before${onFilter ? ". Show only this" : ""}`;
@@ -30,9 +30,7 @@ export function Movers(props: { state: SiteState; stats: SiteStats; onFilter?: (
         <p class="movers-none">
           {known
             ? "Nothing changed much against the period before."
-            : empty
-              ? "No data in the period before."
-              : "The rows of the period before are not available."}
+            : "The rows of the period before are not available."}
         </p>
       )}
       <ul class="movers-list">

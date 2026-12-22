@@ -4,7 +4,7 @@ import type { PanelShape } from "./BarList.tsx";
 // Reads the shape of each panel of the report from the page, and keeps it for the next load of this address.
 // `state`: the sign-in state when the report was complete.
 export function recordShape(ledger: Element | null | undefined, state: ReturnType<typeof shapeState>): void {
-  const panels = { ...(readShape(false) as Record<string, PanelShape> | null) };
+  const panels: Record<string, unknown> = { ...(readShape(false) as Record<string, PanelShape> | null) };
   const sections = [...(ledger?.querySelectorAll<HTMLElement>(".panel.ledger-section") ?? [])];
   const bodies = sections.map((el) => el.querySelector<HTMLElement>(".panel-body"));
   // The natural heights, without the room that useKeptRoom keeps. All at once: a panel takes the height of the
@@ -42,5 +42,13 @@ export function recordShape(ledger: Element | null | undefined, state: ReturnTyp
     if (body) body.style.minHeight = kept[i];
   });
   if (scrollY !== top) scrollTo(scrollX, top);
+  // The strip: its height, or 0 for a report with no data in the period before. A view with no strip keeps no value.
+  const strip = ledger?.querySelector<HTMLElement>(".movers");
+  if ((ledger as HTMLElement | null)?.dataset.movers === "none") panels.movers = 0;
+  else if (strip) panels.movers = strip.getBoundingClientRect().height;
+  else delete panels.movers;
+  // The tiles have no use for the change line.
+  if (document.querySelector("#metrics[data-plain]")) panels.bare = true;
+  else delete panels.bare;
   writeShape(panels, state);
 }

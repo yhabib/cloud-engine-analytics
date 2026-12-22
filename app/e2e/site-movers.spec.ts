@@ -104,13 +104,29 @@ test("the first load keeps the room of the strip", async ({ page }) => {
   expect(frame?.height).toBe(strip?.height);
 });
 
-test("a site with no data in the period before keeps the strip, which says so", async ({ page }) => {
+test("a site with no data in the period before has no strip: the chart foot says it one time", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("e2e-first-day", "5"));
   await page.goto("/site/?id=landing");
   await expect(page.locator(".ledger-row .ledger-key").first()).toBeVisible();
-  await expect(page.locator(".movers .movers-none")).toHaveText("No data in the period before.");
-  await expect(page.locator(".mover")).toHaveCount(0);
-  await expect(page.locator(".movers .ledger-more")).toHaveCount(0);
+  await expect(page.locator("#change")).toHaveText(/^No data in the period before\./);
+  await expect(page.locator(".movers")).toHaveCount(0);
+  await expect(page.getByText("No data in the period before")).toHaveCount(1);
+  // No empty room stays: the lists follow the overview.
+  await expect(page.locator(".movers-slot")).toHaveCount(0);
+  const gap = async () => {
+    const overview = await page.locator(".overview").first().boundingBox();
+    const grid = await page.locator(".ledger-grid").boundingBox();
+    return grid!.y - (overview!.y + overview!.height);
+  };
+  expect(await gap()).toBeLessThanOrEqual(24);
+  // The next load knows the shape of the report: its frame has no slot.
+  await expect
+    .poll(() => page.evaluate(() => Object.values(sessionStorage).some((v) => JSON.parse(v).d?.movers === 0)))
+    .toBe(true);
+  await page.evaluate(() => localStorage.setItem("e2e-hold-stats", "1"));
+  await page.reload();
+  await expect(page.locator(".ledger-rows--frame").first()).toBeVisible();
+  await expect(page.locator(".movers-slot")).toHaveCount(0);
 });
 
 test("the days around a note have no strip: they have no period before", async ({ page }) => {
