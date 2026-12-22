@@ -363,11 +363,6 @@ test("the upgrade section restores the canister IDs file", () => {
   );
 });
 
-test("the docs say a wrong Origin is 503 through the production gateway", () => {
-  assert.ok(text.includes("503"));
-  assert.ok(text.includes("backend_response_verification"));
-});
-
 test("the page has %LANDING_URL% only in the head and uses the dashboard tracker URL", () => {
   assert.ok(!html.slice(html.indexOf("</head>")).includes("%LANDING_URL%"));
   // The restore command for ic.ids.json and the dashboard URL after the deploy are the only places with these placeholders.

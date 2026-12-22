@@ -308,7 +308,7 @@ Next step: open the dashboard and sign in with Internet Identity. Then enter the
 
 <section aria-labelledby="origins-title">
 <h2 class="land-h2" id="origins-title">Allowed origins and custom domains</h2>
-<p>The canister accepts a beacon only when the browser's <code>Origin</code> header is one of the origins of that site. Otherwise the canister refuses with 403. Through the production gateway on the IC mainnet the client sees 503 with the header <code>x-ic-error-cause: backend_response_verification</code> instead. Either way nothing is counted and no update call runs.</p>
+<p>The canister accepts a beacon only when the browser's <code>Origin</code> header is one of the origins of that site. Otherwise the canister refuses with 403. Nothing is counted and no update call runs.</p>
 <p>Set origins in the Sites section of <code>/settings/</code> or with the command below. Calling it again with the same site ID replaces the whole list. The command needs an owner identity. It returns <code>variant { ok; err: text }</code>, with <code>err "not an owner"</code> for any caller without the owner role, including a controller.</p>
 <p>List at least one origin. Use <code>http://</code> or <code>https://</code> with a host and optional port. The canister lowercases the origin, drops one trailing slash and rejects paths, queries and fragments.</p>
 <p>List every origin that serves the site you are tracking, including its canister URL and any custom domains or subdomains.</p>
@@ -324,7 +324,7 @@ Next step: open the dashboard and sign in with Internet Identity. Then enter the
 
 <section aria-labelledby="stores-title">
 <h2 class="land-h2" id="stores-title">What the canister stores</h2>
-<p>For each site and day of the site, the canister stores total page views, sessions, unique visitors and bounces. It breaks down views, sessions and visitors by path, referrer host, <code>utm_source</code>, <code>utm_medium</code>, <code>utm_campaign</code>, <code>ref</code>, device class, browser, OS, language, time zone and country. It also stores exits and bounces per page, and the daily count of beacons rejected with 429.</p>
+<p>For each site and day of the site, the canister stores total page views, sessions, unique visitors and bounces. It breaks down views, sessions and visitors by path, referrer host, <code>utm_source</code>, <code>utm_medium</code>, <code>utm_campaign</code>, <code>ref</code>, device class, browser, OS, language, time zone and country. It also stores exits and bounces per page, and the daily count of beacons that the visitor limit rejected with 429.</p>
 <p>The canister also stores the daily sum of session durations in seconds for each site. A session runs from the first to the last page view and ends after 30 minutes without a page view or at the local midnight of the site. One page view contributes 0 seconds. The reset drops sums after 396 days, and deleting the site's data or removing the site deletes its sums. Counting starts with the upgrade that adds visit duration. Earlier days have no sum, and on the upgrade day only page views recorded after the upgrade add to it.</p>
 <p>Custom events have a count and a unique visitor count per day and event key (<code>name</code> or <code>name:value</code>). An event contributes to the visitor count only after a counted page view from that visitor on the same site and day of the site.</p>
 <p>The site page shows its days and hours in the time zone of the site, which it reads with <code>site_time_zone</code>. Today and Yesterday show the 23 to 25 hourly bars of the local day, and a switch labels the hours in UTC instead. A note under the chart says which zone the hours and days are in, and when the range reaches days before the zone was set, that those days are in UTC. Realtime says "Today (&lt;zone name&gt;)". The spike marks compare a day with the same weekday of the site.</p>
@@ -362,7 +362,7 @@ Next step: open the dashboard and sign in with Internet Identity. Then enter the
 <h2 class="land-h2" id="limits-title">Limits and abuse</h2>
 <p>The canister stops these beacons:</p>
 <ul>
-<li>A site ID that does not exist, or an <code>Origin</code> that is not allowed for the site: the canister answers 403 (through the production gateway the client sees 503 with the header <code>x-ic-error-cause: backend_response_verification</code>). Either way nothing is counted and no update call runs.</li>
+<li>A site ID that does not exist, or an <code>Origin</code> that is not allowed for the site: 403. Nothing is counted and no update call runs.</li>
 <li>No <code>X-Real-IP</code>, or an empty one: 400.</li>
 <li>A body that does not parse, or is over 2048 bytes: 400.</li>
 <li>More than 30 beacons per minute per visitor (IP and User-Agent) and site: 429.</li>

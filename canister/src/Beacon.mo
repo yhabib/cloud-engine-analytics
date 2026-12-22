@@ -32,10 +32,18 @@ module {
     RateLimit.count(RateLimit.roll(siteWindow, minute), site.id) < siteLimit;
   };
 
-  /// Upgrades only event posts from an allowed origin of a known site.
-  public func queryResponse(sites : [Sites.Site], method : Text, url : Text, headers : [Http.HeaderField]) : Http.HttpResponse {
-    if (not Http.isEventPost(method, url)) return Http.notFound();
-    if (siteFor(sites, url, headers) == null) return Http.forbidden();
+  /// Every response of `queryResponse` that is not an upgrade.
+  public func queryErrors() : [Http.HttpResponse] {
+    [Http.badRequest(), Http.forbidden(), Http.notFound(), Http.tooManyRequests()];
+  };
+
+  /// Upgrades only an event post that `admits` can accept. `inspect` refuses the other update calls,
+  /// and the gateway shows a refused call as 503.
+  public func queryResponse(sites : [Sites.Site], siteWindow : RateLimit.Window, minute : Nat, siteLimit : Nat, req : Http.HttpUpdateRequest) : Http.HttpResponse {
+    if (not Http.isEventPost(req.method, req.url)) return Http.notFound();
+    let ?site = siteFor(sites, req.url, req.headers) else return Http.forbidden();
+    if (req.body.size() > Event.maxBody) return Http.badRequest();
+    if (RateLimit.count(RateLimit.roll(siteWindow, minute), site.id) >= siteLimit) return Http.tooManyRequests();
     Http.upgrade();
   };
 

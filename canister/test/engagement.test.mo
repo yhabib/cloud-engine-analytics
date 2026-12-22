@@ -3,6 +3,7 @@ import Nat "mo:core/Nat";
 import Text "mo:core/Text";
 import PureMap "mo:core/pure/Map";
 import Beacon "../src/Beacon";
+import RateLimit "../src/RateLimit";
 import Engagement "../src/Engagement";
 import Event "../src/Event";
 import Store "../src/Store";
@@ -28,7 +29,7 @@ suite("Engagement beacon fixtures", func() {
   });
   for (ex in Fixtures.examples.vals()) {
     test(ex.title, func() {
-      assert Beacon.queryResponse([site], "POST", ex.url, [("origin", ex.origin)]).upgrade == ?true;
+      assert Beacon.queryResponse([site], RateLimit.empty(), 0, 1, { method = "POST"; url = ex.url; headers = [("origin", ex.origin)]; body = Text.encodeUtf8(ex.body) }).upgrade == ?true;
       assert Event.isEngagement(Text.encodeUtf8(ex.body));
       switch (Event.parseEngagement(Text.encodeUtf8(ex.body), site)) {
         case (?e) {
