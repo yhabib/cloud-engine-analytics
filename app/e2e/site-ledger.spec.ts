@@ -156,6 +156,8 @@ test("the lists have column heads", async ({ page }) => {
 test("at 390 px the panels are one column, and a long tab list is one menu button", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto(SITE);
+  // The report, not the frame before it.
+  await expect(page.locator(".ledger-row .ledger-key").first()).toBeVisible();
   const boxes = [];
   for (const name of ["sources", "pages", "locations", "devices"]) {
     boxes.push(await page.locator(`.ledger-section--${name}`).boundingBox());
