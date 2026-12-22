@@ -665,7 +665,7 @@ The build writes `app/dist/_redirects`, which rewrites `/sites`, `/sites/` and `
 
 Routes:
 
-- `/` is a grid of site cards. A search field (press `/` to focus it) filters by site ID, and a menu sorts by Most visitors or Name. Owners get an Add site button that opens the add-site form of `/settings/`. With two sites or more, an All sites card comes first. Each card shows the visitors of the last 24 hours, a sparkline and the change against the 24 hours before; the whole page loads with one `overview` call. A signed-out visitor sees the public sites and a Sign in button. A signed-in viewer sees the sites they may read and the public sites, with no Add site button and no Canister box; a signed-in user who can read no site is asked for the setup code (while there is no owner) or told to ask an owner for an invite link. With no site, an owner still sees the form to create the first one, and a signed-out visitor a note that there are none. Owners see the backend memory below the grid, the cycles as `Included in your engine` on an engine (see [Cycles](#cycles)).
+- `/` is a grid of site cards. With four sites or more, a search field (press `/` to focus it) filters by site ID, and buttons sort by Most visitors, Biggest change or Name. Owners get an Add site button that opens the add-site form of `/settings/`. With two sites or more, an All sites card comes first. Each card shows the visitors of the last 24 hours, a sparkline and the change against the 24 hours before; the whole page loads with one `overview` call. A signed-out visitor sees the public sites and a Sign in button. A signed-in viewer sees the sites they may read and the public sites, with no Add site button; a signed-in user who can read no site is asked for the setup code (while there is no owner) or told to ask an owner for an invite link. With no site, an owner still sees the form to create the first one, and a signed-out visitor a note that there are none. The memory of the backend is in `/settings/`.
 - `/site/?id=<site-id>&range=<realtime|today|yesterday|7d|30d|mtd|12m>&metric=<visitors|views|sessions|views-per-session|bounce-rate|visit-duration>` shows one site. `range` defaults to `30d` and `metric` to `visitors`; a value that is not valid falls back to the default. `range=custom&from=<YYYY-MM-DD>&to=<YYYY-MM-DD>` shows a custom range of days: both are needed and `from` must not be after `to`, otherwise the range falls back to the default. `tz=utc` labels the hours of Today and Yesterday in UTC; the default is the time zone of the site, and any other value means the site zone. Changing the site, range or metric updates the address too. Filters add the parameters `f.<dimension>` (see below).
 - `/settings/` is where owners manage sites and their viewers.
 - The dashboard opens the grid at `/` for `/sites` and `/sites/`, and opens `/site/?id=<site-id>` for `/sites/<site-id>`. An `id` or `site` query parameter on a legacy grid link can also open a site. The dashboard keeps the other query parameters.
@@ -719,7 +719,7 @@ The Funnels section lists the funnels of a site and lets an owner add or remove 
 
 The Access section gives access and shows who has it. "Invite a person" makes an invite link, and "Open invites" lists the open links. "People" lists the owners and the viewers of each site, each with "Remove". With more than 10 sites, pick a site to see its viewers. "Add by principal" adds an owner or a viewer for a person who sent a principal. A viewer cannot use `/settings/`.
 
-The Canister section shows the memory used (with its share of the limit), the memory limit and the backend version. See [Memory](#memory).
+The Canister section shows the memory reserved (with its share of the limit), the memory limit and the backend version, and the cycle balance when it is above 0. See [Memory](#memory).
 
 ### Signing in on the app's origin
 
@@ -822,7 +822,7 @@ The owner-only query `resources()` returns `variant { ok: Resources; err: text }
 icp canister call -e ic analytics resources '()'
 ```
 
-A signed-in owner sees these values in a "Canister" block below the site grid on `/`. On an engine the Cycles item shows `Included in your engine`; with a balance above 0 it shows the balance, for example `5.00 T cycles`.
+A signed-in owner sees the memory in the Canister section of `/settings/`. With a balance above 0, the section also shows the cycles, for example `5.00 T cycles`. On an engine it shows no cycles.
 
 ### On a normal application subnet
 
@@ -830,7 +830,7 @@ A canister there needs a cycle balance. When the balance falls to the freezing t
 
 ## Memory
 
-`memoryBytes` is the Wasm main memory. With enhanced orthogonal persistence it holds the stored data. It never shrinks, but when you delete data, the freed room inside it is reused.
+`memoryBytes` is the Wasm main memory. With enhanced orthogonal persistence it holds the stored data. The runtime reserves it in large steps, so it also counts free space: a new install can show 192 MiB after about 50 page views. It never shrinks, but when you delete data, the freed room inside it is reused.
 
 `canister/canister.yaml` sets `wasm_memory_limit: 3gib` (3 GiB) and `wasm_memory_threshold: 256mib` (256 MiB). They match `memoryLimitBytes` and `memoryReserveBytes` in `canister/src/Health.mo`.
 
