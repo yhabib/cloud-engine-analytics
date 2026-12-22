@@ -48,6 +48,10 @@ function setup() {
     },
     grow: (height: number) => (doc.documentElement.scrollHeight = height),
     resized: () => resized(),
+    resizeWindow(height: number) {
+      win.innerHeight = height;
+      on.resize();
+    },
     leave: () => on.pagehide(),
   };
 }
@@ -136,6 +140,36 @@ describe("engagement", () => {
       "n=engagement&p=%2Flong&e=5&d=25&i=1",
       "n=engagement&p=%2Fshort&e=1&d=100&i=1",
     ]);
+  });
+
+  it("measures the next page again when its height does not reach the observer", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    const t = setup();
+    const start = watchEngagement(t.win, "e");
+    start("/long");
+    vi.runAllTimers();
+    t.wait(2);
+    start("/short");
+    t.grow(500);
+    vi.runAllTimers();
+    t.wait(2);
+    start("/next");
+    vi.useRealTimers();
+    expect(t.sent.map(([, body]) => body)).toEqual([
+      "n=engagement&p=%2Flong&e=2&d=25&i=1",
+      "n=engagement&p=%2Fshort&e=2&d=100&i=1",
+    ]);
+  });
+
+  it("uses the new window size when the window grows with no scroll", () => {
+    const t = setup();
+    const start = watchEngagement(t.win, "e");
+    start("/a");
+    t.resized();
+    t.wait(1);
+    t.resizeWindow(1500);
+    start("/b");
+    expect(t.sent[0][1]).toBe("n=engagement&p=%2Fa&e=1&d=75&i=1");
   });
 
   it("keeps the values in the range that the canister accepts", () => {

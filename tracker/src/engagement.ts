@@ -1,5 +1,5 @@
 type Page = Pick<Window, "scrollY" | "innerHeight" | "addEventListener"> & {
-  document: Pick<Document, "visibilityState" | "hasFocus" | "addEventListener" | "documentElement">;
+  document: Pick<Document, "visibilityState" | "hasFocus" | "addEventListener" | "documentElement" | "body">;
 };
 
 /**
@@ -49,16 +49,20 @@ export function watchEngagement(win: Page, endpoint: string): (path: string) => 
     scroll();
     flush();
   };
-  new ResizeObserver(measure).observe(doc.documentElement);
+  // The box of `body` also grows with the content when `html` has a fixed height.
+  new ResizeObserver(measure).observe(doc.body || doc.documentElement);
   doc.addEventListener("visibilitychange", () => (doc.visibilityState === "hidden" ? leave() : tick()));
   win.addEventListener("pagehide", leave);
   win.addEventListener("focus", tick);
   win.addEventListener("blur", tick);
   win.addEventListener("scroll", scroll, { passive: true });
+  win.addEventListener("resize", scroll);
   return (next) => {
     flush();
     path = next;
     total = bottom = 0;
+    // For a page with a fixed height of `body` too: the observer does not see its content change.
+    setTimeout(measure, 500);
   };
 }
 

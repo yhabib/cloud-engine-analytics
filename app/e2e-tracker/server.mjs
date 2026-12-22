@@ -111,9 +111,13 @@ function renderEngagementHtml(site, script) {
 <head>
 <meta charset="utf-8">
 <title>Engagement</title>
+<style>html { height: 100%; }</style>
 <script defer src="/tracker/${script}" data-site-id="${site}"
   data-canister-url="http://localhost:${CANISTER_PORT}" data-allow-localhost="true"></script>
 <script>
+function longer() {
+  document.querySelector("div").style.height = "1000vh";
+}
 function shortPage() {
   document.querySelector("div").style.height = "50vh";
   document.documentElement.getBoundingClientRect();
@@ -122,7 +126,7 @@ function shortPage() {
 </script>
 </head>
 <body style="margin:0">
-<div style="height:400vh"><button onclick="history.pushState({}, '', '/engagement/next')">Next</button><button onclick="shortPage()">Short</button></div>
+<div style="height:400vh"><button onclick="history.pushState({}, '', '/engagement/next')">Next</button><button onclick="shortPage()">Short</button><button onclick="longer()">Longer</button></div>
 </body>
 </html>`;
 }
