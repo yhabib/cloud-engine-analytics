@@ -60,8 +60,20 @@ describe("movers", () => {
   });
 
   it("names a country, a screen and a missing list", () => {
-    const out = movers({ countries: [row("DE", 3)], devices: [row("mobile", 2)], oses: null }, { browsers: undefined });
+    const out = movers(
+      { countries: [row("DE", 3)], devices: [row("mobile", 2)], oses: null },
+      { countries: [row("DE", 1)], browsers: undefined },
+    );
     expect(out.map((m) => m.label)).toEqual(["Germany", "Mobile"]);
+  });
+
+  it("has no country when the IP gives the country of less than half of the visitors in one period", () => {
+    const now = { countries: [row("DE", 6)], total: { visitors: 10 } };
+    const few = { countries: [row("DE", 2)], total: { visitors: 10 } };
+    expect(movers(now, { countries: [row("DE", 5)], total: { visitors: 10 } }).map((m) => m.delta)).toEqual([1]);
+    expect(movers(now, few)).toEqual([]);
+    expect(movers(few, now)).toEqual([]);
+    expect(movers(now, {})).toEqual([]);
   });
 
   it("sums the rows of one key", () => {
