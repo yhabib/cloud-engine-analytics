@@ -113,9 +113,16 @@ function renderEngagementHtml(site, script) {
 <title>Engagement</title>
 <script defer src="/tracker/${script}" data-site-id="${site}"
   data-canister-url="http://localhost:${CANISTER_PORT}" data-allow-localhost="true"></script>
+<script>
+function shortPage() {
+  document.querySelector("div").style.height = "50vh";
+  document.documentElement.getBoundingClientRect();
+  history.pushState({}, "", "/engagement/short");
+}
+</script>
 </head>
 <body style="margin:0">
-<div style="height:400vh"><button onclick="history.pushState({}, '', '/engagement/next')">Next</button></div>
+<div style="height:400vh"><button onclick="history.pushState({}, '', '/engagement/next')">Next</button><button onclick="shortPage()">Short</button></div>
 </body>
 </html>`;
 }

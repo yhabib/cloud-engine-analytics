@@ -6,6 +6,16 @@ function setup() {
   const on: Record<string, () => void> = {};
   let now = 1000;
   let focused = true;
+  let resized = () => {};
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(fn: () => void) {
+        resized = fn;
+      }
+      observe() {}
+    },
+  );
   vi.stubGlobal("performance", { now: () => now });
   vi.stubGlobal("navigator", { sendBeacon: (url: string, body: string) => sent.push([url, body]) > 0 });
   const doc = {
@@ -37,6 +47,7 @@ function setup() {
       on.scroll();
     },
     grow: (height: number) => (doc.documentElement.scrollHeight = height),
+    resized: () => resized(),
     leave: () => on.pagehide(),
   };
 }
@@ -101,12 +112,29 @@ describe("engagement", () => {
     t.wait(5);
     t.scrollTo(1500);
     start("/b");
-    t.win.scrollY = 0;
+    t.scrollTo(0);
     t.wait(1);
     t.leave();
     expect(t.sent.map(([, body]) => body)).toEqual([
       "n=engagement&p=%2Fa&e=5&d=100&i=1",
       "n=engagement&p=%2Fb&e=1&d=25&i=1",
+    ]);
+  });
+
+  it("does not mix two pages when the router shows the next page before the route change", () => {
+    const t = setup();
+    const start = watchEngagement(t.win, "e");
+    start("/long");
+    t.resized();
+    t.wait(5);
+    t.grow(500);
+    start("/short");
+    t.resized();
+    t.wait(1);
+    t.leave();
+    expect(t.sent.map(([, body]) => body)).toEqual([
+      "n=engagement&p=%2Flong&e=5&d=25&i=1",
+      "n=engagement&p=%2Fshort&e=1&d=100&i=1",
     ]);
   });
 

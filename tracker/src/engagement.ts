@@ -12,24 +12,32 @@ export function watchEngagement(win: Page, endpoint: string): (path: string) => 
   let path = "";
   let total = 0;
   let since = 0;
+  // The lowest point in the window now, and the lowest one of this page view (0: no scroll yet).
+  let view = win.scrollY + win.innerHeight;
   let bottom = 0;
+  let height = 0;
   const tick = () => {
     const now = performance.now();
     if (since) total += now - since;
     since = doc.visibilityState === "visible" && doc.hasFocus() ? now : 0;
   };
-  const scroll = () => {
-    bottom = Math.max(bottom, win.scrollY + win.innerHeight);
+  const measure = () => {
+    height = doc.documentElement.scrollHeight;
   };
+  const scroll = () => {
+    view = win.scrollY + win.innerHeight;
+    bottom = Math.max(bottom, view);
+    measure();
+  };
+  // On a route change the document can already show the next page, so this reads only stored values.
   const flush = () => {
     tick();
     if (!path || !total) return;
-    scroll();
     const body = new URLSearchParams([
       ["n", "engagement"],
       ["p", path],
       ["e", "" + Math.min(3600, Math.round(total / 1000))],
-      ["d", "" + Math.min(100, Math.round((100 * bottom) / doc.documentElement.scrollHeight))],
+      ["d", "" + Math.min(100, Math.round((100 * (bottom || view)) / (height || view)))],
       ["i", "1"],
     ]);
     path = "";
@@ -37,8 +45,13 @@ export function watchEngagement(win: Page, endpoint: string): (path: string) => 
       navigator.sendBeacon(endpoint, "" + body);
     } catch {}
   };
-  doc.addEventListener("visibilitychange", () => (doc.visibilityState === "hidden" ? flush() : tick()));
-  win.addEventListener("pagehide", flush);
+  const leave = () => {
+    scroll();
+    flush();
+  };
+  new ResizeObserver(measure).observe(doc.documentElement);
+  doc.addEventListener("visibilitychange", () => (doc.visibilityState === "hidden" ? leave() : tick()));
+  win.addEventListener("pagehide", leave);
   win.addEventListener("focus", tick);
   win.addEventListener("blur", tick);
   win.addEventListener("scroll", scroll, { passive: true });

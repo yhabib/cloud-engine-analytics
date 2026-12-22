@@ -45,6 +45,23 @@ test("tracker.auto.js sends one engagement beacon for each page view", async ({ 
   for (const row of rows) expect(row.contentType).toMatch(/^text\/plain/);
 });
 
+test("a router that shows the next page before the route change does not change the depth", async ({
+  page,
+  request,
+}) => {
+  const id = await open(page, "tracker.auto.js");
+  await expect.poll(() => names(request, id)).toEqual(["view"]);
+  await page.getByRole("button", { name: "Short" }).click();
+  await expect.poll(() => names(request, id)).toEqual(["engagement", "view", "view"]);
+  await page.goto("/health");
+  await expect.poll(() => names(request, id)).toEqual(["engagement", "engagement", "view", "view"]);
+  const depths = (await beacons(request, id))
+    .map(({ body }) => new URLSearchParams(body))
+    .filter((b) => b.get("n") === "engagement")
+    .map((b) => `${b.get("p")} ${b.get("d")}`);
+  expect(depths.sort()).toEqual(["/engagement 25", "/engagement/short 100"]);
+});
+
 test("the engagement code writes nothing to the browser", async ({ page, context, request }) => {
   const id = await open(page, "tracker.auto.js");
   await page.getByRole("button", { name: "Next" }).click();
