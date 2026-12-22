@@ -4,6 +4,8 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ## Unreleased
 
+- A beacon from an origin that is not allowed, or for a site that does not exist, now gets 403 through the HTTP gateway, not 503. The beacon is not counted, as before. A body over 2048 bytes gets 400, a full site limit gets 429, and an unknown path gets 404. Before, the gateway showed 503 for these too.
+
 ## 0.2.0
 
 Install with no terminal: drop the bundle on the engine console, enter the setup code from the log, and invite your team with a link. `tracker.auto.js` now measures the time on page and the scroll depth.

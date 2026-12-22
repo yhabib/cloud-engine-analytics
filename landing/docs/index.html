@@ -308,7 +308,7 @@ Next step: open the dashboard and sign in with Internet Identity. Then enter the
 
 <section aria-labelledby="origins-title">
 <h2 class="land-h2" id="origins-title">Allowed origins and custom domains</h2>
-<p>The canister accepts a beacon only when the browser's <code>Origin</code> header is one of the origins of that site. Otherwise the canister refuses with 403. Through the production gateway on the IC mainnet the client sees 503 with the header <code>x-ic-error-cause: backend_response_verification</code> instead. Either way nothing is counted and no update call runs.</p>
+<p>The canister accepts a beacon only when the browser's <code>Origin</code> header is one of the origins of that site. Otherwise the canister refuses with 403. Nothing is counted and no update call runs.</p>
 <p>Set origins in the Sites section of <code>/settings/</code> or with the command below. Calling it again with the same site ID replaces the whole list. The command needs an owner identity. It returns <code>variant { ok; err: text }</code>, with <code>err "not an owner"</code> for any caller without the owner role, including a controller.</p>
 <p>List at least one origin. Use <code>http://</code> or <code>https://</code> with a host and optional port. The canister lowercases the origin, drops one trailing slash and rejects paths, queries and fragments.</p>
 <p>List every origin that serves the site you are tracking, including its canister URL and any custom domains or subdomains.</p>
@@ -362,7 +362,7 @@ Next step: open the dashboard and sign in with Internet Identity. Then enter the
 <h2 class="land-h2" id="limits-title">Limits and abuse</h2>
 <p>The canister stops these beacons:</p>
 <ul>
-<li>A site ID that does not exist, or an <code>Origin</code> that is not allowed for the site: the canister answers 403 (through the production gateway the client sees 503 with the header <code>x-ic-error-cause: backend_response_verification</code>). Either way nothing is counted and no update call runs.</li>
+<li>A site ID that does not exist, or an <code>Origin</code> that is not allowed for the site: 403. Nothing is counted and no update call runs.</li>
 <li>No <code>X-Real-IP</code>, or an empty one: 400.</li>
 <li>A body that does not parse, or is over 2048 bytes: 400.</li>
 <li>More than 30 beacons per minute per visitor (IP and User-Agent) and site: 429.</li>
