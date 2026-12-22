@@ -284,6 +284,9 @@ test("install section: eyebrow, heading, four steps, needs line and guide link",
   assert.equal(download.length, 1);
   assert.equal(download[0].attrs.href, "%GITHUB_URL%/releases/latest/download/cloud-engine-analytics.icp");
   assert.ok(classes(download[0].attrs).includes("dash-pill"));
+  assert.ok(
+    links(install.content).some(([href, label]) => href === "%GITHUB_URL%/releases/latest" && label === "release page"),
+  );
   assert.ok(links(install.content).some(([href, label]) => href === "/docs/#upgrade" && label === "How to upgrade"));
   const cli = elements(install.content, "details");
   assert.equal(cli.length, 1);

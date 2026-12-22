@@ -6,6 +6,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 - A beacon from an origin that is not allowed, or for a site that does not exist, now gets 403 through the HTTP gateway, not 503. The beacon is not counted, as before. A body over 2048 bytes gets 400, a full site limit gets 429, and an unknown path gets 404. Before, the gateway showed 503 for these too.
 - The feature cards of the landing page show the current dashboard: Realtime as a line, the change chips, the lists with the visitors and the share, and the same switch as in Settings. The text names channels, countries, time on page, scroll depth, outbound links, downloads, goals, funnels and invite links.
+- The README and the docs have a direct download link for `cloud-engine-analytics.icp`. It always gives the newest release. The landing page also links to the release page, which has the notes and `SHA256SUMS`.
 
 ## 0.2.0
 

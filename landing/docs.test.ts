@@ -329,6 +329,17 @@ test("the README bundle blocks equal the docs bundle blocks", () => {
   assert.equal(upgrade[0], blockText("docs-upgrade"));
 });
 
+test("the drag and drop path links the bundle and the release page", () => {
+  const step = html.match(/<li>Download [\s\S]*?<\/li>/)?.[0] ?? "";
+  assert.deepEqual(
+    startTags(step)
+      .filter((t) => t.name === "a")
+      .map((t) => String(t.attrs.href).replace("%GITHUB_URL%", "https://github.com/yhabib/cloud-engine-analytics")),
+    [BUNDLE_URL, BUNDLE_URL.replace(/\/download\/.*/, "")],
+  );
+  assert.ok(readme.includes(`1. Download [the newest bundle](${BUNDLE_URL})`));
+});
+
 test("every release download URL is the bundle URL", () => {
   for (const [name, content] of [
     ["README.md", readme],
