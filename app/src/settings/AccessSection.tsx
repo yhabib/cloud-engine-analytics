@@ -189,7 +189,7 @@ export function AccessSection(props: {
                             {self && <span class="people__you"> (you)</span>}
                             <CopyButton text={p} class="button--ghost" label={`Copy the principal ${p}`} />
                           </td>
-                          <td>{roleOf(person)}</td>
+                          <td title={roleOf(person)}>{roleOf(person)}</td>
                           <td>
                             {self ? (
                               <button
