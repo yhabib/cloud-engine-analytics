@@ -1,5 +1,5 @@
 type Page = Pick<Window, "scrollY" | "innerHeight" | "addEventListener"> & {
-  document: Pick<Document, "visibilityState" | "hasFocus" | "addEventListener" | "documentElement" | "body">;
+  document: Pick<Document, "hidden" | "hasFocus" | "addEventListener" | "documentElement" | "body">;
 };
 
 /**
@@ -19,7 +19,7 @@ export function watchEngagement(win: Page, endpoint: string): (path: string) => 
   const tick = () => {
     const now = performance.now();
     if (since) total += now - since;
-    since = doc.visibilityState === "visible" && doc.hasFocus() ? now : 0;
+    since = !doc.hidden && doc.hasFocus() ? now : 0;
   };
   const measure = () => {
     height = doc.documentElement.scrollHeight;
@@ -49,9 +49,11 @@ export function watchEngagement(win: Page, endpoint: string): (path: string) => 
     scroll();
     flush();
   };
-  // The box of `body` also grows with the content when `html` has a fixed height.
-  new ResizeObserver(measure).observe(doc.body || doc.documentElement);
-  doc.addEventListener("visibilitychange", () => (doc.visibilityState === "hidden" ? leave() : tick()));
+  const observer = new ResizeObserver(measure);
+  // The box of `body` also grows with the content when `html` has a fixed height. A router can replace `body`.
+  // Each call runs `measure` one time, also for the same element.
+  const observe = () => observer.observe(doc.body || doc.documentElement);
+  doc.addEventListener("visibilitychange", () => (doc.hidden ? leave() : tick()));
   win.addEventListener("pagehide", leave);
   win.addEventListener("focus", tick);
   win.addEventListener("blur", tick);
@@ -61,8 +63,9 @@ export function watchEngagement(win: Page, endpoint: string): (path: string) => 
     flush();
     path = next;
     total = bottom = 0;
-    // For a page with a fixed height of `body` too: the observer does not see its content change.
-    setTimeout(measure, 500);
+    observe();
+    // The router can show the next page some time after the route change.
+    setTimeout(observe, 500);
   };
 }
 

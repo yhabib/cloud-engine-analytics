@@ -62,15 +62,16 @@ test("a router that shows the next page before the route change does not change 
   expect(depths.sort()).toEqual(["/engagement 25", "/engagement/short 100"]);
 });
 
-test("content that loads late counts for the page height, with no scroll", async ({ page, request }) => {
+test("content that loads late in a new body counts for the page height, with no scroll", async ({ page, request }) => {
   const id = await open(page, "tracker.auto.js");
+  await page.getByRole("button", { name: "New body" }).click();
   // After the timer of the page view: only the observer can see the new height.
   await page.waitForTimeout(700);
   await page.getByRole("button", { name: "Longer" }).click();
   await page.waitForTimeout(100);
   await page.getByRole("button", { name: "Next" }).click();
-  await expect.poll(() => names(request, id)).toEqual(["engagement", "view", "view"]);
-  const body = (await beacons(request, id)).find((b) => b.body.startsWith("n=engagement&"))?.body;
+  await expect.poll(() => names(request, id)).toEqual(["engagement", "engagement", "view", "view", "view"]);
+  const body = (await beacons(request, id)).find((b) => b.body.startsWith("n=engagement&p=%2Fengagement%2Fnew&"))?.body;
   expect(new URLSearchParams(body).get("d")).toBe("10");
 });
 

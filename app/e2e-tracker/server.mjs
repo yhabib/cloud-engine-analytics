@@ -115,6 +115,10 @@ function renderEngagementHtml(site, script) {
 <script defer src="/tracker/${script}" data-site-id="${site}"
   data-canister-url="http://localhost:${CANISTER_PORT}" data-allow-localhost="true"></script>
 <script>
+function newBody() {
+  history.pushState({}, "", "/engagement/new");
+  document.body.replaceWith(document.body.cloneNode(true));
+}
 function longer() {
   document.querySelector("div").style.height = "1000vh";
 }
@@ -126,7 +130,7 @@ function shortPage() {
 </script>
 </head>
 <body style="margin:0">
-<div style="height:400vh"><button onclick="history.pushState({}, '', '/engagement/next')">Next</button><button onclick="shortPage()">Short</button><button onclick="longer()">Longer</button></div>
+<div style="height:400vh"><button onclick="history.pushState({}, '', '/engagement/next')">Next</button><button onclick="shortPage()">Short</button><button onclick="longer()">Longer</button><button onclick="newBody()">New body</button></div>
 </body>
 </html>`;
 }
