@@ -4,6 +4,12 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ## Unreleased
 
+## 0.2.0
+
+Install with no terminal: drop the bundle on the engine console, enter the setup code from the log, and invite your team with a link. `tracker.auto.js` now measures the time on page and the scroll depth.
+
+Upgrade an installed app with the `icp` CLI (see Upgrade in the README). Do not upload the bundle again: an upload creates new canisters.
+
 ### Access
 
 - The first owner needs no CLI. After the install, the backend writes a one-time setup code to its log. Open the Logs tab of the Backend canister in the engine console, copy the code, and enter it in the dashboard. Each member of the engine can read this log, so the code works only while there is no owner.
@@ -13,12 +19,20 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 - `add_owner`, `set_owners` and `add_viewer` still work with the `icp` CLI. A controller can use them if all owners lose their access.
 - New canister methods: `has_owner`, `claim_owner`, `print_setup_code`, `create_invite`, `list_invites`, `revoke_invite` and `accept_invite`.
 
-### Landing page
+### Landing page and docs
 
 - The live panel at the top of the landing page is now a small copy of the dashboard: five tiles and a blue line chart of the days, with the value of a day on hover or with the arrow keys. A link under it opens the live dashboard.
 - The panel shows its frame at once, and the numbers move nothing when they arrive. The page loads 7 kB of script for it, not 93 kB, and makes one call, not two.
 - The cards "Now" and "What changed" show what the dashboard shows: the online pill with the page views of the last 30 minutes, and the rows that moved most.
 - The headline stays in place when the web font arrives.
+- The install section of the landing page leads with the path with no terminal: download the bundle, drop it on the engine console, enter the setup code, add the tag. The `icp` CLI path is second, under "Use the icp CLI".
+- A long command wraps in each code block of the landing page and the docs. No part of a line is hidden.
+- The landing page and the docs name the `ic_env` cookie that the asset canister of the platform adds to the HTML pages. The script and the beacon set no cookie.
+- The landing site has `robots.txt`, `sitemap.xml`, share tags on the docs page and a `Cache-Control` header for its styles, scripts and images.
+- The share image shows the current hero and the live panel. The description tags say "One file, no terminal". The site has `favicon.ico` and `apple-touch-icon.png`.
+- The landing page and the docs use `tracker.auto.js` with outbound links and downloads, so the live dashboard shows time on page, scroll depth and the clicks on GitHub. The receipt says that one more beacon sends these values when you leave, and that a click on a link to another site sends the name of that site.
+- The live panel opens on 30 days. The menu links go to `/` and `/docs/`.
+- The docs no longer name an npm package. There is none.
 
 ### First steps
 
@@ -35,17 +49,6 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 - The site page and the sites page send their first queries at the same time, so the numbers show sooner.
 - A browser now keeps `tracker.js` and `tracker.auto.js` for one day, so a page view does not ask for the script again. A new tracker version reaches a returning visitor up to one day later.
-
-### Landing page and docs
-
-- The install section of the landing page leads with the path with no terminal: download the bundle, drop it on the engine console, enter the setup code, add the tag. The `icp` CLI path is second, under "Use the icp CLI".
-- A long command wraps in each code block of the landing page and the docs. No part of a line is hidden.
-- The landing page and the docs name the `ic_env` cookie that the asset canister of the platform adds to the HTML pages. The script and the beacon set no cookie.
-- The landing site has `robots.txt`, `sitemap.xml`, share tags on the docs page and a `Cache-Control` header for its styles, scripts and images.
-- The share image shows the current hero and the live panel. The description tags say "One file, no terminal". The site has `favicon.ico` and `apple-touch-icon.png`.
-- The landing page and the docs use `tracker.auto.js` with outbound links and downloads, so the live dashboard shows time on page, scroll depth and the clicks on GitHub. The receipt says that one more beacon sends these values when you leave, and that a click on a link to another site sends the name of that site.
-- The live panel opens on 30 days. The menu links go to `/` and `/docs/`.
-- The docs no longer name an npm package. There is none.
 
 ### Site page
 

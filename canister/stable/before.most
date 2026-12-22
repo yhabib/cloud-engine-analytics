@@ -41,6 +41,16 @@ type GoalKind__1010126151 = {#event : Text; #path : Text};
 type Goal__207130492 =
   {currency : ?Text; kind : GoalKind__1010126151; name : Text};
 type Hours__428534920 = Map__546314096<Nat, Count__826525258>;
+type InviteRole__597350908 = {#owner; #viewer : Text};
+type Invite__1069501321 =
+  {
+    createdAt : Int;
+    createdBy : Principal;
+    expiresAt : Int;
+    hash : Blob;
+    id : Nat;
+    role : Role__612609668
+  };
 type KeyCount__124351686 = {sessions : Nat; views : Nat; visitors : Nat};
 type Map__368546590<K, V> =
   {root : Tree__106835754<K, V>; size : Nat__93962160};
@@ -49,6 +59,7 @@ type Map__929012984<K, V> = Map__368546590<K, V>;
 type Nat__920180692 = Nat;
 type Nat__93962160 = Nat__920180692;
 type PageCount__1016010894 = {bounces : Nat; exits : Nat};
+type Role__612609668 = InviteRole__597350908;
 type Salt__590035360 = {bytes : Blob; day : Nat};
 type Set__188022854<T> = Set__306007645<T>;
 type Set__306007645<T> = {root : Tree__420310358<T>; size : Nat__93962160};
@@ -115,6 +126,7 @@ actor {
     };
   stable var hourlyState :
     {root : Tree__106835754<Text, Hours__428534920>; size : Nat__93962160};
+  stable var invites : {next : Nat; open : [Invite__1069501321]};
   stable var liveState :
     {day : Nat; sites : Map__546314096<Text, Map__546314096<Text, Int>>};
   stable var minutes :
@@ -137,6 +149,7 @@ actor {
       size : Nat__93962160
     };
   stable var salt : ?Salt__590035360;
+  stable var setupCode : ?Text;
   stable var siteCountries :
     {root : Tree__106835754<Text, Days__700378483>; size : Nat__93962160};
   stable var siteDays :
