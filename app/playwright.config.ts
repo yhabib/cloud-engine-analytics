@@ -11,7 +11,13 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: 0,
-  use: { baseURL: `http://127.0.0.1:${port}`, trace: "retain-on-failure" },
+  // The GitHub runner does nothing else during the tests. Another machine keeps the default, half of its cores.
+  workers: process.env.GITHUB_ACTIONS ? "100%" : undefined,
+  use: {
+    baseURL: `http://127.0.0.1:${port}`,
+    // A trace takes about 40% of the CPU time of a test, and the ci workflow does not upload it.
+    trace: process.env.GITHUB_ACTIONS ? "off" : "retain-on-failure",
+  },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: [
     {
