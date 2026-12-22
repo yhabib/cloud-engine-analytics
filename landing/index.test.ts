@@ -147,7 +147,7 @@ test("receipt section: heading, paragraphs and slip", () => {
   const texts = elements(content, "p").map(elementText);
   assert.ok(
     texts.includes(
-      "These values are real. Your browser read them just now, and a page view sends only these. When you leave, one more beacon sends the time on the page and how far you scrolled. The canister stores them as one row, with no name, no IP and no ID that lasts past the day.",
+      "These values are real. Your browser read them just now, and a page view sends only these. When you leave, one more beacon sends the time on the page and how far you scrolled. A click on a link to another site sends only the name of that site. The canister stores them as one row, with no name, no IP and no ID that lasts past the day.",
     ),
   );
   assert.ok(
