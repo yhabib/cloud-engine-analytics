@@ -3,7 +3,12 @@ import type { FullClient } from "./shared.ts";
 // `asked`: the visitor asked for a new owner check on this page ("Check again"). The page then keeps the owner block
 // on screen while it loads, and the block says if the identity still has no access.
 // `hasOwner`: the last answer of the canister to "do you have an owner?", null before the first answer.
-export const ownerCheck: { asked: boolean; hasOwner: boolean | null } = { asked: false, hasOwner: null };
+// `claimed`: this page made the identity the first owner, so the next step can say so.
+export const ownerCheck: { asked: boolean; hasOwner: boolean | null; claimed: boolean } = {
+  asked: false,
+  hasOwner: null,
+  claimed: false,
+};
 
 // The tab remembers that the last load ended in the owner block, and which one ("code": no owner yet, "invite": no
 // access). So a reload shows the block at once, and the page does not move when the answer comes. It holds no identity.

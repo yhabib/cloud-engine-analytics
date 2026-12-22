@@ -48,6 +48,16 @@ function NoOwnerNote(props: { canister?: string }) {
   );
 }
 
+// A signed-out visitor of a dashboard with no owner and no public site. The one "Sign in" button is in the header.
+function NewInstall() {
+  return (
+    <div class="dashboard__state" data-new-install>
+      <p class="state-lead">This dashboard is new.</p>
+      <p>Sign in with Internet Identity to set it up. You then enter the setup code from the log of the backend.</p>
+    </div>
+  );
+}
+
 function ViewerNote() {
   return (
     <div class="sites-viewer" data-viewer-note>
@@ -281,9 +291,9 @@ export function SitesPage() {
       </div>
     );
   } else if (state.status === "empty-owner" && client) {
-    body = <CreateSite client={client} canister={canister} />;
+    body = <CreateSite client={client} canister={canister} claimed={ownerCheck.claimed} />;
   } else if (state.status === "empty-guest") {
-    body = <Notice text="Sign in to see your sites." />;
+    body = ownerCheck.hasOwner === false ? <NewInstall /> : <Notice text="Sign in to see your sites." />;
   } else if (state.status === "not-owner" || checking || again) {
     body = (
       <OwnerSetup

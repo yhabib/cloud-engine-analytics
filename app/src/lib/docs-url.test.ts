@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { docsUrl } from "./docs-url.ts";
+import { docsPart, docsUrl } from "./docs-url.ts";
 
 const README = "https://github.com/yhabib/cloud-engine-analytics#readme";
 const fake = (content: string | null) =>
@@ -32,5 +32,29 @@ describe("docsUrl", () => {
     const root = join(import.meta.dirname, "..");
     const bad = sources(root).filter((f) => readFileSync(f, "utf8").includes("/docs/index.html"));
     expect(bad).toEqual([]);
+  });
+});
+
+describe("docsPart", () => {
+  it("adds the part to a link with no fragment", () => {
+    expect(docsPart("csp-title", "https://abc.icp.net/docs/")).toBe("https://abc.icp.net/docs/#csp-title");
+  });
+  it("uses the heading of the README in a build with no landing page", () => {
+    expect(docsPart("csp-title", README)).toBe("https://github.com/yhabib/cloud-engine-analytics#tracker");
+    expect(docsPart("origins-title", README)).toBe("https://github.com/yhabib/cloud-engine-analytics#sites");
+  });
+  it("each README heading of a part exists", () => {
+    const readme = readFileSync(join(import.meta.dirname, "../../../README.md"), "utf8");
+    const slugs = new Set(
+      [...readme.matchAll(/^#{2,4} (.+)$/gm)].map((m) =>
+        m[1]
+          .toLowerCase()
+          .replace(/[^a-z0-9 -]/g, "")
+          .replaceAll(" ", "-"),
+      ),
+    );
+    for (const part of ["origins-title", "csp-title", "optout-title", "docs-localhost"]) {
+      expect(slugs.has(new URL(docsPart(part, README)).hash.slice(1)), part).toBe(true);
+    }
   });
 });

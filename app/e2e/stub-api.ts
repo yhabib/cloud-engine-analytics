@@ -35,6 +35,14 @@ if (localStorage.getItem("e2e-many-sites") === "1") {
     overview[`site-${i}`] = [];
   }
 }
+// "e2e-no-sites": a new install with no site. A site that a page adds lives in localStorage "e2e-added-sites", so the
+// next page knows it.
+const noSites = localStorage.getItem("e2e-no-sites") === "1";
+if (noSites) {
+  data.sites = JSON.parse(localStorage.getItem("e2e-added-sites") ?? "[]");
+  for (const id of Object.keys(overview)) delete overview[id];
+  for (const s of data.sites) overview[s.id] = [];
+}
 const sum = (rows: Count[]): Count => ({
   views: rows.reduce((a, r) => a + r.views, 0),
   sessions: rows.reduce((a, r) => a + r.sessions, 0),
@@ -429,6 +437,10 @@ export function createClient(
     addSite: async (id: string, origins: string[]) => {
       if (known(id)) throw new Error("site already exists");
       data.sites.push({ id, origins, isPublic: false, pathPatterns: [] });
+      if (noSites) {
+        overview[id] = [];
+        localStorage.setItem("e2e-added-sites", JSON.stringify(data.sites));
+      }
     },
     removeSite: async (id: string) => {
       data.sites = data.sites.filter((s) => s.id !== id);

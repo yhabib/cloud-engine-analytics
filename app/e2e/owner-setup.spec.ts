@@ -95,7 +95,7 @@ test("no owner yet, signed out: the page asks for the sign-in, not for a code", 
   await noOwner(page);
   await page.addInitScript(() => localStorage.setItem("e2e-signed-out", "1"));
   await page.goto("/");
-  await expect(page.locator("main").getByText("Sign in to see your sites.")).toBeVisible();
+  await expect(page.locator("[data-new-install]")).toContainText("Sign in with Internet Identity to set it up.");
   await expect(page.locator(".owner-setup")).toHaveCount(0);
 });
 

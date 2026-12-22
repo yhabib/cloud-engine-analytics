@@ -4,7 +4,7 @@ import { changeDirection, formatChange, formatCount, type SiteSummary } from "..
 import { sitePath } from "../lib/shared.ts";
 import { HourBars } from "./HourBars.tsx";
 
-const SILENT_TITLE = "Page views in the 24 hours before, none in the last 24 hours. Check the tracking snippet.";
+const SILENT_TITLE = "Page views in the 24 hours before, none in the last 24 hours. Check the tag.";
 
 export function SiteRow({
   site,
@@ -52,7 +52,7 @@ export function SiteRow({
         </span>
         {snippet ? (
           <span class="s-wait">
-            <span>Waiting for the first page view.</span>
+            <span>Waiting for the first visit.</span>
             <code>{snippet}</code>
           </span>
         ) : (
