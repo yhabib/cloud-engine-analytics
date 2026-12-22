@@ -63,8 +63,11 @@ export function FilterMenu(props: {
   const closing = useRef(props.onClose);
   closing.current = props.onClose;
 
-  const country: FilterDimension =
-    stats && countryPlaces(stats, filterSource(filters)).source === "ip" ? "country" : "timeZone";
+  // The source of the countries when the menu opens. It stays while the menu is open: a tick changes the filters at
+  // once and the report later, and the entry of the countries must not change between the two.
+  const [country] = useState<FilterDimension>(() =>
+    stats && countryPlaces(stats, filterSource(state.filters)).source === "ip" ? "country" : "timeZone",
+  );
   const entries = useMemo(() => {
     const list: [FilterDimension, string][] = MENU_DIMS.map((d) => [
       d === "country" ? country : d,
