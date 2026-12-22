@@ -381,12 +381,14 @@ const BLOCKS = ".overview, .movers-slot, .ledger-grid > *, .ledger-slot, .shell-
 declare global {
   interface Window {
     __layouts: string[];
+    __stale?: string;
   }
 }
 
 async function watchBlocks(page: Page) {
   await page.evaluate((blocks) => {
     window.__layouts = [];
+    window.__stale = undefined;
     const tick = () => {
       const layout = [...document.querySelectorAll(blocks)]
         .map((el) => {
@@ -395,10 +397,17 @@ async function watchBlocks(page: Page) {
         })
         .join("\n");
       if (window.__layouts.at(-1) !== layout) window.__layouts.push(layout);
+      if ([...document.querySelectorAll(".is-stale")].some((el) => el.checkVisibility())) window.__stale = layout;
       requestAnimationFrame(tick);
     };
     tick();
   }, BLOCKS);
+}
+
+// The last layout while the page waits for an answer. The wait is short, so a busy machine can miss it from outside.
+async function staleLayout(page: Page) {
+  await expect.poll(() => page.evaluate(() => window.__stale), "the page shows that it waits").toBeDefined();
+  return page.evaluate(() => window.__stale);
 }
 
 async function openSite(page: Page, url = "/site/?id=landing") {
@@ -450,8 +459,8 @@ for (const viewport of VIEWPORTS) {
                 ),
             )
           : undefined;
-        if (change.atClick) await expect(page.locator(".is-stale").first()).toBeVisible();
         await quiet(page);
+        if (change.atClick) await staleLayout(page);
         const layouts = await page.evaluate(() => window.__layouts);
         if (change.atClick) expect(layouts.at(-1), "the layout right after the key").toBe(early);
         if (change.oneMove) expect(layouts.length, "one move at most").toBeLessThanOrEqual(2);
@@ -465,10 +474,9 @@ for (const viewport of VIEWPORTS) {
       await watchBlocks(page);
       await page.keyboard.press("t");
       await expect(page.locator(".movers-slot .movers-title")).toBeVisible();
-      await expect(page.locator(".is-stale").first()).toBeVisible();
-      const early = await page.evaluate(() => window.__layouts.at(-1));
       await expect(page.locator("button.mover").first()).toBeVisible();
       await quiet(page);
+      const early = await staleLayout(page);
       const layouts = await page.evaluate(() => window.__layouts);
       expect(layouts.length, "one move").toBe(2);
       expect(layouts.at(-1)).toBe(early);
