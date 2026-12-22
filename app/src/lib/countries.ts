@@ -318,8 +318,11 @@ export function countryPlaces(
 
 // The source of an active country filter. The list and the filter menu keep it, so they show the filter that is on:
 // a filter can change the share of the visitors with an IP country.
-export function filterSource(filters: readonly { dimension: string }[]): "ip" | "timeZone" | undefined {
-  if (filters.some((f) => f.dimension === "country")) return "ip";
+export function filterSource(
+  filters: readonly { dimension: string; keys?: readonly string[] }[],
+): "ip" | "timeZone" | undefined {
+  // A filter on "(none)" alone keeps the visitors with no IP country: the IP list is then empty.
+  if (filters.some((f) => f.dimension === "country" && !f.keys?.every((k) => k === "(none)"))) return "ip";
   return filters.some((f) => f.dimension === "timeZone") ? "timeZone" : undefined;
 }
 
