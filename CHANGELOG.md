@@ -18,6 +18,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 - The live panel at the top of the landing page is now a small copy of the dashboard: five tiles and a blue line chart of the days, with the value of a day on hover or with the arrow keys. A link under it opens the live dashboard.
 - The panel shows its frame at once, and the numbers move nothing when they arrive. The page loads 7 kB of script for it, not 93 kB, and makes one call, not two.
 - The cards "Now" and "What changed" show what the dashboard shows: the online pill with the page views of the last 30 minutes, and the rows that moved most.
+- The headline stays in place when the web font arrives.
 
 ### First steps
 
