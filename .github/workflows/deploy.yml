@@ -78,7 +78,7 @@ jobs:
           tested=false
           head=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" \
             --jq '[.[] | select(.merge_commit_sha == env.GITHUB_SHA)][0].head.sha // empty' || true)
-          if [ -n "$head" ] && [ "$(tree_of "$head")" = "$(tree_of "$GITHUB_SHA")" ]; then
+          if [ -n "$head" ] && head_tree=$(tree_of "$head") && sha_tree=$(tree_of "$GITHUB_SHA") && [ -n "$head_tree" ] && [ "$head_tree" = "$sha_tree" ]; then
             passed=$(gh api "repos/$GITHUB_REPOSITORY/commits/$head/check-runs?check_name=ci&filter=latest" \
               --jq '[.check_runs[] | select(.app.slug == "github-actions")] | length > 0 and all(.conclusion == "success")' || true)
             if [ "$passed" = true ]; then
