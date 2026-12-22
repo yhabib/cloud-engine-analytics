@@ -48,11 +48,14 @@ bash scripts/ci.sh
 
 It runs every `scripts/ci/*.sh`, each with `bash`, in C-locale sorted order. It is what the required `ci` check runs, so a pull request merges only when it passes.
 
-You can also run one part alone:
+You can also run a selection:
 
 ```sh
-bash scripts/ci/<part>.sh
+bash scripts/ci.sh --only <part>,<part>
+bash scripts/ci.sh --except <part>,<part>
 ```
+
+`--only` runs only the named checks, and `--except` runs each check but the named ones. A name is the file name without `.sh`. At the end the script prints the time of each check.
 
 ## Add a check
 
@@ -60,9 +63,10 @@ Add a file `scripts/ci/<part>.sh`. It must:
 
 - start with `set -euo pipefail`,
 - change to its folder with `cd "$(dirname "${BASH_SOURCE[0]}")/../.."`, plus the sub folder,
-- exit non-zero on failure.
+- exit non-zero on failure,
+- pass alone in a fresh clone, because a CI job can run it without the other checks.
 
-`scripts/ci.sh` picks it up by itself. No workflow change is needed. A minimal example:
+`scripts/ci.sh` picks it up by itself. The `rest` job of CI runs each check that has no job of its own, so a new check runs there. No workflow change is needed. A minimal example:
 
 ```sh
 set -euo pipefail

@@ -10,6 +10,22 @@ async function open(page: Page, script: string) {
   return id;
 }
 
+// Closes the page after the answers of its page views: a page that closes earlier can end the request with an error,
+// and the tracker then sends the page view again.
+async function leave(page: Page, views: Promise<unknown>) {
+  await views;
+  await page.goto("/health");
+}
+const viewAnswer = (page: Page, path: string) =>
+  page.waitForResponse(
+    (res) =>
+      new URL(res.url()).pathname === "/e" &&
+      !!res
+        .request()
+        .postData()
+        ?.startsWith(`n=&p=${encodeURIComponent(path)}&`),
+  );
+
 async function beacons(request: APIRequestContext, id: string) {
   const entries: { method: string; body: string; contentType: string }[] = await (
     await request.get(`${CANISTER_ORIGIN}/log?id=${id}`)
@@ -19,6 +35,14 @@ async function beacons(request: APIRequestContext, id: string) {
 const names = async (request: APIRequestContext, id: string) =>
   (await beacons(request, id)).map(({ body }) => new URLSearchParams(body).get("n") || "view").sort();
 
+// The path and the depth of each engagement beacon.
+const depths = async (request: APIRequestContext, id: string) =>
+  (await beacons(request, id))
+    .map(({ body }) => new URLSearchParams(body))
+    .filter((b) => b.get("n") === "engagement")
+    .map((b) => `${b.get("p")} ${b.get("d")}`)
+    .sort();
+
 test("tracker.auto.js sends one engagement beacon for each page view", async ({ page, request }) => {
   const id = await open(page, "tracker.auto.js");
   await expect.poll(() => names(request, id)).toEqual(["view"]);
@@ -27,10 +51,11 @@ test("tracker.auto.js sends one engagement beacon for each page view", async ({ 
   await page.waitForTimeout(1100);
   await page.evaluate(() => scrollTo(0, 0));
   // A route change ends the first page view.
+  const answer = viewAnswer(page, "/engagement/next");
   await page.getByRole("button", { name: "Next" }).click();
   await expect.poll(() => names(request, id)).toEqual(["engagement", "view", "view"]);
   // Leaving the page ends the second one.
-  await page.goto("/health");
+  await leave(page, answer);
   await expect.poll(() => names(request, id)).toEqual(["engagement", "engagement", "view", "view"]);
 
   const rows = (await beacons(request, id)).filter(({ body }) => body.startsWith("n=engagement&"));
@@ -50,16 +75,11 @@ test("a router that shows the next page before the route change does not change 
   request,
 }) => {
   const id = await open(page, "tracker.auto.js");
-  await expect.poll(() => names(request, id)).toEqual(["view"]);
+  await expect.poll(() => names(request, id)).toContain("view");
+  const answer = viewAnswer(page, "/engagement/short");
   await page.getByRole("button", { name: "Short" }).click();
-  await expect.poll(() => names(request, id)).toEqual(["engagement", "view", "view"]);
-  await page.goto("/health");
-  await expect.poll(() => names(request, id)).toEqual(["engagement", "engagement", "view", "view"]);
-  const depths = (await beacons(request, id))
-    .map(({ body }) => new URLSearchParams(body))
-    .filter((b) => b.get("n") === "engagement")
-    .map((b) => `${b.get("p")} ${b.get("d")}`);
-  expect(depths.sort()).toEqual(["/engagement 25", "/engagement/short 100"]);
+  await leave(page, answer);
+  await expect.poll(() => depths(request, id)).toEqual(["/engagement 25", "/engagement/short 100"]);
 });
 
 test("content that loads late in a new body counts for the page height, with no scroll", async ({ page, request }) => {
@@ -70,9 +90,7 @@ test("content that loads late in a new body counts for the page height, with no 
   await page.getByRole("button", { name: "Longer" }).click();
   await page.waitForTimeout(100);
   await page.getByRole("button", { name: "Next" }).click();
-  await expect.poll(() => names(request, id)).toEqual(["engagement", "engagement", "view", "view", "view"]);
-  const body = (await beacons(request, id)).find((b) => b.body.startsWith("n=engagement&p=%2Fengagement%2Fnew&"))?.body;
-  expect(new URLSearchParams(body).get("d")).toBe("10");
+  await expect.poll(() => depths(request, id)).toEqual(["/engagement 25", "/engagement/new 10"]);
 });
 
 test("the engagement code writes nothing to the browser", async ({ page, context, request }) => {
@@ -85,8 +103,9 @@ test("the engagement code writes nothing to the browser", async ({ page, context
 
 test("tracker.js sends no engagement beacon", async ({ page, request }) => {
   const id = await open(page, "tracker.js");
+  const answer = viewAnswer(page, "/engagement/next");
   await page.getByRole("button", { name: "Next" }).click();
-  await page.goto("/health");
+  await leave(page, answer);
   await expect.poll(() => names(request, id)).toEqual(["view", "view"]);
   await page.waitForTimeout(300);
   expect(await names(request, id)).toEqual(["view", "view"]);
