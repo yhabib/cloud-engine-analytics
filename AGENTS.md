@@ -19,11 +19,11 @@ Run this before each push, from any folder:
 bash scripts/ci.sh
 ```
 
-It runs every `scripts/ci/*.sh`. The required `ci` check runs the same command, and your pull request merges on its own when `ci` passes.
+It runs every `scripts/ci/*.sh`. `--only a,b` runs only the checks `a` and `b`, and `--except a,b` runs each check but these two (a name is the file name without `.sh`). At the end it prints the time of each check. The required `ci` check runs the same command, and your pull request merges on its own when `ci` passes.
 
 ## Add a check
 
-Add `scripts/ci/<part>.sh`. It starts with `set -euo pipefail`, changes to its folder with `cd "$(dirname "${BASH_SOURCE[0]}")/../.."` (plus the sub folder), and exits non-zero on failure. `scripts/ci.sh` picks it up by itself. No workflow change is needed.
+Add `scripts/ci/<part>.sh`. It starts with `set -euo pipefail`, changes to its folder with `cd "$(dirname "${BASH_SOURCE[0]}")/../.."` (plus the sub folder), and exits non-zero on failure. `scripts/ci.sh` picks it up by itself. It must pass alone in a fresh clone. The `rest` job of CI runs each check that has no job of its own, so a new check runs there by itself. No workflow change is needed.
 
 ## Workflows
 
