@@ -29,7 +29,7 @@ There are two paths. Both install the same bundle.
 
 #### Path 1: drag and drop in the engine console
 
-1. Download `cloud-engine-analytics.icp` from the [latest release](https://github.com/yhabib/cloud-engine-analytics/releases/latest).
+1. Download [the newest bundle](https://github.com/yhabib/cloud-engine-analytics/releases/latest/download/cloud-engine-analytics.icp) (`cloud-engine-analytics.icp`). The [release page](https://github.com/yhabib/cloud-engine-analytics/releases/latest) has the notes and `SHA256SUMS`.
 2. Open the page "Your apps and services" of your engine and click "Upload a bundle".
 3. Drop the file on the dialog. The dialog shows the name "Analytics" and the canister that the app opens at.
 4. Click "Install" and keep the tab open until the dialog says that the application is live.

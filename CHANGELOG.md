@@ -4,6 +4,8 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ## Unreleased
 
+- The README and the docs have a direct download link for `cloud-engine-analytics.icp`. It always gives the newest release. The landing page also links to the release page, which has the notes and `SHA256SUMS`.
+
 ## 0.2.0
 
 Install with no terminal: drop the bundle on the engine console, enter the setup code from the log, and invite your team with a link. `tracker.auto.js` now measures the time on page and the scroll depth.
