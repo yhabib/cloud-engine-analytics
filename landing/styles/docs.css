@@ -79,7 +79,7 @@
 }
 
 .land .docs-body ol {
-  max-width: 70ch;
+  max-width: 40.6em;
   margin: 12px 0 0;
   padding: 0 0 0 22px;
 }
@@ -91,7 +91,7 @@
 
 .land .docs-body p,
 .land .docs-body li {
-  max-width: 70ch;
+  max-width: 40.6em;
   font-size: 16px;
   color: var(--dash-ink-2);
 }
@@ -131,7 +131,7 @@
 
 .land .docs-body ul {
   list-style: none;
-  max-width: 70ch;
+  max-width: 40.6em;
   margin: 16px 0 0;
   padding: 0;
   border-top: 1px solid var(--dash-ink);

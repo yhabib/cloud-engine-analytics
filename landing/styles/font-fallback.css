@@ -1,0 +1,39 @@
+/* The text before the Switzer files arrive: Arial with the widths and the heights of Switzer, so the swap moves
+   almost nothing. No preload: a preloaded font takes bandwidth from the style sheet, and the first paint comes later.
+   size-adjust is Switzer / Arial. ascent-override and descent-override are 98% and 25% divided by it.
+   Liberation Sans is the Arial of Linux. Android has neither of them and uses the next font of the list. */
+@font-face {
+  font-family: "Switzer Fallback";
+  font-style: normal;
+  font-weight: 400;
+  src: local("Arial"), local("ArialMT"), local("Liberation Sans"), local("LiberationSans");
+  size-adjust: 98.5%;
+  ascent-override: 99.5%;
+  descent-override: 25.4%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Switzer Fallback";
+  font-style: normal;
+  font-weight: 500;
+  src: local("Arial"), local("ArialMT"), local("Liberation Sans"), local("LiberationSans");
+  size-adjust: 104%;
+  ascent-override: 94.2%;
+  descent-override: 24%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Switzer Fallback";
+  font-style: normal;
+  font-weight: 600;
+  src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold"), local("LiberationSans-Bold");
+  size-adjust: 95.5%;
+  ascent-override: 102.6%;
+  descent-override: 26.2%;
+  line-gap-override: 0%;
+}
+
+:root {
+  --font-dash:
+    "Switzer", "Switzer Fallback", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+}

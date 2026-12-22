@@ -130,7 +130,8 @@ html {
 
 .land .land-lede {
   margin: clamp(28px, 4vw, 52px) 0 0;
-  max-width: 46ch;
+  /* em, not ch: the "0" of the fallback font has another width, and the lines must not change with the font. */
+  max-width: 27em;
   font-size: clamp(18px, 1.7vw, 22px);
   line-height: 1.4;
   color: var(--dash-ink-2);
@@ -180,6 +181,7 @@ html {
 }
 
 .land .docs > .land-note {
+  max-width: 31.3em;
   margin: 0 0 24px;
 }
 
