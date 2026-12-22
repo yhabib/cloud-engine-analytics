@@ -137,7 +137,8 @@ for (const width of [1440, 390]) {
     const links = more.getByRole("link");
     await expect(links).toHaveCount(4);
     const hrefs = await links.evaluateAll((list) => list.map((a) => new URL((a as HTMLAnchorElement).href).hash));
-    expect(hrefs).toEqual(["#origins-title", "#csp-title", "#optout-title", "#docs-localhost"]);
+    // The e2e build has no landing page, like a release build: the links go to the headings of the README.
+    expect(hrefs).toEqual(["#sites", "#tracker", "#keep-your-own-visits-out", "#test-on-localhost"]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   });
 }
@@ -147,4 +148,16 @@ test("the docs have each part that the reasons link to", async ({ page }) => {
   for (const id of ["origins-title", "csp-title", "optout-title", "docs-localhost"]) {
     await expect(page.locator(`#${id}`)).toHaveCount(1);
   }
+});
+
+test("a site with no data: the guide shows after a failed request for its code", async ({ page, problems }) => {
+  await page.addInitScript(() => localStorage.setItem("e2e-no-data", "1"));
+  let failed = 0;
+  await page.route("**/assets/Waiting-*.js", (route) => (failed++ === 0 ? route.abort() : route.continue()));
+  await page.goto("/site/?id=landing");
+  await expect(page.locator("[data-waiting]")).toBeVisible({ timeout: 15000 });
+  expect(failed).toBeGreaterThan(1);
+  // The failed request is the one error of this test.
+  expect(problems).toEqual(["console error: Failed to load resource: net::ERR_FAILED"]);
+  problems.length = 0;
 });

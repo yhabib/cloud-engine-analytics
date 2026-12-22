@@ -408,6 +408,8 @@ function SiteView({ site }: { site: string }) {
   );
 }
 
+const LAZY_RETRY_MS = 3000;
+
 function lazy<P extends object>(fetch: () => Promise<ComponentType<P>>) {
   let loaded: ComponentType<P> | null = null;
   let pending: Promise<ComponentType<P>> | null = null;
@@ -427,14 +429,21 @@ function lazy<P extends object>(fetch: () => Promise<ComponentType<P>>) {
     useEffect(() => {
       if (loaded) return;
       let live = true;
-      load().then(
-        (c) => {
-          if (live) setComp(() => c);
-        },
-        () => {},
-      );
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      // A failed request for the code must not leave the place empty: the block asks again.
+      const ask = () =>
+        load().then(
+          (c) => {
+            if (live) setComp(() => c);
+          },
+          () => {
+            if (live) timer = setTimeout(ask, LAZY_RETRY_MS);
+          },
+        );
+      ask();
       return () => {
         live = false;
+        clearTimeout(timer);
       };
     }, []);
     return Comp ? <Comp {...props} /> : null;
