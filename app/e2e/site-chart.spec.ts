@@ -627,8 +627,14 @@ test("tiles with no change have label and number only, from the load on", async 
   await expect(page.locator("#change")).toHaveText(/^No data in the period before\./);
   await expect(page.locator("#metrics .metric-change [role=img]")).toHaveCount(0);
   expect((await heights())[0]).toBe(lined);
+  // The page with compare=off kept its own shape, so only the shape of this address counts.
   await expect
-    .poll(() => page.evaluate(() => Object.values(sessionStorage).some((v) => JSON.parse(v).d?.bare === true)))
+    .poll(() =>
+      page.evaluate(() => {
+        const kept = sessionStorage.getItem(`shape:${location.pathname}${location.search}`);
+        return JSON.parse(kept ?? "null")?.d?.bare;
+      }),
+    )
     .toBe(true);
   await page.reload();
   await expect(page.locator("#change")).toHaveText(/^No data in the period before\./);
