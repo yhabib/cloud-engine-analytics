@@ -9,13 +9,14 @@ moc="$(mops toolchain bin moc)"
 # shellcheck disable=SC2046
 "$moc" --check -Werror src/main.mo $(mops sources)
 
+# `${x[@]+"${x[@]}"}` below: bash 3.2 (macOS) stops at an empty array without it.
 tmp="$(mktemp -d)"
 names=()
 pids=()
 cleanup() {
   # A negative pid is the process group: mops and the processes that it started.
   # SIGKILL, because the pocket-ic server continues to run after SIGTERM and SIGINT.
-  for pid in "${pids[@]}"; do
+  for pid in ${pids[@]+"${pids[@]}"}; do
     if [ -n "$pid" ]; then kill -KILL -- "-$pid" 2>/dev/null || true; fi
   done
   rm -rf "$tmp"
@@ -42,7 +43,7 @@ fi
 
 # Two `mops bench` in one folder delete the build files of each other. So each bench file runs in its
 # own copy of the canister, and the copy has only this bench file.
-for file in "${benches[@]}"; do
+for file in ${benches[@]+"${benches[@]}"}; do
   copy="$tmp/$(basename "$file" .bench.mo)"
   mkdir -p "$copy/bench"
   cp -r mops.toml mops.lock src "$copy/"
@@ -55,7 +56,7 @@ set -m
 names+=("mops test")
 mops test >"$tmp/0.log" 2>&1 </dev/null &
 pids+=("$!")
-for file in "${benches[@]}"; do
+for file in ${benches[@]+"${benches[@]}"}; do
   name="$(basename "$file" .bench.mo)"
   (cd "$tmp/$name" && exec npx --yes "$bench_mops" bench) >"$tmp/${#names[@]}.log" 2>&1 </dev/null &
   pids+=("$!")
