@@ -5,6 +5,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 ## Unreleased
 
 - The first screen of the landing page shows the install button, a link to the live dashboard and the top of the live panel on a laptop. On a phone, the header of the landing page and of the docs has a menu with all the links.
+- The sites page raises no false alarm for a quiet site. "Tracker silent" shows only to an owner, and only when a site had 20 page views or more in the 24 hours before and none in the last 24 hours. The install tag shows only for a site with no visits in the last 8 days.
 
 ## 0.2.1
 

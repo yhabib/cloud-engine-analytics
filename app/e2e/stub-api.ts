@@ -25,8 +25,18 @@ if (localStorage.getItem("e2e-ledger-sites") === "1") {
   for (const id of ["retired", "beta"]) {
     data.sites.push({ id, origins: [`https://${id}.example`], isPublic: false, pathPatterns: [] });
   }
-  overview.retired = [{ hoursAgo: 25, visitors: 10, sessions: 10, views: 10, bounces: 0 }];
+  overview.retired = [{ hoursAgo: 25, visitors: 10, sessions: 10, views: 25, bounces: 0 }];
   overview.beta = [];
+}
+// "e2e-quiet-sites": four public sites with no visit in the last 24 hours. "busy" had many page views in the 24 hours
+// before, "small" had a few, "older" had its last one 3 days ago, and "unseen" has none.
+if (localStorage.getItem("e2e-quiet-sites") === "1") {
+  const views = (hoursAgo: number, n: number) => [{ hoursAgo, visitors: n, sessions: n, views: n, bounces: 0 }];
+  const quiet = { busy: views(30, 25), small: views(30, 7), older: views(72, 30), unseen: [] };
+  for (const [id, rows] of Object.entries(quiet)) {
+    data.sites.push({ id, origins: [`https://${id}.example`], isPublic: true, pathPatterns: [] });
+    overview[id] = rows;
+  }
 }
 // "e2e-many-sites": 11 sites more, so the dashboard has more sites than the Access panel loads viewers for.
 if (localStorage.getItem("e2e-many-sites") === "1") {
@@ -292,6 +302,10 @@ const hourRows = (rows: ({ hoursAgo: number } & Count)[], from: number, to: numb
     .map(({ hoursAgo, ...c }) => ({ hour: thisHour() - hoursAgo, ...c }))
     .filter((h) => h.hour >= from && h.hour <= to);
 
+// The ranges of the `overview` calls of this page.
+const overviewCalls: { from: number; to: number }[] = [];
+(window as unknown as { __e2eOverviewCalls: typeof overviewCalls }).__e2eOverviewCalls = overviewCalls;
+
 const later = <T>(v: T): Promise<T> => Promise.resolve(clone(v));
 
 // A test sets localStorage "e2e-slow" (ms) for slow answers. Each method gets its own delay
@@ -397,8 +411,9 @@ export function createClient(
             });
       return later(hourRows([...older, ...rows], from, to));
     },
-    overview: (from: number, to: number) =>
-      later(
+    overview: (from: number, to: number) => {
+      overviewCalls.push({ from, to });
+      return later(
         Object.entries(overview)
           .filter(([site]) => {
             const viewer = viewerSites();
@@ -408,7 +423,8 @@ export function createClient(
             site,
             hours: hourRows(rows, from, to),
           })),
-      ),
+      );
+    },
     realtime: (site: string) => {
       try {
         guard(site);

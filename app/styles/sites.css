@@ -316,7 +316,7 @@
   margin-inline-end: var(--space-4);
 }
 
-/* A site with no data yet: the status line, then the whole snippet, with Copy at the right. */
+/* A site with no page view in the range: the status line, then the whole snippet, with Copy at the right. */
 .s-wait {
   grid-column: 2 / -1;
   display: flex;
