@@ -27,13 +27,19 @@ function canisterUrl(value: unknown): string {
 
 export type LandPage = "landing" | "docs";
 
+// The menu of a phone is a popover, so it opens with no script. menu.ts adds the rest.
+const NAV_TOGGLE =
+  '<button type="button" class="dash-nav-toggle" popovertarget="land-nav" aria-label="Menu">' +
+  '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg>' +
+  "</button>";
+
 export function renderLandHeader(page: LandPage): string {
   if (page !== "landing" && page !== "docs") throw new Error(`Unknown landing page: ${String(page)}`);
   const home = page === "docs" ? "/" : "";
   const current = page === "docs" ? ' aria-current="page"' : "";
   return `<header class="dash-top">
-<a class="dash-brand" href="/"><img src="/icon.svg" width="28" height="28" alt="">Analytics</a>
-<nav class="dash-nav" aria-label="Main">
+<a class="dash-brand" href="/" aria-label="Cloud Engine Analytics"><img src="/icon.svg" width="28" height="28" alt=""><span class="dash-brand-word">Analytics</span></a>
+<nav class="dash-nav" id="land-nav" popover aria-label="Main">
 <a href="${home}#zero">Privacy</a>
 <a href="${home}#features">Features</a>
 <a href="${home}#compare">Compare</a>
@@ -43,6 +49,7 @@ export function renderLandHeader(page: LandPage): string {
 </nav>
 <span class="dash-spacer"></span>
 <button type="button" class="keys-btn" data-theme-toggle></button>
+${NAV_TOGGLE}
 <a class="dash-pill" href="%APP_URL%/site/?id=landing" target="_blank" rel="noopener">Live dashboard</a>
 </header>`;
 }
@@ -128,7 +135,15 @@ export function stripLandingUrlTags(html: string): string {
 }
 
 /** The files that `_headers` lets a browser keep for one day. Their names have no hash. */
-export const cachedAssets = ["styles.css", "preview.js", "receipt.js", "redirect.js", "tracker.js", "tracker.auto.js"];
+export const cachedAssets = [
+  "styles.css",
+  "menu.js",
+  "preview.js",
+  "receipt.js",
+  "redirect.js",
+  "tracker.js",
+  "tracker.auto.js",
+];
 
 /**
  * Adds `?v=<hash of the file>` to each reference to a cached file. The HTML is `no-cache`, so a page
@@ -188,6 +203,7 @@ export async function build(
       redirect: join(here, "redirect.ts"),
       preview: join(here, "preview", "main.ts"),
       receipt: join(here, "receipt.ts"),
+      menu: join(here, "menu.ts"),
     },
     outdir: outDir,
     bundle: true,

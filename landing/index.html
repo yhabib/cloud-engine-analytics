@@ -26,6 +26,7 @@
 <link rel="stylesheet" href="/styles.css">
 <script defer src="/tracker.auto.js" data-site-id="landing" data-auto-events="outbound,downloads" data-canister-url="%ANALYTICS_URL%"></script>
 <script type="module" src="/ui/copy.js"></script>
+<script type="module" src="/menu.js"></script>
 <script type="module" src="/preview.js"></script>
 <script type="module" src="/receipt.js"></script>
 </head>
@@ -38,6 +39,7 @@
 <p class="land-lede">Two canisters on <b>your own <a href="https://opencloud.org" target="_blank" rel="noopener">cloud engine</a></b> count the visits and keep the data. No cookies, no third party, no extra bill.</p>
 <div class="land-cta">
 <a class="dash-pill land-pill-big" href="#install">Install it</a>
+<a class="land-link" href="%APP_URL%/site/?id=landing" target="_blank" rel="noopener">Live dashboard</a>
 </div>
 </div>
 <div class="land-panel" id="preview" data-canister="%ANALYTICS_ID%" data-site="landing"><!-- land:preview --></div>

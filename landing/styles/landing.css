@@ -106,7 +106,7 @@ html {
 .land .land-h1,
 .land .land-h2.land-band-title {
   margin: 0;
-  font-size: clamp(52px, 10.4vw, 160px);
+  font-size: clamp(52px, 8.4vw, 124px);
   line-height: 0.9;
   font-weight: 500;
   letter-spacing: -0.058em;
@@ -146,7 +146,18 @@ html {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 12px 24px;
+}
+
+/* A laptop shows the actions and the top of the live panel on the first screen. */
+@media (min-width: 901px) {
+  .land .land-hero {
+    padding: clamp(28px, 3.2vw, 48px) 0 clamp(28px, 3vw, 44px);
+  }
+
+  .land .land-lede {
+    margin-top: clamp(22px, 2.4vw, 36px);
+  }
 }
 
 /* Content sections */
@@ -1134,6 +1145,12 @@ html {
   margin-top: clamp(28px, 4vw, 44px);
 }
 
+@media (min-width: 901px) {
+  .land-hero .land-cta {
+    margin-top: clamp(22px, 2.4vw, 32px);
+  }
+}
+
 .land-band .dash-pill {
   background: var(--dash-code-ink);
   color: var(--dash-code);
@@ -1174,11 +1191,8 @@ html {
 
 @media (max-width: 900px) {
   .land .dash-top {
+    height: 68px;
     gap: 12px;
-  }
-
-  .land .dash-top:not(:has(.dash-nav-toggle)) .dash-nav {
-    display: none;
   }
 
   .land .land-main section {
