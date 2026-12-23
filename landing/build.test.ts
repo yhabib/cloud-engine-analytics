@@ -208,7 +208,7 @@ function markerPlugin(pattern: RegExp, marker: string, counter: { calls: number 
 
 function snapshot(dir: string): Map<string, string> {
   const out = new Map<string, string>();
-  for (const f of ["redirect.js", "preview.js", "receipt.js"].map((n) => join(dir, n)))
+  for (const f of ["redirect.js", "menu.js", "preview.js", "receipt.js"].map((n) => join(dir, n)))
     out.set(f.slice(dir.length), readFileSync(f, "utf8"));
   for (const f of readdirSync(join(dir, "ui")).sort()) out.set(`/ui/${f}`, readFileSync(join(dir, "ui", f), "utf8"));
   return out;
@@ -259,6 +259,14 @@ test("renderLandHeader(landing) has the shared header without aria-current", () 
   assert.ok(tags.some((t) => t.name === "nav" && t.attrs["aria-label"] === "Main"));
   assert.ok(out.includes('<button type="button" class="keys-btn" data-theme-toggle></button>'));
   assert.match(out, /<a class="dash-pill" [^>]*>Live dashboard<\/a>/);
+  const brand = tags.find((t) => t.attrs.class === "dash-brand");
+  assert.equal(brand?.attrs["aria-label"], "Cloud Engine Analytics");
+  // The menu opens with no script: the button names the nav, and the nav is a popover.
+  const toggle = tags.find((t) => t.attrs.class === "dash-nav-toggle");
+  assert.equal(toggle?.attrs["aria-label"], "Menu");
+  const nav = tags.find((t) => t.name === "nav");
+  assert.notEqual(nav?.attrs.popover, undefined);
+  assert.equal(toggle?.attrs.popovertarget, nav?.attrs.id);
 });
 
 test("renderLandHeader(docs) links to the landing sections and marks Docs current", () => {
@@ -551,6 +559,7 @@ test("_headers: one day of cache for the files with no hash, no-cache for HTML, 
     const cache = (key: string): string | undefined => headersFor(key)["cache-control"];
     for (const f of [
       "styles.css",
+      "menu.js",
       "preview.js",
       "receipt.js",
       "redirect.js",
@@ -590,7 +599,7 @@ test("_headers: one day of cache for the files with no hash, no-cache for HTML, 
         }
       }
     }
-    assert.equal(versioned, 10);
+    assert.equal(versioned, 12);
     for (const f of cachedAssets) assert.equal(cache(`/${f}`), day, f);
     for (const f of ["ui/copy.js"]) assert.equal(cache(`/${f}`), undefined, f);
     for (const f of ["index.html", "docs/index.html", "dashboard.html", "settings.html"])

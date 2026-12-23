@@ -4,6 +4,8 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ## Unreleased
 
+- The first screen of the landing page shows the install button, a link to the live dashboard and the top of the live panel on a laptop. On a phone, the header of the landing page and of the docs has a menu with all the links.
+
 ## 0.2.1
 
 A fix release. A beacon that the backend refuses now gets the right HTTP status, and the docs link straight to the bundle.

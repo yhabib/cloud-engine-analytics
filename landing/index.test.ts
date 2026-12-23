@@ -52,7 +52,7 @@ const labelledSection = (id: string): ClosedElement => {
 };
 const links = (markup: string) => elements(markup, "a").map(({ attrs, content }) => [attrs.href, visibleText(content)]);
 
-test("index.html scripts: one inline theme script, one deferred classic tracker, three modules", () => {
+test("index.html scripts: one inline theme script, one deferred classic tracker, four modules", () => {
   assert.equal(html.match(/<!-- shell:theme -->/g)?.length, 1);
   const scripts = tags.filter((t) => t.name === "script");
   const classic = scripts.filter((t) => t.attrs.type === undefined || t.attrs.type === "text/javascript");
@@ -67,6 +67,7 @@ test("index.html scripts: one inline theme script, one deferred classic tracker,
     others.map((t) => [t.attrs.type, t.attrs.src]),
     [
       ["module", "/ui/copy.js"],
+      ["module", "/menu.js"],
       ["module", "/preview.js"],
       ["module", "/receipt.js"],
     ],
@@ -782,6 +783,7 @@ test("built hero has the headline, the lede and the install actions", async () =
   assert.deepEqual(links(hero.content), [
     ["https://opencloud.org", "cloud engine"],
     ["#install", "Install it"],
+    [dashboardUrl, "Live dashboard"],
   ]);
   assert.ok(!hero.content.includes("land-cmd"));
   assert.doesNotMatch(elementText(hero), otherProducts);
@@ -863,7 +865,7 @@ test("built links go to the app and carry no canister", async () => {
       .filter((t) => t.name === "a")
       .map((t) => t.attrs.href);
     const hrefCount = (h: string): number => hrefs.filter((x) => x === h).length;
-    assert.equal(hrefCount(dashboardUrl), 4);
+    assert.equal(hrefCount(dashboardUrl), 5);
     assert.ok(!built.includes("?canister="));
     assert.ok(hrefs.includes("/"));
     assert.equal(hrefCount("/docs/"), 2);
@@ -879,14 +881,13 @@ test("built links go to the app and carry no canister", async () => {
 test("landing.css defines the heading scale, home width and mobile nav", () => {
   const rules = cssRules(readStyle("landing"));
   const base = (selector: string) => rules.find((r) => r.media === null && r.selectors.includes(selector))?.decls;
-  assert.equal(base(".land .land-h1")?.["font-size"], "clamp(52px, 10.4vw, 160px)");
+  assert.equal(base(".land .land-h1")?.["font-size"], "clamp(52px, 8.4vw, 124px)");
   assert.equal(base(".land .land-h2")?.["font-size"], "clamp(34px, 4.6vw, 64px)");
   assert.equal(base(".land-home .dash-wrap")?.["max-width"], "1240px");
-  const mobileNav = rules.find(
-    (r) =>
-      r.media === "(max-width: 900px)" && r.selectors.includes(".land .dash-top:not(:has(.dash-nav-toggle)) .dash-nav"),
-  );
-  assert.equal(mobileNav?.decls.display, "none");
+  const mobileNav = (selector: string) =>
+    cssRules(readStyle("dash")).find((r) => r.media === "(max-width: 900px)" && r.selectors.includes(selector))?.decls;
+  assert.equal(mobileNav(".dash .dash-nav")?.display, "none");
+  assert.equal(mobileNav(".dash .dash-nav:popover-open")?.display, "flex");
 });
 
 test("landing.css uses only declared tokens and no raw colour", () => {

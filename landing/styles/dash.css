@@ -61,9 +61,18 @@
   display: block;
 }
 
+/* The nav is a popover for the menu of a phone. In a wide window it is a plain row of the header. */
 .dash .dash-nav {
+  position: static;
   display: flex;
   gap: 22px;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  background: none;
   font-weight: 500;
   color: var(--dash-ink-2);
 }
@@ -170,11 +179,9 @@
     display: none;
   }
 
-  .dash .dash-nav-toggle[aria-expanded="true"] + .dash-nav {
+  .dash .dash-nav:popover-open {
     position: absolute;
-    top: 100%;
-    left: 0;
-    z-index: 20;
+    inset: 60px 20px auto auto;
     display: flex;
     flex-direction: column;
     gap: 0;
@@ -218,17 +225,34 @@
   color: var(--dash-ink);
 }
 
-@media (max-width: 900px) {
-  .dash .dash-top:not(:has(.dash-nav-toggle)) {
-    flex-wrap: wrap;
-    height: auto;
-    min-height: 68px;
-    padding-block: var(--space-2);
+@media (max-width: 480px) {
+  .dash .dash-brand-word {
+    display: none;
   }
+}
 
-  .dash .dash-top:not(:has(.dash-nav-toggle)) .dash-nav {
-    display: flex;
-    gap: var(--space-4);
+/* A browser with no popover shows the links as a second row of the header. */
+@supports not selector(:popover-open) {
+  @media (max-width: 900px) {
+    .dash.land .dash-top {
+      flex-wrap: wrap;
+      height: auto;
+      min-height: 68px;
+      padding-block: var(--space-2);
+    }
+
+    .dash .dash-nav {
+      display: flex;
+      flex-wrap: wrap;
+      order: 1;
+      width: 100%;
+      gap: 0;
+      margin-left: -12px;
+    }
+
+    .dash .dash-nav-toggle {
+      display: none;
+    }
   }
 }
 
