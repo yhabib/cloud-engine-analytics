@@ -26,6 +26,20 @@ describe("installSnippet", () => {
     );
   });
 
+  it("gives the tag of tracker.auto.js with the picked events", () => {
+    const tag = (opts: Pick<Parameters<typeof installSnippet>[0], "auto" | "events">) =>
+      installSnippet({ site: "s", canisterId: "c-1", trackerUrl: "https://x.test/tracker.js", ...opts });
+    const start = `<script defer src="https://x.test/tracker.auto.js" data-site-id="s" data-canister-url="https://c-1.icp.net"`;
+    expect(tag({ auto: true })).toBe(`${start}></script>`);
+    expect(tag({ auto: true, events: ["outbound"] })).toBe(`${start} data-auto-events="outbound"></script>`);
+    expect(tag({ auto: true, events: ["downloads"] })).toBe(`${start} data-auto-events="downloads"></script>`);
+    expect(tag({ auto: true, events: ["downloads", "outbound"] })).toBe(
+      `${start} data-auto-events="outbound,downloads"></script>`,
+    );
+    // tracker.js ignores the attribute, so its tag has none.
+    expect(tag({ events: ["outbound"] })).toBe(tag({}));
+  });
+
   it("follows the gateway of the page", () => {
     const s = installSnippet({
       site: "a",

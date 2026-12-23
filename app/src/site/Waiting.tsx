@@ -1,8 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { CommandBlock } from "../components/CopyButton.tsx";
+import { InstallTag } from "../components/InstallTag.tsx";
 import { docsPart } from "../lib/docs-url.ts";
-import { installSnippet } from "../lib/onboarding.ts";
 import { outsideLinkAttrs } from "../lib/outside-link.ts";
 import type { FullClient } from "../lib/shared.ts";
 
@@ -27,12 +26,6 @@ function Reason(props: { part?: string; label?: string; children: ComponentChild
 // The install guide of a site with no data yet. The page polls for the first visit.
 export function Waiting(props: { site: string; canisterId: string | null; client: FullClient | null }) {
   const { site, canisterId, client } = props;
-  const snippet = installSnippet({
-    site,
-    canisterId,
-    trackerUrl: `${window.location.origin}/tracker.js`,
-    location: { protocol: window.location.protocol, host: window.location.host },
-  });
   // The first origin of the site. Until it is known, and for a viewer, step 3 has no link.
   const [origin, setOrigin] = useState<string | null>(null);
   useEffect(() => {
@@ -57,8 +50,8 @@ export function Waiting(props: { site: string; canisterId: string | null; client
       </p>
       <ol class="owner-steps">
         <li>
-          Copy the tag.
-          <CommandBlock name="snippet" text={snippet} />
+          Choose what to measure, and copy the tag.
+          <InstallTag key={site} site={site} canisterId={canisterId} />
         </li>
         <li>
           Put it in the <code>&lt;head&gt;</code> of each page of your site, and publish your site.

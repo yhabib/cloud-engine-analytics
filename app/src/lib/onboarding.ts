@@ -23,18 +23,30 @@ export function canisterUrl(location: PageLocation, canisterId: string | null | 
   return `${protocol}//${canisterId}${host.slice(dot)}`;
 }
 
+// The automatic events, in the order of the tag.
+const AUTO_EVENTS = ["outbound", "downloads"] as const;
+export type AutoEvent = (typeof AUTO_EVENTS)[number];
+
+// auto: the tag uses tracker.auto.js. events: what tracker.auto.js also counts; tracker.js counts no events.
 export function installSnippet({
   site,
   canisterId,
   trackerUrl,
   location,
+  auto = false,
+  events = [],
 }: {
   site: string;
   canisterId?: string | null;
   trackerUrl?: string;
   location?: PageLocation;
+  auto?: boolean;
+  events?: readonly AutoEvent[];
 }): string {
-  return `<script defer src="${trackerUrl}" data-site-id="${site}" data-canister-url="${canisterUrl(location, canisterId)}"></script>`;
+  const src = auto ? trackerUrl?.replace(/\/tracker\.js$/, "/tracker.auto.js") : trackerUrl;
+  const list = auto ? AUTO_EVENTS.filter((e) => events.includes(e)).join(",") : "";
+  const autoEvents = list && ` data-auto-events="${list}"`;
+  return `<script defer src="${src}" data-site-id="${site}" data-canister-url="${canisterUrl(location, canisterId)}"${autoEvents}></script>`;
 }
 
 export function hasData(
