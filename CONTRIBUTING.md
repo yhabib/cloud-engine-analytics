@@ -10,7 +10,7 @@ You need git, Node.js 24 (see `.nvmrc`), and these tools, installed with npm as 
 npm install --global @icp-sdk/icp-cli@1.8.0 @icp-sdk/ic-wasm@0.11.1 ic-mops
 ```
 
-`mops` then installs the Motoko compiler (moc 1.14.0) and pocket-ic 16.1.0 from `canister/mops.toml`.
+`mops` then installs the Motoko compiler (moc 1.14.0), pocket-ic 16.1.0 and wasmtime 33.0.0 from `canister/mops.toml`.
 
 Clone the repo and select Node.js 24. `nvm use` reads `.nvmrc`:
 
@@ -56,6 +56,8 @@ bash scripts/ci.sh --except <part>,<part>
 ```
 
 `--only` runs only the named checks, and `--except` runs each check but the named ones. A name is the file name without `.sh`. At the end the script prints the time of each check.
+
+The `canister` check runs the benches only if a file that they read is not the same as on main (`scripts/unchanged.sh`). Run `git fetch` first, because it compares with your `origin/main`.
 
 ## Add a check
 

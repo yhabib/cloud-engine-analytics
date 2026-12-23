@@ -1,3 +1,4 @@
+// @testmode wasi
 import { suite; test } "mo:test";
 import Array "mo:core/Array";
 import Nat "mo:core/Nat";

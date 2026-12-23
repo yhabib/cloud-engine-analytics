@@ -1,3 +1,4 @@
+// @testmode wasi
 import Nat "mo:core/Nat";
 import Text "mo:core/Text";
 import PureMap "mo:core/pure/Map";
