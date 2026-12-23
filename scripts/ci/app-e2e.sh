@@ -13,4 +13,5 @@ cd app
 npx playwright install chromium
 npm run build:e2e
 node --test e2e/serve.test.mjs e2e/csp.test.mjs
-npx playwright test
+# E2E_SHARD=1/2 runs only the first half of the specs, so that 2 CI jobs can share them. All run without it.
+npx playwright test ${E2E_SHARD:+"--shard=$E2E_SHARD"}
