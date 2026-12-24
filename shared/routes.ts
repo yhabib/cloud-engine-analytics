@@ -1,10 +1,7 @@
 const SITE_ID = /^[a-z0-9-]{1,64}$/;
 
 export type Route =
-  | { name: "sites" }
-  | { name: "site"; site: string }
-  | { name: "legacy"; to: string }
-  | { name: "unknown" };
+  { name: "sites" } | { name: "site"; site: string } | { name: "legacy"; to: string } | { name: "unknown" };
 
 const validId = (v: string | null | undefined): string | null => (v != null && SITE_ID.test(v) ? v : null);
 
