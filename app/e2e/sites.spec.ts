@@ -75,7 +75,7 @@ test("segmented sort keeps new sites last and shows silent trackers", async ({ p
   await expect(sort.getByRole("button", { name: "Name", pressed: true })).toBeFocused();
   await expect(rows).toHaveText(["landing", "retired", "shop", "beta"]);
   const newSite = page.locator(".s-list li").last();
-  await expect(newSite.getByText("Waiting for the first visit.")).toBeVisible();
+  await expect(newSite.getByText("No visits in the last 8 days.")).toBeVisible();
   await newSite.getByRole("button", { name: "Copy" }).click();
   await expect(newSite.getByRole("button", { name: "Copied" })).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('data-site-id="beta"');
@@ -83,6 +83,53 @@ test("segmented sort keeps new sites last and shows silent trackers", async ({ p
   await sort.getByRole("button", { name: "Most visitors" }).click();
   await expect(rows).toHaveText(["landing", "shop", "retired", "beta"]);
 });
+
+const QUIET = { "e2e-quiet-sites": "1" };
+const VISITORS: { name: string; owner: boolean; seed: Record<string, string> }[] = [
+  { name: "an owner", owner: true, seed: QUIET },
+  { name: "a viewer", owner: false, seed: { ...QUIET, "e2e-viewer": "landing" } },
+  { name: "a signed-out visitor", owner: false, seed: { ...QUIET, "e2e-signed-out": "1" } },
+];
+for (const { name, owner, seed } of VISITORS) {
+  test(`quiet sites: ${name} sees ${owner ? "one flag, on the site with many views before" : "no flag"}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.addInitScript((entries) => {
+      for (const [key, value] of Object.entries(entries)) localStorage.setItem(key, value);
+    }, seed);
+    await page.goto("/");
+    const card = (id: string) => page.locator(`[data-site-card="${id}"]`);
+    await expect(card("busy")).toBeVisible();
+
+    await expect(page.locator("[data-silent-flag]")).toHaveCount(owner ? 1 : 0);
+    if (owner) {
+      await expect(card("busy").locator("[data-silent-flag]")).toHaveAttribute(
+        "title",
+        "20 or more page views in the 24 hours before, none in the last 24 hours. Check the tag.",
+      );
+    }
+    const normal = owner ? ["small", "older"] : ["busy", "small", "older"];
+    for (const id of normal) {
+      await expect(card(id).locator(".s-name")).toHaveText(owner ? `${id}${id}.example` : id);
+      await expect(card(id).locator(".s-spark")).toBeVisible();
+      await expect(card(id).locator(".s-cell.big")).toHaveText("0");
+      await expect(card(id).locator("[data-change]")).toHaveText(id === "older" ? "0%" : "▼ Down 100%");
+    }
+
+    const unseen = page.locator(".s-list li", { has: card("unseen") });
+    await expect(page.getByText("No visits in the last 8 days.")).toHaveCount(1);
+    await expect(unseen).toContainText("No visits in the last 8 days.");
+    await expect(unseen.locator("code")).toContainText('data-site-id="unseen"');
+    await expect(unseen.getByRole("button", { name: "Copy" })).toBeVisible();
+
+    const calls = await page.evaluate(
+      () => (window as unknown as { __e2eOverviewCalls: { from: number; to: number }[] }).__e2eOverviewCalls,
+    );
+    expect(calls.map(({ from, to }) => to - from + 1)).toEqual([192]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  });
+}
 
 test("hovering a bar shows the same UTC hour across all rows", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-08-10T13:30:00Z"));

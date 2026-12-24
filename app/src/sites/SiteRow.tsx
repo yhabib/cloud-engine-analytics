@@ -1,21 +1,30 @@
 import { useState } from "preact/hooks";
 import { installSnippet } from "../lib/onboarding.ts";
-import { changeDirection, formatChange, formatCount, type SiteSummary } from "../lib/overview.ts";
+import {
+  changeDirection,
+  formatChange,
+  formatCount,
+  OVERVIEW_DAYS,
+  SILENT_MIN_VIEWS,
+  type SiteSummary,
+} from "../lib/overview.ts";
 import { sitePath } from "../lib/shared.ts";
 import { HourBars } from "./HourBars.tsx";
 
-const SILENT_TITLE = "Page views in the 24 hours before, none in the last 24 hours. Check the tag.";
+const SILENT_TITLE = `${SILENT_MIN_VIEWS} or more page views in the 24 hours before, none in the last 24 hours. Check the tag.`;
 
 export function SiteRow({
   site,
   canister,
   canisterId,
+  owner,
   hour,
   onHour,
 }: {
   site: SiteSummary;
   canister?: string;
   canisterId: string;
+  owner: boolean;
   hour: number | null;
   onHour: (hour: number | null) => void;
 }) {
@@ -28,21 +37,23 @@ export function SiteRow({
         location: window.location,
       })
     : null;
-  const change = site.silent ? null : site.change;
+  // Only an owner can fix the tag, so only an owner sees the flag.
+  const silent = owner && site.silent;
+  const change = silent ? null : site.change;
   const direction = changeDirection(change);
 
   return (
     <li class={snippet ? "s-new" : undefined}>
       <a
-        class={site.silent ? "s-row is-silent" : "s-row"}
+        class={silent ? "s-row is-silent" : "s-row"}
         data-site-card={site.site}
-        data-tracker-silent={site.silent ? "" : undefined}
+        data-tracker-silent={silent ? "" : undefined}
         href={sitePath(site.site, { canister })}
         aria-label={`${site.site}, ${formatCount(site.visitors)} visitors in the last 24 hours`}
       >
         <span class="s-name">
           <b>{site.site}</b>
-          {site.silent ? (
+          {silent ? (
             <span class="flag" data-silent-flag title={SILENT_TITLE}>
               Tracker silent
             </span>
@@ -52,7 +63,7 @@ export function SiteRow({
         </span>
         {snippet ? (
           <span class="s-wait">
-            <span>Waiting for the first visit.</span>
+            <span>No visits in the last {OVERVIEW_DAYS} days.</span>
             <code>{snippet}</code>
           </span>
         ) : (
@@ -73,7 +84,7 @@ export function SiteRow({
             <span class="s-meta">
               <span class="s-cell" data-change={direction}>
                 {hour === null &&
-                  (site.silent ? (
+                  (silent ? (
                     "–"
                   ) : change === null ? (
                     <span title="No visitors in the 24 hours before">New</span>

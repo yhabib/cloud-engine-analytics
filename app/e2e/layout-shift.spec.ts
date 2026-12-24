@@ -211,7 +211,7 @@ for (const viewport of VIEWPORTS) {
 
 // The search and the sort show with four sites or more. The first load in a tab does not know the count: on a phone the
 // tools come above the list, and it moves down one time. The next load knows the count.
-// The row of a site with no page view yet holds the snippet. It is higher than the row that waits, so the footer moves.
+// The row of a site with no page view holds the snippet. It is higher than the row that waits, so the footer moves.
 const SNIPPET_LIMIT = 0.005;
 for (const viewport of VIEWPORTS) {
   test.describe(`${viewport.width} px`, () => {
