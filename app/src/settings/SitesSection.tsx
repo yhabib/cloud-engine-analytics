@@ -2,6 +2,8 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useId, useRef, useState } from "preact/hooks";
 import { CopyButton } from "../components/CopyButton.tsx";
 import { Dialog } from "../components/Dialog.tsx";
+import { InstallTag } from "../components/InstallTag.tsx";
+import { pageCanisterId } from "../lib/canister-id.ts";
 import { errorText } from "../lib/errors.ts";
 import { opensAddSite, shareLink } from "../lib/links.ts";
 import type { FullClient, SiteInfo } from "../lib/shared.ts";
@@ -20,7 +22,7 @@ type Props = {
   notify: (text: string) => void;
 };
 type Dialogs = {
-  kind: "origins" | "patterns" | "delete-data" | "remove" | "time-zone";
+  kind: "tag" | "origins" | "patterns" | "delete-data" | "remove" | "time-zone";
   site: Site;
 };
 type SiteTimeZone = Awaited<ReturnType<FullClient["siteTimeZone"]>>;
@@ -36,7 +38,7 @@ function zoneText(z: SiteTimeZone): string {
 }
 
 // An actions menu on the Popover API: the browser handles open, close, Escape and a click outside.
-function RowMenu(props: { label: string; items: { text: string; onSelect: () => void }[] }) {
+function RowMenu(props: { label: string; items: { text: string; danger?: boolean; onSelect: () => void }[] }) {
   const id = useId();
   const list = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -104,7 +106,7 @@ function RowMenu(props: { label: string; items: { text: string; onSelect: () => 
             key={item.text}
             type="button"
             role="menuitem"
-            class="menu__item menu__item--danger"
+            class={`menu__item${item.danger ? " menu__item--danger" : ""}`}
             onClick={() => {
               list.current?.hidePopover();
               item.onSelect();
@@ -364,7 +366,24 @@ export function SitesSection({ client, sites, canister, refreshSites, notify }: 
   const origin = location.origin;
   let title = "";
   let content: ComponentChildren = null;
-  if (d?.kind === "origins") {
+  if (d?.kind === "tag") {
+    title = `Script tag of ${d.site.id}`;
+    content = (
+      <>
+        <div class="dialog__body">
+          <InstallTag site={d.site.id} canisterId={pageCanisterId()} />
+          <p class="install-tag__where">
+            Put it in the <code>&lt;head&gt;</code> of each page of your site.
+          </p>
+        </div>
+        <div class="dialog__footer">
+          <button type="button" class="button button--secondary" onClick={close}>
+            Close
+          </button>
+        </div>
+      </>
+    );
+  } else if (d?.kind === "origins") {
     title = `Edit origins of ${d.site.id}`;
     content = (
       <TextDialog
@@ -566,11 +585,17 @@ export function SitesSection({ client, sites, canister, refreshSites, notify }: 
                               label={`Actions for ${s.id}`}
                               items={[
                                 {
+                                  text: "Script tag",
+                                  onSelect: () => setDialog({ kind: "tag", site: s }),
+                                },
+                                {
                                   text: "Delete all data",
+                                  danger: true,
                                   onSelect: () => setDialog({ kind: "delete-data", site: s }),
                                 },
                                 {
                                   text: "Remove site",
+                                  danger: true,
                                   onSelect: () => setDialog({ kind: "remove", site: s }),
                                 },
                               ]}
