@@ -53,7 +53,7 @@ describe("docsPart", () => {
           .replaceAll(" ", "-"),
       ),
     );
-    for (const part of ["origins-title", "csp-title", "optout-title", "docs-localhost"]) {
+    for (const part of ["origins-title", "csp-title", "optout-title", "docs-localhost", "docs-auto-events"]) {
       expect(slugs.has(new URL(docsPart(part, README)).hash.slice(1)), part).toBe(true);
     }
   });

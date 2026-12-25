@@ -39,6 +39,12 @@
   font-variant-numeric: tabular-nums;
 }
 
+.canister-info__note {
+  margin: 0;
+  color: var(--dash-ink-3);
+  font-size: var(--text-sm);
+}
+
 .canister-info__warning {
   margin: 0;
   font-size: var(--text-sm);

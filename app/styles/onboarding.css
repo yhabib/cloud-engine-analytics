@@ -78,6 +78,79 @@
   text-underline-offset: 2px;
 }
 
+/* The choice of what the script tag measures, and the tag under it. */
+.install-tag__choices {
+  min-width: 0;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  border: 0;
+  color: var(--dash-ink);
+}
+
+.install-tag__choices legend {
+  padding: 0;
+  color: var(--dash-ink-2);
+  font-size: var(--t-13);
+}
+
+.install-tag__choice {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: center;
+  align-items: center;
+  column-gap: var(--space-2);
+  box-sizing: border-box;
+  width: fit-content;
+  min-height: 40px;
+  padding-block: var(--space-1);
+  font-size: var(--t-14);
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.install-tag__choice input {
+  align-self: start;
+  width: 1rem;
+  height: 1rem;
+  /* The middle of the first line of the text. */
+  margin: calc((1.4 * var(--t-14) - 1rem) / 2) 0 0;
+  accent-color: var(--dash-pill);
+  cursor: inherit;
+}
+
+.install-tag__choice input:focus-visible {
+  outline: 2px solid var(--dash-accent);
+  outline-offset: 2px;
+}
+
+.install-tag__choice:has(:disabled) {
+  color: var(--dash-ink-3);
+  cursor: not-allowed;
+}
+
+.install-tag__hint {
+  grid-column: 2;
+  color: var(--dash-ink-2);
+  font-size: var(--t-13);
+}
+
+/* The boxes start under the text of the second choice. */
+.install-tag__events {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-6);
+  padding-inline-start: calc(1rem + var(--space-2));
+}
+
+.dash .install-tag__docs {
+  display: inline-block;
+  margin-top: var(--space-2);
+  color: inherit;
+  font-size: var(--t-13);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 /* A phone: the text takes the whole width, and Copy stands under it. */
 @media (max-width: 599.98px) {
   .command {

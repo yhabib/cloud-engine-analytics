@@ -4,6 +4,32 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ## Unreleased
 
+## 0.2.2
+
+The dashboard gives a script tag that measures more, and the sites page raises no false alarm for a quiet site.
+
+Upgrade an installed app with the `icp` CLI (see Upgrade in the README). Do not upload the bundle again: an upload creates new canisters.
+
+- The first screen of the landing page shows the install button, a link to the live dashboard and the top of the live panel on a laptop. On a phone, the header of the landing page and of the docs has a menu with all the links.
+- The sites page raises no false alarm for a quiet site. "Tracker silent" shows only to an owner, and only when a site had 20 page views or more in the 24 hours before and none in the last 24 hours. The install tag shows only for a site with no visits in the last 8 days.
+- The dashboard gives the script tag with a choice of what it measures: page views only (the default), or also time on page, scroll depth, outbound links and downloads. The choice is in the install guide of a new site, and in Settings under "Script tag" in the menu of each site.
+
+## 0.2.1
+
+A fix release. A beacon that the backend refuses now gets the right HTTP status, and the docs link straight to the bundle.
+
+Upgrade an installed app with the `icp` CLI (see Upgrade in the README). Do not upload the bundle again: an upload creates new canisters.
+
+- A beacon from an origin that is not allowed, or for a site that does not exist, now gets 403 through the HTTP gateway, not 503. The beacon is not counted, as before. A body over 2048 bytes gets 400, a full site limit gets 429, and an unknown path gets 404. Before, the gateway showed 503 for these too.
+- The feature cards of the landing page show the current dashboard: Realtime as a line, the change chips, the lists with the visitors and the share, and the same switch as in Settings. The text names channels, countries, time on page, scroll depth, outbound links, downloads, goals, funnels and invite links.
+- The README and the docs have a direct download link for `cloud-engine-analytics.icp`. It always gives the newest release. The landing page also links to the release page, which has the notes and `SHA256SUMS`.
+
+## 0.2.0
+
+Install with no terminal: drop the bundle on the engine console, enter the setup code from the log, and invite your team with a link. `tracker.auto.js` now measures the time on page and the scroll depth.
+
+Upgrade an installed app with the `icp` CLI (see Upgrade in the README). Do not upload the bundle again: an upload creates new canisters.
+
 ### Access
 
 - The first owner needs no CLI. After the install, the backend writes a one-time setup code to its log. Open the Logs tab of the Backend canister in the engine console, copy the code, and enter it in the dashboard. Each member of the engine can read this log, so the code works only while there is no owner.
@@ -13,29 +39,36 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 - `add_owner`, `set_owners` and `add_viewer` still work with the `icp` CLI. A controller can use them if all owners lose their access.
 - New canister methods: `has_owner`, `claim_owner`, `print_setup_code`, `create_invite`, `list_invites`, `revoke_invite` and `accept_invite`.
 
-### Landing page
+### Landing page and docs
 
 - The live panel at the top of the landing page is now a small copy of the dashboard: five tiles and a blue line chart of the days, with the value of a day on hover or with the arrow keys. A link under it opens the live dashboard.
 - The panel shows its frame at once, and the numbers move nothing when they arrive. The page loads 7 kB of script for it, not 93 kB, and makes one call, not two.
 - The cards "Now" and "What changed" show what the dashboard shows: the online pill with the page views of the last 30 minutes, and the rows that moved most.
 - The headline stays in place when the web font arrives.
+- The install section of the landing page leads with the path with no terminal: download the bundle, drop it on the engine console, enter the setup code, add the tag. The `icp` CLI path is second, under "Use the icp CLI".
+- A long command wraps in each code block of the landing page and the docs. No part of a line is hidden.
+- The landing page and the docs name the `ic_env` cookie that the asset canister of the platform adds to the HTML pages. The script and the beacon set no cookie.
+- The landing site has `robots.txt`, `sitemap.xml`, share tags on the docs page and a `Cache-Control` header for its styles, scripts and images.
+- The share image shows the current hero and the live panel. The description tags say "One file, no terminal". The site has `favicon.ico` and `apple-touch-icon.png`.
+- The landing page and the docs use `tracker.auto.js` with outbound links and downloads, so the live dashboard shows time on page, scroll depth and the clicks on GitHub. The receipt says that one more beacon sends these values when you leave, and that a click on a link to another site sends the name of that site.
+- The live panel opens on 30 days. The menu links go to `/` and `/docs/`.
+- The docs no longer name an npm package. There is none.
 
 ### First steps
 
 - A new dashboard says so before the sign-in: "This dashboard is new." After the setup code, the page goes to "Add your first site" and says "You are the owner."
 - A site with no data shows a guide with three steps: copy the tag, put it in the `<head>` of each page, and open the site. Under "No visit shows", the page lists the usual reasons, each with a link to the docs. The period and filter controls show when the first visit comes.
 
+### Sites page and memory
+
+- The sites page has no Engine panel. Settings shows the memory of the backend, and it shows cycles only when the balance is above 0. The warning for low memory stays on each page.
+- Settings says "Memory reserved" in place of "Memory used", because the number includes free space.
+- With three sites or fewer, the sites page has no search and no sort. The second "Add a site" link is gone.
+
 ### Speed
 
 - The site page and the sites page send their first queries at the same time, so the numbers show sooner.
 - A browser now keeps `tracker.js` and `tracker.auto.js` for one day, so a page view does not ask for the script again. A new tracker version reaches a returning visitor up to one day later.
-
-### Landing page and docs
-
-- The install section of the landing page leads with the path with no terminal: download the bundle, drop it on the engine console, enter the setup code, add the tag. The `icp` CLI path is second, under "Use the icp CLI".
-- A long command wraps in each code block of the landing page and the docs. No part of a line is hidden.
-- The landing page and the docs name the `ic_env` cookie that the asset canister of the platform adds to the HTML pages. The script and the beacon set no cookie.
-- The landing site has `robots.txt`, `sitemap.xml`, share tags on the docs page and a `Cache-Control` header for its styles, scripts and images.
 
 ### Site page
 

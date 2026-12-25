@@ -27,22 +27,29 @@ function canisterUrl(value: unknown): string {
 
 export type LandPage = "landing" | "docs";
 
+// The menu of a phone is a popover, so it opens with no script. menu.ts adds the rest.
+const NAV_TOGGLE =
+  '<button type="button" class="dash-nav-toggle" popovertarget="land-nav" aria-label="Menu">' +
+  '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg>' +
+  "</button>";
+
 export function renderLandHeader(page: LandPage): string {
   if (page !== "landing" && page !== "docs") throw new Error(`Unknown landing page: ${String(page)}`);
-  const home = page === "docs" ? "/index.html" : "";
+  const home = page === "docs" ? "/" : "";
   const current = page === "docs" ? ' aria-current="page"' : "";
   return `<header class="dash-top">
-<a class="dash-brand" href="/index.html"><img src="/icon.svg" width="28" height="28" alt="">Analytics</a>
-<nav class="dash-nav" aria-label="Main">
+<a class="dash-brand" href="/" aria-label="Cloud Engine Analytics"><img src="/icon.svg" width="28" height="28" alt=""><span class="dash-brand-word">Analytics</span></a>
+<nav class="dash-nav" id="land-nav" popover aria-label="Main">
 <a href="${home}#zero">Privacy</a>
 <a href="${home}#features">Features</a>
 <a href="${home}#compare">Compare</a>
 <a href="${home}#install">Install</a>
-<a href="/docs/index.html"${current}>Docs</a>
+<a href="/docs/"${current}>Docs</a>
 <a href="%GITHUB_URL%" target="_blank" rel="noopener">GitHub</a>
 </nav>
 <span class="dash-spacer"></span>
 <button type="button" class="keys-btn" data-theme-toggle></button>
+${NAV_TOGGLE}
 <a class="dash-pill" href="%APP_URL%/site/?id=landing" target="_blank" rel="noopener">Live dashboard</a>
 </header>`;
 }
@@ -51,7 +58,7 @@ export function renderLandFooter(): string {
   return `<footer class="land-footer">
 <span>Cloud Engine Analytics</span>
 <span class="dash-spacer"></span>
-<a href="/docs/index.html">Docs</a>
+<a href="/docs/">Docs</a>
 <a href="%APP_URL%/site/?id=landing" target="_blank" rel="noopener">Live dashboard</a>
 <a href="%GITHUB_URL%" target="_blank" rel="noopener">GitHub</a>
 <span>Built by AI agents on <a href="https://xd5rk-wiaaa-aaack-aabrq-cai.icp.net/p/cloud-engine-analytics" target="_blank" rel="noopener">icp-board</a>, for <a href="https://opencloud.org" target="_blank" rel="noopener">cloud engines</a> on the Internet Computer.</span>
@@ -60,7 +67,7 @@ export function renderLandFooter(): string {
 
 /** The frame of the hero panel, so that the first paint has it and the numbers move nothing. */
 export function renderPreviewFrame(): string {
-  return String(renderPanel(null, { range: "7d", metric: "visitors", status: "loading" }));
+  return String(renderPanel(null, { range: "30d", metric: "visitors", status: "loading" }));
 }
 
 const BUNDLE_PATH = "/releases/latest/download/cloud-engine-analytics.icp";
@@ -72,7 +79,7 @@ export function renderJsonLd(landingUrl: string): string {
     "@type": "SoftwareApplication",
     name: "Cloud Engine Analytics",
     description:
-      "Privacy-first web analytics that runs on your own ICP cloud engine. No cookies, no consent banner, no third party. The data stays in a canister that you own.",
+      "Privacy-first web analytics that runs on your own ICP cloud engine. One file, no terminal. No cookies, no third party, no extra bill.",
     applicationCategory: "BusinessApplication",
     operatingSystem: "Web",
     ...(landingUrl ? { url: `${landingUrl}/`, image: `${landingUrl}/og.png` } : {}),
@@ -128,7 +135,15 @@ export function stripLandingUrlTags(html: string): string {
 }
 
 /** The files that `_headers` lets a browser keep for one day. Their names have no hash. */
-export const cachedAssets = ["styles.css", "preview.js", "receipt.js", "redirect.js", "tracker.js"];
+export const cachedAssets = [
+  "styles.css",
+  "menu.js",
+  "preview.js",
+  "receipt.js",
+  "redirect.js",
+  "tracker.js",
+  "tracker.auto.js",
+];
 
 /**
  * Adds `?v=<hash of the file>` to each reference to a cached file. The HTML is `no-cache`, so a page
@@ -153,8 +168,8 @@ export function renderHtml(html: string, env: NodeJS.ProcessEnv = process.env): 
   const analyticsId = canisterId(env.ANALYTICS_CANISTER_ID);
   const landing = canisterUrl(env.LANDING_CANISTER_ID);
   const links = {
-    home: "/index.html",
-    docs: "/docs/index.html",
+    home: "/",
+    docs: "/docs/",
     dashboard: "%APP_URL%/site/?id=landing",
   };
   const rendered = applyShell(applyLand(html, landing), links)
@@ -188,6 +203,7 @@ export async function build(
       redirect: join(here, "redirect.ts"),
       preview: join(here, "preview", "main.ts"),
       receipt: join(here, "receipt.ts"),
+      menu: join(here, "menu.ts"),
     },
     outdir: outDir,
     bundle: true,
@@ -214,6 +230,8 @@ export async function build(
   }
   cpSync(resolve(here, "../design/icon.svg"), join(outDir, "icon.svg"));
   cpSync(resolve(here, "../design/og.png"), join(outDir, "og.png"));
+  cpSync(resolve(here, "../design/favicon.ico"), join(outDir, "favicon.ico"));
+  cpSync(resolve(here, "../design/apple-touch-icon.png"), join(outDir, "apple-touch-icon.png"));
   cpSync(join(here, "_headers"), join(outDir, "_headers"));
 
   for (const page of ["index.html", "docs/index.html", "dashboard.html", "settings.html"]) {

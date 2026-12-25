@@ -1,5 +1,6 @@
 import { suite; test } "mo:test";
 import Beacon "../src/Beacon";
+import RateLimit "../src/RateLimit";
 import Event "../src/Event";
 import Debug "mo:core/Debug";
 import Text "mo:core/Text";
@@ -15,7 +16,7 @@ suite("Beacon fixtures", func() {
   for (ex in Fixtures.examples.vals()) {
     test(ex.title, func() {
       Debug.print(ex.title);
-      assert Beacon.queryResponse([site], "POST", ex.url, [("origin", ex.origin)]).upgrade == ?true;
+      assert Beacon.queryResponse([site], RateLimit.empty(), 0, 1, { method = "POST"; url = ex.url; headers = [("origin", ex.origin)]; body = Text.encodeUtf8(ex.body) }).upgrade == ?true;
       switch (Beacon.siteFor([site], ex.url, [("origin", ex.origin)])) {
         case (?s) assert s.id == "shop";
         case null assert false;

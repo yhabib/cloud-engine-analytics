@@ -1,5 +1,6 @@
 import { suite; test } "mo:test";
 import Beacon "../src/Beacon";
+import RateLimit "../src/RateLimit";
 import Http "../src/Http";
 import Cors "fixtures/cors";
 
@@ -16,6 +17,10 @@ func check(r : Http.HttpResponse) {
   for ((k, v) in Cors.headers.vals()) { assert count(r, k, v) == 1 };
 };
 
+func ask(method : Text, url : Text, headers : [(Text, Text)]) : Http.HttpResponse {
+  Beacon.queryResponse(sites, RateLimit.empty(), 0, 1, { method; url; headers; body = "" });
+};
+
 suite("CORS headers", func() {
   test("every response helper carries each fixture header once", func() {
     for (r in [Http.upgrade(), Http.noContent(), Http.notFound(), Http.forbidden(), Http.badRequest(), Http.tooManyRequests()].vals()) { check(r) };
@@ -27,16 +32,16 @@ suite("CORS headers", func() {
   });
 
   test("every response of Beacon.queryResponse carries them", func() {
-    let notEvent = Beacon.queryResponse(sites, "GET", "/e?site=shop", allowed);
+    let notEvent = ask("GET", "/e?site=shop", allowed);
     assert notEvent.status_code == 404;
     check(notEvent);
-    let unknownSite = Beacon.queryResponse(sites, "POST", "/e?site=nope", allowed);
+    let unknownSite = ask("POST", "/e?site=nope", allowed);
     assert unknownSite.status_code == 403;
     check(unknownSite);
-    let badOrigin = Beacon.queryResponse(sites, "POST", "/e?site=shop", [("origin", "https://evil.com")]);
+    let badOrigin = ask("POST", "/e?site=shop", [("origin", "https://evil.com")]);
     assert badOrigin.status_code == 403;
     check(badOrigin);
-    let good = Beacon.queryResponse(sites, "POST", "/e?site=shop", allowed);
+    let good = ask("POST", "/e?site=shop", allowed);
     assert good.status_code == 200;
     assert good.upgrade == ?true;
     check(good);

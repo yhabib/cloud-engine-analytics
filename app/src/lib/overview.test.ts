@@ -29,9 +29,9 @@ describe("overview", () => {
     expect(SORTS.map((s) => s.label)).toEqual(["Most visitors", "Biggest change", "Name"]);
   });
 
-  it("computes the 48-hour overview range", () => {
-    const now = 123 * 3600000 + 1234;
-    expect(overviewRange(now)).toEqual({ fromHour: 76, toHour: 123 });
+  it("asks for all the hours that the canister keeps", () => {
+    const now = 1000 * 3600000 + 1234;
+    expect(overviewRange(now)).toEqual({ fromHour: 1000 - 191, toHour: 1000 });
   });
 
   it("summarizes series and 24h windows", () => {
@@ -183,39 +183,51 @@ describe("overview", () => {
     expect(sortSites(list, "visitors").map((s) => s.site)).toEqual(["b", "e", "c", "d", "a"]);
   });
 
-  it("requires both visitors and page views to be zero across both windows for a new site", () => {
+  it("calls a site new only with no page view in the whole range", () => {
     const { sites } = summarize(
       [
-        { site: "new", hours: [row(T - 48, 2)] },
-        { site: "visited", hours: [row(T, 1, 0, 0)] },
-        { site: "visited-earlier", hours: [row(T - 24, 1, 0, 0)] },
-        { site: "viewed", hours: [row(T, 0, 0, 1)] },
-        { site: "viewed-earlier", hours: [row(T - 24, 0, 0, 1)] },
+        { site: "new", hours: [] },
+        { site: "viewed", hours: [row(T, 1)] },
+        { site: "viewed-yesterday", hours: [row(T - 24, 1)] },
+        { site: "viewed-days-ago", hours: [row(T - 100, 1)] },
+        { site: "viewed-in-the-first-hour", hours: [row(T - 191, 1)] },
       ],
       T,
     );
     expect(sites.map((s) => s.isNewSite)).toEqual([true, false, false, false, false]);
+    expect(sites[3]).toMatchObject({ visitors: 0, previousVisitors: 0, views: 0, change: 0, silent: false });
+  });
+
+  it("keeps the bars and the totals of the last 48 hours when older rows come", () => {
+    const recent = [row(T - 47, 3), row(T - 24, 7), row(T - 23, 1), row(T, 4)];
+    const older = [row(T - 191, 50), row(T - 100, 60), row(T - 48, 70)];
+    expect(summarize([{ site: "a", hours: [...older, ...recent] }], T)).toEqual(
+      summarize([{ site: "a", hours: recent }], T),
+    );
   });
 
   it("flags silent trackers accurately", () => {
     expect(isTrackerSilent(0, 0)).toBe(false);
-    expect(isTrackerSilent(5, 0)).toBe(true);
-    expect(isTrackerSilent(5, 3)).toBe(false);
-    expect(isTrackerSilent(0, 3)).toBe(false);
+    expect(isTrackerSilent(5, 0)).toBe(false);
+    expect(isTrackerSilent(19, 0)).toBe(false);
+    expect(isTrackerSilent(20, 0)).toBe(true);
+    expect(isTrackerSilent(20, 1)).toBe(false);
 
     const { sites } = summarize(
       [
-        { site: "gone", hours: [row(T - 30, 2, 2, 4), row(T - 24, 1, 1, 3)] },
-        { site: "live", hours: [row(T - 30, 2, 2, 4), row(T - 1, 1, 1, 1)] },
+        { site: "gone", hours: [row(T - 30, 9, 9, 15), row(T - 24, 6, 6, 10)] },
+        { site: "quiet", hours: [row(T - 30, 7)] },
+        { site: "live", hours: [row(T - 30, 9, 9, 25), row(T - 1, 1, 1, 1)] },
         { site: "empty", hours: [] },
-        { site: "old", hours: [row(T - 48, 9, 9, 9)] },
+        { site: "old", hours: [row(T - 48, 25)] },
       ],
       T,
     );
     const by = Object.fromEntries(sites.map((s) => [s.site, s]));
     expect(by.gone.silent).toBe(true);
     expect(by.gone.views).toBe(0);
-    expect(by.gone.previousViews).toBe(7);
+    expect(by.gone.previousViews).toBe(25);
+    expect(by.quiet).toMatchObject({ silent: false, isNewSite: false, previousViews: 7 });
     expect(by.live.silent).toBe(false);
     expect(by.live.views).toBe(1);
     expect(by.empty.silent).toBe(false);

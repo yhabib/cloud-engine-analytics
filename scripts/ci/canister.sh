@@ -9,42 +9,72 @@ moc="$(mops toolchain bin moc)"
 # shellcheck disable=SC2046
 "$moc" --check -Werror src/main.mo $(mops sources)
 
+# `${x[@]+"${x[@]}"}` below: bash 3.2 (macOS) stops at an empty array without it.
 tmp="$(mktemp -d)"
-test_pid=""
-bench_pid=""
+names=()
+pids=()
 cleanup() {
   # A negative pid is the process group: mops and the processes that it started.
   # SIGKILL, because the pocket-ic server continues to run after SIGTERM and SIGINT.
-  if [ -n "$test_pid" ]; then kill -KILL -- "-$test_pid" 2>/dev/null || true; fi
-  if [ -n "$bench_pid" ]; then kill -KILL -- "-$bench_pid" 2>/dev/null || true; fi
+  for pid in ${pids[@]+"${pids[@]}"}; do
+    if [ -n "$pid" ]; then kill -KILL -- "-$pid" 2>/dev/null || true; fi
+  done
   rm -rf "$tmp"
 }
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
+# The benches give the same instruction counts for the same input, so they run only when a file that they
+# read is not the same as on main. The mops version is pinned here, because the global one can change.
+bench_mops="ic-mops@3.9.0"
+benches=()
+if bash ../scripts/unchanged.sh canister/src canister/bench canister/mops.toml canister/mops.lock \
+  scripts/ci/canister.sh scripts/unchanged.sh; then
+  echo "--> mops bench: skipped, its input is the same as on main"
+else
+  shopt -s nullglob
+  benches=(bench/*.bench.mo)
+  shopt -u nullglob
+  [ "${#benches[@]}" -gt 0 ] || { echo "no bench files in canister/bench" >&2; exit 1; }
+  # npx in the jobs below then finds the package in its cache.
+  npx --yes "$bench_mops" --version
+fi
+
+# Two `mops bench` in one folder delete the build files of each other. So each bench file runs in its
+# own copy of the canister, and the copy has only this bench file.
+for file in ${benches[@]+"${benches[@]}"}; do
+  copy="$tmp/$(basename "$file" .bench.mo)"
+  mkdir -p "$copy/bench"
+  cp -r mops.toml mops.lock src "$copy/"
+  cp "$file" "$copy/bench/"
+done
+
 # The tests and the benches run at the same time. `set -m` gives each job its own process group, so
 # cleanup can stop all of it. The output goes to files, so that the lines do not mix.
 set -m
-mops test >"$tmp/test.log" 2>&1 </dev/null &
-test_pid=$!
-mops bench >"$tmp/bench.log" 2>&1 </dev/null &
-bench_pid=$!
+names+=("mops test")
+mops test >"$tmp/0.log" 2>&1 </dev/null &
+pids+=("$!")
+for file in ${benches[@]+"${benches[@]}"}; do
+  name="$(basename "$file" .bench.mo)"
+  (cd "$tmp/$name" && exec npx --yes "$bench_mops" bench) >"$tmp/${#names[@]}.log" 2>&1 </dev/null &
+  pids+=("$!")
+  names+=("mops bench $name")
+done
 set +m
 
-test_status=0
-wait "$test_pid" || test_status=$?
-test_pid=""
-bench_status=0
-wait "$bench_pid" || bench_status=$?
-bench_pid=""
-
-echo "--> mops test (exit $test_status)"
-cat "$tmp/test.log"
-echo "--> mops bench (exit $bench_status)"
-cat "$tmp/bench.log"
-if [ "$test_status" -ne 0 ] || [ "$bench_status" -ne 0 ]; then
-  echo "mops test exit code: $test_status, mops bench exit code: $bench_status" >&2
+failed=""
+for i in "${!names[@]}"; do
+  status=0
+  wait "${pids[$i]}" || status=$?
+  pids[i]=""
+  echo "--> ${names[$i]} (exit $status)"
+  cat "$tmp/$i.log"
+  [ "$status" -eq 0 ] || failed="$failed, ${names[$i]} (exit $status)"
+done
+if [ -n "$failed" ]; then
+  echo "failed: ${failed#, }" >&2
   exit 1
 fi
 

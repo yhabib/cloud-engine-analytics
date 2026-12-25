@@ -36,10 +36,7 @@ export type PreviousPeriod =
     };
 
 export type Compare =
-  | { mode: "off" }
-  | { mode: "previous" }
-  | { mode: "year" }
-  | { mode: "custom"; from: number; to: number };
+  { mode: "off" } | { mode: "previous" } | { mode: "year" } | { mode: "custom"; from: number; to: number };
 export const DEFAULT_COMPARE: Compare = { mode: "previous" };
 export type ComparedPeriod = PreviousPeriod & { label: string; dates: string };
 

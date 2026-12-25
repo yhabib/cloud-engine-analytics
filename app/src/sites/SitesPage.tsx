@@ -20,7 +20,6 @@ import { readShape, writeShape } from "../lib/shape.ts";
 import { DEFAULT_SORT, filterSites, hourLabel, siteSummary, SORTS, type SortId, sortSites } from "../lib/overview.ts";
 import { settingsPath } from "../lib/shared.ts";
 import { shortcutOf } from "../lib/shortcuts.ts";
-import { CanisterStatus } from "./CanisterStatus.tsx";
 import { CreateSite } from "./CreateSite.tsx";
 import { InviteAccept } from "./InviteAccept.tsx";
 import { SiteRow, SitesLoading } from "./SiteRow.tsx";
@@ -29,8 +28,8 @@ import { useOverview } from "./useOverview.ts";
 const NO_CANISTER =
   "This app does not know its analytics canister. Build it with ANALYTICS_CANISTER_ID, deploy it with icp deploy next to the analytics canister, or add ?canister=<canister-id> to the address for development.";
 
-// An owner with this many sites or fewer gets an "Add a site" row, so a short list does not leave the page empty.
-const ADD_ROW_MAX = 3;
+// With this many sites or fewer, the whole list is in view: the page has no search and no sort.
+const FEW_SITES = 3;
 
 // A signed-in user who is not an owner sees only the sites that they may read. The note says so,
 // and it does not say how many other sites there are.
@@ -86,7 +85,7 @@ export function SitesPage() {
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
 
-  const [query, setQuery] = useState("");
+  const [typed, setQuery] = useState("");
   const [sort, setSort] = useState<SortId>(DEFAULT_SORT);
   const [hour, setHour] = useState<number | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -122,6 +121,8 @@ export function SitesPage() {
     if (ready) prefetchSitePage();
   }, [ready]);
 
+  // A text stays in the state when the field goes, for example after a sign-out. It must not filter a short list.
+  const query = rows > FEW_SITES ? typed : "";
   const visibleSites = useMemo(() => {
     if (state.status !== "ready") return [];
     return sortSites(filterSites(state.sites, query), sort);
@@ -140,38 +141,42 @@ export function SitesPage() {
   }, [canisterId, state.status, visibleSites.length, query]);
 
   // "wait": the owner is not known yet, and the button keeps its room.
-  const renderTools = (owner: boolean | "wait") => (
+  const renderTools = (owner: boolean | "wait", find: boolean) => (
     <>
-      <div class="sites-search">
-        <label class="visually-hidden" for="site-search">
-          Search sites
-        </label>
-        <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" aria-hidden="true">
-          <circle cx="7" cy="7" r="4.5" />
-          <path d="m10.5 10.5 3 3" stroke-linecap="round" />
-        </svg>
-        <input
-          ref={searchRef}
-          type="search"
-          id="site-search"
-          class="input"
-          data-site-search
-          placeholder="Search sites"
-          value={query}
-          onInput={(e) => {
-            setQuery(e.currentTarget.value);
-            setHour(null);
-          }}
-        />
-        <kbd>/</kbd>
-      </div>
-      <fieldset class="sites-sort" aria-label="Sort sites">
-        {SORTS.map(({ id, label }) => (
-          <button key={id} type="button" aria-pressed={sort === id} onClick={() => setSort(id)}>
-            {label}
-          </button>
-        ))}
-      </fieldset>
+      {find && (
+        <>
+          <div class="sites-search">
+            <label class="visually-hidden" for="site-search">
+              Search sites
+            </label>
+            <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" aria-hidden="true">
+              <circle cx="7" cy="7" r="4.5" />
+              <path d="m10.5 10.5 3 3" stroke-linecap="round" />
+            </svg>
+            <input
+              ref={searchRef}
+              type="search"
+              id="site-search"
+              class="input"
+              data-site-search
+              placeholder="Search sites"
+              value={typed}
+              onInput={(e) => {
+                setQuery(e.currentTarget.value);
+                setHour(null);
+              }}
+            />
+            <kbd>/</kbd>
+          </div>
+          <fieldset class="sites-sort" aria-label="Sort sites">
+            {SORTS.map(({ id, label }) => (
+              <button key={id} type="button" aria-pressed={sort === id} onClick={() => setSort(id)}>
+                {label}
+              </button>
+            ))}
+          </fieldset>
+        </>
+      )}
       {owner === "wait" ? (
         <span class="button button--primary is-waiting" aria-hidden="true">
           Add site
@@ -189,6 +194,10 @@ export function SitesPage() {
   // The owner is known after the first answer. Until then a signed-in visitor counts as one.
   const [hint] = useState(signedInHint);
   const mayOwn = auth.ready ? auth.signedIn : hint;
+  // The count of sites of the last visit in this tab, or 1.
+  const lastCount = Math.min(Math.max(Math.floor(Number(readShape(mayOwn))) || 1, 1), 100);
+  const siteCount =
+    state.status === "ready" ? rows : state.status === "loading-overview" ? state.ids.length : lastCount;
   // A load that ends in another answer than "not an owner" ends the owner check.
   if (state.status !== "loading" && state.status !== "not-owner") {
     ownerCheck.asked = false;
@@ -250,6 +259,7 @@ export function SitesPage() {
                     site={site}
                     canister={canister}
                     canisterId={canisterId}
+                    owner={state.owner}
                     hour={hour}
                     onHour={setHour}
                   />
@@ -260,25 +270,13 @@ export function SitesPage() {
                   No site matches your search.
                 </p>
               )}
-              {state.owner && !searching && state.sites.length <= ADD_ROW_MAX && (
-                <a class="s-add" data-add-row href={addSiteLink(canister)}>
-                  <span aria-hidden="true">+</span> Add a site
-                </a>
-              )}
             </>
           ) : (
-            <>
-              <SitesLoading
-                ids={state.status === "loading-overview" ? state.ids : null}
-                count={Math.min(Math.max(Math.floor(Number(readShape(mayOwn))) || 1, 1), 100)}
-                hosts={state.status === "loading-overview" ? state.owner : mayOwn}
-              />
-              {state.status === "loading-overview" && state.owner && state.ids.length <= ADD_ROW_MAX && (
-                <span class="s-add is-waiting" aria-hidden="true">
-                  + Add a site
-                </span>
-              )}
-            </>
+            <SitesLoading
+              ids={state.status === "loading-overview" ? state.ids : null}
+              count={lastCount}
+              hosts={state.status === "loading-overview" ? state.owner : mayOwn}
+            />
           )}
         </div>
         {/* Under the list, so that the list keeps its place when the note comes. */}
@@ -286,8 +284,6 @@ export function SitesPage() {
           !state.owner &&
           auth.signedIn &&
           (ownerCheck.hasOwner === false ? <NoOwnerNote canister={canister} /> : <ViewerNote />)}
-        {state.status === "ready" && state.resources && <CanisterStatus resources={state.resources} />}
-        {state.status === "loading-overview" && state.owner && <CanisterStatus resources={null} />}
       </div>
     );
   } else if (state.status === "empty-owner" && client) {
@@ -345,7 +341,11 @@ export function SitesPage() {
       <main class="dash-wrap dash-main" id="content" tabIndex={-1}>
         <div class="sites-top" data-sites-head>
           <h1 class="sites-title">Sites</h1>
-          {list && renderTools(state.status !== "loading" && state.owner ? true : mayOwn ? "wait" : false)}
+          {list &&
+            renderTools(
+              state.status !== "loading" && state.owner ? true : mayOwn ? "wait" : false,
+              siteCount > FEW_SITES,
+            )}
         </div>
         {list && (
           <p class="sites-sum" data-sites-summary>

@@ -1,6 +1,7 @@
 [toolchain]
 moc = "1.14.0"
 pocket-ic = "16.1.0"
+wasmtime = "33.0.0"
 
 [dependencies]
 core = "2.6.0"

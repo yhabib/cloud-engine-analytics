@@ -149,14 +149,6 @@ const LOADS: {
   { name: "site page, private and signed out", url: "/site/?id=shop", ready: "main", seed: { "e2e-signed-out": "1" } },
   { name: "site page, an error", url: "/site/?id=landing", ready: "main", seed: { ...BACK, "e2e-fail-stats": "1" } },
   { name: "sites page", url: "/", ready: "[data-site-card]", seed: BACK },
-  // The row of a site with no page view yet holds the snippet. It is higher than the row that waits, so the footer moves.
-  {
-    name: "sites page, 4 sites",
-    url: "/",
-    ready: "[data-site-card]",
-    seed: { ...BACK, "e2e-ledger-sites": "1" },
-    limit: 0.005,
-  },
   {
     name: "sites page, low memory",
     url: "/",
@@ -214,6 +206,35 @@ for (const viewport of VIEWPORTS) {
         await expectNoShift(page, load.limit);
       });
     }
+  });
+}
+
+// The search and the sort show with four sites or more. The first load in a tab does not know the count: on a phone the
+// tools come above the list, and it moves down one time. The next load knows the count.
+// The row of a site with no page view holds the snippet. It is higher than the row that waits, so the footer moves.
+const SNIPPET_LIMIT = 0.005;
+for (const viewport of VIEWPORTS) {
+  test.describe(`${viewport.width} px`, () => {
+    test.use({ viewport });
+
+    test("sites page, 4 sites: the list moves one time at most at the first load, and not at the next one", async ({
+      page,
+    }) => {
+      await slowPage(page, { ...BACK, "e2e-ledger-sites": "1" });
+      await page.goto("/");
+      await expect(page.locator("[data-site-card]")).toHaveCount(4);
+      await quiet(page);
+      if (viewport.width >= 900) await expectNoShift(page, SNIPPET_LIMIT);
+      const large = await page.evaluate(
+        (limit) => window.__shifts.filter((s) => !s.input && s.value > limit).length,
+        SNIPPET_LIMIT,
+      );
+      expect(large).toBeLessThanOrEqual(1);
+      await page.reload();
+      await expect(page.locator("[data-site-card]")).toHaveCount(4);
+      await quiet(page);
+      await expectNoShift(page, SNIPPET_LIMIT);
+    });
   });
 }
 

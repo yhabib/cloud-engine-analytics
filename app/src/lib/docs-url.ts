@@ -12,6 +12,7 @@ const README_PARTS: Record<string, string> = {
   "csp-title": "tracker",
   "optout-title": "keep-your-own-visits-out",
   "docs-localhost": "test-on-localhost",
+  "docs-auto-events": "outbound-links-and-downloads",
 };
 
 /** The docs link without its fragment, plus `#part`. On the README, the heading that covers the part. */
