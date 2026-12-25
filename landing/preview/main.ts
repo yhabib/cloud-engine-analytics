@@ -9,7 +9,7 @@ import { mountScrub } from "./scrub.ts";
 const el = document.getElementById("preview");
 if (el) {
   let ready: { stats: PanelStats; you: boolean } | null = null;
-  const state: { range: PanelRange; metric: PanelMetric } = { range: "7d", metric: "visitors" };
+  const state: { range: PanelRange; metric: PanelMetric } = { range: "30d", metric: "visitors" };
 
   const mountChart = (stats: PanelStats) => {
     const chart = el.querySelector<HTMLElement>(".land-panel-chart");

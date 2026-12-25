@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <title>Cloud Engine Analytics: web analytics that never leaves your engine</title>
-<meta name="description" content="Privacy-first web analytics that runs on your own ICP cloud engine. No cookies, no consent banner, no third party. The data stays in a canister that you own.">
+<meta name="description" content="Privacy-first web analytics that runs on your own ICP cloud engine. One file, no terminal. No cookies, no third party, no extra bill.">
 <link rel="canonical" href="%LANDING_URL%/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Cloud Engine Analytics">
 <meta property="og:title" content="Analytics that never leaves your engine.">
-<meta property="og:description" content="Privacy-first web analytics that runs on your own ICP cloud engine. No cookies, no consent banner, no third party. The data stays in a canister that you own.">
+<meta property="og:description" content="Privacy-first web analytics that runs on your own ICP cloud engine. One file, no terminal. No cookies, no third party, no extra bill.">
 <meta property="og:url" content="%LANDING_URL%/">
 <meta property="og:image" content="%LANDING_URL%/og.png">
 <meta property="og:image:width" content="1200">
@@ -18,14 +18,15 @@
 <meta property="og:image:alt" content="Cloud Engine Analytics: analytics that never leaves your engine.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Analytics that never leaves your engine.">
-<meta name="twitter:description" content="Privacy-first web analytics that runs on your own ICP cloud engine. No cookies, no consent banner, no third party. The data stays in a canister that you own.">
+<meta name="twitter:description" content="Privacy-first web analytics that runs on your own ICP cloud engine. One file, no terminal. No cookies, no third party, no extra bill.">
 <meta name="twitter:image" content="%LANDING_URL%/og.png">
 <meta name="twitter:image:alt" content="Cloud Engine Analytics: analytics that never leaves your engine.">
 <!-- land:jsonld -->
 <!-- shell:theme -->
 <link rel="stylesheet" href="/styles.css">
-<script defer src="/tracker.js" data-site-id="landing" data-canister-url="%ANALYTICS_URL%"></script>
+<script defer src="/tracker.auto.js" data-site-id="landing" data-auto-events="outbound,downloads" data-canister-url="%ANALYTICS_URL%"></script>
 <script type="module" src="/ui/copy.js"></script>
+<script type="module" src="/menu.js"></script>
 <script type="module" src="/preview.js"></script>
 <script type="module" src="/receipt.js"></script>
 </head>
@@ -38,6 +39,7 @@
 <p class="land-lede">Two canisters on <b>your own <a href="https://opencloud.org" target="_blank" rel="noopener">cloud engine</a></b> count the visits and keep the data. No cookies, no third party, no extra bill.</p>
 <div class="land-cta">
 <a class="dash-pill land-pill-big" href="#install">Install it</a>
+<a class="land-link" href="%APP_URL%/site/?id=landing" target="_blank" rel="noopener">Live dashboard</a>
 </div>
 </div>
 <div class="land-panel" id="preview" data-canister="%ANALYTICS_ID%" data-site="landing"><!-- land:preview --></div>
@@ -65,7 +67,7 @@
 <div>
 <p class="land-eyebrow"><b>02</b> The receipt</p>
 <h2 class="land-h2" id="receipt-title">This is all that we kept about your visit.</h2>
-<p class="land-note">These values are real. Your browser read them just now, and a page view sends only these. The canister stores them as one row, with no name, no IP and no ID that lasts past the day.</p>
+<p class="land-note">These values are real. Your browser read them just now, and a page view sends only these. When you leave, one more beacon sends the time on the page and how far you scrolled. A click on a link to another site sends only the name of that site. The canister stores them as one row, with no name, no IP and no ID that lasts past the day.</p>
 <p class="land-note">At 00:00 UTC the canister deletes the salt of the day. After that, nobody can connect the row to you.</p>
 </div>
 <!-- biome-ignore lint/a11y/useSemanticElements: the agreed markup is a div with an aria-label -->
@@ -114,34 +116,37 @@
 <p>The current visitors, and the page views of the last 30 minutes.</p>
 <div class="land-ui" aria-hidden="true">
 <div class="land-now"><span class="land-online"><i></i>12 online</span><span>Realtime</span></div>
-<div class="land-bars land-bars-30"><i style="--h:12"></i><i style="--h:20"></i><i style="--h:16"></i><i style="--h:28"></i><i style="--h:22"></i><i style="--h:18"></i><i style="--h:34"></i><i style="--h:30"></i><i style="--h:24"></i><i style="--h:40"></i><i style="--h:36"></i><i style="--h:26"></i><i style="--h:44"></i><i style="--h:38"></i><i style="--h:30"></i><i style="--h:52"></i><i style="--h:46"></i><i style="--h:34"></i><i style="--h:60"></i><i style="--h:50"></i><i style="--h:42"></i><i style="--h:68"></i><i style="--h:58"></i><i style="--h:48"></i><i style="--h:80"></i><i style="--h:64"></i><i style="--h:56"></i><i style="--h:90"></i><i style="--h:72"></i><i style="--h:100"></i></div>
-<div class="land-bars-axis"><span>-30 min</span><span>Now</span></div>
+<div class="land-minutes"><svg class="land-panel-svg" aria-hidden="true" viewBox="0 0 300 100" preserveAspectRatio="none"><defs><linearGradient id="land-now-fill" x2="0" y2="1"><stop class="land-panel-fill-top" /><stop class="land-panel-fill-end" offset="1" /></linearGradient></defs><path class="land-panel-area" d="M5 100L5 88L15 80L25 84L35 72L45 78L55 82L65 66L75 70L85 76L95 60L105 64L115 74L125 56L135 62L145 70L155 48L165 54L175 66L185 40L195 50L205 58L215 32L225 42L235 52L245 20L255 36L265 44L275 10L285 28L295 0L295 100Z" fill="url(#land-now-fill)" /><path class="land-panel-line" d="M5 88L15 80L25 84L35 72L45 78L55 82L65 66L75 70L85 76L95 60L105 64L115 74L125 56L135 62L145 70L155 48L165 54L175 66L185 40L195 50L205 58L215 32L225 42L235 52L245 20L255 36L265 44L275 10L285 28L295 0" /></svg></div>
+<div class="land-minutes-axis"><span>-30 min</span><span>-20 min</span><span>-10 min</span><span>Now</span></div>
 </div>
 </div>
 <div class="land-cell">
 <h3>Where they come from</h3>
-<p>Referrers, UTM source, medium and campaign, and <code>ref</code>.</p>
+<p>Channels, referrers, UTM source, medium and campaign, and <code>ref</code>. Also countries and languages.</p>
 <div class="land-ui" aria-hidden="true">
-<div class="land-row land-w-100"><span>Direct</span><span>1,902</span></div>
-<div class="land-row land-w-58"><span>t.co</span><span>1,104</span></div>
-<div class="land-row land-w-33"><span>forum.dfinity.org</span><span>631</span></div>
+<div class="land-row-head"><span>Channel</span><span>Visitors</span><span>Share</span></div>
+<div class="land-row land-w-100"><span>Direct</span><b>1,902</b><small>45&#37;</small></div>
+<div class="land-row land-w-58"><span>Social</span><b>1,104</b><small>26&#37;</small></div>
+<div class="land-row land-w-33"><span>Referral</span><b>631</b><small>15&#37;</small></div>
 </div>
 </div>
 <div class="land-cell">
 <h3>What they read</h3>
-<p>Top pages, entry pages, exit pages, bounce rate. Path patterns keep IDs out of the data.</p>
+<p>Top, entry and exit pages, and bounce rate. The auto script adds time on page and scroll depth. Path patterns keep IDs out of the data.</p>
 <div class="land-ui" aria-hidden="true">
-<div class="land-row land-w-100"><code>/</code><span>5,120</span></div>
-<div class="land-row land-w-47"><code>/proposal/:id</code><span>2,406</span></div>
-<div class="land-row land-w-29"><code>/docs/</code><span>1,488</span></div>
+<div class="land-row-head"><span>Page</span><span>Visitors</span><span>Share</span></div>
+<div class="land-row land-w-100"><code>/</code><b>2,610</b><small>49&#37;</small></div>
+<div class="land-row land-w-49"><code>/proposal/:id</code><b>1,284</b><small>24&#37;</small></div>
+<div class="land-row land-w-31"><code>/docs/</code><b>806</b><small>15&#37;</small></div>
 </div>
 </div>
 <div class="land-cell">
 <h3>What they do</h3>
-<p>One line sends an event. You see the count, the visitors and the conversion rate.</p>
+<p>One line sends an event. The auto script can send outbound links and downloads. Goals and funnels show the conversions.</p>
 <div class="land-ui" aria-hidden="true">
 <div class="land-snip">cea.track(<em>"wallet_connect"</em>, <em>"plug"</em>)</div>
-<div class="land-row"><span>wallet_connect <small>plug</small></span><span>412 <small>9.8&#37;</small></span></div>
+<div class="land-row-head"><span>Event</span><span>Visitors</span><span>Rate</span></div>
+<div class="land-row land-w-100"><span>wallet_connect:plug</span><b>412</b><small>10&#37;</small></div>
 </div>
 </div>
 <div class="land-cell land-cell-w3">
@@ -159,9 +164,10 @@
 </div>
 <div class="land-cell land-cell-w3">
 <h3>Who can see it</h3>
-<p>Only the owners. Add a team member as a read-only viewer of one site. Or make a dashboard public with one switch.</p>
-<div class="land-ui" aria-hidden="true">
-<div class="land-row"><span>my-app <small>public dashboard</small></span><span class="land-switch"></span></div>
+<p>Only the owners. Invite a person with a link, as an owner or as a read-only viewer of one site. Or make a dashboard public with one switch.</p>
+<div class="land-ui" aria-hidden="true" inert>
+<div class="land-row"><span>my-app <small>public dashboard</small></span><input type="checkbox" class="switch" checked></div>
+<div class="land-row"><span>Invite link <small>viewer of my-app</small></span><span>one use, 7 days</span></div>
 <div class="land-row"><span>2 owners, 3 viewers</span><span>Internet Identity</span></div>
 </div>
 </div>
@@ -265,6 +271,7 @@
 </ol>
 <p class="land-note">You need an engine and its console. You do not need a terminal, git, Node.js or a compiler.</p>
 <p class="land-note">An upgrade uses the <code>icp</code> CLI. Do not upload the bundle a second time: a second upload makes new canisters. <a href="/docs/#upgrade">How to upgrade</a></p>
+<p class="land-note">The <a href="%GITHUB_URL%/releases/latest" target="_blank" rel="noopener">release page</a> has the notes and the checksums of the bundle.</p>
 <p class="land-note"><a href="/docs/#install-title">Read the install guide</a></p>
 </div>
 <div class="land-install-side">

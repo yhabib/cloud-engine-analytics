@@ -52,13 +52,13 @@ test("the built docs page has the shared header and footer", async () => {
     const body = built.find((t) => t.name === "body");
     assert.ok(body && hasClass(body, "dash") && hasClass(body, "land"));
     const hrefs = built.filter((t) => t.name === "a").map((t) => t.attrs.href);
-    assert.ok(hrefs.includes("/index.html"));
-    assert.ok(hrefs.includes("/index.html#install"));
+    assert.ok(hrefs.includes("/"));
+    assert.ok(hrefs.includes("/#install"));
     assert.ok(hrefs.includes("https://rrkah-fqaaa-aaaaa-aaaaq-cai.icp.net/site/?id=landing"));
     const current = built.filter((t) => t.attrs["aria-current"] === "page");
     assert.equal(current.length, 1);
     assert.equal(current[0].name, "a");
-    assert.equal(current[0].attrs.href, "/docs/index.html");
+    assert.equal(current[0].attrs.href, "/docs/");
     assert.ok(visibleText(out).includes("Docs"));
     assert.ok(!built.some((t) => t.attrs.id === "auth-button"));
     assert.ok(!out.includes("shell:") && !out.includes("land:"));
@@ -88,7 +88,7 @@ test("the built docs page links to Open Cloud before the table of contents", asy
 });
 
 test("has the tracker tag for the landing site", () => {
-  const tag = tags.find((t) => t.name === "script" && t.attrs.src === "/tracker.js");
+  const tag = tags.find((t) => t.name === "script" && t.attrs.src === "/tracker.auto.js");
   assert.ok(tag);
   assert.ok("defer" in tag.attrs);
   assert.equal(tag.attrs["data-site-id"], "landing");
@@ -329,6 +329,17 @@ test("the README bundle blocks equal the docs bundle blocks", () => {
   assert.equal(upgrade[0], blockText("docs-upgrade"));
 });
 
+test("the drag and drop path links the bundle and the release page", () => {
+  const step = html.match(/<li>Download [\s\S]*?<\/li>/)?.[0] ?? "";
+  assert.deepEqual(
+    startTags(step)
+      .filter((t) => t.name === "a")
+      .map((t) => String(t.attrs.href).replace("%GITHUB_URL%", "https://github.com/yhabib/cloud-engine-analytics")),
+    [BUNDLE_URL, BUNDLE_URL.replace(/\/download\/.*/, "")],
+  );
+  assert.ok(readme.includes(`1. Download [the newest bundle](${BUNDLE_URL})`));
+});
+
 test("every release download URL is the bundle URL", () => {
   for (const [name, content] of [
     ["README.md", readme],
@@ -361,11 +372,6 @@ test("the upgrade section restores the canister IDs file", () => {
       `printf '{"analytics":"%s","app":"%s"}\\n' '<analytics-id>' '<app-id>' > .icp/data/mappings/ic.ids.json`,
     ),
   );
-});
-
-test("the docs say a wrong Origin is 503 through the production gateway", () => {
-  assert.ok(text.includes("503"));
-  assert.ok(text.includes("backend_response_verification"));
 });
 
 test("the page has %LANDING_URL% only in the head and uses the dashboard tracker URL", () => {

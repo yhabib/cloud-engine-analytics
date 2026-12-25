@@ -11,6 +11,7 @@ export type SiteSummary = {
   views: number;
   previousViews: number;
   silent: boolean;
+  // No page view in the whole range of the overview.
   isNewSite: boolean;
   host?: string;
 };
@@ -31,11 +32,16 @@ export const SORTS: readonly { id: SortId; label: string }[] = [
 ];
 export const DEFAULT_SORT: SortId = "visitors";
 
+// The days of hourly totals that the canister keeps (`keptHours` in canister/src/Hourly.mo).
+export const OVERVIEW_DAYS = 8;
+// With fewer page views in the 24 hours before, a day with none is normal and not a sign of a broken tag.
+export const SILENT_MIN_VIEWS = 20;
+
 const HOUR_MS = 3600000;
 
 export function overviewRange(nowMs: number): { fromHour: number; toHour: number } {
   const toHour = Math.floor(nowMs / HOUR_MS);
-  return { fromHour: toHour - 47, toHour };
+  return { fromHour: toHour - OVERVIEW_DAYS * 24 + 1, toHour };
 }
 
 export function changePercent(previous: number, current: number): number | null {
@@ -95,7 +101,7 @@ function windows(hours: readonly HourRow[], toHour: number) {
 }
 
 export function isTrackerSilent(previousViews: number, views: number): boolean {
-  return previousViews > 0 && views === 0;
+  return previousViews >= SILENT_MIN_VIEWS && views === 0;
 }
 
 function metric(value: number, previous: number): MetricSummary {
@@ -122,7 +128,7 @@ export function summarize(entries: readonly SiteHours[], toHour: number): { site
       views: w.last.views,
       previousViews: w.prev.views,
       silent: isTrackerSilent(w.prev.views, w.last.views),
-      isNewSite: w.last.visitors === 0 && w.prev.visitors === 0 && w.last.views === 0 && w.prev.views === 0,
+      isNewSite: !hours.some((row) => row.views > 0),
     };
   });
   const ratio = (m: Totals) => (m.sessions === 0 ? 0 : m.views / m.sessions);

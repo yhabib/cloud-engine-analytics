@@ -11,6 +11,12 @@
   font-family: var(--font-dash);
 }
 
+@media (min-width: 901px) {
+  .land-panel {
+    margin-top: 0;
+  }
+}
+
 .land-panel-top {
   display: flex;
   flex-wrap: wrap;

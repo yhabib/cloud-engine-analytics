@@ -68,12 +68,12 @@ test("the numbers do not move the page when they arrive", async ({ page }) => {
 
 const dayRe = "(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), [A-Z][a-z]{2} \\d{1,2}";
 
-test("the panel shows the week pressed, with the axis of a week", async ({ page }) => {
+test("the panel shows 30 days pressed, with the axis of 30 days", async ({ page }) => {
   await page.goto(`${base}/`);
   const panel = page.locator("#preview");
   await expect(panel.locator(".land-panel-line").first()).toBeVisible();
-  await expect(panel.locator('[data-range="7d"]')).toHaveAttribute("aria-pressed", "true");
-  await expect(panel.locator(".land-panel-axis-label")).toHaveCount(7);
+  await expect(panel.locator('[data-range="30d"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(panel.locator(".land-panel-axis-label")).toHaveCount(5);
   await expect(panel.locator(".land-panel-axis-label--end")).toHaveText("Today");
   await expect(panel.locator(".land-panel-line--partial")).toHaveCount(1);
 });
@@ -83,13 +83,13 @@ test("the range and metric switches change the tiles and the chart", async ({ pa
   const panel = page.locator("#preview");
   const visitors = panel.locator('[data-metric="visitors"] strong');
   await expect(panel.locator(".land-panel-line").first()).toBeVisible();
-  const week = await visitors.innerText();
+  const month = await visitors.innerText();
 
-  await panel.getByRole("button", { name: /30 days/ }).click();
-  await expect(panel.locator('[data-range="30d"]')).toBeFocused();
-  await expect(panel.locator('[data-range="30d"]')).toHaveAttribute("aria-pressed", "true");
-  await expect(visitors).not.toHaveText(week);
-  await expect(panel.locator(".land-panel-axis-label")).toHaveCount(5);
+  await panel.getByRole("button", { name: /7 days/ }).click();
+  await expect(panel.locator('[data-range="7d"]')).toBeFocused();
+  await expect(panel.locator('[data-range="7d"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(visitors).not.toHaveText(month);
+  await expect(panel.locator(".land-panel-axis-label")).toHaveCount(7);
 
   await panel.getByRole("button", { name: /Page views/ }).click();
   await expect(panel.locator('[data-metric="views"]')).toBeFocused();

@@ -1,6 +1,6 @@
 {
   "name": "cloud-engine-analytics",
-  "version": "0.1.0",
+  "version": "0.2.2",
   "description": "Privacy-friendly, cookie-free web analytics tracker for sites on the Internet Computer, sending to a self-hosted analytics canister.",
   "license": "Apache-2.0",
   "repository": {
@@ -35,7 +35,7 @@
   },
   "devDependencies": {
     "esbuild": "0.28.2",
-    "typescript": "7.0.2",
+    "typescript": "7.1.2",
     "vitest": "5.1.2"
   },
   "types": "./lib/index.d.ts",

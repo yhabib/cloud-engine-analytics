@@ -52,12 +52,13 @@ const labelledSection = (id: string): ClosedElement => {
 };
 const links = (markup: string) => elements(markup, "a").map(({ attrs, content }) => [attrs.href, visibleText(content)]);
 
-test("index.html scripts: one inline theme script, one deferred classic tracker, three modules", () => {
+test("index.html scripts: one inline theme script, one deferred classic tracker, four modules", () => {
   assert.equal(html.match(/<!-- shell:theme -->/g)?.length, 1);
   const scripts = tags.filter((t) => t.name === "script");
   const classic = scripts.filter((t) => t.attrs.type === undefined || t.attrs.type === "text/javascript");
   assert.equal(classic.length, 1);
-  assert.equal(classic[0].attrs.src, "/tracker.js");
+  assert.equal(classic[0].attrs.src, "/tracker.auto.js");
+  assert.equal(classic[0].attrs["data-auto-events"], "outbound,downloads");
   assert.notEqual(classic[0].attrs.defer, undefined);
   assert.equal(classic[0].attrs["data-site-id"], "landing");
   assert.equal(classic[0].attrs["data-canister-url"], "%ANALYTICS_URL%");
@@ -66,6 +67,7 @@ test("index.html scripts: one inline theme script, one deferred classic tracker,
     others.map((t) => [t.attrs.type, t.attrs.src]),
     [
       ["module", "/ui/copy.js"],
+      ["module", "/menu.js"],
       ["module", "/preview.js"],
       ["module", "/receipt.js"],
     ],
@@ -146,7 +148,7 @@ test("receipt section: heading, paragraphs and slip", () => {
   const texts = elements(content, "p").map(elementText);
   assert.ok(
     texts.includes(
-      "These values are real. Your browser read them just now, and a page view sends only these. The canister stores them as one row, with no name, no IP and no ID that lasts past the day.",
+      "These values are real. Your browser read them just now, and a page view sends only these. When you leave, one more beacon sends the time on the page and how far you scrolled. A click on a link to another site sends only the name of that site. The canister stores them as one row, with no name, no IP and no ID that lasts past the day.",
     ),
   );
   assert.ok(
@@ -283,6 +285,9 @@ test("install section: eyebrow, heading, four steps, needs line and guide link",
   assert.equal(download.length, 1);
   assert.equal(download[0].attrs.href, "%GITHUB_URL%/releases/latest/download/cloud-engine-analytics.icp");
   assert.ok(classes(download[0].attrs).includes("dash-pill"));
+  assert.ok(
+    links(install.content).some(([href, label]) => href === "%GITHUB_URL%/releases/latest" && label === "release page"),
+  );
   assert.ok(links(install.content).some(([href, label]) => href === "/docs/#upgrade" && label === "How to upgrade"));
   const cli = elements(install.content, "details");
   assert.equal(cli.length, 1);
@@ -408,11 +413,12 @@ test("features: the dashboard grid of seven cells", () => {
     RANGES.map((r) => r.key),
   );
   assert.ok(!content.includes("land-soon"));
-  // The cards draw what the dashboard draws: an online pill with blue minute bars, and the strip of movers.
+  // The cards draw what the dashboard draws: an online pill with a line of the minutes, and the strip of movers.
   const now = cells[1].content;
   assert.match(now, /<span class="land-online"><i><\/i>12 online<\/span>/);
-  assert.equal(elements(now, "i").filter(({ attrs }) => attrs.style !== undefined).length, 30);
-  assert.ok(now.includes("<span>-30 min</span><span>Now</span>"));
+  const line = /class="land-panel-line" d="([^"]+)"/.exec(now)?.[1] ?? "";
+  assert.equal(line.match(/[ML]/g)?.length, 30);
+  assert.ok(now.includes("<span>-30 min</span><span>-20 min</span><span>-10 min</span><span>Now</span>"));
   const changed = cells[5].content;
   assert.deepEqual(
     elements(changed, "span")
@@ -421,9 +427,12 @@ test("features: the dashboard grid of seven cells", () => {
     ["▲ +270 Page /", "▲ +184 Referrer t.co", "▼ −216 Browser Chrome", "▲ +96 Country Switzerland"],
   );
   assert.doesNotMatch(content, /spike/i);
-  assert.ok(!content.includes("land-bars-12") && !content.includes("land-bars-18"));
+  assert.ok(!content.includes("land-bars"));
+  assert.match(cells[6].content, /Invite a person with a link/);
   assert.ok(
-    content.includes("<p>Top pages, entry pages, exit pages, bounce rate. Path patterns keep IDs out of the data.</p>"),
+    content.includes(
+      "<p>Top, entry and exit pages, and bounce rate. The auto script adds time on page and scroll depth. Path patterns keep IDs out of the data.</p>",
+    ),
   );
   const rules = cssRules(readStyle("landing"));
   const bento = rules.find((r) => r.media === null && r.selectors.includes(".land .land-bento"))?.decls;
@@ -611,7 +620,7 @@ test("build fills the canister URLs", async () => {
     );
     assert.ok(!built.includes("%"));
     const hrefs = tags.filter((t) => t.name === "a").map((t) => t.attrs.href);
-    assert.ok(hrefs.includes("/index.html") && !built.includes("/dashboard.html"));
+    assert.ok(hrefs.includes("/") && !built.includes("/dashboard.html"));
   } finally {
     rmSync(out, { recursive: true, force: true });
   }
@@ -741,7 +750,7 @@ test("built index.html has one header, one footer, the nav and the theme button"
     ["#features", "Features"],
     ["#compare", "Compare"],
     ["#install", "Install"],
-    ["/docs/index.html", "Docs"],
+    ["/docs/", "Docs"],
     [GITHUB_URL, "GitHub"],
   ]);
   for (const id of ["zero", "compare", "features", "install"]) {
@@ -774,6 +783,7 @@ test("built hero has the headline, the lede and the install actions", async () =
   assert.deepEqual(links(hero.content), [
     ["https://opencloud.org", "cloud engine"],
     ["#install", "Install it"],
+    [dashboardUrl, "Live dashboard"],
   ]);
   assert.ok(!hero.content.includes("land-cmd"));
   assert.doesNotMatch(elementText(hero), otherProducts);
@@ -855,10 +865,10 @@ test("built links go to the app and carry no canister", async () => {
       .filter((t) => t.name === "a")
       .map((t) => t.attrs.href);
     const hrefCount = (h: string): number => hrefs.filter((x) => x === h).length;
-    assert.equal(hrefCount(dashboardUrl), 4);
+    assert.equal(hrefCount(dashboardUrl), 5);
     assert.ok(!built.includes("?canister="));
-    assert.ok(hrefs.includes("/index.html"));
-    assert.equal(hrefCount("/docs/index.html"), 2);
+    assert.ok(hrefs.includes("/"));
+    assert.equal(hrefCount("/docs/"), 2);
     assert.equal(hrefCount("/docs/#csp-title"), 1);
     assert.equal(hrefCount(GITHUB_URL), 2);
     assert.ok(!built.includes("git clone"));
@@ -871,14 +881,13 @@ test("built links go to the app and carry no canister", async () => {
 test("landing.css defines the heading scale, home width and mobile nav", () => {
   const rules = cssRules(readStyle("landing"));
   const base = (selector: string) => rules.find((r) => r.media === null && r.selectors.includes(selector))?.decls;
-  assert.equal(base(".land .land-h1")?.["font-size"], "clamp(52px, 10.4vw, 160px)");
+  assert.equal(base(".land .land-h1")?.["font-size"], "clamp(52px, 8.4vw, 124px)");
   assert.equal(base(".land .land-h2")?.["font-size"], "clamp(34px, 4.6vw, 64px)");
   assert.equal(base(".land-home .dash-wrap")?.["max-width"], "1240px");
-  const mobileNav = rules.find(
-    (r) =>
-      r.media === "(max-width: 900px)" && r.selectors.includes(".land .dash-top:not(:has(.dash-nav-toggle)) .dash-nav"),
-  );
-  assert.equal(mobileNav?.decls.display, "none");
+  const mobileNav = (selector: string) =>
+    cssRules(readStyle("dash")).find((r) => r.media === "(max-width: 900px)" && r.selectors.includes(selector))?.decls;
+  assert.equal(mobileNav(".dash .dash-nav")?.display, "none");
+  assert.equal(mobileNav(".dash .dash-nav:popover-open")?.display, "flex");
 });
 
 test("landing.css uses only declared tokens and no raw colour", () => {
@@ -920,11 +929,12 @@ test("build keeps the dashboard tracker URL in the snippet", async () => {
   assert.ok(!built.includes("https://bbbbb-bb.icp.net/tracker.js"));
 });
 
-test("index.html has no inline style but the bar heights", () => {
+test("index.html has no inline style", () => {
   assert.ok(!/<style/i.test(html));
-  const styles = tags.flatMap((t) => (t.attrs.style === undefined ? [] : [t.attrs.style]));
-  assert.ok(styles.length > 0);
-  for (const style of styles) assert.match(String(style), /^--h:\d+$/);
+  assert.deepEqual(
+    tags.filter((t) => t.attrs.style !== undefined),
+    [],
+  );
 });
 
 test("landing.css hides the receipt lines only when motion is allowed", () => {

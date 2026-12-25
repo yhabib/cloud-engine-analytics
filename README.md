@@ -29,7 +29,7 @@ There are two paths. Both install the same bundle.
 
 #### Path 1: drag and drop in the engine console
 
-1. Download `cloud-engine-analytics.icp` from the [latest release](https://github.com/yhabib/cloud-engine-analytics/releases/latest).
+1. Download [the newest bundle](https://github.com/yhabib/cloud-engine-analytics/releases/latest/download/cloud-engine-analytics.icp) (`cloud-engine-analytics.icp`). The [release page](https://github.com/yhabib/cloud-engine-analytics/releases/latest) has the notes and `SHA256SUMS`.
 2. Open the page "Your apps and services" of your engine and click "Upload a bundle".
 3. Drop the file on the dialog. The dialog shows the name "Analytics" and the canister that the app opens at.
 4. Click "Install" and keep the tab open until the dialog says that the application is live.
@@ -201,7 +201,7 @@ A page view costs about 71 million cycles.
 
 ## Beacons
 
-The beacon is `POST /e?site=<id>`. The `Origin` header must be one of the origins of that site, otherwise the canister answers 403. The canister checks the site and the `Origin` in the query call, so a rejected beacon gets no update call and is not counted. The canister answers 403. Through the production gateway on the IC mainnet, the client sees 503 with the header `x-ic-error-cause: backend_response_verification` instead, because the HTTP gateway does not pass the 403 on. Locally and in PocketIC the client sees the 403. The visitor hash is the SHA-256 of `X-Real-IP`, `User-Agent`, the site ID and a random salt that changes at the local midnight of the site. Each site has its own salt, and a salt lives one local day at most (25 hours at most). Only the current salt of a site is kept, and the IP is never stored in analytics state. The rate limit of a visitor uses the visitor hash (IP, User-Agent, site and the salt of the site), so people behind one shared IP (an office, a VPN, a carrier NAT) with different browsers each get their own limit, and a limit on one site does not affect another site. A client that changes its User-Agent gets a new visitor limit, and the per-site limit of 3000 per minute still caps every site. A visitor may send 30 beacons per minute and a site 3000 per minute, otherwise the canister answers 429. The canister counts these 429 answers per site and day of the site. It stores only counts, without visitor hashes, and applies the same 396-day retention as the other stats. A beacon without `X-Real-IP`, or with an empty one, gets 400. A beacon whose `User-Agent` matches a known bot, crawler, headless browser or uptime monitor (matched case-insensitively on substrings such as `bot`, `crawler`, `spider`, `headless` and the monitor names) gets 204 and is not counted. It does not use the rate limit.
+The beacon is `POST /e?site=<id>`. The `Origin` header must be one of the origins of that site, otherwise the canister answers 403. The canister checks the site and the `Origin` in the query call, so a rejected beacon gets no update call and is not counted. The error responses of the query call are certified, so the HTTP gateway passes the 403 on to the client. The visitor hash is the SHA-256 of `X-Real-IP`, `User-Agent`, the site ID and a random salt that changes at the local midnight of the site. Each site has its own salt, and a salt lives one local day at most (25 hours at most). Only the current salt of a site is kept, and the IP is never stored in analytics state. The rate limit of a visitor uses the visitor hash (IP, User-Agent, site and the salt of the site), so people behind one shared IP (an office, a VPN, a carrier NAT) with different browsers each get their own limit, and a limit on one site does not affect another site. A client that changes its User-Agent gets a new visitor limit, and the per-site limit of 3000 per minute still caps every site. A visitor may send 30 beacons per minute and a site 3000 per minute, otherwise the canister answers 429. The canister counts these 429 answers per site and day of the site. It stores only counts, without visitor hashes, and applies the same 396-day retention as the other stats. A beacon without `X-Real-IP`, or with an empty one, gets 400. A beacon whose `User-Agent` matches a known bot, crawler, headless browser or uptime monitor (matched case-insensitively on substrings such as `bot`, `crawler`, `spider`, `headless` and the monitor names) gets 204 and is not counted. It does not use the rate limit.
 
 The tracker sends the body as `text/plain` and encodes it with `URLSearchParams` (spaces become `+`). It writes `n p r u m c f l z` in that order, then `v` when the event value is a non-empty string, then `a` (revenue amount) and `q` (revenue currency) when a custom event has a valid `revenue` object, then one `k.<name>=<text>` pair per property in `Object.keys(props)` order. When the body exceeds 2048 bytes, only `k.` pairs are dropped; `a` and `q` are never dropped. Page view beacons carry no `a`, `q` or `k.` keys, and the canister ignores revenue and properties on page views and engagement beacons.
 
@@ -220,7 +220,7 @@ Other keys are ignored. A beacon whose `e` or `d` is missing, empty, not decimal
 
 The canister stops these beacons:
 
-- A site ID that does not exist, or an `Origin` that is not allowed for the site: the canister answers 403 (through the production gateway the client sees 503 with the header `x-ic-error-cause: backend_response_verification`). Either way nothing is counted and no update call runs.
+- A site ID that does not exist, or an `Origin` that is not allowed for the site: 403. Nothing is counted and no update call runs.
 - No `X-Real-IP`, or an empty one: 400.
 - A body that does not parse, or is over 2048 bytes: 400.
 - More than 30 beacons per minute from one visitor (the hash of the IP, the User-Agent and the site; only when the IP is real): 429.
@@ -336,7 +336,7 @@ Earlier builds had their own IP-to-country table (`geo_begin`, `geo_chunk`, `geo
 
 The bounce count is correct from the first full day of the site after the canister was upgraded to the version that counts bounces. Days before that give 0 bounces. The day of that upgrade gives too few, because sessions that began before the upgrade are not counted as bounces.
 
-`rejected` is the number of beacons for the site that received HTTP 429 on the days of the site in the requested range, within the retention window. Days before the upgrade that starts counting 429 answers contribute 0.
+`rejected` is the number of beacons for the site that received HTTP 429 because of the visitor limit, on the days of the site in the requested range, within the retention window. It does not include the beacons over the site limit: the query call refuses them, and a query cannot store a count. Days before the upgrade that starts counting 429 answers contribute 0.
 
 `engagement` has one row `{ key; seconds; depth; count }` for each row of `pages` that has engagement data in the range, in the order of `pages`; a page without data has no row. Average time on page is `seconds` divided by `count`, and average scroll depth is `depth` divided by `count`, in percent. Only `tracker.auto.js` sends the engagement beacon, so the list is empty for a site that uses `tracker.js`. `filtered_stats` does not return it.
 
@@ -665,7 +665,7 @@ The build writes `app/dist/_redirects`, which rewrites `/sites`, `/sites/` and `
 
 Routes:
 
-- `/` is a grid of site cards. A search field (press `/` to focus it) filters by site ID, and a menu sorts by Most visitors or Name. Owners get an Add site button that opens the add-site form of `/settings/`. With two sites or more, an All sites card comes first. Each card shows the visitors of the last 24 hours, a sparkline and the change against the 24 hours before; the whole page loads with one `overview` call. A signed-out visitor sees the public sites and a Sign in button. A signed-in viewer sees the sites they may read and the public sites, with no Add site button and no Canister box; a signed-in user who can read no site is asked for the setup code (while there is no owner) or told to ask an owner for an invite link. With no site, an owner still sees the form to create the first one, and a signed-out visitor a note that there are none. Owners see the backend memory below the grid, the cycles as `Included in your engine` on an engine (see [Cycles](#cycles)).
+- `/` is a grid of site cards. With four sites or more, a search field (press `/` to focus it) filters by site ID, and buttons sort by Most visitors, Biggest change or Name. Owners get an Add site button that opens the add-site form of `/settings/`. With two sites or more, an All sites card comes first. Each card shows the visitors of the last 24 hours, a sparkline and the change against the 24 hours before; the whole page loads with one `overview` call. A signed-out visitor sees the public sites and a Sign in button. A signed-in viewer sees the sites they may read and the public sites, with no Add site button; a signed-in user who can read no site is asked for the setup code (while there is no owner) or told to ask an owner for an invite link. With no site, an owner still sees the form to create the first one, and a signed-out visitor a note that there are none. The memory of the backend is in `/settings/`.
 - `/site/?id=<site-id>&range=<realtime|today|yesterday|7d|30d|mtd|12m>&metric=<visitors|views|sessions|views-per-session|bounce-rate|visit-duration>` shows one site. `range` defaults to `30d` and `metric` to `visitors`; a value that is not valid falls back to the default. `range=custom&from=<YYYY-MM-DD>&to=<YYYY-MM-DD>` shows a custom range of days: both are needed and `from` must not be after `to`, otherwise the range falls back to the default. `tz=utc` labels the hours of Today and Yesterday in UTC; the default is the time zone of the site, and any other value means the site zone. Changing the site, range or metric updates the address too. Filters add the parameters `f.<dimension>` (see below).
 - `/settings/` is where owners manage sites and their viewers.
 - The dashboard opens the grid at `/` for `/sites` and `/sites/`, and opens `/site/?id=<site-id>` for `/sites/<site-id>`. An `id` or `site` query parameter on a legacy grid link can also open a site. The dashboard keeps the other query parameters.
@@ -719,7 +719,7 @@ The Funnels section lists the funnels of a site and lets an owner add or remove 
 
 The Access section gives access and shows who has it. "Invite a person" makes an invite link, and "Open invites" lists the open links. "People" lists the owners and the viewers of each site, each with "Remove". With more than 10 sites, pick a site to see its viewers. "Add by principal" adds an owner or a viewer for a person who sent a principal. A viewer cannot use `/settings/`.
 
-The Canister section shows the memory used (with its share of the limit), the memory limit and the backend version. See [Memory](#memory).
+The Canister section shows the memory reserved (with its share of the limit), the memory limit and the backend version, and the cycle balance when it is above 0. See [Memory](#memory).
 
 ### Signing in on the app's origin
 
@@ -738,7 +738,7 @@ icp canister call -n ic <backend-id> add_owner '(principal "<principal shown by 
 - `tracker/`: the tracking script (about 1.6 kB gzipped).
 - `shared/`: code, styles and fonts that the app and the landing both use.
 - `package.json`: the root of the npm workspaces (`shared`, `tracker`, `app`, `landing`), with one `package-lock.json`.
-- `scripts/`: `ci.sh` runs every `scripts/ci/*.sh`, the checks for all parts, on each pull request. `--only a,b` runs only the named checks, and `--except a,b` runs each check but the named ones; a new check runs in the `rest` job of CI by itself. `scripts/ci/shell.sh` runs `shellcheck -x` on every `scripts/**/*.sh`, so each new shell script must pass it. `deploy.sh` is our production deploy of all three canisters. `install.sh` is the one-command install of the app on an engine, and `install-test.sh` its tests. `scripts/ci/node.sh` runs `npm ci` and `npm run check` once in the repo root; run `npm run coverage` in `landing/` to see test coverage locally.
+- `scripts/`: `ci.sh` runs every `scripts/ci/*.sh`, the checks for all parts, on each pull request. `--only a,b` runs only the named checks, and `--except a,b` runs each check but the named ones; a new check runs in the `rest` job of CI by itself. `scripts/ci/shell.sh` runs `shellcheck -x` on every `scripts/**/*.sh`, so each new shell script must pass it. `unchanged.sh` tells a check if its input is the same as on main, so that it can skip a slow step. `deploy.sh` is our production deploy of all three canisters. `install.sh` is the one-command install of the app on an engine, and `install-test.sh` its tests. `scripts/ci/node.sh` runs `npm ci` and `npm run check` once in the repo root; run `npm run coverage` in `landing/` to see test coverage locally.
 - `scripts/ci/tracker-pack.sh`: checks the npm tarball of the tracker (files, LICENSE, metadata, self-contained types).
 - `scripts/release.sh`: builds the WASMs, the checksums and the notes of a release.
 - `CHANGELOG.md`: what changed in each release.
@@ -822,7 +822,7 @@ The owner-only query `resources()` returns `variant { ok: Resources; err: text }
 icp canister call -e ic analytics resources '()'
 ```
 
-A signed-in owner sees these values in a "Canister" block below the site grid on `/`. On an engine the Cycles item shows `Included in your engine`; with a balance above 0 it shows the balance, for example `5.00 T cycles`.
+A signed-in owner sees the memory in the Canister section of `/settings/`. With a balance above 0, the section also shows the cycles, for example `5.00 T cycles`. On an engine it shows no cycles.
 
 ### On a normal application subnet
 
@@ -830,7 +830,7 @@ A canister there needs a cycle balance. When the balance falls to the freezing t
 
 ## Memory
 
-`memoryBytes` is the Wasm main memory. With enhanced orthogonal persistence it holds the stored data. It never shrinks, but when you delete data, the freed room inside it is reused.
+`memoryBytes` is the Wasm main memory. With enhanced orthogonal persistence it holds the stored data. The runtime reserves it in large steps, so it also counts free space: a new install can show 192 MiB after about 50 page views. It never shrinks, but when you delete data, the freed room inside it is reused.
 
 `canister/canister.yaml` sets `wasm_memory_limit: 3gib` (3 GiB) and `wasm_memory_threshold: 256mib` (256 MiB). They match `memoryLimitBytes` and `memoryReserveBytes` in `canister/src/Health.mo`.
 

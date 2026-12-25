@@ -227,29 +227,9 @@
   text-align: center;
 }
 
-.dash a.s-add {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: 52px;
-  padding-inline: var(--space-4);
-  border-top: 1px dashed color-mix(in srgb, var(--dash-ink) 28%, transparent);
-  color: var(--dash-ink-2);
-  font-weight: var(--weight-medium);
-  transition: background-color 100ms var(--ease-out);
-}
-
-.s-add:focus-visible {
-  outline-offset: -3px;
-}
-
 @media (hover: hover) and (pointer: fine) {
-  a.s-row:hover,
-  a.s-add:hover {
+  a.s-row:hover {
     background: var(--dash-wash);
-  }
-  .dash a.s-add:hover {
-    color: var(--dash-ink);
   }
 }
 
@@ -336,7 +316,7 @@
   margin-inline-end: var(--space-4);
 }
 
-/* A site with no data yet: the status line, then the whole snippet, with Copy at the right. */
+/* A site with no page view in the range: the status line, then the whole snippet, with Copy at the right. */
 .s-wait {
   grid-column: 2 / -1;
   display: flex;
@@ -371,8 +351,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .s-row,
-  .dash a.s-add {
+  .s-row {
     transition: none;
   }
 }
@@ -436,14 +415,7 @@
   }
 }
 
-/* A control or a row that keeps its room before the data says if it shows. */
-.dash :is(.button, .s-add).is-waiting {
+/* A control that keeps its room before the data says if it shows. */
+.dash .button.is-waiting {
   visibility: hidden;
-}
-
-.dash span.s-add {
-  display: flex;
-  align-items: center;
-  min-height: 52px;
-  border-top: 1px dashed transparent;
 }

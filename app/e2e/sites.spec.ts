@@ -2,7 +2,7 @@ import { expect, step, test } from "./helpers.ts";
 
 const CANISTER = "ryjl3-tyaaa-aaaaa-aaaba-cai";
 
-test("sites list shows fixture sites, totals, canister status and search", async ({ page }) => {
+test("sites list shows fixture sites and totals", async ({ page }) => {
   await step(page, "open the sites list", async () => {
     await page.goto("/");
     const landing = page.locator('[data-site-card="landing"]');
@@ -20,12 +20,13 @@ test("sites list shows fixture sites, totals, canister status and search", async
     await expect(summary.locator('[data-change="down"]')).toHaveCSS("color", "rgb(192, 48, 31)");
     await expect(page.locator(".dash-sky, .say-h1")).toHaveCount(0);
     await expect(landing.locator("[data-change]")).toHaveText("▼ Down 3%");
-    const status = page.locator("[data-canister-status]");
-    await expect(status).toContainText("5.00 T cycles");
-    await expect(status).toContainText("4.0 MiB");
-    await expect(status).toContainText("1.0 MiB");
   });
+});
 
+test("four sites: / focuses the search, and it filters the list", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("e2e-ledger-sites", "1"));
+  await page.goto("/");
+  await expect(page.locator("[data-site-card]")).toHaveCount(4);
   await step(page, "focus search with / and filter sites", async () => {
     await page.keyboard.press("/");
     const search = page.getByLabel("Search sites");
@@ -38,19 +39,20 @@ test("sites list shows fixture sites, totals, canister status and search", async
     await expect(page.locator("[data-site-none]")).toHaveText("No site matches your search.");
 
     await search.fill("");
-    await expect(page.locator("[data-site-card]")).toHaveCount(2);
+    await expect(page.locator("[data-site-card]")).toHaveCount(4);
   });
 });
 
-test("the canister box shows Included in your engine for 0 cycles", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("e2e-zero-cycles", "1"));
+test("a search text does not filter the short list that shows after a sign-out", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("e2e-ledger-sites", "1"));
   await page.goto("/");
-  const status = page.locator("[data-canister-status]");
-  await expect(status).toContainText("Cycles");
-  await expect(status).toContainText("Included in your engine");
-  await expect(status).not.toContainText("T cycles");
-  await expect(status).toContainText("4.0 MiB");
-  await expect(status).toContainText("1.0 MiB");
+  await page.getByLabel("Search sites").fill("shop");
+  await expect(page.locator("[data-site-card]")).toHaveCount(1);
+  await page.getByRole("button", { name: /^Account:/ }).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  await expect(page.getByLabel("Search sites")).toHaveCount(0);
+  await expect(page.locator('[data-site-card="landing"]')).toBeVisible();
+  await expect(page.locator("[data-site-none]")).toHaveCount(0);
 });
 
 test("segmented sort keeps new sites last and shows silent trackers", async ({ page, context }) => {
@@ -73,7 +75,7 @@ test("segmented sort keeps new sites last and shows silent trackers", async ({ p
   await expect(sort.getByRole("button", { name: "Name", pressed: true })).toBeFocused();
   await expect(rows).toHaveText(["landing", "retired", "shop", "beta"]);
   const newSite = page.locator(".s-list li").last();
-  await expect(newSite.getByText("Waiting for the first visit.")).toBeVisible();
+  await expect(newSite.getByText("No visits in the last 8 days.")).toBeVisible();
   await newSite.getByRole("button", { name: "Copy" }).click();
   await expect(newSite.getByRole("button", { name: "Copied" })).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('data-site-id="beta"');
@@ -81,6 +83,53 @@ test("segmented sort keeps new sites last and shows silent trackers", async ({ p
   await sort.getByRole("button", { name: "Most visitors" }).click();
   await expect(rows).toHaveText(["landing", "shop", "retired", "beta"]);
 });
+
+const QUIET = { "e2e-quiet-sites": "1" };
+const VISITORS: { name: string; owner: boolean; seed: Record<string, string> }[] = [
+  { name: "an owner", owner: true, seed: QUIET },
+  { name: "a viewer", owner: false, seed: { ...QUIET, "e2e-viewer": "landing" } },
+  { name: "a signed-out visitor", owner: false, seed: { ...QUIET, "e2e-signed-out": "1" } },
+];
+for (const { name, owner, seed } of VISITORS) {
+  test(`quiet sites: ${name} sees ${owner ? "one flag, on the site with many views before" : "no flag"}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.addInitScript((entries) => {
+      for (const [key, value] of Object.entries(entries)) localStorage.setItem(key, value);
+    }, seed);
+    await page.goto("/");
+    const card = (id: string) => page.locator(`[data-site-card="${id}"]`);
+    await expect(card("busy")).toBeVisible();
+
+    await expect(page.locator("[data-silent-flag]")).toHaveCount(owner ? 1 : 0);
+    if (owner) {
+      await expect(card("busy").locator("[data-silent-flag]")).toHaveAttribute(
+        "title",
+        "20 or more page views in the 24 hours before, none in the last 24 hours. Check the tag.",
+      );
+    }
+    const normal = owner ? ["small", "older"] : ["busy", "small", "older"];
+    for (const id of normal) {
+      await expect(card(id).locator(".s-name")).toHaveText(owner ? `${id}${id}.example` : id);
+      await expect(card(id).locator(".s-spark")).toBeVisible();
+      await expect(card(id).locator(".s-cell.big")).toHaveText("0");
+      await expect(card(id).locator("[data-change]")).toHaveText(id === "older" ? "0%" : "▼ Down 100%");
+    }
+
+    const unseen = page.locator(".s-list li", { has: card("unseen") });
+    await expect(page.getByText("No visits in the last 8 days.")).toHaveCount(1);
+    await expect(unseen).toContainText("No visits in the last 8 days.");
+    await expect(unseen.locator("code")).toContainText('data-site-id="unseen"');
+    await expect(unseen.getByRole("button", { name: "Copy" })).toBeVisible();
+
+    const calls = await page.evaluate(
+      () => (window as unknown as { __e2eOverviewCalls: { from: number; to: number }[] }).__e2eOverviewCalls,
+    );
+    expect(calls.map(({ from, to }) => to - from + 1)).toEqual([192]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  });
+}
 
 test("hovering a bar shows the same UTC hour across all rows", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-08-10T13:30:00Z"));
@@ -106,37 +155,30 @@ test("hovering a bar shows the same UTC hour across all rows", async ({ page }) 
   await expect(page.locator(".s-head .hour")).toHaveCount(0);
 });
 
-test("a visitor sees a single public site without its host, and no Add a site row", async ({ page }) => {
+test("a visitor sees a single public site without its host, and no Add site button", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("e2e-signed-out", "1"));
   await page.goto("/");
   await expect(page.locator("[data-sites-summary]")).toContainText("1 site, 142 visitors in the last 24 hours.");
   await expect(page.locator("[data-site-card] .s-name")).toHaveText("landing");
-  await expect(page.locator("[data-add-row]")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Add site" })).toHaveCount(0);
 });
 
-test("the list is a panel, and an owner with few sites gets an Add a site row", async ({ page }) => {
+test("few sites: the list is a panel with one Add site link, no search and no sort", async ({ page }) => {
   await page.goto(`/?canister=${CANISTER}`);
   const panel = page.locator(".sites-panel");
   await expect(panel.locator("[data-site-card]")).toHaveCount(2);
   await expect(panel).toHaveCSS("border-top-left-radius", "12px");
   await expect(panel).toHaveCSS("border-top-width", "1px");
-  const add = panel.locator("[data-add-row]");
-  await expect(add).toHaveText("+ Add a site");
-  await expect(add).toHaveCSS("border-top-style", "dashed");
-  await expect(add).toHaveAttribute("href", `/settings/?canister=${CANISTER}#add-site`);
-  await expect(page.locator("[data-canister-status].panel")).toBeVisible();
-
-  // The row is not a search result.
-  await page.getByLabel("Search sites").fill("shop");
-  await expect(add).toHaveCount(0);
+  await expect(page.locator("main").getByRole("link", { name: /^add (a )?site$/i })).toHaveCount(1);
+  await expect(page.getByLabel("Search sites")).toHaveCount(0);
+  await expect(page.getByRole("group", { name: "Sort sites" })).toHaveCount(0);
+  await expect(page.locator("main")).not.toContainText(/cycles|memory/i);
 });
 
-test("the hour bars use the data colour, and the Add a site row leaves with four sites", async ({ page }) => {
+test("the hour bars use the data colour", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("e2e-ledger-sites", "1"));
   await page.goto("/");
   await expect(page.locator("[data-site-card]")).toHaveCount(4);
-  await expect(page.locator("[data-add-row]")).toHaveCount(0);
   const data = await page.evaluate(() => {
     const probe = document.createElement("i");
     probe.style.color = "var(--dash-data)";

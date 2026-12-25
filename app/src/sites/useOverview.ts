@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from "preact/hooks";
-import type { CanisterResources } from "../lib/canister-status.ts";
 import { errorMessage } from "../lib/errors.ts";
 import { type AllSummary, overviewRange, type SiteSummary, summarize } from "../lib/overview.ts";
 import { loadHasOwner, ownerCheck, setNoAccessHint } from "../lib/owner-check.ts";
@@ -14,7 +13,6 @@ export type OverviewState =
       all: AllSummary;
       owner: boolean;
       toHour: number;
-      resources: CanisterResources | null;
       // Site id → host of its first origin; empty unless the caller owns the sites.
       hosts: Record<string, string>;
     }
@@ -45,20 +43,10 @@ export function useOverview(client: FullClient | null, signedIn: boolean): { sta
       let ids: string[];
       let owner = false;
       const hosts = new Map<string, string>();
-      // The overview and the resources need no answer of the list: all go out at the same time.
+      // The overview needs no answer of the list: both go out at the same time.
       const { fromHour, toHour } = overviewRange(Date.now());
       const overviewPromise = Promise.resolve().then(() => client.overview(fromHour, toHour));
       overviewPromise.catch(() => {});
-      // Only an owner gets the resources; a failed call just drops the block.
-      const resourcesPromise: Promise<CanisterResources | null> =
-        signedIn && typeof client.resources === "function"
-          ? Promise.resolve()
-              .then(() => client.resources())
-              .then(
-                (r) => r ?? null,
-                () => null,
-              )
-          : Promise.resolve(null);
       try {
         if (signedIn) {
           const listed = await client.listSites();
@@ -93,7 +81,6 @@ export function useOverview(client: FullClient | null, signedIn: boolean): { sta
                 all: summary.all,
                 owner: false,
                 toHour,
-                resources: null,
                 hosts: {},
               });
             }
@@ -118,7 +105,7 @@ export function useOverview(client: FullClient | null, signedIn: boolean): { sta
       setState({ status: "loading-overview", ids, owner });
 
       try {
-        const [entries, resources] = await Promise.all([overviewPromise, resourcesPromise]);
+        const entries = await overviewPromise;
         if (cancelled) return;
         const summary = summarize(entries, toHour);
         const sites = summary.sites.map((site) => ({ ...site, host: hosts.get(site.site) }));
@@ -128,7 +115,6 @@ export function useOverview(client: FullClient | null, signedIn: boolean): { sta
           all: summary.all,
           owner,
           toHour,
-          resources,
           hosts: Object.fromEntries(hosts),
         });
       } catch (error) {

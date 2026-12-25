@@ -112,3 +112,32 @@ test("settings: each add form is behind its button, opens in place and closes on
     await expect(open).toBeFocused();
   }
 });
+
+for (const width of [1440, 390]) {
+  test(`settings, ${width} px: the menu of a site gives its script tag`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/settings/");
+    const menu = page.getByRole("button", { name: "Actions for shop" });
+    await menu.click();
+    await expect(page.getByRole("menuitem")).toHaveText(["Script tag", "Delete all data", "Remove site"]);
+    await page.getByRole("menuitem", { name: "Script tag" }).click();
+    const dialog = page.getByRole("dialog", { name: "Script tag of shop" });
+    const tag = dialog.locator("[data-snippet]");
+    await expect(tag).toHaveText(
+      /^<script defer src="[^"]+\/tracker\.js" data-site-id="shop" data-canister-url="https:\/\/rrkah-fqaaa-aaaaa-aaaaq-cai\.icp\.net"><\/script>$/,
+    );
+    await dialog.getByRole("radio", { name: "Page views, time on page and scroll depth" }).check();
+    await expect(tag).toHaveText(/\/tracker\.auto\.js" data-site-id="shop"/);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(menu).toBeFocused();
+    // The choice is not kept.
+    await menu.click();
+    await page.getByRole("menuitem", { name: "Script tag" }).click();
+    await expect(dialog.getByRole("radio", { name: "Page views", exact: true })).toBeChecked();
+    await dialog.getByRole("button", { name: "Close" }).click();
+    await expect(dialog).toBeHidden();
+  });
+}

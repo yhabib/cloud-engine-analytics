@@ -97,6 +97,34 @@ test("a new install, with the keyboard only: the setup code, the first site, the
     await expect(link).toHaveAttribute("target", "_blank");
     // The controls do nothing with no data.
     await expect(page.locator(".bar")).toBeHidden();
+    const tag = waiting.locator("[data-snippet]");
+    const group = waiting.getByRole("group", { name: "What the tag measures" });
+    const views = group.getByRole("radio", { name: "Page views", exact: true });
+    const auto = group.getByRole("radio", { name: "Page views, time on page and scroll depth" });
+    const outbound = group.getByRole("checkbox", { name: "Clicks on outbound links" });
+    const downloads = group.getByRole("checkbox", { name: "Downloads" });
+    await expect(views).toBeChecked();
+    await expect(outbound).toBeDisabled();
+    await expect(downloads).toBeDisabled();
+    await expect(tag).toHaveText(
+      /\/tracker\.js" data-site-id="my-site" data-canister-url="https:\/\/rrkah-fqaaa-aaaaa-aaaaq-cai\.icp\.net"><\/script>$/,
+    );
+    await tabTo(page, "[data-waiting] input[type=radio]:checked");
+    expect(await focusRing(page)).toBe(true);
+    await page.keyboard.press("ArrowDown");
+    await expect(auto).toBeChecked();
+    await expect(tag).toHaveText(
+      /\/tracker\.auto\.js" data-site-id="my-site" data-canister-url="https:\/\/rrkah-fqaaa-aaaaa-aaaaq-cai\.icp\.net"><\/script>$/,
+    );
+    await page.keyboard.press("Tab");
+    await expect(outbound).toBeFocused();
+    expect(await focusRing(page)).toBe(true);
+    await page.keyboard.press("Space");
+    await expect(tag).toHaveText(/ data-auto-events="outbound"><\/script>$/);
+    await page.keyboard.press("Tab");
+    await expect(downloads).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(tag).toHaveText(/ data-auto-events="outbound,downloads"><\/script>$/);
     await tabTo(page, "[data-waiting] .command button");
     expect(await focusRing(page)).toBe(true);
     await page.keyboard.press("Enter");
@@ -121,6 +149,26 @@ test("a reload of the first-site step has no line of success", async ({ page }) 
   await expect(page.getByLabel("Site ID")).not.toBeFocused();
 });
 
+test("the choice of the script tag: Page views again gives the first tag, at 390 px", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => localStorage.setItem("e2e-no-data", "1"));
+  await page.goto("/site/?id=landing");
+  const waiting = page.locator("[data-waiting]");
+  const tag = waiting.locator("[data-snippet]");
+  const first = await tag.innerText();
+  await waiting.getByText("Page views, time on page and scroll depth").click();
+  await waiting.getByLabel("Downloads").check();
+  await expect(tag).toHaveText(/ data-auto-events="downloads"><\/script>$/);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  for (const label of await waiting.locator("fieldset label").all()) {
+    expect((await label.boundingBox())!.height).toBeGreaterThanOrEqual(40);
+  }
+  await waiting.getByText("Page views", { exact: true }).click();
+  expect(await tag.innerText()).toBe(first);
+  await expect(waiting.getByLabel("Downloads")).toBeDisabled();
+  await expect(waiting.getByLabel("Downloads")).not.toBeChecked();
+});
+
 for (const width of [1440, 390]) {
   test(`a site with no data, ${width} px: "No visit shows" lists the reasons`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
@@ -143,9 +191,9 @@ for (const width of [1440, 390]) {
   });
 }
 
-test("the docs have each part that the reasons link to", async ({ page }) => {
+test("the docs have each part that the guide links to", async ({ page }) => {
   await page.goto("http://127.0.0.1:4174/docs/");
-  for (const id of ["origins-title", "csp-title", "optout-title", "docs-localhost"]) {
+  for (const id of ["origins-title", "csp-title", "optout-title", "docs-localhost", "docs-auto-events"]) {
     await expect(page.locator(`#${id}`)).toHaveCount(1);
   }
 });
