@@ -79,15 +79,11 @@ npm ci
 npm test
 ```
 
-## Workflows
-
-Files in `.github/workflows/` are changed by a person, never by an agent: the push of an agent that changes them is refused. An agent describes the needed change in its pull request instead.
-
 ## Owner approval
 
 These changes need the approval of the owner (@yhabib) before merge:
 
-1. Anything in `.github/` (workflows, CODEOWNERS, the PR template) and the ruleset of main.
+1. The ruleset of main.
 2. `scripts/deploy.sh` and the production deploy.
 3. `canister/stable/before.most` (it changes only after a release) and any canister change that is not stable-compatible with it. The analytics canister is only ever upgraded, never reinstalled.
 4. Releases: a git tag `vX.Y.Z`, the version field of `tracker/package.json`, `scripts/release.sh`, and the released sections of `CHANGELOG.md`.

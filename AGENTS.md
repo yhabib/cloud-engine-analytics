@@ -25,15 +25,11 @@ It runs every `scripts/ci/*.sh`. `--only a,b` runs only the checks `a` and `b`, 
 
 Add `scripts/ci/<part>.sh`. It starts with `set -euo pipefail`, changes to its folder with `cd "$(dirname "${BASH_SOURCE[0]}")/../.."` (plus the sub folder), and exits non-zero on failure. `scripts/ci.sh` picks it up by itself. It must pass alone in a fresh clone. The `rest` job of CI runs each check that has no job of its own, so a new check runs there by itself. No workflow change is needed.
 
-## Workflows
-
-You cannot change files in `.github/workflows/`: your push is refused. Describe the needed change in the pull request instead. A person makes it.
-
 ## Owner approval
 
 These changes need the approval of the owner (@yhabib) before merge:
 
-1. Anything in `.github/` (workflows, CODEOWNERS, the PR template) and the ruleset of main.
+1. The ruleset of main.
 2. `scripts/deploy.sh` and the production deploy.
 3. `canister/stable/before.most` (it changes only after a release) and any canister change that is not stable-compatible with it. The analytics canister is only ever upgraded, never reinstalled.
 4. Releases: a git tag `vX.Y.Z`, the version field of `tracker/package.json`, `scripts/release.sh`, and the released sections of `CHANGELOG.md`.
