@@ -1,15 +1,18 @@
 version: 2
 updates:
   - package-ecosystem: "npm"
+    # "/" covers the npm workspaces, which share the lock file of the root.
     directories:
-      - "/app"
-      - "/landing"
-      - "/tracker"
+      - "/"
       - "/canister/pic"
     schedule:
       interval: "weekly"
     commit-message:
       prefix: "chore(deps)"
+    # The major of @types/node follows the Node.js version in .nvmrc.
+    ignore:
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
     groups:
       npm-minor-and-patch:
         patterns:
