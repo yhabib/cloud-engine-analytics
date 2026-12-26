@@ -556,6 +556,7 @@ test("_headers: one day of cache for the files with no hash, no-cache for HTML, 
   try {
     await build(dir, { LANDING_CANISTER_ID: L });
     const day = "public, max-age=86400, stale-while-revalidate=604800";
+    const unversioned = "public, max-age=86400";
     const cache = (key: string): string | undefined => headersFor(key)["cache-control"];
     for (const f of [
       "styles.css",
@@ -591,8 +592,10 @@ test("_headers: one day of cache for the files with no hash, no-cache for HTML, 
         if (typeof ref !== "string") continue;
         const [path, query] = ref.split("?");
         const value = cache(path);
-        if (value === undefined) assert.equal(query, undefined, ref);
-        else {
+        if (path.startsWith("/ui/")) {
+          assert.equal(value, unversioned, ref);
+          assert.equal(query, undefined, ref);
+        } else {
           assert.equal(value, day, ref);
           assert.equal(query, `v=${hashOf(path.slice(1))}`, `${page}: ${ref}`);
           versioned += 1;
@@ -601,14 +604,18 @@ test("_headers: one day of cache for the files with no hash, no-cache for HTML, 
     }
     assert.equal(versioned, 12);
     for (const f of cachedAssets) assert.equal(cache(`/${f}`), day, f);
-    for (const f of ["ui/copy.js"]) assert.equal(cache(`/${f}`), undefined, f);
+    for (const f of ["ui/copy.js", "ui/html.js", "ui/theme.js"]) {
+      assert.ok(existsSync(join(dir, f)), f);
+      assert.equal(cache(`/${f}`), unversioned, f);
+    }
     for (const f of ["index.html", "docs/index.html", "dashboard.html", "settings.html"])
       assert.equal(cache(`/${f}`), "no-cache", f);
     assert.equal(cache("/fonts/switzer-400.woff2"), "public, max-age=604800");
     // Values of the same header join with a comma, so two matching blocks give a wrong value.
     for (const f of readdirSync(dir, { recursive: true }) as string[]) {
       const value = cache(`/${f.split(sep).join("/")}`);
-      if (value !== undefined) assert.ok(["no-cache", day, "public, max-age=604800"].includes(value), `${f}: ${value}`);
+      if (value !== undefined)
+        assert.ok(["no-cache", day, unversioned, "public, max-age=604800"].includes(value), `${f}: ${value}`);
     }
   } finally {
     rmSync(dir, { recursive: true, force: true });
