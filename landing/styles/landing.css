@@ -1074,6 +1074,10 @@ html {
   color: var(--dash-ink-3);
 }
 
+.land .land-cmp-hint {
+  display: none;
+}
+
 .land .land-cmp-scroll {
   max-width: 100%;
   margin-top: 56px;
@@ -1253,6 +1257,28 @@ html {
 
   .land-band .land-footer .dash-spacer {
     display: none;
+  }
+}
+
+/* The table is 720px wide at least and the page has a 20px gutter, so it scrolls below 760px. */
+@media (max-width: 759px) {
+  .land .land-cmp-hint {
+    display: block;
+    margin: 40px 0 0;
+    color: var(--dash-ink-2);
+    font-size: 14px;
+  }
+
+  /* The padding is as wide as the fade, so the last column is clear at the end of the scroll. */
+  .land .land-cmp-scroll {
+    margin-top: 12px;
+    padding-right: 48px;
+  }
+
+  /* A mask also hides the focus outline, so a focused table has no fade. */
+  .land .land-cmp-scroll:not(:focus-visible) {
+    -webkit-mask-image: linear-gradient(to left, transparent, var(--dash-ink) 48px);
+    mask-image: linear-gradient(to left, transparent, var(--dash-ink) 48px);
   }
 }
 

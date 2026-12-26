@@ -17,7 +17,7 @@ function sources(dir: string): string[] {
 
 describe("docsUrl", () => {
   it("returns the meta content", () => {
-    expect(docsUrl(fake("https://abc.icp.net/docs/index.html"))).toBe("https://abc.icp.net/docs/index.html");
+    expect(docsUrl(fake("https://abc.icp.net/docs/"))).toBe("https://abc.icp.net/docs/");
   });
   it("falls back when the meta is missing", () => {
     expect(docsUrl(fake(null))).toBe(README);
@@ -28,9 +28,10 @@ describe("docsUrl", () => {
   it("falls back without a document", () => {
     expect(docsUrl(undefined)).toBe(README);
   });
-  it("no source links to the dead /docs/index.html path", () => {
+  it("no source and no build config links to /docs/index.html", () => {
     const root = join(import.meta.dirname, "..");
-    const bad = sources(root).filter((f) => readFileSync(f, "utf8").includes("/docs/index.html"));
+    const files = [...sources(root), join(root, "../vite.config.ts")];
+    const bad = files.filter((f) => readFileSync(f, "utf8").includes("/docs/index.html"));
     expect(bad).toEqual([]);
   });
 });
