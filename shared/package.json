@@ -8,7 +8,7 @@
     "check": "vitest run && node --test '*.test.mjs'"
   },
   "dependencies": {
-    "@icp-sdk/auth": "11.2.1",
+    "@icp-sdk/auth": "12.0.0",
     "@icp-sdk/core": "6.1.5"
   },
   "devDependencies": {
