@@ -22,7 +22,7 @@ function canisterId(value: string | undefined): string {
 
 function docsUrl(env: NodeJS.ProcessEnv): string {
   const id = canisterId(env.LANDING_CANISTER_ID);
-  return id ? `https://${id}.icp.net/docs/index.html` : `${GITHUB_URL}#readme`;
+  return id ? `https://${id}.icp.net/docs/` : `${GITHUB_URL}#readme`;
 }
 
 function htmlPlaceholdersPlugin(env: NodeJS.ProcessEnv): Plugin {

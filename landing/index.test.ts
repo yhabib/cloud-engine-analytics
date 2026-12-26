@@ -551,6 +551,8 @@ test("landing.css: the table scrolls on its own and the routes stack on a phone"
     rules.find((r) => r.media === media && r.selectors.includes(sel))?.decls;
   assert.equal(find(".land .land-cmp-scroll", null)?.["overflow-x"], "auto");
   assert.ok(find(".land .land-cmp", null)?.["min-width"]);
+  assert.equal(find(".land .land-cmp-hint", null)?.display, "none");
+  assert.equal(find(".land .land-cmp-hint", "(max-width: 759px)")?.display, "block");
   assert.equal(find(".land .land-route", "(max-width: 600px)")?.["grid-template-columns"], "1fr");
 });
 

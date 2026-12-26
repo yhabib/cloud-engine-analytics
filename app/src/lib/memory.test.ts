@@ -35,6 +35,6 @@ describe("memory", () => {
     expect(memoryDocsUrl("https://github.com/yhabib/cloud-engine-analytics#readme")).toBe(
       "https://github.com/yhabib/cloud-engine-analytics#memory",
     );
-    expect(memoryDocsUrl("https://abc.icp.net/docs/index.html")).toBe("https://abc.icp.net/docs/index.html#memory");
+    expect(memoryDocsUrl("https://abc.icp.net/docs/")).toBe("https://abc.icp.net/docs/#memory");
   });
 });
