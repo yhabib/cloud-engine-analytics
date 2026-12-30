@@ -1,6 +1,6 @@
 # cloud-engine-analytics
 
-Privacy-friendly web analytics for sites on the Internet Computer. This package sends page views and custom events to your own analytics canister, The tracker sets no cookie and writes no localStorage or sessionStorage; it only reads the `cea_ignore` opt-out flag that the owner sets by hand.
+Privacy-friendly web analytics for sites on the Internet Computer. This package sends page views and custom events to your own analytics canister. The tracker sets no cookie and writes no localStorage or sessionStorage; it only reads the `cea_ignore` opt-out flag that the owner sets by hand.
 
 ## Install
 
