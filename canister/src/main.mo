@@ -8,6 +8,7 @@ import Prim "mo:⛔";
 import Beacon "Beacon";
 import Certification "Certification";
 import Countries "Countries";
+import Error "mo:core/Error";
 import Errors "Errors";
 import Event "Event";
 import FilteredStats "FilteredStats";
@@ -59,7 +60,9 @@ persistent actor Analytics {
   var salt : ?Visitor.Salt = null;
   var visitorWindow : RateLimit.Window = RateLimit.empty();
   var siteWindow : RateLimit.Window = RateLimit.empty();
-  var dayStateV5 : Store.State = Store.empty();
+  // The days of all sites. Its session state is in `siteSessions`; the old fields for it stay for the
+  // stable signature and are empty after the upgrade.
+  var dayStateV5 : Store.StateV5 = Store.emptyV5();
   var monthStateV5 : Rollup.State = Rollup.empty();
 
   // Daily page views, sessions and visitors by country. Added after the first deploy: it starts empty on the upgrade that adds it; the other vars are unchanged.
@@ -89,8 +92,10 @@ persistent actor Analytics {
   var pathPatterns : PureMap.Map<Text, [Text]> = PureMap.empty();
 
   // Raw hit rows of the last 90 days, one block for each site and day. Added after the first
-  // deploy: it starts empty on the upgrade that adds it; the other vars are unchanged.
-  var hits : Hits.State = Hits.empty();
+  // deploy: it starts empty on the upgrade that adds it; the other vars are unchanged. Its visitor
+  // numbers are in `siteVisitors`; the old field for them stays for the stable signature and is empty
+  // after the upgrade.
+  var hits : Hits.StateV1 = Hits.emptyV1();
 
   // Custom properties of the event rows of `hits`, one side list for each site and day (a side list
   // goes with its block). Added after the first deploy: it starts empty on the upgrade that adds
@@ -131,6 +136,14 @@ persistent actor Analytics {
   // unchanged. It replaces `salt`, which stays null.
   var siteSalts : PureMap.Map<Text, Visitor.Salt> = PureMap.empty();
 
+  // Session state of the current day of each site, by site ID. Added after v0.2.2: `postupgrade` moves
+  // the session state of `dayStateV5` here.
+  var siteSessions : Store.Sessions = Store.emptySessions();
+
+  // Visitor numbers of the raw hits of the current day of each site, by site ID. Added after v0.2.2:
+  // `postupgrade` moves the numbers of `hits` here.
+  var siteVisitors : Hits.Visitors = PureMap.empty();
+
   // The code that makes the first owner. It exists only while `owners` is empty: `ownersChanged`
   // clears it. Added after the first deploy: it starts null on the upgrade that adds it; the other
   // vars are unchanged.
@@ -161,22 +174,47 @@ persistent actor Analytics {
     };
   };
 
+  func dayState() : Store.State = { sites = dayStateV5.sites; day = dayStateV5.day; sessions = siteSessions };
+
+  func storeDayState(s : Store.State) {
+    dayStateV5 := { dayStateV5 with sites = s.sites; day = s.day };
+    siteSessions := s.sessions;
+  };
+
+  func hitState() : Hits.State = { sites = hits.sites; day = hits.day; visitors = siteVisitors };
+
+  func storeHitState(s : Hits.State) {
+    hits := { hits with sites = s.sites; day = s.day };
+    siteVisitors := s.visitors;
+  };
+
+  // Moves the session state out of the shared maps of v0.2.2 and older.
+  func splitSessions() {
+    let (days, sessions) = Store.splitV5(dayStateV5, siteSessions);
+    dayStateV5 := days;
+    siteSessions := sessions;
+    let (rows, visitors) = Hits.splitV1(hits, siteVisitors);
+    hits := rows;
+    siteVisitors := visitors;
+  };
+
   func siteState() : SiteReset.State {
-    { days = dayStateV5; countries = siteCountries; live = liveState; hits; hitProps; hitRevenue; durations; salts = siteSalts };
+    { days = dayState(); countries = siteCountries; live = liveState; hits = hitState(); hitProps; hitRevenue; durations; salts = siteSalts };
   };
 
   func storeSiteState(s : SiteReset.State) {
-    dayStateV5 := s.days;
+    storeDayState(s.days);
     siteCountries := s.countries;
     liveState := s.live;
-    hits := s.hits;
+    storeHitState(s.hits);
     hitProps := s.hitProps;
     hitRevenue := s.hitRevenue;
     durations := s.durations;
     siteSalts := s.salts;
   };
 
-  // Advances the day of `site` and resets it when its local midnight has passed.
+  // Advances the day of `site` and starts its new day when its local midnight has passed. It is cheap
+  // for each site, so a beacon can always run it. `tidySite` does the rest of the reset later.
   func stepSite(site : Text, now : Int) : SiteDays.Entry {
     let (s, d, e) = SiteReset.step(siteState(), siteDays, site, offsetsOf(site), now, monthStateV5.upTo);
     storeSiteState(s);
@@ -206,12 +244,34 @@ persistent actor Analytics {
     };
   };
 
-  func resetNow() {
+  // The state change of `startSite` or `tidySite` is one message, so a trap there takes back only
+  // the work of that message.
+  func startSite(site : Text) : async () {
+    if (Sites.find(sites, site) != null) ignore stepSite(site, Time.now());
+  };
+
+  // Drops the days of `site` past the retention and freezes the buffers of its past days.
+  func tidySite(site : Text) : async () {
+    if (Sites.find(sites, site) == null) return;
+    let e = stepSite(site, Time.now());
+    storeSiteState(SiteReset.tidy(siteState(), site, e.day));
+  };
+
+  func resetFailed(site : Text, e : Error.Error) {
+    Debug.print("The daily reset of the site " # site # " failed: " # Error.message(e));
+  };
+
+  // Starts the new day of each due site, then tidies each site. Each site has its own messages, so a
+  // trap for one site does not stop the others. A site that fails is tried again at the next local
+  // midnight of any site, and a beacon also starts its new day. The sites can change during an await.
+  func resetSites() : async* () {
+    let ids = Array.map<Sites.Site, Text>(sites, func(s) = s.id);
+    for (id in ids.vals()) { try { await startSite(id) } catch (e) resetFailed(id, e) };
+    for (id in ids.vals()) { try { await tidySite(id) } catch (e) resetFailed(id, e) };
     let now = Time.now();
     let minute = RateLimit.minuteOf(now);
     visitorWindow := RateLimit.roll(visitorWindow, minute);
     siteWindow := RateLimit.roll(siteWindow, minute);
-    for (site in sites.vals()) { ignore stepSite(site.id, now) };
     invites := Invites.prune(invites, now);
     engagement := Engagement.prune(engagement, lowestDay(now));
   };
@@ -226,9 +286,10 @@ persistent actor Analytics {
     midnightTimer := ?Timer.setTimer<system>(#nanoseconds(SiteDays.nextDelay(list, Time.now())), onMidnight);
   };
 
+  // Arms the next timer first. The first `await` in `resetSites` keeps it, also when a reset traps.
   func onMidnight() : async () {
-    resetNow();
     armMidnight<system>();
+    await* resetSites();
   };
 
   armMidnight<system>();
@@ -291,6 +352,7 @@ persistent actor Analytics {
   armSetup<system>();
 
   system func postupgrade() {
+    splitSessions();
     geoVersion := "";
     geoV4 := "";
     geoV6 := "";
@@ -329,8 +391,10 @@ persistent actor Analytics {
       case null {};
     };
     salt := null;
-    resetNow();
+    for (site in sites.vals()) { ignore stepSite(site.id, now) };
     armMidnight<system>();
+    // The rest of the reset walks the stored days, so it is not part of the upgrade.
+    ignore Timer.setTimer<system>(#seconds 0, func() : async () { await* resetSites() });
     if (owners.size() > 0) { setupCode := null };
     armSetup<system>();
   };
@@ -491,7 +555,7 @@ persistent actor Analytics {
         // Adds only to a path that already has a page view today; never a new key. It is not a page view or an event.
         let ?e = Event.parseEngagement(req.body, site) else return Http.badRequest();
         let path = PathPatterns.apply(patternsOf(site.id), e.path);
-        if (Store.hasPath(dayStateV5, site.id, today, path)) {
+        if (Store.hasPath(dayState(), site.id, today, path)) {
           engagement := Engagement.add(engagement, site.id, today, path, e.seconds, e.depth, e.first);
         };
         return d.response;
@@ -502,15 +566,15 @@ persistent actor Analytics {
       let c = UserAgent.classify(ua);
       let hit : Types.Hit = { payload with device = c.device; browser = c.browser; os = c.os };
       let now = Time.now();
-      monthStateV5 := Rollup.close(monthStateV5, dayStateV5, lowestDay(now));
-      let (nextDays, counted) = Store.recordCountedOn(dayStateV5, site.id, keys.visitorKey, now, today, hit, Store.maxVisitorsPerDay);
-      dayStateV5 := nextDays;
+      monthStateV5 := Rollup.close(monthStateV5, dayState(), lowestDay(now));
+      let (nextDays, counted) = Store.recordCountedOn(dayState(), site.id, keys.visitorKey, now, today, hit, Store.maxVisitorsPerDay);
+      storeDayState(nextDays);
       if (hit.name == Types.pageview) {
-        let (nextCountries, nextStore) = Countries.record(siteCountries, dayStateV5, site.id, keys.visitorKey, today, country, counted);
+        let (nextCountries, nextStore) = Countries.record(siteCountries, dayState(), site.id, keys.visitorKey, today, country, counted);
         siteCountries := nextCountries;
-        dayStateV5 := nextStore;
+        storeDayState(nextStore);
       };
-      let stored = Store.storedHit(dayStateV5, site.id, today, hit);
+      let stored = Store.storedHit(dayState(), site.id, today, hit);
       let (eventName, eventValue) = if (hit.name == Types.pageview) ("", "") else if (stored.name == "(other)") ("(other)", "") else (pv.eventName, pv.eventValue);
       let input : Hits.Input = {
         path = stored.path; referrer = stored.referrer; utmSource = stored.utmSource; utmMedium = stored.utmMedium;
@@ -518,8 +582,8 @@ persistent actor Analytics {
         os = stored.os; language = stored.language; timeZone = stored.timeZone; eventName; eventValue;
       };
       let props = if (hit.name == Types.pageview) [] else pv.props;
-      let (nextHits, nextHitProps, nextHitRevenue) = Hits.recordWithCountryRevenue(hits, hitProps, hitRevenue, site.id, keys.visitorKey, now, today, Int.abs(entry.start), input, country, counted.sessions == 1 and hit.name == Types.pageview, Hits.maxRowsPerDay, props, pv.revenue);
-      hits := nextHits;
+      let (nextHits, nextHitProps, nextHitRevenue) = Hits.recordWithCountryRevenue(hitState(), hitProps, hitRevenue, site.id, keys.visitorKey, now, today, Int.abs(entry.start), input, country, counted.sessions == 1 and hit.name == Types.pageview, Hits.maxRowsPerDay, props, pv.revenue);
+      storeHitState(nextHits);
       hitProps := nextHitProps;
       hitRevenue := nextHitRevenue;
       if (hit.name == Types.pageview) {
@@ -540,14 +604,14 @@ persistent actor Analytics {
   };
 
   func deleteData(site : Text) {
-    dayStateV5 := Store.deleteSite(dayStateV5, site);
+    storeDayState(Store.deleteSite(dayState(), site));
     siteCountries := Countries.deleteSite(siteCountries, site);
     monthStateV5 := Rollup.deleteSite(monthStateV5, site);
     liveState := Live.deleteSite(liveState, site);
     minutes := Minutes.deleteSite(minutes, site);
     hourlyState := Hourly.deleteSite(hourlyState, site);
     rejects := Rejects.deleteSite(rejects, site);
-    hits := Hits.deleteSite(hits, site);
+    storeHitState(Hits.deleteSite(hitState(), site));
     hitProps := HitProps.deleteSite(hitProps, site);
     hitRevenue := HitRevenue.deleteSite(hitRevenue, site);
     durations := Durations.deleteSite(durations, site);
@@ -825,7 +889,7 @@ persistent actor Analytics {
     if (not Sites.canRead(sites, publicSites, site, Owners.isOwner(owners, caller) or Viewers.isViewer(siteViewers, site, caller))) return #err(Errors.notAuthorized);
     if (from > to) return #err(Errors.invalidRange);
     let (f, t) = Stats.clampRange(from, to, siteDay(site));
-    let ds = Store.days(dayStateV5, site, f, t);
+    let ds = Store.days(dayState(), site, f, t);
     let page = Stats.computeParts(site, from, to, ds, Rollup.parts(monthStateV5, site, f, t, ds));
     #ok { page with
       countries = Stats.rows(Countries.maps(siteCountries, site, f, t));
@@ -841,9 +905,9 @@ persistent actor Analytics {
     if (not Sites.canRead(sites, publicSites, site, Owners.isOwner(owners, caller) or Viewers.isViewer(siteViewers, site, caller))) return #err(Errors.notAuthorized);
     if (from > to) return #err(Errors.invalidRange);
     if (recut == ?true) {
-      FilteredStats.recutOn(hits, site, from, to, filters, Goals.get(siteGoals, site), offsetsOf(site), siteDay(site), Hits.maxScanRows);
+      FilteredStats.recutOn(hitState(), site, from, to, filters, Goals.get(siteGoals, site), offsetsOf(site), siteDay(site), Hits.maxScanRows);
     } else {
-      FilteredStats.computeWithProps(hits, hitProps, site, from, to, filters, Goals.get(siteGoals, site), siteDay(site), Hits.maxScanRows);
+      FilteredStats.computeWithProps(hitState(), hitProps, site, from, to, filters, Goals.get(siteGoals, site), siteDay(site), Hits.maxScanRows);
     };
   };
 
@@ -853,7 +917,7 @@ persistent actor Analytics {
     if (from > to) return #err(Errors.invalidRange);
     switch (Funnels.find(siteFunnels, site, name)) {
       case null #err(Errors.unknownFunnel);
-      case (?f) FilteredStats.funnelOn(hits, hitProps, site, from, to, f.steps, filters, Goals.get(siteGoals, site), siteDay(site), Hits.maxScanRows);
+      case (?f) FilteredStats.funnelOn(hitState(), hitProps, site, from, to, f.steps, filters, Goals.get(siteGoals, site), siteDay(site), Hits.maxScanRows);
     };
   };
 
@@ -861,14 +925,14 @@ persistent actor Analytics {
   public shared query ({ caller }) func conversions(site : Text, from : Nat, to : Nat, filters : [Types.Filter]) : async Types.ConversionsResult {
     if (not Sites.canRead(sites, publicSites, site, Owners.isOwner(owners, caller) or Viewers.isViewer(siteViewers, site, caller))) return #err(Errors.notAuthorized);
     if (from > to) return #err(Errors.invalidRange);
-    FilteredStats.conversionsWithRevenue(hits, hitProps, hitRevenue, site, from, to, filters, Goals.get(siteGoals, site), siteDay(site), Hits.maxScanRows);
+    FilteredStats.conversionsWithRevenue(hitState(), hitProps, hitRevenue, site, from, to, filters, Goals.get(siteGoals, site), siteDay(site), Hits.maxScanRows);
   };
 
   // The property values of the rows of one event in the sessions that match the filters.
   public shared query ({ caller }) func event_props(site : Text, from : Nat, to : Nat, event : Text, filters : [Types.Filter]) : async Types.EventPropsResult {
     if (not Sites.canRead(sites, publicSites, site, Owners.isOwner(owners, caller) or Viewers.isViewer(siteViewers, site, caller))) return #err(Errors.notAuthorized);
     if (from > to) return #err(Errors.invalidRange);
-    FilteredStats.eventPropsOn(hits, hitProps, site, from, to, event, filters, Goals.get(siteGoals, site), siteDay(site), Hits.maxScanRows);
+    FilteredStats.eventPropsOn(hitState(), hitProps, site, from, to, event, filters, Goals.get(siteGoals, site), siteDay(site), Hits.maxScanRows);
   };
 
   public shared query ({ caller }) func hourly(site : Text, fromHour : Nat, toHour : Nat) : async Types.HourRowsResult {
@@ -911,6 +975,6 @@ persistent actor Analytics {
 
   public shared query ({ caller }) func raw_hit_days(site : Text) : async Types.RawHitDaysResult {
     if (not Owners.isOwner(owners, caller)) return #err(Errors.notAnOwner);
-    #ok(Hits.days(hits, site));
+    #ok(Hits.days(hitState(), site));
   };
 };

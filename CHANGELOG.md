@@ -6,6 +6,9 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 - The docs link of the dashboard opens `/docs/`, not `/docs/index.html`. On a phone, the compare table of the landing page shows that it scrolls sideways. The browser keeps the `/ui/*.js` files of the landing page for one day.
 - The country filter works for new page views and events. Before, each raw hit was stored with the country "(none)", so the filter found nothing for a country. Raw hits from before the upgrade keep "(none)".
+- The reset at midnight stays fast with several busy sites. Before, two sites with 20000 visitors each on one day could stop the reset, and then the sites counted no more page views. The upgrade keeps the visits in progress.
+- A problem in the reset of one site no longer stops the reset of the other sites, the timer of the next midnight or the page views of the site.
+- One site stores at most 3000000 pairs of a visitor and a key (a page, a referrer, an event and so on) for each day. Above that, new pairs count as views and sessions, not as visitors of the key. This limits the memory that forged page views can fill.
 
 ## 0.2.2
 
