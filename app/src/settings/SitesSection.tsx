@@ -462,7 +462,7 @@ export function SitesSection({ client, sites, canister, refreshSites, notify }: 
           ) : (
             <>
               <p class="field__hint" id="public-hint">
-                Anyone with the link can read the stats.
+                Anyone with the link can read the stats, goals, funnels, event properties and revenue of a public site.
               </p>
               <div class="table-wrap">
                 <table class="table">

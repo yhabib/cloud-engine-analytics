@@ -307,6 +307,7 @@ test("renderLandFooter has the shared footer", () => {
       .replace(/<[^>]+>/g, "")
       .includes("Built by AI agents on icp-board, for cloud engines on the Internet Computer."),
   );
+  assert.ok(visibleText(renderLandFooter()).includes("A personal project by Yusef Habib. Not a DFINITY product."));
 });
 
 test("built pages open links to other hosts in a new tab and keep same-host links in the tab", async () => {

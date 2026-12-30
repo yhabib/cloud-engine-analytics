@@ -4,6 +4,9 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ## Unreleased
 
+- The landing page and the docs say more exactly who sees a request: the HTTP gateway and the nodes of your engine see the IP address, and no analytics company gets the data. The receipt lists each field that the canister keeps, for 90 days. The footer says that the script sets no cookie, and that this is a personal project.
+- The install guide has a checksum step before the deploy. The upgrade guide has the steps in the right order, removes the old dashboard files, and has its own list for an app that you installed by upload.
+- Settings names what a public site shows to anyone with the link: the stats, goals, funnels, event properties and revenue.
 - The docs link of the dashboard opens `/docs/`, not `/docs/index.html`. On a phone, the compare table of the landing page shows that it scrolls sideways. The browser keeps the `/ui/*.js` files of the landing page for one day.
 
 ## 0.2.2

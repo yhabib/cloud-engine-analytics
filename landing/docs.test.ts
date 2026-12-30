@@ -243,8 +243,15 @@ const CHECKOUT = `git checkout "$(git tag --list 'v*' --sort=-v:refname | head -
 
 const BUNDLE_URL =
   "https://github.com/yhabib/cloud-engine-analytics/releases/latest/download/cloud-engine-analytics.icp";
+const SUMS_URL = "https://github.com/yhabib/cloud-engine-analytics/releases/latest/download/SHA256SUMS";
 const readme = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "README.md"), "utf8");
-const readmeBlocks = [...readme.matchAll(/```sh\n([\s\S]*?)\n```/g)].map((m) => m[1]);
+// A block inside a list item has the indent of the item on each line.
+const readmeBlocks = [...readme.matchAll(/^( *)```sh\n([\s\S]*?)\n\1```/gm)].map((m) =>
+  m[2]
+    .split("\n")
+    .map((line) => line.slice(m[1].length))
+    .join("\n"),
+);
 const decode = (t: string): string =>
   t
     .replace(/&lt;/g, "<")
@@ -306,7 +313,15 @@ test("the install section has the steps, commands and copy buttons", () => {
     .map((t) => t.attrs.id)
     .filter((id): id is string => typeof id === "string");
   assert.ok(ids.length >= 5);
-  for (const id of ["docs-bundle", "docs-upgrade", "docs-upgrade-source", "docs-restore-ids"])
+  for (const id of [
+    "docs-identity",
+    "docs-download",
+    "docs-bundle",
+    "docs-upgrade",
+    "docs-upgrade-upload",
+    "docs-upgrade-source",
+    "docs-restore-ids",
+  ])
     assert.ok(ids.includes(id), id);
   for (const id of ids) {
     assert.ok(
@@ -317,16 +332,25 @@ test("the install section has the steps, commands and copy buttons", () => {
 });
 
 test("the README bundle blocks equal the docs bundle blocks", () => {
-  const install = readmeBlocks.filter(
-    (b) => b.includes("releases/latest/download/cloud-engine-analytics.icp") && b.includes("icp deploy -e ic --engine"),
+  for (const id of [
+    "docs-identity",
+    "docs-download",
+    "docs-bundle",
+    "docs-upgrade",
+    "docs-upgrade-upload",
+    "docs-restore-ids",
+  ])
+    assert.equal(readmeBlocks.filter((b) => b === blockText(id)).length, 1, id);
+});
+
+test("the upgrade removes the old bundle files and never the folder with the canister IDs", () => {
+  const removed = blockText("docs-upgrade").match(/^rm .*$/gm);
+  assert.deepEqual(removed, ["rm -rf analytics/canisters analytics/plugins"]);
+  // A failed check of the download stops the commands that change the folder.
+  assert.match(
+    blockText("docs-upgrade"),
+    /^sha256sum --ignore-missing -c SHA256SUMS && \{\nrm [\s\S]*\nicp deploy -e ic\n\}$/m,
   );
-  assert.equal(install.length, 1);
-  assert.equal(install[0], blockText("docs-bundle"));
-  const upgrade = readmeBlocks.filter(
-    (b) => b.includes("releases/latest/download/cloud-engine-analytics.icp") && !b.includes("--engine"),
-  );
-  assert.equal(upgrade.length, 1);
-  assert.equal(upgrade[0], blockText("docs-upgrade"));
 });
 
 test("the drag and drop path links the bundle and the release page", () => {
@@ -340,7 +364,7 @@ test("the drag and drop path links the bundle and the release page", () => {
   assert.ok(readme.includes(`1. Download [the newest bundle](${BUNDLE_URL})`));
 });
 
-test("every release download URL is the bundle URL", () => {
+test("every release download URL is the bundle or its checksums", () => {
   for (const [name, content] of [
     ["README.md", readme],
     ["docs page", html],
@@ -348,7 +372,10 @@ test("every release download URL is the bundle URL", () => {
     const urls = content.match(/\/releases\/(?:latest\/)?download\/[^\s"'`)<]*/g) ?? [];
     assert.ok(urls.length > 0, name);
     for (const u of urls)
-      assert.equal(`https://github.com/yhabib/cloud-engine-analytics${u}`, BUNDLE_URL, `${name}: ${u}`);
+      assert.ok(
+        [BUNDLE_URL, SUMS_URL].includes(`https://github.com/yhabib/cloud-engine-analytics${u}`),
+        `${name}: ${u}`,
+      );
     assert.ok(!/releases\/(?:latest\/)?download(?![\/])/.test(content), name);
   }
 });

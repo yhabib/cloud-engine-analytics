@@ -62,6 +62,7 @@ export function renderLandFooter(): string {
 <a href="%APP_URL%/site/?id=landing" target="_blank" rel="noopener">Live dashboard</a>
 <a href="%GITHUB_URL%" target="_blank" rel="noopener">GitHub</a>
 <span>Built by AI agents on <a href="https://xd5rk-wiaaa-aaack-aabrq-cai.icp.net/p/cloud-engine-analytics" target="_blank" rel="noopener">icp-board</a>, for <a href="https://opencloud.org" target="_blank" rel="noopener">cloud engines</a> on the Internet Computer.</span>
+<span>A personal project by Yusef Habib. Not a DFINITY product.</span>
 </footer>`;
 }
 
@@ -79,7 +80,7 @@ export function renderJsonLd(landingUrl: string): string {
     "@type": "SoftwareApplication",
     name: "Cloud Engine Analytics",
     description:
-      "Privacy-first web analytics that runs on your own ICP cloud engine. One file, no terminal. No cookies, no third party, no extra bill.",
+      "Privacy-first web analytics that runs on your own ICP cloud engine. One file, no terminal. No tracking cookie, no analytics company, no extra bill.",
     applicationCategory: "BusinessApplication",
     operatingSystem: "Web",
     ...(landingUrl ? { url: `${landingUrl}/`, image: `${landingUrl}/og.png` } : {}),

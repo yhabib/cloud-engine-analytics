@@ -65,32 +65,40 @@
 <li>Click "Install" and keep the tab open until the dialog says that the application is live.</li>
 </ol>
 <p>The console creates the two canisters. Their IDs are in the engine console (app "Analytics": Backend and Dashboard).</p>
-<p>The console docs describe an install by upload. They do not say that a second upload upgrades an installed app, and a second upload creates new canisters. Do not upload a new release to upgrade: use the <code>icp</code> CLI (see <a href="#upgrade">Upgrade</a>).</p>
-<h4>Path 2: the <code>icp</code> CLI</h4>
+<p>A second upload makes new canisters with no data. To upgrade, do not upload the new release. Use the <code>icp</code> CLI (see <a href="#upgrade">Upgrade</a>).</p>
+<h4 id="install-cli">Path 2: the <code>icp</code> CLI</h4>
 <p>You need the <code>icp</code> CLI (<code>npm install --global @icp-sdk/icp-cli@1.8.0</code>, or the install way of <a href="https://cli.internetcomputer.org/" target="_blank" rel="noopener">cli.internetcomputer.org</a>) and an engine admin account, because only an engine admin can create canisters. The <code>.icp</code> file is a gzipped tar archive, so <code>tar</code> unpacks it.</p>
+<p>Link your engine admin identity, one time:</p>
 <div class="land-code">
-<pre class="land-pre"><code id="docs-bundle"># one time: link your engine admin identity
-icp identity link web <em>&lt;name&gt;</em> --app <em>&lt;engine-console-host&gt;</em>
-icp identity default <em>&lt;name&gt;</em>
-
-# download and unpack the release
-curl -fsSLO https://github.com/yhabib/cloud-engine-analytics/releases/latest/download/cloud-engine-analytics.icp
-mkdir analytics &amp;&amp; tar -xzf cloud-engine-analytics.icp -C analytics
+<pre class="land-pre"><code id="docs-identity">icp identity link web <em>&lt;name&gt;</em> --app <em>&lt;engine-console-host&gt;</em>
+icp identity default <em>&lt;name&gt;</em></code></pre>
+<button type="button" class="land-copy" data-copy="docs-identity" aria-live="polite">Copy</button>
+</div>
+<p><code>&lt;engine-console-host&gt;</code> is the host name in the address bar of your engine console, without <code>https://</code>. <code>&lt;name&gt;</code> is a name that you choose. <code>icp identity default &lt;name&gt;</code> changes the default identity for all your projects. If you do not want this, skip that line and add <code>--identity &lt;name&gt;</code> to each <code>icp</code> command.</p>
+<p>Download the release and check it:</p>
+<div class="land-code">
+<pre class="land-pre"><code id="docs-download">curl -fsSLO https://github.com/yhabib/cloud-engine-analytics/releases/latest/download/cloud-engine-analytics.icp
+curl -fsSLO https://github.com/yhabib/cloud-engine-analytics/releases/latest/download/SHA256SUMS
+sha256sum --ignore-missing -c SHA256SUMS</code></pre>
+<button type="button" class="land-copy" data-copy="docs-download" aria-live="polite">Copy</button>
+</div>
+<p>On macOS, use <code>shasum -a 256 --ignore-missing -c SHA256SUMS</code> for the last line. The check prints <code>cloud-engine-analytics.icp: OK</code>. If it does not, do not install the file. You can check a file for path 1 in the same way.</p>
+<p>Unpack the release and deploy it to your engine:</p>
+<div class="land-code">
+<pre class="land-pre"><code id="docs-bundle">mkdir analytics &amp;&amp; tar -xzf cloud-engine-analytics.icp -C analytics
 cd analytics
-
-# deploy to your engine
 icp deploy -e ic --engine <em>&lt;your-engine&gt;</em></code></pre>
 <button type="button" class="land-copy" data-copy="docs-bundle" aria-live="polite">Copy</button>
 </div>
 <p><code>--engine &lt;your-engine&gt;</code> takes the name of the engine. <code>--subnet &lt;subnet-id&gt;</code> works too (the subnet ID is on the Settings page of the engine).</p>
 <p>After the deploy the canister IDs are in <code>analytics/.icp/data/mappings/ic.ids.json</code> and in the engine console (app "Analytics": Backend and Dashboard). The dashboard URL is <code>https://&lt;app-id&gt;.icp.net</code>.</p>
-<p>To check the download, get <code>SHA256SUMS</code> from the same release on the <a href="%GITHUB_URL%/releases" target="_blank" rel="noopener">releases page</a> and run <code>sha256sum --ignore-missing -c SHA256SUMS</code> in the folder with both files.</p>
+<p>The output of the deploy lists a URL for <code>analytics</code> and a URL for <code>app</code>. Open the URL of <code>app</code>, the dashboard. The <code>analytics</code> URL is the backend, and it answers 404 "not found" in a browser.</p>
 <p>On a cloud engine the app costs no cycles. The engine includes computation and storage, the canisters hold 0 cycles, and there is nothing to top up.</p>
 <h3>Add your site</h3>
 <p>Open the dashboard (the "Open" button of the app in the engine console works too) and sign in with Internet Identity.</p>
 <p>A new install has no owner. The dashboard says so, and asks for the <b>setup code</b>. The person who enters the code becomes the first owner.</p>
 <ol>
-<li>In the engine console, open the app "Analytics", then the canister "Backend", then its "Logs" tab. After an install with the CLI, <code>icp canister logs analytics -e ic</code> shows the same log.</li>
+<li>In the engine console, open the app "Analytics", then the canister "Backend", then its "Logs" tab. After an install with the CLI, <code>icp canister logs analytics -e ic</code> shows the same log. Run it in the <code>analytics</code> folder.</li>
 <li>Copy the line that starts with <code>Setup code:</code>.</li>
 <li>Paste it in the dashboard and click "Become the owner".</li>
 </ol>
@@ -118,13 +126,13 @@ icp deploy -e ic --engine <em>&lt;your-engine&gt;</em></code></pre>
 <pre class="land-pre"><code id="docs-owner-upload">icp canister call -n ic <em>&lt;backend-id&gt;</em> add_owner '(principal "<em>&lt;your-principal&gt;</em>")'</code></pre>
 <button type="button" class="land-copy" data-copy="docs-owner-upload" aria-live="polite">Copy</button>
 </div>
-<p>For this you need the <code>icp</code> CLI with your console identity. The console installs the bundle from your browser with the identity of your console sign-in. Link the CLI to the same sign-in one time, so that the CLI has the same principal: <code>icp identity link web &lt;name&gt; --app &lt;engine-console-host&gt;</code>, then <code>icp identity default &lt;name&gt;</code>. After an upload, the one controller of both canisters is your console identity, and the linked CLI identity is the same principal. So this call works with it. If the call answers "not an owner", the CLI uses another identity: compare <code>icp identity principal</code> with the controller of the Backend canister in the engine console.</p>
+<p>For this you need the <code>icp</code> CLI with your console identity. The console installs the bundle from your browser with the identity of your console sign-in. Link the CLI to the same sign-in one time, so that the CLI has the same principal: <code>icp identity link web &lt;name&gt; --app &lt;engine-console-host&gt;</code>, then <code>icp identity default &lt;name&gt;</code> (<a href="#install-cli">Path 2</a> explains both). After an upload, the one controller of both canisters is your console identity, and the linked CLI identity is the same principal. So this call works with it. If the call answers "not an owner", the CLI uses another identity: compare <code>icp identity principal</code> with the controller of the Backend canister in the engine console.</p>
 <p>When you are an owner, add a site with its allowed origins.</p>
 <p>The dashboard has <code>/</code> for all sites you can see, <code>/site/?id=&lt;site-id&gt;</code> for one site, and <code>/settings/</code> for settings. Owners can add dated notes to a site's chart. Notes stay in that browser.</p>
 <p>The Pages panel has an Engagement tab with the time on page and the scroll depth of each page. Time on page is the average engaged time of a page view, for example <code>1m 32s</code>. Scroll depth is the average share of the page those views scrolled, in percent, at most 100. A page with no engagement data shows no value. The tab shows only when the range has engagement data, and it is hidden while a filter is set. Only <code>tracker.auto.js</code> sends this data, see <a href="#docs-engagement">Time on page and scroll depth</a>.</p>
 <p>The site page's sixth tile, Visit duration, shows the average time from the first to the last page view of a session, for example <code>1m 32s</code>. The average uses sessions from days with a duration sum. The tile shows a dash if the range has no duration data, and a note gives the first counted date if some days with sessions lack a sum. On daily and monthly charts, select the tile to chart the average or use <code>metric=visit-duration</code> in the address. When the tile compares periods, a longer visit is shown as a positive change. On hourly and minute charts the tile shows the average for the range and stays read-only, with no comparison.</p>
-<p>Click a row of Pages, Sources, Countries, Languages, Devices, Events or Goals to filter the site page to that segment. A filter bar above the metric tiles shows one chip per filter, with a remove button and Clear all. The filters live in the address as <code>f.&lt;dimension&gt;</code> parameters, for example <code>/site/?id=&lt;site-id&gt;&amp;f.path=/docs/&amp;f.browser=Firefox</code> (a country uses <code>f.country=&lt;code&gt;</code> such as <code>f.country=FR</code> with the IP source, or <code>f.timeZone</code> with the time zone source), so a reload or a shared link shows the same segment. Prefix a value with <code>!</code> for "is not" (<code>f.path=!/docs/</code>) or <code>~</code> for "contains" (<code>f.path=~docs</code>). Filters count the raw hits of the last 90 days only: a range that starts earlier shows the notice "Filters use the last 90 days. Remove the filters to see older days." Realtime does not use filters.</p>
-<p>Select an event in the Events panel (the button next to its name) to see its properties: one tab per property name, with the times, visitors and share of each value. Click a value to filter the page with <code>f.prop.&lt;name&gt;=&lt;value&gt;</code>. Each tab has a Details dialog with CSV export. It counts the raw hits of the last 90 days, shows the 90-day and partial notices like Goals, shows nothing for an event without properties and is hidden in Realtime.</p>
+<p>Click a row of Pages, Sources, Locations, Devices or Conversions (Goals, Events) to filter the site page to that segment. A filter bar above the metric tiles shows one chip per filter, with a remove button and Clear all. The filters live in the address as <code>f.&lt;dimension&gt;</code> parameters, for example <code>/site/?id=&lt;site-id&gt;&amp;f.path=/docs/&amp;f.browser=Firefox</code> (a country uses <code>f.country=&lt;code&gt;</code> such as <code>f.country=FR</code> with the IP source, or <code>f.timeZone</code> with the time zone source), so a reload or a shared link shows the same segment. Prefix a value with <code>!</code> for "is not" (<code>f.path=!/docs/</code>) or <code>~</code> for "contains" (<code>f.path=~docs</code>). Filters count the raw hits of the last 90 days only: a range that starts earlier shows the notice "Filters use the last 90 days. Remove the filters to see older days." Realtime does not use filters.</p>
+<p>Select an event on the Events tab of the Conversions panel (the button next to its name) to see its properties: one tab per property name, with the times, visitors and share of each value. Click a value to filter the page with <code>f.prop.&lt;name&gt;=&lt;value&gt;</code>. Each tab has a Details dialog with CSV export. It counts the raw hits of the last 90 days, shows the 90-day and partial notices like Goals, shows nothing for an event without properties and is hidden in Realtime.</p>
 <h3>Add the script tag</h3>
 <p>Add this tag to every page:</p>
 <div class="land-code">
@@ -136,23 +144,48 @@ icp deploy -e ic --engine <em>&lt;your-engine&gt;</em></code></pre>
 <button type="button" class="land-copy" data-copy="docs-snippet" aria-live="polite">Copy</button>
 </div>
 <h3 id="upgrade">Upgrade</h3>
-<p>Read the <a href="%GITHUB_URL%/releases" target="_blank" rel="noopener">releases page</a> for what changed. Upgrade with the <code>icp</code> CLI, also when you installed by upload. Do not upload the new bundle in the console: an upload creates new canisters, and the new backend has no data. After an install by upload, make the folder first (see below).</p>
-<p>Download the new bundle, unpack it over the same folder and deploy there:</p>
+<p>Read the <a href="%GITHUB_URL%/releases" target="_blank" rel="noopener">releases page</a> for what changed. Upgrade with the <code>icp</code> CLI, also when you installed by upload. Do not upload the new bundle in the console: an upload creates new canisters, and the new backend has no data.</p>
+<p>If you installed by upload and have no <code>analytics</code> folder yet, follow <a href="#upgrade-upload">the first upgrade after an install by upload</a>.</p>
+<p>Run these commands in the parent folder of <code>analytics</code>, not inside it. They download the new bundle, check it, remove the old bundle files, unpack the new ones and deploy:</p>
 <div class="land-code">
 <pre class="land-pre"><code id="docs-upgrade">curl -fsSLO https://github.com/yhabib/cloud-engine-analytics/releases/latest/download/cloud-engine-analytics.icp
+curl -fsSLO https://github.com/yhabib/cloud-engine-analytics/releases/latest/download/SHA256SUMS
+sha256sum --ignore-missing -c SHA256SUMS &amp;&amp; {
+rm -rf analytics/canisters analytics/plugins
 tar -xzf cloud-engine-analytics.icp -C analytics
 cd analytics
-icp deploy -e ic</code></pre>
+icp deploy -e ic
+}</code></pre>
 <button type="button" class="land-copy" data-copy="docs-upgrade" aria-live="polite">Copy</button>
 </div>
-<p>The folder keeps <code>.icp/</code>, so the deploy upgrades the two canisters and keeps the data.</p>
+<p>The <code>sha256sum</code> line checks the download. If the check fails, the commands in the braces do not run. On macOS, use <code>shasum -a 256</code> in place of <code>sha256sum</code>.</p>
+<p>The <code>rm</code> line removes only <code>canisters/</code> and <code>plugins/</code>. Without it, old dashboard files stay in the folder and go up again. The folder keeps <code>.icp/</code>, so the deploy upgrades the two canisters and keeps the data.</p>
 <p>Never use reinstall. It deletes all data.</p>
-<p>The IDs of the installed canisters live only in the folder that installed them, in <code>.icp/data/mappings/ic.ids.json</code>. In a new folder or a new clone without that file, <code>icp deploy -e ic</code> does not upgrade the existing canisters. This is also the case after an install by upload, where no folder exists: make the <code>analytics</code> folder (<code>mkdir analytics</code>), link the CLI to your console sign-in, and unpack the bundle there. Write the file before the upgrade, with the IDs from the engine console (in the app "Analytics", Backend is <code>analytics</code> and Dashboard is <code>app</code>):</p>
+<p>The IDs of the installed canisters live only in the folder that installed them, in <code>.icp/data/mappings/ic.ids.json</code>. In a new folder or a new clone without that file, <code>icp deploy -e ic</code> does not upgrade the existing canisters. If you lost the file, write it again with the command of step 5 below.</p>
+<h4 id="upgrade-upload">First upgrade after an install by upload</h4>
+<p>An install by upload leaves no folder and no ID file on your computer. Do these steps one time, in this order. After that, use the commands above.</p>
+<ol>
+<li>Get the two canister IDs from the engine console. In the app "Analytics", Backend is <code>analytics</code> and Dashboard is <code>app</code>.</li>
+<li>Install the <code>icp</code> CLI and link it to your console sign-in, as in <a href="#install-cli">Path 2</a>.</li>
+<li>Go to the folder where you want to keep the <code>analytics</code> folder.</li>
+<li>Download the new bundle, make the <code>analytics</code> folder, unpack the bundle there and go into it:
+<div class="land-code">
+<pre class="land-pre"><code id="docs-upgrade-upload">curl -fsSLO https://github.com/yhabib/cloud-engine-analytics/releases/latest/download/cloud-engine-analytics.icp
+mkdir analytics &amp;&amp; tar -xzf cloud-engine-analytics.icp -C analytics
+cd analytics</code></pre>
+<button type="button" class="land-copy" data-copy="docs-upgrade-upload" aria-live="polite">Copy</button>
+</div>
+</li>
+<li>In the <code>analytics</code> folder, write the ID file with your two IDs:
 <div class="land-code">
 <pre class="land-pre"><code id="docs-restore-ids">mkdir -p .icp/data/mappings
 printf '{"analytics":"%s","app":"%s"}\n' '<em>&lt;analytics-id&gt;</em>' '<em>&lt;app-id&gt;</em>' &gt; .icp/data/mappings/ic.ids.json</code></pre>
 <button type="button" class="land-copy" data-copy="docs-restore-ids" aria-live="polite">Copy</button>
 </div>
+</li>
+<li>In the same folder, deploy: <code>icp deploy -e ic</code></li>
+</ol>
+<h4>Upgrade a source build</h4>
 <p>To upgrade a source build, run these commands from the repo folder:</p>
 <div class="land-code">
 <pre class="land-pre"><code id="docs-upgrade-source">git fetch --tags
@@ -279,12 +312,12 @@ Next step: open the dashboard and sign in with Internet Identity. Then enter the
 <section aria-labelledby="goals-title">
 <h2 class="land-h2" id="goals-title">Goals</h2>
 <p>Define goals in the Goals section of <code>/settings/</code>. Pick a site and add a goal with a name (1 to 64 characters, unique per site) and a match: a Custom event (an event name such as <code>signup</code>) or a Page path (a path starting with <code>/</code>, or <code>*</code> to match every page). A path ending in <code>*</code> matches every page starting with the text before it, for example <code>/docs/*</code>. A site has at most 20 goals.</p>
-<p>The Goals panel on the site page shows, for each goal in stored order, the visitors who converted, the number of conversions and the conversion rate (converting visitors divided by the visitors of the range, rounded to one decimal). It counts the raw hits of the last 90 days, is hidden in Realtime, and has a Details dialog with CSV export. Clicking a goal filters the whole site page with <code>f.goal=&lt;name&gt;</code>, so the tiles, chart and Sources panel show only sessions that converted.</p>
+<p>The Goals tab of the Conversions panel on the site page shows, for each goal in stored order, the visitors who converted, the number of conversions and the conversion rate (converting visitors divided by the visitors of the range, rounded to one decimal). It counts the raw hits of the last 90 days, is hidden in Realtime, and has a Details dialog with CSV export. Clicking a goal filters the whole site page with <code>f.goal=&lt;name&gt;</code>, so the tiles, chart and Sources panel show only sessions that converted.</p>
 </section>
 <section aria-labelledby="funnels-title">
 <h2 class="land-h2" id="funnels-title">Funnels</h2>
 <p>Define funnels in the Funnels section of <code>/settings/</code>. Pick a site and add a funnel with a name (1 to 64 characters, unique per site) and 2 to 8 steps. Each step is a Custom event (an event name) or a Page path (a path starting with <code>/</code>, or <code>*</code> to match every page); a path ending in <code>*</code> matches every page starting with the text before it, for example <code>/docs/*</code>. Add, remove and reorder the steps with the buttons. A site has at most 10 funnels, and Remove deletes a funnel.</p>
-<p>The site page shows a Funnels panel below Goals. Pick a funnel in the Funnel menu; the address then holds <code>funnel=&lt;name&gt;</code>, for example <code>/site/?id=&lt;site-id&gt;&amp;funnel=Checkout</code>. The panel shows one bar per step with the visitors, the percent of step 1 and the drop-off from the step before, then the conversion rate (last step over first step, one decimal, n/a when step 1 has 0 visitors). It uses the range and the filters of the page and the raw hits of the last 90 days, so it can show the 90-day notice, the partial notice or the message that the range is too large for a filter. A funnel counts the steps of one day and does not cross midnight: a visitor who does step 1 before midnight and step 2 after reaches only step 1. A site without funnels shows "No funnels yet." with a link to <code>/settings/#funnels-&lt;site-id&gt;</code> for owners. The panel is hidden in Realtime.</p>
+<p>The Conversions panel on the site page has a Funnels tab. Pick a funnel in the Funnel menu; the address then holds <code>funnel=&lt;name&gt;</code>, for example <code>/site/?id=&lt;site-id&gt;&amp;funnel=Checkout</code>. The tab shows one bar per step with the visitors, the percent of step 1 and the drop-off from the step before, then the conversion rate (last step over first step, one decimal, n/a when step 1 has 0 visitors). It uses the range and the filters of the page and the raw hits of the last 90 days, so it can show the 90-day notice, the partial notice or the message that the range is too large for a filter. A funnel counts the steps of one day and does not cross midnight: a visitor who does step 1 before midnight and step 2 after reaches only step 1. A site without funnels shows "No funnels yet." with a link to <code>/settings/#funnels-&lt;site-id&gt;</code> for owners. The tab is hidden in Realtime.</p>
 </section>
 
 <section aria-labelledby="csp-title">
@@ -320,7 +353,7 @@ Next step: open the dashboard and sign in with Internet Identity. Then enter the
 <p><code>data-canister-url</code> stays the backend canister URL on every domain.</p>
 <p>A site ID is 1 to 64 characters of <code>a-z</code>, <code>0-9</code> and <code>-</code>.</p>
 <p>An owner can grant read-only access with an invite link (the Access section of <code>/settings/</code>), with <code>add_viewer(site, principal)</code>, or with "Add by principal" in the Access section. Only owners can call <code>add_viewer</code>, <code>remove_viewer(site, principal)</code> or <code>list_viewers(site)</code>. These calls return <code>ok</code> or <code>err</code>. After signing in, a viewer opens <code>/site/?id=&lt;site-id&gt;</code>.</p>
-<p>An owner can make a site's stats readable without sign-in with <code>set_site_public(id, isPublic)</code> or the Public switch in <code>/settings/</code>.</p>
+<p>An owner can make a site readable without sign-in with <code>set_site_public(id, isPublic)</code> or the Public switch in <code>/settings/</code>. Then anyone can read its stats, goals, funnels, event properties and revenue.</p>
 </section>
 
 <section aria-labelledby="stores-title">
@@ -336,9 +369,9 @@ Next step: open the dashboard and sign in with Internet Identity. Then enter the
 <p>Only an owner can call <code>delete_site_data(site)</code> to delete all stored stats and rows for a site.</p>
 <p>It never stores:</p>
 <ul>
-<li>IP addresses. The canister uses the IP in memory for the hash, and never stores it.</li>
+<li>IP addresses. The canister uses the IP in memory for the hash, and never stores it. The HTTP gateway and the nodes of your engine see the IP of each request, as any web host does.</li>
 <li>A log of requests. A row never holds the visitor hash, the IP or the User-Agent.</li>
-<li>Visitor hashes of past days. The visitor hash is SHA-256 of the IP, User-Agent, site ID and a salt that changes at the local midnight of the site, and only the current salt of a site is kept. A salt lives one local day at most. At the local midnight of a site, the canister drops its salt, visitor hashes, session state, live visitors and raw-hit visitor numbers, even when no beacon arrives; the reset does not touch other sites. A timer runs at the earliest next local midnight of all sites and is armed again after each upgrade.</li>
+<li>Visitor hashes of past days. The visitor hash is SHA-256 of the IP, User-Agent, site ID and a salt that changes at the local midnight of the site, and only the current salt of a site is kept. A salt lives one local day at most. At the local midnight of a site, the canister drops its salt, visitor hashes, session state, live visitors and the link between each visitor hash and its visitor number, even when no beacon arrives. The number stays in the rows of that day. The reset does not touch other sites. A timer runs at the earliest next local midnight of all sites and is armed again after each upgrade.</li>
 </ul>
 <p>The tracker sets no cookie and writes no localStorage or sessionStorage. It only reads the <code>cea_ignore</code> opt-out flag that the owner sets by hand.</p>
 <p id="ic-env">The asset canister of the platform adds one technical cookie, <code>ic_env</code>, to the HTML pages of the dashboard and of the landing page. It holds the public key of the network and canister IDs, the same for each visitor. The dashboard reads it to find its backend canister. The script and the beacon set no cookie and read none, so your own pages get none from the analytics.</p>
@@ -347,7 +380,7 @@ Next step: open the dashboard and sign in with Internet Identity. Then enter the
 
 <section aria-labelledby="countries-from-ip">
 <h2 class="land-h2" id="countries-from-ip">Countries from IP</h2>
-<p>The Countries panel (map and list) has two sources: the countries from the IP, and the approximate countries from the browser time zone. The panel uses the IP countries when they give the country of half of the visitors of the range or more, and falls back to the time zones otherwise. The two sources are never mixed in one range. The "(none)" row shows as "Unknown" and has no place on the map.</p>
+<p>The Countries and Map tabs of the Locations panel have two sources: the countries from the IP, and the approximate countries from the browser time zone. They use the IP countries when these give the country of half of the visitors of the range or more, and fall back to the time zones otherwise. The two sources are never mixed in one range. The "(none)" row shows as "Unknown" and has no place on the map.</p>
 <p>With the IP source, clicking a country adds <code>f.country=&lt;code&gt;</code> with its 2-letter code, as in <code>/site/?id=&lt;site-id&gt;&amp;f.country=FR</code>. With the time zone source, clicking a country adds a <code>f.timeZone</code> filter.</p>
 <p>The ICP gateway (<code>ic-gateway</code> v0.7.7 and later) finds the country of each request from its IP and sends it to the canister in <code>X-Country-Code</code>. It removes a value that the client sends. The canister uses this header when it is 2 letters in A to Z and not "ZZ". Otherwise the country is "(none)".</p>
 </section>
@@ -369,6 +402,7 @@ Next step: open the dashboard and sign in with Internet Identity. Then enter the
 <li>More than 30 beacons per minute per visitor (IP and User-Agent) and site: 429.</li>
 <li>More than 3000 beacons per minute for one site: 429.</li>
 </ul>
+<p>The canister counts the 429 answers of the visitor limit. It misses most 429 answers of the site limit, because no update call runs for them.</p>
 <p>For an otherwise eligible site, origin and IP header, the canister returns 204 and counts nothing if the User-Agent contains a marker such as <code>bot</code>, <code>crawler</code>, <code>headless</code>, <code>lighthouse</code> or an uptime monitor name such as <code>pingdom</code>. Matching ignores case. The tracker sends nothing when <code>navigator.webdriver</code> is true.</p>
 <p>The canister cannot stop these:</p>
 <ul>

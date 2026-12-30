@@ -20,10 +20,11 @@ cd cloud-engine-analytics
 nvm use
 ```
 
-Each part installs its own packages. Run `npm ci` in `app/`, `landing/`, `tracker/` and `canister/pic/`, and `mops install` in `canister/`:
+`shared/`, `tracker/`, `app/` and `landing/` are npm workspaces with one lock file, so run `npm ci` one time in the root. `canister/pic/` has its own lock file. Run `npm ci` there too, and `mops install` in `canister/`:
 
 ```sh
-for part in app landing tracker canister/pic; do (cd "$part" && npm ci); done
+npm ci
+(cd canister/pic && npm ci)
 (cd canister && mops install)
 ```
 
@@ -73,10 +74,10 @@ Add a file `scripts/ci/<part>.sh`. It must:
 ```sh
 set -euo pipefail
 
-cd "$(dirname "${BASH_SOURCE[0]}")/../../tracker"
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
 npm ci
-npm test
+npm test -w tracker
 ```
 
 ## Owner approval

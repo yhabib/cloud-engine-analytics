@@ -7,7 +7,8 @@ Short guide for coding agents. [CONTRIBUTING.md](CONTRIBUTING.md) has the rest.
 ```sh
 nvm use # Node.js 24, from .nvmrc
 npm install --global @icp-sdk/icp-cli@1.8.0 @icp-sdk/ic-wasm@0.11.1 ic-mops
-for part in app landing tracker canister/pic; do (cd "$part" && npm ci); done
+npm ci # shared, tracker, app and landing: one lock file in the root
+(cd canister/pic && npm ci)
 (cd canister && mops install)
 ```
 
