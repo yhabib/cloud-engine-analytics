@@ -36,7 +36,7 @@ module {
   let other : Text = "(other)";
   let none : Text = "(none)";
   let secPerDay : Nat = 86_400;
-  let nsPerSec : Int = 1_000_000_000;
+  let nsPerSec : Nat64 = 1_000_000_000;
 
   // Version 1 row format (versions 1..3; see version 4 below): 170 bits packed into 3 words (w0: 60 bits, w1: 60 bits, w2: 50 bits)
   // and serialized little-endian into 23 bytes per row (8 + 8 + 7 bytes).
@@ -269,9 +269,12 @@ module {
 
   /// Minutes elapsed since `startSec` (Unix seconds), clamped to [0, maxMinute].
   public func minuteOf(startSec : Nat, nowNs : Int) : Nat {
-    let nowSec = if (nowNs < 0) 0 else Int.abs(nowNs / nsPerSec);
-    if (nowSec < startSec) return 0;
-    clamp((nowSec - startSec) / 60, maxMinute);
+    if (nowNs < 0) return 0;
+    // `Nat64`, because each division of an `Int` or a `Nat` allocates about 270 bytes, and this runs for each hit.
+    let nowSec = Nat.toNat64(Int.abs(nowNs)) / nsPerSec;
+    let start = Nat.toNat64(startSec);
+    if (nowSec < start) return 0;
+    clamp(Nat64.toNat((nowSec - start) / 60), maxMinute);
   };
 
   /// Packs a version-1 row into three 64-bit words (<= 60 bits each).
