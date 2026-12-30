@@ -9,3 +9,4 @@ landing/dist-e2e/
 app/test-results/
 app/playwright-report/
 tracker/probe-dist/
+.claude/
