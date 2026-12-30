@@ -58,6 +58,18 @@ module {
     };
   };
 
+  /// Drops the salt, the session state and the visitor numbers of each site for which `exists` is false.
+  /// The reset of a site cannot reach them when the site is gone.
+  public func dropOrphans(s : State, exists : Text -> Bool) : State {
+    func keep<V>(m : PureMap.Map<Text, V>) : PureMap.Map<Text, V> = PureMap.filter<Text, V>(m, Text.compare, func(site, _) = exists(site));
+    {
+      s with
+      days = { s.days with sessions = keep(s.days.sessions) };
+      hits = { s.hits with visitors = keep(s.hits.visitors) };
+      salts = keep(s.salts);
+    };
+  };
+
   /// Advances the day of `site` and runs `start` when a local midnight has passed. `tidy` is left to
   /// the caller.
   public func step(s : State, days : SiteDays.State, site : Text, offsets : [Types.ZoneOffset], nowNs : Int, floor : Nat) : (State, SiteDays.State, SiteDays.Entry) {

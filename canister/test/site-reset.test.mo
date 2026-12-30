@@ -246,6 +246,26 @@ suite("SiteReset", func() {
     assert PureMap.size(Store.session(t.days, "x").last) == 1 and PureMap.size(Hits.numbers(t.hits, "x")) == 1;
   });
 
+  test("dropOrphans drops the salt and the session state of a site that is gone, and nothing else", func() {
+    var s : SiteReset.State = {
+      days = Store.empty(); countries = Countries.empty(); live = Live.empty(); hits = Hits.empty(); hitProps = HitProps.empty(); hitRevenue = HitRevenue.empty(); durations = Durations.empty(); salts = PureMap.empty();
+    };
+    let nowNs = (mid(utc, d0) + 10) * ns;
+    for (site in ["shop", "shop2"].vals()) {
+      let (days, counted) = Store.recordCountedOn(s.days, site, "v", nowNs, d0, hit, Store.maxVisitorsPerDay);
+      s := {
+        s with days;
+        hits = Hits.recordOn(s.hits, site, "v", nowNs, d0, Int.abs(mid(utc, d0)), input, counted.sessions == 1, Hits.maxRowsPerDay);
+        salts = PureMap.add(s.salts, Text.compare, site, { day = d0; bytes = Blob.fromArray([1]) });
+      };
+    };
+    let t = SiteReset.dropOrphans(s, func(site) = site == "shop2" or site == "new");
+    assert PureMap.size(t.days.sessions) == 1 and PureMap.size(t.hits.visitors) == 1 and PureMap.size(t.salts) == 1;
+    assert PureMap.size(Store.session(t.days, "shop2").last) == 1 and PureMap.size(Hits.numbers(t.hits, "shop2")) == 1;
+    assert PureMap.containsKey(t.salts, Text.compare, "shop2");
+    assert Store.days(t.days, "shop2", d0, d0).size() == 1 and Hits.hasBlock(t.hits, "shop2", d0);
+  });
+
   test("run drops country days older than the oldest kept day", func() {
     var cs = Countries.empty();
     var store = Store.empty();

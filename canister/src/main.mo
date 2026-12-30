@@ -268,6 +268,8 @@ persistent actor Analytics {
     let ids = Array.map<Sites.Site, Text>(sites, func(s) = s.id);
     for (id in ids.vals()) { try { await startSite(id) } catch (e) resetFailed(id, e) };
     for (id in ids.vals()) { try { await tidySite(id) } catch (e) resetFailed(id, e) };
+    // `sites` is read here, after the last await, so a site that was just added keeps its state.
+    storeSiteState(SiteReset.dropOrphans(siteState(), func(site) = Sites.find(sites, site) != null));
     let now = Time.now();
     let minute = RateLimit.minuteOf(now);
     visitorWindow := RateLimit.roll(visitorWindow, minute);
@@ -402,16 +404,27 @@ persistent actor Analytics {
   transient let visitorLimitPerMinute : Nat = Beacon.visitorLimitPerMinute;
   transient let siteLimitPerMinute : Nat = Beacon.siteLimitPerMinute;
 
-  // The salt bytes of `site` for its day `today`. After the await, a salt stored meanwhile for
-  // that site and day wins, so all beacons of one site and day share the same salt.
-  func freshSalt(site : Text, today : Nat) : async* Blob {
-    let bytes = await Random.blob();
-    switch (PureMap.get(siteSalts, Text.compare, site)) {
-      case (?s) { if (s.day == today) return s.bytes };
-      case null {};
+  // The current day of `site` and the salt of that day. It is null when the site does not exist.
+  // During the await, the local midnight of the site can pass, the site can go, or another beacon can
+  // store the salt. So each round reads all of it again: a new salt always belongs to the current day,
+  // and a site that is gone gets no state. The second round always returns.
+  func daySalt(site : Text) : async* ?(SiteDays.Entry, Blob) {
+    var random : ?Blob = null;
+    loop {
+      if (Sites.find(sites, site) == null) return null;
+      let entry = stepSite(site, Time.now());
+      switch (PureMap.get(siteSalts, Text.compare, site)) {
+        case (?s) { if (s.day == entry.day) return ?(entry, s.bytes) };
+        case null {};
+      };
+      switch (random) {
+        case (?bytes) {
+          siteSalts := PureMap.add(siteSalts, Text.compare, site, { day = entry.day; bytes });
+          return ?(entry, bytes);
+        };
+        case null { random := ?(await Random.blob()) };
+      };
     };
-    siteSalts := PureMap.add(siteSalts, Text.compare, site, { day = today; bytes });
-    bytes;
   };
 
   // The Candid argument of `claim_owner` and `accept_invite` is one text of 64 characters at most.
@@ -537,12 +550,8 @@ persistent actor Analytics {
       let ua = Option.get(Http.header(req.headers, "user-agent"), "");
       if (UserAgent.isBot(ua)) return Http.noContent();
       let country = Country.fromHeader(Http.header(req.headers, "x-country-code"));
-      let entry = stepSite(site.id, Time.now());
+      let ?(entry, saltBytes) = await* daySalt(site.id) else return Http.forbidden();
       let today = entry.day;
-      let saltBytes = switch (PureMap.get(siteSalts, Text.compare, site.id)) {
-        case (?s) { if (s.day == today) { s.bytes } else { await* freshSalt(site.id, today) } };
-        case null { await* freshSalt(site.id, today) };
-      };
       let ?keys = Beacon.keys(saltBytes, req.headers, site.id) else return Http.badRequest();
       let d = Beacon.limit(visitorWindow, siteWindow, RateLimit.minuteOf(Time.now()), keys.limitKey, site.id, visitorLimitPerMinute, siteLimitPerMinute);
       if (d.response.status_code == 429) {
