@@ -224,10 +224,8 @@ export async function build(
   const css = ["tokens.css", "base.css", ...rest].map((f) => readFileSync(sheets.get(f), "utf8"));
   writeFileSync(join(outDir, "styles.css"), css.join("\n"));
 
-  mkdirSync(join(outDir, "fonts"), { recursive: true });
-  for (const f of readdirSync(fontsDir).filter((f) => f.endsWith(".woff2"))) {
-    cpSync(join(fontsDir, f), join(outDir, "fonts", f));
-  }
+  // The font license requires that its text (OFL.txt) goes with the font files.
+  cpSync(fontsDir, join(outDir, "fonts"), { recursive: true });
   cpSync(resolve(here, "../design/icon.svg"), join(outDir, "icon.svg"));
   cpSync(resolve(here, "../design/og.png"), join(outDir, "og.png"));
   cpSync(resolve(here, "../design/favicon.ico"), join(outDir, "favicon.ico"));

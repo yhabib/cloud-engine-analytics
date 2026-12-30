@@ -6,7 +6,7 @@
 <title>Landing page mock v3: Cloud Engine Analytics</title>
 <!--
   Visual reference for landing/index.html. The product does not load this file.
-  - The mock loads Switzer from Fontshare. The product uses its own font files (shared/fonts).
+  - The mock loads Inter from shared/fonts, as the product does.
   - Colours are the tokens of shared/styles/tokens.css with the "dash-" prefix removed.
   - The numbers of the hero panel are a snapshot of the public site "landing" (2026-12-07).
     The product reads them live with the queries stats, hourly and live.
@@ -15,8 +15,10 @@
   - Motion is an enhancement: without JavaScript, with prefers-reduced-motion, or in an automated
     browser (navigator.webdriver) the page is complete and static.
 -->
-<link href="https://api.fontshare.com/v2/css?f[]=switzer@400,500,600&display=swap" rel="stylesheet">
 <style>
+  @font-face{font-family:"Inter";font-weight:400;font-style:normal;font-display:block;src:url(../shared/fonts/inter-400.woff2) format("woff2")}
+  @font-face{font-family:"Inter";font-weight:500;font-style:normal;font-display:block;src:url(../shared/fonts/inter-500.woff2) format("woff2")}
+  @font-face{font-family:"Inter";font-weight:600;font-style:normal;font-display:block;src:url(../shared/fonts/inter-600.woff2) format("woff2")}
   :root {
     --paper: #fbfaf6; --ink: #151412; --ink-2: #57554f; --ink-3: #706d65;
     --rule: rgba(21, 20, 18, 0.12); --sky-0: #e4e0d3; --sky-1: #f3f1e8;
@@ -26,7 +28,7 @@
     --slip: #fffdf7; --slip-ink: #151412;
     --yes-bg: #ddf5e3; --yes-ink: #137a40; --part-bg: #e9e2ff; --part-ink: #5a32cf;
     --soon-bg: #d9ecff; --soon-ink: #0f55c4; --no-bg: rgba(21, 20, 18, 0.06); --no-ink: #57554f;
-    --sans: "Switzer", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    --sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
     --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     --ease: cubic-bezier(0.16, 1, 0.3, 1);
     --pad: clamp(20px, 4vw, 56px);

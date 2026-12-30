@@ -132,26 +132,27 @@ test("build writes the redirect pages and no dashboard or settings bundles", asy
   }
 });
 
-test("build copies fonts, icon and _headers and emits Switzer @font-face rules", async () => {
+test("build copies fonts with their license, icon and _headers and emits Inter @font-face rules", async () => {
   const dir = mkdtempSync(join(tmpdir(), "landing-build-"));
   try {
     await build(dir, {});
     for (const w of [400, 500, 600]) {
-      const bytes = readFileSync(join(dir, "fonts", `switzer-${w}.woff2`));
+      const bytes = readFileSync(join(dir, "fonts", `inter-${w}.woff2`));
       assert.ok(bytes.length > 0);
       assert.equal(bytes.subarray(0, 4).toString("latin1"), "wOF2");
     }
+    assert.match(readFileSync(join(dir, "fonts", "OFL.txt"), "utf8"), /SIL OPEN FONT LICENSE Version 1\.1/);
     assert.deepEqual(readFileSync(join(dir, "icon.svg")), readFileSync(new URL("../design/icon.svg", import.meta.url)));
     assert.match(readFileSync(join(dir, "_headers"), "utf8"), /^\/fonts\/\*\n  Cache-Control: public, max-age=\d+$/m);
     assert.deepEqual(readFileSync(join(dir, "_headers")), readFileSync(new URL("./_headers", import.meta.url)));
     const css = readFileSync(join(dir, "styles.css"), "utf8");
     const fontFaces = css.match(/@font-face\s*{[^}]*}/g);
     assert.ok(fontFaces);
-    const rules = fontFaces.filter((r) => /font-family:\s*"Switzer"/.test(r));
+    const rules = fontFaces.filter((r) => /font-family:\s*"Inter"/.test(r));
     assert.equal(rules.length, 3);
     for (const r of rules) {
       assert.match(r, /font-display:\s*swap/);
-      assert.match(r, /url\("\/fonts\/switzer-(400|500|600)\.woff2"\)/);
+      assert.match(r, /url\("\/fonts\/inter-(400|500|600)\.woff2"\)/);
     }
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -610,7 +611,7 @@ test("_headers: one day of cache for the files with no hash, no-cache for HTML, 
     }
     for (const f of ["index.html", "docs/index.html", "dashboard.html", "settings.html"])
       assert.equal(cache(`/${f}`), "no-cache", f);
-    assert.equal(cache("/fonts/switzer-400.woff2"), "public, max-age=604800");
+    assert.equal(cache("/fonts/inter-400.woff2"), "public, max-age=604800");
     // Values of the same header join with a comma, so two matching blocks give a wrong value.
     for (const f of readdirSync(dir, { recursive: true }) as string[]) {
       const value = cache(`/${f.split(sep).join("/")}`);
