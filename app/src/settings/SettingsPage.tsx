@@ -35,7 +35,9 @@ function SitesFrame() {
       <h2 class="settings__heading">Sites</h2>
       <div class="card">
         <div class="card__body">
-          <p class="field__hint">Anyone with the link can read the stats.</p>
+          <p class="field__hint">
+            Anyone with the link can read the stats, goals, funnels, event properties and revenue of a public site.
+          </p>
           <div class="table-wrap">
             <table class="table">
               <thead>
