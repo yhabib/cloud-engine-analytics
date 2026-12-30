@@ -870,5 +870,3 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) to set up, check and propose a change. Co
 ## License
 
 This project is licensed under the Apache License, Version 2.0. See the [LICENSE](LICENSE) file for the full text.
-
-The font Inter in `shared/fonts/` has its own license, the SIL Open Font License 1.1. See [OFL.txt](shared/fonts/OFL.txt).
