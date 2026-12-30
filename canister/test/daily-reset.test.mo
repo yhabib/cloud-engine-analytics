@@ -55,10 +55,10 @@ let salt100 = ?{ day = 100; bytes = "\01\02" : Blob };
 let st = build(salt100);
 suite("DailyReset", func() {
   test("run at 00:00 of day 101 clears everything of day 100", func() {
-    assert PureMap.size(st.days.last) > 0 and PureSet.size(st.days.seen) > 0 and PureSet.size(st.days.bouncing) > 0;
+    assert PureMap.size(Store.session(st.days, "a").last) > 0 and PureSet.size(Store.session(st.days, "a").seen) > 0 and PureSet.size(Store.session(st.days, "a").bouncing) > 0;
     let r = DailyReset.run(st, 101 * dayNs);
     assert r.days.day == 101;
-    assert PureMap.size(r.days.last) == 0 and PureSet.size(r.days.seen) == 0 and PureSet.size(r.days.bouncing) == 0;
+    assert PureMap.size(Store.session(r.days, "a").last) == 0 and PureSet.size(Store.session(r.days, "a").seen) == 0 and PureSet.size(Store.session(r.days, "a").bouncing) == 0;
     assert same(total(r.days, 100), total(st.days, 100));
     assert total(r.days, 100).views == 3;
     assert r.live.day == 101;
@@ -74,9 +74,9 @@ suite("DailyReset", func() {
   test("run on the same day keeps the state", func() {
     let k = DailyReset.run(st, late);
     assert k.days.day == 100 and k.live.day == 100;
-    assert PureMap.size(k.days.last) == PureMap.size(st.days.last);
-    assert PureSet.size(k.days.seen) == PureSet.size(st.days.seen);
-    assert PureSet.size(k.days.bouncing) == PureSet.size(st.days.bouncing);
+    assert PureMap.size(Store.session(k.days, "a").last) == PureMap.size(Store.session(st.days, "a").last);
+    assert PureSet.size(Store.session(k.days, "a").seen) == PureSet.size(Store.session(st.days, "a").seen);
+    assert PureSet.size(Store.session(k.days, "a").bouncing) == PureSet.size(Store.session(st.days, "a").bouncing);
     assert Live.lastSeen(k.live, "a", "v1") == ?(t100 + 10 * minNs);
     assert k.salt == salt100;
     assert RateLimit.count(k.visitorWindow, "h") == 1 and RateLimit.count(k.siteWindow, "s") == 1;
@@ -92,7 +92,7 @@ suite("DailyReset", func() {
     let r = DailyReset.run(st, 101 * dayNs);
     let r2 = DailyReset.run(r, 101 * dayNs);
     assert r2.days.day == r.days.day and r2.live.day == r.live.day and r2.salt == r.salt;
-    assert PureMap.size(r2.days.last) == 0 and PureSet.size(r2.days.seen) == 0 and PureSet.size(r2.days.bouncing) == 0;
+    assert PureMap.size(Store.session(r2.days, "a").last) == 0 and PureSet.size(Store.session(r2.days, "a").seen) == 0 and PureSet.size(Store.session(r2.days, "a").bouncing) == 0;
     assert r2.visitorWindow.minute == r.visitorWindow.minute and r2.siteWindow.minute == r.siteWindow.minute;
     assert PureMap.size(r2.visitorWindow.counts) == 0 and PureMap.size(r2.siteWindow.counts) == 0;
     assert same(total(r2.days, 100), total(r.days, 100));
@@ -139,16 +139,16 @@ suite("DailyReset", func() {
   });
 
   test("lastPath is kept on the same day and cleared on the next day", func() {
-    let withPath : DailyReset.State = { st with days = { st.days with lastPath = PureMap.add(PureMap.empty<Text, Text>(), Text.compare, "a\nv1", "/") } };
-    assert PureMap.size(DailyReset.run(withPath, late).days.lastPath) == 1;
-    assert PureMap.size(DailyReset.run(withPath, 101 * dayNs).days.lastPath) == 0;
+    let withPath : DailyReset.State = { st with days = Store.withSession(st.days, "a", { Store.session(st.days, "a") with lastPath = PureMap.add(PureMap.empty<Text, Text>(), Text.compare, "a\nv1", "/") }) };
+    assert PureMap.size(Store.session(DailyReset.run(withPath, late).days, "a").lastPath) == 1;
+    assert PureMap.size(Store.session(DailyReset.run(withPath, 101 * dayNs).days, "a").lastPath) == 0;
   });
 
   test("the visitor map is dropped: a visitor of yesterday gets a new number", func() {
     var h = hitsOf(100);
     h := Hits.record(h, "a", "v2", t100 + 11 * minNs, anyInput, true, Hits.maxRowsPerDay);
     let r = DailyReset.run({ st with hits = h }, 101 * dayNs);
-    assert PureMap.size(r.hits.visitors) == 0;
+    assert PureMap.size(Hits.numbers(r.hits, "a")) == 0;
     // v2 was visitor 2 on day 100; on day 101 it is the first visitor.
     let h2 = Hits.record(r.hits, "a", "v2", 101 * dayNs + 5 * minNs, anyInput, true, Hits.maxRowsPerDay);
     let rows = Hits.rawRowsOf(h2, "a", 101);

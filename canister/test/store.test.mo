@@ -30,8 +30,22 @@ func cnt(m : PureMap.Map<Text, Types.KeyCount>, k : Text) : Types.KeyCount {
 };
 func eq(c : { views : Nat; sessions : Nat; visitors : Nat }, v : Nat, s : Nat, u : Nat) : Bool = c.views == v and c.sessions == s and c.visitors == u;
 func nums(x : [(Nat, Types.Day)]) : [Nat] = Array.map<(Nat, Types.Day), Nat>(x, func(a) = a.0);
+// The session state of all sites in one.
+func all(s : Store.State) : Store.Session {
+  var last = PureMap.empty<Text, Int>();
+  var lastPath = PureMap.empty<Text, Text>();
+  var seen = PureSet.empty<Text>();
+  var bouncing = PureSet.empty<Text>();
+  for (x in PureMap.values(s.sessions)) {
+    for ((k, v) in PureMap.entries(x.last)) last := PureMap.add(last, Text.compare, k, v);
+    for ((k, v) in PureMap.entries(x.lastPath)) lastPath := PureMap.add(lastPath, Text.compare, k, v);
+    seen := PureSet.union(seen, x.seen, Text.compare);
+    bouncing := PureSet.union(bouncing, x.bouncing, Text.compare);
+  };
+  { last; lastPath; seen; bouncing };
+};
 func hasSeenPrefix(st : Store.State, p : Text) : Bool {
-  for (e in PureSet.values(st.seen)) { if (Text.startsWith(e, #text p)) return true };
+  for (e in PureSet.values(all(st).seen)) { if (Text.startsWith(e, #text p)) return true };
   false;
 };
 
@@ -107,7 +121,7 @@ suite("Store", func() {
     assert day(s, "a", 0).total == before;
     assert eq(cnt(day(s, "a", 0).events, "signup"), 3, 0, 2);
     assert eq(cnt(day(s, "a", 0).events, "buy"), 1, 0, 0);
-    assert PureMap.get(s.last, Text.compare, "a\nv9") == null;
+    assert PureMap.get(all(s).last, Text.compare, "a\nv9") == null;
     // events leave the session state alone: v9 is still new on first page view
     s := record(s, "a", "v9", 83 * minNs, hit("/x"));
     assert eq(day(s, "a", 0).total, before.views + 1, before.sessions + 1, before.visitors + 1);
@@ -189,8 +203,8 @@ suite("Store", func() {
     test("the first view of a day sets the day and the session state", func() {
       n := record(Store.empty(), "a", "v", 5 * dayNs, hit("/"));
       assert n.day == 5;
-      assert PureMap.size(n.last) == 1;
-      assert not PureSet.isEmpty(n.seen);
+      assert PureMap.size(all(n).last) == 1;
+      assert not PureSet.isEmpty(all(n).seen);
       n := record(n, "a", "v", 5 * dayNs + 5, hit("/"));
       assert eq(day(n, "a", 5).total, 2, 1, 1);
     });
@@ -198,7 +212,7 @@ suite("Store", func() {
     test("a new day clears the session state", func() {
       n := record(n, "a", "v", 6 * dayNs + 5, hit("/"));
       assert n.day == 6;
-      assert PureMap.size(n.last) == 1;
+      assert PureMap.size(all(n).last) == 1;
       assert eq(day(n, "a", 6).total, 1, 1, 1); // new session and new visitor on the new day
       assert eq(day(n, "a", 5).total, 2, 1, 1);
     });
@@ -248,6 +262,57 @@ suite("Store", func() {
     assert nums(Store.days(r, "a", 7, 3)) == [];
   });
 
+  suite("splitV5", func() {
+    // The state as v0.2.2 stored it: the same keys in one map for all sites.
+    func v5(s : Store.State) : Store.StateV5 = { all(s) with sites = s.sites; day = s.day };
+    func same(x : Store.State, y : Store.State) : Bool {
+      if (PureMap.size(x.sessions) != PureMap.size(y.sessions)) return false;
+      for ((site, a) in PureMap.entries(x.sessions)) {
+        let b = Store.session(y, site);
+        if (not PureMap.equal(a.last, b.last, Text.compare, func(i : Int, j : Int) : Bool = i == j)) return false;
+        if (not PureMap.equal(a.lastPath, b.lastPath, Text.compare, Text.equal)) return false;
+        if (not PureSet.equal(a.seen, b.seen, Text.compare)) return false;
+        if (not PureSet.equal(a.bouncing, b.bouncing, Text.compare)) return false;
+      };
+      x.day == y.day and x.sites == y.sites;
+    };
+    var st = Store.empty();
+    for (site in ["shop", "shop2", "shop-2", "a"].vals()) {
+      for (i in Nat.range(0, 30)) st := record(st, site, "v" # Nat.toText(i), 5 * dayNs + i, hit("/p" # Nat.toText(i % 4)));
+      // Every third visitor has a second page view, so it is not in `bouncing`.
+      for (i in Nat.range(0, 30)) if (i % 3 == 0) st := record(st, site, "v" # Nat.toText(i), 5 * dayNs + minNs, hit("/q"));
+      st := record(st, site, "v1", 5 * dayNs + minNs, event("signup"));
+    };
+
+    test("the session state of each site is the same after the move, and the old maps are empty", func() {
+      let (old, sessions) = Store.splitV5(v5(st), Store.emptySessions());
+      assert PureMap.isEmpty(old.last) and PureMap.isEmpty(old.lastPath) and PureSet.isEmpty(old.seen) and PureSet.isEmpty(old.bouncing);
+      assert same({ sites = old.sites; day = old.day; sessions }, st);
+    });
+
+    test("a second split changes nothing", func() {
+      let (old, sessions) = Store.splitV5(v5(st), Store.emptySessions());
+      let (old2, sessions2) = Store.splitV5(old, sessions);
+      assert old2 == old;
+      assert same({ sites = old2.sites; day = old2.day; sessions = sessions2 }, st);
+    });
+
+    test("a visitor continues the session after the move, in each site", func() {
+      let (old, sessions) = Store.splitV5(v5(st), Store.emptySessions());
+      var after : Store.State = { sites = old.sites; day = old.day; sessions };
+      for (site in ["shop", "shop2", "shop-2", "a"].vals()) {
+        let (next, c) = Store.recordCounted(after, site, "v2", 5 * dayNs + 2 * minNs, hit("/p2"), Store.maxVisitorsPerDay);
+        assert c.views == 1 and c.sessions == 0 and c.visitors == 0 and c.bounceRemovedFrom == ?(5 * dayNs + 2);
+        after := next;
+      };
+    });
+
+    test("a state with no sessions stays empty", func() {
+      let (old, sessions) = Store.splitV5(Store.emptyV5(), Store.emptySessions());
+      assert PureMap.isEmpty(sessions) and old == Store.emptyV5();
+    });
+  });
+
   suite("deleteSite", func() {
     var dl = Store.empty();
 
@@ -259,8 +324,8 @@ suite("Store", func() {
       assert Store.days(dl, "a", 0, 10).size() == 0;
       assert Store.days(dl, "ab", 0, 10).size() == 1;
       assert Store.days(dl, "b", 0, 10).size() == 1;
-      assert PureMap.size(dl.last) == 2;
-      assert PureMap.get(dl.last, Text.compare, "a\nv") == null;
+      assert PureMap.size(all(dl).last) == 2;
+      assert PureMap.get(all(dl).last, Text.compare, "a\nv") == null;
     });
 
     test("a re-added visitor is new again", func() {
@@ -292,8 +357,8 @@ suite("Store", func() {
       k := recordCap(Store.empty(), "a", "v1", 0, hit("/x"), 2);
       k := recordCap(k, "a", "v2", 1 * minNs, hit("/x"), 2);
       assert eq(day(k, "a", 0).total, 2, 2, 2);
-      lastSize := PureMap.size(k.last);
-      seenSize := PureSet.size(k.seen);
+      lastSize := PureMap.size(all(k).last);
+      seenSize := PureSet.size(all(k).seen);
     });
 
     test("a visitor over the cap adds views but no visitor and no session state", func() {
@@ -305,10 +370,10 @@ suite("Store", func() {
         assert eq(cnt(day(k, "a", 0).device, "desktop"), 3 + i, 2, 2);
         assert eq(cnt(day(k, "a", 0).timeZone, "UTC"), 3 + i, 2, 2);
         assert eq(cnt(day(k, "a", 0).referrer, "(none)"), 3 + i, 2, 2);
-        assert PureMap.get(k.last, Text.compare, "a\nv3") == null;
+        assert PureMap.get(all(k).last, Text.compare, "a\nv3") == null;
         assert not hasSeenPrefix(k, "a\nv3\n");
-        assert PureMap.size(k.last) == lastSize;
-        assert PureSet.size(k.seen) == seenSize;
+        assert PureMap.size(all(k).last) == lastSize;
+        assert PureSet.size(all(k).seen) == seenSize;
       };
     });
 
@@ -326,10 +391,10 @@ suite("Store", func() {
     });
 
     test("custom events from a capped visitor count a view but not a visitor", func() {
-      seenBeforeEv := PureSet.size(k.seen);
+      seenBeforeEv := PureSet.size(all(k).seen);
       k := recordCap(k, "a", "v3", 43 * minNs, event("signup"), 2);
       assert eq(cnt(day(k, "a", 0).events, "signup"), 1, 0, 0);
-      assert PureSet.size(k.seen) == seenBeforeEv;
+      assert PureSet.size(all(k).seen) == seenBeforeEv;
     });
 
     test("a custom event from a visitor under the cap counts as a visitor", func() {
@@ -340,11 +405,35 @@ suite("Store", func() {
     test("on the next day a capped visitor is new again and events count after a page view", func() {
       k := recordCap(k, "a", "v3", dayNs + minNs, hit("/z"), 2);
       assert eq(day(k, "a", 1).total, 1, 1, 1);
-      assert PureMap.get(k.last, Text.compare, "a\nv3") != null;
+      assert PureMap.get(all(k).last, Text.compare, "a\nv3") != null;
       k := recordCap(k, "a", "v1", dayNs + 2 * minNs, hit("/x"), 2);
       k := recordCap(k, "a", "v1", dayNs + 3 * minNs, event("signup"), 2);
       assert eq(cnt(day(k, "a", 1).events, "signup"), 1, 0, 1);
     });
+  });
+
+  test("a full seen set still counts views, sessions and the visitors of the day, but no visitors of a new key", func() {
+    var f = record(Store.empty(), "a", "v1", 0, hit("/x"));
+    let x = Store.session(f, "a");
+    // The size field alone says how full the set is.
+    f := Store.withSession(f, "a", { x with seen = { x.seen with size = Store.maxSeenPerDay } });
+    f := record(f, "a", "v1", 1 * minNs, hit("/x")); // a pair that is in the set
+    f := record(f, "a", "v1", 2 * minNs, hit("/y"));
+    f := record(f, "a", "v1", 3 * minNs, event("signup"));
+    assert PureSet.size(Store.session(f, "a").seen) == Store.maxSeenPerDay;
+    f := record(f, "a", "v2", 4 * minNs, hit("/x"));
+    let d = day(f, "a", 0);
+    assert eq(d.total, 4, 2, 2);
+    assert eq(cnt(d.path, "/x"), 3, 2, 1);
+    assert eq(cnt(d.path, "/y"), 1, 0, 0);
+    assert eq(cnt(d.events, "signup"), 1, 0, 0);
+    // Only the total of v2 is a new entry, and v2 is not counted two times.
+    assert PureSet.size(Store.session(f, "a").seen) == Store.maxSeenPerDay + 1;
+    f := record(f, "a", "v2", 5 * minNs, hit("/x"));
+    assert eq(day(f, "a", 0).total, 5, 2, 2);
+    // The limit is per site.
+    f := record(f, "b", "v1", 5 * minNs, hit("/x"));
+    assert eq(cnt(day(f, "b", 0).path, "/x"), 1, 1, 1);
   });
 
   test("two sessions with one view each are two bounces", func() {
@@ -355,18 +444,19 @@ suite("Store", func() {
 
   test("bouncing is emptied on a new day and by deleteSite for that site only", func() {
     var bn = record(Store.empty(), "a", "v", 5 * dayNs, hit("/"));
-    bn := { bn with bouncing = PureSet.add(PureSet.add(PureSet.add(bn.bouncing, Text.compare, "a\nv"), Text.compare, "ab\nv"), Text.compare, "b\nv") };
-    assert PureSet.size(bn.bouncing) == 3;
+    bn := record(bn, "ab", "v", 5 * dayNs, hit("/"));
+    bn := record(bn, "b", "v", 5 * dayNs, hit("/"));
+    assert PureSet.size(all(bn).bouncing) == 3;
     let bsame = record(bn, "z", "q", 5 * dayNs + 5, hit("/"));
-    assert PureSet.size(bsame.bouncing) == 4; // same day: kept
+    assert PureSet.size(all(bsame).bouncing) == 4; // same day: kept
     let bnext = record(bn, "a", "v", 6 * dayNs, hit("/"));
-    assert PureSet.size(bnext.bouncing) == 1; // only the new day's own session
-    assert not PureSet.contains(bnext.bouncing, Text.compare, "ab\nv");
+    assert PureSet.size(all(bnext).bouncing) == 1; // only the new day's own session
+    assert not PureSet.contains(all(bnext).bouncing, Text.compare, "ab\nv");
     let bdel = Store.deleteSite(bn, "a");
-    assert not PureSet.contains(bdel.bouncing, Text.compare, "a\nv");
-    assert PureSet.contains(bdel.bouncing, Text.compare, "ab\nv");
-    assert PureSet.contains(bdel.bouncing, Text.compare, "b\nv");
-    assert PureSet.size(bdel.bouncing) == 2;
+    assert not PureSet.contains(all(bdel).bouncing, Text.compare, "a\nv");
+    assert PureSet.contains(all(bdel).bouncing, Text.compare, "ab\nv");
+    assert PureSet.contains(all(bdel).bouncing, Text.compare, "b\nv");
+    assert PureSet.size(all(bdel).bouncing) == 2;
   });
 
   test("deleteSite drops the bounce state so a later second view does not subtract", func() {
@@ -374,7 +464,7 @@ suite("Store", func() {
     bd := record(bd, "a", "w", 1, hit("/"));
     assert day(bd, "a", 0).total.bounces == 2;
     bd := Store.deleteSite(bd, "a");
-    assert PureSet.isEmpty(bd.bouncing);
+    assert PureSet.isEmpty(all(bd).bouncing);
     bd := record(bd, "a", "v", 2 * minNs, hit("/")); // new session (last is gone): a bounce
     assert day(bd, "a", 0).total.bounces == 1;
     bd := record(bd, "a", "v", 3 * minNs, hit("/")); // second view
@@ -385,13 +475,14 @@ suite("Store", func() {
 
   test("deleteSite removes only the lastPath keys of that site", func() {
     var lp = record(Store.empty(), "a", "v", 7 * dayNs, hit("/"));
-    assert PureMap.size(lp.lastPath) == 1;
-    lp := { lp with lastPath = PureMap.add(PureMap.add(PureMap.add(lp.lastPath, Text.compare, "a\nv", "/x"), Text.compare, "ab\nv", "/y"), Text.compare, "b\nv", "/z") };
+    assert PureMap.size(all(lp).lastPath) == 1;
+    lp := record(lp, "ab", "v", 7 * dayNs, hit("/y"));
+    lp := record(lp, "b", "v", 7 * dayNs, hit("/z"));
     let lpDel = Store.deleteSite(lp, "a");
-    assert PureMap.get(lpDel.lastPath, Text.compare, "a\nv") == null;
-    assert PureMap.get(lpDel.lastPath, Text.compare, "ab\nv") == ?"/y";
-    assert PureMap.get(lpDel.lastPath, Text.compare, "b\nv") == ?"/z";
-    assert PureMap.size(lpDel.lastPath) == 2;
+    assert PureMap.get(all(lpDel).lastPath, Text.compare, "a\nv") == null;
+    assert PureMap.get(all(lpDel).lastPath, Text.compare, "ab\nv") == ?"/y";
+    assert PureMap.get(all(lpDel).lastPath, Text.compare, "b\nv") == ?"/z";
+    assert PureMap.size(all(lpDel).lastPath) == 2;
   });
 
   suite("storedHit", func() {

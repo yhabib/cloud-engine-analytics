@@ -36,7 +36,7 @@ module {
   let other : Text = "(other)";
   let none : Text = "(none)";
   let secPerDay : Nat = 86_400;
-  let nsPerSec : Int = 1_000_000_000;
+  let nsPerSec : Nat64 = 1_000_000_000;
 
   // Version 1 row format (versions 1..3; see version 4 below): 170 bits packed into 3 words (w0: 60 bits, w1: 60 bits, w2: 50 bits)
   // and serialized little-endian into 23 bytes per row (8 + 8 + 7 bytes).
@@ -147,17 +147,47 @@ module {
 
   type Days = PureMap.Map<Nat, Block>;
 
-  /// Raw hit blocks by site and day, plus the current day's visitor map.
+  /// "site\nvisitor" -> (visitorNumber, sessionNumber) for the current day only
+  type Numbers = PureMap.Map<Text, (Nat, Nat)>;
+
+  /// Site -> its visitor numbers. A reset of a site drops one entry.
+  public type Visitors = PureMap.Map<Text, Numbers>;
+
+  /// Raw hit blocks by site and day, plus the visitor numbers of the current day of each site.
   public type State = {
     sites : PureMap.Map<Text, Days>;
-    /// "site\nvisitor" -> (visitorNumber, sessionNumber) for the current day only
-    visitors : PureMap.Map<Text, (Nat, Nat)>;
+    visitors : Visitors;
     day : Nat;
+  };
+
+  /// The stored form of the raw hits. `visitors` holds the numbers of all sites up to v0.2.2. It
+  /// stays for the stable signature and is empty after the upgrade (`splitV1`).
+  public type StateV1 = {
+    sites : PureMap.Map<Text, Days>;
+    visitors : Numbers;
+    day : Nat;
+  };
+
+  public func emptyV1() : StateV1 = { sites = PureMap.empty(); visitors = PureMap.empty(); day = 0 };
+
+  /// Moves the visitor numbers of all sites out of the shared map of `old`: `old` without numbers,
+  /// and `visitors` with the numbers of each site of `old`.
+  public func splitV1(old : StateV1, visitors : Visitors) : (StateV1, Visitors) {
+    var out = visitors;
+    for ((site, numbers) in PureMap.entries(SiteKeys.splitMap(old.visitors))) {
+      out := PureMap.add(out, Text.compare, site, numbers);
+    };
+    ({ old with visitors = PureMap.empty<Text, (Nat, Nat)>() }, out);
+  };
+
+  /// The visitor numbers of `site` (empty when it has none).
+  public func numbers(s : State, site : Text) : Numbers {
+    switch (PureMap.get(s.visitors, Text.compare, site)) { case (?x) x; case null PureMap.empty<Text, (Nat, Nat)>() };
   };
 
   public func empty() : State = {
     sites = PureMap.empty<Text, Days>();
-    visitors = PureMap.empty<Text, (Nat, Nat)>();
+    visitors = PureMap.empty<Text, Numbers>();
     day = 0;
   };
 
@@ -239,9 +269,12 @@ module {
 
   /// Minutes elapsed since `startSec` (Unix seconds), clamped to [0, maxMinute].
   public func minuteOf(startSec : Nat, nowNs : Int) : Nat {
-    let nowSec = if (nowNs < 0) 0 else Int.abs(nowNs / nsPerSec);
-    if (nowSec < startSec) return 0;
-    clamp((nowSec - startSec) / 60, maxMinute);
+    if (nowNs < 0) return 0;
+    // `Nat64`, because each division of an `Int` or a `Nat` allocates about 270 bytes, and this runs for each hit.
+    let nowSec = Nat.toNat64(Int.abs(nowNs)) / nsPerSec;
+    let start = Nat.toNat64(startSec);
+    if (nowSec < start) return 0;
+    clamp(Nat64.toNat((nowSec - start) / 60), maxMinute);
   };
 
   /// Packs a version-1 row into three 64-bit words (<= 60 bits each).
@@ -378,7 +411,7 @@ module {
   public func resetDay(s : State, today : Nat) : State {
     if (today > s.day) {
       // Day change: the only time past-day buffers need freezing (not on every hit).
-      let s1 = { s with day = today; visitors = PureMap.empty<Text, (Nat, Nat)>() };
+      let s1 = { s with day = today; visitors = PureMap.empty<Text, Numbers>() };
       freezeOld(prune(s1, today), today);
     } else prune(s, today);
   };
@@ -406,13 +439,22 @@ module {
     if changed { { s with sites } } else s;
   };
 
-  /// The per-site reset: drops the visitor-map entries of `site`, freezes its partial buffers
-  /// of days before `today`, drops its blocks older than `oldestDay(today)`, and removes the
-  /// site when no block is left. Other sites and `day` stay.
+  /// The per-site reset: `dropNumbers` and `pruneSite`.
   public func resetSite(s : State, site : Text, today : Nat) : State {
-    let visitors = SiteKeys.dropMap(s.visitors, site);
+    pruneSite(dropNumbers(s, site), site, today);
+  };
+
+  /// Drops the visitor numbers of `site`.
+  public func dropNumbers(s : State, site : Text) : State {
+    { s with visitors = PureMap.remove(s.visitors, Text.compare, site) };
+  };
+
+  /// Freezes the partial buffers of `site` of days before `today`, drops its blocks older than
+  /// `oldestDay(today)`, and removes the site when no block is left. The visitor numbers, other
+  /// sites and `day` stay.
+  public func pruneSite(s : State, site : Text, today : Nat) : State {
     let ds = switch (PureMap.get(s.sites, Text.compare, site)) {
-      case null return { s with visitors };
+      case null return s;
       case (?x) x;
     };
     let oldest = oldestDay(today);
@@ -431,15 +473,14 @@ module {
       };
     };
     let sites = if (PureMap.isEmpty(kept)) PureMap.remove(s.sites, Text.compare, site) else PureMap.add(s.sites, Text.compare, site, kept);
-    { s with sites; visitors };
+    { s with sites };
   };
 
-  /// Drops every block of `site` and its entries in the visitor map.
+  /// Drops every block of `site` and its visitor numbers.
   public func deleteSite(s : State, site : Text) : State {
     {
-      s with
+      dropNumbers(s, site) with
       sites = PureMap.remove(s.sites, Text.compare, site);
-      visitors = SiteKeys.dropMap(s.visitors, site);
     };
   };
 
@@ -737,19 +778,20 @@ module {
     };
 
     let vkey = site # "\n" # visitor;
+    let old = numbers(s1, site);
     var visitors = s1.visitors;
     var nextVisitor = block.nextVisitor;
     var visitorNum : Nat = 0;
     var sessionNum : Nat = 0;
 
     if (input.eventName == "") {
-      switch (PureMap.get(visitors, Text.compare, vkey)) {
+      switch (PureMap.get(old, Text.compare, vkey)) {
         case (?(v, sess)) {
           let ns = if newSession {
             if (sess < maxSession) sess + 1 else maxSession;
           } else sess;
           if (newSession and ns != sess) {
-            visitors := PureMap.add(visitors, Text.compare, vkey, (v, ns));
+            visitors := PureMap.add(visitors, Text.compare, site, PureMap.add(old, Text.compare, vkey, (v, ns)));
           };
           visitorNum := v;
           sessionNum := ns;
@@ -758,14 +800,14 @@ module {
           if newSession {
             let v = nextVisitor;
             nextVisitor += 1;
-            visitors := PureMap.add(visitors, Text.compare, vkey, (v, 1));
+            visitors := PureMap.add(visitors, Text.compare, site, PureMap.add(old, Text.compare, vkey, (v, 1)));
             visitorNum := v;
             sessionNum := 1;
           };
         };
       };
     } else {
-      switch (PureMap.get(visitors, Text.compare, vkey)) {
+      switch (PureMap.get(old, Text.compare, vkey)) {
         case (?(v, sess)) {
           visitorNum := v;
           sessionNum := sess;

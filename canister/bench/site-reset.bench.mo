@@ -8,11 +8,11 @@ import Store "../src/Store";
 import Types "../src/Types";
 
 // Measured with the session state of 20000 visitors of one day (one page view each):
-//   reset of another site: 1458316018 instructions, reset of the site itself: 1198504828.
-// Before SiteKeys (a PureMap.filter with Text.startsWith over each map) it was 20298698290.
+//   reset of another site: 5597 instructions, reset of the site itself: 11268.
+// With one session map for all sites it was 1458316018 and 1198504828. See also site-reset-sites.bench.mo.
 module {
-  /// Most instructions one midnight reset may use here. A message has 40 billion.
-  let limit : Nat64 = 2_500_000_000;
+  /// Most instructions one midnight reset may use here.
+  let limit : Nat64 = 10_000_000;
   let batch : Nat = 2_000;
   let batches : Nat = 10;
 
