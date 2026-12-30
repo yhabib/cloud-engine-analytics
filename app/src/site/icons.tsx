@@ -1,6 +1,6 @@
 // Monochrome 16 px icons for browsers, systems, screens and referrer sources, bundled: no image,
-// no request to any icon service. Colour is always currentColor. Sources and licences: see
-// dashboard/icons.js (Simple Icons, CC0 1.0, plus glyphs drawn for this project).
+// no request to any icon service. Colour is always currentColor. The brand icons are from
+// Simple Icons (https://simpleicons.org/, CC0 1.0). The other glyphs were drawn for this project.
 
 const FILLED: Record<string, string> = {
   chrome:
