@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 const base = "http://127.0.0.1:4174";
 
-// The fonts arrive after the first paint, as on a slow network. The fallback font has the widths of Switzer
+// The fonts arrive after the first paint, as on a slow network. The fallback font has the widths of Inter
 // (landing/styles/font-fallback.css), so the swap moves almost nothing.
 for (const path of ["/", "/docs/"]) {
   for (const width of [1440, 390]) {
@@ -26,9 +26,9 @@ for (const path of ["/", "/docs/"]) {
       await page.goto(`${base}${path}`, { waitUntil: "domcontentloaded" });
       // The page is on screen before the fonts are.
       await page.waitForFunction(() => performance.getEntriesByName("first-contentful-paint").length > 0);
-      expect(await page.evaluate(() => document.fonts.check("500 16px Switzer"))).toBe(false);
+      expect(await page.evaluate(() => document.fonts.check("500 16px Inter"))).toBe(false);
       sendFonts();
-      await page.waitForFunction(() => document.fonts.check("500 16px Switzer") && document.fonts.status === "loaded");
+      await page.waitForFunction(() => document.fonts.check("500 16px Inter") && document.fonts.status === "loaded");
       await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
       expect(await page.evaluate(() => (window as unknown as { shift: number }).shift)).toBeLessThan(0.003);
     });

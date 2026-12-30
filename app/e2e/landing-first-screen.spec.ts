@@ -22,7 +22,7 @@ async function open(page: Page, font: "web font" | "fallback font") {
   await expect(page.locator("#preview .land-panel-line").first()).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   expect(
-    await page.evaluate(() => [...document.fonts].some((f) => f.status === "loaded" && f.family === "Switzer")),
+    await page.evaluate(() => [...document.fonts].some((f) => f.status === "loaded" && f.family === "Inter")),
   ).toBe(font === "web font");
 }
 

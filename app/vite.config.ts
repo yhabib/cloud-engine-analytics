@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CANISTER_ID_PATTERN } from "@cloud-engine-analytics/shared/canister-id-pattern.ts";
@@ -57,10 +57,8 @@ function copyAssetsPlugin(env: NodeJS.ProcessEnv): Plugin {
       }
     },
     writeBundle() {
-      mkdirSync(join(outDir, "fonts"), { recursive: true });
-      for (const f of readdirSync(fontsDir).filter((file) => file.endsWith(".woff2"))) {
-        cpSync(join(fontsDir, f), join(outDir, "fonts", f));
-      }
+      // The font license requires that its text (OFL.txt) goes with the font files.
+      cpSync(fontsDir, join(outDir, "fonts"), { recursive: true });
       cpSync(iconFile, join(outDir, "icon.svg"));
       for (const file of trackerFiles) cpSync(join(trackerDist, file), join(outDir, file));
       const manifest = agentManifest(canisterId(env.ANALYTICS_CANISTER_ID), env.AGENT_MANIFEST);
