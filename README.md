@@ -2,11 +2,31 @@
 
 Privacy-first web analytics for apps on an ICP cloud engine. The data stays on the engine of the app owner.
 
+A personal project by Yusef Habib. It is not a DFINITY product.
+
+![The dashboard of one site in the light theme: six numbers, the chart of the last 30 days, and the lists of sources and pages. All data is sample data.](docs/screenshots/dashboard-light.png)
+
+![The same dashboard in the dark theme.](docs/screenshots/dashboard-dark.png)
+
+- [Product page](https://aupzl-uqaaa-aaacm-aaajq-cai.icp.net/)
+- [Live dashboard](https://agjos-yaaaa-aaacm-aaakq-cai.icp.net/site/?id=landing) of the product page
+- [Docs](https://aupzl-uqaaa-aaacm-aaajq-cai.icp.net/docs/)
+
+A cloud engine is a subnet of Internet Computer nodes that runs the apps of your team as canisters. [Open Cloud](https://opencloud.org) has the details.
+
 ## What the user gets
 
 - Page views, sessions, unique visitors, top pages, sources, devices and countries.
 - Custom events.
-- No cookies and no consent banner.
+- A script that sets no cookie and writes nothing to the browser. It only reads the `localStorage` key `cea_ignore`, which you can set to keep your own visits out.
+
+Whether you need consent depends on your country and your use. This is not legal advice.
+
+## What it is not
+
+- It is not made for a normal application subnet. There, each page view costs cycles (see [Cost](#cost)).
+- It is not a hosted service. You need your own cloud engine.
+- It is not a backup. There is no full export (see [Your data](#your-data-export-delete-uninstall)).
 
 ## How it works
 
@@ -16,6 +36,8 @@ Privacy-first web analytics for apps on an ICP cloud engine. The data stays on t
 4. The canister stores daily aggregates. For the filters, it also keeps one small row for each page view and custom event of the last 90 days, with no visitor hash, IP or User-Agent.
 
 The gateway forwards all request headers and adds `X-Real-IP` and `X-Country-Code`. The canister hashes the IP with a salt that changes at the local midnight of the site, for unique visitors and rate limits. The analytics data never stores the IP.
+
+No analytics company receives the data. Each request passes the HTTP gateway and the nodes of your engine. They see the IP address, as any web host does.
 
 The canister takes the country of each page view from the `X-Country-Code` header of the gateway (see "Countries from IP"). It keeps only the 2-letter code. The dashboard shows these countries when they cover half of the visitors of the range or more, and falls back to the approximate country from the browser time zone otherwise.
 
@@ -36,23 +58,36 @@ There are two paths. Both install the same bundle.
 
 The console creates the two canisters. Their IDs are in the engine console (app "Analytics": Backend and Dashboard).
 
-The console docs describe an install by upload. They do not say that a second upload upgrades an installed app, and a second upload creates new canisters. Do not upload a new release to upgrade: use the `icp` CLI (see [Upgrade](#upgrade)).
+A second upload makes new canisters with no data. To upgrade, do not upload the new release. Use the `icp` CLI (see [Upgrade](#upgrade)).
 
 #### Path 2: the `icp` CLI
 
 You need the `icp` CLI (`npm install --global @icp-sdk/icp-cli@1.8.0`, or another way from [cli.internetcomputer.org](https://cli.internetcomputer.org/)) and an engine admin account, because only an engine admin can create canisters. The `.icp` file is a gzipped tar archive, so `tar` unpacks it.
 
+Link your engine admin identity, one time:
+
 ```sh
-# one time: link your engine admin identity
 icp identity link web <name> --app <engine-console-host>
 icp identity default <name>
+```
 
-# download and unpack the release
+`<engine-console-host>` is the host name in the address bar of your engine console, without `https://`. `<name>` is a name that you choose. `icp identity default <name>` changes the default identity for all your projects. If you do not want this, skip that line and add `--identity <name>` to each `icp` command.
+
+Download the release and check it:
+
+```sh
 curl -fsSLO https://github.com/yhabib/cloud-engine-analytics/releases/latest/download/cloud-engine-analytics.icp
+curl -fsSLO https://github.com/yhabib/cloud-engine-analytics/releases/latest/download/SHA256SUMS
+sha256sum --ignore-missing -c SHA256SUMS
+```
+
+On macOS, use `shasum -a 256 --ignore-missing -c SHA256SUMS` for the last line. The check prints `cloud-engine-analytics.icp: OK`. If it does not, do not install the file. You can check a file for path 1 in the same way.
+
+Unpack the release and deploy it to your engine:
+
+```sh
 mkdir analytics && tar -xzf cloud-engine-analytics.icp -C analytics
 cd analytics
-
-# deploy to your engine
 icp deploy -e ic --engine <your-engine>
 ```
 
@@ -60,7 +95,7 @@ icp deploy -e ic --engine <your-engine>
 
 After the deploy the canister IDs are in `analytics/.icp/data/mappings/ic.ids.json` and in the engine console (app "Analytics": Backend and Dashboard). The dashboard URL is `https://<app-id>.icp.net`.
 
-To check the download, get `SHA256SUMS` from the same release on the [releases page](https://github.com/yhabib/cloud-engine-analytics/releases) and run `sha256sum --ignore-missing -c SHA256SUMS` in the folder with both files.
+The output of the deploy lists a URL for `analytics` and a URL for `app`. Open the URL of `app`, the dashboard. The `analytics` URL is the backend, and it answers 404 "not found" in a browser.
 
 ### Add your site
 
@@ -68,7 +103,7 @@ Open the dashboard URL (the "Open" button of the app in the engine console works
 
 A new install has no owner. The dashboard says so, and asks for the **setup code**. The person who enters the code becomes the first owner.
 
-1. In the engine console, open the app "Analytics", then the canister "Backend", then its "Logs" tab. After an install with the CLI, `icp canister logs analytics -e ic` shows the same log.
+1. In the engine console, open the app "Analytics", then the canister "Backend", then its "Logs" tab. After an install with the CLI, `icp canister logs analytics -e ic` shows the same log. Run it in the `analytics` folder.
 2. Copy the line that starts with `Setup code:`.
 3. Paste it in the dashboard and click "Become the owner".
 
@@ -105,7 +140,7 @@ After an install by upload there is no such folder. Use the ID of the Backend ca
 icp canister call -n ic <backend-id> add_owner '(principal "<your-principal>")'
 ```
 
-For this you need the `icp` CLI with your console identity. The console installs the bundle from your browser with the identity of your console sign-in. Link the CLI to the same sign-in one time, so that the CLI has the same principal: `icp identity link web <name> --app <engine-console-host>`, then `icp identity default <name>`. After an upload, the one controller of both canisters is your console identity, and the linked CLI identity is the same principal. So this call works with it. If the call answers "not an owner", the CLI uses another identity: compare `icp identity principal` with the controller of the Backend canister in the engine console.
+For this you need the `icp` CLI with your console identity. The console installs the bundle from your browser with the identity of your console sign-in. Link the CLI to the same sign-in one time, so that the CLI has the same principal: `icp identity link web <name> --app <engine-console-host>`, then `icp identity default <name>` ([Path 2](#path-2-the-icp-cli) explains both). After an upload, the one controller of both canisters is your console identity, and the linked CLI identity is the same principal. So this call works with it. If the call answers "not an owner", the CLI uses another identity: compare `icp identity principal` with the controller of the Backend canister in the engine console.
 
 The command prints `(variant { ok })`. If a controller removes all owners with `set_owners`, the canister makes a new setup code and writes it to the log.
 
@@ -126,27 +161,57 @@ The tracker comes from your own dashboard canister. It posts to your own backend
 
 ### Upgrade
 
-Before you upgrade, read the changelog ([CHANGELOG.md](CHANGELOG.md)) or the releases page for the releases between yours and the new one. Upgrade with the `icp` CLI, also when you installed by upload. Do not upload the new bundle in the console: an upload creates new canisters, and the new backend has no data. After an install by upload, make the folder first (see below).
+Before you upgrade, read the changelog ([CHANGELOG.md](CHANGELOG.md)) or the releases page for the releases between yours and the new one. Upgrade with the `icp` CLI, also when you installed by upload. Do not upload the new bundle in the console: an upload creates new canisters, and the new backend has no data.
 
-Download the new bundle, unpack it over the same folder and deploy there:
+If you installed by upload and have no `analytics` folder yet, follow [the first upgrade after an install by upload](#first-upgrade-after-an-install-by-upload).
+
+Run these commands in the parent folder of `analytics`, not inside it. They download the new bundle, remove the old bundle files, unpack the new ones and deploy:
 
 ```sh
 curl -fsSLO https://github.com/yhabib/cloud-engine-analytics/releases/latest/download/cloud-engine-analytics.icp
+rm -rf analytics/canisters analytics/plugins
 tar -xzf cloud-engine-analytics.icp -C analytics
 cd analytics
 icp deploy -e ic
 ```
 
-The folder keeps `.icp/`, so the deploy upgrades the two canisters and keeps the data.
+To check the download before you unpack it, use the `SHA256SUMS` commands of [Path 2](#path-2-the-icp-cli).
+
+The `rm` line removes only `canisters/` and `plugins/`. Without it, old dashboard files stay in the folder and go up again. The folder keeps `.icp/`, so the deploy upgrades the two canisters and keeps the data.
 
 Never use reinstall. It deletes all data.
 
-The IDs of the installed canisters live only in the folder that installed them, in `.icp/data/mappings/ic.ids.json` (`.icp/` is git-ignored in a clone). In a new folder or a new clone without that file, `icp deploy -e ic` does not upgrade the existing canisters. This is also the case after an install by upload, where no folder exists: make the `analytics` folder (`mkdir analytics`), link the CLI to your console sign-in (see [Add your site](#add-your-site)), and unpack the bundle there. Write the file before the upgrade, with the IDs from the engine console (in the app "Analytics", Backend is `analytics` and Dashboard is `app`):
+The IDs of the installed canisters live only in the folder that installed them, in `.icp/data/mappings/ic.ids.json` (`.icp/` is git-ignored in a clone). In a new folder or a new clone without that file, `icp deploy -e ic` does not upgrade the existing canisters. If you lost the file, write it again with the command of step 5 below.
 
-```sh
-mkdir -p .icp/data/mappings
-printf '{"analytics":"%s","app":"%s"}\n' '<analytics-id>' '<app-id>' > .icp/data/mappings/ic.ids.json
-```
+#### First upgrade after an install by upload
+
+An install by upload leaves no folder and no ID file on your computer. Do these steps one time, in this order. After that, use the commands above.
+
+1. Get the two canister IDs from the engine console. In the app "Analytics", Backend is `analytics` and Dashboard is `app`.
+2. Install the `icp` CLI and link it to your console sign-in, as in [Path 2](#path-2-the-icp-cli).
+3. Go to the folder where you want to keep the `analytics` folder.
+4. Download the new bundle, make the `analytics` folder, unpack the bundle there and go into it:
+
+   ```sh
+   curl -fsSLO https://github.com/yhabib/cloud-engine-analytics/releases/latest/download/cloud-engine-analytics.icp
+   mkdir analytics && tar -xzf cloud-engine-analytics.icp -C analytics
+   cd analytics
+   ```
+
+5. In the `analytics` folder, write the ID file with your two IDs:
+
+   ```sh
+   mkdir -p .icp/data/mappings
+   printf '{"analytics":"%s","app":"%s"}\n' '<analytics-id>' '<app-id>' > .icp/data/mappings/ic.ids.json
+   ```
+
+6. In the same folder, deploy:
+
+   ```sh
+   icp deploy -e ic
+   ```
+
+#### Upgrade a source build
 
 To upgrade a source build, run this from the repo folder:
 
@@ -199,9 +264,36 @@ A page view costs about 71 million cycles.
 
 1 million page views cost about 71 trillion cycles (1 trillion cycles is 1 XDR). This was measured with PocketIC by `canister/pic/cost.test.mjs`. `tracker.auto.js` sends one more beacon for a page view. An engagement beacon costs about 39 million cycles. A subnet with more nodes costs more. The canisters then need a cycle balance.
 
+## Your data: export, delete, uninstall
+
+- **Export**: each list of the dashboard has a "Details" dialog with a "Download CSV" button. It exports that list for the range of the page. There is no full export and no built-in backup.
+- **Delete the data of a site**: in `/settings/`, open the menu of the site and click "Delete all data". The site stays, and new page views count again.
+- **Remove a site**: in the same menu, click "Remove site". This deletes the site with all its data, goals, funnels and viewers.
+- **Uninstall**: remove the script tag from your pages, then delete the canisters "Backend" and "Dashboard" in the engine console. This deletes all data, and you cannot undo it.
+
+An owner can also use the CLI. Run these commands in the `analytics` folder:
+
+```sh
+icp canister call -e ic analytics delete_site_data '("<your-site-id>")'
+icp canister call -e ic analytics remove_site '("<your-site-id>")'
+```
+
+A controller can uninstall with the CLI, in the same folder. On an engine the canisters hold 0 cycles, so there are no cycles to recover:
+
+```sh
+icp canister delete -e ic --no-recover-cycles app
+icp canister delete -e ic --no-recover-cycles analytics
+```
+
+## Supported versions
+
+- The `icp` CLI 1.8.0. CI tests with this version.
+- The current versions of Chrome, Edge, Firefox and Safari. CI tests the script in Chromium, Firefox and WebKit, and the dashboard in Chromium. The script needs a browser with ES2020.
+- Only the newest release gets fixes. See [SECURITY.md](SECURITY.md).
+
 ## Beacons
 
-The beacon is `POST /e?site=<id>`. The `Origin` header must be one of the origins of that site, otherwise the canister answers 403. The canister checks the site and the `Origin` in the query call, so a rejected beacon gets no update call and is not counted. The error responses of the query call are certified, so the HTTP gateway passes the 403 on to the client. The visitor hash is the SHA-256 of `X-Real-IP`, `User-Agent`, the site ID and a random salt that changes at the local midnight of the site. Each site has its own salt, and a salt lives one local day at most (25 hours at most). Only the current salt of a site is kept, and the IP is never stored in analytics state. The rate limit of a visitor uses the visitor hash (IP, User-Agent, site and the salt of the site), so people behind one shared IP (an office, a VPN, a carrier NAT) with different browsers each get their own limit, and a limit on one site does not affect another site. A client that changes its User-Agent gets a new visitor limit, and the per-site limit of 3000 per minute still caps every site. A visitor may send 30 beacons per minute and a site 3000 per minute, otherwise the canister answers 429. The canister counts these 429 answers per site and day of the site. It stores only counts, without visitor hashes, and applies the same 396-day retention as the other stats. A beacon without `X-Real-IP`, or with an empty one, gets 400. A beacon whose `User-Agent` matches a known bot, crawler, headless browser or uptime monitor (matched case-insensitively on substrings such as `bot`, `crawler`, `spider`, `headless` and the monitor names) gets 204 and is not counted. It does not use the rate limit.
+The beacon is `POST /e?site=<id>`. The `Origin` header must be one of the origins of that site, otherwise the canister answers 403. The canister checks the site and the `Origin` in the query call, so a rejected beacon gets no update call and is not counted. The error responses of the query call are certified, so the HTTP gateway passes the 403 on to the client. The visitor hash is the SHA-256 of `X-Real-IP`, `User-Agent`, the site ID and a random salt that changes at the local midnight of the site. Each site has its own salt, and a salt lives one local day at most (25 hours at most). Only the current salt of a site is kept, and the IP is never stored in analytics state. The rate limit of a visitor uses the visitor hash (IP, User-Agent, site and the salt of the site), so people behind one shared IP (an office, a VPN, a carrier NAT) with different browsers each get their own limit, and a limit on one site does not affect another site. A client that changes its User-Agent gets a new visitor limit, and the per-site limit of 3000 per minute still caps every site. A visitor may send 30 beacons per minute and a site 3000 per minute, otherwise the canister answers 429. The canister counts the 429 answers of the visitor limit per site and day of the site. When a site is over its own limit, the query call answers 429 and no update call runs. A query cannot store a count, so `rejected` misses most of these beacons in a flood. It stores only counts, without visitor hashes, and applies the same 396-day retention as the other stats. A beacon without `X-Real-IP`, or with an empty one, gets 400. A beacon whose `User-Agent` matches a known bot, crawler, headless browser or uptime monitor (matched case-insensitively on substrings such as `bot`, `crawler`, `spider`, `headless` and the monitor names) gets 204 and is not counted. It does not use the rate limit.
 
 The tracker sends the body as `text/plain` and encodes it with `URLSearchParams` (spaces become `+`). It writes `n p r u m c f l z` in that order, then `v` when the event value is a non-empty string, then `a` (revenue amount) and `q` (revenue currency) when a custom event has a valid `revenue` object, then one `k.<name>=<text>` pair per property in `Object.keys(props)` order. When the body exceeds 2048 bytes, only `k.` pairs are dropped; `a` and `q` are never dropped. Page view beacons carry no `a`, `q` or `k.` keys, and the canister ignores revenue and properties on page views and engagement beacons.
 
@@ -246,7 +338,7 @@ There is no filter for forged beacons yet.
 
 ## What the canister stores
 
-The canister stores daily aggregates per site, and one small row for each accepted page view and custom event of the last 90 days. It never stores IPs or visitor hashes of past days. At the local midnight of each site, the canister resets that site: it drops the salt, the visitor hashes, the session state, the live visitors and the raw-hit visitor numbers. The reset does not touch other sites. A timer runs at the earliest next local midnight of all sites, even when no beacon arrives, and is armed again after an upgrade and after `set_site_time_zone`. The first beacon of a new local day also runs the reset. A zone change also resets the site. A site with no zone is in UTC, so its reset is at 00:00 UTC. Days, the visitor cap, events, durations, rejects and the retention (396 days, 90 for raw-hit rows) count in days of the site.
+The canister stores daily aggregates per site, and one small row for each accepted page view and custom event of the last 90 days. It never stores IPs or visitor hashes of past days. At the local midnight of each site, the canister resets that site: it drops the salt, the visitor hashes, the session state, the live visitors and the link between each visitor hash and its visitor number. The number stays in the rows of that day. The reset does not touch other sites. A timer runs at the earliest next local midnight of all sites, even when no beacon arrives, and is armed again after an upgrade and after `set_site_time_zone`. The first beacon of a new local day also runs the reset. A zone change also resets the site. A site with no zone is in UTC, so its reset is at 00:00 UTC. Days, the visitor cap, events, durations, rejects and the retention (396 days, 90 for raw-hit rows) count in days of the site.
 
 A row holds the minute since the local midnight of the site; one integer id for each of path, referrer, `utm_source`, `utm_medium`, `utm_campaign`, `ref`, device, browser, OS, language, time zone, country, event name and event value; and a visitor number and a session number, both counted from 1 on that site and day. The ids point to lookup tables of the block of that site and day (text key to id). Raw-hit blocks written before the country was stored have the country "(none)". A row never holds the visitor hash, the IP or the User-Agent. A block is one site and one local day, so it has 23 to 25 hours. Rows are kept 90 days. A site stores at most 500000 rows for each day of the site. Over that, the aggregates still count the hit, no row is stored, and the day is marked `full`. A row takes about 35 bytes of heap (measured for 1 million rows with `mops bench` and `canister/bench/hits-size.bench.mo`). Only an owner can call `raw_hit_days(site)`, a query that returns `day`, `rows` and `full` for each kept day of the site. `delete_site_data` and `remove_site` delete the rows of the site. `filtered_stats` reads them (see "Filtered stats" under "Stats").
 
@@ -336,7 +428,7 @@ Earlier builds had their own IP-to-country table (`geo_begin`, `geo_chunk`, `geo
 
 The bounce count is correct from the first full day of the site after the canister was upgraded to the version that counts bounces. Days before that give 0 bounces. The day of that upgrade gives too few, because sessions that began before the upgrade are not counted as bounces.
 
-`rejected` is the number of beacons for the site that received HTTP 429 because of the visitor limit, on the days of the site in the requested range, within the retention window. It does not include the beacons over the site limit: the query call refuses them, and a query cannot store a count. Days before the upgrade that starts counting 429 answers contribute 0.
+`rejected` is the number of beacons for the site that received HTTP 429 because of the visitor limit, on the days of the site in the requested range, within the retention window. It misses most of the beacons over the site limit: the query call refuses them, and a query cannot store a count. Days before the upgrade that starts counting 429 answers contribute 0.
 
 `engagement` has one row `{ key; seconds; depth; count }` for each row of `pages` that has engagement data in the range, in the order of `pages`; a page without data has no row. Average time on page is `seconds` divided by `count`, and average scroll depth is `depth` divided by `count`, in percent. Only `tracker.auto.js` sends the engagement beacon, so the list is empty for a site that uses `tracker.js`. `filtered_stats` does not return it.
 
@@ -473,7 +565,7 @@ The public query `version()` returns the release version, the `version` of `trac
 icp canister call -e ic analytics version '()' --query
 ```
 
-An owner can mark a site public with `set_site_public`. `list_sites` shows the flag, and the stats of a public site are open to every caller.
+An owner can mark a site public with `set_site_public`. `list_sites` shows the flag, and the stats, goals, funnels, event properties and revenue of a public site are open to every caller.
 
 An owner sets the path patterns of a site with `set_path_patterns(site, patterns)`. It replaces the whole list (an empty list clears it) and `list_sites` shows the list as `pathPatterns`. It returns `err` with "not an owner" for a caller that is not an owner, "unknown site" for a missing site, "invalid path pattern: <pattern>" for the first invalid pattern, and "too many path patterns" when more than 50 remain after exact duplicates are dropped (the first one is kept). `add_site` on an existing site and `delete_site_data` keep the patterns; `remove_site` drops them. The rules are in "What the canister stores".
 
@@ -655,7 +747,7 @@ The dashboard is part of the app (`app/`), a static site served by the `app` can
 
 The footer of every page shows the app version and, once the `version` query answers, the backend version ("App 0.1.0 · Backend 0.1.0"). It shows "Backend unknown" when the query fails, and only the app version when there is no canister ID.
 
-The Countries panel shows a world map (default tab) and the list, and the Devices panel groups browsers, systems and screens in tabs. The Pages panel has five tabs: Top pages (by visitors), Entry pages (by entries), Exit pages (by exits), Bounce rate (per page) and Engagement (time on page and scroll depth per page).
+The Locations panel has the tabs Countries (the default), Map and Languages. The Devices panel groups browsers, systems and screens in tabs. The Pages panel has five tabs: Top pages (by visitors), Entry pages (by entries), Exit pages (by exits), Bounce rate (per page) and Engagement (time on page and scroll depth per page).
 
 On the Engagement tab, time on page is the average engaged time of a page view on that page: the engaged seconds sent by the engagement beacon, summed, divided by the number of page views that sent a beacon (`seconds / count` of the `engagement` list of `stats`), shown like `1m 32s`. Scroll depth is the average of how far down the page those page views scrolled, in percent (`depth / count`), at most 100%. A page with no beacon page view in the range (`count` 0) shows no value. Pages are listed by views.
 
@@ -665,17 +757,17 @@ The build writes `app/dist/_redirects`, which rewrites `/sites`, `/sites/` and `
 
 Routes:
 
-- `/` is a grid of site cards. With four sites or more, a search field (press `/` to focus it) filters by site ID, and buttons sort by Most visitors, Biggest change or Name. Owners get an Add site button that opens the add-site form of `/settings/`. With two sites or more, an All sites card comes first. Each card shows the visitors of the last 24 hours, a sparkline and the change against the 24 hours before; the whole page loads with one `overview` call. A signed-out visitor sees the public sites and a Sign in button. A signed-in viewer sees the sites they may read and the public sites, with no Add site button; a signed-in user who can read no site is asked for the setup code (while there is no owner) or told to ask an owner for an invite link. With no site, an owner still sees the form to create the first one, and a signed-out visitor a note that there are none. The memory of the backend is in `/settings/`.
+- `/` is a list of the sites, one row for each site. With four sites or more, a search field (press `/` to focus it) filters by site ID, and buttons sort by Most visitors, Biggest change or Name. Owners get an Add site button that opens the add-site form of `/settings/`. A line above the list gives the number of sites and all visitors of the last 24 hours. Each row shows the visitors per hour and the visitors of the last 24 hours, the change against the 24 hours before, and the page views; the whole page loads with one `overview` call. A signed-out visitor sees the public sites and a Sign in button. A signed-in viewer sees the sites they may read and the public sites, with no Add site button; a signed-in user who can read no site is asked for the setup code (while there is no owner) or told to ask an owner for an invite link. With no site, an owner still sees the form to create the first one, and a signed-out visitor a note that there are none. The memory of the backend is in `/settings/`.
 - `/site/?id=<site-id>&range=<realtime|today|yesterday|7d|30d|mtd|12m>&metric=<visitors|views|sessions|views-per-session|bounce-rate|visit-duration>` shows one site. `range` defaults to `30d` and `metric` to `visitors`; a value that is not valid falls back to the default. `range=custom&from=<YYYY-MM-DD>&to=<YYYY-MM-DD>` shows a custom range of days: both are needed and `from` must not be after `to`, otherwise the range falls back to the default. `tz=utc` labels the hours of Today and Yesterday in UTC; the default is the time zone of the site, and any other value means the site zone. Changing the site, range or metric updates the address too. Filters add the parameters `f.<dimension>` (see below).
 - `/settings/` is where owners manage sites and their viewers.
-- The dashboard opens the grid at `/` for `/sites` and `/sites/`, and opens `/site/?id=<site-id>` for `/sites/<site-id>`. An `id` or `site` query parameter on a legacy grid link can also open a site. The dashboard keeps the other query parameters.
+- The dashboard opens the list at `/` for `/sites` and `/sites/`, and opens `/site/?id=<site-id>` for `/sites/<site-id>`. An `id` or `site` query parameter on a legacy link can also open a site. The dashboard keeps the other query parameters.
 - Unknown paths show a page that links to `/`.
 
 On day ranges (Last 7 days, Last 30 days, Month to date) and the metrics visitors, page views and sessions, a dot marks a day that is at least twice the median of the same weekday of the site over the stored days (at least 5 more, and at least 3 other such days stored). Hovering or tapping that bar shows the top source (referrer) and top page of that day, read with `stats(site, day, day)`. The dashboard loads the stored days once per site page for this.
 
 The control row has the periods Today, Yesterday, 7 days, 30 days, This month, 12 months and Custom. Their keys are D, E, W, T, M, L and U, and R opens Realtime. The keys 1 to 6 pick the metric. Under 900 px the period is one menu button.
 
-The chart is a line of straight segments in the data colour, with an area below it that fades out. The segment to the bucket that still fills is dotted. The compared period is a thin line with no area, and it does not show when that period has no data. A missing value is a gap in the line, not a zero. If the data of a site fills less than half of the range, the chart starts at the first stored day and says "Data since <date>" above the line. A range of months with data in one month only shows that month by day. One point sits in the middle, above its label. With 6 points or fewer, each point has a dot, and a point that stands alone is a dot. The pointer or the arrow keys read one column: a vertical guide, a dot on the line and the tip. On a day range with no filter, the days before the first stored day of the site have no line, and a quiet label on the zero line says "No data before <date>". Today and Yesterday show the 23 to 25 hours of the local day of the site (24 on a normal day), labeled every 6 hours in the zone of the site, or in UTC with the switch "Hours in UTC" (`tz=utc`). Two notes sit behind the info button in the foot of the chart: the first says which zone the hours and days are in ("Hours and days are in <zone>.", "Hours are in UTC. Days are in <zone>." or "Days are in <zone>."), and the second, "Days before <date> are in UTC.", shows when the shown range starts before the first day cut in the zone (`since`) and the zone has an offset other than 0. When the range starts before `since` but at or after the first day of the raw hits (the last 90 days), the page reads `filtered_stats` with `recut` true (with the filters of the page, or none), shows those days in the zone of the site and hides "Days before <date> are in UTC."; visitors and sessions then follow the counting rule of `recut` (see "Filtered stats"), and the Engagement tab and the spike dots are hidden as with a filter. A range that starts before the first day of the raw hits keeps `stats` and the line. The choice "your time zone" (the browser zone) is gone. The site grid at `/` stays on the last 24 hours. Realtime shows 30 minute bars of page views, refreshed every 30 seconds; its lists show all of today, as the page says below them.
+The chart is a line of straight segments in the data colour, with an area below it that fades out. The segment to the bucket that still fills is dotted. The compared period is a thin line with no area, and it does not show when that period has no data. A missing value is a gap in the line, not a zero. If the data of a site fills less than half of the range, the chart starts at the first stored day and says "Data since <date>" above the line. A range of months with data in one month only shows that month by day. One point sits in the middle, above its label. With 6 points or fewer, each point has a dot, and a point that stands alone is a dot. The pointer or the arrow keys read one column: a vertical guide, a dot on the line and the tip. On a day range with no filter, the days before the first stored day of the site have no line, and a quiet label on the zero line says "No data before <date>". Today and Yesterday show the 23 to 25 hours of the local day of the site (24 on a normal day), labeled every 6 hours in the zone of the site, or in UTC with the switch "Hours in UTC" (`tz=utc`). Two notes sit behind the info button in the foot of the chart: the first says which zone the hours and days are in ("Hours and days are in <zone>.", "Hours are in UTC. Days are in <zone>." or "Days are in <zone>."), and the second, "Days before <date> are in UTC.", shows when the shown range starts before the first day cut in the zone (`since`) and the zone has an offset other than 0. When the range starts before `since` but at or after the first day of the raw hits (the last 90 days), the page reads `filtered_stats` with `recut` true (with the filters of the page, or none), shows those days in the zone of the site and hides "Days before <date> are in UTC."; visitors and sessions then follow the counting rule of `recut` (see "Filtered stats"), and the Engagement tab and the spike dots are hidden as with a filter. A range that starts before the first day of the raw hits keeps `stats` and the line. The choice "your time zone" (the browser zone) is gone. The site list at `/` stays on the last 24 hours. Realtime shows 30 minute bars of page views, refreshed every 30 seconds; its lists show all of today, as the page says below them.
 
 A switch above the chart picks "Over time" or "By hour" (`view=hours` in the address). "By hour" replaces the line with a grid of the last 7 days of the site (today is the last row) and the 24 hours of the zone of the site. Each cell holds the visitors of one hour, from one `hourly` call, in 5 colour steps on a square-root scale of the largest cell. The grid does not follow the period control. The switch is hidden in Realtime and in the note view. With a filter, "By hour" is off (title "Not with a filter"), because the hourly rows have no filter.
 
@@ -685,7 +777,7 @@ Below the control row, one panel holds six tiles, the chart and a foot. The tile
 
 The sixth tile, "Visit duration", shows the average across sessions on the days with a duration row, formatted as `47s`, `2m 05s` or `1h 03m`. It shows a dash if the range has no duration row or the covered days have no sessions. If the range includes sessions on days without duration rows as well as days with rows, a note gives the first date from which visit duration is counted. When a previous-period comparison is available, the tile marks a longer duration as favorable. Select the tile or set `metric=visit-duration` to chart the average with one bar per day in daily views and one per month in monthly views. On hour and minute charts the tile displays the range's average even while scrubbing, with no selection or duration comparison.
 
-Filters: a click on a row of Pages (all three tabs), Sources (Channels, Referrers, Source, Medium, Campaign, Ref), the Countries list, Languages, Devices (Browsers, Systems, Screens), Events or Goals filters the whole site page to that segment. A second click in the same dimension replaces its filter. The rows are buttons that the keyboard reaches. With the IP source, a click on a country adds the filter `f.country=<code>` (the 2-letter code, for example `/site/?id=<site-id>&f.country=FR`). With the time zone source, a country stays a `timeZone` filter with all the time zones of that country (from the time zone table of `app/src/lib/countries.ts`), or the 64 with the most visitors when it has more. The filters are kept in the address, one parameter per dimension: `f.path`, `f.entryPage`, `f.referrer`, `f.utmSource`, `f.utmMedium`, `f.utmCampaign`, `f.ref`, `f.device`, `f.browser`, `f.os`, `f.language`, `f.timeZone`, `f.country`, `f.event`, `f.goal` and `f.prop.<name>` (a property of an event; the name has 1 to 32 characters `A-Z`, `a-z`, `0-9`, `_`), for example `/site/?id=<site-id>&f.path=/docs/&f.browser=Firefox`. A leading `!` means "is not" (`f.path=!/docs/`), `~` means "contains" (`f.path=~docs`), and `=` escapes a literal `!`, `~` or `=` for "is" (`f.event==!promo`). Several keys of one dimension repeat the parameter (all using the condition of the first valid value). A value that is not valid (empty, over 1000 characters, a control character, an unknown dimension) is ignored, and at most 64 keys per dimension are kept. A reload or a shared link shows the same segment. A filter bar above the metric tiles shows one chip per filter (dimension, condition and key, with a remove button) and a "Clear all" button.
+Filters: a click on a row of Pages (all tabs), Sources (Channels, Referrers, Source, Medium, Campaign, Ref), Locations (Countries, Languages), Devices (Browsers, Systems, Screens) or Conversions (Goals, Events) filters the whole site page to that segment. A second click in the same dimension replaces its filter. The rows are buttons that the keyboard reaches. With the IP source, a click on a country adds the filter `f.country=<code>` (the 2-letter code, for example `/site/?id=<site-id>&f.country=FR`). With the time zone source, a country stays a `timeZone` filter with all the time zones of that country (from the time zone table of `app/src/lib/countries.ts`), or the 64 with the most visitors when it has more. The filters are kept in the address, one parameter per dimension: `f.path`, `f.entryPage`, `f.referrer`, `f.utmSource`, `f.utmMedium`, `f.utmCampaign`, `f.ref`, `f.device`, `f.browser`, `f.os`, `f.language`, `f.timeZone`, `f.country`, `f.event`, `f.goal` and `f.prop.<name>` (a property of an event; the name has 1 to 32 characters `A-Z`, `a-z`, `0-9`, `_`), for example `/site/?id=<site-id>&f.path=/docs/&f.browser=Firefox`. A leading `!` means "is not" (`f.path=!/docs/`), `~` means "contains" (`f.path=~docs`), and `=` escapes a literal `!`, `~` or `=` for "is" (`f.event==!promo`). Several keys of one dimension repeat the parameter (all using the condition of the first valid value). A value that is not valid (empty, over 1000 characters, a control character, an unknown dimension) is ignored, and at most 64 keys per dimension are kept. A reload or a shared link shows the same segment. A filter bar above the metric tiles shows one chip per filter (dimension, condition and key, with a remove button) and a "Clear all" button.
 
 Channels: the first tab of Sources groups the referrer hosts into Direct, Search, Social, AI assistants, Email and Referral. The lists of hosts are in `app/src/lib/channels.ts`; the app makes the groups, the canister does not know them. A click on a channel adds a `f.referrer` filter with the hosts of that channel that have rows (64 at most). The visitors of a channel are a sum over its hosts, so a visitor who came from two hosts counts twice. The Referrers tab shows a readable name for a known host ("X" for `t.co` and `x.com`), with the host in the title.
 
@@ -695,17 +787,19 @@ Property tabs: the button at the start of an Events row (`Select <event>`, press
 
 With a filter the tiles, the chart and the lists read `filtered_stats` (see "Filtered stats" under "Stats"), which counts the raw hits of the last 90 days only. A range that starts before the first stored day shows the days from that day and the notice "Filters use the last 90 days. Remove the filters to see older days."; Last 12 months always shows it. A day with more hits than the table stores shows a notice that the numbers are too low. A range with too many hits asks for a shorter range. Today and Yesterday show the filtered hours. The change against the previous period is filtered too, and is not shown when the previous period starts before the first stored day. The spike dots are hidden with a filter. Realtime does not use filters: it hides the filter bar and keeps the filters in the address. Without a filter the page reads `stats` as before.
 
-The Goals panel sits below Events and lists each goal of the site in stored order with the visitors who converted, the number of conversions and the conversion rate (`goal visitors / visitors of the range`, rounded to one decimal; no rate is shown when either count is 0). For a goal with a currency, the panel also shows the total revenue and the average per conversion with revenue, formatted with the currency. It reads `conversions`, which counts the raw hits of the last 90 days: when the first stored day is missing or later than the range start, or on Last 12 months, the panel shows the start date ("From YYYY-MM-DD") and the 90-day notice, plus the partial notice if a day reached the row cap. When a site has no goals, owners see "No goals yet." with a link to add one in `/settings/#goals-<site-id>`, while anyone else sees only "This site has no goals yet.". The panel is hidden in Realtime. Its Details dialog lists the goals and downloads them as `<site>-goals-<from>-<to>.csv`. Clicking a goal filters the page with `f.goal=<name>`, so the tiles, chart and lists (including the Sources panel) show only the sessions that converted and which sources bring conversions.
+The Conversions panel has the tabs Goals, Events, Funnels and Notes. Only an owner sees Notes. A person who is not an owner sees Goals and Funnels only when the site has some.
 
-The Funnels panel sits below Goals. A Funnel menu picks one funnel of the site (in stored order), and the choice is kept in the address as `funnel=<name>`, after the other parameters, for example `/site/?id=<site-id>&funnel=Checkout`. The first funnel shows when the parameter is missing or names no funnel. The panel shows one bar per step with the visitors, the percent of step 1 and, from step 2 on, the drop-off from the step before, then the conversion rate (visitors of the last step over visitors of the first step, one decimal, `n/a` when step 1 has 0 visitors). It reads `funnel` with the range and the filters of the page, and counts the raw hits of the last 90 days: the start date ("From YYYY-MM-DD") and the 90-day notice show when the first stored day is missing or later than the range start, or on Last 12 months, plus the partial notice if a day reached the row cap, and the "range too large" message shows when the filters hold too many hits. A funnel counts the steps of one day and does not cross midnight: a visitor who does step 1 before midnight and step 2 after reaches only step 1. When a site has no funnels, owners see "No funnels yet." with a link to add one in `/settings/#funnels-<site-id>`, while anyone else sees only "This site has no funnels yet.". The panel is hidden in Realtime.
+The Goals tab lists each goal of the site in stored order with the visitors who converted, the number of conversions and the conversion rate (`goal visitors / visitors of the range`, rounded to one decimal; no rate is shown when either count is 0). For a goal with a currency, the tab also shows the total revenue and the average per conversion with revenue, formatted with the currency. It reads `conversions`, which counts the raw hits of the last 90 days: when the first stored day is missing or later than the range start, or on Last 12 months, the tab shows the start date ("From YYYY-MM-DD") and the 90-day notice, plus the partial notice if a day reached the row cap. When a site has no goals, owners see "No goals yet." with a link to add one in `/settings/#goals-<site-id>`. The tab is hidden in Realtime. Its Details dialog lists the goals and downloads them as `<site>-goals-<from>-<to>.csv`. Clicking a goal filters the page with `f.goal=<name>`, so the tiles, chart and lists (including the Sources panel) show only the sessions that converted and which sources bring conversions.
+
+On the Funnels tab, a Funnel menu picks one funnel of the site (in stored order), and the choice is kept in the address as `funnel=<name>`, after the other parameters, for example `/site/?id=<site-id>&funnel=Checkout`. The first funnel shows when the parameter is missing or names no funnel. The tab shows one bar per step with the visitors, the percent of step 1 and, from step 2 on, the drop-off from the step before, then the conversion rate (visitors of the last step over visitors of the first step, one decimal, `n/a` when step 1 has 0 visitors). It reads `funnel` with the range and the filters of the page, and counts the raw hits of the last 90 days: the start date ("From YYYY-MM-DD") and the 90-day notice show when the first stored day is missing or later than the range start, or on Last 12 months, plus the partial notice if a day reached the row cap, and the "range too large" message shows when the filters hold too many hits. A funnel counts the steps of one day and does not cross midnight: a visitor who does step 1 before midnight and step 2 after reaches only step 1. When a site has no funnels, owners see "No funnels yet." with a link to add one in `/settings/#funnels-<site-id>`. The tab is hidden in Realtime.
 
 Owners sign in with Internet Identity. The identity must be in the canister's owner list; if it is not, the dashboard says how to get access (see [Add your site](#add-your-site)). Public sites open without signing in.
 
-A viewer signs in with Internet Identity and opens the sites they may read from `/`, or `/site/?id=<site-id>` directly. To get added, the viewer sends their principal to an owner; the dashboard shows it. A viewer does not see the script tag for a site without data.
+A viewer signs in with Internet Identity and opens the sites they may read from `/`, or `/site/?id=<site-id>` directly. To get access, a person asks an owner for an invite link (see [Give access to other people](#give-access-to-other-people)). A viewer does not see the script tag for a site without data.
 
 A signed-in user who is not an owner and cannot read any site sees the setup code step while the canister has no owner, and after that a text to ask an owner for an invite link. A site that has never received data shows the script tag with its site ID; the dashboard opens by itself when the first page view arrives (it checks every 5 seconds).
 
-The Countries panel (map and list) has two sources: the countries from the IP (the `countries` list of `stats` and `filtered_stats`, from the gateway header, see [Countries from IP](#countries-from-ip)), and the approximate countries from the browser time zone (the table of `app/src/lib/countries.ts`). The panel uses the IP countries when they give the country of half of the visitors of the range or more, and falls back to the time zones otherwise; the two sources are never mixed in one range. The "(none)" row is not in the list and has no place on the map. With the IP source, when some visitors have no country, the panel says "Countries are known for X of Y visitors." under the list. The Details dialog keeps the "(none)" row as "Unknown". The panel has no note on the source of the countries.
+The Countries and Map tabs of the Locations panel have two sources: the countries from the IP (the `countries` list of `stats` and `filtered_stats`, from the gateway header, see [Countries from IP](#countries-from-ip)), and the approximate countries from the browser time zone (the table of `app/src/lib/countries.ts`). They use the IP countries when these give the country of half of the visitors of the range or more, and fall back to the time zones otherwise; the two sources are never mixed in one range. The "(none)" row is not in the list and has no place on the map. With the IP source, when some visitors have no country, the Countries tab says "Countries are known for X of Y visitors." under the list. The Details dialog keeps the "(none)" row as "Unknown". The panel has no note on the source of the countries.
 
 ## Settings
 
@@ -747,7 +841,7 @@ icp canister call -n ic <backend-id> add_owner '(principal "<principal shown by 
 
 JS, TS, CSS and JSON files are formatted with Biome (`biome.json` in the repo root). Run `npm ci && npm run format` in the repo root before a commit. CI (`scripts/ci/format.sh`) fails on unformatted files. HTML and Motoko are not formatted.
 
-Run `npm ci` once in the repo root, then `npm run check` builds and tests the tracker, shared, app and landing.
+Run `npm ci` once in the repo root, then `npm run check` builds and tests the tracker, shared, app and landing. `canister/pic/` has its own lock file, so run `npm ci` there before its tests.
 
 Run `npm ci && npm run lint` from the repo root to run Biome lint on `app/`, `landing/` and `tracker/`. CI runs the same check with `scripts/ci/lint.sh`.
 
@@ -863,6 +957,10 @@ To make a release, a maintainer:
 
 [ROADMAP.md](ROADMAP.md) lists the features that are planned and not in the product yet.
 
+## Security
+
+Report a security problem in private. [SECURITY.md](SECURITY.md) says how.
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) to set up, check and propose a change. Coding agents read [AGENTS.md](AGENTS.md).
@@ -870,3 +968,16 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) to set up, check and propose a change. Co
 ## License
 
 This project is licensed under the Apache License, Version 2.0. See the [LICENSE](LICENSE) file for the full text.
+
+Copyright 2026 Yusef Habib Fernandez
+
+### Third-party
+
+The dashboard contains these parts of other projects:
+
+- [Preact](https://preactjs.com/): MIT
+- `@icp-sdk/auth`, `@icp-sdk/core` and `@icp-sdk/signer`: Apache-2.0
+- The packages that the SDK uses: `@dfinity/cbor` (Apache-2.0), `@noble/curves` and `@noble/hashes` (MIT), and `idb` (ISC)
+- The world map: [Natural Earth](https://www.naturalearthdata.com/), public domain
+- The brand icons: [Simple Icons](https://simpleicons.org/), CC0 1.0
+- The table of time zones and countries: the IANA time zone database, public domain
