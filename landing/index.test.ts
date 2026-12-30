@@ -121,8 +121,8 @@ test("zero section: heading, six items", () => {
   assert.equal(elementText(h2), "01 What you do not get");
   assert.ok(classes(h2.attrs).includes("land-eyebrow"));
   assert.deepEqual(elements(content, "h3").map(elementText), [
-    "0 cookies",
-    "0 third parties",
+    "0 cookies from the script",
+    "0 analytics companies",
     "0 IP addresses stored",
     "0 servers to run",
     "0 plans and fees",
@@ -132,10 +132,10 @@ test("zero section: heading, six items", () => {
   assert.deepEqual(
     elements(content, "li").map((li) => elementText(elements(li.content, "p")[0])),
     [
-      "The script sets no cookie and writes nothing to the browser, so it needs no cookie banner. Check the rules of your country for the rest of your site.",
-      "No other company receives a page view. Your own canister serves the script, and your own canister stores the numbers.",
+      "The script sets no cookie and writes nothing to the browser. Whether you need consent depends on your country and your use. This is not legal advice.",
+      "Your own canister serves the script and stores the numbers. Each request passes the HTTP gateway and the nodes of your engine. They see the IP address, as any web host does.",
       "The canister uses the IP in memory to make a hash for the day. It never stores the IP.",
-      "No virtual machine, no database, no backup job. Your engine runs two canisters like your other apps.",
+      "No virtual machine and no database server. Your engine runs two canisters like your other apps.",
       "No plan, no fee for each page view, no cycles to top up. You pay for your engine, and that is all.",
       "You can read each line that counts a visit. The license is Apache 2.0.",
     ],
@@ -144,49 +144,76 @@ test("zero section: heading, six items", () => {
 
 test("receipt section: heading, paragraphs and slip", () => {
   const { content } = labelledSection("receipt-title");
-  assert.deepEqual(elements(content, "h2").map(elementText), ["This is all that we kept about your visit."]);
+  assert.deepEqual(elements(content, "h2").map(elementText), ["This is what we kept about this page view."]);
   const texts = elements(content, "p").map(elementText);
   assert.ok(
     texts.includes(
-      "These values are real. Your browser read them just now, and a page view sends only these. When you leave, one more beacon sends the time on the page and how far you scrolled. A click on a link to another site sends only the name of that site. The canister stores them as one row, with no name, no IP and no ID that lasts past the day.",
+      "The values of your browser are real. The script sends the page, the source, the tags, the language and the time zone. The canister reads the device, the browser and the system from the User-Agent header. It stores the country, from the 2-letter code that the gateway adds.",
     ),
   );
   assert.ok(
     texts.includes(
-      "At 00:00 UTC the canister deletes the salt of the day. After that, nobody can connect the row to you.",
+      "The canister keeps one row for each page view and event for 90 days. After that, only totals stay. The row has no name, no IP address and no ID that lasts past the day. When you leave, one more beacon sends the time on the page and how far you scrolled, and the canister adds them to the totals of the page. A click on a link to another site sends the name of that site.",
+    ),
+  );
+  assert.ok(
+    texts.includes(
+      "At 00:00 UTC the canister deletes the salt of the day. After that, the canister cannot compute your hash again.",
     ),
   );
   const slip = elements(content, "div").find(({ attrs }) => classes(attrs).includes("land-slip"));
   assert.ok(slip);
   assert.equal(slip.attrs["aria-label"], "Receipt for your visit");
   assert.deepEqual(elements(slip.content, "dt").map(elementText), [
+    "Minute (UTC)",
     "Page",
     "Came from",
+    "UTM tags",
+    "Ref tag",
     "Language",
     "Time zone",
+    "Country",
     "Device",
     "Browser",
     "System",
-    "Cookies set",
-    "Browser storage used",
+    "Visitor number",
+    "Session number",
+    "Cookies set by the script",
+    "Browser storage written",
     "IP addresses stored",
-    "Companies informed",
+    "Analytics companies",
   ]);
-  const dd = Object.fromEntries(elements(slip.content, "dd").map((d) => [d.attrs.id, elementText(d)]));
+  const cells = elements(slip.content, "dd");
+  const dd = Object.fromEntries(cells.filter((d) => d.attrs.id).map((d) => [d.attrs.id, elementText(d)]));
   assert.deepEqual(dd, {
+    "receipt-time": "-",
     "receipt-page": "/",
     "receipt-ref": "(direct)",
+    "receipt-utm": "(none)",
+    "receipt-reftag": "(none)",
     "receipt-lang": "-",
     "receipt-tz": "-",
     "receipt-device": "-",
     "receipt-browser": "-",
     "receipt-os": "-",
-    undefined: "0",
   });
-  assert.ok(visibleText(slip.content).includes("PERSONAL DATA KEPT 0"));
-  assert.ok(visibleText(slip.content).includes("Thank you for your visit. We forget you at midnight (UTC)."));
+  assert.deepEqual(cells.filter((d) => !d.attrs.id).map(elementText), [
+    "2-letter code",
+    "valid one day",
+    "valid one day",
+    "0",
+    "0",
+    "0",
+    "0",
+  ]);
+  assert.ok(visibleText(slip.content).includes("NAME, IP, COOKIE ID KEPT 0"));
+  assert.ok(
+    visibleText(slip.content).includes(
+      "Thank you for your visit. Your hash goes at midnight (UTC). This row goes after 90 days.",
+    ),
+  );
   const rows = elements(slip.content, "dl").flatMap((dl) => elements(dl.content, "div"));
-  assert.equal(rows.length, 11);
+  assert.equal(rows.length, 17);
   for (const row of rows) assert.ok(classes(row.attrs).includes("land-slip-ln"));
 });
 
@@ -335,7 +362,7 @@ test("built install terminal matches the docs page and the deploy copy source", 
     const docs = readFileSync(join(out, "docs", "index.html"), "utf8");
     assert.ok(elements(docs, "h2").some(({ attrs }) => attrs.id === "install-title"));
     const strip = (s: string) => decode(s.replace(/<\/?em>/g, ""));
-    const bundle = strip(codeText(docs, "docs-bundle")).split("\n");
+    const bundle = ["docs-download", "docs-bundle"].flatMap((id) => strip(codeText(docs, id)).split("\n"));
     const install = elements(built, "section").find(({ attrs }) => attrs.id === "install");
     assert.ok(install);
     const joinLines = (s: string) => s.replace(/ \\\n {2}/g, " ");
@@ -474,7 +501,7 @@ test("compare section: eyebrow, heading and three routes", () => {
   assert.equal(elementText(eyebrow), "04 Where a page view goes");
   const h2 = elements(section.content, "h2").find(({ attrs }) => attrs.id === "compare-title");
   assert.ok(h2);
-  assert.equal(elementText(h2), "Others send it away. This one keeps it at home.");
+  assert.equal(elementText(h2), "Hosted tools send it away. This one keeps it at home.");
   const routes = elements(section.content, "div").filter(({ attrs }) => classes(attrs).includes("land-route"));
   assert.equal(routes.length, 3);
   const count = (route: ClosedElement, cls: string) =>
@@ -529,7 +556,9 @@ test("compare section: six rows with this product first, and the equal core in o
   assert.ok(
     elements(content, "p")
       .map(elementText)
-      .includes("The core is equal: visitors, sessions, sources, pages, realtime, custom events and CSV export."),
+      .includes(
+        "Most tools share this core: visitors, sessions, sources, pages, realtime, custom events and CSV export.",
+      ),
   );
 });
 
@@ -780,7 +809,7 @@ test("built hero has the headline, the lede and the install actions", async () =
   assert.ok(hero, "Hero");
   assert.deepEqual(elements(hero.content, "p").map(elementText), [
     "● Web analytics for ICP cloud engines",
-    "Two canisters on your own cloud engine count the visits and keep the data. No cookies, no third party, no extra bill.",
+    "Two canisters on your own cloud engine count the visits and keep the data. No tracking cookie, no extra bill.",
   ]);
   assert.deepEqual(links(hero.content), [
     ["https://opencloud.org", "cloud engine"],

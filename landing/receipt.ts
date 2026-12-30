@@ -1,5 +1,9 @@
 export interface ReceiptInput {
   pathname: string;
+  /** location.search, with the campaign tags. */
+  search: string;
+  /** Unix time in ms. */
+  now: number;
   referrer: string;
   host: string;
   language: string;
@@ -8,8 +12,11 @@ export interface ReceiptInput {
 }
 
 export interface Receipt {
+  time: string;
   page: string;
   cameFrom: string;
+  utm: string;
+  refTag: string;
   language: string;
   timeZone: string;
   device: string;
@@ -67,13 +74,22 @@ function cameFromOf(referrer: string, host: string): string {
   return refHost;
 }
 
+// Like the canister: lowercase, 100 characters at most, "(none)" for an empty tag.
+const tagOf = (params: URLSearchParams, name: string): string =>
+  (params.get(name) ?? "").trim().toLowerCase().slice(0, 100);
+
 const orDash = (s: string): string => s.trim() || "-";
 
 export function receiptOf(input: ReceiptInput): Receipt {
   const ua = input.userAgent;
+  const params = new URLSearchParams(input.search);
+  const utm = ["utm_source", "utm_medium", "utm_campaign"].map((name) => tagOf(params, name)).filter(Boolean);
   return {
+    time: new Date(input.now).toISOString().slice(11, 16),
     page: pageOf(input.pathname),
     cameFrom: cameFromOf(input.referrer, input.host),
+    utm: utm.join(" / ") || "(none)",
+    refTag: tagOf(params, "ref") || "(none)",
     language: orDash(input.language),
     timeZone: orDash(input.timeZone),
     device: deviceOf(ua),
@@ -96,8 +112,11 @@ export function mount(deps: ReceiptDeps): void {
 
   const r = receiptOf(deps);
   const cells: Array<[string, string]> = [
+    ["receipt-time", r.time],
     ["receipt-page", r.page],
     ["receipt-ref", r.cameFrom],
+    ["receipt-utm", r.utm],
+    ["receipt-reftag", r.refTag],
     ["receipt-lang", r.language],
     ["receipt-tz", r.timeZone],
     ["receipt-device", r.device],
@@ -138,6 +157,8 @@ if (typeof document !== "undefined") {
   mount({
     root: document,
     pathname: location.pathname,
+    search: location.search,
+    now: Date.now(),
     host: location.host,
     referrer: document.referrer,
     language: read(() => navigator.language),
