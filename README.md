@@ -165,17 +165,20 @@ Before you upgrade, read the changelog ([CHANGELOG.md](CHANGELOG.md)) or the rel
 
 If you installed by upload and have no `analytics` folder yet, follow [the first upgrade after an install by upload](#first-upgrade-after-an-install-by-upload).
 
-Run these commands in the parent folder of `analytics`, not inside it. They download the new bundle, remove the old bundle files, unpack the new ones and deploy:
+Run these commands in the parent folder of `analytics`, not inside it. They download the new bundle, check it, remove the old bundle files, unpack the new ones and deploy:
 
 ```sh
 curl -fsSLO https://github.com/yhabib/cloud-engine-analytics/releases/latest/download/cloud-engine-analytics.icp
+curl -fsSLO https://github.com/yhabib/cloud-engine-analytics/releases/latest/download/SHA256SUMS
+sha256sum --ignore-missing -c SHA256SUMS && {
 rm -rf analytics/canisters analytics/plugins
 tar -xzf cloud-engine-analytics.icp -C analytics
 cd analytics
 icp deploy -e ic
+}
 ```
 
-To check the download before you unpack it, use the `SHA256SUMS` commands of [Path 2](#path-2-the-icp-cli).
+The `sha256sum` line checks the download. If the check fails, the commands in the braces do not run. On macOS, use `shasum -a 256` in place of `sha256sum`.
 
 The `rm` line removes only `canisters/` and `plugins/`. Without it, old dashboard files stay in the folder and go up again. The folder keeps `.icp/`, so the deploy upgrades the two canisters and keeps the data.
 
@@ -338,7 +341,7 @@ There is no filter for forged beacons yet.
 
 ## What the canister stores
 
-The canister stores daily aggregates per site, and one small row for each accepted page view and custom event of the last 90 days. It never stores IPs or visitor hashes of past days. At the local midnight of each site, the canister resets that site: it drops the salt, the visitor hashes, the session state, the live visitors and the link between each visitor hash and its visitor number. The number stays in the rows of that day. The reset does not touch other sites. A timer runs at the earliest next local midnight of all sites, even when no beacon arrives, and is armed again after an upgrade and after `set_site_time_zone`. The first beacon of a new local day also runs the reset. A zone change also resets the site. A site with no zone is in UTC, so its reset is at 00:00 UTC. Days, the visitor cap, events, durations, rejects and the retention (396 days, 90 for raw-hit rows) count in days of the site.
+The canister stores daily aggregates per site, and one small row for each accepted page view and custom event of the last 90 days. It never stores IPs or visitor hashes of past days. At the local midnight of each site, the canister resets that site: it drops the salt, the visitor hashes, the session state, the live visitors and the raw-hit visitor numbers. The reset does not touch other sites. A timer runs at the earliest next local midnight of all sites, even when no beacon arrives, and is armed again after an upgrade and after `set_site_time_zone`. The first beacon of a new local day also runs the reset. A zone change also resets the site. A site with no zone is in UTC, so its reset is at 00:00 UTC. Days, the visitor cap, events, durations, rejects and the retention (396 days, 90 for raw-hit rows) count in days of the site.
 
 A row holds the minute since the local midnight of the site; one integer id for each of path, referrer, `utm_source`, `utm_medium`, `utm_campaign`, `ref`, device, browser, OS, language, time zone, country, event name and event value; and a visitor number and a session number, both counted from 1 on that site and day. The ids point to lookup tables of the block of that site and day (text key to id). Raw-hit blocks written before the country was stored have the country "(none)". A row never holds the visitor hash, the IP or the User-Agent. A block is one site and one local day, so it has 23 to 25 hours. Rows are kept 90 days. A site stores at most 500000 rows for each day of the site. Over that, the aggregates still count the hit, no row is stored, and the day is marked `full`. A row takes about 35 bytes of heap (measured for 1 million rows with `mops bench` and `canister/bench/hits-size.bench.mo`). Only an owner can call `raw_hit_days(site)`, a query that returns `day`, `rows` and `full` for each kept day of the site. `delete_site_data` and `remove_site` delete the rows of the site. `filtered_stats` reads them (see "Filtered stats" under "Stats").
 

@@ -346,6 +346,11 @@ test("the README bundle blocks equal the docs bundle blocks", () => {
 test("the upgrade removes the old bundle files and never the folder with the canister IDs", () => {
   const removed = blockText("docs-upgrade").match(/^rm .*$/gm);
   assert.deepEqual(removed, ["rm -rf analytics/canisters analytics/plugins"]);
+  // A failed check of the download stops the commands that change the folder.
+  assert.match(
+    blockText("docs-upgrade"),
+    /^sha256sum --ignore-missing -c SHA256SUMS && \{\nrm [\s\S]*\nicp deploy -e ic\n\}$/m,
+  );
 });
 
 test("the drag and drop path links the bundle and the release page", () => {

@@ -146,16 +146,19 @@ icp deploy -e ic --engine <em>&lt;your-engine&gt;</em></code></pre>
 <h3 id="upgrade">Upgrade</h3>
 <p>Read the <a href="%GITHUB_URL%/releases" target="_blank" rel="noopener">releases page</a> for what changed. Upgrade with the <code>icp</code> CLI, also when you installed by upload. Do not upload the new bundle in the console: an upload creates new canisters, and the new backend has no data.</p>
 <p>If you installed by upload and have no <code>analytics</code> folder yet, follow <a href="#upgrade-upload">the first upgrade after an install by upload</a>.</p>
-<p>Run these commands in the parent folder of <code>analytics</code>, not inside it. They download the new bundle, remove the old bundle files, unpack the new ones and deploy:</p>
+<p>Run these commands in the parent folder of <code>analytics</code>, not inside it. They download the new bundle, check it, remove the old bundle files, unpack the new ones and deploy:</p>
 <div class="land-code">
 <pre class="land-pre"><code id="docs-upgrade">curl -fsSLO https://github.com/yhabib/cloud-engine-analytics/releases/latest/download/cloud-engine-analytics.icp
+curl -fsSLO https://github.com/yhabib/cloud-engine-analytics/releases/latest/download/SHA256SUMS
+sha256sum --ignore-missing -c SHA256SUMS &amp;&amp; {
 rm -rf analytics/canisters analytics/plugins
 tar -xzf cloud-engine-analytics.icp -C analytics
 cd analytics
-icp deploy -e ic</code></pre>
+icp deploy -e ic
+}</code></pre>
 <button type="button" class="land-copy" data-copy="docs-upgrade" aria-live="polite">Copy</button>
 </div>
-<p>To check the download before you unpack it, use the <code>SHA256SUMS</code> commands of <a href="#install-cli">Path 2</a>.</p>
+<p>The <code>sha256sum</code> line checks the download. If the check fails, the commands in the braces do not run. On macOS, use <code>shasum -a 256</code> in place of <code>sha256sum</code>.</p>
 <p>The <code>rm</code> line removes only <code>canisters/</code> and <code>plugins/</code>. Without it, old dashboard files stay in the folder and go up again. The folder keeps <code>.icp/</code>, so the deploy upgrades the two canisters and keeps the data.</p>
 <p>Never use reinstall. It deletes all data.</p>
 <p>The IDs of the installed canisters live only in the folder that installed them, in <code>.icp/data/mappings/ic.ids.json</code>. In a new folder or a new clone without that file, <code>icp deploy -e ic</code> does not upgrade the existing canisters. If you lost the file, write it again with the command of step 5 below.</p>
