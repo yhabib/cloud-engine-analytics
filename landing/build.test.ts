@@ -315,7 +315,7 @@ test("built pages open links to other hosts in a new tab and keep same-host link
   const dir = mkdtempSync(join(tmpdir(), "landing-build-"));
   try {
     await build(dir, { APP_CANISTER_ID: "bbbbb-ccccc-ddddd-eeeee-cai" });
-    for (const page of ["index.html", "docs/index.html"]) {
+    for (const page of ["index.html", "404.html", "docs/index.html"]) {
       const pageUrl = `https://${L}.icp.net/${page === "index.html" ? "" : page}`;
       const out = readFileSync(join(dir, page), "utf8");
       const newTab = new Set<string>();
@@ -583,7 +583,7 @@ test("_headers: one day of cache for the files with no hash, no-cache for HTML, 
         .digest("hex")
         .slice(0, 12);
     let versioned = 0;
-    for (const page of ["index.html", "docs/index.html", "dashboard.html", "settings.html"]) {
+    for (const page of ["index.html", "404.html", "docs/index.html", "dashboard.html", "settings.html"]) {
       for (const t of startTags(readFileSync(join(dir, page), "utf8"))) {
         const ref =
           t.name === "script"
@@ -604,13 +604,13 @@ test("_headers: one day of cache for the files with no hash, no-cache for HTML, 
         }
       }
     }
-    assert.equal(versioned, 12);
+    assert.equal(versioned, 14);
     for (const f of cachedAssets) assert.equal(cache(`/${f}`), day, f);
     for (const f of ["ui/copy.js", "ui/html.js", "ui/theme.js"]) {
       assert.ok(existsSync(join(dir, f)), f);
       assert.equal(cache(`/${f}`), unversioned, f);
     }
-    for (const f of ["index.html", "docs/index.html", "dashboard.html", "settings.html"])
+    for (const f of ["index.html", "404.html", "docs/index.html", "dashboard.html", "settings.html"])
       assert.equal(cache(`/${f}`), "no-cache", f);
     assert.equal(cache("/fonts/inter-400.woff2"), "public, max-age=604800");
     // Values of the same header join with a comma, so two matching blocks give a wrong value.
@@ -619,6 +619,23 @@ test("_headers: one day of cache for the files with no hash, no-cache for HTML, 
       if (value !== undefined)
         assert.ok(["no-cache", day, unversioned, "public, max-age=604800"].includes(value), `${f}: ${value}`);
     }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("404.html, the page for a wrong address, has one h1 and links to the home page and the docs", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "landing-"));
+  try {
+    await build(dir);
+    const html = readFileSync(join(dir, "404.html"), "utf8");
+    assert.equal(html.match(/<h1/g)?.length, 1);
+    assert.match(html, /<title>Page not found: /);
+    const main = html.slice(html.indexOf("<main"), html.indexOf("</main>"));
+    assert.match(main, /href="\/"/);
+    assert.match(main, /href="\/docs\/"/);
+    // The anchors of the header are on the home page, not here.
+    assert.doesNotMatch(html, /href="#/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

@@ -158,14 +158,14 @@ test("receipt section: heading, paragraphs and slip", () => {
   );
   assert.ok(
     texts.includes(
-      "At 00:00 UTC the canister deletes the salt of the day. After that, the canister cannot compute your hash again.",
+      "At midnight in the time zone of the site, the canister deletes the salt of the day. After that, the canister cannot compute your hash again.",
     ),
   );
   const slip = elements(content, "div").find(({ attrs }) => classes(attrs).includes("land-slip"));
   assert.ok(slip);
   assert.equal(slip.attrs["aria-label"], "Receipt for your visit");
   assert.deepEqual(elements(slip.content, "dt").map(elementText), [
-    "Minute (UTC)",
+    "Minute (shown in UTC)",
     "Page",
     "Came from",
     "UTM tags",
@@ -209,7 +209,7 @@ test("receipt section: heading, paragraphs and slip", () => {
   assert.ok(visibleText(slip.content).includes("NAME, IP, COOKIE ID KEPT 0"));
   assert.ok(
     visibleText(slip.content).includes(
-      "Thank you for your visit. Your hash goes at midnight (UTC). This row goes after 90 days.",
+      "Thank you for your visit. Your hash goes at midnight of the site. This row goes after 90 days.",
     ),
   );
   const rows = elements(slip.content, "dl").flatMap((dl) => elements(dl.content, "div"));

@@ -115,7 +115,7 @@ test("built pages link to the app, never to the old dashboard or settings pages"
     () => {
       try {
         const files = htmlFiles(dir);
-        assert.deepEqual(files, ["dashboard.html", "docs/index.html", "index.html", "settings.html"]);
+        assert.deepEqual(files, ["404.html", "dashboard.html", "docs/index.html", "index.html", "settings.html"]);
         for (const file of files) {
           const html = readFileSync(join(dir, file), "utf8");
           assert.ok(!html.includes("%APP_URL%"), `${file} still contains %APP_URL%`);

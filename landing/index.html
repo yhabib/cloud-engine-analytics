@@ -69,7 +69,7 @@
 <h2 class="land-h2" id="receipt-title">This is what we kept about this page view.</h2>
 <p class="land-note">The values of your browser are real. The script sends the page, the source, the tags, the language and the time zone. The canister reads the device, the browser and the system from the <code>User-Agent</code> header. It stores the country, from the 2-letter code that the gateway adds.</p>
 <p class="land-note">The canister keeps one row for each page view and event for 90 days. After that, only totals stay. The row has no name, no IP address and no ID that lasts past the day. When you leave, one more beacon sends the time on the page and how far you scrolled, and the canister adds them to the totals of the page. A click on a link to another site sends the name of that site.</p>
-<p class="land-note">At 00:00 UTC the canister deletes the salt of the day. After that, the canister cannot compute your hash again.</p>
+<p class="land-note">At midnight in the time zone of the site, the canister deletes the salt of the day. After that, the canister cannot compute your hash again.</p>
 </div>
 <!-- biome-ignore lint/a11y/useSemanticElements: the agreed markup is a div with an aria-label -->
 <div class="land-slip" role="group" aria-label="Receipt for your visit">
@@ -77,7 +77,7 @@
 <p class="land-slip-c land-slip-ln">receipt for one page view</p>
 <hr class="land-slip-ln">
 <dl>
-<div class="land-slip-ln"><dt>Minute (UTC)</dt><dd id="receipt-time">-</dd></div>
+<div class="land-slip-ln"><dt>Minute (shown in UTC)</dt><dd id="receipt-time">-</dd></div>
 <div class="land-slip-ln"><dt>Page</dt><dd id="receipt-page">/</dd></div>
 <div class="land-slip-ln"><dt>Came from</dt><dd id="receipt-ref">(direct)</dd></div>
 <div class="land-slip-ln"><dt>UTM tags</dt><dd id="receipt-utm">(none)</dd></div>
@@ -100,7 +100,7 @@
 </dl>
 <hr class="land-slip-ln">
 <div class="land-slip-ln land-slip-tot"><span>NAME, IP, COOKIE ID KEPT</span><span>0</span></div>
-<p class="land-slip-c land-slip-ln">Thank you for your visit.<br>Your hash goes at midnight (UTC).<br>This row goes after 90 days.</p>
+<p class="land-slip-c land-slip-ln">Thank you for your visit.<br>Your hash goes at midnight of the site.<br>This row goes after 90 days.</p>
 <div class="land-slip-bc" aria-hidden="true"></div>
 </div>
 </div>

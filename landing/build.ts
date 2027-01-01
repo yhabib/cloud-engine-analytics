@@ -25,7 +25,8 @@ function canisterUrl(value: unknown): string {
   return id ? `https://${id}.icp.net` : "";
 }
 
-export type LandPage = "landing" | "docs";
+// "missing": the page that the canister shows for a wrong address.
+export type LandPage = "landing" | "docs" | "missing";
 
 // The menu of a phone is a popover, so it opens with no script. menu.ts adds the rest.
 const NAV_TOGGLE =
@@ -34,8 +35,8 @@ const NAV_TOGGLE =
   "</button>";
 
 export function renderLandHeader(page: LandPage): string {
-  if (page !== "landing" && page !== "docs") throw new Error(`Unknown landing page: ${String(page)}`);
-  const home = page === "docs" ? "/" : "";
+  if (!["landing", "docs", "missing"].includes(page)) throw new Error(`Unknown landing page: ${String(page)}`);
+  const home = page === "landing" ? "" : "/";
   const current = page === "docs" ? ' aria-current="page"' : "";
   return `<header class="dash-top">
 <a class="dash-brand" href="/" aria-label="Cloud Engine Analytics"><img src="/icon.svg" width="28" height="28" alt=""><span class="dash-brand-word">Analytics</span></a>
@@ -233,7 +234,7 @@ export async function build(
   cpSync(resolve(here, "../design/apple-touch-icon.png"), join(outDir, "apple-touch-icon.png"));
   cpSync(join(here, "_headers"), join(outDir, "_headers"));
 
-  for (const page of ["index.html", "docs/index.html", "dashboard.html", "settings.html"]) {
+  for (const page of ["index.html", "404.html", "docs/index.html", "dashboard.html", "settings.html"]) {
     writeFileSync(join(outDir, page), versionAssets(renderHtml(readFileSync(join(here, page), "utf8"), env), outDir));
   }
 
