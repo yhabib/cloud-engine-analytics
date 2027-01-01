@@ -360,6 +360,10 @@
   .sites-top {
     padding-block-start: var(--space-4);
   }
+  /* The sentence and its change chip fit on one line of a phone. */
+  .sites-sum {
+    font-size: var(--t-14);
+  }
   .sites-search {
     order: 1;
     flex: 1 1 100%;

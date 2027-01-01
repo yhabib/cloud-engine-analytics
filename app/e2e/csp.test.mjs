@@ -48,13 +48,7 @@ test("every inline script is allowed by script-src", () => {
 
 test("each header comes from one block only, so no value joins with a comma", () => {
   const rules = parseHeaders(readFileSync(configFile, "utf8"));
-  for (const key of [
-    "/index.html",
-    "/site/index.html",
-    "/assets/index-x.js",
-    "/fonts/switzer-400.woff2",
-    "/icon.svg",
-  ]) {
+  for (const key of ["/index.html", "/site/index.html", "/assets/index-x.js", "/fonts/inter-400.woff2", "/icon.svg"]) {
     const counts = new Map();
     for (const rule of rules.filter((r) => r.match.test(key))) {
       for (const [name] of rule.headers) counts.set(name.toLowerCase(), (counts.get(name.toLowerCase()) ?? 0) + 1);
@@ -67,7 +61,7 @@ test("hashed assets are immutable, fonts and the tracker are cached and HTML rev
   const rules = parseHeaders(readFileSync(configFile, "utf8"));
   const cache = (key) => headersFor(rules, key)["cache-control"];
   assert.equal(cache("/assets/index-x.js"), "public, max-age=31536000, immutable");
-  assert.match(cache("/fonts/switzer-400.woff2"), /^public, max-age=\d+$/);
+  assert.match(cache("/fonts/inter-400.woff2"), /^public, max-age=\d+$/);
   assert.equal(cache("/index.html"), "no-cache");
   assert.equal(cache("/site/index.html"), "no-cache");
   for (const key of ["/tracker.js", "/tracker.auto.js"]) {

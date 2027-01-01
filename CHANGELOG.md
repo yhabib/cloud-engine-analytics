@@ -8,6 +8,7 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 - The install guide has a checksum step before the deploy. The upgrade guide has the steps in the right order, removes the old dashboard files, and has its own list for an app that you installed by upload.
 - Settings names what a public site shows to anyone with the link: the stats, goals, funnels, event properties and revenue.
 - The docs link of the dashboard opens `/docs/`, not `/docs/index.html`. On a phone, the compare table of the landing page shows that it scrolls sideways. The browser keeps the `/ui/*.js` files of the landing page for one day.
+- The dashboard and the landing page use the font Inter (SIL Open Font License) in place of Switzer.
 
 ## 0.2.2
 
