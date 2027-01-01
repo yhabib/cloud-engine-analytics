@@ -10,6 +10,16 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 - The docs link of the dashboard opens `/docs/`, not `/docs/index.html`. On a phone, the compare table of the landing page shows that it scrolls sideways. The browser keeps the `/ui/*.js` files of the landing page for one day.
 - The dashboard and the landing page use the font Inter (SIL Open Font License) in place of Switzer.
 
+### Backend canister
+
+- **After this upgrade, the backend cannot go back to version 0.2.2 or older.** The new backend stores data that the older program does not know, so the network refuses the older program. After the upgrade, read the log with `icp canister logs analytics -e ic`. A line that starts with "The daily reset of the site" names a site with a problem.
+- If you want a way back, take a snapshot of the backend before the upgrade: `icp canister stop analytics -e ic`, then `icp canister snapshot create analytics -e ic`, then `icp canister start analytics -e ic`. To go back, stop the canister, run `icp canister snapshot restore analytics <snapshot-id> -e ic`, and start it again. The restore brings back the older program and its data. All data collected after the snapshot is lost, and the canister counts no page views while it is stopped. These commands were tested with `icp` 1.8.0 on a local network, not on an engine.
+- The country filter works for new page views and events. Before, each raw hit was stored with the country "(none)", so the filter found nothing for a country. Raw hits from before the upgrade keep "(none)".
+- The reset at midnight stays fast with several busy sites. Before, two sites with 20000 visitors each on one day could stop the reset, and then the sites counted no more page views. The upgrade keeps the visits in progress.
+- A problem in the reset of one site no longer stops the reset of the other sites, the timer of the next midnight or the page views of the site.
+- One site stores at most 3000000 pairs of a visitor and a key (a page, a referrer, an event and so on) for each day. Above that, new pairs count as views and sessions, not as visitors of the key. This limits the memory that forged page views can fill.
+- The first page view of a day waits a short time for a new salt. If the local midnight of the site passes in that time, the page view now counts on the new day. If an owner removes the site in that time, nothing is stored. The reset also drops the session state of removed sites.
+
 ## 0.2.2
 
 The dashboard gives a script tag that measures more, and the sites page raises no false alarm for a quiet site.

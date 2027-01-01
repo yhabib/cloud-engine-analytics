@@ -289,6 +289,29 @@ suite("Hits", func() {
     });
   });
 
+  suite("splitV1", func() {
+    test("each site keeps its visitor numbers, and the next page view continues them", func() {
+      var s = Hits.empty();
+      for (site in ["shop", "shop2"].vals()) {
+        for (v in ["v1", "v2"].vals()) s := Hits.record(s, site, v, 5 * dayNs, pv("/"), true, Hits.maxRowsPerDay);
+      };
+      // The state as v0.2.2 stored it: one map for all sites.
+      var visitors = PureMap.empty<Text, (Nat, Nat)>();
+      for (m in PureMap.values(s.visitors)) for ((k, n) in PureMap.entries(m)) visitors := PureMap.add(visitors, Text.compare, k, n);
+      assert PureMap.size(visitors) == 4;
+      let (old, split) = Hits.splitV1({ s with visitors }, PureMap.empty());
+      assert PureMap.isEmpty(old.visitors);
+      assert PureMap.size(split) == 2;
+      assert PureMap.get(Hits.numbers({ old with visitors = split }, "shop"), Text.compare, "shop\nv2") == ?(2, 1);
+      s := Hits.record({ old with visitors = split }, "shop2", "v2", 5 * dayNs + minNs, pv("/x"), false, Hits.maxRowsPerDay);
+      s := Hits.record(s, "shop2", "v3", 5 * dayNs + minNs, pv("/x"), true, Hits.maxRowsPerDay);
+      let rows = Hits.rowsOf(s, "shop2", 5);
+      assert rows[2].visitor == 2 and rows[2].session == 1;
+      assert rows[3].visitor == 3;
+      assert Hits.rowsOf(s, "shop", 5).size() == 2;
+    });
+  });
+
   suite("deleteSite", func() {
     test("drops only the blocks and visitor entries of the deleted site", func() {
       var s = Hits.empty();
@@ -300,9 +323,9 @@ suite("Hits", func() {
       assert Hits.days(s, "a") == [];
       assert Hits.days(s, "ab") == [{ day = 10; rows = 1; full = false }];
       assert Hits.days(s, "b") == [{ day = 10; rows = 1; full = false }];
-      assert PureMap.get(s.visitors, Text.compare, "a\nv1") == null;
-      assert PureMap.get(s.visitors, Text.compare, "ab\nv1") != null;
-      assert PureMap.get(s.visitors, Text.compare, "b\nv1") != null;
+      assert PureMap.get(Hits.numbers(s, "a"), Text.compare, "a\nv1") == null;
+      assert PureMap.get(Hits.numbers(s, "ab"), Text.compare, "ab\nv1") != null;
+      assert PureMap.get(Hits.numbers(s, "b"), Text.compare, "b\nv1") != null;
 
       // re-recording on deleted site starts fresh from visitor 1
       s := Hits.record(s, "a", "v1", 10 * dayNs + minNs, pv("/new"), true, Hits.maxRowsPerDay);

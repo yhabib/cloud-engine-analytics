@@ -67,6 +67,17 @@ suite("Countries", func() {
     assert eq(get("s", "FR"), 2, 1, 1);
   });
 
+  test("a full seen set counts the view and the session of a new country, not the visitor", func() {
+    reset();
+    view("s", "a", 100, "FR", Store.maxVisitorsPerDay);
+    let x = Store.session(st, "s");
+    st := Store.withSession(st, "s", { x with seen = { x.seen with size = Store.maxSeenPerDay } });
+    view("s", "b", 101, "DE", Store.maxVisitorsPerDay);
+    assert eq(get("s", "DE"), 1, 1, 0);
+    view("s", "a", 102, "FR", Store.maxVisitorsPerDay);
+    assert eq(get("s", "FR"), 2, 1, 1);
+  });
+
   test("a custom event does not change the country maps", func() {
     reset();
     view("s", "a", 100, "FR", Store.maxVisitorsPerDay);

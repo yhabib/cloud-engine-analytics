@@ -23,18 +23,19 @@ module {
     let vkey = site # "\n" # visitor;
     let k = if (PureMap.size(m) >= Store.maxKeys and not PureMap.containsKey(m, Text.compare, country)) "(other)" else country;
     let c = switch (PureMap.get(m, Text.compare, k)) { case (?c) c; case null ({ views = 0; sessions = 0; visitors = 0 } : Types.KeyCount) };
-    var seen = store.seen;
-    let nc : Types.KeyCount = if (not PureMap.containsKey(store.last, Text.compare, vkey)) {
+    let session = Store.session(store, site);
+    var next = store;
+    let nc : Types.KeyCount = if (not PureMap.containsKey(session.last, Text.compare, vkey)) {
       // Over the visitor cap: a view only.
       { c with views = c.views + 1 };
     } else {
       let id = vkey # "\ncountry\n" # k;
-      let was = PureSet.contains(seen, Text.compare, id);
-      if (not was) seen := PureSet.add(seen, Text.compare, id);
+      let was = PureSet.contains(session.seen, Text.compare, id) or Store.seenFull(session.seen);
+      if (not was) next := Store.withSession(store, site, { session with seen = PureSet.add(session.seen, Text.compare, id) });
       { views = c.views + 1; sessions = c.sessions + counted.sessions; visitors = c.visitors + (if was 0 else 1) };
     };
     let nds = PureMap.add(ds, Nat.compare, today, PureMap.add(m, Text.compare, k, nc));
-    (PureMap.add(state, Text.compare, site, nds), { store with seen });
+    (PureMap.add(state, Text.compare, site, nds), next);
   };
 
   /// Drops the days of `site` older than `Store.oldestDay(today)`, and the site when no day is left.
