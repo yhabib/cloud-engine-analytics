@@ -16,6 +16,12 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 - With no filter, the lists of goals, funnels and event properties do not ask you to remove the filters. The details of the goals also have the conversions.
 - The dashboard has better contrast, and names for screen readers, in the menus, the tables and the header. The skip link is readable.
 - The landing page has a page for a wrong address. It says that the salt of the day goes at midnight in the time zone of the site, and its live panel does not say "Live" with no numbers.
+- Each label under the chart stands under its point at each width. A label that has no room is not shown, and no label is cut.
+- On a phone, the Events list shows the whole name of an event, the field of the setup code shows the whole code, and the filters, the funnel menu and the note field react on 44 px.
+- The lists say what is missing: a list with visitors but no rows says that the country (or the page, the browser) is not known, a goal with no rate keeps its revenue in the right column, and a new site says "No visits yet.".
+- In a range of one day, the button of an event opens its properties and does not look like a chart.
+- A signed-out visitor can sign in from the message of a new dashboard, of a private site and of Settings. An owner who signs in keeps the Settings link.
+- In Settings, each form and help text is in the card of its section. A wrong field gets a red border, also in the form of the first site.
 - The README is a short guide now. The reference text is in `docs/`. The help links of an installed dashboard open the matching part there.
 
 ### Backend canister
