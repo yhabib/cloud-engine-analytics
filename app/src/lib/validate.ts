@@ -59,18 +59,20 @@ export function parsePathPatterns(text: unknown): { patterns: string[]; invalid:
   return { patterns, invalid };
 }
 
-// Returns { error } or { id, origins }.
+const ID_RULE = " has 1 to 64 characters: lowercase letters, digits and hyphens.";
+
+// Returns { error, field } (the field to correct) or { id, origins }.
 export function validateCreate(
   idText: unknown,
   originsText: unknown,
   sites?: ReadonlyArray<{ id: string }> | null,
-): { error: string } | { id: string; origins: string[] } {
+): { error: string; field: "id" | "origins" } | { id: string; origins: string[] } {
   const id = String(idText ?? "").trim();
-  if (!isValidSiteId(id)) return { error: "A site ID is 1-64 characters of a-z, 0-9 and -." };
-  if ((sites || []).some((s) => s.id === id)) return { error: "A site with this ID already exists." };
+  if (!isValidSiteId(id)) return { error: (id ? "A site ID" : "Enter a site ID. It") + ID_RULE, field: "id" };
+  if ((sites || []).some((s) => s.id === id)) return { error: "A site with this ID already exists.", field: "id" };
   const { origins, invalid } = parseOrigins(originsText);
-  if (invalid.length > 0) return { error: `Invalid origins: ${invalid.join(", ")}` };
-  if (origins.length === 0) return { error: "A site needs at least one origin." };
+  if (invalid.length > 0) return { error: `Invalid origins: ${invalid.join(", ")}`, field: "origins" };
+  if (origins.length === 0) return { error: "A site needs at least one origin.", field: "origins" };
   return { id, origins };
 }
 
@@ -79,6 +81,10 @@ export function validateCreate(
 export function keptError(error: string, check: { error: string } | object): string {
   return "error" in check && check.error === error ? error : "";
 }
+
+// The `aria-invalid` of a field: true while the shown error is about it.
+export const invalidField = (error: string, check: { error: string; field: string } | object, field: string) =>
+  ("error" in check && check.error === error && check.field === field) || undefined;
 
 // The stored paths have no trailing "index.html", so a typed one would match no page view.
 const pagePath = (path: string) => path.replace(/\/index\.html$/, "/");

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { errorMessage } from "../lib/errors.ts";
 import { type FullClient, sitePath } from "../lib/shared.ts";
-import { keptError, validateCreate } from "../lib/validate.ts";
+import { invalidField, keptError, validateCreate } from "../lib/validate.ts";
 
 // The first site of a dashboard. `claimed`: the identity became the owner on this page a moment ago.
 export function CreateSite({
@@ -30,10 +30,10 @@ export function CreateSite({
     if (error) setError(keptError(error, validateCreate(nextId, nextOrigins, [])));
   };
 
+  const check = validateCreate(id, origins, []);
   const onSubmit = async (e: SubmitEvent) => {
     e.preventDefault();
     if (busy) return;
-    const check = validateCreate(id, origins, []);
     if ("error" in check) {
       setError(check.error);
       return;
@@ -75,6 +75,7 @@ export function CreateSite({
               spellcheck={false}
               placeholder="my-site"
               aria-describedby="create-site-id-hint"
+              aria-invalid={invalidField(error, check, "id")}
               value={id}
               onInput={(e) => edit((e.currentTarget as HTMLInputElement).value, origins)}
             />
@@ -95,6 +96,7 @@ export function CreateSite({
               spellcheck={false}
               placeholder="https://example.com"
               aria-describedby="create-site-origins-hint"
+              aria-invalid={invalidField(error, check, "origins")}
               value={origins}
               onInput={(e) => edit(id, (e.currentTarget as HTMLTextAreaElement).value)}
             />

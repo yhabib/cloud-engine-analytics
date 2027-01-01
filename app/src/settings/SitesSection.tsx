@@ -11,7 +11,7 @@ import type { FullClient, SiteInfo } from "../lib/shared.ts";
 import { needsRefresh, offsetAt, offsetLabel, zoneOffsets } from "../lib/zone-offsets.ts";
 import { AddForm } from "./AddForm.tsx";
 import { TimeZoneDialog } from "./TimeZoneDialog.tsx";
-import { keptError, parseOrigins, parsePathPatterns, validateCreate } from "../lib/validate.ts";
+import { invalidField, keptError, parseOrigins, parsePathPatterns, validateCreate } from "../lib/validate.ts";
 
 export type Site = SiteInfo & { pathPatterns?: string[] };
 type Result = { error: string } | { id: string };
@@ -322,16 +322,16 @@ export function SitesSection({ client, sites, canister, refreshSites, notify }: 
     if (formError) setFormError(keptError(formError, validateCreate(nextId, nextOrigins, sites)));
   }
 
+  const check = validateCreate(id, origins, sites);
   async function create(event: Event) {
     event.preventDefault();
     setFormError("");
-    const v = validateCreate(id, origins, sites);
-    if ("error" in v) {
-      setFormError(v.error);
+    if ("error" in check) {
+      setFormError(check.error);
       return;
     }
     setCreating(true);
-    const error = await attempt(() => client.addSite(v.id, v.origins), `Site ${v.id} created.`);
+    const error = await attempt(() => client.addSite(check.id, check.origins), `Site ${check.id} created.`);
     setCreating(false);
     if (error === null) {
       setId("");
@@ -621,15 +621,9 @@ export function SitesSection({ client, sites, canister, refreshSites, notify }: 
               </div>
             </>
           )}
-        </div>
-      </div>
-      <AddForm id="add-site" label="Add a site" open={adding} onOpen={() => setAdding(true)}>
-        <div class="card">
-          <div class="card__header">
-            <h3 class="card__title">Add a site</h3>
-          </div>
-          <div class="card__body">
+          <AddForm id="add-site" label="Add a site" open={adding} onOpen={() => setAdding(true)}>
             <form class="settings__form" noValidate onSubmit={create}>
+              <h3 class="card__title">Add a site</h3>
               <div class="field">
                 <label class="field__label" for="site-id-input">
                   Site ID
@@ -640,6 +634,7 @@ export function SitesSection({ client, sites, canister, refreshSites, notify }: 
                   name="id"
                   autocomplete="off"
                   required
+                  aria-invalid={invalidField(formError, check, "id")}
                   value={id}
                   onInput={(e) => edit(e.currentTarget.value, origins)}
                 />
@@ -653,6 +648,7 @@ export function SitesSection({ client, sites, canister, refreshSites, notify }: 
                   id="site-origins-input"
                   name="origins"
                   rows={3}
+                  aria-invalid={invalidField(formError, check, "origins")}
                   value={origins}
                   onInput={(e) => edit(id, e.currentTarget.value)}
                 />
@@ -670,9 +666,9 @@ export function SitesSection({ client, sites, canister, refreshSites, notify }: 
                 </button>
               </div>
             </form>
-          </div>
+          </AddForm>
         </div>
-      </AddForm>
+      </div>
       <Dialog open={dialog !== null} onClose={close} title={title}>
         {content}
       </Dialog>

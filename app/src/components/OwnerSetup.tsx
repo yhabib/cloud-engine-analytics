@@ -116,11 +116,12 @@ function FirstOwner(props: {
           <form class="owner-code" noValidate onSubmit={claim}>
             <label for="setup-code">Paste the code here.</label>
             <div class="owner-code__row">
-              <input
+              {/* Two lines on a phone, so that the whole code shows. */}
+              <textarea
                 class="input"
                 id="setup-code"
                 name="setup-code"
-                type="text"
+                rows={1}
                 autocomplete="off"
                 autocapitalize="off"
                 spellcheck={false}
@@ -130,6 +131,11 @@ function FirstOwner(props: {
                 value={code}
                 readOnly={busy}
                 onInput={(e) => setCode(e.currentTarget.value)}
+                onKeyDown={(e) => {
+                  if (e.key !== "Enter") return;
+                  e.preventDefault();
+                  e.currentTarget.form?.requestSubmit();
+                }}
               />
               <button type="submit" class="button button--primary" aria-disabled={busy || undefined}>
                 {busy ? "Checking…" : "Become the owner"}

@@ -139,7 +139,6 @@
   color: var(--dash-ink);
 }
 
-.dash .settings-main .card__body > .field__hint:first-child,
 .dash .settings-main .card__body > p:first-child {
   margin-top: 0;
 }
@@ -235,13 +234,6 @@
 
 .dash .settings-main .table td:last-child {
   text-align: right;
-}
-
-.dash .settings-main #canister-section .canister-info {
-  padding: var(--space-4);
-  border: 1px solid var(--dash-rule);
-  border-radius: 12px;
-  background: var(--dash-surface);
 }
 
 .dash .settings-main code {
@@ -557,8 +549,12 @@
   }
 }
 
-.dash .settings-main #public-hint {
-  margin: 0 0 var(--space-3);
+.dash .settings-main .card__body > .field__hint {
+  margin: 0 0 var(--space-4);
+}
+
+.dash .settings-main .settings__pick > .field {
+  margin-bottom: var(--space-4);
 }
 
 /* The sections arrive together, one time. */

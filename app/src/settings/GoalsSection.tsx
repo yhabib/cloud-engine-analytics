@@ -107,12 +107,14 @@ export function GoalsSection(props: { client: FullClient; sites: { id: string }[
       <h2 class="settings__heading">Goals</h2>
       <div class="card">
         <div class="card__body">
-          <p>A goal counts the visitors who send a custom event or open a page. The site page shows its conversions.</p>
+          <p class="field__hint">
+            A goal counts the visitors who send a custom event or open a page. The site page shows its conversions.
+          </p>
           {site === null ? (
             <p>No sites yet.</p>
           ) : (
             <>
-              <div class="field">
+              <div class="settings__pick">
                 <div class="field">
                   <label class="field__label" for="goals-site">
                     Site

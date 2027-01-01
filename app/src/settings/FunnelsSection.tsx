@@ -124,14 +124,14 @@ export function FunnelsSection(props: { client: FullClient; sites: { id: string 
       <h2 class="settings__heading">Funnels</h2>
       <div class="card">
         <div class="card__body">
-          <p>
+          <p class="field__hint">
             A funnel counts the visitors who go through 2 to 8 steps in order, on the same day. The site page shows it.
           </p>
           {site === null ? (
             <p>No sites yet.</p>
           ) : (
             <>
-              <div class="field">
+              <div class="settings__pick">
                 <div class="field">
                   <label class="field__label" for="funnels-site">
                     Site

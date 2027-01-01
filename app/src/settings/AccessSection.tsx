@@ -153,7 +153,7 @@ export function AccessSection(props: {
       <h2 class="settings__heading">Access</h2>
       <div class="card">
         <div class="card__body" aria-busy={!ready}>
-          <p>Owners can change everything. A viewer can read one site.</p>
+          <p class="field__hint">Owners can change everything. A viewer can read one site.</p>
           <Invites
             client={client}
             sites={sites}

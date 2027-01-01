@@ -185,6 +185,20 @@
   flex: 1 1 22rem;
   min-width: 0;
   font-family: var(--font-mono, ui-monospace, monospace);
+  line-height: 1.4;
+  resize: none;
+  word-break: break-all;
+}
+
+/* A phone: 4 of the 8 groups on each line. */
+@media (max-width: 599.98px) {
+  .owner-code__row .input {
+    flex: none;
+    box-sizing: content-box;
+    width: 19.6ch;
+    height: 2lh;
+    letter-spacing: -0.02em;
+  }
 }
 
 .dash .dashboard__state .owner-code__row .button {
@@ -270,6 +284,10 @@
   color: var(--dash-ink);
   border-color: color-mix(in srgb, var(--dash-ink) 20%, transparent);
   font-family: var(--font-dash);
+}
+
+.first-site .input[aria-invalid="true"] {
+  border-color: var(--dash-alert);
 }
 
 .first-site .settings__error {

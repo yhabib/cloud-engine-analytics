@@ -47,39 +47,41 @@ export function CanisterSection({ client }: { client: FullClient }) {
       )}
       {/* The list has its place before the answer. Only the values wait. */}
       {!error && (
-        <dl class="canister-info" aria-busy={r ? undefined : "true"}>
-          <div class="canister-info__item">
-            <dt>Memory reserved</dt>
-            <dd>
-              {r ? formatBytes(r.memoryBytes) : <span class="wait-block" />}
-              {share !== null ? ` (${Math.round(share * 100)} %)` : ""}
-            </dd>
+        <div class="card">
+          <div class="card__body">
+            <p class="field__hint">
+              The backend reserves memory in large steps. This number includes free space, and it never goes down.
+            </p>
+            <dl class="canister-info" aria-busy={r ? undefined : "true"}>
+              <div class="canister-info__item">
+                <dt>Memory reserved</dt>
+                <dd>
+                  {r ? formatBytes(r.memoryBytes) : <span class="wait-block" />}
+                  {share !== null ? ` (${Math.round(share * 100)}%)` : ""}
+                </dd>
+              </div>
+              {(!r || r.memoryLimitBytes !== null) && (
+                <div class="canister-info__item">
+                  <dt>Memory limit</dt>
+                  <dd>{r?.memoryLimitBytes != null ? formatBytes(r.memoryLimitBytes) : <span class="wait-block" />}</dd>
+                </div>
+              )}
+              {version !== "" && (
+                <div class="canister-info__item">
+                  <dt>Backend version</dt>
+                  <dd>{version ?? <span class="wait-block" />}</dd>
+                </div>
+              )}
+              {/* A cloud engine holds 0 cycles by design: only a balance is worth a line. */}
+              {r && r.cycles > 0 && (
+                <div class="canister-info__item">
+                  <dt>Cycles</dt>
+                  <dd>{formatCycles(r.cycles)}</dd>
+                </div>
+              )}
+            </dl>
           </div>
-          {(!r || r.memoryLimitBytes !== null) && (
-            <div class="canister-info__item">
-              <dt>Memory limit</dt>
-              <dd>{r?.memoryLimitBytes != null ? formatBytes(r.memoryLimitBytes) : <span class="wait-block" />}</dd>
-            </div>
-          )}
-          {version !== "" && (
-            <div class="canister-info__item">
-              <dt>Backend version</dt>
-              <dd>{version ?? <span class="wait-block" />}</dd>
-            </div>
-          )}
-          {/* A cloud engine holds 0 cycles by design: only a balance is worth a line. */}
-          {r && r.cycles > 0 && (
-            <div class="canister-info__item">
-              <dt>Cycles</dt>
-              <dd>{formatCycles(r.cycles)}</dd>
-            </div>
-          )}
-        </dl>
-      )}
-      {!error && (
-        <p class="canister-info__note">
-          The backend reserves memory in large steps. This number includes free space, and it never goes down.
-        </p>
+        </div>
       )}
       {r && memoryWarning(r) && (
         <p class="canister-info__warning">
