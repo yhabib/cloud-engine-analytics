@@ -223,6 +223,13 @@
   white-space: nowrap;
 }
 
+.dash .plot-lone {
+  fill: var(--dash-ink);
+  font-family: var(--font-dash);
+  font-size: var(--t-13);
+  font-weight: 500;
+}
+
 .dash .plot-tip-key {
   display: inline-block;
   width: 12px;
@@ -377,6 +384,11 @@
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  .dash .plot-axis-label--only {
+    margin-inline: auto;
+    translate: none;
   }
 
   /* 13 month names do not fit a phone: each third one shows. */
@@ -756,6 +768,24 @@
     white-space: nowrap;
   }
 
+  /* With no legend beside it, the text has the two lines. */
+  .dash .overview-aside:empty {
+    display: none;
+  }
+
+  .dash .overview-summary:has(+ .overview-aside:empty) {
+    white-space: normal;
+  }
+
+  /* On a custom range the way back has the room of the main line. */
+  .dash .plot-legend:has(.plot-back) .plot-legend-item--period {
+    display: none;
+  }
+
+  .dash .plot-back {
+    white-space: nowrap;
+  }
+
   .dash .overview-aside {
     min-height: 28px;
   }
@@ -764,5 +794,16 @@
     flex-wrap: nowrap;
     min-width: 0;
     overflow: hidden;
+  }
+}
+
+/* The smallest phone: the legend takes two lines. */
+@media (max-width: 359.98px) {
+  .dash .overview-foot {
+    height: 92px;
+  }
+
+  .dash .plot-legend {
+    flex-wrap: wrap;
   }
 }

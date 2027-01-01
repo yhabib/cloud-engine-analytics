@@ -60,6 +60,11 @@ export function CompareMenu({
           ?.label.toLowerCase()
           .replace(/^last /, "");
 
+  const [long, short] =
+    compare.mode === "previous"
+      ? ["previous period", "before"]
+      : [compare.mode === "year" ? "last year" : customDates, compare.mode === "year" ? "last year" : "custom"];
+
   return (
     <span title="Compare this period with another one (X)">
       <Menu
@@ -78,13 +83,12 @@ export function CompareMenu({
             "No comparison"
           ) : (
             <>
-              vs{" "}
-              <b>
-                {compare.mode === "previous" ? "previous period" : compare.mode === "year" ? "last year" : customDates}
-              </b>
+              vs <b>{long}</b>
             </>
           )}
         </span>
+        {/* The narrow bar has room for these few letters. The long text stays the name of the button. */}
+        <span class="cmp-btn-short" aria-hidden="true" data-text={compare.mode === "off" ? "Compare" : `vs ${short}`} />
       </Menu>
     </span>
   );

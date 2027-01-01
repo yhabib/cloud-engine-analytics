@@ -114,7 +114,7 @@ export function axisLabels(
   series: readonly Bucket[],
   rangeId: string,
   { kind, zone, site = UTC_SITE_ZONE }: AxisOptions = {},
-) {
+): { text: string; end: boolean; minor?: boolean }[] {
   const n = series.length;
   const k = kind ?? seriesKind(rangeId);
   if (k === "hour") {
@@ -129,11 +129,14 @@ export function axisLabels(
     );
   }
   if (rangeId === "custom") {
-    const step = k === "month" ? 1 : n <= 7 ? 1 : 7;
+    const step = k === "month" || n <= 7 ? 1 : 7;
     const fmt = k === "month" ? shortMonth : shortDate;
+    // A phone has room for 5 labels. The labels that it hides are minor.
+    const keep = step * Math.ceil(Math.ceil(n / step) / 5);
     return series.map((b, i) => ({
       text: i % step === 0 ? fmt.format(new Date(Number(b.start) * DAY_MS)) : "",
       end: false,
+      ...(i % step === 0 && i % keep !== 0 && { minor: true }),
     }));
   }
   if (rangeId === "note") {

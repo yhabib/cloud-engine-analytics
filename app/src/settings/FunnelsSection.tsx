@@ -1,6 +1,7 @@
 import type { Funnel } from "@cloud-engine-analytics/shared/api-types.ts";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { errorText } from "../lib/errors.ts";
+import { LoadError } from "../components/LoadError.tsx";
+import { errorDetails, errorText } from "../lib/errors.ts";
 import { funnelsSiteOfHash } from "../lib/links.ts";
 import type { FullClient } from "../lib/shared.ts";
 import { checkFunnel } from "../lib/validate.ts";
@@ -56,7 +57,7 @@ export function FunnelsSection(props: { client: FullClient; sites: { id: string 
     setFormError("");
     client.listFunnels(site).then(
       (funnels) => live && setList({ loading: false, error: "", funnels }),
-      (e) => live && setList({ loading: false, error: errorText(e), funnels: [] }),
+      (e) => live && setList({ loading: false, error: errorDetails(e), funnels: [] }),
     );
     return () => {
       live = false;
@@ -152,29 +153,23 @@ export function FunnelsSection(props: { client: FullClient; sites: { id: string 
                   {list.loading ? (
                     <p role="status">Loading funnels...</p>
                   ) : list.error ? (
-                    <>
-                      <p class="settings__error" role="alert">
-                        {list.error}
-                      </p>
-                      <button
-                        type="button"
-                        class="button button--secondary"
-                        disabled={loading}
-                        onClick={() => setReload((n) => n + 1)}
-                      >
-                        Retry
-                      </button>
-                    </>
+                    <LoadError
+                      text="The funnels did not load."
+                      error={list.error}
+                      onRetry={() => setReload((n) => n + 1)}
+                    />
                   ) : list.funnels.length === 0 ? (
                     <p>No funnels yet.</p>
                   ) : (
                     <div class="table-wrap">
-                      <table class="table">
+                      <table class="table table--stack">
                         <thead>
                           <tr>
                             <th>Name</th>
                             <th>Steps</th>
-                            <th />
+                            <th>
+                              <span class="visually-hidden">Actions</span>
+                            </th>
                           </tr>
                         </thead>
                         <tbody>

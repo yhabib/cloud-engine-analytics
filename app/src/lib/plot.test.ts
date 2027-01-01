@@ -425,3 +425,10 @@ test("bucketWhen names a day, a month, an hour and a minute", () => {
   assert.equal(bucketWhen({ start, hour: start * 24 + 14 }, "hour"), "from 14:00 to 15:00 UTC");
   assert.equal(bucketWhen({ minute: 5, label: "14:05" }, "minute"), "14:05 UTC");
 });
+
+test("a long custom range marks the labels that a phone has no room for", () => {
+  const series = mk(Array.from({ length: 90 }, () => 1));
+  const labels = axisLabels(series, "custom", { kind: "day" }).filter(({ text }) => text);
+  assert.equal(labels.length, 13);
+  assert.equal(labels.filter(({ minor }) => !minor).length, 5);
+});

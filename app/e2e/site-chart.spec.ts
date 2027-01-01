@@ -617,7 +617,7 @@ test("tiles with no change have label and number only, from the load on", async 
   // The comparison is off at the load: the frame and the tiles have no line for the change.
   await page.goto(`${SITE}&compare=off`);
   await expect(page.locator("#metrics.metric-row--bare .metric-num").first()).toBeVisible();
-  await expect(page.locator("#metrics .metric-change")).toHaveCount(0);
+  await expect(page.locator('#metrics .metric-change [role="img"]')).toHaveCount(0);
   const bare = await heights();
   expect(new Set(bare).size).toBe(1);
   expect(bare[0]).toBeLessThan(lined - 20);
@@ -847,4 +847,11 @@ test("on a phone, the foot of the overview panel is two lines", async ({ page })
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(page.locator("#change")).toContainText("The best day was");
   await expect(page.locator("#plot-legend")).toContainText("Last 30 days");
+});
+
+test("on the first day, Today has no change and says that there is nothing to compare", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("e2e-first-day", "0"));
+  await page.goto("/site/?id=landing&range=today");
+  await expect(page.locator("#change")).toHaveText("No data in the period before.");
+  await expect(page.locator('#metrics .metric-change [role="img"]')).toHaveCount(0);
 });

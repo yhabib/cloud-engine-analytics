@@ -57,6 +57,10 @@
   transition: color 120ms ease;
 }
 
+.dash .cmp-btn-short {
+  display: none;
+}
+
 .dash .cmp-btn b {
   color: var(--dash-ink);
   font-weight: 500;
@@ -247,6 +251,40 @@
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+  }
+}
+
+@media (max-width: 479.98px) {
+  .dash .cmp-btn-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .dash .cmp-btn-short {
+    display: inline;
+  }
+
+  .dash .cmp-btn-short::before {
+    content: attr(data-text);
+  }
+}
+
+/* The smallest phone: the two buttons keep their texts and lose their arrows. */
+@media (max-width: 359.98px) {
+  .dash :is(.bar-in, .period) {
+    gap: var(--space-1);
+  }
+
+  .dash :is(.period-btn, .cmp-btn) {
+    padding-inline: 8px;
+    font-size: var(--t-13);
+  }
+
+  .dash :is(.period-btn, .cmp-btn) svg {
+    display: none;
   }
 }
 

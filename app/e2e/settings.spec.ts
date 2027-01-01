@@ -60,7 +60,7 @@ test("settings: nothing overflows at 360 px", async ({ page }) => {
   expect(overflow).toBeLessThanOrEqual(0);
 
   await page.getByRole("button", { name: /^Account:/ }).click();
-  await expect(page.getByRole("link", { name: "Settings", exact: true })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Settings", exact: true })).toBeVisible();
 });
 
 test("settings: adding the anonymous principal as a viewer shows the canister's error", async ({ page }) => {

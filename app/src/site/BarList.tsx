@@ -2,6 +2,7 @@ import { type ComponentChildren, createContext } from "preact";
 import { useContext } from "preact/hooks";
 import type { Filter, FilterDimension } from "../lib/shared.ts";
 import { Chevron } from "../components/Menu.tsx";
+import { tabSize } from "../components/Tabs.tsx";
 import { barWidth, grouped, shares } from "../lib/ledger.ts";
 
 export type BarItem = {
@@ -106,20 +107,20 @@ export function PanelFrame(props: {
     : props.tabs;
   const sel = shape?.sel ?? 0;
   const first: FrameTab = tabs[sel] ?? tabs[0];
-  const many = tabs.length > 3;
+  const size = tabSize(tabs.length, props.wide);
   return (
     <section class={`panel ledger-section ledger-section--${props.name}`}>
       <div class="panel-head ledger-head">
         <h2 class="panel-title ledger-title">{props.title}</h2>
-        <div class={many ? `ledger-tabs ledger-tabs--many${props.wide ? " ledger-tabs--wide" : ""}` : "ledger-tabs"}>
+        <div class={`ledger-tabs ledger-tabs--${size}`}>
           {tabs.map((tab, i) => (
             <span key={tab.id} class={i === sel ? "ledger-tab is-selected" : "ledger-tab"}>
               {tab.short ?? tab.title}
             </span>
           ))}
         </div>
-        {many && (
-          <span class={props.wide ? "ledger-tabpick ledger-tabpick--wide" : "ledger-tabpick"}>
+        {size && (
+          <span class={`ledger-tabpick ledger-tabpick--${size}`}>
             <span class="ledger-tabbtn">
               {first.title}
               <Chevron />

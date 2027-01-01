@@ -52,7 +52,7 @@
 
 .dash .palette-group {
   padding: 10px 10px 4px;
-  color: var(--dash-ink-3);
+  color: var(--dash-ink-2);
   font-size: var(--t-12);
   font-weight: 500;
 }
@@ -83,13 +83,13 @@
 
 .dash .palette-label small {
   margin-left: 8px;
-  color: var(--dash-ink-3);
+  color: var(--dash-ink-2);
   font-size: var(--t-13);
 }
 
 .dash .palette-note {
   flex: none;
-  color: var(--dash-ink-3);
+  color: var(--dash-ink-2);
   font-size: var(--t-13);
 }
 

@@ -1,4 +1,4 @@
-/* A touch screen: each small target gets a hit area of 40 px or more. The look stays the same. */
+/* A touch screen: each small target gets a hit area of 44 px or more. The look stays the same. */
 @media (pointer: coarse) {
   .dash
     :is(
@@ -22,7 +22,8 @@
       .sites-sort button,
       .button,
       .switch,
-      .shell-footer__link
+      .shell-footer__link,
+      summary
     ) {
     position: relative;
   }
@@ -49,14 +50,15 @@
       .sites-sort button,
       .button,
       .switch,
-      .shell-footer__link
+      .shell-footer__link,
+      summary
     )::after {
     content: "";
     position: absolute;
     top: 50%;
     left: 50%;
-    width: max(100%, 40px);
-    height: max(100%, 40px);
+    width: max(100%, 44px);
+    height: max(100%, 44px);
     transform: translate(-50%, -50%);
   }
 
@@ -67,6 +69,6 @@
 
   /* Room for the hit area of the switch, so that it does not reach the buttons under it. */
   .dash .sites__public {
-    min-height: 40px;
+    min-height: 44px;
   }
 }

@@ -15,7 +15,7 @@ import {
   scaleTop,
   seriesValues,
 } from "../lib/plot.ts";
-import { type Bucket, indexFromX, isoOfDay, METRICS, noteHref, stepIndex } from "../lib/shared.ts";
+import { type Bucket, formatMetric, indexFromX, isoOfDay, METRICS, noteHref, stepIndex } from "../lib/shared.ts";
 import type { Spike } from "../lib/spikes.ts";
 import type { SiteTimeZone } from "../lib/shared.ts";
 import type { Zone } from "../lib/zone.ts";
@@ -112,6 +112,8 @@ export function Chart({
     );
     return { points: previousPoints, ...lineShape(previousPoints, size.height) };
   }, [values, previousValues, top, size]);
+  // The only point of a chart has no line that gives it a scale, so it shows its value.
+  const lone = shape.line || shape.dotted || shape.dots.length > 1 ? -1 : shape.dots[0];
   const bucket = index === null ? null : series[index];
   const unit = METRICS.find(({ id }) => id === metric)?.unit ?? METRICS[0].unit;
   const label = chartLabel(unit.charAt(0).toUpperCase() + unit.slice(1), range, kind, zone, state.siteZone);
@@ -299,6 +301,11 @@ export function Chart({
               );
             })}
           </g>
+          {!shown && points[lone] && (
+            <text class="plot-lone" x={points[lone].x - 10} y={points[lone].y} dy="0.35em" text-anchor="end">
+              {formatMetric(values[lone], metric)}
+            </text>
+          )}
           {!brush && shown && index !== null && points[index] && (
             <>
               <circle class="plot-halo" cx={points[index].x} cy={points[index].y} r={10} />
@@ -369,7 +376,7 @@ export function ChartAxis({
     <div id="axis" class={stale ? "dash-axis plot-axis is-stale" : "dash-axis plot-axis"}>
       <div class="plot-axis-track">
         {axisLabels(series, range, { kind, zone, site }).map(
-          ({ text, end }, index) =>
+          ({ text, end, minor }, index) =>
             text && (
               <span
                 key={index}
@@ -378,7 +385,7 @@ export function ChartAxis({
                     ? "plot-axis-label plot-axis-label--only"
                     : end
                       ? "plot-axis-label plot-axis-label--end"
-                      : kind === "month" && (series.length - 1 - index) % 3 !== 0
+                      : minor || (kind === "month" && range !== "custom" && (series.length - 1 - index) % 3 !== 0)
                         ? "plot-axis-label plot-axis-label--minor"
                         : "plot-axis-label"
                 }

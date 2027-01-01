@@ -13,8 +13,9 @@ export type TabSpec = {
   action?: ComponentChildren;
 };
 
-// More tabs than this become one menu button on a narrow screen.
-const MENU_ABOVE = 3;
+// 3 tabs or more become one menu button on a narrow screen. 3 tabs do it only on the smallest phone.
+export const tabSize = (count: number, wide?: boolean) =>
+  count < 3 ? "" : count === 3 ? "few" : wide ? "wide" : "many";
 
 // A panel with a heading and an accessible tab list: roving tabindex, arrow keys, Home and End. Panels stay mounted, hidden.
 // `plain` gives a section with no frame, for a list inside another section.
@@ -48,7 +49,7 @@ export function Tabs(props: {
     setSelected(props.tabs[index].id);
     if (focus) refs.current[index]?.focus();
   };
-  const many = !props.plain && count > MENU_ABOVE;
+  const size = props.plain ? "" : tabSize(count, props.wide);
   const framed = (cls: string, panel: string) => (props.plain ? cls : `${panel} ${cls}`);
   const body = (
     <>
@@ -66,11 +67,7 @@ export function Tabs(props: {
     >
       <div class={framed("ledger-head", "panel-head")}>
         <h2 class={framed("ledger-title", "panel-title")}>{props.title}</h2>
-        <div
-          class={many ? `ledger-tabs ledger-tabs--many${props.wide ? " ledger-tabs--wide" : ""}` : "ledger-tabs"}
-          role="tablist"
-          aria-label={props.title}
-        >
+        <div class={`ledger-tabs ledger-tabs--${size}`} role="tablist" aria-label={props.title}>
           {props.tabs.map((tab, i) => (
             <button
               key={tab.id}
@@ -97,9 +94,9 @@ export function Tabs(props: {
             </button>
           ))}
         </div>
-        {many && (
+        {size && (
           // The same choice as one button, for a narrow screen.
-          <span class={props.wide ? "ledger-tabpick ledger-tabpick--wide" : "ledger-tabpick"}>
+          <span class={`ledger-tabpick ledger-tabpick--${size}`}>
             <Menu
               triggerClass="ledger-tabbtn"
               label={props.title}
