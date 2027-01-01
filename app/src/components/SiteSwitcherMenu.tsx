@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks"
 import { addSiteLink } from "../lib/links.ts";
 import { type FullClient, formatNumber, sitePath } from "../lib/shared.ts";
 import { type OverviewState, useOverview } from "../sites/useOverview.ts";
-import { placeMenu } from "./Menu.tsx";
+import { hideUntilPlaced, placeMenu } from "./Menu.tsx";
 
 // The popover of the site switcher; loaded on the first open.
 export function SiteSwitcherMenu(props: {
@@ -42,12 +42,6 @@ export function SiteSwitcherMenu(props: {
   useEffect(() => {
     const el = shell.current;
     if (!el) return;
-    const onBefore = (e: Event) => {
-      if ((e as ToggleEvent).newState !== "open") return;
-      el.style.visibility = "hidden";
-      el.style.left = "0px";
-      el.style.top = "0px";
-    };
     const onToggle = (e: Event) => {
       const next = (e as ToggleEvent).newState === "open";
       setOpen(next);
@@ -57,10 +51,10 @@ export function SiteSwitcherMenu(props: {
       el.style.visibility = "";
       input.current?.focus();
     };
-    el.addEventListener("beforetoggle", onBefore);
+    el.addEventListener("beforetoggle", hideUntilPlaced);
     el.addEventListener("toggle", onToggle);
     return () => {
-      el.removeEventListener("beforetoggle", onBefore);
+      el.removeEventListener("beforetoggle", hideUntilPlaced);
       el.removeEventListener("toggle", onToggle);
     };
   }, [onOpen, onResize]);
@@ -105,7 +99,7 @@ export function SiteSwitcherMenu(props: {
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      const all = [...el.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+      const all = [...el.querySelectorAll<HTMLElement>("a")];
       const at = all.indexOf(document.activeElement as HTMLElement);
       let next: number | null = null;
       if (e.key === "ArrowDown") next = at < 0 ? 0 : (at + 1) % all.length;
@@ -134,8 +128,9 @@ export function SiteSwitcherMenu(props: {
   const owner = "owner" in state && state.owner;
 
   return (
-    // biome-ignore lint/a11y/useSemanticElements: a popover menu has no native element
-    <div id={id} ref={shell} class="pick-menu pick-menu--wide" role="menu" aria-label="Sites" popover="auto">
+    // Not a menu: it holds a search field. The links in it take the arrow keys.
+    // biome-ignore lint/a11y/useSemanticElements: a popover that is not modal, and not a dialog element
+    <div id={id} ref={shell} class="pick-menu pick-menu--wide" role="dialog" aria-label="Sites" popover="auto">
       <label class="pick-search">
         <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" aria-hidden="true">
           <circle cx="7" cy="7" r="4.5" />
@@ -152,14 +147,14 @@ export function SiteSwitcherMenu(props: {
           onKeyDown={(e) => {
             if (e.key !== "Enter") return;
             e.preventDefault();
-            e.currentTarget.closest("[role=menu]")?.querySelector<HTMLElement>("a.pick-item")?.click();
+            shell.current?.querySelector<HTMLElement>("a.pick-item")?.click();
           }}
         />
       </label>
       <div class="pick-list">
         {state.status === "error" ? (
           <p class="pick-empty" role="alert">
-            {state.error}{" "}
+            The sites did not load.{" "}
             {!overview && (
               <button type="button" class="pick-retry" onClick={retry}>
                 Retry
@@ -175,7 +170,6 @@ export function SiteSwitcherMenu(props: {
             {rows.map((s) => (
               <a
                 key={s.site}
-                role="menuitem"
                 class="pick-item"
                 tabIndex={-1}
                 aria-current={s.site === site ? "true" : undefined}
@@ -204,11 +198,11 @@ export function SiteSwitcherMenu(props: {
         )}
       </div>
       <div class="pick-foot">
-        <a role="menuitem" tabIndex={-1} href={sitePath(null, { canister })}>
+        <a tabIndex={-1} href={sitePath(null, { canister })}>
           All sites
         </a>
         {owner && (
-          <a role="menuitem" tabIndex={-1} href={addSiteLink(canister)}>
+          <a tabIndex={-1} href={addSiteLink(canister)}>
             Add site
           </a>
         )}

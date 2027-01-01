@@ -274,17 +274,19 @@ export function renderPanel(
   const empty = ready && lead >= days.length;
   // The note of the first stored day needs the room of the days before it.
   const share = empty ? 0 : lead / days.length;
-  const note =
-    status === "failed"
-      ? "The numbers are not available now."
-      : empty
-        ? "No data yet."
-        : share >= 0.25
-          ? `No data before ${shortDate.format(new Date(days[lead].day * DAY_MS))}`
-          : "";
+  const note = empty
+    ? "No data yet."
+    : share >= 0.25
+      ? `No data before ${shortDate.format(new Date(days[lead].day * DAY_MS))}`
+      : "";
   const noteClass = share >= 0.5 ? " land-panel-note--wide" : share > 0 ? " land-panel-note--lead" : "";
+  // With no numbers, the head says it, and nothing on the panel is "live".
+  const head =
+    status === "failed"
+      ? html`<span class="land-panel-live">The numbers of this page are not available now.</span>`
+      : html`<span class="land-panel-live"><i class="land-live-dot" aria-hidden="true"></i>Live. The real numbers of this page.</span>`;
   return html`<div class="land-panel-top">
-    <span class="land-panel-live"><i class="land-live-dot" aria-hidden="true"></i>Live. The real numbers of this page.</span>
+    ${head}
     <div class="land-panel-range" role="group" aria-label="Range">${renderPanelRange(range)}</div>
   </div>
   <div class="land-panel-tiles" role="group" aria-label="Metrics">${renderPanelTiles(ready ? panelTotal(stats, range) : null, metric)}</div>

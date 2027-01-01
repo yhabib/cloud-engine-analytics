@@ -1,6 +1,6 @@
 # cloud-engine-analytics
 
-Privacy-friendly web analytics for sites on the Internet Computer. This package sends page views and custom events to your own analytics canister, The tracker sets no cookie and writes no localStorage or sessionStorage; it only reads the `cea_ignore` opt-out flag that the owner sets by hand.
+Privacy-friendly web analytics for sites on the Internet Computer. This package sends page views and custom events to your own analytics canister. The tracker sets no cookie and writes no localStorage or sessionStorage; it only reads the `cea_ignore` opt-out flag that the owner sets by hand.
 
 ## Install
 
@@ -110,7 +110,7 @@ export function Analytics() {
 
 ## Docs
 
-The full docs (install of the canisters, the script tag and its `window.cea` API, beacons, recipes) are at https://github.com/yhabib/cloud-engine-analytics#tracker. The repository is https://github.com/yhabib/cloud-engine-analytics.
+The full docs of the script (the script tag and its `window.cea` API, beacons, recipes) are at https://github.com/yhabib/cloud-engine-analytics/blob/main/docs/tracker.md. The README of the repository has the install of the canisters: https://github.com/yhabib/cloud-engine-analytics.
 
 ## License
 

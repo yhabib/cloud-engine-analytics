@@ -487,3 +487,94 @@ test("upgrade from HEAD to HEAD keeps the day and since of a site, and its next 
     await pic.tearDown();
   }
 });
+
+// v0.2.2 is the last release with one session map for all sites.
+test("an upgrade from v0.2.2 keeps the sessions in progress of each site, and each midnight resets them", {
+  timeout: 900_000,
+}, async () => {
+  const { controller, owner } = identities();
+  const pic = await startPic();
+  try {
+    await pic.setTime(START);
+    await pic.tick();
+    const released = await baseWasm({ name: "v0.2.2", ref: "v0.2.2" });
+    const { actor, canisterId } = await installCanister(pic, released);
+    actor.setIdentity(controller);
+    okOf(await actor.add_owner(owner.getPrincipal()));
+    actor.setIdentity(owner);
+    // One site ID starts with the other one.
+    const sites = ["shop", "shop2"];
+    for (const site of sites) okOf(await actor.add_site(site, [origin(site)]));
+    const ua = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36";
+    const send = async (site, ip, o) =>
+      assert.equal(await beacon(actor, { site, origin: origin(site), ip, userAgent: ua, body: form(o) }), 204);
+    const statsOf = async (site, day) => okOf(await actor.stats(site, BigInt(day), BigInt(day)));
+    const filteredOf = async (site) => okOf(await actor.filtered_stats(site, BigInt(DAY1), BigInt(DAY1), []));
+    const readAll = async () => {
+      const all = {};
+      for (const site of sites) all[site] = [await statsOf(site, DAY1), await filteredOf(site)];
+      return all;
+    };
+
+    for (const site of sites) {
+      await send(site, "10.3.0.1", { p: "/" });
+      await send(site, "10.3.0.2", { p: "/" });
+      await send(site, "10.3.0.2", { p: "/docs" });
+      await send(site, "10.3.0.2", { n: "signup", p: "/docs" });
+    }
+    await send("shop2", "10.3.0.3", { p: "/pricing" });
+    const before = await readAll();
+    assert.deepEqual(before.shop[0].total, { views: 3n, sessions: 2n, visitors: 2n, bounces: 1n });
+    assert.deepEqual(before.shop2[0].total, { views: 4n, sessions: 3n, visitors: 3n, bounces: 2n });
+
+    await upgradeCanister(pic, canisterId, await headWasm());
+    await runTimers(pic);
+    assert.deepEqual(await readAll(), before);
+
+    // The first visitor comes back: the same visitor and the same session, so one bounce less.
+    await pic.advanceTime(60_000);
+    await pic.tick();
+    for (const site of sites) {
+      await send(site, "10.3.0.1", { p: "/next" });
+      const was = before[site][0].total;
+      const want = { views: was.views + 1n, sessions: was.sessions, visitors: was.visitors, bounces: was.bounces - 1n };
+      assert.deepEqual((await statsOf(site, DAY1)).total, want, site);
+      assert.deepEqual((await filteredOf(site)).total, want, site);
+    }
+    // The session state is also kept by the next upgrade.
+    const grown = await readAll();
+    await upgradeCanister(pic, canisterId, await headWasm());
+    await runTimers(pic);
+    assert.deepEqual(await readAll(), grown);
+    for (const site of sites) {
+      await send(site, "10.3.0.2", { p: "/docs" });
+      const { total } = await statsOf(site, DAY1);
+      assert.deepEqual(
+        [total.sessions, total.visitors],
+        [grown[site][0].total.sessions, grown[site][0].total.visitors],
+      );
+    }
+
+    const at = async (day) => {
+      await pic.setTime((day * 86_400 + 60) * 1000);
+      for (let i = 0; i < 10; i++) await pic.tick();
+    };
+    // After the midnight the visitor is new in both sites.
+    await at(DAY1 + 1);
+    for (const site of sites) {
+      await send(site, "10.3.0.1", { p: "/" });
+      const { total } = await statsOf(site, DAY1 + 1);
+      assert.deepEqual(total, { views: 1n, sessions: 1n, visitors: 1n, bounces: 1n }, site);
+    }
+    // With no beacon, only the timer can drop the rows that are 90 days old. The second midnight shows
+    // that the first one armed the timer again.
+    const rowDays = async (site) => okOf(await actor.raw_hit_days(site)).map((d) => Number(d.day));
+    for (const site of sites) assert.deepEqual(await rowDays(site), [DAY1, DAY1 + 1]);
+    await at(DAY1 + 90);
+    for (const site of sites) assert.deepEqual(await rowDays(site), [DAY1 + 1]);
+    await at(DAY1 + 91);
+    for (const site of sites) assert.deepEqual(await rowDays(site), []);
+  } finally {
+    await pic.tearDown();
+  }
+});

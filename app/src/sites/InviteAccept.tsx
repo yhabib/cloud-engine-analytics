@@ -1,5 +1,6 @@
 import { useRef, useState } from "preact/hooks";
-import { type AuthState, signedInHint } from "../components/useAuth.ts";
+import type { AuthState } from "../components/useAuth.ts";
+import { signedInHint } from "../lib/hints.ts";
 import { errorText } from "../lib/errors.ts";
 import { dropInvite, INVITE_DAYS } from "../lib/invite.ts";
 import { setNoAccessHint } from "../lib/owner-check.ts";

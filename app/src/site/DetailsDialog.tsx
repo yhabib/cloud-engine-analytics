@@ -93,7 +93,9 @@ export default function DetailsDialog<Row extends DetailRow>(
             }}
           />
         </label>
-        <div class="table-wrap details-table">
+        {/* A scroll region: the keyboard needs a stop to scroll it. */}
+        {/* biome-ignore lint/a11y/noNoninteractiveTabindex: the arrow keys scroll it */}
+        <section class="table-wrap details-table" aria-label={`${title}: all rows`} tabIndex={0}>
           <table class="table">
             <thead>
               <tr>
@@ -134,7 +136,7 @@ export default function DetailsDialog<Row extends DetailRow>(
               ))}
             </tbody>
           </table>
-        </div>
+        </section>
         {props.note ? <p class="details-note">{props.note}</p> : null}
       </div>
       <form method="dialog" class="dialog__footer details-footer">

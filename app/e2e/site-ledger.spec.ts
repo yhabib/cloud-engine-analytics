@@ -174,7 +174,7 @@ test("at 390 px the panels are one column, and a long tab list is one menu butto
   }
   for (const name of ["locations", "devices"]) {
     const section = page.locator(`.ledger-section--${name}`);
-    await expect(section.locator(".ledger-tabbtn")).toHaveCount(0);
+    await expect(section.locator(".ledger-tabbtn")).toBeHidden();
     for (const tab of await section.getByRole("tab").all()) {
       const box = await tab.boundingBox();
       expect(box!.x).toBeGreaterThanOrEqual(0);
@@ -289,7 +289,7 @@ test("first-load tile row and plot keep the same height after data loads", async
 test("an empty filtered list says why and offers a button to clear filters", async ({ page }) => {
   await page.goto(`${SITE}&f.path=/no-such-page`);
   const panel = page.locator("#ledger-panel-top-pages");
-  await expect(panel.locator(".ledger-empty")).toContainText("No visitors in this period.");
+  await expect(panel.locator(".ledger-empty")).toContainText("The page of these visitors is not known.");
   const clear = panel.getByRole("button", { name: "Clear the filters" });
   await expect(clear).toBeVisible();
   await clear.click();
@@ -301,8 +301,15 @@ test("an empty unfiltered list shows the empty text and no clear button", async 
   await page.addInitScript(() => localStorage.setItem("e2e-empty-stats", "1"));
   await page.goto(SITE);
   const panel = page.locator("#ledger-panel-top-pages");
-  await expect(panel.locator(".ledger-empty")).toHaveText("No visitors in this period.");
+  // The range has visitors, so no panel says that it has none.
+  await expect(panel.locator(".ledger-empty")).toHaveText("The page of these visitors is not known.");
+  await expect(page.locator("#ledger-panel-countries")).toHaveText("The country of these visitors is not known.");
+  await expect(page.getByText("No visitors in this period.")).toHaveCount(0);
   await expect(panel.getByRole("button", { name: "Clear the filters" })).toHaveCount(0);
+
+  await page.addInitScript(() => localStorage.setItem("e2e-first-day", "0"));
+  await page.goto(`${SITE}&range=yesterday`);
+  await expect(panel.locator(".ledger-empty")).toHaveText("No visitors in this period.");
 });
 
 test("a row has a filled bar behind its name", async ({ page }) => {
@@ -361,20 +368,19 @@ test("a viewer does not see the line about page views that were not counted", as
   await expect(page.locator(".ledger-rejected-note")).toHaveCount(0);
 });
 
-test("a bar that ends behind the first letters has a straight end", async ({ page }) => {
+test("a short bar has the corners of a long one", async ({ page }) => {
   const row = (key: string, n: number) => ({ key, views: n, sessions: n, visitors: n });
   await page.addInitScript(
     (rows) => localStorage.setItem("e2e-countries", JSON.stringify(rows)),
     // The IP rows cover most of the visitors, so the list shows them.
-    [row("FR", 1500), row("DE", 30)],
+    [row("FR", 1500), row("DE", 1)],
   );
   await page.goto(SITE);
   const bars = page.getByRole("tabpanel", { name: "Countries", exact: true }).locator(".ledger-bar");
   await expect(bars).toHaveCount(2);
-  await expect(bars.first()).not.toHaveClass(/ledger-bar--short/);
-  await expect(bars.last()).toHaveClass(/ledger-bar--short/);
-  expect(await bars.last().evaluate((el) => getComputedStyle(el).borderTopRightRadius)).toBe("0px");
-  expect((await bars.last().boundingBox())!.width).toBeGreaterThanOrEqual(4);
+  const radii = await bars.evaluateAll((els) => els.map((el) => getComputedStyle(el).borderRadius));
+  expect(radii).toEqual(["6px", "6px"]);
+  expect((await bars.last().boundingBox())!.width).toBeGreaterThanOrEqual(12);
 });
 
 test("a site with no data: the whole script tag shows, and Copy gives it", async ({ page, context }) => {

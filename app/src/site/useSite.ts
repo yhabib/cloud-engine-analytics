@@ -52,11 +52,11 @@ export function useSite(opts: {
     [client, site, canister, signedIn, visit],
   );
 
-  const [state, setState] = useState<SiteState>(() => store.getState());
+  // The state of this store, also in the first draw after a change of the identity.
+  const [, draw] = useState(0);
 
   useEffect(() => {
-    setState(store.getState());
-    const unsubscribe = store.subscribe(() => setState(store.getState()));
+    const unsubscribe = store.subscribe(() => draw((n) => n + 1));
     void store.start();
     const onVisibility = () => {
       if (document.visibilityState === "visible") void store.refreshLive();
@@ -69,5 +69,5 @@ export function useSite(opts: {
     };
   }, [store]);
 
-  return { state, actions: store.actions };
+  return { state: store.getState(), actions: store.actions };
 }

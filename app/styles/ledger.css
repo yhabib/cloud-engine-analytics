@@ -40,6 +40,16 @@
   font-size: var(--t-13);
 }
 
+/* The bar of the row is behind this text. */
+.dash .ledger-key .ledger-of {
+  color: var(--dash-ink-2);
+}
+
+/* A list in the panel of another list. */
+.dash .ledger-section--event-props {
+  margin-top: var(--space-6);
+}
+
 .dash .ledger-tabs {
   display: flex;
   flex-wrap: wrap;
@@ -104,11 +114,11 @@
 }
 
 @media (max-width: 1179.98px) {
-  .dash .ledger-tabs--many:not(.ledger-tabs--wide) {
+  .dash .ledger-tabs--many {
     display: none;
   }
 
-  .dash .ledger-tabpick:not(.ledger-tabpick--wide) {
+  .dash .ledger-tabpick--many {
     display: inline-flex;
   }
 }
@@ -119,6 +129,28 @@
   }
 
   .dash .ledger-tabpick--wide {
+    display: inline-flex;
+  }
+
+  /* The name of the row needs the room. The Details dialog has this number too. */
+  .dash .ledger-key .ledger-of {
+    display: none;
+  }
+}
+
+@media (max-width: 359.98px) {
+  /* Four columns do not fit beside a name: the rate and its note go. */
+  .dash .ledger-rows--rates .ledger-row--second > .ledger-share:not(.ledger-second),
+  .dash .ledger-colhead--rates.ledger-colhead--second > :nth-child(3),
+  .dash .ledger-note--rate {
+    display: none;
+  }
+
+  .dash .ledger-tabs--few {
+    display: none;
+  }
+
+  .dash .ledger-tabpick--few {
     display: inline-flex;
   }
 }
@@ -228,6 +260,8 @@
 .dash .ledger-bar {
   grid-area: 1 / 1;
   justify-self: start;
+  /* The room of its two corners. */
+  min-width: 12px;
   height: 28px;
   z-index: -1;
   background: var(--dash-data-wash);
@@ -236,12 +270,6 @@
   transition:
     width 320ms var(--ease-out),
     background 120ms ease;
-}
-
-/* A bar that ends behind the first letters has a straight end, so it reads as the start of a bar. */
-.dash .ledger-bar--short {
-  min-width: 4px;
-  border-radius: 3px 0 0 3px;
 }
 
 .dash .ledger-row::before {
@@ -420,6 +448,32 @@
     grid-template-columns: minmax(0, 1fr) 52px 44px 68px;
     column-gap: 8px;
   }
+
+  /* A count is shorter than an amount. The end of an event name tells it from the others, so a long one takes two
+     lines. */
+  .dash .ledger-events :is(.ledger-row--second, .ledger-colhead--second) {
+    grid-template-columns: minmax(0, 1fr) 48px 40px 40px;
+  }
+
+  .dash .ledger-events .ledger-key span {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: var(--t-13);
+    line-height: 1.2;
+    max-height: 2.4em;
+  }
+
+  /* The bar holds the two lines. */
+  .dash .ledger-events .ledger-bar {
+    height: 32px;
+  }
+}
+
+@media (max-width: 359.98px) {
+  .dash .ledger-rows--rates .ledger-row--second,
+  .dash .ledger-colhead--second.ledger-colhead--rates {
+    grid-template-columns: minmax(0, 1fr) 46px 56px;
+  }
 }
 
 .dash .ledger-map {
@@ -547,6 +601,13 @@
   color: var(--dash-accent);
 }
 
+/* A range of one day: the arrow opens the properties under the list. */
+.dash .ledger-trend-btn > .say-chev {
+  width: 14px;
+  height: 14px;
+  color: inherit;
+}
+
 .dash .ledger-row:has(.ledger-trend-btn[aria-pressed="true"]) .ledger-bar {
   background: var(--dash-data-wash-2);
 }
@@ -625,21 +686,6 @@
   font-size: var(--t-13);
   color: var(--dash-ink);
   overflow-wrap: anywhere;
-}
-
-.dash .ledger-line {
-  margin: 0;
-  font-family: var(--font-dash);
-  color: var(--dash-ink-2);
-}
-
-.dash .ledger-line code {
-  font-family: var(--font-mono);
-  font-size: var(--t-14);
-  color: var(--dash-ink);
-  padding: 2px 7px;
-  border-radius: 6px;
-  background: var(--dash-rule);
 }
 
 @media (max-width: 899.98px) {

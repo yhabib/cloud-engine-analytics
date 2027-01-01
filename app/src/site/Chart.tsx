@@ -15,7 +15,7 @@ import {
   scaleTop,
   seriesValues,
 } from "../lib/plot.ts";
-import { type Bucket, indexFromX, isoOfDay, METRICS, noteHref, stepIndex } from "../lib/shared.ts";
+import { type Bucket, formatMetric, indexFromX, isoOfDay, METRICS, noteHref, stepIndex } from "../lib/shared.ts";
 import type { Spike } from "../lib/spikes.ts";
 import type { SiteTimeZone } from "../lib/shared.ts";
 import type { Zone } from "../lib/zone.ts";
@@ -112,6 +112,8 @@ export function Chart({
     );
     return { points: previousPoints, ...lineShape(previousPoints, size.height) };
   }, [values, previousValues, top, size]);
+  // The only point of a chart has no line that gives it a scale, so it shows its value.
+  const lone = shape.line || shape.dotted || shape.dots.length > 1 ? -1 : shape.dots[0];
   const bucket = index === null ? null : series[index];
   const unit = METRICS.find(({ id }) => id === metric)?.unit ?? METRICS[0].unit;
   const label = chartLabel(unit.charAt(0).toUpperCase() + unit.slice(1), range, kind, zone, state.siteZone);
@@ -299,6 +301,11 @@ export function Chart({
               );
             })}
           </g>
+          {!shown && points[lone] && (
+            <text class="plot-lone" x={points[lone].x - 10} y={points[lone].y} dy="0.35em" text-anchor="end">
+              {formatMetric(values[lone], metric)}
+            </text>
+          )}
           {!brush && shown && index !== null && points[index] && (
             <>
               <circle class="plot-halo" cx={points[index].x} cy={points[index].y} r={10} />
@@ -365,24 +372,40 @@ export function ChartAxis({
   site: SiteTimeZone;
   stale: boolean;
 }) {
+  const track = useRef<HTMLDivElement>(null);
+  // Each label stands under its data point, inside the plot. From the last label to the first, one that has no room
+  // is not shown, so that no label is cut and none touches the next one.
+  useLayoutEffect(() => {
+    const el = track.current;
+    if (!el) return;
+    const place = () => {
+      const room = el.clientWidth;
+      let next = Number.POSITIVE_INFINITY;
+      for (const label of [...(el.children as HTMLCollectionOf<HTMLElement>)].reverse()) {
+        const width = label.offsetWidth;
+        const left = Math.min(Number(label.dataset.at) * room - width / 2, room - width);
+        const fits = left + width + 6 <= next;
+        label.style.left = `${left}px`;
+        label.style.visibility = fits ? "" : "hidden";
+        if (fits) next = left;
+      }
+    };
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(el);
+    return () => observer.disconnect();
+  });
+  const count = series.length;
   return (
     <div id="axis" class={stale ? "dash-axis plot-axis is-stale" : "dash-axis plot-axis"}>
-      <div class="plot-axis-track">
+      <div class="plot-axis-track" ref={track}>
         {axisLabels(series, range, { kind, zone, site }).map(
           ({ text, end }, index) =>
             text && (
               <span
                 key={index}
-                class={
-                  series.length === 1
-                    ? "plot-axis-label plot-axis-label--only"
-                    : end
-                      ? "plot-axis-label plot-axis-label--end"
-                      : kind === "month" && (series.length - 1 - index) % 3 !== 0
-                        ? "plot-axis-label plot-axis-label--minor"
-                        : "plot-axis-label"
-                }
-                style={{ left: end || series.length === 1 ? undefined : `${(index / series.length) * 100}%` }}
+                class={end || count === 1 ? "plot-axis-label plot-axis-label--end" : "plot-axis-label"}
+                data-at={(index + 0.5) / count}
               >
                 {text}
               </span>

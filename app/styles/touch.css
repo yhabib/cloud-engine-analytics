@@ -1,4 +1,4 @@
-/* A touch screen: each small target gets a hit area of 40 px or more. The look stays the same. */
+/* A touch screen: each small target gets a hit area of 44 px or more. The look stays the same. */
 @media (pointer: coarse) {
   .dash
     :is(
@@ -19,10 +19,16 @@
       .ledger-tab,
       .ledger-tabbtn,
       .ledger-trend-btn,
+      .filter-chip__open,
+      .filter-chip__remove,
+      .filter-bar__clear-button,
+      .dash-zone-switch,
+      .notes-link,
       .sites-sort button,
       .button,
       .switch,
-      .shell-footer__link
+      .shell-footer__link,
+      summary
     ) {
     position: relative;
   }
@@ -46,17 +52,23 @@
       .ledger-tab,
       .ledger-tabbtn,
       .ledger-trend-btn,
+      .filter-chip__open,
+      .filter-chip__remove,
+      .filter-bar__clear-button,
+      .dash-zone-switch,
+      .notes-link,
       .sites-sort button,
       .button,
       .switch,
-      .shell-footer__link
+      .shell-footer__link,
+      summary
     )::after {
     content: "";
     position: absolute;
     top: 50%;
     left: 50%;
-    width: max(100%, 40px);
-    height: max(100%, 40px);
+    width: max(100%, 44px);
+    height: max(100%, 44px);
     transform: translate(-50%, -50%);
   }
 
@@ -65,8 +77,19 @@
     overflow: visible;
   }
 
+  /* A field has no room for a hit area around it. With 16 px, iOS does not zoom when it gets the focus. */
+  .dash :is(.funnel-pick .select, .notes-add .input) {
+    height: 44px;
+    font-size: 16px;
+  }
+
+  /* Room for the hit areas of two rows of chips. */
+  .dash .filter-bar__list {
+    row-gap: 14px;
+  }
+
   /* Room for the hit area of the switch, so that it does not reach the buttons under it. */
   .dash .sites__public {
-    min-height: 40px;
+    min-height: 44px;
   }
 }

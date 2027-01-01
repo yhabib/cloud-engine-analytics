@@ -6,8 +6,16 @@ import {
   previousPeriod,
   readCompare,
 } from "../lib/changes.ts";
-import { errorMessage, isNotAuthorized, isUnknownSite, NO_SITE, NOT_PUBLIC } from "../lib/errors.ts";
-import { FILTER_RANGE_TOO_LARGE, readFilters, removeFilter, setFilter, withFilters } from "../lib/filters.ts";
+import {
+  errorMessage,
+  FILTER_RANGE_TOO_LARGE,
+  isNotAuthorized,
+  isNotOwner,
+  isUnknownSite,
+  NO_SITE,
+  NOT_PUBLIC,
+} from "../lib/errors.ts";
+import { readFilters, removeFilter, setFilter, withFilters } from "../lib/filters.ts";
 import { createNoteStore, type NoteStorage } from "../lib/notes.ts";
 import {
   CUSTOM_RANGE,
@@ -190,7 +198,7 @@ export function createSiteStore({
       baseline: null,
       live: null,
       sites: [],
-      owner: false,
+      owner: undefined,
       isPublic: null,
       notes: [],
       noteError: "",
@@ -731,19 +739,21 @@ export function createSiteStore({
     retryLoad = false;
     isOwner = false;
 
+    let owner: boolean | undefined;
     emit(makeInitialState(readSearch()));
     warmFirstView();
     const warmed = warm;
 
     try {
       const zonePromise = settled(() => client.siteTimeZone(site), UTC_SITE_ZONE);
-      const sitesPromise = settled(
-        async () => ({
-          listed: signedIn ? await client.listSites() : null,
-          open: signedIn ? [] : await client.listPublicSites(),
-        }),
-        null,
-      );
+      const sitesPromise = (async () => ({
+        listed: signedIn ? await client.listSites() : null,
+        open: signedIn ? [] : await client.listPublicSites(),
+      }))().catch((error) => {
+        // Only this answer says "not an owner". After another error, the page does not know it.
+        if (signedIn && isNotOwner(error)) owner = false;
+        return null;
+      });
       const funnelsPromise = (async () => client.listFunnels(site))().then(
         (list) => ({ ...NO_FUNNELS, list }),
         (error) => ({ ...NO_FUNNELS, listError: formatError(error) }),
@@ -766,7 +776,7 @@ export function createSiteStore({
       if (sites?.listed) {
         ids = sites.listed.map((s) => s.id);
         isPublic = sites.listed.find((s) => s.id === site)?.isPublic ?? null;
-        isOwner = true;
+        isOwner = owner = true;
       } else if (sites) {
         ids = sites.open;
         if (ids.includes(site)) isPublic = true;
@@ -796,7 +806,7 @@ export function createSiteStore({
       emit({
         sites: sitesWith(ids, site),
         notes: Array.isArray(listedNotes) ? listedNotes : [],
-        owner: isOwner,
+        owner,
         isPublic,
         siteZone,
         funnels: { ...listedFunnels, selected },
@@ -809,7 +819,7 @@ export function createSiteStore({
       emit({ status: "error", error: errorMessage(error), loading: false });
     } finally {
       if (warm === warmed) warm = null;
-      if (started === session && isOwner && !state.owner) emit({ owner: true });
+      if (started === session && state.owner !== owner) emit({ owner });
     }
   }
 
@@ -894,7 +904,8 @@ export function createSiteStore({
       writeUrl();
     },
     retry() {
-      void (retryLoad ? load() : start());
+      // Only a new start asks for the list of the funnels again.
+      void (retryLoad && !state.funnels.listError ? load() : start());
     },
     async dayTop(day: number) {
       if (!client) return null;

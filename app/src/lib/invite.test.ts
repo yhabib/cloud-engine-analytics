@@ -79,6 +79,55 @@ describe("setup code input", () => {
     expect(isCode(cleanCode("0001-0aff"))).toBe(false);
     expect(isCode(cleanCode(""))).toBe(false);
   });
+
+  const GROUPED = "7e0d-01f7-dfe6-cfac-b6f0-1093-dd50-e057";
+  const CLEAN = GROUPED.replaceAll("-", "");
+  const OLD = "ffff-0000-ffff-0000-ffff-0000-ffff-0000";
+  const line = (code: string, time = "2026-12-30T11:16:03.503031353Z") =>
+    `[0. ${time}]: Setup code: ${code} (enter it in the dashboard to become the first owner; it works one time)`;
+
+  it.each([
+    ["a log line that ends with a new line", `${line(GROUPED)}\n`],
+    ["a log line that ends with a Windows new line", `${line(GROUPED)}\r\n`],
+    ["a log line with new lines around it", `\n\n${line(GROUPED)}\n\n`],
+    ["a log line with no time", `${line(GROUPED).replace(/^.*?: /, "")}\n`],
+    [
+      "other log lines before and after it",
+      `[3. 2026-12-30T11:15:00Z]: Added\n${line(GROUPED)}\n[5. 2026-12-30]: bad face\n`,
+    ],
+    [
+      "other log lines with Windows new lines",
+      `[3. 2026-12-30T11:15:00Z]: Added\r\n${line(GROUPED)}\r\n[5. 2026]: fed\r\n`,
+    ],
+    ["the same code two times", `${line(GROUPED)}\n${line(GROUPED, "2026-12-30T12:00:00Z")}\n`],
+    ["an old code before the newest one", `${line(OLD)}\n${line(GROUPED)}\n`],
+    ["another long hex value after it", `${line(GROUPED)}\n[5. 2026-12-30]: hash ${OLD}\n`],
+    ["a newest line that was cut", `${line(GROUPED)}\n[5. 2026-12-30T12:00:00Z]: Setup code: 7e0d-01f7`],
+    ["a log line that the terminal broke in the code", line(GROUPED.replace("b6f0-", "b6f0-\n"))],
+    ["a log line in capital letters", `${line(GROUPED).toUpperCase()}\n`],
+    [
+      "the end of a log line, with no “Setup code:”",
+      `${GROUPED} (enter it in the dashboard to become the first owner)\n`,
+    ],
+    ["the bare code with a new line", `${GROUPED}\n`],
+    ["the bare code with spaces", GROUPED.replaceAll("-", " ")],
+    ["the bare code with line breaks in it", GROUPED.replace("dfe6-", "dfe6-\r\n").replace("1093-", "1093\n")],
+    ["the bare code with no hyphens", CLEAN],
+    ["the bare code in capital letters", GROUPED.toUpperCase()],
+  ])("finds the code in %s", (_, pasted) => {
+    expect(cleanCode(pasted)).toBe(CLEAN);
+  });
+
+  it.each([
+    ["a code that is too short", line(GROUPED.slice(0, -1))],
+    ["a code that is too long", line(`${GROUPED}0`)],
+    [
+      "a log with no code",
+      "[0. 2026-12-30T11:16:03.503031353Z]: Added a face\n[1. 2026-12-30T11:16:04.503031353Z]: bad\n",
+    ],
+  ])("finds no code in %s", (_, pasted) => {
+    expect(isCode(cleanCode(pasted))).toBe(false);
+  });
 });
 
 describe("invite texts", () => {

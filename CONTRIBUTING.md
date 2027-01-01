@@ -20,10 +20,11 @@ cd cloud-engine-analytics
 nvm use
 ```
 
-Each part installs its own packages. Run `npm ci` in `app/`, `landing/`, `tracker/` and `canister/pic/`, and `mops install` in `canister/`:
+`shared/`, `tracker/`, `app/` and `landing/` are npm workspaces with one lock file, so run `npm ci` one time in the root. `canister/pic/` has its own lock file. Run `npm ci` there too, and `mops install` in `canister/`:
 
 ```sh
-for part in app landing tracker canister/pic; do (cd "$part" && npm ci); done
+npm ci
+(cd canister/pic && npm ci)
 (cd canister && mops install)
 ```
 
@@ -36,7 +37,7 @@ for part in app landing tracker canister/pic; do (cd "$part" && npm ci); done
 - `tracker/`: the tracking script.
 - `scripts/`: the CI checks, the production deploy and the release script.
 
-The Layout section of [README.md](README.md#layout) has the details.
+The Layout section of [docs/development.md](docs/development.md#layout) has the details.
 
 ## Validate
 
@@ -73,10 +74,10 @@ Add a file `scripts/ci/<part>.sh`. It must:
 ```sh
 set -euo pipefail
 
-cd "$(dirname "${BASH_SOURCE[0]}")/../../tracker"
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
 npm ci
-npm test
+npm test -w tracker
 ```
 
 ## Owner approval
@@ -98,4 +99,4 @@ These changes need the approval of the owner (@yhabib) before merge:
 - Title it as a conventional commit, as in the git log: `feat(app): ...`, `fix(canister): ...`, `docs: ...`.
 - Fill in the PR template.
 - When users see the change, add a line under `## Unreleased` in `CHANGELOG.md`.
-- Canister changes keep stable compatibility. See the Development section of [README.md](README.md#development). Never use reinstall.
+- Canister changes keep stable compatibility. See the Development section of [docs/development.md](docs/development.md#development). Never use reinstall.

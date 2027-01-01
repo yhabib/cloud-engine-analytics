@@ -31,9 +31,9 @@ describe("memory", () => {
     expect(memoryShare(r(500, 0))).toBeNull();
   });
 
-  it("replaces the fragment of the docs URL with #memory", () => {
+  it("links to the memory part of the docs", () => {
     expect(memoryDocsUrl("https://github.com/yhabib/cloud-engine-analytics#readme")).toBe(
-      "https://github.com/yhabib/cloud-engine-analytics#memory",
+      "https://github.com/yhabib/cloud-engine-analytics/blob/main/docs/canister.md#memory",
     );
     expect(memoryDocsUrl("https://abc.icp.net/docs/")).toBe("https://abc.icp.net/docs/#memory");
   });

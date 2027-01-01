@@ -79,7 +79,7 @@ test("no you label when today has no visitors", async () => {
   assert.ok(!t.el.innerHTML.includes("land-panel-you"));
 });
 
-const failed = /<span class="land-panel-note">The numbers are not available now\.<\/span>/;
+const failed = /<span class="land-panel-live">The numbers of this page are not available now\.<\/span>/;
 
 test("shows the frame with a note when stats rejects", async () => {
   const t = setup(ID, "landing", async () => {

@@ -1,10 +1,11 @@
 // Dashboard filters in the page address. Pure module, no DOM.
 import { countryOf, countryPlaces, regionName, zonesOfCountry } from "./countries.ts";
+import { FILTER_RANGE_TOO_LARGE } from "./errors.ts";
 import { languageName } from "./languages.ts";
 import { deviceName, entryRows, noneLabel, referrerName } from "./ledger.ts";
 import type { EventProps, FilterOp } from "@cloud-engine-analytics/shared/api-types.ts";
-import type { Conversions, Filter, FilterDimension, Row } from "./shared.ts";
-import type { SiteStats } from "../site/types.ts";
+import { type Conversions, type Filter, type FilterDimension, isoOfDay, type Row } from "./shared.ts";
+import type { SiteState, SiteStats } from "../site/types.ts";
 
 export const DIMENSION_LABELS: Record<Exclude<FilterDimension, `prop:${string}`>, string> = {
   path: "Page",
@@ -28,9 +29,28 @@ export const MAX_FILTER_KEYS = 64;
 const MAX_KEY_LENGTH = 1000;
 
 export const FILTER_DAYS_NOTICE = "Filters use the last 90 days. Remove the filters to see older days.";
+// The note of a list that reads the raw hits (goals, funnels, event properties), which the canister keeps for 90 days.
+// Empty when the list counts each day of the range. With no filter, that is so unless the report has an older day.
+// `what` is the subject, "Goals". `from` is the first day that the list counts.
+export function rawDaysNote(
+  what: string,
+  state: Pick<SiteState, "filters" | "from" | "range" | "filterInfo"> & { stats: Pick<SiteStats, "days"> | null },
+  firstDay: number | null,
+  from: number | null,
+): string {
+  const filtered = state.filters.length > 0;
+  const shown = filtered
+    ? firstDay === null ||
+      (state.from !== null && firstDay > state.from) ||
+      state.range === "12m" ||
+      state.filterInfo?.clipped
+    : state.stats?.days.some((d) => d.views > 0 && (firstDay === null || d.day < firstDay));
+  if (!shown) return "";
+  const start = from === null || (!filtered && firstDay === null) ? "" : `From ${isoOfDay(from)}. `;
+  return start + (filtered ? FILTER_DAYS_NOTICE : `${what} count the last 90 days.`);
+}
 export const FILTER_PARTIAL_NOTICE =
   "Some days had more hits than the table stores, so the filtered numbers are too low.";
-export const FILTER_RANGE_TOO_LARGE = "This range holds too many hits for a filter. Select a shorter range.";
 
 const PREFIX = "f.";
 

@@ -1,6 +1,15 @@
 import { errorExamples, trapText } from "@cloud-engine-analytics/shared/fixtures/errors.mjs";
 import { describe, expect, it } from "vitest";
-import { errorMessage, errorText, isNotAuthorized, isUnknownSite } from "./errors.ts";
+import {
+  errorDetails,
+  errorMessage,
+  errorText,
+  FILTER_RANGE_TOO_LARGE,
+  isNotAuthorized,
+  isPlainError,
+  isUnknownSite,
+  NO_ANSWER,
+} from "./errors.ts";
 import { createClient } from "./shared.ts";
 
 const SHAPES = [
@@ -68,5 +77,19 @@ describe("errorText", () => {
     expect(errorText(new Error(""))).toBe("Error");
     expect(errorText(null)).toBe("Something went wrong.");
     expect(errorText(undefined)).toBe("Something went wrong.");
+  });
+});
+
+describe("a backend that does not answer", () => {
+  const raw = "Failed to fetch HTTP request: TypeError: Failed to fetch";
+  it("gets one plain sentence, and the raw text stays for Details", () => {
+    expect(errorText(new Error(raw))).toBe(NO_ANSWER);
+    expect(errorText(new Error("HTTP request failed: Status: 503"))).toBe(NO_ANSWER);
+    expect(errorDetails(new Error(raw))).toBe(raw);
+  });
+
+  it("a text that says what to do is plain, a technical text is not", () => {
+    expect(isPlainError(FILTER_RANGE_TOO_LARGE)).toBe(true);
+    expect(isPlainError(raw)).toBe(false);
   });
 });

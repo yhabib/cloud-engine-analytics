@@ -67,14 +67,24 @@ test("stats counts views, visitors and sessions per country; events add nothing"
   assert.equal(Number(s.countries.find((r) => r.key === "FR").sessions), 1);
 });
 
-// TODO(canister): main.mo calls Hits.recordWithRevenue, which stores the country "(none)" in every raw hit;
-// it should call recordWithCountryRevenue with `country`. Until then the raw hits hold no country and this
-// fails: the country filter finds nothing for DE and everything for "(none)". Remove `todo` with that fix.
-test("filtered_stats filters by country", { todo: "main.mo does not pass the country to the raw hits" }, async () => {
+test("filtered_stats filters by country", async () => {
   const de = okOf(await actor.filtered_stats(SITE, DAY, DAY, [{ dimension: "country", keys: ["DE"] }]));
   assert.equal(Number(de.total.views), 2);
   assert.equal(Number(de.total.visitors), 2);
   assert.deepEqual(rows(de.countries), [{ key: "DE", views: 2, visitors: 2 }]);
   const none = okOf(await actor.filtered_stats(SITE, DAY, DAY, [{ dimension: "country", keys: ["(none)"] }]));
   assert.equal(Number(none.total.views), 3);
+});
+
+test("filtered_stats and stats agree on the countries of the same page views", async () => {
+  const s = okOf(await actor.stats(SITE, DAY, DAY));
+  assert.equal(s.countries.length, 4);
+  const all = okOf(await actor.filtered_stats(SITE, DAY, DAY, []));
+  assert.deepEqual(all.countries, s.countries);
+  for (const row of s.countries) {
+    const one = okOf(await actor.filtered_stats(SITE, DAY, DAY, [{ dimension: "country", keys: [row.key] }]));
+    assert.deepEqual(one.countries, [row]);
+    assert.equal(one.total.visitors, row.visitors);
+    assert.equal(one.total.sessions, row.sessions);
+  }
 });

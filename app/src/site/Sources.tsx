@@ -2,7 +2,7 @@ import { Tabs } from "../components/Tabs.tsx";
 import { channelRows, sourceName } from "../lib/channels.ts";
 import { noneLabel, referrerName, sortBy, visitorsOf } from "../lib/ledger.ts";
 import type { Filter, FilterDimension } from "../lib/shared.ts";
-import { BarList, NARROW_ROWS, PANEL_ROWS } from "./BarList.tsx";
+import { BarList } from "./BarList.tsx";
 import { Details } from "./Details.tsx";
 import { SourceIcon } from "./icons.tsx";
 import { keyFilter } from "./row-filters.ts";
@@ -44,18 +44,9 @@ export function Sources(props: { stats: SiteStats; onFilter?: (filter: Filter) =
     return {
       id,
       title,
-      body: (
-        <BarList
-          items={items}
-          limit={PANEL_ROWS}
-          onFilter={props.onFilter}
-          columns={{ name: nameLabel, value: "Visitors" }}
-        />
-      ),
+      body: <BarList items={items} onFilter={props.onFilter} columns={{ name: nameLabel, value: "Visitors" }} />,
       action: (
         <Details
-          shown={NARROW_ROWS}
-          shownWide={PANEL_ROWS}
           title={title}
           noun={noun}
           dimension={id}
@@ -88,15 +79,12 @@ export function Sources(props: { stats: SiteStats; onFilter?: (filter: Filter) =
           filter,
           name,
         }))}
-        limit={PANEL_ROWS}
         onFilter={props.onFilter}
         columns={{ name: "Channel", value: "Visitors" }}
       />
     ),
     action: (
       <Details
-        shown={NARROW_ROWS}
-        shownWide={PANEL_ROWS}
         title="Channels"
         noun="channels"
         dimension="channels"

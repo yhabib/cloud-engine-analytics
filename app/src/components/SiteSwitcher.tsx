@@ -45,7 +45,7 @@ export function SiteSwitcher(props: {
         type="button"
         ref={trigger}
         class="dash-switch"
-        aria-haspopup="menu"
+        aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={id}
         aria-label={`Site: ${site ?? "all sites"}. Change the site.`}

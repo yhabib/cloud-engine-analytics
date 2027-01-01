@@ -127,7 +127,8 @@ export type SiteState = {
   baseline: DayRow[] | null;
   live: number | null;
   sites: string[];
-  owner: boolean;
+  // Undefined: the owner check of this identity has no answer.
+  owner: boolean | undefined;
   // If anyone can read the site; null when the page cannot know it.
   isPublic: boolean | null;
   notes: Note[];

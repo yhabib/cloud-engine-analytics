@@ -28,6 +28,9 @@ test("Systems details show the full report and keep keyboard focus in the dialog
 
   const download = dialog.getByRole("button", { name: "Download CSV" });
   const close = dialog.getByRole("button", { name: "Close" });
+  // The rows are a scroll region, so the keyboard can scroll them.
+  await page.keyboard.press("Tab");
+  await expect(dialog.getByRole("region", { name: "Systems: all rows" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(download).toBeFocused();
   await page.keyboard.press("Tab");

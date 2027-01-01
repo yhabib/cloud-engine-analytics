@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { errorMessage } from "../lib/errors.ts";
 import { type FullClient, sitePath } from "../lib/shared.ts";
-import { validateCreate } from "../lib/validate.ts";
+import { invalidField, keptError, validateCreate } from "../lib/validate.ts";
 
 // The first site of a dashboard. `claimed`: the identity became the owner on this page a moment ago.
 export function CreateSite({
@@ -24,10 +24,16 @@ export function CreateSite({
     if (claimed) first.current?.focus();
   }, [claimed]);
 
+  const edit = (nextId: string, nextOrigins: string) => {
+    setId(nextId);
+    setOrigins(nextOrigins);
+    if (error) setError(keptError(error, validateCreate(nextId, nextOrigins, [])));
+  };
+
+  const check = validateCreate(id, origins, []);
   const onSubmit = async (e: SubmitEvent) => {
     e.preventDefault();
     if (busy) return;
-    const check = validateCreate(id, origins, []);
     if ("error" in check) {
       setError(check.error);
       return;
@@ -69,8 +75,9 @@ export function CreateSite({
               spellcheck={false}
               placeholder="my-site"
               aria-describedby="create-site-id-hint"
+              aria-invalid={invalidField(error, check, "id")}
               value={id}
-              onInput={(e) => setId((e.currentTarget as HTMLInputElement).value)}
+              onInput={(e) => edit((e.currentTarget as HTMLInputElement).value, origins)}
             />
             <span class="field__hint" id="create-site-id-hint">
               A short name: lowercase letters, digits and hyphens.
@@ -89,8 +96,9 @@ export function CreateSite({
               spellcheck={false}
               placeholder="https://example.com"
               aria-describedby="create-site-origins-hint"
+              aria-invalid={invalidField(error, check, "origins")}
               value={origins}
-              onInput={(e) => setOrigins((e.currentTarget as HTMLTextAreaElement).value)}
+              onInput={(e) => edit(id, (e.currentTarget as HTMLTextAreaElement).value)}
             />
             <span class="field__hint" id="create-site-origins-hint">
               The addresses of your site, one per line. Only visits from these addresses count.

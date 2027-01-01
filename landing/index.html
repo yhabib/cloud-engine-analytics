@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <title>Cloud Engine Analytics: web analytics that never leaves your engine</title>
-<meta name="description" content="Privacy-first web analytics that runs on your own ICP cloud engine. One file, no terminal. No cookies, no third party, no extra bill.">
+<meta name="description" content="Privacy-first web analytics that runs on your own ICP cloud engine. One file, no terminal. No tracking cookie, no analytics company, no extra bill.">
 <link rel="canonical" href="%LANDING_URL%/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Cloud Engine Analytics">
 <meta property="og:title" content="Analytics that never leaves your engine.">
-<meta property="og:description" content="Privacy-first web analytics that runs on your own ICP cloud engine. One file, no terminal. No cookies, no third party, no extra bill.">
+<meta property="og:description" content="Privacy-first web analytics that runs on your own ICP cloud engine. One file, no terminal. No tracking cookie, no analytics company, no extra bill.">
 <meta property="og:url" content="%LANDING_URL%/">
 <meta property="og:image" content="%LANDING_URL%/og.png">
 <meta property="og:image:width" content="1200">
@@ -18,7 +18,7 @@
 <meta property="og:image:alt" content="Cloud Engine Analytics: analytics that never leaves your engine.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Analytics that never leaves your engine.">
-<meta name="twitter:description" content="Privacy-first web analytics that runs on your own ICP cloud engine. One file, no terminal. No cookies, no third party, no extra bill.">
+<meta name="twitter:description" content="Privacy-first web analytics that runs on your own ICP cloud engine. One file, no terminal. No tracking cookie, no analytics company, no extra bill.">
 <meta name="twitter:image" content="%LANDING_URL%/og.png">
 <meta name="twitter:image:alt" content="Cloud Engine Analytics: analytics that never leaves your engine.">
 <!-- land:jsonld -->
@@ -36,7 +36,7 @@
 <div class="land-hero">
 <p class="land-eyebrow"><b>●</b> Web analytics for ICP cloud engines</p>
 <h1 class="land-h1" aria-label="Analytics that never leaves your engine.">Analytics that never leaves your engine<span class="land-dot" aria-hidden="true">.</span></h1>
-<p class="land-lede">Two canisters on <b>your own <a href="https://opencloud.org" target="_blank" rel="noopener">cloud engine</a></b> count the visits and keep the data. No cookies, no third party, no extra bill.</p>
+<p class="land-lede">Two canisters on <b>your own <a href="https://opencloud.org" target="_blank" rel="noopener">cloud engine</a></b> count the visits and keep the data. No tracking cookie, no extra bill.</p>
 <div class="land-cta">
 <a class="dash-pill land-pill-big" href="#install">Install it</a>
 <a class="land-link" href="%APP_URL%/site/?id=landing" target="_blank" rel="noopener">Live dashboard</a>
@@ -52,10 +52,10 @@
 <div class="land-zero">
 <p class="land-zero-big" aria-hidden="true">0<span class="land-zero-dot"></span></p>
 <ul class="land-zero-list">
-<li><h3><span class="land-sr">0 </span>cookies</h3><p>The script sets no cookie and writes nothing to the browser, so it needs no cookie banner. Check the rules of your country for the rest of your site.</p><p class="land-fine">The asset canister of the platform adds one technical cookie, <code>ic_env</code>, to the HTML pages of the dashboard and of this page. It holds the public key of the network and canister IDs, the same for each visitor. The script and the beacon set no cookie, so your own pages get none from the analytics.</p></li>
-<li><h3><span class="land-sr">0 </span>third parties</h3><p>No other company receives a page view. Your own canister serves the script, and your own canister stores the numbers.</p></li>
+<li><h3><span class="land-sr">0 </span>cookies from the script</h3><p>The script sets no cookie and writes nothing to the browser. Whether you need consent depends on your country and your use. This is not legal advice.</p><p class="land-fine">The asset canister of the platform adds one technical cookie, <code>ic_env</code>, to the HTML pages of the dashboard and of this page. It holds the public key of the network and canister IDs, the same for each visitor. The script and the beacon set no cookie, so your own pages get none from the analytics.</p></li>
+<li><h3><span class="land-sr">0 </span>analytics companies</h3><p>Your own canister serves the script and stores the numbers. Each request passes the HTTP gateway and the nodes of your engine. They see the IP address, as any web host does.</p></li>
 <li><h3><span class="land-sr">0 </span>IP addresses stored</h3><p>The canister uses the IP in memory to make a hash for the day. It never stores the IP.</p></li>
-<li><h3><span class="land-sr">0 </span>servers to run</h3><p>No virtual machine, no database, no backup job. Your engine runs two canisters like your other apps.</p></li>
+<li><h3><span class="land-sr">0 </span>servers to run</h3><p>No virtual machine and no database server. Your engine runs two canisters like your other apps.</p></li>
 <li><h3><span class="land-sr">0 </span>plans and fees</h3><p>No plan, no fee for each page view, no cycles to top up. You pay for your engine, and that is all.</p></li>
 <li><h3><span class="land-sr">0 </span>hidden code</h3><p>You can read each line that counts a visit. The license is Apache 2.0.</p></li>
 </ul>
@@ -66,9 +66,10 @@
 <div class="land-receipt">
 <div>
 <p class="land-eyebrow"><b>02</b> The receipt</p>
-<h2 class="land-h2" id="receipt-title">This is all that we kept about your visit.</h2>
-<p class="land-note">These values are real. Your browser read them just now, and a page view sends only these. When you leave, one more beacon sends the time on the page and how far you scrolled. A click on a link to another site sends only the name of that site. The canister stores them as one row, with no name, no IP and no ID that lasts past the day.</p>
-<p class="land-note">At 00:00 UTC the canister deletes the salt of the day. After that, nobody can connect the row to you.</p>
+<h2 class="land-h2" id="receipt-title">This is what we kept about this page view.</h2>
+<p class="land-note">The values of your browser are real. The script sends the page, the source, the tags, the language and the time zone. The canister reads the device, the browser and the system from the <code>User-Agent</code> header. It stores the country, from the 2-letter code that the gateway adds.</p>
+<p class="land-note">The canister keeps one row for each page view and event for 90 days. After that, only totals stay. The row has no name, no IP address and no ID that lasts past the day. When you leave, one more beacon sends the time on the page and how far you scrolled, and the canister adds them to the totals of the page. A click on a link to another site sends the name of that site.</p>
+<p class="land-note">At midnight in the time zone of the site, the canister deletes the salt of the day. After that, the canister cannot compute your hash again.</p>
 </div>
 <!-- biome-ignore lint/a11y/useSemanticElements: the agreed markup is a div with an aria-label -->
 <div class="land-slip" role="group" aria-label="Receipt for your visit">
@@ -76,24 +77,30 @@
 <p class="land-slip-c land-slip-ln">receipt for one page view</p>
 <hr class="land-slip-ln">
 <dl>
+<div class="land-slip-ln"><dt>Minute (shown in UTC)</dt><dd id="receipt-time">-</dd></div>
 <div class="land-slip-ln"><dt>Page</dt><dd id="receipt-page">/</dd></div>
 <div class="land-slip-ln"><dt>Came from</dt><dd id="receipt-ref">(direct)</dd></div>
+<div class="land-slip-ln"><dt>UTM tags</dt><dd id="receipt-utm">(none)</dd></div>
+<div class="land-slip-ln"><dt>Ref tag</dt><dd id="receipt-reftag">(none)</dd></div>
 <div class="land-slip-ln"><dt>Language</dt><dd id="receipt-lang">-</dd></div>
 <div class="land-slip-ln"><dt>Time zone</dt><dd id="receipt-tz">-</dd></div>
+<div class="land-slip-ln"><dt>Country</dt><dd>2-letter code</dd></div>
 <div class="land-slip-ln"><dt>Device</dt><dd id="receipt-device">-</dd></div>
 <div class="land-slip-ln"><dt>Browser</dt><dd id="receipt-browser">-</dd></div>
 <div class="land-slip-ln"><dt>System</dt><dd id="receipt-os">-</dd></div>
+<div class="land-slip-ln"><dt>Visitor number</dt><dd>valid one day</dd></div>
+<div class="land-slip-ln"><dt>Session number</dt><dd>valid one day</dd></div>
 </dl>
 <hr class="land-slip-ln">
 <dl>
-<div class="land-slip-ln"><dt>Cookies set</dt><dd>0</dd></div>
-<div class="land-slip-ln"><dt>Browser storage used</dt><dd>0</dd></div>
+<div class="land-slip-ln"><dt>Cookies set by the script</dt><dd>0</dd></div>
+<div class="land-slip-ln"><dt>Browser storage written</dt><dd>0</dd></div>
 <div class="land-slip-ln"><dt>IP addresses stored</dt><dd>0</dd></div>
-<div class="land-slip-ln"><dt>Companies informed</dt><dd>0</dd></div>
+<div class="land-slip-ln"><dt>Analytics companies</dt><dd>0</dd></div>
 </dl>
 <hr class="land-slip-ln">
-<div class="land-slip-ln land-slip-tot"><span>PERSONAL DATA KEPT</span><span>0</span></div>
-<p class="land-slip-c land-slip-ln">Thank you for your visit.<br>We forget you at midnight (UTC).</p>
+<div class="land-slip-ln land-slip-tot"><span>NAME, IP, COOKIE ID KEPT</span><span>0</span></div>
+<p class="land-slip-c land-slip-ln">Thank you for your visit.<br>Your hash goes at midnight of the site.<br>This row goes after 90 days.</p>
 <div class="land-slip-bc" aria-hidden="true"></div>
 </div>
 </div>
@@ -176,7 +183,7 @@
 
 <section id="compare" aria-labelledby="compare-title">
 <p class="land-eyebrow"><b>04</b> Where a page view goes</p>
-<h2 class="land-h2" id="compare-title">Others send it away.<br> This one keeps it at home.</h2>
+<h2 class="land-h2" id="compare-title">Hosted tools send it away.<br> This one keeps it at home.</h2>
 <div class="land-routes">
 <div class="land-route">
 <h3>Hosted analytics<small>a service of another company</small></h3>
@@ -201,13 +208,15 @@
 <li class="land-hop-arrow" aria-hidden="true">→</li>
 <li class="land-hop">your database</li>
 <li class="land-hop-arrow" aria-hidden="true">+</li>
-<li class="land-hop land-hop-warn">you patch it, back it up and scale it</li>
+<li class="land-hop land-hop-warn">you usually patch it, back it up and scale it</li>
 </ol>
 </div>
 <div class="land-route land-route-ours">
 <h3>Cloud Engine Analytics<small>two canisters on your engine</small></h3>
 <ol class="land-hops">
 <li class="land-hop">Your visitor</li>
+<li class="land-hop-arrow" aria-hidden="true">→</li>
+<li class="land-hop">HTTP gateway</li>
 <li class="land-hop-arrow" aria-hidden="true">→</li>
 <li class="land-hop land-hop-me">your engine</li>
 </ol>
@@ -222,15 +231,15 @@
 </thead>
 <tbody>
 <tr><th scope="row">Where the data lives</th><td>In a canister on your engine</td><td>On the servers of the provider</td><td>On a server that you operate</td></tr>
-<tr><th scope="row">What you operate</th><td>Nothing. The engine runs the canisters.</td><td>Nothing</td><td>A server, a database, updates, backups</td></tr>
+<tr><th scope="row">What you operate</th><td>Upgrades with the <code>icp</code> CLI. No server.</td><td>Nothing</td><td>Usually a server, a database, updates, backups</td></tr>
 <tr><th scope="row">Sign-in</th><td>Internet Identity</td><td>An account with the provider</td><td>Accounts on your server</td></tr>
-<tr><th scope="row">The bill</th><td>Nothing extra. Your engine already runs it.</td><td>A monthly plan</td><td>The server, each month</td></tr>
+<tr><th scope="row">The bill</th><td>Nothing extra. Your engine already runs it.</td><td>Often a monthly plan, or free with limits</td><td>The server, each month</td></tr>
 <tr><th scope="row">Script domain in your <a href="/docs/#csp-title">policy</a></th><td>Your own canister</td><td>The domain of the provider, or a proxy</td><td>Your analytics server</td></tr>
 <tr><th scope="row">Source code</th><td>Open, Apache 2.0</td><td>Open or closed</td><td>Open</td></tr>
 </tbody>
 </table>
 </div>
-<p class="land-note">The core is equal: visitors, sessions, sources, pages, realtime, custom events and CSV export.</p>
+<p class="land-note">Most tools share this core: visitors, sessions, sources, pages, realtime, custom events and CSV export.</p>
 </section>
 
 <section id="limits" aria-labelledby="limits-title">
@@ -239,10 +248,10 @@
 <div class="land-limits">
 <div><h3>Numbers are estimates</h3><p>A visitor who blocks scripts is not counted, as with each script-based tool.</p></div>
 <div><h3>Countries can be wrong</h3><p>The ICP gateway reads the country from the IP address. The IP address is not stored. A VPN hides the real country.</p></div>
-<div><h3>The IP passes through</h3><p>The nodes of your engine see the IP of each request, as any web server does.</p></div>
+<div><h3>The IP passes through</h3><p>The HTTP gateway and the nodes of your engine see the IP of each request, as any web host does.</p></div>
 <div><h3>100,000 visitors a day for each site</h3><p>After 100,000 visitors in one day, the site still counts page views, but not new visitors or sessions.</p></div>
 <div><h3>No REST API</h3><p>You read the numbers in the dashboard, or with Candid queries on your canister.</p></div>
-<div><h3>Not in the product</h3><p>Page exclusion, regions and cities, saved segments, email reports, alerts and imports.</p></div>
+<div><h3>Not in the product</h3><p>Page exclusion, regions and cities, saved segments, email reports, alerts, imports and backups.</p></div>
 </div>
 </section>
 
@@ -315,7 +324,7 @@
 <div class="land-faq">
 <details open><summary>What is a cloud engine?</summary><p>A cloud engine is a subnet of Internet Computer nodes that runs the apps of your team as canisters. You manage it from the engine console. <a href="https://opencloud.org" target="_blank" rel="noopener">Open Cloud</a> has the details.</p></details>
 <details><summary>Can I count a site that does not run on my engine?</summary><p>Yes. The app runs on your engine, but the script works on each site. Add the origin of the site to the <a href="/docs/#origins-title">allowed origins</a>.</p></details>
-<details><summary>How do I upgrade?</summary><p>Download the new release, unpack it over the same folder and deploy there. The <a href="/docs/#upgrade">upgrade</a> keeps the data.</p></details>
+<details><summary>How do I upgrade?</summary><p>Download the new release, replace the old files in the same folder and deploy there. The <a href="/docs/#upgrade">upgrade</a> keeps the data.</p></details>
 <details><summary>Can I build it from the source?</summary><p>Yes. Clone the repo and run the install script. <a href="/docs/#install-title">The docs</a> list the tools that the build needs.</p></details>
 </div>
 </section>

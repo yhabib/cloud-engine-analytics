@@ -7,9 +7,11 @@ import { MemoryWarning } from "../components/MemoryWarning.tsx";
 import { Notices } from "../components/Notices.tsx";
 import { OwnerSetup } from "../components/OwnerSetup.tsx";
 import { Footer } from "../components/Footer.tsx";
+import { LoadError } from "../components/LoadError.tsx";
 import { Notice } from "../components/Notice.tsx";
 import { PaletteHost, usePalette } from "../components/PaletteHost.tsx";
-import { signedInHint, useAuth } from "../components/useAuth.ts";
+import { useAuth } from "../components/useAuth.ts";
+import { signedInHint } from "../lib/hints.ts";
 import { useClient } from "../components/useClient.ts";
 import { noAccessHint, ownerCheck, setNoAccessHint } from "../lib/owner-check.ts";
 import { pageCanisterId } from "../lib/canister-id.ts";
@@ -43,16 +45,6 @@ function NoOwnerNote(props: { canister?: string }) {
       <p class="sites-viewer__id">
         <a href={settingsPath(props.canister)}>Become the owner in Settings</a> with the setup code.
       </p>
-    </div>
-  );
-}
-
-// A signed-out visitor of a dashboard with no owner and no public site. The one "Sign in" button is in the header.
-function NewInstall() {
-  return (
-    <div class="dashboard__state" data-new-install>
-      <p class="state-lead">This dashboard is new.</p>
-      <p>Sign in with Internet Identity to set it up. You then enter the setup code from the log of the backend.</p>
     </div>
   );
 }
@@ -260,6 +252,7 @@ export function SitesPage() {
                     canister={canister}
                     canisterId={canisterId}
                     owner={state.owner}
+                    client={client}
                     hour={hour}
                     onHour={setHour}
                   />
@@ -289,7 +282,17 @@ export function SitesPage() {
   } else if (state.status === "empty-owner" && client) {
     body = <CreateSite client={client} canister={canister} claimed={ownerCheck.claimed} />;
   } else if (state.status === "empty-guest") {
-    body = ownerCheck.hasOwner === false ? <NewInstall /> : <Notice text="Sign in to see your sites." />;
+    // A dashboard with no owner and no public site is a new install.
+    body =
+      ownerCheck.hasOwner === false ? (
+        <Notice
+          lead="This dashboard is new."
+          text="Sign in with Internet Identity to set it up. You then enter the setup code from the log of the backend."
+          auth={auth}
+        />
+      ) : (
+        <Notice text="Sign in to see your sites." auth={auth} />
+      );
   } else if (state.status === "not-owner" || checking || again) {
     body = (
       <OwnerSetup
@@ -301,15 +304,7 @@ export function SitesPage() {
       />
     );
   } else if (state.status === "error") {
-    body = (
-      <div class="dashboard__state dashboard__state--error" role="alert">
-        <p class="state-lead">The sites did not load.</p>
-        <p>{state.error}</p>
-        <button type="button" class="button" onClick={retry}>
-          Retry
-        </button>
-      </div>
-    );
+    body = <LoadError block text="The sites did not load." error={state.error} onRetry={retry} />;
   }
 
   return (
@@ -319,6 +314,11 @@ export function SitesPage() {
           page="dashboard"
           auth={auth}
           onJump={palette.show}
+          owner={
+            state.status === "ready"
+              ? state.owner
+              : state.status === "empty-owner" || (state.status === "not-owner" ? false : undefined)
+          }
           switcher={
             <SiteSwitcher
               client={client}

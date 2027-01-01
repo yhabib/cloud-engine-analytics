@@ -223,6 +223,13 @@
   white-space: nowrap;
 }
 
+.dash .plot-lone {
+  fill: var(--dash-ink);
+  font-family: var(--font-dash);
+  font-size: var(--t-13);
+  font-weight: 500;
+}
+
 .dash .plot-tip-key {
   display: inline-block;
   width: 12px;
@@ -346,15 +353,6 @@
 }
 
 .dash .plot-axis-label--end {
-  right: 0;
-  color: var(--dash-ink);
-  font-weight: 500;
-}
-
-/* One point sits in the middle of the plot, and its label below it. */
-.dash .plot-axis-label--only {
-  left: 50%;
-  translate: -50%;
   color: var(--dash-ink);
   font-weight: 500;
 }
@@ -362,26 +360,6 @@
 @media (max-width: 899.98px) {
   .dash .plot-chart {
     height: 200px;
-  }
-}
-
-@media (max-width: 540px) {
-  .dash .plot-axis-track {
-    display: flex;
-    justify-content: space-between;
-    gap: 2px;
-  }
-
-  .dash .plot-axis-label {
-    position: static;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  /* 13 month names do not fit a phone: each third one shows. */
-  .dash .plot-axis-label--minor {
-    display: none;
   }
 }
 
@@ -756,6 +734,24 @@
     white-space: nowrap;
   }
 
+  /* With no legend beside it, the text has the two lines. */
+  .dash .overview-aside:empty {
+    display: none;
+  }
+
+  .dash .overview-summary:has(+ .overview-aside:empty) {
+    white-space: normal;
+  }
+
+  /* On a custom range the way back has the room of the main line. */
+  .dash .plot-legend:has(.plot-back) .plot-legend-item--period {
+    display: none;
+  }
+
+  .dash .plot-back {
+    white-space: nowrap;
+  }
+
   .dash .overview-aside {
     min-height: 28px;
   }
@@ -764,5 +760,16 @@
     flex-wrap: nowrap;
     min-width: 0;
     overflow: hidden;
+  }
+}
+
+/* The smallest phone: the legend takes two lines. */
+@media (max-width: 359.98px) {
+  .dash .overview-foot {
+    height: 92px;
+  }
+
+  .dash .plot-legend {
+    flex-wrap: wrap;
   }
 }

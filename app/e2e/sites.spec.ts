@@ -118,8 +118,8 @@ for (const { name, owner, seed } of VISITORS) {
     }
 
     const unseen = page.locator(".s-list li", { has: card("unseen") });
-    await expect(page.getByText("No visits in the last 8 days.")).toHaveCount(1);
-    await expect(unseen).toContainText("No visits in the last 8 days.");
+    await expect(page.getByText("No visits in the last 8 days.")).toHaveCount(0);
+    await expect(unseen).toContainText("No visits yet.");
     await expect(unseen.locator("code")).toContainText('data-site-id="unseen"');
     await expect(unseen.getByRole("button", { name: "Copy" })).toBeVisible();
 

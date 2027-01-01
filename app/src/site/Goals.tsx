@@ -1,15 +1,16 @@
+import { PanelError } from "../components/LoadError.tsx";
 import { goalRows, rateText, revenueCell } from "../lib/conversions.ts";
-import { FILTER_DAYS_NOTICE, FILTER_PARTIAL_NOTICE } from "../lib/filters.ts";
+import { FILTER_PARTIAL_NOTICE, rawDaysNote } from "../lib/filters.ts";
 import { grouped } from "../lib/ledger.ts";
 import { goalsLink } from "../lib/links.ts";
-import { type Filter, isoOfDay } from "../lib/shared.ts";
+import type { Filter } from "../lib/shared.ts";
 import { type BarItem, BarList, RuledRows } from "./BarList.tsx";
 import { Details } from "./Details.tsx";
 import { keyFilter } from "./row-filters.ts";
 import type { SiteState } from "./types.ts";
 
 // The goals of a site: visitors who converted, conversions and conversion rate.
-export function Goals(props: { state: SiteState; onFilter?: (filter: Filter) => void }) {
+export function Goals(props: { state: SiteState; onRetry: () => void; onFilter?: (filter: Filter) => void }) {
   const { state, onFilter } = props;
   if (state.range === "realtime") return null;
 
@@ -23,11 +24,7 @@ export function Goals(props: { state: SiteState; onFilter?: (filter: Filter) => 
   }
 
   if (goals.status === "error") {
-    return (
-      <p class="panel-empty" role="alert">
-        {goals.error}
-      </p>
-    );
+    return <PanelError text="The goals did not load." error={goals.error} onRetry={props.onRetry} />;
   }
 
   const data = goals.data;
@@ -47,11 +44,7 @@ export function Goals(props: { state: SiteState; onFilter?: (filter: Filter) => 
 
   const panelFrom = goals.from ?? state.from ?? state.stats?.from ?? 0;
   const panelTo = state.to ?? state.stats?.to ?? 0;
-  const clipped =
-    data.firstDay === null ||
-    (state.from !== null && data.firstDay > state.from) ||
-    state.range === "12m" ||
-    state.filterInfo?.clipped;
+  const note = rawDaysNote("Goals", state, data.firstDay, goals.from);
 
   const items: BarItem[] = rows.map((row) => ({
     id: row.name,
@@ -85,19 +78,21 @@ export function Goals(props: { state: SiteState; onFilter?: (filter: Filter) => 
         dimension="goals"
         nameLabel="Goal"
         valueLabel="Visitors"
-        rows={rows.map((r) => ({ name: r.name, value: r.visitors }))}
+        rows={rows.map((r) => ({ name: r.name, value: r.visitors, conversions: r.conversions }))}
+        extraColumns={[
+          {
+            label: "Conversions",
+            text: (r) => grouped(r.conversions),
+            csv: (r) => r.conversions,
+          },
+        ]}
         shared={false}
         site={state.site}
         from={panelFrom}
         to={panelTo}
       />
-      {clipped ? (
-        <p class="ledger-note">
-          {goals.from !== null ? `From ${isoOfDay(goals.from)}. ` : ""}
-          {FILTER_DAYS_NOTICE}
-        </p>
-      ) : null}
-      <p class="ledger-note">Rate: the percent of visitors who converted.</p>
+      {note ? <p class="ledger-note">{note}</p> : null}
+      <p class="ledger-note ledger-note--rate">Rate: the percent of visitors who converted.</p>
       {data.partial ? <p class="ledger-note">{FILTER_PARTIAL_NOTICE}</p> : null}
     </div>
   );

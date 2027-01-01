@@ -32,18 +32,18 @@ test("the switcher on the sites page says All sites and lists the sites", async 
   const button = page.getByRole("button", { name: "Site: all sites. Change the site." });
   await expect(button).toContainText("All sites");
   await button.click();
-  const menu = page.getByRole("menu", { name: "Sites" });
-  const landing = menu.getByRole("menuitem", { name: /landing/ });
+  const menu = page.getByRole("dialog", { name: "Sites" });
+  const landing = menu.getByRole("link", { name: /landing/ });
   await expect(landing).toContainText("landing.example");
   await expect(landing).toContainText(/\d/);
   await expect(landing).toHaveAttribute("href", /^\/site\/\?id=landing/);
-  await expect(menu.getByRole("menuitem", { name: "All sites" })).toHaveAttribute("href", /^\/(\?|$)/);
+  await expect(menu.getByRole("link", { name: "All sites" })).toHaveAttribute("href", /^\/(\?|$)/);
 });
 
 test("the switcher links keep ?canister=", async ({ page }) => {
   await page.goto("/?canister=aaaaa-aa");
   await page.getByRole("button", { name: /^Site:/ }).click();
-  const menu = page.getByRole("menu", { name: "Sites" });
-  await expect(menu.getByRole("menuitem", { name: /landing/ })).toHaveAttribute("href", /canister=aaaaa-aa/);
-  await expect(menu.getByRole("menuitem", { name: "All sites" })).toHaveAttribute("href", /canister=aaaaa-aa/);
+  const menu = page.getByRole("dialog", { name: "Sites" });
+  await expect(menu.getByRole("link", { name: /landing/ })).toHaveAttribute("href", /canister=aaaaa-aa/);
+  await expect(menu.getByRole("link", { name: "All sites" })).toHaveAttribute("href", /canister=aaaaa-aa/);
 });

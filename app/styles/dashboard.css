@@ -11,6 +11,8 @@ html:has(.dash) {
 
 /* The page */
 .dash {
+  /* The shared buttons and fields read this: one font on each page of the app. */
+  --font-sans: var(--font-dash);
   margin: 0;
   background: var(--dash-paper);
   color: var(--dash-ink);
@@ -19,6 +21,11 @@ html:has(.dash) {
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+}
+
+/* A control has the font of the browser until a rule says another one. */
+:where(.dash) :where(button, input, select, textarea) {
+  font-family: inherit;
 }
 
 .dash ::selection {
@@ -302,13 +309,12 @@ html:has(.dash) {
 
 /* A failed load after the first one: the message lies over the page, and the last good report stays. */
 .dash .dash-failed {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
   padding: var(--space-3) var(--space-4);
   border: 1px solid var(--dash-rule);
-  color: var(--dash-ink);
+}
+
+.dash .dash-failed .load-error {
+  margin: 0;
   font-size: var(--t-13);
 }
 
@@ -326,7 +332,25 @@ html:has(.dash) {
   overflow-wrap: anywhere;
 }
 
-.dash .dash-failed .state-details[open] {
+/* A part of a page that did not load: the sentence, Retry and Details in one row. */
+.dash .load-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-width: 0;
+  max-width: 100%;
+  margin-block: var(--space-2);
+  color: var(--dash-ink);
+  font-size: var(--t-14);
+  text-align: left;
+}
+
+.dash .load-error__text {
+  margin: 0;
+}
+
+.dash .load-error .state-details[open] {
   flex-basis: 100%;
 }
 
@@ -339,7 +363,7 @@ html:has(.dash) {
   padding: var(--space-2) var(--space-3);
   border-radius: 8px;
   background: var(--dash-ink);
-  color: var(--dash-bg);
+  color: var(--dash-paper);
   font-size: var(--t-13);
   text-decoration: none;
 }

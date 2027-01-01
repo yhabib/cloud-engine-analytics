@@ -92,6 +92,15 @@ test("at 390 px the strip shows two movers", async ({ page }) => {
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
+test("at 390 px a strip with one sentence leaves no empty room under it", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/site/?id=landing&range=12m");
+  await expect(page.locator(".movers-none")).toBeVisible();
+  const strip = await page.locator(".movers").boundingBox();
+  const slot = await page.locator(".movers-slot").boundingBox();
+  expect(slot?.height).toBe(strip?.height);
+});
+
 test("the first load keeps the room of the strip", async ({ page }) => {
   await page.goto("/site/?id=landing");
   await expect(page.locator(".mover")).toHaveCount(4);

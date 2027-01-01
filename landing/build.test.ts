@@ -132,26 +132,27 @@ test("build writes the redirect pages and no dashboard or settings bundles", asy
   }
 });
 
-test("build copies fonts, icon and _headers and emits Switzer @font-face rules", async () => {
+test("build copies fonts with their license, icon and _headers and emits Inter @font-face rules", async () => {
   const dir = mkdtempSync(join(tmpdir(), "landing-build-"));
   try {
     await build(dir, {});
     for (const w of [400, 500, 600]) {
-      const bytes = readFileSync(join(dir, "fonts", `switzer-${w}.woff2`));
+      const bytes = readFileSync(join(dir, "fonts", `inter-${w}.woff2`));
       assert.ok(bytes.length > 0);
       assert.equal(bytes.subarray(0, 4).toString("latin1"), "wOF2");
     }
+    assert.match(readFileSync(join(dir, "fonts", "OFL.txt"), "utf8"), /SIL OPEN FONT LICENSE Version 1\.1/);
     assert.deepEqual(readFileSync(join(dir, "icon.svg")), readFileSync(new URL("../design/icon.svg", import.meta.url)));
     assert.match(readFileSync(join(dir, "_headers"), "utf8"), /^\/fonts\/\*\n  Cache-Control: public, max-age=\d+$/m);
     assert.deepEqual(readFileSync(join(dir, "_headers")), readFileSync(new URL("./_headers", import.meta.url)));
     const css = readFileSync(join(dir, "styles.css"), "utf8");
     const fontFaces = css.match(/@font-face\s*{[^}]*}/g);
     assert.ok(fontFaces);
-    const rules = fontFaces.filter((r) => /font-family:\s*"Switzer"/.test(r));
+    const rules = fontFaces.filter((r) => /font-family:\s*"Inter"/.test(r));
     assert.equal(rules.length, 3);
     for (const r of rules) {
       assert.match(r, /font-display:\s*swap/);
-      assert.match(r, /url\("\/fonts\/switzer-(400|500|600)\.woff2"\)/);
+      assert.match(r, /url\("\/fonts\/inter-(400|500|600)\.woff2"\)/);
     }
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -307,13 +308,14 @@ test("renderLandFooter has the shared footer", () => {
       .replace(/<[^>]+>/g, "")
       .includes("Built by AI agents on icp-board, for cloud engines on the Internet Computer."),
   );
+  assert.ok(visibleText(renderLandFooter()).includes("A personal project by Yusef Habib. Not a DFINITY product."));
 });
 
 test("built pages open links to other hosts in a new tab and keep same-host links in the tab", async () => {
   const dir = mkdtempSync(join(tmpdir(), "landing-build-"));
   try {
     await build(dir, { APP_CANISTER_ID: "bbbbb-ccccc-ddddd-eeeee-cai" });
-    for (const page of ["index.html", "docs/index.html"]) {
+    for (const page of ["index.html", "404.html", "docs/index.html"]) {
       const pageUrl = `https://${L}.icp.net/${page === "index.html" ? "" : page}`;
       const out = readFileSync(join(dir, page), "utf8");
       const newTab = new Set<string>();
@@ -581,7 +583,7 @@ test("_headers: one day of cache for the files with no hash, no-cache for HTML, 
         .digest("hex")
         .slice(0, 12);
     let versioned = 0;
-    for (const page of ["index.html", "docs/index.html", "dashboard.html", "settings.html"]) {
+    for (const page of ["index.html", "404.html", "docs/index.html", "dashboard.html", "settings.html"]) {
       for (const t of startTags(readFileSync(join(dir, page), "utf8"))) {
         const ref =
           t.name === "script"
@@ -602,21 +604,38 @@ test("_headers: one day of cache for the files with no hash, no-cache for HTML, 
         }
       }
     }
-    assert.equal(versioned, 12);
+    assert.equal(versioned, 14);
     for (const f of cachedAssets) assert.equal(cache(`/${f}`), day, f);
     for (const f of ["ui/copy.js", "ui/html.js", "ui/theme.js"]) {
       assert.ok(existsSync(join(dir, f)), f);
       assert.equal(cache(`/${f}`), unversioned, f);
     }
-    for (const f of ["index.html", "docs/index.html", "dashboard.html", "settings.html"])
+    for (const f of ["index.html", "404.html", "docs/index.html", "dashboard.html", "settings.html"])
       assert.equal(cache(`/${f}`), "no-cache", f);
-    assert.equal(cache("/fonts/switzer-400.woff2"), "public, max-age=604800");
+    assert.equal(cache("/fonts/inter-400.woff2"), "public, max-age=604800");
     // Values of the same header join with a comma, so two matching blocks give a wrong value.
     for (const f of readdirSync(dir, { recursive: true }) as string[]) {
       const value = cache(`/${f.split(sep).join("/")}`);
       if (value !== undefined)
         assert.ok(["no-cache", day, unversioned, "public, max-age=604800"].includes(value), `${f}: ${value}`);
     }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("404.html, the page for a wrong address, has one h1 and links to the home page and the docs", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "landing-"));
+  try {
+    await build(dir);
+    const html = readFileSync(join(dir, "404.html"), "utf8");
+    assert.equal(html.match(/<h1/g)?.length, 1);
+    assert.match(html, /<title>Page not found: /);
+    const main = html.slice(html.indexOf("<main"), html.indexOf("</main>"));
+    assert.match(main, /href="\/"/);
+    assert.match(main, /href="\/docs\/"/);
+    // The anchors of the header are on the home page, not here.
+    assert.doesNotMatch(html, /href="#/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

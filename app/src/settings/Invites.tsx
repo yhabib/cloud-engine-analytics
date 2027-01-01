@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "preact/hooks";
 import { CommandBlock } from "../components/CopyButton.tsx";
-import { errorText } from "../lib/errors.ts";
+import { LoadError } from "../components/LoadError.tsx";
+import { errorDetails, errorText } from "../lib/errors.ts";
 import { endText, INVITE_DAYS, inviteLink, roleText } from "../lib/invite.ts";
 import type { FullClient, Invite } from "../lib/shared.ts";
 import { AddForm } from "./AddForm.tsx";
@@ -35,7 +36,7 @@ export function Invites(props: {
     try {
       setInvites(await client.listInvites());
     } catch (e) {
-      setError(errorText(e));
+      setError(errorDetails(e));
     }
   }, [client]);
 
@@ -163,14 +164,7 @@ export function Invites(props: {
         </div>
       )}
       {error ? (
-        <>
-          <p class="settings__error" role="alert">
-            {error}
-          </p>
-          <button type="button" class="button button--secondary" onClick={() => void load()}>
-            Retry
-          </button>
-        </>
+        <LoadError text="The open invites did not load." error={error} onRetry={() => void load()} />
       ) : (
         invites !== null &&
         invites.length > 0 && (
@@ -182,7 +176,9 @@ export function Invites(props: {
                   <tr>
                     <th>Role</th>
                     <th>Ends</th>
-                    <th />
+                    <th>
+                      <span class="visually-hidden">Actions</span>
+                    </th>
                   </tr>
                 </thead>
                 <tbody>

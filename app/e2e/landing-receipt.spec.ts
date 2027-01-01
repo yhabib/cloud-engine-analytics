@@ -7,6 +7,7 @@ test.describe("with a browser of its own", () => {
 
   test("the receipt shows the values of this browser", async ({ page }) => {
     await page.goto(`${base}/`);
+    await expect(page.locator("#receipt-time")).toHaveText(/^\d\d:\d\d$/);
     await expect(page.locator("#receipt-lang")).toHaveText("de-CH");
     await expect(page.locator("#receipt-tz")).toHaveText("Pacific/Auckland");
     await expect(page.locator("#receipt-page")).toHaveText("/");
@@ -22,7 +23,7 @@ test.describe("without JavaScript", () => {
     await page.goto(`${base}/`);
     await expect(page.locator("#receipt-page")).toHaveText("/");
     await expect(page.locator("#receipt-ref")).toHaveText("(direct)");
-    for (const id of ["lang", "tz", "device", "browser", "os"]) {
+    for (const id of ["time", "lang", "tz", "device", "browser", "os"]) {
       await expect(page.locator(`#receipt-${id}`)).toHaveText("-");
     }
   });

@@ -4,7 +4,9 @@ import { describe, expect, test } from "vitest";
 import {
   checkFunnel,
   checkGoal,
+  invalidField,
   isValidPathPattern,
+  keptError,
   isValidSiteId,
   normalizeOrigin,
   parseOrigins,
@@ -91,13 +93,35 @@ test("parsePathPatterns splits, dedupes, keeps order and reports invalid parts",
 
 test("create validation errors", () => {
   const sites = [{ id: "taken" }];
-  const idMsg = "A site ID is 1-64 characters of a-z, 0-9 and -.";
-  expect(validateCreate("Bad ID", "https://a.com", sites)).toEqual({ error: idMsg });
-  expect(validateCreate("", "https://a.com", sites)).toEqual({ error: idMsg });
-  expect(validateCreate("taken", "https://a.com", sites)).toEqual({ error: "A site with this ID already exists." });
+  expect(validateCreate("Bad ID", "https://a.com", sites)).toEqual({
+    error: "A site ID has 1 to 64 characters: lowercase letters, digits and hyphens.",
+    field: "id",
+  });
+  expect(validateCreate(" ", "", sites)).toEqual({
+    error: "Enter a site ID. It has 1 to 64 characters: lowercase letters, digits and hyphens.",
+    field: "id",
+  });
+  expect(validateCreate("taken", "https://a.com", sites)).toEqual({
+    error: "A site with this ID already exists.",
+    field: "id",
+  });
   const bad = validateCreate("ok", "https://a.com ftp://b.com nope", sites);
-  expect(bad).toEqual({ error: "Invalid origins: ftp://b.com, nope" });
-  expect(validateCreate("ok", "  \n ", sites)).toEqual({ error: "A site needs at least one origin." });
+  expect(bad).toEqual({ error: "Invalid origins: ftp://b.com, nope", field: "origins" });
+  expect(validateCreate("ok", "  \n ", sites)).toEqual({
+    error: "A site needs at least one origin.",
+    field: "origins",
+  });
+});
+
+test("a field is marked while the shown error is about it", () => {
+  const empty = validateCreate("", "");
+  const { error } = empty as { error: string };
+  expect(invalidField(error, empty, "id")).toBe(true);
+  expect(invalidField(error, empty, "origins")).toBeUndefined();
+  // No error on screen, an error of the canister, and a form that is correct now.
+  expect(invalidField("", empty, "id")).toBeUndefined();
+  expect(invalidField("site limit", empty, "id")).toBeUndefined();
+  expect(invalidField(error, validateCreate("shop", "https://shop.example"), "id")).toBeUndefined();
 });
 
 test("create validation returns the id and the origins", () => {
@@ -291,4 +315,11 @@ describe("checkFunnel", () => {
     expect(err("f", [ev("")])).toBe("A funnel has 2 to 8 steps.");
     expect(err("f", [ev(""), pa("x")])).toBe("Step 1: enter an event name.");
   });
+});
+
+test("an error stays only while it is true", () => {
+  const error = (validateCreate("A", "") as { error: string }).error;
+  expect(keptError(error, validateCreate("A b", ""))).toBe(error);
+  expect(keptError(error, validateCreate("shop", ""))).toBe("");
+  expect(keptError(error, validateCreate("shop", "https://shop.example"))).toBe("");
 });

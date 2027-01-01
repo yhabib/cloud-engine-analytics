@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "preact/hooks";
-import { errorMessage } from "../lib/errors.ts";
+import { errorMessage, isNotOwner } from "../lib/errors.ts";
 import { type AllSummary, overviewRange, type SiteSummary, summarize } from "../lib/overview.ts";
 import { loadHasOwner, ownerCheck, setNoAccessHint } from "../lib/owner-check.ts";
 import type { FullClient } from "../lib/shared.ts";
@@ -21,13 +21,16 @@ export type OverviewState =
   | { status: "not-owner" }
   | { status: "error"; error: string };
 
+const LOADING: OverviewState = { status: "loading" };
+
 // The host of the first origin that parses, or null.
 export function hostOf(origins: readonly string[]): string | null {
   return URL.parse(origins[0] ?? "")?.host || null;
 }
 
 export function useOverview(client: FullClient | null, signedIn: boolean): { state: OverviewState; retry: () => void } {
-  const [state, setState] = useState<OverviewState>({ status: "loading" });
+  // The answer and its client: after a change of the identity, the old answer says nothing.
+  const [held, setHeld] = useState<{ client: FullClient | null; state: OverviewState }>({ client, state: LOADING });
   const [attempt, setAttempt] = useState(0);
 
   const retry = useCallback(() => {
@@ -37,7 +40,8 @@ export function useOverview(client: FullClient | null, signedIn: boolean): { sta
   useEffect(() => {
     if (!client) return;
     let cancelled = false;
-    setState({ status: "loading" });
+    const setState = (state: OverviewState) => setHeld({ client, state });
+    setState(LOADING);
 
     (async () => {
       let ids: string[];
@@ -63,8 +67,7 @@ export function useOverview(client: FullClient | null, signedIn: boolean): { sta
         }
       } catch (error) {
         if (cancelled) return;
-        const raw = String((error && (error as { message?: unknown }).message) || error || "");
-        if (signedIn && /not an owner/i.test(raw)) {
+        if (signedIn && isNotOwner(error)) {
           // A viewer is not an owner, but the overview lists the sites the caller may read.
           try {
             // The owner block and the viewer note need to know if an owner exists, so they come in one step.
@@ -128,5 +131,5 @@ export function useOverview(client: FullClient | null, signedIn: boolean): { sta
     };
   }, [client, signedIn, attempt]);
 
-  return { state, retry };
+  return { state: held.client === client ? held.state : LOADING, retry };
 }

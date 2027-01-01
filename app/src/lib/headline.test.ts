@@ -99,7 +99,13 @@ test("subline: no previous data gives one sentence and no change", () => {
     rest: "No data in the period before.",
     best: "",
   });
-  // Two empty periods and a comparison that is off say nothing.
+  // The first day of a site: the full hours of today and the same hours yesterday are both empty.
+  for (const previous of [counts(0), {}])
+    assert.equal(
+      subline({ ...input, rangeId: "today", compared: "the same hours yesterday", current: {}, previous }).rest,
+      "No data in the period before.",
+    );
+  // An empty period with no answer for the period before, and a comparison that is off, say nothing.
   assert.deepEqual(subline({ ...input, current: counts(0) }), { change: null, rest: "", best: "" });
   assert.deepEqual(subline({ ...input, compared: null, current: counts(5) }), { change: null, rest: "", best: "" });
 });

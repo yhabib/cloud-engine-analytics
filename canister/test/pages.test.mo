@@ -55,11 +55,11 @@ assert pc(u, 0, "/b") == (1, 0);
 
 // 6. custom event and page view over the cap change nothing
 var c = record(Store.empty(), "v", 0, hit("/a"));
-let before = (day(c, 0).pages, c.lastPath);
+let before = (day(c, 0).pages, Store.session(c, "a").lastPath);
 c := record(c, "v", minNs, event("signup"));
-assert day(c, 0).pages == before.0 and c.lastPath == before.1;
+assert day(c, 0).pages == before.0 and Store.session(c, "a").lastPath == before.1;
 c := recordCapped(c, "new", 2 * minNs, hit("/z"), 1);
-assert day(c, 0).pages == before.0 and c.lastPath == before.1;
+assert day(c, 0).pages == before.0 and Store.session(c, "a").lastPath == before.1;
 assert pc(c, 0, "/a") == (1, 1);
 
 // 7. sums equal the day totals for a mixed sequence
@@ -78,7 +78,7 @@ assert bounces == day(m, 0).total.bounces;
 // 8. day change: new session, nothing subtracted from the day before
 var d = record(Store.empty(), "v", 0, hit("/a"));
 d := record(d, "v", dayNs + minNs, hit("/b"));
-assert d.lastPath.size() == 1;
+assert Store.session(d, "a").lastPath.size() == 1;
 assert pc(d, 0, "/a") == (1, 1);
 assert pc(d, 1, "/b") == (1, 1);
 
@@ -89,4 +89,4 @@ while (i < Store.maxKeys) { f := record(f, "v" # Nat.toText(i), 0, hit("/p" # Na
 f := record(f, "x", minNs, hit("/new"));
 assert pc(f, 0, "(other)") == (1, 1);
 assert pc(f, 0, "/new") == (0, 0);
-assert PureMap.get(f.lastPath, Text.compare, "a\nx") == ?"(other)";
+assert PureMap.get(Store.session(f, "a").lastPath, Text.compare, "a\nx") == ?"(other)";

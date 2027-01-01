@@ -18,6 +18,16 @@ export type MenuHandle = { open(): void };
 const GAP = 8;
 const TYPE_AHEAD_MS = 700;
 
+// The `beforetoggle` listener of a menu. It is hidden until it is measured and placed, so it never shows in the wrong
+// place. Its `toggle` listener places it and shows it.
+export function hideUntilPlaced(e: Event): void {
+  if ((e as ToggleEvent).newState !== "open") return;
+  const { style } = e.currentTarget as HTMLElement;
+  style.visibility = "hidden";
+  style.left = "0px";
+  style.top = "0px";
+}
+
 // Puts a fixed box below the trigger, or above it when there is more room there,
 // and keeps it inside the viewport: pulled left when it would pass the right edge,
 // scrolled when it is taller than the room. A trigger in the right half of the page
@@ -105,13 +115,6 @@ export function Menu(props: {
   useEffect(() => {
     const el = menu.current;
     if (!el) return;
-    const onBefore = (e: Event) => {
-      if ((e as ToggleEvent).newState !== "open" || !trigger.current) return;
-      // Hidden until it is measured and placed, so it never shows in the wrong place.
-      el.style.visibility = "hidden";
-      el.style.left = "0px";
-      el.style.top = "0px";
-    };
     const onToggle = (e: Event) => {
       const next = (e as ToggleEvent).newState === "open";
       setOpen(next);
@@ -121,10 +124,10 @@ export function Menu(props: {
       const all = buttons();
       (all.find((b) => b.getAttribute("aria-checked") === "true") ?? all[0])?.focus();
     };
-    el.addEventListener("beforetoggle", onBefore);
+    el.addEventListener("beforetoggle", hideUntilPlaced);
     el.addEventListener("toggle", onToggle);
     return () => {
-      el.removeEventListener("beforetoggle", onBefore);
+      el.removeEventListener("beforetoggle", hideUntilPlaced);
       el.removeEventListener("toggle", onToggle);
     };
   }, [buttons]);

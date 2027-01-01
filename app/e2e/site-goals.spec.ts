@@ -107,5 +107,7 @@ test("site goals: Details dialog lists goals and downloads CSV", async ({ page }
     dialog.getByRole("button", { name: "Download CSV" }).click(),
   ]);
   expect(download.suggestedFilename()).toMatch(/^landing-goals-\d{4}-\d{2}-\d{2}-\d{4}-\d{2}-\d{2}\.csv$/);
-  expect(await readFile(await download.path(), "utf8")).toBe("\uFEFFGoal,Visitors\r\nSignup,3\r\nDocs,2\r\n");
+  expect(await readFile(await download.path(), "utf8")).toBe(
+    "\uFEFFGoal,Visitors,Conversions\r\nSignup,3,5\r\nDocs,2,4\r\n",
+  );
 });

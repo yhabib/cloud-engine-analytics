@@ -114,7 +114,8 @@ export function subline(input: {
   const { compared } = input;
   const best = COUNTS.has(input.metric) ? bestDay(input.series ?? [], input.metric) : "";
   const change = compared ? tileChange(input.current, input.previous, input.metric) : null;
-  if (compared && isEmpty(input.previous) && !isEmpty(input.current))
+  // The line of today compares full hours only. They can be empty while the hour that runs has data.
+  if (compared && isEmpty(input.previous) && (input.previous || !isEmpty(input.current)))
     return { ...none, rest: `${NO_DATA_BEFORE}.`, best };
   if (!compared || !change || change.direction === "new") return { ...none, best };
   if (change.pct === 0)

@@ -114,7 +114,7 @@ export function axisLabels(
   series: readonly Bucket[],
   rangeId: string,
   { kind, zone, site = UTC_SITE_ZONE }: AxisOptions = {},
-) {
+): { text: string; end: boolean }[] {
   const n = series.length;
   const k = kind ?? seriesKind(rangeId);
   if (k === "hour") {
@@ -129,7 +129,7 @@ export function axisLabels(
     );
   }
   if (rangeId === "custom") {
-    const step = k === "month" ? 1 : n <= 7 ? 1 : 7;
+    const step = k === "month" || n <= 7 ? 1 : 7;
     const fmt = k === "month" ? shortMonth : shortDate;
     return series.map((b, i) => ({
       text: i % step === 0 ? fmt.format(new Date(Number(b.start) * DAY_MS)) : "",

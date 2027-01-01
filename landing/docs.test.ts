@@ -202,12 +202,12 @@ test("links to the script snippet and deletion instructions without repeating th
   assert.doesNotMatch(text, /older events keep their count|the month of the upgrade has partial event visitors/);
 });
 
-test("the stores section and the README name the ic_env cookie", () => {
+test("the stores section and docs/canister.md name the ic_env cookie", () => {
   const sentence =
     "The asset canister of the platform adds one technical cookie, ic_env, to the HTML pages of the dashboard and of the landing page. It holds the public key of the network and canister IDs, the same for each visitor. The dashboard reads it to find its backend canister. The script and the beacon set no cookie and read none, so your own pages get none from the analytics.";
   // visibleText puts a space after an inline element.
   assert.ok(visibleText(sectionOf("stores-title")).replaceAll(" ,", ",").includes(sentence));
-  assert.ok(readme.replaceAll("`", "").includes(sentence));
+  assert.ok(canisterDocs.replaceAll("`", "").includes(sentence));
 });
 
 test("docs.css wraps a long line of a code block", () => {
@@ -243,8 +243,16 @@ const CHECKOUT = `git checkout "$(git tag --list 'v*' --sort=-v:refname | head -
 
 const BUNDLE_URL =
   "https://github.com/yhabib/cloud-engine-analytics/releases/latest/download/cloud-engine-analytics.icp";
+const SUMS_URL = "https://github.com/yhabib/cloud-engine-analytics/releases/latest/download/SHA256SUMS";
 const readme = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "README.md"), "utf8");
-const readmeBlocks = [...readme.matchAll(/```sh\n([\s\S]*?)\n```/g)].map((m) => m[1]);
+const canisterDocs = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "docs", "canister.md"), "utf8");
+// A block inside a list item has the indent of the item on each line.
+const readmeBlocks = [...readme.matchAll(/^( *)```sh\n([\s\S]*?)\n\1```/gm)].map((m) =>
+  m[2]
+    .split("\n")
+    .map((line) => line.slice(m[1].length))
+    .join("\n"),
+);
 const decode = (t: string): string =>
   t
     .replace(/&lt;/g, "<")
@@ -306,7 +314,15 @@ test("the install section has the steps, commands and copy buttons", () => {
     .map((t) => t.attrs.id)
     .filter((id): id is string => typeof id === "string");
   assert.ok(ids.length >= 5);
-  for (const id of ["docs-bundle", "docs-upgrade", "docs-upgrade-source", "docs-restore-ids"])
+  for (const id of [
+    "docs-identity",
+    "docs-download",
+    "docs-bundle",
+    "docs-upgrade",
+    "docs-upgrade-upload",
+    "docs-upgrade-source",
+    "docs-restore-ids",
+  ])
     assert.ok(ids.includes(id), id);
   for (const id of ids) {
     assert.ok(
@@ -317,16 +333,25 @@ test("the install section has the steps, commands and copy buttons", () => {
 });
 
 test("the README bundle blocks equal the docs bundle blocks", () => {
-  const install = readmeBlocks.filter(
-    (b) => b.includes("releases/latest/download/cloud-engine-analytics.icp") && b.includes("icp deploy -e ic --engine"),
+  for (const id of [
+    "docs-identity",
+    "docs-download",
+    "docs-bundle",
+    "docs-upgrade",
+    "docs-upgrade-upload",
+    "docs-restore-ids",
+  ])
+    assert.equal(readmeBlocks.filter((b) => b === blockText(id)).length, 1, id);
+});
+
+test("the upgrade removes the old bundle files and never the folder with the canister IDs", () => {
+  const removed = blockText("docs-upgrade").match(/^rm .*$/gm);
+  assert.deepEqual(removed, ["rm -rf analytics/canisters analytics/plugins"]);
+  // A failed check of the download stops the commands that change the folder.
+  assert.match(
+    blockText("docs-upgrade"),
+    /^sha256sum --ignore-missing -c SHA256SUMS && \{\nrm [\s\S]*\nicp deploy -e ic\n\}$/m,
   );
-  assert.equal(install.length, 1);
-  assert.equal(install[0], blockText("docs-bundle"));
-  const upgrade = readmeBlocks.filter(
-    (b) => b.includes("releases/latest/download/cloud-engine-analytics.icp") && !b.includes("--engine"),
-  );
-  assert.equal(upgrade.length, 1);
-  assert.equal(upgrade[0], blockText("docs-upgrade"));
 });
 
 test("the drag and drop path links the bundle and the release page", () => {
@@ -340,7 +365,7 @@ test("the drag and drop path links the bundle and the release page", () => {
   assert.ok(readme.includes(`1. Download [the newest bundle](${BUNDLE_URL})`));
 });
 
-test("every release download URL is the bundle URL", () => {
+test("every release download URL is the bundle or its checksums", () => {
   for (const [name, content] of [
     ["README.md", readme],
     ["docs page", html],
@@ -348,7 +373,10 @@ test("every release download URL is the bundle URL", () => {
     const urls = content.match(/\/releases\/(?:latest\/)?download\/[^\s"'`)<]*/g) ?? [];
     assert.ok(urls.length > 0, name);
     for (const u of urls)
-      assert.equal(`https://github.com/yhabib/cloud-engine-analytics${u}`, BUNDLE_URL, `${name}: ${u}`);
+      assert.ok(
+        [BUNDLE_URL, SUMS_URL].includes(`https://github.com/yhabib/cloud-engine-analytics${u}`),
+        `${name}: ${u}`,
+      );
     assert.ok(!/releases\/(?:latest\/)?download(?![\/])/.test(content), name);
   }
 });
@@ -535,9 +563,10 @@ test("has a countries-from-ip section that names the gateway header", () => {
   assert.ok(!secText.includes("geo-update"));
 });
 
-test("the landing docs and README describe IP countries and time zone fallback", () => {
+test("the landing docs and the repository docs describe IP countries and time zone fallback", () => {
   assert.ok(text.includes("f.country=FR"));
   assert.ok(!text.includes("The dashboard still shows the approximate country from the time zone for now."));
-  assert.ok(readme.split("\n").includes("## Countries from IP"));
-  assert.ok(!readme.includes("Countries are approximate: they come from the visitor's time zone"));
+  assert.ok(canisterDocs.split("\n").includes("## Countries from IP"));
+  for (const md of [readme, canisterDocs])
+    assert.ok(!md.includes("Countries are approximate: they come from the visitor's time zone"));
 });

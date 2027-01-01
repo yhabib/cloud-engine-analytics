@@ -4,6 +4,8 @@ import { mount, receiptOf, type ReceiptInput } from "./receipt.ts";
 
 const base: ReceiptInput = {
   pathname: "/",
+  search: "",
+  now: Date.UTC(2026, 0, 2, 9, 5, 59),
   referrer: "",
   host: "example.com",
   language: "en",
@@ -25,6 +27,16 @@ test("page", () => {
   assert.equal(of({ pathname: "/a#b" }).page, "/a");
   assert.equal(of({ pathname: "/a?b" }).page, "/a");
   assert.equal(of({ pathname: "" }).page, "/");
+});
+
+test("the minute is in UTC", () => {
+  assert.equal(of({}).time, "09:05");
+});
+
+test("campaign tags are stored like the canister stores them", () => {
+  assert.deepEqual([of({}).utm, of({}).refTag], ["(none)", "(none)"]);
+  const r = of({ search: "?utm_source=News&utm_medium=&utm_campaign=May%20Sale&ref=HN" });
+  assert.deepEqual([r.utm, r.refTag], ["news / may sale", "hn"]);
 });
 
 test("language and time zone", () => {
@@ -128,7 +140,7 @@ class El {
   style = { setProperty: (k: string, v: string) => void this.props.set(k, v) };
 }
 
-const ids = ["page", "ref", "lang", "tz", "device", "browser", "os"];
+const ids = ["time", "page", "ref", "utm", "reftag", "lang", "tz", "device", "browser", "os"];
 
 function setup(opts: { slip?: boolean; webdriver?: boolean; io?: boolean } = {}) {
   const slip = new El();
@@ -177,11 +189,22 @@ function setup(opts: { slip?: boolean; webdriver?: boolean; io?: boolean } = {})
   };
 }
 
-test("mount fills the seven cells", () => {
+test("mount fills the ten cells", () => {
   const s = setup();
   s.run();
   const text = ids.map((i) => s.cells.get(`#receipt-${i}`)!.textContent);
-  assert.deepEqual(text, ["/docs/", "news.ycombinator.com", "de-CH", "Europe/Zurich", "desktop", "Chrome", "Windows"]);
+  assert.deepEqual(text, [
+    "09:05",
+    "/docs/",
+    "news.ycombinator.com",
+    "(none)",
+    "(none)",
+    "de-CH",
+    "Europe/Zurich",
+    "desktop",
+    "Chrome",
+    "Windows",
+  ]);
 });
 
 test("mount does nothing without a slip", () => {

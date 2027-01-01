@@ -27,7 +27,7 @@ export function Movers(props: { state: SiteState; stats: SiteStats; onFilter?: (
         What changed
       </h2>
       {all.length === 0 && (
-        <p class="movers-none">
+        <p class={known ? "movers-none" : "movers-none movers-none--unread"}>
           {known
             ? "Nothing changed much against the period before."
             : "The rows of the period before are not available."}

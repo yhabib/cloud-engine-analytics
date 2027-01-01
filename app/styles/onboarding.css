@@ -72,6 +72,7 @@
   cursor: progress;
 }
 
+.dash .owner-sites,
 .owner-steps a {
   color: inherit;
   text-decoration: underline;
@@ -180,10 +181,40 @@
   gap: var(--space-2);
 }
 
+/* The height of the button beside it. The basis is the width of a code: with less room, the button goes under it. */
 .owner-code__row .input {
-  flex: 1 1 22rem;
+  flex: 1 1 calc(40ch + 2 * var(--space-3));
   min-width: 0;
+  height: var(--control-height);
+  padding-block: 0;
   font-family: var(--font-mono, ui-monospace, monospace);
+  line-height: calc(var(--control-height) - 2px);
+  resize: none;
+  word-break: break-all;
+}
+
+/* A phone: 4 of the 8 groups on each line. */
+@media (max-width: 599.98px) {
+  .owner-code__row .input {
+    flex: none;
+    box-sizing: content-box;
+    width: 19.6ch;
+    height: 2lh;
+    padding-block: var(--space-3);
+    line-height: 1.4;
+    letter-spacing: -0.02em;
+  }
+}
+
+/* The smallest phone: the card gives its room to the field, so the 4 groups stay in the text column. */
+@media (max-width: 359.98px) {
+  .dash .dashboard__state.owner-setup {
+    padding-inline: var(--space-4);
+  }
+
+  .owner-code__row .input {
+    padding-inline: var(--space-2);
+  }
 }
 
 .dash .dashboard__state .owner-code__row .button {
@@ -269,6 +300,10 @@
   color: var(--dash-ink);
   border-color: color-mix(in srgb, var(--dash-ink) 20%, transparent);
   font-family: var(--font-dash);
+}
+
+.first-site .input[aria-invalid="true"] {
+  border-color: var(--dash-alert);
 }
 
 .first-site .settings__error {

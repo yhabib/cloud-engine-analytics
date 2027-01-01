@@ -55,6 +55,21 @@ func rec(s : Store.State, site : Text, v : Text, t : Int, today : Nat) : (Store.
 func storeDays(s : Store.State, site : Text) : [Nat] =
   Array.map<(Nat, Types.Day), Nat>(Store.days(s, site, 0, 100_000), func((d, _)) = d);
 
+// The session state of all sites in one.
+func all(s : Store.State) : Store.Session {
+  var last = PureMap.empty<Text, Int>();
+  var lastPath = PureMap.empty<Text, Text>();
+  var seen = PureSet.empty<Text>();
+  var bouncing = PureSet.empty<Text>();
+  for (x in PureMap.values(s.sessions)) {
+    for ((k, v) in PureMap.entries(x.last)) last := PureMap.add(last, Text.compare, k, v);
+    for ((k, v) in PureMap.entries(x.lastPath)) lastPath := PureMap.add(lastPath, Text.compare, k, v);
+    seen := PureSet.union(seen, x.seen, Text.compare);
+    bouncing := PureSet.union(bouncing, x.bouncing, Text.compare);
+  };
+  { last; lastPath; seen; bouncing };
+};
+
 suite("Store per site", func() {
   let t = 1000 * dayNs + 5 * 3600 * secNs;
   test("recordCountedOn stores under today and leaves day", func() {
@@ -71,11 +86,11 @@ suite("Store per site", func() {
     s := rec(s, "b", "v", t, 1000).0;
     s := rec(s, "a", "v", t + secNs, 1000).0;
     let r = Store.resetSite(s, "a", 1000);
-    assert PureMap.size(r.last) == 1 and PureMap.size(r.lastPath) == 1;
-    for ((k, _) in PureMap.entries(r.last)) assert not hasPrefix(k, "a\n");
-    for (k in PureSet.values(r.seen)) assert not hasPrefix(k, "a\n");
-    for (k in PureSet.values(r.bouncing)) assert not hasPrefix(k, "a\n");
-    assert PureSet.size(r.seen) > 0;
+    assert PureMap.size(all(r).last) == 1 and PureMap.size(all(r).lastPath) == 1;
+    for ((k, _) in PureMap.entries(all(r).last)) assert not hasPrefix(k, "a\n");
+    for (k in PureSet.values(all(r).seen)) assert not hasPrefix(k, "a\n");
+    for (k in PureSet.values(all(r).bouncing)) assert not hasPrefix(k, "a\n");
+    assert PureSet.size(all(r).seen) > 0;
     assert r.day == s.day;
     let (_, ca) = rec(r, "a", "v", t + 2 * secNs, 1000);
     assert ca.visitors == 1 and ca.sessions == 1;
@@ -128,7 +143,8 @@ suite("Hits per site", func() {
     // a's local midnight passes: a is reset and records on the next day
     let r = Hits.resetSite(s, "a", day + 1);
     assert r.day == s.day;
-    assert PureMap.size(r.visitors) == 2;
+    assert PureMap.isEmpty(Hits.numbers(r, "a"));
+    assert PureMap.size(Hits.numbers(r, "b")) == 2;
     let start2 = start + 86400;
     let r2 = Hits.recordOn(r, "a", "v3", startNs + 86400 * secNs, day + 1, start2, pv("/"), true, big);
     let ra = rowsHits(r2, "a", day + 1);

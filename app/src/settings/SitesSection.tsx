@@ -4,13 +4,14 @@ import { CopyButton } from "../components/CopyButton.tsx";
 import { Dialog } from "../components/Dialog.tsx";
 import { InstallTag } from "../components/InstallTag.tsx";
 import { pageCanisterId } from "../lib/canister-id.ts";
-import { errorText } from "../lib/errors.ts";
+import { LoadError } from "../components/LoadError.tsx";
+import { errorDetails, errorText } from "../lib/errors.ts";
 import { opensAddSite, shareLink } from "../lib/links.ts";
 import type { FullClient, SiteInfo } from "../lib/shared.ts";
 import { needsRefresh, offsetAt, offsetLabel, zoneOffsets } from "../lib/zone-offsets.ts";
 import { AddForm } from "./AddForm.tsx";
 import { TimeZoneDialog } from "./TimeZoneDialog.tsx";
-import { parseOrigins, parsePathPatterns, validateCreate } from "../lib/validate.ts";
+import { invalidField, keptError, parseOrigins, parsePathPatterns, validateCreate } from "../lib/validate.ts";
 
 export type Site = SiteInfo & { pathPatterns?: string[] };
 type Result = { error: string } | { id: string };
@@ -268,7 +269,7 @@ export function SitesSection({ client, sites, canister, refreshSites, notify }: 
       setZones((m) => ({ ...m, [site]: z }));
       return;
     } catch (e) {
-      setZones((m) => ({ ...m, [site]: { error: errorText(e) } }));
+      setZones((m) => ({ ...m, [site]: { error: errorDetails(e) } }));
     }
   }
 
@@ -294,7 +295,7 @@ export function SitesSection({ client, sites, canister, refreshSites, notify }: 
           }
         })
         .catch((e) => {
-          if (live) setZones((m) => ({ ...m, [site]: { error: errorText(e) } }));
+          if (live) setZones((m) => ({ ...m, [site]: { error: errorDetails(e) } }));
         });
     }
     return () => {
@@ -315,16 +316,22 @@ export function SitesSection({ client, sites, canister, refreshSites, notify }: 
   }
   const toResult = (siteId: string, error: string | null): Result => (error === null ? { id: siteId } : { error });
 
+  function edit(nextId: string, nextOrigins: string) {
+    setId(nextId);
+    setOrigins(nextOrigins);
+    if (formError) setFormError(keptError(formError, validateCreate(nextId, nextOrigins, sites)));
+  }
+
+  const check = validateCreate(id, origins, sites);
   async function create(event: Event) {
     event.preventDefault();
     setFormError("");
-    const v = validateCreate(id, origins, sites);
-    if ("error" in v) {
-      setFormError(v.error);
+    if ("error" in check) {
+      setFormError(check.error);
       return;
     }
     setCreating(true);
-    const error = await attempt(() => client.addSite(v.id, v.origins), `Site ${v.id} created.`);
+    const error = await attempt(() => client.addSite(check.id, check.origins), `Site ${check.id} created.`);
     setCreating(false);
     if (error === null) {
       setId("");
@@ -462,7 +469,7 @@ export function SitesSection({ client, sites, canister, refreshSites, notify }: 
           ) : (
             <>
               <p class="field__hint" id="public-hint">
-                Anyone with the link can read the stats.
+                Anyone with the link can read the stats, goals, funnels, event properties and revenue of a public site.
               </p>
               <div class="table-wrap">
                 <table class="table">
@@ -473,7 +480,9 @@ export function SitesSection({ client, sites, canister, refreshSites, notify }: 
                       <th>Path patterns</th>
                       <th>Time zone</th>
                       <th>Public</th>
-                      <th />
+                      <th>
+                        <span class="visually-hidden">Actions</span>
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
@@ -518,9 +527,12 @@ export function SitesSection({ client, sites, canister, refreshSites, notify }: 
                                 );
                               if ("error" in z)
                                 return (
-                                  <span class="settings__error" role="alert">
-                                    Time zone unavailable: {z.error}
-                                  </span>
+                                  <LoadError
+                                    text="The time zone did not load."
+                                    error={z.error}
+                                    retryLabel={`Retry: load the time zone of ${s.id}`}
+                                    onRetry={() => void loadZone(s.id)}
+                                  />
                                 );
                               return (
                                 <>
@@ -609,15 +621,9 @@ export function SitesSection({ client, sites, canister, refreshSites, notify }: 
               </div>
             </>
           )}
-        </div>
-      </div>
-      <AddForm id="add-site" label="Add a site" open={adding} onOpen={() => setAdding(true)}>
-        <div class="card">
-          <div class="card__header">
-            <h3 class="card__title">Add a site</h3>
-          </div>
-          <div class="card__body">
+          <AddForm id="add-site" label="Add a site" open={adding} onOpen={() => setAdding(true)}>
             <form class="settings__form" noValidate onSubmit={create}>
+              <h3 class="card__title">Add a site</h3>
               <div class="field">
                 <label class="field__label" for="site-id-input">
                   Site ID
@@ -628,8 +634,9 @@ export function SitesSection({ client, sites, canister, refreshSites, notify }: 
                   name="id"
                   autocomplete="off"
                   required
+                  aria-invalid={invalidField(formError, check, "id")}
                   value={id}
-                  onInput={(e) => setId(e.currentTarget.value)}
+                  onInput={(e) => edit(e.currentTarget.value, origins)}
                 />
               </div>
               <div class="field">
@@ -641,8 +648,9 @@ export function SitesSection({ client, sites, canister, refreshSites, notify }: 
                   id="site-origins-input"
                   name="origins"
                   rows={3}
+                  aria-invalid={invalidField(formError, check, "origins")}
                   value={origins}
-                  onInput={(e) => setOrigins(e.currentTarget.value)}
+                  onInput={(e) => edit(id, e.currentTarget.value)}
                 />
                 <span class="field__hint">One origin per line, like https://example.com</span>
               </div>
@@ -658,9 +666,9 @@ export function SitesSection({ client, sites, canister, refreshSites, notify }: 
                 </button>
               </div>
             </form>
-          </div>
+          </AddForm>
         </div>
-      </AddForm>
+      </div>
       <Dialog open={dialog !== null} onClose={close} title={title}>
         {content}
       </Dialog>

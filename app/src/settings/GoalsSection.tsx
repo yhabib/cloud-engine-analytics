@@ -1,6 +1,7 @@
 import type { Goal } from "@cloud-engine-analytics/shared/api-types.ts";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { errorText } from "../lib/errors.ts";
+import { LoadError } from "../components/LoadError.tsx";
+import { errorDetails, errorText } from "../lib/errors.ts";
 import { goalsSiteOfHash } from "../lib/links.ts";
 import type { FullClient } from "../lib/shared.ts";
 import { checkGoal } from "../lib/validate.ts";
@@ -51,7 +52,7 @@ export function GoalsSection(props: { client: FullClient; sites: { id: string }[
     setFormError("");
     client.listGoals(site).then(
       (goals) => live && setList({ loading: false, error: "", goals }),
-      (e) => live && setList({ loading: false, error: errorText(e), goals: [] }),
+      (e) => live && setList({ loading: false, error: errorDetails(e), goals: [] }),
     );
     return () => {
       live = false;
@@ -106,12 +107,14 @@ export function GoalsSection(props: { client: FullClient; sites: { id: string }[
       <h2 class="settings__heading">Goals</h2>
       <div class="card">
         <div class="card__body">
-          <p>A goal counts the visitors who send a custom event or open a page. The site page shows its conversions.</p>
+          <p class="field__hint">
+            A goal counts the visitors who send a custom event or open a page. The site page shows its conversions.
+          </p>
           {site === null ? (
             <p>No sites yet.</p>
           ) : (
             <>
-              <div class="field">
+              <div class="settings__pick">
                 <div class="field">
                   <label class="field__label" for="goals-site">
                     Site
@@ -133,42 +136,36 @@ export function GoalsSection(props: { client: FullClient; sites: { id: string }[
                   {list.loading ? (
                     <p role="status">Loading goals...</p>
                   ) : list.error ? (
-                    <>
-                      <p class="settings__error" role="alert">
-                        {list.error}
-                      </p>
-                      <button
-                        type="button"
-                        class="button button--secondary"
-                        disabled={loading}
-                        onClick={() => setReload((n) => n + 1)}
-                      >
-                        Retry
-                      </button>
-                    </>
+                    <LoadError
+                      text="The goals did not load."
+                      error={list.error}
+                      onRetry={() => setReload((n) => n + 1)}
+                    />
                   ) : list.goals.length === 0 ? (
                     <p>No goals yet.</p>
                   ) : (
                     <div class="table-wrap">
-                      <table class="table">
+                      <table class="table table--stack">
                         <thead>
                           <tr>
                             <th>Name</th>
                             <th>Kind</th>
                             <th>Event or path</th>
                             <th>Currency</th>
-                            <th />
+                            <th>
+                              <span class="visually-hidden">Actions</span>
+                            </th>
                           </tr>
                         </thead>
                         <tbody>
                           {list.goals.map((g) => (
                             <tr key={g.name}>
                               <td>{g.name}</td>
-                              <td>{"event" in g.kind ? "Custom event" : "Page path"}</td>
-                              <td>
+                              <td data-label="Kind">{"event" in g.kind ? "Custom event" : "Page path"}</td>
+                              <td data-label="Event or path">
                                 <code>{"event" in g.kind ? g.kind.event : g.kind.path}</code>
                               </td>
-                              <td>{g.currency ?? ""}</td>
+                              <td data-label="Currency">{g.currency ?? ""}</td>
                               <td>
                                 <button
                                   type="button"

@@ -290,7 +290,8 @@ test("the panel is complete with no data, before the numbers arrive, and when th
   assert.doesNotMatch(loading, /land-panel-note|Today/);
   // build.ts puts the frame in the page: it has no inline style, and no "%" that looks like a placeholder.
   assert.doesNotMatch(loading, /style=|%/);
-  assert.match(failed, /<span class="land-panel-note">The numbers are not available now\.<\/span>/);
+  assert.match(failed, /<span class="land-panel-live">The numbers of this page are not available now\.<\/span>/);
+  assert.doesNotMatch(failed, /Live\./);
   assert.match(failed, /<strong>–<\/strong>/);
 });
 

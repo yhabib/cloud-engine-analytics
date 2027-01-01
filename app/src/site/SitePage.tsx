@@ -3,16 +3,17 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { Footer } from "../components/Footer.tsx";
 import { SiteSwitcher, type SiteSwitcherHandle } from "../components/SiteSwitcher.tsx";
-import { Notice } from "../components/Notice.tsx";
+import { LoadError } from "../components/LoadError.tsx";
+import { AllSites, NoPage, Notice } from "../components/Notice.tsx";
 import { Notices } from "../components/Notices.tsx";
 import { PaletteHost, usePalette } from "../components/PaletteHost.tsx";
-import { signedInHint, useAuth } from "../components/useAuth.ts";
+import { useAuth } from "../components/useAuth.ts";
+import { signedInHint } from "../lib/hints.ts";
 import { useClient } from "../components/useClient.ts";
 import { ownerCheck, setNoAccessHint } from "../lib/owner-check.ts";
 import { pageCanisterId } from "../lib/canister-id.ts";
 import { docsUrl } from "../lib/docs-url.ts";
-import { NO_SITE, NOT_PUBLIC } from "../lib/errors.ts";
-import { FILTER_RANGE_TOO_LARGE } from "../lib/filters.ts";
+import { FILTER_RANGE_TOO_LARGE, NO_SITE, NOT_PUBLIC } from "../lib/errors.ts";
 import { canisterParam } from "../lib/links.ts";
 import { kindOf } from "../lib/series.ts";
 import { readShape, shapeState } from "../lib/shape.ts";
@@ -47,11 +48,6 @@ import { useSite } from "./useSite.ts";
 
 const NO_CANISTER =
   "This app does not know its analytics canister. Build it with ANALYTICS_CANISTER_ID, deploy it with icp deploy next to the analytics canister, or add ?canister=<canister-id> to the address for development.";
-const NO_PAGE = "This page does not exist.";
-
-const allSites = (text: string, canister?: string) => (
-  <Notice text={text} action={{ label: "Show all sites", href: sitePath(null, { canister }) }} />
-);
 
 // The route decides; the hooks of a site live in SiteView.
 export function SitePage() {
@@ -66,14 +62,14 @@ function NotFound() {
   return (
     <>
       <div class="dash-wrap">
-        <AppHeader page="dashboard" auth={auth} />
+        <AppHeader auth={auth} />
         <Notices>
           <LazyMemoryWarning client={client} signedIn={auth.signedIn} />
         </Notices>
         <h1 class="visually-hidden">Dashboard</h1>
       </div>
       <main class="dash-wrap dash-main" id="content" tabIndex={-1}>
-        {allSites(NO_PAGE, canisterParam(location.search) ?? undefined)}
+        <NoPage />
       </main>
       <Footer client={client} />
     </>
@@ -232,6 +228,7 @@ function SiteView({ site }: { site: string }) {
         canisterId={canisterId}
         principal={auth.principal}
         onRetry={actions.retry}
+        place="site"
         checking
       />
     );
@@ -249,7 +246,7 @@ function SiteView({ site }: { site: string }) {
   } else if (stats) {
     body = <ReportFrame state={state} movers={moversDue(state, view) !== "off"} />;
   } else if (status === "not-found") {
-    body = allSites(NO_SITE, canister ?? undefined);
+    body = <AllSites text={NO_SITE} />;
   } else if (status === "waiting") {
     body = <LazyWaiting site={site} canisterId={canisterId} client={client} />;
   } else if (status === "error") {
@@ -257,20 +254,17 @@ function SiteView({ site }: { site: string }) {
     const notPublic = err === NOT_PUBLIC;
     body =
       err === FILTER_RANGE_TOO_LARGE || (notPublic && !auth.signedIn) ? (
-        <Notice text={err} />
+        <Notice text={err} auth={notPublic ? auth : undefined} />
       ) : notPublic && !state.owner ? (
-        <LazyOwnerSetup client={client} canisterId={canisterId} principal={auth.principal} onRetry={actions.retry} />
+        <LazyOwnerSetup
+          client={client}
+          canisterId={canisterId}
+          principal={auth.principal}
+          onRetry={actions.retry}
+          place="site"
+        />
       ) : (
-        <div class="dashboard__state dashboard__state--error" role="alert">
-          <p class="state-lead">The data did not load.</p>
-          <button type="button" class="button" onClick={actions.retry}>
-            Retry
-          </button>
-          <details class="state-details">
-            <summary>Details</summary>
-            <p>{err}</p>
-          </details>
-        </div>
+        <LoadError block text="The data did not load." error={err} onRetry={actions.retry} />
       );
   } else {
     body = <ReportFrame state={state} movers={moversDue(state, view) !== "off"} />;
@@ -284,6 +278,7 @@ function SiteView({ site }: { site: string }) {
             page="dashboard"
             auth={auth}
             onJump={palette.show}
+            owner={state.owner}
             switcher={
               <SiteSwitcher
                 client={client}
@@ -301,15 +296,8 @@ function SiteView({ site }: { site: string }) {
               {auth.error}
             </p>
             {state.failed && (
-              <div class="dash-failed" role="alert">
-                <span>The new data did not load.</span>
-                <button type="button" class="button button--sm" onClick={actions.retry}>
-                  Retry
-                </button>
-                <details class="state-details">
-                  <summary>Details</summary>
-                  <p>{state.failed}</p>
-                </details>
+              <div class="dash-failed">
+                <LoadError text="The new data did not load." error={state.failed} onRetry={actions.retry} />
               </div>
             )}
           </Notices>
@@ -547,7 +535,12 @@ function Report({
   return (
     <div class="ledger-parts">
       <ActiveFilters.Provider
-        value={{ filters: state.filters, onRemove: actions.removeFilter, onClear: actions.clearFilters }}
+        value={{
+          filters: state.filters,
+          onRemove: actions.removeFilter,
+          onClear: actions.clearFilters,
+          visitors: stats.total?.visitors,
+        }}
       >
         <div class="ledger" data-movers={none ? "none" : undefined}>
           {movers !== "off" && !none && (

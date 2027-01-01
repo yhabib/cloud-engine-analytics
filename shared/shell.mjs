@@ -67,7 +67,7 @@ export function renderAppHeader(page, links) {
 }
 
 export function renderFooter() {
-  return `<footer class="shell-footer"><div class="shell__inner shell-footer__inner"><span class="shell-footer__note">No cookies. The IP is never stored. The data lives on your engine.</span><a class="shell-footer__link" href="${GITHUB_URL}" rel="noopener">GitHub</a></div></footer>`;
+  return `<footer class="shell-footer"><div class="shell__inner shell-footer__inner"><span class="shell-footer__note">The script sets no cookie. The IP is never stored. The data lives on your engine.</span><a class="shell-footer__link" href="${GITHUB_URL}" rel="noopener">GitHub</a></div></footer>`;
 }
 
 const THEME_SCRIPT =

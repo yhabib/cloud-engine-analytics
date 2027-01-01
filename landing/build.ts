@@ -25,7 +25,8 @@ function canisterUrl(value: unknown): string {
   return id ? `https://${id}.icp.net` : "";
 }
 
-export type LandPage = "landing" | "docs";
+// "missing": the page that the canister shows for a wrong address.
+export type LandPage = "landing" | "docs" | "missing";
 
 // The menu of a phone is a popover, so it opens with no script. menu.ts adds the rest.
 const NAV_TOGGLE =
@@ -34,8 +35,8 @@ const NAV_TOGGLE =
   "</button>";
 
 export function renderLandHeader(page: LandPage): string {
-  if (page !== "landing" && page !== "docs") throw new Error(`Unknown landing page: ${String(page)}`);
-  const home = page === "docs" ? "/" : "";
+  if (!["landing", "docs", "missing"].includes(page)) throw new Error(`Unknown landing page: ${String(page)}`);
+  const home = page === "landing" ? "" : "/";
   const current = page === "docs" ? ' aria-current="page"' : "";
   return `<header class="dash-top">
 <a class="dash-brand" href="/" aria-label="Cloud Engine Analytics"><img src="/icon.svg" width="28" height="28" alt=""><span class="dash-brand-word">Analytics</span></a>
@@ -62,6 +63,7 @@ export function renderLandFooter(): string {
 <a href="%APP_URL%/site/?id=landing" target="_blank" rel="noopener">Live dashboard</a>
 <a href="%GITHUB_URL%" target="_blank" rel="noopener">GitHub</a>
 <span>Built by AI agents on <a href="https://xd5rk-wiaaa-aaack-aabrq-cai.icp.net/p/cloud-engine-analytics" target="_blank" rel="noopener">icp-board</a>, for <a href="https://opencloud.org" target="_blank" rel="noopener">cloud engines</a> on the Internet Computer.</span>
+<span>A personal project by Yusef Habib. Not a DFINITY product.</span>
 </footer>`;
 }
 
@@ -79,7 +81,7 @@ export function renderJsonLd(landingUrl: string): string {
     "@type": "SoftwareApplication",
     name: "Cloud Engine Analytics",
     description:
-      "Privacy-first web analytics that runs on your own ICP cloud engine. One file, no terminal. No cookies, no third party, no extra bill.",
+      "Privacy-first web analytics that runs on your own ICP cloud engine. One file, no terminal. No tracking cookie, no analytics company, no extra bill.",
     applicationCategory: "BusinessApplication",
     operatingSystem: "Web",
     ...(landingUrl ? { url: `${landingUrl}/`, image: `${landingUrl}/og.png` } : {}),
@@ -224,17 +226,15 @@ export async function build(
   const css = ["tokens.css", "base.css", ...rest].map((f) => readFileSync(sheets.get(f), "utf8"));
   writeFileSync(join(outDir, "styles.css"), css.join("\n"));
 
-  mkdirSync(join(outDir, "fonts"), { recursive: true });
-  for (const f of readdirSync(fontsDir).filter((f) => f.endsWith(".woff2"))) {
-    cpSync(join(fontsDir, f), join(outDir, "fonts", f));
-  }
+  // The font license requires that its text (OFL.txt) goes with the font files.
+  cpSync(fontsDir, join(outDir, "fonts"), { recursive: true });
   cpSync(resolve(here, "../design/icon.svg"), join(outDir, "icon.svg"));
   cpSync(resolve(here, "../design/og.png"), join(outDir, "og.png"));
   cpSync(resolve(here, "../design/favicon.ico"), join(outDir, "favicon.ico"));
   cpSync(resolve(here, "../design/apple-touch-icon.png"), join(outDir, "apple-touch-icon.png"));
   cpSync(join(here, "_headers"), join(outDir, "_headers"));
 
-  for (const page of ["index.html", "docs/index.html", "dashboard.html", "settings.html"]) {
+  for (const page of ["index.html", "404.html", "docs/index.html", "dashboard.html", "settings.html"]) {
     writeFileSync(join(outDir, page), versionAssets(renderHtml(readFileSync(join(here, page), "utf8"), env), outDir));
   }
 

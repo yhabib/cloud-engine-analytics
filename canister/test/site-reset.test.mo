@@ -91,11 +91,11 @@ suite("SiteReset", func() {
 
     // snapshot of m before p resets
     let saltM = PureMap.get(st.salts, Text.compare, "m");
-    let lastM = PureMap.get(st.days.last, Text.compare, "m\nv");
-    let pathM = PureMap.get(st.days.lastPath, Text.compare, "m\nv");
-    let seenM = PureSet.size(PureSet.filter<Text>(st.days.seen, Text.compare, hasPrefix));
-    let bouncingM = PureSet.contains(st.days.bouncing, Text.compare, "m\nv");
-    let hitNumM = PureMap.get(st.hits.visitors, Text.compare, "m\nv");
+    let lastM = PureMap.get(Store.session(st.days, "m").last, Text.compare, "m\nv");
+    let pathM = PureMap.get(Store.session(st.days, "m").lastPath, Text.compare, "m\nv");
+    let seenM = PureSet.size(PureSet.filter<Text>(Store.session(st.days, "m").seen, Text.compare, hasPrefix));
+    let bouncingM = PureSet.contains(Store.session(st.days, "m").bouncing, Text.compare, "m\nv");
+    let hitNumM = PureMap.get(Hits.numbers(st.hits, "m"), Text.compare, "m\nv");
     assert saltM != null and lastM != null and pathM != null and bouncingM and hitNumM != null and seenM > 0;
     let saltP = PureMap.get(st.salts, Text.compare, "p");
 
@@ -116,11 +116,11 @@ suite("SiteReset", func() {
 
     // the reset of p keeps everything of m
     assert PureMap.get(st.salts, Text.compare, "m") == saltM;
-    assert PureMap.get(st.days.last, Text.compare, "m\nv") == lastM;
-    assert PureMap.get(st.days.lastPath, Text.compare, "m\nv") == pathM;
-    assert PureSet.size(PureSet.filter<Text>(st.days.seen, Text.compare, hasPrefix)) == seenM;
-    assert PureSet.contains(st.days.bouncing, Text.compare, "m\nv") == bouncingM;
-    assert PureMap.get(st.hits.visitors, Text.compare, "m\nv") == hitNumM;
+    assert PureMap.get(Store.session(st.days, "m").last, Text.compare, "m\nv") == lastM;
+    assert PureMap.get(Store.session(st.days, "m").lastPath, Text.compare, "m\nv") == pathM;
+    assert PureSet.size(PureSet.filter<Text>(Store.session(st.days, "m").seen, Text.compare, hasPrefix)) == seenM;
+    assert PureSet.contains(Store.session(st.days, "m").bouncing, Text.compare, "m\nv") == bouncingM;
+    assert PureMap.get(Hits.numbers(st.hits, "m"), Text.compare, "m\nv") == hitNumM;
     assert count("m", d0).views == 1;
 
     // u (no zone) cuts at 00:00 UTC
@@ -142,8 +142,8 @@ suite("SiteReset", func() {
     assert count("m", d0 + 1).visitors == 1;
     assert PureMap.get(st.salts, Text.compare, "m") != saltM;
     // p kept its new state (m reset did not touch it)
-    assert PureMap.get(st.days.last, Text.compare, "p\nv") != null;
-    assert PureMap.get(st.hits.visitors, Text.compare, "p\nv") != null;
+    assert PureMap.get(Store.session(st.days, "p").last, Text.compare, "p\nv") != null;
+    assert PureMap.get(Hits.numbers(st.hits, "p"), Text.compare, "p\nv") != null;
   });
 
   test("run removes the site's session state only", func() {
@@ -169,10 +169,10 @@ suite("SiteReset", func() {
     assert PureMap.get(r.salts, Text.compare, "y") != null;
     assert Live.countSince(r.live, "x", nowNs, 0) == 0;
     assert Live.countSince(r.live, "y", nowNs, 0) == 1;
-    assert PureMap.get(r.days.last, Text.compare, "x\nv") == null;
-    assert PureMap.get(r.days.last, Text.compare, "y\nv") != null;
-    assert PureMap.get(r.hits.visitors, Text.compare, "x\nv") == null;
-    assert PureMap.get(r.hits.visitors, Text.compare, "y\nv") != null;
+    assert PureMap.get(Store.session(r.days, "x").last, Text.compare, "x\nv") == null;
+    assert PureMap.get(Store.session(r.days, "y").last, Text.compare, "y\nv") != null;
+    assert PureMap.get(Hits.numbers(r.hits, "x"), Text.compare, "x\nv") == null;
+    assert PureMap.get(Hits.numbers(r.hits, "y"), Text.compare, "y\nv") != null;
     // the day totals stay
     assert Store.days(r.days, "x", d0 + 5, d0 + 5).size() == 1;
     assert Durations.rows(r.durations, "x", d0 + 5, d0 + 5).size() == 1;
@@ -224,6 +224,48 @@ suite("SiteReset", func() {
     assert HitProps.size(r.hitProps, "y", d0) == 1;
     assert HitRevenue.size(r.hitRevenue, "y", d0) == 1;
   });
+  test("start leaves the old days, and tidy drops them without the session state of today", func() {
+    let today = d0 + Store.retentionDays;
+    var s : SiteReset.State = {
+      days = Store.empty(); countries = Countries.empty(); live = Live.empty(); hits = Hits.empty(); hitProps = HitProps.empty(); hitRevenue = HitRevenue.empty(); durations = Durations.empty(); salts = PureMap.empty();
+    };
+    func add(d : Nat) {
+      let nowNs = (mid(utc, d) + 10) * ns;
+      let (days, counted) = Store.recordCountedOn(s.days, "x", "v", nowNs, d, hit, Store.maxVisitorsPerDay);
+      s := { s with days; hits = Hits.recordOn(s.hits, "x", "v", nowNs, d, Int.abs(mid(utc, d)), input, counted.sessions == 1, Hits.maxRowsPerDay) };
+    };
+    add(d0);
+    s := SiteReset.start(s, "x");
+    assert Store.days(s.days, "x", d0, d0).size() == 1 and Hits.hasBlock(s.hits, "x", d0);
+    // A page view of the new day comes before `tidy`.
+    add(today);
+    assert Store.days(s.days, "x", today, today)[0].1.total.visitors == 1;
+    let t = SiteReset.tidy(s, "x", today);
+    assert Store.days(t.days, "x", d0, d0).size() == 0 and not Hits.hasBlock(t.hits, "x", d0);
+    assert Store.days(t.days, "x", today, today).size() == 1 and Hits.hasBlock(t.hits, "x", today);
+    assert PureMap.size(Store.session(t.days, "x").last) == 1 and PureMap.size(Hits.numbers(t.hits, "x")) == 1;
+  });
+
+  test("dropOrphans drops the salt and the session state of a site that is gone, and nothing else", func() {
+    var s : SiteReset.State = {
+      days = Store.empty(); countries = Countries.empty(); live = Live.empty(); hits = Hits.empty(); hitProps = HitProps.empty(); hitRevenue = HitRevenue.empty(); durations = Durations.empty(); salts = PureMap.empty();
+    };
+    let nowNs = (mid(utc, d0) + 10) * ns;
+    for (site in ["shop", "shop2"].vals()) {
+      let (days, counted) = Store.recordCountedOn(s.days, site, "v", nowNs, d0, hit, Store.maxVisitorsPerDay);
+      s := {
+        s with days;
+        hits = Hits.recordOn(s.hits, site, "v", nowNs, d0, Int.abs(mid(utc, d0)), input, counted.sessions == 1, Hits.maxRowsPerDay);
+        salts = PureMap.add(s.salts, Text.compare, site, { day = d0; bytes = Blob.fromArray([1]) });
+      };
+    };
+    let t = SiteReset.dropOrphans(s, func(site) = site == "shop2" or site == "new");
+    assert PureMap.size(t.days.sessions) == 1 and PureMap.size(t.hits.visitors) == 1 and PureMap.size(t.salts) == 1;
+    assert PureMap.size(Store.session(t.days, "shop2").last) == 1 and PureMap.size(Hits.numbers(t.hits, "shop2")) == 1;
+    assert PureMap.containsKey(t.salts, Text.compare, "shop2");
+    assert Store.days(t.days, "shop2", d0, d0).size() == 1 and Hits.hasBlock(t.hits, "shop2", d0);
+  });
+
   test("run drops country days older than the oldest kept day", func() {
     var cs = Countries.empty();
     var store = Store.empty();

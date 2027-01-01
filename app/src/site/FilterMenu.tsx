@@ -1,6 +1,6 @@
 import type { FilterOp } from "@cloud-engine-analytics/shared/api-types.ts";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { placeMenu } from "../components/Menu.tsx";
+import { hideUntilPlaced, placeMenu } from "../components/Menu.tsx";
 import { countryPlaces, filterSource } from "../lib/countries.ts";
 import {
   DIMENSION_LABELS,
@@ -142,12 +142,6 @@ export function FilterMenu(props: {
   // Shown on mount; the browser closes it (Escape, a click outside) and the toggle event tells.
   useEffect(() => {
     const el = root.current as HTMLDivElement;
-    const onBefore = (e: Event) => {
-      if ((e as ToggleEvent).newState !== "open") return;
-      el.style.visibility = "hidden";
-      el.style.left = "0px";
-      el.style.top = "0px";
-    };
     const onToggle = (e: Event) => {
       if ((e as ToggleEvent).newState === "open") {
         placeMenu(anchor, el);
@@ -159,13 +153,13 @@ export function FilterMenu(props: {
         closing.current();
       }
     };
-    el.addEventListener("beforetoggle", onBefore);
+    el.addEventListener("beforetoggle", hideUntilPlaced);
     el.addEventListener("toggle", onToggle);
     el.showPopover();
     const place = () => placeMenu(anchor, el);
     window.addEventListener("resize", place);
     return () => {
-      el.removeEventListener("beforetoggle", onBefore);
+      el.removeEventListener("beforetoggle", hideUntilPlaced);
       el.removeEventListener("toggle", onToggle);
       window.removeEventListener("resize", place);
       if (el.matches(":popover-open")) el.hidePopover();

@@ -1,4 +1,4 @@
-import { signedInHint } from "../components/useAuth.ts";
+import { signedInHint } from "../lib/hints.ts";
 import { readShape } from "../lib/shape.ts";
 import type { SiteState } from "./types.ts";
 

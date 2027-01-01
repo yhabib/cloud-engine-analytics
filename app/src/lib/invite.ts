@@ -16,10 +16,13 @@ export function secretOfHash(hash: string): string | null {
   return SECRET.test(secret) ? secret : null;
 }
 
-// The setup code as the canister takes it: the hex characters only. A person can paste the whole log line.
+// The setup code as the canister takes it: 32 hex characters. A person can paste log lines around it, and their times
+// and words also hold hex characters. So only a run of exactly 32 counts, with spaces, line breaks or hyphens in it.
+// The newest line is the last one. A run after "Setup code" wins over each other run.
+const RUN = "(?:^|[^0-9a-z])((?:[\\s\\p{Pd}]*[0-9a-f]){32})(?![0-9a-z])";
 export function cleanCode(input: string): string {
-  const line = input.replace(/^.*setup code:/i, "").replace(/\(.*$/, "");
-  return line.replace(/[^0-9a-f]/gi, "").toLowerCase();
+  const last = (start: string) => [...input.matchAll(new RegExp(start + RUN, "giu"))].pop()?.[1];
+  return (last("setup\\s+code") ?? last("") ?? "").replace(/[^0-9a-f]/gi, "").toLowerCase();
 }
 export const isCode = (code: string): boolean => SECRET.test(code);
 

@@ -30,7 +30,11 @@ test("settings: sites, add a site, confirm and cancel", async ({ page }) => {
     await page.getByRole("button", { name: "Add a site", exact: true }).click();
     await page.getByLabel("Site ID").fill("Not Valid");
     await page.getByRole("button", { name: "Create site" }).click();
-    await expect(page.getByText("A site ID is 1-64 characters of a-z, 0-9 and -.")).toBeVisible();
+    await expect(
+      page.getByText("A site ID has 1 to 64 characters: lowercase letters, digits and hyphens."),
+    ).toBeVisible();
+    await expect(page.getByLabel("Site ID")).toHaveAttribute("aria-invalid", "true");
+    await expect(page.locator("#site-origins-input")).not.toHaveAttribute("aria-invalid");
   });
 
   await step(page, "open a confirmation dialog and cancel it", async () => {
@@ -60,7 +64,7 @@ test("settings: nothing overflows at 360 px", async ({ page }) => {
   expect(overflow).toBeLessThanOrEqual(0);
 
   await page.getByRole("button", { name: /^Account:/ }).click();
-  await expect(page.getByRole("link", { name: "Settings", exact: true })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Settings", exact: true })).toBeVisible();
 });
 
 test("settings: adding the anonymous principal as a viewer shows the canister's error", async ({ page }) => {

@@ -95,7 +95,7 @@ test("no owner yet, signed out: the page asks for the sign-in, not for a code", 
   await noOwner(page);
   await page.addInitScript(() => localStorage.setItem("e2e-signed-out", "1"));
   await page.goto("/");
-  await expect(page.locator("[data-new-install]")).toContainText("Sign in with Internet Identity to set it up.");
+  await expect(page.locator("[data-notice]")).toContainText("Sign in with Internet Identity to set it up.");
   await expect(page.locator(".owner-setup")).toHaveCount(0);
 });
 
@@ -166,4 +166,51 @@ test('no owner yet: Check again and then a correct code opens the sites with no 
   await expect(page.locator(".s-list[aria-busy]")).toBeVisible();
   await expect(page.locator(".owner-setup")).toHaveCount(0);
   await expect(page.locator('[data-site-card="shop"]')).toBeVisible();
+});
+
+test("no owner yet: a pasted log line that ends with a new line is correct", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await noOwner(page);
+  await page.goto("/");
+  await page.getByLabel("Paste the code here.").focus();
+  const line = `[0. 2026-12-30T11:16:03.503031353Z]: ${LOG_LINE}\n`;
+  await page.evaluate((text) => navigator.clipboard.writeText(text), line);
+  await page.keyboard.press("ControlOrMeta+V");
+  // The field shows the end of the text, not the empty line after it.
+  await expect(page.getByLabel("Paste the code here.")).toHaveValue(line.replace("\n", " "));
+  await page.getByRole("button", { name: "Become the owner" }).click();
+  await expect(page.locator('[data-site-card="shop"]')).toBeVisible();
+  await expect(page.locator(".owner-setup")).toHaveCount(0);
+});
+
+test("the whole setup code shows in its field on a phone, and Enter sends it", async ({ page }) => {
+  await noOwner(page);
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/");
+    const field = page.getByLabel("Paste the code here.");
+    const fits = () => field.evaluate((el) => [el.scrollWidth <= el.clientWidth, el.scrollHeight <= el.clientHeight]);
+    // The example has the length of a code.
+    expect(await fits()).toEqual([true, true]);
+    await field.fill("ffff-ffff-ffff-ffff-ffff-ffff-ffff-ffff");
+    expect(await fits()).toEqual([true, true]);
+    expect(await field.evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(16);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    // The field stays in the text column.
+    const column = () =>
+      field.evaluate((el) => el.closest("form")!.getBoundingClientRect().right - el.getBoundingClientRect().right);
+    expect(await column()).toBeGreaterThanOrEqual(0);
+    await field.press("Enter");
+    await expect(page.locator(".owner-error")).toContainText("This code is not correct.");
+  }
+});
+
+test("the setup code field and its button have one height and one line on a wide screen", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await noOwner(page);
+  await page.goto("/");
+  const field = await page.getByLabel("Paste the code here.").boundingBox();
+  const button = await page.getByRole("button", { name: "Become the owner" }).boundingBox();
+  expect(field!.height).toBe(button!.height);
+  expect(field!.y).toBe(button!.y);
 });

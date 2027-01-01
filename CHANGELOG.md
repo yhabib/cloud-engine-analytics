@@ -4,7 +4,35 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 
 ## Unreleased
 
+- The landing page and the docs say more exactly who sees a request: the HTTP gateway and the nodes of your engine see the IP address, and no analytics company gets the data. The receipt lists each field that the canister keeps, for 90 days. The footer says that the script sets no cookie, and that this is a personal project.
+- The install guide has a checksum step before the deploy. The upgrade guide has the steps in the right order, removes the old dashboard files, and has its own list for an app that you installed by upload.
+- Settings names what a public site shows to anyone with the link: the stats, goals, funnels, event properties and revenue.
 - The docs link of the dashboard opens `/docs/`, not `/docs/index.html`. On a phone, the compare table of the landing page shows that it scrolls sideways. The browser keeps the `/ui/*.js` files of the landing page for one day.
+- The dashboard and the landing page use the font Inter (SIL Open Font License) in place of Switzer.
+- The dashboard is easier to read on a phone: the names of the goals, the compare button, the dates under the chart and the line of Realtime are complete. In Settings, each goal and funnel is a block with its Remove button. Buttons and links react on at least 44 px.
+- When the backend does not answer, each page says it in one sentence, with Retry. The technical text is in "Details".
+- On the first day of a site, Today and Yesterday say "No data in the period before." and show no "0%".
+- A viewer has no Settings link. Settings says that it is for owners, and a private site says that this identity cannot read it.
+- With no filter, the lists of goals, funnels and event properties do not ask you to remove the filters. The details of the goals also have the conversions.
+- The dashboard has better contrast, and names for screen readers, in the menus, the tables and the header. The skip link is readable.
+- The landing page has a page for a wrong address. It says that the salt of the day goes at midnight in the time zone of the site, and its live panel does not say "Live" with no numbers.
+- Each label under the chart stands under its point at each width. A label that has no room is not shown, and no label is cut.
+- On a phone, the Events list shows the whole name of an event, the field of the setup code shows the whole code, and the filters, the funnel menu and the note field react on 44 px.
+- The lists say what is missing: a list with visitors but no rows says that the country (or the page, the browser) is not known, a goal with no rate keeps its revenue in the right column, and a new site says "No visits yet.".
+- In a range of one day, the button of an event opens its properties and does not look like a chart.
+- A signed-out visitor can sign in from the message of a new dashboard, of a private site and of Settings. An owner who signs in keeps the Settings link.
+- In Settings, each form and help text is in the card of its section. A wrong field gets a red border, also in the form of the first site.
+- The README is a short guide now. The reference text is in `docs/`. The help links of an installed dashboard open the matching part there.
+
+### Backend canister
+
+- **After this upgrade, the backend cannot go back to version 0.2.2 or older.** The new backend stores data that the older program does not know, so the network refuses the older program. After the upgrade, read the log with `icp canister logs analytics -e ic`. A line that starts with "The daily reset of the site" names a site with a problem.
+- If you want a way back, take a snapshot of the backend before the upgrade: `icp canister stop analytics -e ic`, then `icp canister snapshot create analytics -e ic`, then `icp canister start analytics -e ic`. To go back, stop the canister, run `icp canister snapshot restore analytics <snapshot-id> -e ic`, and start it again. The restore brings back the older program and its data. All data collected after the snapshot is lost, and the canister counts no page views while it is stopped. These commands were tested with `icp` 1.8.0 on a local network, not on an engine.
+- The country filter works for new page views and events. Before, each raw hit was stored with the country "(none)", so the filter found nothing for a country. Raw hits from before the upgrade keep "(none)".
+- The reset at midnight stays fast with several busy sites. Before, two sites with 20000 visitors each on one day could stop the reset, and then the sites counted no more page views. The upgrade keeps the visits in progress.
+- A problem in the reset of one site no longer stops the reset of the other sites, the timer of the next midnight or the page views of the site.
+- One site stores at most 3000000 pairs of a visitor and a key (a page, a referrer, an event and so on) for each day. Above that, new pairs count as views and sessions, not as visitors of the key. This limits the memory that forged page views can fill.
+- The first page view of a day waits a short time for a new salt. If the local midnight of the site passes in that time, the page view now counts on the new day. If an owner removes the site in that time, nothing is stored. The reset also drops the session state of removed sites.
 
 ## 0.2.2
 
