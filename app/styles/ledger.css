@@ -458,7 +458,14 @@
   .dash .ledger-events .ledger-key span {
     white-space: normal;
     overflow-wrap: anywhere;
+    font-size: var(--t-13);
     line-height: 1.2;
+    max-height: 2.4em;
+  }
+
+  /* The bar holds the two lines. */
+  .dash .ledger-events .ledger-bar {
+    height: 32px;
   }
 }
 
