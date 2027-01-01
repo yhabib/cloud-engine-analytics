@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { CopyButton } from "../components/CopyButton.tsx";
+import { PanelError } from "../components/LoadError.tsx";
 import { Tabs } from "../components/Tabs.tsx";
-import { FILTER_DAYS_NOTICE, FILTER_PARTIAL_NOTICE } from "../lib/filters.ts";
+import { FILTER_PARTIAL_NOTICE, rawDaysNote } from "../lib/filters.ts";
 import { Sparkline } from "../components/Sparkline.tsx";
 import { eventTrend } from "../lib/event-trend.ts";
 import { eventRate, eventUnit, grouped, rejectedText } from "../lib/ledger.ts";
@@ -23,6 +24,7 @@ const TRACK_SNIPPET = 'window.cea?.track("signup")';
 // The events, with an optional per-day trend and the rejected note below.
 export function Events(props: {
   state: SiteState;
+  onRetry: () => void;
   onSelect: (key: string | null) => void;
   onFilter?: (filter: Filter) => void;
 }) {
@@ -66,8 +68,11 @@ export function Events(props: {
       label: `${grouped(Number(e.count) || 0)} ${eventUnit(Number(e.count) || 0)}`,
     },
   }));
+  // One day is one point, and a point is not a trend.
   const trend =
-    active !== null && stats.eventDays.length > 0 ? eventTrend(stats.eventDays, active, stats.from, stats.to) : null;
+    active !== null && stats.to > stats.from && stats.eventDays.length > 0
+      ? eventTrend(stats.eventDays, active, stats.from, stats.to)
+      : null;
   const counts = trend ? trend.map((d) => d.count) : null;
   const trendTotal = counts ? counts.reduce((a, b) => a + b, 0) : 0;
   const firstDate = isoOfDay(stats.from);
@@ -120,7 +125,7 @@ export function Events(props: {
               </div>
             </div>
           ) : null}
-          <p class="ledger-note">Rate: the percent of visitors who sent the event.</p>
+          <p class="ledger-note ledger-note--rate">Rate: the percent of visitors who sent the event.</p>
         </div>
       ) : !state.owner ? (
         // The snippet is a task for the owner. A viewer gets one quiet line.
@@ -135,9 +140,7 @@ export function Events(props: {
         </div>
       )}
       {active !== null && ep.status === "error" ? (
-        <p class="ledger-line" role="alert">
-          {ep.error}
-        </p>
+        <PanelError text="The event properties did not load." error={ep.error} onRetry={props.onRetry} />
       ) : null}
       {active !== null && propsData && propsData.props.length > 0 ? (
         <PropTabs state={state} event={active} data={propsData} onFilter={props.onFilter} />
@@ -157,8 +160,7 @@ function PropTabs(props: {
   const eventName = props.event.split(":", 1)[0];
   const from = state.eventProps.from ?? state.from ?? 0;
   const to = state.to ?? 0;
-  const clipped =
-    data.firstDay === null || (state.from !== null && data.firstDay > state.from) || state.range === "12m";
+  const note = rawDaysNote("Event properties", state, data.firstDay, state.eventProps.from);
   const tabs = data.props.map((prop) => {
     const items: BarItem[] = prop.values.map((v) => ({
       id: v.value,
@@ -201,16 +203,14 @@ function PropTabs(props: {
     };
   });
   const after =
-    clipped || data.partial ? (
+    note || data.partial ? (
       <>
-        {clipped ? (
-          <p class="ledger-note">
-            {state.eventProps.from !== null ? `From ${isoOfDay(state.eventProps.from)}. ` : ""}
-            {FILTER_DAYS_NOTICE}
-          </p>
-        ) : null}
+        {note ? <p class="ledger-note">{note}</p> : null}
         {data.partial ? <p class="ledger-note">{FILTER_PARTIAL_NOTICE}</p> : null}
       </>
     ) : undefined;
-  return <Tabs title={`Properties of ${eventName}`} name="event-props" tabs={tabs} after={after} plain />;
+  // The canister counts the properties of each row of the event: signup, signup:free and signup:pro together.
+  const values = (state.stats?.events ?? []).some((e) => e.name.startsWith(`${eventName}:`));
+  const title = values ? `Properties of all ${eventName} events` : `Properties of ${eventName}`;
+  return <Tabs title={title} name="event-props" tabs={tabs} after={after} plain />;
 }

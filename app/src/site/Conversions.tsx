@@ -33,11 +33,15 @@ export function Conversions(props: {
   // A viewer cannot add a goal or a funnel, so an empty tab says nothing to them.
   const tabs: TabSpec[] = [];
   if (!realtime && (state.owner || hasGoals))
-    tabs.push({ id: "goals", title: "Goals", body: <Goals state={state} onFilter={onFilter} /> });
+    tabs.push({
+      id: "goals",
+      title: "Goals",
+      body: <Goals state={state} onRetry={actions.retry} onFilter={onFilter} />,
+    });
   tabs.push({
     id: "events",
     title: "Events",
-    body: <Events state={state} onSelect={actions.selectEvent} onFilter={onFilter} />,
+    body: <Events state={state} onRetry={actions.retry} onSelect={actions.selectEvent} onFilter={onFilter} />,
   });
   if (!realtime && (state.owner || hasFunnels || funnelAsked))
     tabs.push({ id: "funnels", title: "Funnels", body: <Funnels state={state} actions={actions} /> });

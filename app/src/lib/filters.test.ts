@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import paramsFixture from "../../../shared/fixtures/filter-params.json";
 import fixture from "./fixtures/filter-links.json";
 import {
+  FILTER_DAYS_NOTICE,
   filterLabel,
   filterParams,
   matchKeys,
+  rawDaysNote,
   readFilters,
   removeFilter,
   setFilter,
@@ -341,5 +343,25 @@ describe("matchKeys", () => {
   });
   it("lists a key once", () => {
     expect(matchKeys(values, "docs").keys).toEqual(["/docs/a"]);
+  });
+});
+
+describe("the note of a list that reads the raw hits", () => {
+  const day = (n: number, views = 1) => ({ day: n, views, visitors: views, sessions: views, bounces: 0 });
+  const note = (days: ReturnType<typeof day>[], firstDay: number | null, filters: Filter[] = [], from = 72) =>
+    rawDaysNote("Goals", { filters, from, range: "30d", filterInfo: null, stats: { days } }, firstDay, 100);
+
+  it("with no filter, a young site has no note", () => {
+    expect(note([day(99, 0), day(100), day(101)], 100)).toBe("");
+  });
+
+  it("with no filter, a day before the first raw day gives the start and the limit", () => {
+    expect(note([day(99), day(100)], 100)).toBe("From 1970-04-11. Goals count the last 90 days.");
+    expect(note([day(99)], null)).toBe("Goals count the last 90 days.");
+  });
+
+  it("with a filter, the note says how to see the older days", () => {
+    expect(note([], 100, [f("path", "/")])).toBe(`From 1970-04-11. ${FILTER_DAYS_NOTICE}`);
+    expect(note([], 100, [f("path", "/")], 100)).toBe("");
   });
 });

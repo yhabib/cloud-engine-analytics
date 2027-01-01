@@ -1,8 +1,8 @@
-import { FILTER_DAYS_NOTICE, FILTER_PARTIAL_NOTICE } from "../lib/filters.ts";
+import { PanelError } from "../components/LoadError.tsx";
+import { FILTER_PARTIAL_NOTICE, rawDaysNote } from "../lib/filters.ts";
 import { finishText, funnelRows, leftText, percentText, stepLabel } from "../lib/funnels.ts";
 import { grouped } from "../lib/ledger.ts";
 import { funnelsLink } from "../lib/links.ts";
-import { isoOfDay } from "../lib/shared.ts";
 import { RuledRows } from "./BarList.tsx";
 import type { SiteActions, SiteState } from "./types.ts";
 
@@ -10,7 +10,7 @@ export const FUNNEL_HELP =
   "A funnel counts the steps of one day. It does not cross midnight: a visitor who does step 1 before midnight and step 2 after reaches only step 1.";
 
 // The selected funnel of a site: visitors and drop-off of each step.
-export function Funnels(props: { state: SiteState; actions: Pick<SiteActions, "selectFunnel"> }) {
+export function Funnels(props: { state: SiteState; actions: Pick<SiteActions, "selectFunnel" | "retry"> }) {
   const { state, actions } = props;
   if (state.range === "realtime") return null;
 
@@ -23,11 +23,7 @@ export function Funnels(props: { state: SiteState; actions: Pick<SiteActions, "s
     );
   }
   if (funnels.listError)
-    return (
-      <p class="panel-empty" role="alert">
-        {funnels.listError}
-      </p>
-    );
+    return <PanelError text="The funnels did not load." error={funnels.listError} onRetry={actions.retry} />;
 
   const list = funnels.list ?? [];
   if (list.length === 0) {
@@ -63,9 +59,7 @@ export function Funnels(props: { state: SiteState; actions: Pick<SiteActions, "s
       <div class="ledger-funnels">
         {picker}
         {funnels.status === "error" ? (
-          <p class="ledger-line" role="alert">
-            {funnels.error}
-          </p>
+          <PanelError text="The funnel did not load." error={funnels.error} onRetry={actions.retry} />
         ) : (
           <RuledRows count={3} />
         )}
@@ -75,11 +69,7 @@ export function Funnels(props: { state: SiteState; actions: Pick<SiteActions, "s
   }
 
   const rows = funnelRows(funnel.steps, data.visitors);
-  const clipped =
-    data.firstDay === null ||
-    (state.from !== null && data.firstDay > state.from) ||
-    state.range === "12m" ||
-    state.filterInfo?.clipped;
+  const note = rawDaysNote("Funnels", state, data.firstDay, funnels.from);
 
   return (
     <div class="ledger-funnels">
@@ -106,12 +96,7 @@ export function Funnels(props: { state: SiteState; actions: Pick<SiteActions, "s
         ))}
       </ol>
       {help}
-      {clipped ? (
-        <p class="ledger-note">
-          {funnels.from !== null ? `From ${isoOfDay(funnels.from)}. ` : ""}
-          {FILTER_DAYS_NOTICE}
-        </p>
-      ) : null}
+      {note ? <p class="ledger-note">{note}</p> : null}
       {data.partial ? <p class="ledger-note">{FILTER_PARTIAL_NOTICE}</p> : null}
     </div>
   );
