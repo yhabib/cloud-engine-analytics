@@ -93,7 +93,7 @@ diff -u analytics.did "$tmp/analytics.did" || {
 
 # An upgrade of the deployed canister must keep its stable data: the current source must be
 # compatible with the baseline, the stable signature of the last release. It is updated at each
-# release (see README, Development).
+# release (see docs/development.md, Development).
 "$moc" --stable-compatible stable/before.most "$tmp/analytics.most" || {
   echo "the canister upgrade is not stable-compatible with canister/stable/before.most" >&2
   exit 1

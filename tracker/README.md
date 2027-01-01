@@ -110,7 +110,7 @@ export function Analytics() {
 
 ## Docs
 
-The full docs (install of the canisters, the script tag and its `window.cea` API, beacons, recipes) are at https://github.com/yhabib/cloud-engine-analytics#tracker. The repository is https://github.com/yhabib/cloud-engine-analytics.
+The full docs of the script (the script tag and its `window.cea` API, beacons, recipes) are at https://github.com/yhabib/cloud-engine-analytics/blob/main/docs/tracker.md. The README of the repository has the install of the canisters: https://github.com/yhabib/cloud-engine-analytics.
 
 ## License
 

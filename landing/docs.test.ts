@@ -202,12 +202,12 @@ test("links to the script snippet and deletion instructions without repeating th
   assert.doesNotMatch(text, /older events keep their count|the month of the upgrade has partial event visitors/);
 });
 
-test("the stores section and the README name the ic_env cookie", () => {
+test("the stores section and docs/canister.md name the ic_env cookie", () => {
   const sentence =
     "The asset canister of the platform adds one technical cookie, ic_env, to the HTML pages of the dashboard and of the landing page. It holds the public key of the network and canister IDs, the same for each visitor. The dashboard reads it to find its backend canister. The script and the beacon set no cookie and read none, so your own pages get none from the analytics.";
   // visibleText puts a space after an inline element.
   assert.ok(visibleText(sectionOf("stores-title")).replaceAll(" ,", ",").includes(sentence));
-  assert.ok(readme.replaceAll("`", "").includes(sentence));
+  assert.ok(canisterDocs.replaceAll("`", "").includes(sentence));
 });
 
 test("docs.css wraps a long line of a code block", () => {
@@ -245,6 +245,7 @@ const BUNDLE_URL =
   "https://github.com/yhabib/cloud-engine-analytics/releases/latest/download/cloud-engine-analytics.icp";
 const SUMS_URL = "https://github.com/yhabib/cloud-engine-analytics/releases/latest/download/SHA256SUMS";
 const readme = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "README.md"), "utf8");
+const canisterDocs = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "docs", "canister.md"), "utf8");
 // A block inside a list item has the indent of the item on each line.
 const readmeBlocks = [...readme.matchAll(/^( *)```sh\n([\s\S]*?)\n\1```/gm)].map((m) =>
   m[2]
@@ -562,9 +563,10 @@ test("has a countries-from-ip section that names the gateway header", () => {
   assert.ok(!secText.includes("geo-update"));
 });
 
-test("the landing docs and README describe IP countries and time zone fallback", () => {
+test("the landing docs and the repository docs describe IP countries and time zone fallback", () => {
   assert.ok(text.includes("f.country=FR"));
   assert.ok(!text.includes("The dashboard still shows the approximate country from the time zone for now."));
-  assert.ok(readme.split("\n").includes("## Countries from IP"));
-  assert.ok(!readme.includes("Countries are approximate: they come from the visitor's time zone"));
+  assert.ok(canisterDocs.split("\n").includes("## Countries from IP"));
+  for (const md of [readme, canisterDocs])
+    assert.ok(!md.includes("Countries are approximate: they come from the visitor's time zone"));
 });

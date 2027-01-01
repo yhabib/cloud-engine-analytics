@@ -37,7 +37,7 @@ npm ci
 - `tracker/`: the tracking script.
 - `scripts/`: the CI checks, the production deploy and the release script.
 
-The Layout section of [README.md](README.md#layout) has the details.
+The Layout section of [docs/development.md](docs/development.md#layout) has the details.
 
 ## Validate
 
@@ -99,4 +99,4 @@ These changes need the approval of the owner (@yhabib) before merge:
 - Title it as a conventional commit, as in the git log: `feat(app): ...`, `fix(canister): ...`, `docs: ...`.
 - Fill in the PR template.
 - When users see the change, add a line under `## Unreleased` in `CHANGELOG.md`.
-- Canister changes keep stable compatibility. See the Development section of [README.md](README.md#development). Never use reinstall.
+- Canister changes keep stable compatibility. See the Development section of [docs/development.md](docs/development.md#development). Never use reinstall.
