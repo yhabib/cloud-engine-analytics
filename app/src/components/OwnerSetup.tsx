@@ -130,7 +130,8 @@ function FirstOwner(props: {
                 aria-invalid={error ? true : undefined}
                 value={code}
                 readOnly={busy}
-                onInput={(e) => setCode(e.currentTarget.value)}
+                // A pasted line can end with a line break. The field would then show its empty last line.
+                onInput={(e) => setCode(e.currentTarget.value.replace(/[\r\n]+/g, " "))}
                 onKeyDown={(e) => {
                   if (e.key !== "Enter") return;
                   e.preventDefault();

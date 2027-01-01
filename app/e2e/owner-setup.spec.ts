@@ -168,6 +168,21 @@ test('no owner yet: Check again and then a correct code opens the sites with no 
   await expect(page.locator('[data-site-card="shop"]')).toBeVisible();
 });
 
+test("no owner yet: a pasted log line that ends with a new line is correct", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await noOwner(page);
+  await page.goto("/");
+  await page.getByLabel("Paste the code here.").focus();
+  const line = `[0. 2026-12-30T11:16:03.503031353Z]: ${LOG_LINE}\n`;
+  await page.evaluate((text) => navigator.clipboard.writeText(text), line);
+  await page.keyboard.press("ControlOrMeta+V");
+  // The field shows the end of the text, not the empty line after it.
+  await expect(page.getByLabel("Paste the code here.")).toHaveValue(line.replace("\n", " "));
+  await page.getByRole("button", { name: "Become the owner" }).click();
+  await expect(page.locator('[data-site-card="shop"]')).toBeVisible();
+  await expect(page.locator(".owner-setup")).toHaveCount(0);
+});
+
 test("the whole setup code shows in its field on a phone, and Enter sends it", async ({ page }) => {
   await noOwner(page);
   for (const width of [390, 320]) {
