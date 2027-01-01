@@ -202,6 +202,11 @@
     min-height: 0;
   }
 
+  /* No rows of the period before: this range never fills the room. */
+  .dash .movers-slot:has(.movers-none--unread) {
+    min-height: 0;
+  }
+
   .dash .movers-title {
     flex: 1;
     order: 0;
