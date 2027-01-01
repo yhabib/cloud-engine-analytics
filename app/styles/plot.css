@@ -353,15 +353,6 @@
 }
 
 .dash .plot-axis-label--end {
-  right: 0;
-  color: var(--dash-ink);
-  font-weight: 500;
-}
-
-/* One point sits in the middle of the plot, and its label below it. */
-.dash .plot-axis-label--only {
-  left: 50%;
-  translate: -50%;
   color: var(--dash-ink);
   font-weight: 500;
 }
@@ -369,31 +360,6 @@
 @media (max-width: 899.98px) {
   .dash .plot-chart {
     height: 200px;
-  }
-}
-
-@media (max-width: 540px) {
-  .dash .plot-axis-track {
-    display: flex;
-    justify-content: space-between;
-    gap: 2px;
-  }
-
-  .dash .plot-axis-label {
-    position: static;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .dash .plot-axis-label--only {
-    margin-inline: auto;
-    translate: none;
-  }
-
-  /* 13 month names do not fit a phone: each third one shows. */
-  .dash .plot-axis-label--minor {
-    display: none;
   }
 }
 

@@ -808,17 +808,59 @@ test("an empty period before has no bars and no legend entry", async ({ page }) 
   await expect(page.locator("#plot-legend")).toContainText("Period before");
 });
 
-test("on a phone, 12 months show each third month name in full", async ({ page }) => {
+test("on a phone, 12 months show the month names that have room, in full", async ({ page }) => {
   await page.clock.setFixedTime(NOW);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${SITE}&range=12m`);
   const labels = page.locator("#axis .plot-axis-label:visible");
-  await expect(labels).toHaveText(["Dec", "Mar", "Jun", "Sep", "This month"]);
+  await expect(labels).toHaveText(["Dec", "Feb", "Apr", "Jun", "Aug", "This month"]);
   const cut = await labels.evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth).length);
   expect(cut).toBe(0);
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(labels).toHaveCount(13);
+});
+
+for (const width of [390, 1440]) {
+  test(`${width} px: each label of the axis stands under its data point, in full`, async ({ page }) => {
+    await page.clock.setFixedTime(NOW);
+    await page.setViewportSize({ width, height: 900 });
+    const custom = (days: number) =>
+      `custom&to=2026-12-05&from=${new Date(Date.UTC(2026, 11, 6 - days)).toISOString().slice(0, 10)}`;
+    for (const range of ["today", "7d", "30d", "12m", "realtime", custom(5), custom(20), custom(90), custom(200)]) {
+      await page.goto(`${SITE}&range=${range}`);
+      const labels = page.locator("#axis .plot-axis-label:visible");
+      await expect(labels.first()).toBeVisible();
+      const plot = (await page.locator("#plot svg.plot-svg").boundingBox())!;
+      const boxes = await labels.evaluateAll((els) =>
+        els.map((el) => {
+          const { left, right } = el.getBoundingClientRect();
+          return { text: el.textContent, at: Number((el as HTMLElement).dataset.at), left, right };
+        }),
+      );
+      expect(boxes.length, range).toBeGreaterThanOrEqual(3);
+      boxes.forEach(({ text, at, left, right }, i) => {
+        const x = plot.x + at * plot.width;
+        const name = `${range}: ${text}`;
+        // Only a label at the right edge moves, and it still stands over its point.
+        if (right < plot.x + plot.width - 0.5) expect(Math.abs((left + right) / 2 - x), name).toBeLessThanOrEqual(1);
+        expect(left, name).toBeLessThanOrEqual(x);
+        expect(right, name).toBeGreaterThanOrEqual(x);
+        expect(right, name).toBeLessThanOrEqual(plot.x + plot.width + 0.5);
+        if (i > 0) expect(left - boxes[i - 1].right, name).toBeGreaterThanOrEqual(4);
+      });
+    }
+  });
+}
+
+test("on a phone, the hour of the peak is over its label", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-06T23:30:00Z"));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${SITE}&range=yesterday`);
+  const label = (await page.locator("#axis .plot-axis-label", { hasText: "18:00" }).boundingBox())!;
+  const plot = (await page.locator("#plot").boundingBox())!;
+  await page.mouse.move(label.x + label.width / 2, plot.y + plot.height / 2);
+  await expect(page.locator("#plot .plot-tip-date")).toContainText("18:00");
 });
 
 test("on a phone, the foot of the overview panel is two lines", async ({ page }) => {

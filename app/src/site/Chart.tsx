@@ -372,24 +372,40 @@ export function ChartAxis({
   site: SiteTimeZone;
   stale: boolean;
 }) {
+  const track = useRef<HTMLDivElement>(null);
+  // Each label stands under its data point, inside the plot. From the last label to the first, one that has no room
+  // is not shown, so that no label is cut and none touches the next one.
+  useLayoutEffect(() => {
+    const el = track.current;
+    if (!el) return;
+    const place = () => {
+      const room = el.clientWidth;
+      let next = Number.POSITIVE_INFINITY;
+      for (const label of [...(el.children as HTMLCollectionOf<HTMLElement>)].reverse()) {
+        const width = label.offsetWidth;
+        const left = Math.min(Number(label.dataset.at) * room - width / 2, room - width);
+        const fits = left + width + 6 <= next;
+        label.style.left = `${left}px`;
+        label.style.visibility = fits ? "" : "hidden";
+        if (fits) next = left;
+      }
+    };
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(el);
+    return () => observer.disconnect();
+  });
+  const count = series.length;
   return (
     <div id="axis" class={stale ? "dash-axis plot-axis is-stale" : "dash-axis plot-axis"}>
-      <div class="plot-axis-track">
+      <div class="plot-axis-track" ref={track}>
         {axisLabels(series, range, { kind, zone, site }).map(
-          ({ text, end, minor }, index) =>
+          ({ text, end }, index) =>
             text && (
               <span
                 key={index}
-                class={
-                  series.length === 1
-                    ? "plot-axis-label plot-axis-label--only"
-                    : end
-                      ? "plot-axis-label plot-axis-label--end"
-                      : minor || (kind === "month" && range !== "custom" && (series.length - 1 - index) % 3 !== 0)
-                        ? "plot-axis-label plot-axis-label--minor"
-                        : "plot-axis-label"
-                }
-                style={{ left: end || series.length === 1 ? undefined : `${(index / series.length) * 100}%` }}
+                class={end || count === 1 ? "plot-axis-label plot-axis-label--end" : "plot-axis-label"}
+                data-at={(index + 0.5) / count}
               >
                 {text}
               </span>
