@@ -265,6 +265,8 @@
 
   .dash .cmp-btn-short {
     display: inline;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .dash .cmp-btn-short::before {
@@ -272,19 +274,38 @@
   }
 }
 
-/* The smallest phone: the two buttons keep their texts and lose their arrows. */
-@media (max-width: 359.98px) {
+/* A phone: the longest texts ("12 months" and "vs last year") need the room around them. */
+@media (max-width: 419.98px) {
+  .dash :is(.period-btn, .cmp-btn) {
+    gap: var(--space-1);
+    padding-inline: 8px;
+  }
+
+  .dash .bar-tools .dash-live {
+    gap: 6px;
+    padding-inline: 8px;
+  }
+}
+
+/* A small phone: the two buttons keep their texts and lose their arrows. */
+@media (max-width: 389.98px) {
   .dash :is(.bar-in, .period) {
     gap: var(--space-1);
   }
 
   .dash :is(.period-btn, .cmp-btn) {
-    padding-inline: 8px;
     font-size: var(--t-13);
   }
 
   .dash :is(.period-btn, .cmp-btn) svg {
     display: none;
+  }
+}
+
+/* The smallest phone. */
+@media (max-width: 339.98px) {
+  .dash :is(.period-btn, .cmp-btn, .bar-tools .dash-live) {
+    padding-inline: 6px;
   }
 }
 

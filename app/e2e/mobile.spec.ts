@@ -95,3 +95,27 @@ test("a scrub does not move the chart", async ({ page }) => {
   const after = await plot.boundingBox();
   expect(after!.y).toBeCloseTo(before.y, 0);
 });
+
+test.describe("a phone, whose scrollbar takes no width", () => {
+  test.use({ isMobile: true, hasTouch: true });
+
+  test("the compare button holds its whole text on each phone width", async ({ page }) => {
+    for (const query of ["range=yesterday", "range=12m", "range=30d", "range=12m&compare=year"]) {
+      await page.goto(`/site/?id=landing&${query}`);
+      for (let width = 320; width <= 420; width += 10) {
+        await page.setViewportSize({ width, height: 800 });
+        const button = page.locator(".cmp-btn");
+        await expect(button).toBeVisible();
+        const [cut, room] = await button.evaluate((el) => {
+          const text = el.querySelector(".cmp-btn-short")!;
+          return [
+            text.scrollWidth - text.clientWidth,
+            el.getBoundingClientRect().right - text.getBoundingClientRect().right,
+          ];
+        });
+        expect(cut, `${query} at ${width} px`).toBeLessThanOrEqual(0);
+        expect(room, `${query} at ${width} px`).toBeGreaterThanOrEqual(4);
+      }
+    }
+  });
+});
