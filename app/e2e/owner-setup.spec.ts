@@ -196,7 +196,21 @@ test("the whole setup code shows in its field on a phone, and Enter sends it", a
     expect(await fits()).toEqual([true, true]);
     expect(await field.evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(16);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    // The field stays in the text column.
+    const column = () =>
+      field.evaluate((el) => el.closest("form")!.getBoundingClientRect().right - el.getBoundingClientRect().right);
+    expect(await column()).toBeGreaterThanOrEqual(0);
     await field.press("Enter");
     await expect(page.locator(".owner-error")).toContainText("This code is not correct.");
   }
+});
+
+test("the setup code field and its button have one height and one line on a wide screen", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await noOwner(page);
+  await page.goto("/");
+  const field = await page.getByLabel("Paste the code here.").boundingBox();
+  const button = await page.getByRole("button", { name: "Become the owner" }).boundingBox();
+  expect(field!.height).toBe(button!.height);
+  expect(field!.y).toBe(button!.y);
 });
