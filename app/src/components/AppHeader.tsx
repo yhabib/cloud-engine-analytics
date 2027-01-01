@@ -3,10 +3,11 @@ import { useEffect, useId, useRef, useState } from "preact/hooks";
 import { docsUrl } from "../lib/docs-url.ts";
 import { canisterParam } from "../lib/links.ts";
 import { outsideLinkAttrs } from "../lib/outside-link.ts";
-import { readHint, signedInHint, writeHint } from "../lib/hints.ts";
+import { isViewer, readHint, signedInHint, writeHint } from "../lib/hints.ts";
 import { ownerCheck } from "../lib/owner-check.ts";
 import { settingsPath, sitePath } from "../lib/shared.ts";
 import { hideUntilPlaced, placeMenu } from "./Menu.tsx";
+import { SignIn } from "./Notice.tsx";
 import { ThemeToggle, useTheme } from "./ThemeToggle.tsx";
 import type { AuthState } from "./useAuth.ts";
 
@@ -88,7 +89,8 @@ function BarMenu(props: {
 }
 
 export function AppHeader(props: {
-  page: "dashboard" | "settings";
+  // The current item of the menu. A page for a wrong address has none.
+  page?: "dashboard" | "settings";
   auth: AuthState;
   switcher?: ComponentChildren;
   onJump?: () => void;
@@ -105,10 +107,11 @@ export function AppHeader(props: {
   const [hint] = useState(signedInHint);
   const theme = useTheme();
   // Settings is for owners. For a signed-out visitor and for a viewer it has nothing but a text.
-  const [hinted] = useState(() => readHint("viewer"));
-  const viewer =
-    auth.ready && !auth.signedIn ? false : owner === undefined ? hinted : !owner && ownerCheck.hasOwner !== false;
-  useEffect(() => writeHint("viewer", viewer), [viewer]);
+  const known = isViewer(auth, owner, ownerCheck.hasOwner);
+  const viewer = known ?? readHint("viewer");
+  useEffect(() => {
+    if (known !== undefined) writeHint("viewer", known);
+  }, [known]);
   const item = (menu: boolean) => (menu ? { role: "menuitem" as const, tabIndex: -1 } : {});
   const links = (menu: boolean) => (
     <>
@@ -219,14 +222,7 @@ export function AppHeader(props: {
               {theme.label}
             </button>
           </BarMenu>
-          <button
-            type="button"
-            class="dash-pill"
-            disabled={!auth.ready || auth.busy}
-            onClick={() => void auth.signIn()}
-          >
-            Sign in
-          </button>
+          <SignIn auth={auth} class="dash-pill" />
         </>
       )}
     </header>

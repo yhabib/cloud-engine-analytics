@@ -37,14 +37,11 @@ for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await newInstall(page, ["e2e-signed-out"]);
     await page.goto("/");
-    const block = page.locator("[data-new-install]");
+    const block = page.locator("[data-notice]");
     await expect(block).toContainText("This dashboard is new.");
     await expect(block).toContainText("You then enter the setup code from the log of the backend.");
-    // The one "Sign in" button is in the header.
-    await expect(page.getByRole("button", { name: "Sign in", exact: true })).toHaveCount(1);
-    await expect(page.locator("main").getByRole("button")).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
-    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await block.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.locator('[data-owner-setup="code"]')).toBeVisible();
   });
 }
@@ -77,7 +74,11 @@ test("a new install, with the keyboard only: the setup code, the first site, the
     await expect(page.getByLabel("Origins")).toHaveValue("");
     await expect(page.getByLabel("Origins")).toHaveAttribute("placeholder", "https://example.com");
     await page.keyboard.press("Enter");
-    await expect(page.locator("[data-form-error]")).toHaveText("A site ID is 1-64 characters of a-z, 0-9 and -.");
+    await expect(page.locator("[data-form-error]")).toHaveText(
+      "Enter a site ID. It has 1 to 64 characters: lowercase letters, digits and hyphens.",
+    );
+    await expect(id).toHaveAttribute("aria-invalid", "true");
+    await expect(page.getByLabel("Origins")).not.toHaveAttribute("aria-invalid");
     await page.keyboard.type("my-site");
     await page.keyboard.press("Tab");
     expect(await focusRing(page)).toBe(true);

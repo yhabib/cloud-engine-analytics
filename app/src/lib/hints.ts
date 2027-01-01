@@ -20,3 +20,14 @@ export function writeHint(key: Hint, on: boolean): void {
 }
 
 export const signedInHint = (): boolean => readHint("signed-in");
+
+// True for a signed-in identity that is not an owner. Undefined: not known, so the page must not write the hint.
+// `owner`: the answer of the canister for this identity. `hasOwner`: false on a canister that has no owner yet.
+export function isViewer(
+  auth: { ready: boolean; signedIn: boolean },
+  owner: boolean | undefined,
+  hasOwner: boolean | null,
+): boolean | undefined {
+  if (!auth.ready) return undefined;
+  return auth.signedIn && (owner === undefined ? undefined : !owner && hasOwner !== false);
+}

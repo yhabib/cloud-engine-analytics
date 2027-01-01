@@ -712,7 +712,7 @@ describe("createSiteStore", () => {
 
       const s = store.getState();
       expect(s.sites).toEqual(["landing"]);
-      expect(s.owner).toBe(signedIn);
+      expect(s.owner).toBe(signedIn || undefined);
       expect(s.range).toBe("7d");
       expect(s.status).toBe("ready");
       const after = vi.mocked(client.stats).mock.calls.slice(before);
@@ -987,6 +987,23 @@ describe("first wave of the start", () => {
     expect(client.conversions).toHaveBeenCalledTimes(2);
     expect(client.live).toHaveBeenCalledTimes(2);
     store.dispose();
+  });
+
+  it("does not say that an identity is not an owner before the canister says it", async () => {
+    for (const [answer, owner] of [
+      [async () => [{ id: "landing", origins: [], isPublic: true }], true],
+      [() => Promise.reject(new Error("not an owner")), false],
+      [() => Promise.reject(new Error("Failed to fetch")), undefined],
+    ] as const) {
+      const client = makeClient({ listSites: vi.fn(answer) as never });
+      const store = createSiteStore({ client, site: "landing", canister: null, signedIn: true, now: () => NOW_MS });
+      const seen: unknown[] = [store.getState().owner];
+      store.subscribe(() => seen.push(store.getState().owner));
+      await store.start();
+      expect([...new Set(seen)]).toEqual([...new Set([undefined, owner])]);
+      expect(store.getState().status).toBe("ready");
+      store.dispose();
+    }
   });
 
   it("shows not-found and no guessed data when the owner does not have the site", async () => {

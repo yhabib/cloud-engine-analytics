@@ -28,25 +28,39 @@ test("signed out with a public site: one Sign in button, in the header", async (
   });
 });
 
-test("signed out with no public site: a sentence, no button in the page", async ({ page }) => {
+test("signed out: a card that says to sign in has a button for it", async ({ page }) => {
   await signedOut(page, true);
-  await page.goto("/");
-  await expect(page.locator("main").getByText("Sign in to see your sites.")).toBeVisible();
-  await onlyHeaderButton(page);
+  for (const path of ["/", "/settings/", "/site/?id=shop"]) {
+    await step(page, path, async () => {
+      await page.goto(path);
+      await page.locator("[data-notice]").getByRole("button", { name: "Sign in", exact: true }).click();
+      await expect(page.locator("header.dash-top").getByRole("button", { name: /^Account:/ })).toBeVisible();
+      await expect(page.locator("[data-notice]")).toHaveCount(0);
+    });
+  }
 });
 
-test("signed out on a private site and on settings: one Sign in button", async ({ page }) => {
+test("an owner who signs in on the page keeps the Settings link, and the browser keeps no viewer hint", async ({
+  page,
+}) => {
   await signedOut(page);
-  await step(page, "private site", async () => {
-    await page.goto("/site/?id=shop");
-    await expect(page.locator("[data-notice]")).toBeVisible();
-    await onlyHeaderButton(page);
+  // Each write of the hint, also one that a later write takes back.
+  await page.addInitScript(() => {
+    const writes: string[] = [];
+    (window as unknown as { hintWrites: string[] }).hintWrites = writes;
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key: string, value: string) {
+      if (key === "viewer") writes.push(value);
+      set.call(this, key, value);
+    };
   });
-  await step(page, "settings", async () => {
-    await page.goto("/settings/");
-    await expect(page.locator("[data-notice]")).toBeVisible();
-    await onlyHeaderButton(page);
-  });
+  for (const path of ["/", "/site/?id=landing"]) {
+    await page.goto(path);
+    await page.locator("header.dash-top").getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(page.getByRole("navigation").getByRole("link", { name: "Settings" })).toBeVisible();
+    await expect(page.locator(path === "/" ? "[data-add-site]" : ".ledger-row").first()).toBeVisible();
+    expect(await page.evaluate(() => (window as unknown as { hintWrites: string[] }).hintWrites)).toEqual([]);
+  }
 });
 
 test("the header Sign in signs in", async ({ page }) => {

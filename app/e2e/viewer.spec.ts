@@ -114,12 +114,12 @@ test("a private site, signed out: one line says to sign in, and the page has no 
 }) => {
   await page.addInitScript(() => localStorage.setItem("e2e-signed-out", "1"));
   await page.goto("/site/?id=shop");
-  await expect(page.locator("#report")).toHaveText("This site is private. Sign in to see it.");
+  await expect(page.locator("#report p")).toHaveText("This site is private. Sign in to see it.");
   await expect(page.locator(".bar")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^(Filter|Share)$/ })).toHaveCount(0);
   await expect(page.locator("[data-owner-setup]")).toHaveCount(0);
-  // The header keeps the way in.
-  await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+  // The header and the card have the way in.
+  await expect(page.getByRole("button", { name: "Sign in" })).toHaveCount(2);
 });
 
 test("an unknown site has no controls of a report", async ({ page }) => {

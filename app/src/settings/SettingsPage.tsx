@@ -14,7 +14,7 @@ import { loadHasOwner, ownerCheck, setNoAccessHint } from "../lib/owner-check.ts
 import { pageCanisterId } from "../lib/canister-id.ts";
 import { canisterParam } from "../lib/links.ts";
 import type { SiteInfo } from "../lib/shared.ts";
-import { errorDetails } from "../lib/errors.ts";
+import { errorDetails, isNotOwner } from "../lib/errors.ts";
 import { AccessSection } from "./AccessSection.tsx";
 import { CanisterSection } from "./CanisterSection.tsx";
 import { FunnelsSection } from "./FunnelsSection.tsx";
@@ -105,9 +105,7 @@ export function SettingsPage() {
     client.listSites().then(
       (sites) => live && setLoad({ status: "ready", sites }),
       async (error) => {
-        const text = errorDetails(error);
-        const notOwner = /not an owner/i.test(text);
-        if (notOwner) {
+        if (isNotOwner(error)) {
           // The owner block needs both answers, so it comes in one step.
           const hour = Math.floor(Date.now() / 3600000);
           const [sites] = await Promise.all([client.overview(hour, hour).catch(() => []), loadHasOwner(client)]);
@@ -116,7 +114,7 @@ export function SettingsPage() {
           setLoad({ status: "not-owner", reads: reads.current });
           return;
         }
-        if (live) setLoad({ status: "error", error: text });
+        if (live) setLoad({ status: "error", error: errorDetails(error) });
       },
     );
     return () => {
@@ -146,7 +144,7 @@ export function SettingsPage() {
   if (load.status === "ready") setNoAccessHint(null);
   let gate = null;
   if (!canister) gate = <p>{NO_CANISTER}</p>;
-  else if (auth.ready && !auth.signedIn) gate = <Notice text={SIGN_IN} />;
+  else if (auth.ready && !auth.signedIn) gate = <Notice text={SIGN_IN} auth={auth} />;
   else if (load.status === "error")
     gate = <LoadError block text="The settings did not load." error={load.error} onRetry={retry} />;
   else if (load.status === "not-owner" || (load.status === "loading" && ownerCheck.asked))

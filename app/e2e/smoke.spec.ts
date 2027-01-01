@@ -71,4 +71,6 @@ test("a missing path shows the 404 page", async ({ page, baseURL }) => {
   await expect(
     page.getByRole("main").getByRole("paragraph").filter({ hasText: "This page does not exist." }),
   ).toBeVisible();
+  // The page is not one of the items of the menu.
+  await expect(page.locator(".dash-nav [aria-current]")).toHaveCount(0);
 });

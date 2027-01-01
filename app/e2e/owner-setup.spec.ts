@@ -95,7 +95,7 @@ test("no owner yet, signed out: the page asks for the sign-in, not for a code", 
   await noOwner(page);
   await page.addInitScript(() => localStorage.setItem("e2e-signed-out", "1"));
   await page.goto("/");
-  await expect(page.locator("[data-new-install]")).toContainText("Sign in with Internet Identity to set it up.");
+  await expect(page.locator("[data-notice]")).toContainText("Sign in with Internet Identity to set it up.");
   await expect(page.locator(".owner-setup")).toHaveCount(0);
 });
 
@@ -166,4 +166,22 @@ test('no owner yet: Check again and then a correct code opens the sites with no 
   await expect(page.locator(".s-list[aria-busy]")).toBeVisible();
   await expect(page.locator(".owner-setup")).toHaveCount(0);
   await expect(page.locator('[data-site-card="shop"]')).toBeVisible();
+});
+
+test("the whole setup code shows in its field on a phone, and Enter sends it", async ({ page }) => {
+  await noOwner(page);
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/");
+    const field = page.getByLabel("Paste the code here.");
+    const fits = () => field.evaluate((el) => [el.scrollWidth <= el.clientWidth, el.scrollHeight <= el.clientHeight]);
+    // The example has the length of a code.
+    expect(await fits()).toEqual([true, true]);
+    await field.fill("ffff-ffff-ffff-ffff-ffff-ffff-ffff-ffff");
+    expect(await fits()).toEqual([true, true]);
+    expect(await field.evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(16);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    await field.press("Enter");
+    await expect(page.locator(".owner-error")).toContainText("This code is not correct.");
+  }
 });

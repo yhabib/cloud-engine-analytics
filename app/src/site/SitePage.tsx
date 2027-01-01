@@ -4,7 +4,7 @@ import { AppHeader } from "../components/AppHeader.tsx";
 import { Footer } from "../components/Footer.tsx";
 import { SiteSwitcher, type SiteSwitcherHandle } from "../components/SiteSwitcher.tsx";
 import { LoadError } from "../components/LoadError.tsx";
-import { Notice } from "../components/Notice.tsx";
+import { AllSites, NoPage, Notice } from "../components/Notice.tsx";
 import { Notices } from "../components/Notices.tsx";
 import { PaletteHost, usePalette } from "../components/PaletteHost.tsx";
 import { useAuth } from "../components/useAuth.ts";
@@ -48,11 +48,6 @@ import { useSite } from "./useSite.ts";
 
 const NO_CANISTER =
   "This app does not know its analytics canister. Build it with ANALYTICS_CANISTER_ID, deploy it with icp deploy next to the analytics canister, or add ?canister=<canister-id> to the address for development.";
-const NO_PAGE = "This page does not exist.";
-
-const allSites = (text: string, canister?: string) => (
-  <Notice text={text} action={{ label: "Show all sites", href: sitePath(null, { canister }) }} />
-);
 
 // The route decides; the hooks of a site live in SiteView.
 export function SitePage() {
@@ -67,14 +62,14 @@ function NotFound() {
   return (
     <>
       <div class="dash-wrap">
-        <AppHeader page="dashboard" auth={auth} />
+        <AppHeader auth={auth} />
         <Notices>
           <LazyMemoryWarning client={client} signedIn={auth.signedIn} />
         </Notices>
         <h1 class="visually-hidden">Dashboard</h1>
       </div>
       <main class="dash-wrap dash-main" id="content" tabIndex={-1}>
-        {allSites(NO_PAGE, canisterParam(location.search) ?? undefined)}
+        <NoPage />
       </main>
       <Footer client={client} />
     </>
@@ -251,7 +246,7 @@ function SiteView({ site }: { site: string }) {
   } else if (stats) {
     body = <ReportFrame state={state} movers={moversDue(state, view) !== "off"} />;
   } else if (status === "not-found") {
-    body = allSites(NO_SITE, canister ?? undefined);
+    body = <AllSites text={NO_SITE} />;
   } else if (status === "waiting") {
     body = <LazyWaiting site={site} canisterId={canisterId} client={client} />;
   } else if (status === "error") {
@@ -259,7 +254,7 @@ function SiteView({ site }: { site: string }) {
     const notPublic = err === NOT_PUBLIC;
     body =
       err === FILTER_RANGE_TOO_LARGE || (notPublic && !auth.signedIn) ? (
-        <Notice text={err} />
+        <Notice text={err} auth={notPublic ? auth : undefined} />
       ) : notPublic && !state.owner ? (
         <LazyOwnerSetup
           client={client}
@@ -283,7 +278,7 @@ function SiteView({ site }: { site: string }) {
             page="dashboard"
             auth={auth}
             onJump={palette.show}
-            owner={state.owner || (status === "ready" || state.error === NOT_PUBLIC ? false : undefined)}
+            owner={state.owner}
             switcher={
               <SiteSwitcher
                 client={client}

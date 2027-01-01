@@ -22,6 +22,8 @@ export function isNotAuthorized(error: unknown): boolean {
   return /not authorized/i.test(errorDetails(error));
 }
 
+export const isNotOwner = (error: unknown): boolean => /not an owner/i.test(errorDetails(error));
+
 export function isUnknownSite(error: unknown): boolean {
   return /unknown site/i.test(errorDetails(error));
 }
