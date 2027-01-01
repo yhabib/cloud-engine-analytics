@@ -34,7 +34,7 @@ icp deploy -e ic
 
 ## Build from the source
 
-The second path builds the app yourself. You need git, Node.js 24 or later (with npm; the landing build runs `build.ts` directly), the icp CLI, mops and ic-wasm. Install the last three with `npm install --global @icp-sdk/icp-cli@1.8.0 @icp-sdk/ic-wasm@0.11.1 ic-mops`. These are the versions CI tests with. The install script checks that all of them are on your PATH.
+The source build is another way, for people who want to build the app themselves. The two paths of the README install a bundle that is already built. You need git, Node.js 24 or later (with npm; the landing build runs `build.ts` directly), the icp CLI, mops and ic-wasm. Install the last three with `npm install --global @icp-sdk/icp-cli@1.8.0 @icp-sdk/ic-wasm@0.11.1 ic-mops`. These are the versions CI tests with. The install script checks that all of them are on your PATH.
 
 ```sh
 git clone https://github.com/yhabib/cloud-engine-analytics

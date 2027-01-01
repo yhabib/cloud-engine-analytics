@@ -9,6 +9,13 @@ Every release is a git tag vX.Y.Z. The versions follow the version field of trac
 - Settings names what a public site shows to anyone with the link: the stats, goals, funnels, event properties and revenue.
 - The docs link of the dashboard opens `/docs/`, not `/docs/index.html`. On a phone, the compare table of the landing page shows that it scrolls sideways. The browser keeps the `/ui/*.js` files of the landing page for one day.
 - The dashboard and the landing page use the font Inter (SIL Open Font License) in place of Switzer.
+- The dashboard is easier to read on a phone: the names of the goals, the compare button, the dates under the chart and the line of Realtime are complete. In Settings, each goal and funnel is a block with its Remove button. Buttons and links react on at least 44 px.
+- When the backend does not answer, each page says it in one sentence, with Retry. The technical text is in "Details".
+- On the first day of a site, Today and Yesterday say "No data in the period before." and show no "0%".
+- A viewer has no Settings link. Settings says that it is for owners, and a private site says that this identity cannot read it.
+- With no filter, the lists of goals, funnels and event properties do not ask you to remove the filters. The details of the goals also have the conversions.
+- The dashboard has better contrast, and names for screen readers, in the menus, the tables and the header. The skip link is readable.
+- The landing page has a page for a wrong address. It says that the salt of the day goes at midnight in the time zone of the site, and its live panel does not say "Live" with no numbers.
 - The README is a short guide now. The reference text is in `docs/`. The help links of an installed dashboard open the matching part there.
 
 ### Backend canister

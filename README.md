@@ -225,7 +225,7 @@ A page view costs about 71 million cycles.
 
 ## Your data: export, delete, uninstall
 
-- **Export**: each list of the dashboard has a "Details" dialog with a "Download CSV" button. It exports that list for the range of the page. There is no full export and no built-in backup.
+- **Export**: the link under a list ("Details", or for example "All 12 pages" when the list has more rows than it shows) opens the full table, with a "Download CSV" button. It exports that list for the range of the page. The Funnels tab and a short list with no link have no export. There is no full export and no built-in backup.
 - **Delete the data of a site**: in `/settings/`, open the menu of the site and click "Delete all data". The site stays, and new page views count again.
 - **Remove a site**: in the same menu, click "Remove site". This deletes the site with all its data, goals, funnels and viewers.
 - **Uninstall**: remove the script tag from your pages, then delete the canisters "Backend" and "Dashboard" in the engine console. This deletes all data, and you cannot undo it.

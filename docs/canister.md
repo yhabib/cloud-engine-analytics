@@ -255,6 +255,9 @@ For this count only, the canister keeps the visitor hashes of the last minutes, 
 
 An owner adds a site with an ID and its allowed origins using `add_site`. Calling it again with an existing ID replaces the origins of that site. `list_sites` lists the sites and `remove_site` removes one, together with its public flag, its path patterns, its goals, its viewers and all its stored data. `add_owner(p)` and `remove_owner(p)` change the owner list (the dashboard uses the setup code and invite links for this, see [Access](#access)). An owner or a controller can call them; anyone else gets `err` with "not an owner". `add_owner` rejects the anonymous principal (`err` "invalid owner") and does nothing if the principal is already an owner. `remove_owner` does nothing if the principal is not an owner, and the last owner cannot be removed (`err` "cannot remove the last owner"). An owner may remove themself. Only a controller can replace the whole list with `set_owners`; anyone else gets `err` with "only a controller can set owners". `add_site` returns `err` for an invalid ID or origin, and `list_sites`, `remove_site`, `set_site_public` ("unknown site" for a missing site) and `delete_site_data` return `err` with "not an owner" for a caller that is not an owner.
 
+- A site ID is 1–64 characters of `a-z`, `0-9` and `-`.
+- Origins are stored lowercase without a trailing slash, as `scheme://host[:port]`.
+
 `system func inspect` rejects the admin update calls (`add_owner`, `remove_owner`, `set_owners`, `add_site`, `remove_site`, `set_site_public`, `set_path_patterns`, `set_goals`, `set_funnels`, `set_site_time_zone`, `delete_site_data`, `add_viewer`, `remove_viewer`, `create_invite` and `revoke_invite`) with "not an owner" before they run when the caller is neither an owner nor a controller. It also rejects `claim_owner` and `print_setup_code` when the canister has an owner, `accept_invite` when no invite is open, and each of the three for the anonymous caller or for an argument of more than 128 bytes. The beacon endpoint (`http_request_update`, with its beacon check) and the queries stay open.
 
 The public query `version()` returns the release version, the `version` of `tracker/package.json` (for example `0.1.0`, without a leading `v`). The file `canister/src/Version.mo` carries it into the canister.
@@ -308,10 +311,7 @@ An owner can add viewers to a site. A viewer is an Internet Identity principal t
 
 Only an owner can call these three methods. Any other caller, including a controller that is not an owner, gets "not an owner", and this check runs first.
 
-`remove_site` also removes the viewers of the site. `delete_site_data` keeps them. The viewers are kept in a stable var added in this release. An upgrade keeps them and leaves the existing data unchanged.
-
-- A site ID is 1–64 characters of `a-z`, `0-9` and `-`.
-- Origins are stored lowercase without a trailing slash, as `scheme://host[:port]`.
+`remove_site` also removes the viewers of the site. `delete_site_data` keeps them. An upgrade keeps the viewers.
 
 ## AI agents
 
