@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { NoteStorage } from "../lib/notes.ts";
-import { FILTER_RANGE_TOO_LARGE } from "../lib/filters.ts";
+import { FILTER_RANGE_TOO_LARGE } from "../lib/errors.ts";
 import {
   type DayRow,
   dayOfIso,

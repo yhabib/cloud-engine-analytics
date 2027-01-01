@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import { CopyButton } from "../components/CopyButton.tsx";
 import { Dialog } from "../components/Dialog.tsx";
-import { errorText } from "../lib/errors.ts";
+import { LoadError } from "../components/LoadError.tsx";
+import { errorDetails, errorText } from "../lib/errors.ts";
 import type { FullClient } from "../lib/shared.ts";
 import { AddOwner } from "./AddOwner.tsx";
 import { AddViewer } from "./AddViewer.tsx";
@@ -48,7 +49,7 @@ export function AccessSection(props: {
     try {
       setOwners(await client.getOwners());
     } catch (e) {
-      setOwnersError(errorText(e));
+      setOwnersError(errorDetails(e));
     }
   }, [client]);
 
@@ -59,7 +60,7 @@ export function AccessSection(props: {
       try {
         next = { list: await client.listViewers(site) };
       } catch (e) {
-        next = { error: errorText(e) };
+        next = { error: errorDetails(e) };
       }
       setViewers((all) => ({ ...all, [site]: next }));
     },
@@ -167,14 +168,7 @@ export function AccessSection(props: {
                 People
               </h3>
               {ownersError && (
-                <div class="access__note">
-                  <p class="settings__error" role="alert">
-                    {ownersError}
-                  </p>
-                  <button type="button" class="button button--secondary button--sm" onClick={() => void loadOwners()}>
-                    Retry
-                  </button>
-                </div>
+                <LoadError text="The owners did not load." error={ownersError} onRetry={() => void loadOwners()} />
               )}
               <div class="table-wrap" ref={people} tabIndex={-1}>
                 <table class="table people" aria-labelledby="people-head">
@@ -220,19 +214,13 @@ export function AccessSection(props: {
                 </table>
               </div>
               {failed.map((site) => (
-                <div class="access__note" key={site}>
-                  <p class="settings__error" role="alert">
-                    The viewers of {site} did not load: {viewers[site]?.error}
-                  </p>
-                  <button
-                    type="button"
-                    class="button button--secondary button--sm"
-                    aria-label={`Retry: load the viewers of ${site}`}
-                    onClick={() => void loadViewers(site)}
-                  >
-                    Retry
-                  </button>
-                </div>
+                <LoadError
+                  key={site}
+                  text={`The viewers of ${site} did not load.`}
+                  error={viewers[site]?.error ?? ""}
+                  retryLabel={`Retry: load the viewers of ${site}`}
+                  onRetry={() => void loadViewers(site)}
+                />
               ))}
               <p class="settings__error" role="alert" data-access-error>
                 {error}

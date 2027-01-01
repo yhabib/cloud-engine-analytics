@@ -577,18 +577,22 @@ const toSite = (s: RawSite): SiteInfo => ({
   pathPatterns: [...(s.pathPatterns ?? [])],
 });
 
+// The agent puts the stack of a network error in its message: "at f (url:1:2)" lines in Chromium, "f@url:1:2" in
+// Firefox and Safari. The stack is not for a reader, so it goes.
+const STACK_FRAMES = /\n\s*at .*|\S*@\S+:\d+:\d+/g;
+
 // A canister error comes from the `err` of a Result (see `unwrap`). `toError` is for real
 // call failures (network errors, or a trap for any other reason): it keeps the trap text, e.g. from
 // `... Reject text: Canister trapped: some reason`.
 function toError(e: unknown): Error {
   // An unknown thrown value: read message / reject_message when present.
   const err = e as { message?: unknown; reject_message?: unknown } | null | undefined;
-  const raw = String((err && (err.message ?? err.reject_message)) ?? e ?? "");
+  const raw = String((err && (err.message ?? err.reject_message)) ?? e ?? "").replace(STACK_FRAMES, "");
   const m = raw.match(/Reject text:\s*([\s\S]*?)(?:\n|$)/i);
   let text = (m ? m[1] : raw).trim();
   const trap = text.match(/trapped(?: explicitly)?:\s*([\s\S]*)$/i);
   if (trap) text = trap[1].trim();
-  return new Error(text || "request failed");
+  return new Error(text.replace(/\s*:$/, "") || "request failed");
 }
 
 // Returns the value of `{ ok }`; throws an Error with the text of `{ err }`.

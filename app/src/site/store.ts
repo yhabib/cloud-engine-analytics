@@ -6,8 +6,15 @@ import {
   previousPeriod,
   readCompare,
 } from "../lib/changes.ts";
-import { errorMessage, isNotAuthorized, isUnknownSite, NO_SITE, NOT_PUBLIC } from "../lib/errors.ts";
-import { FILTER_RANGE_TOO_LARGE, readFilters, removeFilter, setFilter, withFilters } from "../lib/filters.ts";
+import {
+  errorMessage,
+  FILTER_RANGE_TOO_LARGE,
+  isNotAuthorized,
+  isUnknownSite,
+  NO_SITE,
+  NOT_PUBLIC,
+} from "../lib/errors.ts";
+import { readFilters, removeFilter, setFilter, withFilters } from "../lib/filters.ts";
 import { createNoteStore, type NoteStorage } from "../lib/notes.ts";
 import {
   CUSTOM_RANGE,
@@ -894,7 +901,8 @@ export function createSiteStore({
       writeUrl();
     },
     retry() {
-      void (retryLoad ? load() : start());
+      // Only a new start asks for the list of the funnels again.
+      void (retryLoad && !state.funnels.listError ? load() : start());
     },
     async dayTop(day: number) {
       if (!client) return null;

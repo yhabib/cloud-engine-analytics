@@ -1022,3 +1022,18 @@ test("a refused claim and a dead invite reject with the text of the canister", a
   await expect(c.claimOwner("x")).rejects.toThrow("invalid setup code");
   await expect(c.acceptInvite("x")).rejects.toThrow("invalid invite");
 });
+
+test("the stack that the SDK puts in a message is removed", async () => {
+  const text = (message: string) =>
+    createClient({ actor: { stats: () => Promise.reject(new Error(message)) } })
+      .stats("s", 1, 2)
+      .catch((e: Error) => e.message);
+  expect(
+    await text(
+      "Failed to fetch HTTP request: TypeError: Failed to fetch\n    at fetch (https://a.example/x.js:1:2)\n    at go",
+    ),
+  ).toBe("Failed to fetch HTTP request: TypeError: Failed to fetch");
+  expect(
+    await text("Failed to fetch HTTP request: go@https://a.example/x.js:1:2\nasync*@https://a.example/x.js:3:4\n"),
+  ).toBe("Failed to fetch HTTP request");
+});

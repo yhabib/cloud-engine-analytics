@@ -149,15 +149,16 @@ const e2eCountries = (site: string): Row[] | null => {
 
 const OLDER_WEIGHTS = [0.5, 1.6, 1, 0.75];
 
+// A test sets localStorage "e2e-first-day" (days ago) for a site that started then.
+const firstDaysAgo = () => Number(localStorage.getItem("e2e-first-day") ?? Number.POSITIVE_INFINITY);
+
 function stats(site: string, from: number, to: number) {
   guard(site);
   // A site without its own fixture rows gets the rows of "landing", scaled down.
   const src = (data.stats as Record<string, (typeof data.stats)["landing"]>)[site] ?? data.stats.landing;
   const scale = site in data.stats ? 1 : 0.3;
-  // A test sets localStorage "e2e-first-day" (days ago) for a site that started then.
-  const firstDaysAgo = Number(localStorage.getItem("e2e-first-day") ?? Number.POSITIVE_INFINITY);
   const days = src.days
-    .filter(({ daysAgo }) => daysAgo <= firstDaysAgo)
+    .filter(({ daysAgo }) => daysAgo <= firstDaysAgo())
     .map(({ daysAgo, ...c }) => ({ day: today() - daysAgo, ...c }))
     .filter((d) => d.day >= from && d.day <= to);
   const rawDurations = site in data.stats ? (src.durations ?? []) : [];
@@ -300,7 +301,7 @@ function plainFilteredStats(site: string, from: number, to: number, filters: Stu
 const hourRows = (rows: ({ hoursAgo: number } & Count)[], from: number, to: number) =>
   rows
     .map(({ hoursAgo, ...c }) => ({ hour: thisHour() - hoursAgo, ...c }))
-    .filter((h) => h.hour >= from && h.hour <= to);
+    .filter((h) => h.hour >= Math.max(from, (today() - firstDaysAgo()) * 24) && h.hour <= to);
 
 // The ranges of the `overview` calls of this page.
 const overviewCalls: { from: number; to: number }[] = [];
@@ -411,7 +412,9 @@ export function createClient(
             });
       return later(hourRows([...older, ...rows], from, to));
     },
-    overview: (from: number, to: number) => {
+    overview: async (from: number, to: number) => {
+      if (localStorage.getItem("e2e-fail-overview") === "1")
+        throw new Error("Failed to fetch HTTP request: TypeError: Failed to fetch");
       overviewCalls.push({ from, to });
       return later(
         Object.entries(overview)
