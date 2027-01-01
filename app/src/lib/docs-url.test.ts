@@ -40,22 +40,29 @@ describe("docsPart", () => {
   it("adds the part to a link with no fragment", () => {
     expect(docsPart("csp-title", "https://abc.icp.net/docs/")).toBe("https://abc.icp.net/docs/#csp-title");
   });
-  it("uses the heading of the README in a build with no landing page", () => {
-    expect(docsPart("csp-title", README)).toBe("https://github.com/yhabib/cloud-engine-analytics#tracker");
-    expect(docsPart("origins-title", README)).toBe("https://github.com/yhabib/cloud-engine-analytics#sites");
+  it("uses the heading in docs/ in a build with no landing page", () => {
+    const repo = "https://github.com/yhabib/cloud-engine-analytics";
+    expect(docsPart("csp-title", README)).toBe(`${repo}/blob/main/docs/tracker.md#tracker`);
+    expect(docsPart("origins-title", README)).toBe(`${repo}/blob/main/docs/canister.md#sites`);
   });
-  it("each README heading of a part exists", () => {
-    const readme = readFileSync(join(import.meta.dirname, "../../../README.md"), "utf8");
-    const slugs = new Set(
-      [...readme.matchAll(/^#{2,4} (.+)$/gm)].map((m) =>
-        m[1]
-          .toLowerCase()
-          .replace(/[^a-z0-9 -]/g, "")
-          .replaceAll(" ", "-"),
-      ),
-    );
-    for (const part of ["origins-title", "csp-title", "optout-title", "docs-localhost", "docs-auto-events"]) {
-      expect(slugs.has(new URL(docsPart(part, README)).hash.slice(1)), part).toBe(true);
+  it("each heading of a part exists in its file, and in the README for the released dashboards", () => {
+    const root = join(import.meta.dirname, "../../..");
+    const slugs = (file: string) =>
+      new Set(
+        [...readFileSync(join(root, file), "utf8").matchAll(/^#{1,4} (.+)$/gm)].map((m) =>
+          m[1]
+            .toLowerCase()
+            .replace(/[^a-z0-9 -]/g, "")
+            .replaceAll(" ", "-"),
+        ),
+      );
+    for (const part of ["origins-title", "csp-title", "optout-title", "docs-localhost", "docs-auto-events", "memory"]) {
+      const url = new URL(docsPart(part, README));
+      const file = url.pathname.split("/blob/main/")[1];
+      expect(file, part).toMatch(/^docs\/[a-z]+\.md$/);
+      expect(slugs(file).has(url.hash.slice(1)), part).toBe(true);
+      // Releases up to 0.2.2 link to the same heading in the README.
+      expect(slugs("README.md").has(url.hash.slice(1)), part).toBe(true);
     }
   });
 });

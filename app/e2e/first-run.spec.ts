@@ -184,9 +184,15 @@ for (const width of [1440, 390]) {
     await expect(reasons.nth(4)).toBeVisible();
     const links = more.getByRole("link");
     await expect(links).toHaveCount(4);
-    const hrefs = await links.evaluateAll((list) => list.map((a) => new URL((a as HTMLAnchorElement).href).hash));
-    // The e2e build has no landing page, like a release build: the links go to the headings of the README.
-    expect(hrefs).toEqual(["#sites", "#tracker", "#keep-your-own-visits-out", "#test-on-localhost"]);
+    const hrefs = await links.evaluateAll((list) => list.map((a) => (a as HTMLAnchorElement).href));
+    // The e2e build has no landing page, like a release build: the links go to the headings in docs/.
+    const docs = "https://github.com/yhabib/cloud-engine-analytics/blob/main/docs";
+    expect(hrefs).toEqual([
+      `${docs}/canister.md#sites`,
+      `${docs}/tracker.md#tracker`,
+      `${docs}/tracker.md#keep-your-own-visits-out`,
+      `${docs}/tracker.md#test-on-localhost`,
+    ]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   });
 }

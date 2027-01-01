@@ -1,4 +1,5 @@
 // The memory warning of the dashboard. Pure: no DOM.
+import { docsPart } from "./docs-url.ts";
 
 export type MemoryResources = {
   memoryBytes: number;
@@ -21,8 +22,7 @@ export function memoryShare(r: MemoryResources): number | null {
   return typeof limit === "number" && limit > 0 ? r.memoryBytes / limit : null;
 }
 
-/** The docs URL without its fragment, plus `#memory`. */
+/** The memory part of the docs. */
 export function memoryDocsUrl(docs: string): string {
-  const i = docs.indexOf("#");
-  return `${i === -1 ? docs : docs.slice(0, i)}#memory`;
+  return docsPart("memory", docs);
 }
