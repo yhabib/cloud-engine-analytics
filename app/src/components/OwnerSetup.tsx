@@ -1,6 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { errorText } from "../lib/errors.ts";
 import { cleanCode, isCode } from "../lib/invite.ts";
+import { canisterParam } from "../lib/links.ts";
 import {
   isOwnerNow,
   loadHasOwner,
@@ -11,7 +12,7 @@ import {
   watchOwnerCheck,
 } from "../lib/owner-check.ts";
 import { ownerCommand } from "../lib/onboarding.ts";
-import type { FullClient } from "../lib/shared.ts";
+import { type FullClient, sitePath } from "../lib/shared.ts";
 import { CommandBlock } from "./CopyButton.tsx";
 
 const CLI_URL = "https://cli.internetcomputer.org/";
@@ -105,7 +106,8 @@ function FirstOwner(props: {
       <ol class="owner-steps">
         <li>
           Open the engine console. Open the app <b>Analytics</b>, then the canister <b>Backend</b>, then its <b>Logs</b>{" "}
-          tab.
+          tab. If you installed with the icp CLI, run <code>icp canister logs analytics -e ic</code> in the{" "}
+          <code>analytics</code> folder.
         </li>
         <li>
           Copy the line that starts with <code>Setup code:</code>.
@@ -179,6 +181,12 @@ function FirstOwner(props: {
   );
 }
 
+const LEADS = {
+  dashboard: "This Internet Identity has no access.",
+  settings: "Settings is for owners.",
+  site: "This Internet Identity cannot read this site.",
+};
+
 // A signed-in identity that has no access. With no owner on the canister, it can become the first owner with the
 // setup code. With an owner, it needs an invite link.
 // `checking`: the page asks the canister again.
@@ -188,8 +196,10 @@ export function OwnerSetup(props: {
   principal: string | null;
   onRetry: () => void;
   checking?: boolean;
+  // "settings": the identity can read sites, but Settings is for owners. "site": a site that the identity cannot read.
+  place?: "settings" | "site";
 }) {
-  const { client, onRetry, checking } = props;
+  const { client, onRetry, checking, place = "dashboard" } = props;
   const [attempt, setAttempt] = useState(0);
   const [failed, setFailed] = useState(false);
   const [, draw] = useState(0);
@@ -213,7 +223,7 @@ export function OwnerSetup(props: {
   if (hasOwner === null) {
     return (
       <div class="dashboard__state onboarding owner-setup" data-owner-setup="wait">
-        <p class="state-lead">This Internet Identity has no access.</p>
+        <p class="state-lead">{LEADS[place]}</p>
         {failed && (
           <>
             <p>The app could not ask the backend if it has an owner.</p>
@@ -228,13 +238,20 @@ export function OwnerSetup(props: {
   if (!hasOwner) return <FirstOwner {...props} />;
   return (
     <div class="dashboard__state onboarding owner-setup" data-owner-setup="invite">
-      <p class="state-lead">This Internet Identity has no access.</p>
+      <p class="state-lead">{LEADS[place]}</p>
       <p>
         Ask an owner of this dashboard for an invite link. Open the link in this browser, and accept the invite with
         this Internet Identity.
       </p>
       <p class="owner-note">An owner makes the link in Settings, under Access. A link works one time.</p>
       <CheckAgain client={client} onRetry={onRetry} checking={checking} still="This identity still has no access." />
+      {place !== "dashboard" && (
+        <p>
+          <a class="owner-sites" href={sitePath(null, { canister: canisterParam(location.search) ?? undefined })}>
+            Show the sites that you can read
+          </a>
+        </p>
+      )}
     </div>
   );
 }

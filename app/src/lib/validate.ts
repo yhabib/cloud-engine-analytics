@@ -74,6 +74,12 @@ export function validateCreate(
   return { id, origins };
 }
 
+// The error to show after an edit: the same one while it is still true, else none. A new error comes only with the
+// button, so a person who types gets no message.
+export function keptError(error: string, check: { error: string } | object): string {
+  return "error" in check && check.error === error ? error : "";
+}
+
 // The stored paths have no trailing "index.html", so a typed one would match no page view.
 const pagePath = (path: string) => path.replace(/\/index\.html$/, "/");
 

@@ -4,13 +4,14 @@ import { CopyButton } from "../components/CopyButton.tsx";
 import { Dialog } from "../components/Dialog.tsx";
 import { InstallTag } from "../components/InstallTag.tsx";
 import { pageCanisterId } from "../lib/canister-id.ts";
-import { errorText } from "../lib/errors.ts";
+import { LoadError } from "../components/LoadError.tsx";
+import { errorDetails, errorText } from "../lib/errors.ts";
 import { opensAddSite, shareLink } from "../lib/links.ts";
 import type { FullClient, SiteInfo } from "../lib/shared.ts";
 import { needsRefresh, offsetAt, offsetLabel, zoneOffsets } from "../lib/zone-offsets.ts";
 import { AddForm } from "./AddForm.tsx";
 import { TimeZoneDialog } from "./TimeZoneDialog.tsx";
-import { parseOrigins, parsePathPatterns, validateCreate } from "../lib/validate.ts";
+import { keptError, parseOrigins, parsePathPatterns, validateCreate } from "../lib/validate.ts";
 
 export type Site = SiteInfo & { pathPatterns?: string[] };
 type Result = { error: string } | { id: string };
@@ -268,7 +269,7 @@ export function SitesSection({ client, sites, canister, refreshSites, notify }: 
       setZones((m) => ({ ...m, [site]: z }));
       return;
     } catch (e) {
-      setZones((m) => ({ ...m, [site]: { error: errorText(e) } }));
+      setZones((m) => ({ ...m, [site]: { error: errorDetails(e) } }));
     }
   }
 
@@ -294,7 +295,7 @@ export function SitesSection({ client, sites, canister, refreshSites, notify }: 
           }
         })
         .catch((e) => {
-          if (live) setZones((m) => ({ ...m, [site]: { error: errorText(e) } }));
+          if (live) setZones((m) => ({ ...m, [site]: { error: errorDetails(e) } }));
         });
     }
     return () => {
@@ -314,6 +315,12 @@ export function SitesSection({ client, sites, canister, refreshSites, notify }: 
     }
   }
   const toResult = (siteId: string, error: string | null): Result => (error === null ? { id: siteId } : { error });
+
+  function edit(nextId: string, nextOrigins: string) {
+    setId(nextId);
+    setOrigins(nextOrigins);
+    if (formError) setFormError(keptError(formError, validateCreate(nextId, nextOrigins, sites)));
+  }
 
   async function create(event: Event) {
     event.preventDefault();
@@ -473,7 +480,9 @@ export function SitesSection({ client, sites, canister, refreshSites, notify }: 
                       <th>Path patterns</th>
                       <th>Time zone</th>
                       <th>Public</th>
-                      <th />
+                      <th>
+                        <span class="visually-hidden">Actions</span>
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
@@ -518,9 +527,12 @@ export function SitesSection({ client, sites, canister, refreshSites, notify }: 
                                 );
                               if ("error" in z)
                                 return (
-                                  <span class="settings__error" role="alert">
-                                    Time zone unavailable: {z.error}
-                                  </span>
+                                  <LoadError
+                                    text="The time zone did not load."
+                                    error={z.error}
+                                    retryLabel={`Retry: load the time zone of ${s.id}`}
+                                    onRetry={() => void loadZone(s.id)}
+                                  />
                                 );
                               return (
                                 <>
@@ -629,7 +641,7 @@ export function SitesSection({ client, sites, canister, refreshSites, notify }: 
                   autocomplete="off"
                   required
                   value={id}
-                  onInput={(e) => setId(e.currentTarget.value)}
+                  onInput={(e) => edit(e.currentTarget.value, origins)}
                 />
               </div>
               <div class="field">
@@ -642,7 +654,7 @@ export function SitesSection({ client, sites, canister, refreshSites, notify }: 
                   name="origins"
                   rows={3}
                   value={origins}
-                  onInput={(e) => setOrigins(e.currentTarget.value)}
+                  onInput={(e) => edit(id, e.currentTarget.value)}
                 />
                 <span class="field__hint">One origin per line, like https://example.com</span>
               </div>

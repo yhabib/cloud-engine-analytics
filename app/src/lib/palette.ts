@@ -28,6 +28,8 @@ export type PaletteContext = {
   // The titles of the panels on the page, in page order.
   panels: readonly string[];
   owner: boolean;
+  // The visitor is signed in and is not an owner: Settings has nothing for them.
+  viewer?: boolean;
   signedIn: boolean;
   docs: string;
 };
@@ -87,7 +89,7 @@ export function buildCommands(ctx: PaletteContext): PaletteCommand[] {
   });
 
   const settings = settingsPath(canister);
-  for (const [id, label] of SETTINGS) {
+  for (const [id, label] of ctx.viewer ? [] : SETTINGS) {
     // On the settings page the section is on the page: the page scrolls to it.
     out.push({
       id: `settings:${id}`,

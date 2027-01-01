@@ -1,18 +1,20 @@
-import { useCallback, useEffect, useState } from "preact/hooks";
+import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { MemoryWarning } from "../components/MemoryWarning.tsx";
 import { Notices } from "../components/Notices.tsx";
 import { Footer } from "../components/Footer.tsx";
+import { LoadError } from "../components/LoadError.tsx";
 import { Notice } from "../components/Notice.tsx";
 import { OwnerSetup } from "../components/OwnerSetup.tsx";
 import { PaletteHost, usePalette } from "../components/PaletteHost.tsx";
-import { signedInHint, useAuth } from "../components/useAuth.ts";
+import { useAuth } from "../components/useAuth.ts";
+import { signedInHint } from "../lib/hints.ts";
 import { useClient } from "../components/useClient.ts";
 import { loadHasOwner, ownerCheck, setNoAccessHint } from "../lib/owner-check.ts";
 import { pageCanisterId } from "../lib/canister-id.ts";
 import { canisterParam } from "../lib/links.ts";
 import type { SiteInfo } from "../lib/shared.ts";
-import { errorText } from "../lib/errors.ts";
+import { errorDetails } from "../lib/errors.ts";
 import { AccessSection } from "./AccessSection.tsx";
 import { CanisterSection } from "./CanisterSection.tsx";
 import { FunnelsSection } from "./FunnelsSection.tsx";
@@ -24,7 +26,9 @@ const NO_CANISTER =
 const SIGN_IN = "Sign in with Internet Identity as an owner to manage your sites.";
 
 type Load =
-  | { status: "idle" | "loading" | "not-owner" }
+  | { status: "idle" | "loading" }
+  // `reads`: the identity can read a site, so it is a viewer and not a stranger.
+  | { status: "not-owner"; reads: boolean }
   | { status: "error"; error: string }
   | { status: "ready"; sites: Site[] };
 
@@ -75,6 +79,8 @@ export function SettingsPage() {
   const canister = pageCanisterId();
   const [message, setMessage] = useState("");
   const [load, setLoad] = useState<Load>({ status: "idle" });
+  // The last answer. "Check again" keeps the block on screen while it loads.
+  const reads = useRef(false);
   const [attempt, setAttempt] = useState(0);
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
   const palette = usePalette();
@@ -99,12 +105,18 @@ export function SettingsPage() {
     client.listSites().then(
       (sites) => live && setLoad({ status: "ready", sites }),
       async (error) => {
-        const text = errorText(error);
+        const text = errorDetails(error);
         const notOwner = /not an owner/i.test(text);
-        // The owner block needs the answer, so it comes in one step.
-        if (notOwner) await loadHasOwner(client);
-        if (!live) return;
-        setLoad(notOwner ? { status: "not-owner" } : { status: "error", error: text });
+        if (notOwner) {
+          // The owner block needs both answers, so it comes in one step.
+          const hour = Math.floor(Date.now() / 3600000);
+          const [sites] = await Promise.all([client.overview(hour, hour).catch(() => []), loadHasOwner(client)]);
+          if (!live) return;
+          reads.current = sites.length > 0;
+          setLoad({ status: "not-owner", reads: reads.current });
+          return;
+        }
+        if (live) setLoad({ status: "error", error: text });
       },
     );
     return () => {
@@ -136,14 +148,7 @@ export function SettingsPage() {
   if (!canister) gate = <p>{NO_CANISTER}</p>;
   else if (auth.ready && !auth.signedIn) gate = <Notice text={SIGN_IN} />;
   else if (load.status === "error")
-    gate = (
-      <>
-        <p>{load.error}</p>
-        <button type="button" class="button button--secondary" onClick={retry}>
-          Retry
-        </button>
-      </>
-    );
+    gate = <LoadError block text="The settings did not load." error={load.error} onRetry={retry} />;
   else if (load.status === "not-owner" || (load.status === "loading" && ownerCheck.asked))
     gate = (
       <OwnerSetup
@@ -152,6 +157,7 @@ export function SettingsPage() {
         principal={auth.principal}
         onRetry={retry}
         checking={load.status === "loading"}
+        place={(load.status === "not-owner" ? load.reads : reads.current) ? "settings" : undefined}
       />
     );
 
@@ -161,7 +167,12 @@ export function SettingsPage() {
   return (
     <>
       <div class="dash-wrap">
-        <AppHeader page="settings" auth={auth} onJump={palette.show} />
+        <AppHeader
+          page="settings"
+          auth={auth}
+          onJump={palette.show}
+          owner={load.status === "ready" || (load.status === "not-owner" ? false : undefined)}
+        />
         <Notices>
           <MemoryWarning client={client} signedIn={auth.signedIn} />
           <p class="dash-message" id="message" role="status">

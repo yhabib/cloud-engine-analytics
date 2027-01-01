@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "preact/hooks";
 import { docsUrl } from "../lib/docs-url.ts";
 import { buildCommands, matchCommands, type PaletteCommand, type PaletteContext } from "../lib/palette.ts";
+import { readHint } from "../lib/hints.ts";
 import type { FullClient } from "../lib/shared.ts";
 import { type OverviewState, useOverview } from "../sites/useOverview.ts";
 import type { AuthState } from "./useAuth.ts";
@@ -64,6 +65,7 @@ export function Palette(props: PaletteProps) {
     [state],
   );
   const owner = "owner" in state && state.owner;
+  const viewer = auth.signedIn && readHint("viewer");
 
   const commands = useMemo(
     () =>
@@ -76,10 +78,11 @@ export function Palette(props: PaletteProps) {
         comparing,
         panels: panels.map((p) => p.title),
         owner,
+        viewer,
         signedIn: auth.signedIn,
         docs: docsUrl(),
       }),
-    [page, site, sites, canister, range, comparing, panels, owner, auth.signedIn],
+    [page, site, sites, canister, range, comparing, panels, owner, viewer, auth.signedIn],
   );
   const shown = useMemo(() => matchCommands(commands, query), [commands, query]);
   const at = Math.min(active, Math.max(shown.length - 1, 0));

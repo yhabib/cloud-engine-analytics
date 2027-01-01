@@ -53,10 +53,10 @@ test("a viewer sees no Add site in the switcher", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator('[data-site-card="shop"]')).toBeVisible();
   await page.getByRole("button", { name: /^Site:/ }).click();
-  const menu = page.getByRole("menu", { name: "Sites" });
-  await expect(menu.getByRole("menuitem", { name: /shop/ })).toBeVisible();
-  await expect(menu.getByRole("menuitem", { name: "All sites" })).toBeVisible();
-  await expect(menu.getByRole("menuitem", { name: "Add site" })).toHaveCount(0);
+  const menu = page.getByRole("dialog", { name: "Sites" });
+  await expect(menu.getByRole("link", { name: /shop/ })).toBeVisible();
+  await expect(menu.getByRole("link", { name: "All sites" })).toBeVisible();
+  await expect(menu.getByRole("link", { name: "Add site" })).toHaveCount(0);
   await expect(page.locator("[data-add-site]")).toHaveCount(0);
 });
 
@@ -168,4 +168,29 @@ test("no access: after an owner gives access, Check again opens the sites, and t
   await page.locator("header.dash-top").getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.locator(".s-list[aria-busy]")).toBeVisible();
   await expect(block).toHaveCount(0);
+});
+
+test("a viewer has no Settings link, and Settings says that it is for owners", async ({ page }) => {
+  await viewerOf(page, "shop");
+  await page.goto("/");
+  await expect(page.locator('[data-site-card="shop"]')).toBeVisible();
+  const settings = page.getByRole("navigation").getByRole("link", { name: "Settings" });
+  await expect(settings).toHaveCount(0);
+  await page.goto("/site/?id=shop");
+  await expect(page.locator(".ledger-row").first()).toBeVisible();
+  await expect(settings).toHaveCount(0);
+  await page.goto("/settings/");
+  const block = page.locator('[data-owner-setup="invite"]');
+  await expect(block).toContainText("Settings is for owners.");
+  await expect(block).not.toContainText("has no access");
+  await block.getByRole("link", { name: "Show the sites that you can read" }).click();
+  await expect(page.locator('[data-site-card="shop"]')).toBeVisible();
+});
+
+test("a private site of another viewer says that this identity cannot read it", async ({ page }) => {
+  await viewerOf(page, "landing");
+  await page.goto("/site/?id=shop");
+  const block = page.locator('[data-owner-setup="invite"]');
+  await expect(block).toContainText("This Internet Identity cannot read this site.");
+  await expect(block.getByRole("link", { name: "Show the sites that you can read" })).toHaveAttribute("href", "/");
 });

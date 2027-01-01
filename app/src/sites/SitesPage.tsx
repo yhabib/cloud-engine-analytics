@@ -7,9 +7,11 @@ import { MemoryWarning } from "../components/MemoryWarning.tsx";
 import { Notices } from "../components/Notices.tsx";
 import { OwnerSetup } from "../components/OwnerSetup.tsx";
 import { Footer } from "../components/Footer.tsx";
+import { LoadError } from "../components/LoadError.tsx";
 import { Notice } from "../components/Notice.tsx";
 import { PaletteHost, usePalette } from "../components/PaletteHost.tsx";
-import { signedInHint, useAuth } from "../components/useAuth.ts";
+import { useAuth } from "../components/useAuth.ts";
+import { signedInHint } from "../lib/hints.ts";
 import { useClient } from "../components/useClient.ts";
 import { noAccessHint, ownerCheck, setNoAccessHint } from "../lib/owner-check.ts";
 import { pageCanisterId } from "../lib/canister-id.ts";
@@ -301,15 +303,7 @@ export function SitesPage() {
       />
     );
   } else if (state.status === "error") {
-    body = (
-      <div class="dashboard__state dashboard__state--error" role="alert">
-        <p class="state-lead">The sites did not load.</p>
-        <p>{state.error}</p>
-        <button type="button" class="button" onClick={retry}>
-          Retry
-        </button>
-      </div>
-    );
+    body = <LoadError block text="The sites did not load." error={state.error} onRetry={retry} />;
   }
 
   return (
@@ -319,6 +313,11 @@ export function SitesPage() {
           page="dashboard"
           auth={auth}
           onJump={palette.show}
+          owner={
+            state.status === "ready"
+              ? state.owner
+              : state.status === "empty-owner" || (state.status === "not-owner" ? false : undefined)
+          }
           switcher={
             <SiteSwitcher
               client={client}

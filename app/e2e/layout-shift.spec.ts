@@ -78,6 +78,8 @@ const VIEWPORTS = [
 const GOALS = JSON.stringify({ landing: [{ name: "Signup", kind: { event: "signup" } }] });
 // A visitor who was signed in at the last visit.
 const BACK = { "signed-in": "1" };
+// The same for a person who is not an owner: the header has no Settings link from the start.
+const BACK_VIEWER = { ...BACK, viewer: "1" };
 
 // Eight hosts: the Sources list has more rows than a panel keeps room for.
 const MANY = JSON.stringify(Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`site${i}.example`, 80 - i * 5])));
@@ -156,7 +158,12 @@ const LOADS: {
     seed: { ...BACK, "e2e-low-memory": "1" },
   },
   { name: "sites page, signed out", url: "/", ready: "[data-site-card]", seed: { "e2e-signed-out": "1" } },
-  { name: "sites page, viewer", url: "/", ready: "[data-site-card]", seed: { ...BACK, "e2e-viewer": "landing" } },
+  {
+    name: "sites page, viewer",
+    url: "/",
+    ready: "[data-site-card]",
+    seed: { ...BACK_VIEWER, "e2e-viewer": "landing" },
+  },
   {
     name: "sites page, no owner yet, a reload",
     url: "/",
@@ -168,7 +175,7 @@ const LOADS: {
     name: "sites page, no access, a reload",
     url: "/",
     ready: '[data-owner-setup="invite"]',
-    seed: { ...BACK, "e2e-viewer": "", "e2e-no-public-sites": "1" },
+    seed: { ...BACK_VIEWER, "e2e-viewer": "", "e2e-no-public-sites": "1" },
     session: { "no-access": "invite" },
   },
   {

@@ -72,6 +72,7 @@
   cursor: progress;
 }
 
+.dash .owner-sites,
 .owner-steps a {
   color: inherit;
   text-decoration: underline;

@@ -5,6 +5,7 @@ import {
   checkFunnel,
   checkGoal,
   isValidPathPattern,
+  keptError,
   isValidSiteId,
   normalizeOrigin,
   parseOrigins,
@@ -291,4 +292,11 @@ describe("checkFunnel", () => {
     expect(err("f", [ev("")])).toBe("A funnel has 2 to 8 steps.");
     expect(err("f", [ev(""), pa("x")])).toBe("Step 1: enter an event name.");
   });
+});
+
+test("an error stays only while it is true", () => {
+  const error = (validateCreate("", "") as { error: string }).error;
+  expect(keptError(error, validateCreate("A b", ""))).toBe(error);
+  expect(keptError(error, validateCreate("shop", ""))).toBe("");
+  expect(keptError(error, validateCreate("shop", "https://shop.example"))).toBe("");
 });

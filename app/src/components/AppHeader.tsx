@@ -3,10 +3,12 @@ import { useEffect, useId, useRef, useState } from "preact/hooks";
 import { docsUrl } from "../lib/docs-url.ts";
 import { canisterParam } from "../lib/links.ts";
 import { outsideLinkAttrs } from "../lib/outside-link.ts";
+import { readHint, signedInHint, writeHint } from "../lib/hints.ts";
+import { ownerCheck } from "../lib/owner-check.ts";
 import { settingsPath, sitePath } from "../lib/shared.ts";
-import { placeMenu } from "./Menu.tsx";
+import { hideUntilPlaced, placeMenu } from "./Menu.tsx";
 import { ThemeToggle, useTheme } from "./ThemeToggle.tsx";
-import { type AuthState, signedInHint } from "./useAuth.ts";
+import type { AuthState } from "./useAuth.ts";
 
 const isApple = () => /Mac|iPhone|iPad|iPod/.test(globalThis.navigator?.platform ?? "");
 
@@ -37,15 +39,7 @@ function BarMenu(props: {
     const el = menu.current;
     if (!el) return;
     const items = () =>
-      [...el.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled), .dash-account-links a')].filter(
-        (i) => i.offsetParent !== null,
-      );
-    const onBefore = (e: Event) => {
-      if ((e as ToggleEvent).newState !== "open") return;
-      el.style.visibility = "hidden";
-      el.style.left = "0px";
-      el.style.top = "0px";
-    };
+      [...el.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)')].filter((i) => i.offsetParent !== null);
     const onToggle = (e: Event) => {
       if ((e as ToggleEvent).newState !== "open") return;
       const trigger = el.parentElement?.querySelector<HTMLElement>(`[popovertarget="${CSS.escape(id)}"]`);
@@ -65,11 +59,11 @@ function BarMenu(props: {
       e.preventDefault();
       all[next]?.focus();
     };
-    el.addEventListener("beforetoggle", onBefore);
+    el.addEventListener("beforetoggle", hideUntilPlaced);
     el.addEventListener("toggle", onToggle);
     el.addEventListener("keydown", onKey);
     return () => {
-      el.removeEventListener("beforetoggle", onBefore);
+      el.removeEventListener("beforetoggle", hideUntilPlaced);
       el.removeEventListener("toggle", onToggle);
       el.removeEventListener("keydown", onKey);
     };
@@ -98,8 +92,10 @@ export function AppHeader(props: {
   auth: AuthState;
   switcher?: ComponentChildren;
   onJump?: () => void;
+  // Undefined: the page does not know yet if the signed-in identity is an owner.
+  owner?: boolean;
 }) {
-  const { page, auth, switcher, onJump } = props;
+  const { page, auth, switcher, onJump, owner } = props;
   const canister = canisterParam(globalThis.location?.search ?? "") ?? undefined;
   const home = sitePath(null, { canister });
   const docs = docsUrl();
@@ -108,19 +104,23 @@ export function AppHeader(props: {
   // Until the auth is ready, the account slot has the shape of the last visit.
   const [hint] = useState(signedInHint);
   const theme = useTheme();
-  // Settings only asks a signed-out visitor to sign in, so the link is for a signed-in user.
-  const withSettings = signedIn || (!auth.ready && hint);
+  // Settings is for owners. For a signed-out visitor and for a viewer it has nothing but a text.
+  const [hinted] = useState(() => readHint("viewer"));
+  const viewer =
+    auth.ready && !auth.signedIn ? false : owner === undefined ? hinted : !owner && ownerCheck.hasOwner !== false;
+  useEffect(() => writeHint("viewer", viewer), [viewer]);
+  const item = (menu: boolean) => (menu ? { role: "menuitem" as const, tabIndex: -1 } : {});
   const links = (menu: boolean) => (
     <>
-      <a href={home} aria-current={current("dashboard")} tabIndex={menu ? -1 : undefined}>
+      <a href={home} aria-current={current("dashboard")} {...item(menu)}>
         Sites
       </a>
-      {withSettings && (
-        <a href={settingsPath(canister)} aria-current={current("settings")} tabIndex={menu ? -1 : undefined}>
+      {!viewer && (signedIn || (!auth.ready && hint)) && (
+        <a href={settingsPath(canister)} aria-current={current("settings")} {...item(menu)}>
           Settings
         </a>
       )}
-      <a href={docs} {...outsideLinkAttrs(docs)} tabIndex={menu ? -1 : undefined}>
+      <a href={docs} {...outsideLinkAttrs(docs)} {...item(menu)}>
         Docs
       </a>
     </>
@@ -132,7 +132,7 @@ export function AppHeader(props: {
         Skip to content
       </a>
       <div class="dash-lead">
-        <a class="dash-brand" href={home}>
+        <a class="dash-brand" href={home} aria-label="Analytics">
           <img src="/icon.svg" width="28" height="28" alt="" />
           <span class="dash-brand-word">Analytics</span>
         </a>

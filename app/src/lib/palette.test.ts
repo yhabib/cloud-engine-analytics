@@ -92,3 +92,8 @@ test("the palette key is K with Ctrl or Cmd only", () => {
   expect(isPaletteKey({ key: "k", ctrlKey: true, shiftKey: true })).toBe(false);
   expect(isPaletteKey({ key: "j", ctrlKey: true })).toBe(false);
 });
+
+test("a viewer gets no settings commands", () => {
+  const all = buildCommands({ ...base, owner: false, viewer: true });
+  expect(all.filter((c) => c.group === "Settings")).toEqual([]);
+});

@@ -3,16 +3,17 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { Footer } from "../components/Footer.tsx";
 import { SiteSwitcher, type SiteSwitcherHandle } from "../components/SiteSwitcher.tsx";
+import { LoadError } from "../components/LoadError.tsx";
 import { Notice } from "../components/Notice.tsx";
 import { Notices } from "../components/Notices.tsx";
 import { PaletteHost, usePalette } from "../components/PaletteHost.tsx";
-import { signedInHint, useAuth } from "../components/useAuth.ts";
+import { useAuth } from "../components/useAuth.ts";
+import { signedInHint } from "../lib/hints.ts";
 import { useClient } from "../components/useClient.ts";
 import { ownerCheck, setNoAccessHint } from "../lib/owner-check.ts";
 import { pageCanisterId } from "../lib/canister-id.ts";
 import { docsUrl } from "../lib/docs-url.ts";
-import { NO_SITE, NOT_PUBLIC } from "../lib/errors.ts";
-import { FILTER_RANGE_TOO_LARGE } from "../lib/filters.ts";
+import { FILTER_RANGE_TOO_LARGE, NO_SITE, NOT_PUBLIC } from "../lib/errors.ts";
 import { canisterParam } from "../lib/links.ts";
 import { kindOf } from "../lib/series.ts";
 import { readShape, shapeState } from "../lib/shape.ts";
@@ -232,6 +233,7 @@ function SiteView({ site }: { site: string }) {
         canisterId={canisterId}
         principal={auth.principal}
         onRetry={actions.retry}
+        place="site"
         checking
       />
     );
@@ -259,18 +261,15 @@ function SiteView({ site }: { site: string }) {
       err === FILTER_RANGE_TOO_LARGE || (notPublic && !auth.signedIn) ? (
         <Notice text={err} />
       ) : notPublic && !state.owner ? (
-        <LazyOwnerSetup client={client} canisterId={canisterId} principal={auth.principal} onRetry={actions.retry} />
+        <LazyOwnerSetup
+          client={client}
+          canisterId={canisterId}
+          principal={auth.principal}
+          onRetry={actions.retry}
+          place="site"
+        />
       ) : (
-        <div class="dashboard__state dashboard__state--error" role="alert">
-          <p class="state-lead">The data did not load.</p>
-          <button type="button" class="button" onClick={actions.retry}>
-            Retry
-          </button>
-          <details class="state-details">
-            <summary>Details</summary>
-            <p>{err}</p>
-          </details>
-        </div>
+        <LoadError block text="The data did not load." error={err} onRetry={actions.retry} />
       );
   } else {
     body = <ReportFrame state={state} movers={moversDue(state, view) !== "off"} />;
@@ -284,6 +283,7 @@ function SiteView({ site }: { site: string }) {
             page="dashboard"
             auth={auth}
             onJump={palette.show}
+            owner={state.owner || (status === "ready" || state.error === NOT_PUBLIC ? false : undefined)}
             switcher={
               <SiteSwitcher
                 client={client}
@@ -301,15 +301,8 @@ function SiteView({ site }: { site: string }) {
               {auth.error}
             </p>
             {state.failed && (
-              <div class="dash-failed" role="alert">
-                <span>The new data did not load.</span>
-                <button type="button" class="button button--sm" onClick={actions.retry}>
-                  Retry
-                </button>
-                <details class="state-details">
-                  <summary>Details</summary>
-                  <p>{state.failed}</p>
-                </details>
+              <div class="dash-failed">
+                <LoadError text="The new data did not load." error={state.failed} onRetry={actions.retry} />
               </div>
             )}
           </Notices>
