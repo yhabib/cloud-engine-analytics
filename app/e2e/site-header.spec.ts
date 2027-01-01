@@ -62,9 +62,9 @@ test("site header: S opens the site switcher, typing filters, Enter opens the ma
   await page.goto(SITE);
   await expect(period(page).getByRole("button", { name: "30 days" })).toHaveAttribute("aria-pressed", "true");
   const button = page.getByRole("button", { name: "Site: landing. Change the site." });
-  await expect(button).toHaveAttribute("aria-haspopup", "menu");
+  await expect(button).toHaveAttribute("aria-haspopup", "dialog");
   await page.keyboard.press("s");
-  const menu = page.getByRole("menu", { name: "Sites" });
+  const menu = page.getByRole("dialog", { name: "Sites" });
   await expect(menu).toBeVisible();
   await expect(button).toHaveAttribute("aria-expanded", "true");
   const search = menu.getByRole("textbox", { name: "Search sites" });
@@ -72,7 +72,7 @@ test("site header: S opens the site switcher, typing filters, Enter opens the ma
   await search.fill("nothing-like-it");
   await expect(menu.getByText("No site matches “nothing-like-it”.")).toBeVisible();
   await search.fill("LAND");
-  const item = menu.getByRole("menuitem", { name: /landing/ });
+  const item = menu.getByRole("link", { name: /landing/ });
   await expect(item).toHaveCount(1);
   await expect(item).toHaveAttribute("aria-current", "true");
   await search.press("Enter");
@@ -151,9 +151,9 @@ test("site header: a range shortcut changes the range, the live count opens Real
 
   await step(page, "press S to open the site menu", async () => {
     await page.keyboard.press("s");
-    await expect(page.getByRole("menu")).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "Sites" })).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("menu")).toBeHidden();
+    await expect(page.getByRole("dialog", { name: "Sites" })).toBeHidden();
   });
 
   await step(page, "click the live count", async () => {

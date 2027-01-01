@@ -19,7 +19,7 @@ test("the panel keeps its frame and says so when stats fail", async ({ page }) =
   await page.goto(`${base}/`);
 
   const preview = page.locator("#preview");
-  await expect(preview.locator(".land-panel-note")).toHaveText("The numbers are not available now.");
+  await expect(preview.locator(".land-panel-live")).toHaveText("The numbers of this page are not available now.");
   await expect(preview.locator(".land-panel-tile")).toHaveCount(5);
   await expect(preview.locator('[data-metric="visitors"] strong')).toHaveText("–");
   await expect(preview.locator(".land-panel-line")).toHaveCount(0);

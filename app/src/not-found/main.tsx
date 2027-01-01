@@ -18,6 +18,7 @@ function NotFoundPage() {
         <Notices>
           <MemoryWarning client={client} signedIn={auth.signedIn} />
         </Notices>
+        <h1 class="visually-hidden">Page not found</h1>
       </div>
       <main class="dash-wrap dash-main" id="content" tabIndex={-1}>
         <Notice text="This page does not exist." action={{ label: "Show all sites", href: "/" }} />

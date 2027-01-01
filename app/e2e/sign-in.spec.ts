@@ -65,7 +65,7 @@ test("signed out on a public site: the switcher lists the public sites", async (
   await signedOut(page);
   await page.goto("/site/?id=landing");
   await page.getByRole("button", { name: /^Site: landing/ }).click();
-  const menu = page.getByRole("menu", { name: "Sites" });
-  await expect(menu.getByRole("menuitem", { name: /landing/ })).toBeVisible();
-  await expect(menu.getByRole("menuitem", { name: "Add site" })).toHaveCount(0);
+  const menu = page.getByRole("dialog", { name: "Sites" });
+  await expect(menu.getByRole("link", { name: /landing/ })).toBeVisible();
+  await expect(menu.getByRole("link", { name: "Add site" })).toHaveCount(0);
 });

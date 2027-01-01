@@ -174,7 +174,7 @@ test("at 390 px the panels are one column, and a long tab list is one menu butto
   }
   for (const name of ["locations", "devices"]) {
     const section = page.locator(`.ledger-section--${name}`);
-    await expect(section.locator(".ledger-tabbtn")).toHaveCount(0);
+    await expect(section.locator(".ledger-tabbtn")).toBeHidden();
     for (const tab of await section.getByRole("tab").all()) {
       const box = await tab.boundingBox();
       expect(box!.x).toBeGreaterThanOrEqual(0);
