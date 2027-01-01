@@ -1,4 +1,4 @@
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { installSnippet } from "../lib/onboarding.ts";
 import {
   changeDirection,
@@ -8,16 +8,39 @@ import {
   SILENT_MIN_VIEWS,
   type SiteSummary,
 } from "../lib/overview.ts";
-import { sitePath } from "../lib/shared.ts";
+import { type FullClient, sitePath } from "../lib/shared.ts";
 import { HourBars } from "./HourBars.tsx";
 
 const SILENT_TITLE = `${SILENT_MIN_VIEWS} or more page views in the 24 hours before, none in the last 24 hours. Check the tag.`;
+
+// The overview holds only the last days. The day counts say if the site had a visit before them. Until the answer the
+// line is empty, and with no answer it says what the overview knows.
+function useWaitText({ site, isNewSite }: SiteSummary, client: FullClient | null): string {
+  const [text, setText] = useState("\u00a0");
+  useEffect(() => {
+    if (!isNewSite || !client) return;
+    let live = true;
+    const tomorrow = Math.floor(Date.now() / 86400000) + 1;
+    client
+      .stats(site, tomorrow - 395, tomorrow)
+      .then(
+        (s) => s.days.length > 0,
+        () => true,
+      )
+      .then((before) => live && setText(before ? `No visits in the last ${OVERVIEW_DAYS} days.` : "No visits yet."));
+    return () => {
+      live = false;
+    };
+  }, [site, isNewSite, client]);
+  return text;
+}
 
 export function SiteRow({
   site,
   canister,
   canisterId,
   owner,
+  client,
   hour,
   onHour,
 }: {
@@ -25,10 +48,12 @@ export function SiteRow({
   canister?: string;
   canisterId: string;
   owner: boolean;
+  client: FullClient | null;
   hour: number | null;
   onHour: (hour: number | null) => void;
 }) {
   const [copyLabel, setCopyLabel] = useState("Copy");
+  const wait = useWaitText(site, client);
   const snippet = site.isNewSite
     ? installSnippet({
         site: site.site,
@@ -63,7 +88,7 @@ export function SiteRow({
         </span>
         {snippet ? (
           <span class="s-wait">
-            <span>No visits in the last {OVERVIEW_DAYS} days.</span>
+            <span>{wait}</span>
             <code>{snippet}</code>
           </span>
         ) : (

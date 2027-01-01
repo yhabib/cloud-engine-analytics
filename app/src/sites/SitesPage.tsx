@@ -262,6 +262,7 @@ export function SitesPage() {
                     canister={canister}
                     canisterId={canisterId}
                     owner={state.owner}
+                    client={client}
                     hour={hour}
                     onHour={setHour}
                   />

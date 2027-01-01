@@ -157,6 +157,8 @@ function stats(site: string, from: number, to: number) {
   // A site without its own fixture rows gets the rows of "landing", scaled down.
   const src = (data.stats as Record<string, (typeof data.stats)["landing"]>)[site] ?? data.stats.landing;
   const scale = site in data.stats ? 1 : 0.3;
+  // "unseen" of "e2e-quiet-sites" never had a page view.
+  const never = noData() || site === "unseen";
   const days = src.days
     .filter(({ daysAgo }) => daysAgo <= firstDaysAgo())
     .map(({ daysAgo, ...c }) => ({ day: today() - daysAgo, ...c }))
@@ -184,8 +186,8 @@ function stats(site: string, from: number, to: number) {
     from,
     to,
     // "e2e-no-data": a site that has never had a page view.
-    total: sum(noData() ? [] : days),
-    days: noData() ? [] : days,
+    total: sum(never ? [] : days),
+    days: never ? [] : days,
     paths: rows([...src.paths, ...more.map((key) => ({ key, views: 3, sessions: 2, visitors: 2 }))]),
     // The first referrer is new: it has no visitors in an older period.
     referrers: rows(e2eReferrers() ?? src.referrers, 0),
