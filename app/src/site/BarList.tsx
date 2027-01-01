@@ -28,6 +28,8 @@ export const ActiveFilters = createContext<{
   filters: readonly Filter[];
   onRemove?: (dimension: FilterDimension) => void;
   onClear?: () => void;
+  // The visitors of the range: an empty list says if they are missing or only not known.
+  visitors?: number;
 }>({ filters: [] });
 
 // The order of the keys does not count: the time zones of a country come with the busiest first.
@@ -40,23 +42,20 @@ const CHECK = (
   </svg>
 );
 
-export const EMPTY_TEXT = "No visitors in this period.";
 // The rows of a list in a panel, at most. A narrow screen shows fewer, by a rule in ledger.css.
 export const PANEL_ROWS = 9;
 // The rows that a panel shows at each width.
 export const NARROW_ROWS = 6;
 
-// Below this percent of the name column a bar ends behind the first letters of its label.
-const SHORT_BAR = 12;
-
 // The rows that a panel shows before the first answer: the least height of a panel with data, so a panel only grows.
 export const FRAME_ROWS = 3;
 
-export function Empty() {
-  const { filters, onClear } = useContext(ActiveFilters);
+// `what`: the name column of the list, for a range with visitors but no row.
+export function Empty({ what }: { what?: string }) {
+  const { filters, onClear, visitors } = useContext(ActiveFilters);
   return (
     <p class="panel-empty ledger-empty">
-      {EMPTY_TEXT}
+      {visitors && what ? `The ${what.toLowerCase()} of these visitors is not known.` : "No visitors in this period."}
       {filters.length > 0 && onClear && (
         <button type="button" class="ledger-clear" onClick={onClear}>
           Clear the filters
@@ -145,7 +144,7 @@ export function PanelFrame(props: {
 // The ledger rows: label, value, share and rate. The bar fills the name column behind the label. No items: the empty text.
 export function BarList(props: {
   items: BarItem[];
-  limit: number;
+  limit?: number;
   shared?: boolean;
   fixedMax?: number;
   rates?: boolean;
@@ -153,9 +152,9 @@ export function BarList(props: {
   // Column heads above the rows, on the same grid.
   columns?: { name: string; value: string; rate?: string; second?: string };
 }) {
-  const { items, limit, shared = true, fixedMax, rates, onFilter, columns } = props;
+  const { items, limit = PANEL_ROWS, shared = true, fixedMax, rates, onFilter, columns } = props;
   const active = useContext(ActiveFilters);
-  if (!items.length) return <Empty />;
+  if (!items.length) return <Empty what={columns?.name} />;
   const vals = items.map((i) => i.value ?? 0);
   const pct = shares(vals);
   const shown = items.slice(0, limit);
@@ -199,7 +198,7 @@ export function BarList(props: {
             ) : (
               item.label
             );
-          const rateLabel = item.rate && `${item.rate} of visitors`;
+          const rateLabel = item.rate ? `${item.rate} of visitors` : "No rate";
           return (
             <li
               class={`ledger-row${second ? " ledger-row--second" : ""}${pressed ? " ledger-row--pressed" : ""}`}
@@ -211,9 +210,9 @@ export function BarList(props: {
               </span>
               <span class="ledger-value">{text}</span>
               {shared && <span class="ledger-share">{pct[n]}%</span>}
-              {rateLabel && (
+              {rates && (
                 <span class="ledger-share" role="img" title={rateLabel} aria-label={rateLabel}>
-                  {item.rate}
+                  {item.rate || "–"}
                 </span>
               )}
               {second && (
@@ -224,13 +223,7 @@ export function BarList(props: {
                   {second.text}
                 </span>
               )}
-              {value !== null && (
-                <span
-                  class={barWidth(value, max) < SHORT_BAR ? "ledger-bar ledger-bar--short" : "ledger-bar"}
-                  style={`width:${barWidth(value, max)}%`}
-                  aria-hidden="true"
-                />
-              )}
+              {!!value && <span class="ledger-bar" style={`width:${barWidth(value, max)}%`} aria-hidden="true" />}
             </li>
           );
         })}

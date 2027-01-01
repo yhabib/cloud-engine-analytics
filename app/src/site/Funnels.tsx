@@ -44,7 +44,12 @@ export function Funnels(props: { state: SiteState; actions: Pick<SiteActions, "s
   const picker = (
     <div class="funnel-pick">
       <label for="funnel-select">Funnel</label>
-      <select id="funnel-select" value={funnel.name} onChange={(e) => actions.selectFunnel(e.currentTarget.value)}>
+      <select
+        class="select"
+        id="funnel-select"
+        value={funnel.name}
+        onChange={(e) => actions.selectFunnel(e.currentTarget.value)}
+      >
         {list.map((f) => (
           <option key={f.name} value={f.name}>
             {f.name}

@@ -5,7 +5,7 @@ import { type CountryRow, countryPlaces, filterSource, flagOf } from "../lib/cou
 import { languageName } from "../lib/languages.ts";
 import { grouped, sortBy, visitorsOf } from "../lib/ledger.ts";
 import type { Filter } from "../lib/shared.ts";
-import { ActiveFilters, BarList, Empty, NARROW_ROWS, PANEL_ROWS } from "./BarList.tsx";
+import { ActiveFilters, BarList, Empty } from "./BarList.tsx";
 import { Details } from "./Details.tsx";
 import { LazyWorldMap } from "./LazyWorldMap.tsx";
 import { countryFilter, keyFilter } from "./row-filters.ts";
@@ -57,8 +57,6 @@ export function Places(props: { stats: SiteStats; note?: ComponentChildren; onFi
   }));
   const countryDetails = (
     <Details
-      shown={NARROW_ROWS}
-      shownWide={PANEL_ROWS}
       title="Countries"
       dimension="countries"
       nameLabel="Country"
@@ -74,7 +72,7 @@ export function Places(props: { stats: SiteStats; note?: ComponentChildren; onFi
   // which covers half of the visitors or more.
   const known = countryRows.reduce((sum, c) => sum + (c.key ? c.value : 0), 0);
   const visitors = Number(props.stats.total?.visitors) || 0;
-  const partial = source === "ip" && known < visitors && (
+  const partial = source === "ip" && known > 0 && known < visitors && (
     <p class="ledger-note" data-countries-known>
       Countries are known for {grouped(known)} of {grouped(visitors)} visitors.
     </p>
@@ -91,7 +89,6 @@ export function Places(props: { stats: SiteStats; note?: ComponentChildren; onFi
             <>
               <BarList
                 items={countryItems}
-                limit={PANEL_ROWS}
                 onFilter={props.onFilter}
                 columns={{ name: "Country", value: "Visitors" }}
               />
@@ -104,8 +101,8 @@ export function Places(props: { stats: SiteStats; note?: ComponentChildren; onFi
           id: "map",
           title: "Map",
           body:
-            countryRows.length === 0 ? (
-              <Empty />
+            countryItems.length === 0 ? (
+              <Empty what="Country" />
             ) : (
               <div class="ledger-map">
                 <LazyWorldMap
@@ -122,15 +119,12 @@ export function Places(props: { stats: SiteStats; note?: ComponentChildren; onFi
           body: (
             <BarList
               items={languageItems}
-              limit={PANEL_ROWS}
               onFilter={props.onFilter}
               columns={{ name: "Language", value: "Visitors" }}
             />
           ),
           action: (
             <Details
-              shown={NARROW_ROWS}
-              shownWide={PANEL_ROWS}
               title="Languages"
               dimension="languages"
               nameLabel="Language"

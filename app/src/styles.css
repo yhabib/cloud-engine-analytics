@@ -39,11 +39,23 @@
 
 .dash .funnel-pick {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 10px;
   padding: 4px 0 8px;
   font-family: var(--font-dash);
+  font-size: var(--t-14);
   color: var(--dash-ink);
+}
+
+.funnel-pick .select {
+  width: auto;
+  min-width: 0;
+  height: 36px;
+  border-color: var(--dash-rule);
+  background-color: var(--dash-surface);
+  color: var(--dash-ink);
+  font: inherit;
+  font-weight: 500;
 }
 
 .dash .funnel-steps {

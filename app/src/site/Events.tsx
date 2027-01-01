@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { CopyButton } from "../components/CopyButton.tsx";
 import { PanelError } from "../components/LoadError.tsx";
+import { Chevron } from "../components/Menu.tsx";
 import { Tabs } from "../components/Tabs.tsx";
 import { FILTER_PARTIAL_NOTICE, rawDaysNote } from "../lib/filters.ts";
 import { Sparkline } from "../components/Sparkline.tsx";
@@ -44,21 +45,23 @@ export function Events(props: {
 
   // Realtime loads today only, so its divisor is today's visitors; never mix in another window.
   const divisor = state.range === "realtime" && stats.from !== stats.to ? undefined : stats.total?.visitors;
+  // One day is one point, and a point is not a trend: the button then opens only the properties. Realtime has none.
+  const days = stats.to > stats.from;
   const items: BarItem[] = rows.map((e) => ({
     id: e.name,
     label: <span>{e.name}</span>,
     filter: keyFilter("event", e.name),
     name: e.name,
-    after: (
+    after: state.range !== "realtime" && (
       <button
         type="button"
         class="ledger-trend-btn"
         aria-label={`Select ${e.name}`}
-        title={`Select ${e.name}`}
+        title={days ? `Select ${e.name}` : `Show the properties of ${e.name}`}
         aria-pressed={active === e.name}
         onClick={() => onSelect(active === e.name ? null : e.name)}
       >
-        <TrendIcon />
+        {days ? <TrendIcon /> : <Chevron />}
       </button>
     ),
     value: Number(e.visitors) || 0,
@@ -68,9 +71,8 @@ export function Events(props: {
       label: `${grouped(Number(e.count) || 0)} ${eventUnit(Number(e.count) || 0)}`,
     },
   }));
-  // One day is one point, and a point is not a trend.
   const trend =
-    active !== null && stats.to > stats.from && stats.eventDays.length > 0
+    active !== null && days && stats.eventDays.length > 0
       ? eventTrend(stats.eventDays, active, stats.from, stats.to)
       : null;
   const counts = trend ? trend.map((d) => d.count) : null;
@@ -144,6 +146,8 @@ export function Events(props: {
       ) : null}
       {active !== null && propsData && propsData.props.length > 0 ? (
         <PropTabs state={state} event={active} data={propsData} onFilter={props.onFilter} />
+      ) : propsData && !trend ? (
+        <p class="ledger-note">{active} has no properties in this period.</p>
       ) : null}
       {rejected ? <p class="ledger-note ledger-rejected-note">{rejected}</p> : null}
     </>

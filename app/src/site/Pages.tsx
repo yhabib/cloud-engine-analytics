@@ -2,7 +2,7 @@ import { Tabs, type TabSpec } from "../components/Tabs.tsx";
 import { durationText, engagementRows, hasEngagement } from "../lib/engagement.ts";
 import { bounceRows, entryRows, exitRows, sortBy, visitorsOf } from "../lib/ledger.ts";
 import type { Filter } from "../lib/shared.ts";
-import { BarList, NARROW_ROWS, PANEL_ROWS } from "./BarList.tsx";
+import { BarList } from "./BarList.tsx";
 import { Details } from "./Details.tsx";
 import { keyFilter } from "./row-filters.ts";
 import type { SiteStats } from "./types.ts";
@@ -38,7 +38,6 @@ export function Pages(props: { stats: SiteStats; filtered: boolean; onFilter?: (
           name: key,
           text: percent ? `${value}%` : undefined,
         }))}
-        limit={PANEL_ROWS}
         shared={!percent}
         fixedMax={percent ? 100 : undefined}
         onFilter={props.onFilter}
@@ -47,8 +46,6 @@ export function Pages(props: { stats: SiteStats; filtered: boolean; onFilter?: (
     ),
     action: (
       <Details
-        shown={NARROW_ROWS}
-        shownWide={PANEL_ROWS}
         title={title}
         noun={noun}
         dimension={id}
@@ -90,7 +87,6 @@ export function Pages(props: { stats: SiteStats; filtered: boolean; onFilter?: (
               label: depth === null ? undefined : `Scroll depth ${depth}%`,
             },
           }))}
-          limit={PANEL_ROWS}
           shared={false}
           onFilter={props.onFilter}
           columns={{ name: "Page", value: "Time on page", second: "Scroll" }}
@@ -98,8 +94,6 @@ export function Pages(props: { stats: SiteStats; filtered: boolean; onFilter?: (
       ),
       action: (
         <Details
-          shown={NARROW_ROWS}
-          shownWide={PANEL_ROWS}
           title="Engagement"
           noun="pages"
           dimension="engagement"

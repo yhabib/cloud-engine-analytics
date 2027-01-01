@@ -32,3 +32,23 @@ test("site goals: revenue total and average for a goal with a currency", async (
     await expect(signup.locator(".ledger-second")).toHaveText("–");
   });
 });
+
+test("a period with no visitors: each goal value stays under its head", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("e2e-first-day", "0");
+    localStorage.setItem(
+      "e2e-goals",
+      JSON.stringify({ landing: [{ name: "Purchase", kind: { event: "purchase" }, currency: "EUR" }] }),
+    );
+  });
+  await page.goto("/site/?id=landing&range=yesterday");
+  const panel = page.locator("#ledger-panel-goals");
+  const row = panel.getByRole("listitem");
+  await expect(row.locator(".ledger-share").first()).toHaveText("–");
+  const right = async (at: number) => {
+    const head = await panel.locator(".ledger-colhead > span").nth(at).boundingBox();
+    const cell = await row.locator(":scope > span").nth(at).boundingBox();
+    return Math.abs(head!.x + head!.width - cell!.x - cell!.width);
+  };
+  for (const at of [1, 2, 3]) expect(await right(at)).toBeLessThanOrEqual(1);
+});

@@ -32,6 +32,28 @@ test("touch: each small target of the site page has a hit area of 44 px", async 
   expect(await smallTargets(page, "header.dash-top :is(a, button), main button:not(.ledger-pick)")).toEqual([]);
 });
 
+test("touch: the filters, the hours switch, the funnel field and the note field have a hit area of 44 px", async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      "e2e-funnels",
+      JSON.stringify({ landing: [{ name: "Buy", steps: [{ path: "/" }, { event: "signup" }] }] }),
+    ),
+  );
+  await page.goto("/site/?id=landing&range=today&funnel=Buy&f.path=/docs/&f.browser=Firefox");
+  const pick = page.getByLabel("Funnel", { exact: true });
+  await expect(pick).toBeVisible();
+  await expect(page.getByRole("button", { name: "Clear all" })).toBeVisible();
+  expect(await smallTargets(page, ".filter-bar button, .dash-zone-switch")).toEqual([]);
+  const field = (el: HTMLElement) => [el.offsetHeight >= 44, Number.parseFloat(getComputedStyle(el).fontSize) >= 16];
+  expect(await pick.evaluate(field)).toEqual([true, true]);
+  const conversions = page.locator(".ledger-section--conversions");
+  await conversions.locator(".ledger-tabbtn").click();
+  await page.getByRole("menuitemradio", { name: "Notes" }).click();
+  expect(await conversions.locator(".notes-add .input").first().evaluate(field)).toEqual([true, true]);
+});
+
 test("touch: each small target of the settings page has a hit area of 44 px", async ({ page }) => {
   await page.goto("/settings/");
   await expect(page.getByRole("switch").first()).toBeVisible();

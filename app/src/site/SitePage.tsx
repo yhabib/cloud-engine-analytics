@@ -540,7 +540,12 @@ function Report({
   return (
     <div class="ledger-parts">
       <ActiveFilters.Provider
-        value={{ filters: state.filters, onRemove: actions.removeFilter, onClear: actions.clearFilters }}
+        value={{
+          filters: state.filters,
+          onRemove: actions.removeFilter,
+          onClear: actions.clearFilters,
+          visitors: stats.total?.visitors,
+        }}
       >
         <div class="ledger" data-movers={none ? "none" : undefined}>
           {movers !== "off" && !none && (

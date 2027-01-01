@@ -260,6 +260,8 @@
 .dash .ledger-bar {
   grid-area: 1 / 1;
   justify-self: start;
+  /* The room of its two corners. */
+  min-width: 12px;
   height: 28px;
   z-index: -1;
   background: var(--dash-data-wash);
@@ -268,12 +270,6 @@
   transition:
     width 320ms var(--ease-out),
     background 120ms ease;
-}
-
-/* A bar that ends behind the first letters has a straight end, so it reads as the start of a bar. */
-.dash .ledger-bar--short {
-  min-width: 4px;
-  border-radius: 3px 0 0 3px;
 }
 
 .dash .ledger-row::before {
@@ -452,6 +448,18 @@
     grid-template-columns: minmax(0, 1fr) 52px 44px 68px;
     column-gap: 8px;
   }
+
+  /* A count is shorter than an amount. The end of an event name tells it from the others, so a long one takes two
+     lines. */
+  .dash .ledger-events :is(.ledger-row--second, .ledger-colhead--second) {
+    grid-template-columns: minmax(0, 1fr) 48px 40px 40px;
+  }
+
+  .dash .ledger-events .ledger-key span {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.2;
+  }
 }
 
 @media (max-width: 359.98px) {
@@ -584,6 +592,13 @@
 .dash .ledger-trend-btn:hover,
 .dash .ledger-trend-btn[aria-pressed="true"] {
   color: var(--dash-accent);
+}
+
+/* A range of one day: the arrow opens the properties under the list. */
+.dash .ledger-trend-btn > .say-chev {
+  width: 14px;
+  height: 14px;
+  color: inherit;
 }
 
 .dash .ledger-row:has(.ledger-trend-btn[aria-pressed="true"]) .ledger-bar {
